@@ -267,20 +267,21 @@ export function SendMail(recipient: string, body: string, repliedTo: string): $C
 
 /**
  * SendMessage keeps the owner's chat to the bot, which the courier
- * gives it as a task. A bot placed on a cluster of an organization,
+ * gives it as a task. repliedTo is the message of the chat it quotes,
+ * empty for none. A bot placed on a cluster of an organization,
  * named by its GRN, is chatted with on the platform, where the
  * organization decides whether the owner may (ADR-0303).
  */
-export function SendMessage(bot: string, body: string): $CancellablePromise<message$0.Message> {
-    return $Call.ByID(910731495, bot, body);
+export function SendMessage(bot: string, body: string, repliedTo: string): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(910731495, bot, body, repliedTo);
 }
 
 /**
  * SendMessageWithFiles keeps the owner's chat to the bot with the
  * files attached to it. The core keeps their bytes.
  */
-export function SendMessageWithFiles(bot: string, body: string, files: message$0.Upload[] | null): $CancellablePromise<message$0.Message> {
-    return $Call.ByID(1494032470, bot, body, files);
+export function SendMessageWithFiles(bot: string, body: string, repliedTo: string, files: message$0.Upload[] | null): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(1494032470, bot, body, repliedTo, files);
 }
 
 /**

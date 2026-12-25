@@ -1,3 +1,4 @@
+import { toOrg } from "./shellTesting";
 import {
   cleanup,
   fireEvent,
@@ -350,12 +351,12 @@ test("opens joining an organization, on a page of its own, from the list of orga
   render(<App core={stubCore({ ...organizationsOf([acme], "o1") })} />);
   await screen.findByRole("button", { name: "Account" });
   await vi.waitFor(() =>
-    expect(screen.getByRole("button", { name: "Acme home" })).toBeDefined(),
+    expect(
+      screen.getByRole("button", { name: "Acme, switch organization" }),
+    ).toBeDefined(),
   );
 
-  fireEvent.click(
-    screen.getByRole("button", { name: "Join or create an organization" }),
-  );
+  toOrg("New organization");
 
   // Joining is a page of its own, not the top of Advanced (UI review
   // round 2, D6).

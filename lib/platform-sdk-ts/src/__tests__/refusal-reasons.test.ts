@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { MAPPED_REASONS, UNMAPPED_REASONS } from "../refusal-copy";
+import { MAPPED_REASONS, UNMAPPED_REASONS, refusalCopy } from "../refusal-copy";
 
 /**
  * The codes `api/openapi.yaml` documents under `Error.reason`,
@@ -41,4 +41,20 @@ describe("refusal reasons", () => {
       [...documented].sort(),
     );
   });
+
+  it.each(["mail_failed", "mail_suppressed", "mail_unconfigured"])(
+    "says %s of a code to sign up with, and not of an invitation",
+    (reason) => {
+      const answer = {
+        status: 409,
+        kind: "failed_precondition",
+        message: "server text",
+        reason,
+      };
+      expect(refusalCopy(answer, "requestEmailCode")).not.toMatch(
+        /invitation|link|server text/i,
+      );
+      expect(refusalCopy(answer)).toMatch(/invitation|link/i);
+    },
+  );
 });

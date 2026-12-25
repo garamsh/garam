@@ -134,18 +134,26 @@ none joins nothing and takes a slot in the bound password sign-ins
 share, so it answers 429 under load (garam-server's ADR-0353, which
 supersedes [ADR-0041](./adr/0041-a-password-is-garams-own-credential-verified-by-argon2id.md)'s
 invitation-only registration).
-Decided, not built: `POST /v1/auth/email/code` and
-`POST /v1/auth/email/verify` carry no credential either, make an email
-account or replace its password by a mailed code, the first answering
-alike whether or not the address has an account; both take JSON alone,
-refuse another site's `Origin` and have bounds of their own; the
-password sign-in takes an address where it takes a username
+
+What this paragraph says is specified and not built: garam-server
+serves each part from the release that pins it.
+`POST /v1/auth/email/code` and `POST /v1/auth/email/verify` are to carry
+no credential either, to make an email account or replace its password
+by a mailed code, the first answering alike whether or not the address
+has an account; both are to take JSON alone, refuse another site's
+`Origin` and have bounds of their own; the password sign-in is to take
+an address where it takes a username
 ([ADR-0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)).
-`/v1/me/deletion` takes a browser session signed in within ten minutes
-to ask for the account's deletion, refuses who is the one active owner
-of an organization, and is the one route beside signing out that a
-session of an account so asked for reaches
+`/v1/me/deletion` is to take a browser session signed in within ten
+minutes to ask for the account's deletion, to refuse who is the one
+active owner of an organization, and to be the one route beside signing
+out that a session of an account so asked for reaches
 ([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)).
+An account is to be made only for a person who confirmed they are of the
+age it takes: a password registration, a code with a name and a
+provider's first sign-in each carry `ageConfirmed`, and the server
+refuses to make one without it, whatever a page asked. It is not kept.
+
 The same session is accepted as `Authorization: Bearer <token>` wherever
 the cookie is, which is how the CLI presents its own, and a request
 carrying an `Authorization` header is read by that header alone. The CLI
@@ -430,6 +438,14 @@ and not in the same place on every surface.
   nothing about it. No role gained an action for this, because the owner
   already holds `iam:org.*` (garam-server's `authz.md` §Statement
   collection).
+- **An organization is deleted as its owner was shown it.** The preview
+  answers a `confirmation` that `deleteOrg` takes, and the deletion is
+  refused once the members, the organizations its apps are installed in
+  or the clusters that cannot be reached are others. It is optional, so
+  that a caller from before it still deletes an organization of theirs
+  alone. garam-server ADR-0422 holds what is deleted, what stays and how
+  the clusters are told. Not built in garam-server until it pins the
+  revision that carries it.
 - **A machine identity's credential events are read on its own
   read.** `listCredentialEvents` answers what garam issued, renewed and
   refused of one operator's or bot's credentials, newest first and

@@ -11,6 +11,7 @@ import { Input } from "../ui/input";
 import { ChevronLeftIcon } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 
+import { useLongPress } from "../hooks/use-long-press";
 import { openMore } from "./context-menu";
 import { ActionButton } from "./denied";
 import { useEnv } from "./env";
@@ -88,7 +89,7 @@ export function TeamPage({
   ];
   const empty = roll.state === "read" && held.size === 0;
   return (
-    <div data-team-page className="flex grow flex-col gap-6 max-md:gap-5.5">
+    <div data-team-page className="flex grow flex-col gap-7 max-md:gap-5.5">
       {/* On a phone the way up is one bar, with the team's menu. */}
       <div
         data-own-bar={menu ? "" : undefined}
@@ -140,11 +141,13 @@ export function TeamPage({
             <h1
               ref={title}
               tabIndex={-1}
-              className="screen-title break-words outline-none focus-visible:ring-0 max-md:text-2xl"
+              className="screen-title break-words outline-none focus-visible:ring-0 max-md:text-2xl md:leading-8.75"
             >
               {team.name}
             </h1>
-            {team.about && <p className="text-sm">{team.about}</p>}
+            {team.about && (
+              <p className="text-sm text-muted-foreground">{team.about}</p>
+            )}
           </div>
           {/* The mockup draws no menu here: it shows under the pointer
               and to the keyboard, and a right click opens it. */}
@@ -155,7 +158,7 @@ export function TeamPage({
             <Button
               variant="outline"
               size="lg"
-              className="px-3.5 max-md:h-10 max-md:flex-1"
+              className="h-9.25 px-3.5 max-md:h-10 max-md:flex-1"
               disabled={roll.state !== "read"}
               onClick={(event) => {
                 setGiven(false);
@@ -167,7 +170,7 @@ export function TeamPage({
           )}
           <Button
             size="lg"
-            className="bg-foreground px-3.5 text-background hover:bg-foreground/85 max-md:h-10 max-md:flex-1"
+            className="h-9.25 bg-foreground px-3.5 text-background hover:bg-foreground/85 max-md:h-10 max-md:flex-1"
             onClick={() => ask({ kind: "mail", team })}
           >
             {t("team.mail.action")}
@@ -203,40 +206,16 @@ export function TeamPage({
               </Button>
             )}
           </div>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3">
-            {(all ? under : under.slice(0, SUBTEAMS)).map((one) => {
-              const theirs = rollOf(work.tree.within(one), work.members);
-              return (
-                <li
-                  key={one.id}
-                  onContextMenu={openMore}
-                  className="relative flex min-h-14 items-center gap-3 rounded-xl border bg-card px-4 py-2 [--status-surface:var(--card)] hover:bg-muted"
-                >
-                  <button
-                    type="button"
-                    data-team={one.id}
-                    className="min-w-0 flex-1 truncate text-left text-sm font-semibold after:absolute after:inset-0 after:rounded-xl rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                    onClick={() => open(one)}
-                  >
-                    {one.name}
-                  </button>
-                  {theirs.state === "read" ? (
-                    <Faces
-                      work={work}
-                      members={theirs.members}
-                      most={SUB_FACES}
-                    />
-                  ) : (
-                    <span className="text-xs text-muted-foreground">
-                      {t(`team.members.${theirs.state}`)}
-                    </span>
-                  )}
-                  <span className="relative">
-                    <TeamMenu team={one} work={work} ask={ask} />
-                  </span>
-                </li>
-              );
-            })}
+          <ul className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
+            {(all ? under : under.slice(0, SUBTEAMS)).map((one) => (
+              <SubteamCard
+                key={one.id}
+                team={one}
+                work={work}
+                ask={ask}
+                open={open}
+              />
+            ))}
           </ul>
         </section>
       )}
@@ -250,7 +229,8 @@ export function TeamPage({
           {held.size > FINDS && (
             <Input
               type="search"
-              className="w-48"
+              // As tall and as pale as the choice of kinds beside it.
+              className="h-7 w-48 rounded-full border-border dark:bg-transparent max-md:h-9"
               value={find}
               onChange={(event) => setFind(event.target.value)}
               placeholder={t("team.findMember")}
@@ -306,5 +286,48 @@ export function TeamPage({
         )}
       </section>
     </div>
+  );
+}
+
+// A team under the one shown. Its ⋯ is out of the way until the card is
+// pointed at or reached by keyboard; a finger holds the card instead.
+function SubteamCard({
+  team,
+  work,
+  ask,
+  open,
+}: {
+  team: Team;
+  work: Teamwork;
+  ask: (change: TeamChange) => void;
+  open: (team: Team) => void;
+}) {
+  const { t } = useEnv();
+  const press = useLongPress();
+  const theirs = rollOf(work.tree.within(team), work.members);
+  return (
+    <li
+      {...press}
+      className="group/card relative flex min-h-15.5 items-center gap-3 rounded-xl border bg-card px-4 py-2 select-none [--status-surface:var(--card)] hover:bg-muted hover:pr-12 has-focus-visible:pr-12 has-aria-expanded:pr-12 touch:pr-4 touch:[-webkit-touch-callout:none]"
+    >
+      <button
+        type="button"
+        data-team={team.id}
+        className="min-w-0 flex-1 truncate rounded-sm text-left text-sm font-semibold outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50"
+        onClick={() => open(team)}
+      >
+        {team.name}
+      </button>
+      {theirs.state === "read" ? (
+        <Faces work={work} members={theirs.members} most={SUB_FACES} />
+      ) : (
+        <span className="text-xs text-muted-foreground">
+          {t(`team.members.${theirs.state}`)}
+        </span>
+      )}
+      <span className="pointer-events-none absolute right-2 opacity-0 group-hover/card:pointer-events-auto group-hover/card:opacity-100 group-has-focus-visible/card:pointer-events-auto group-has-focus-visible/card:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100 touch:group-hover/card:pointer-events-none touch:group-hover/card:opacity-0">
+        <TeamMenu team={team} work={work} ask={ask} />
+      </span>
+    </li>
   );
 }

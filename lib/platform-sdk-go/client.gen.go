@@ -2659,6 +2659,9 @@ func (e OrgBotAccessTarget) Valid() bool {
 
 // Defines values for OrgEventKind.
 const (
+	AppDeleted         OrgEventKind = "app_deleted"
+	AppOwnerDeleted    OrgEventKind = "app_owner_deleted"
+	AppUnpublished     OrgEventKind = "app_unpublished"
 	BotEnded           OrgEventKind = "bot_ended"
 	BotModelLimit      OrgEventKind = "bot_model_limit"
 	BotRegistered      OrgEventKind = "bot_registered"
@@ -2670,6 +2673,12 @@ const (
 // Valid indicates whether the value is a known member of the OrgEventKind enum.
 func (e OrgEventKind) Valid() bool {
 	switch e {
+	case AppDeleted:
+		return true
+	case AppOwnerDeleted:
+		return true
+	case AppUnpublished:
+		return true
 	case BotEnded:
 		return true
 	case BotModelLimit:
@@ -3350,6 +3359,27 @@ type AccessSource struct {
 
 // AccessSourceKind `membership` is the member's own role in the organization; `group` a team the member is in, by a grant or by the team's own roles; `project` a project the member is in, by the project's own roles.
 type AccessSourceKind string
+
+// AccountDeletion defines model for AccountDeletion.
+type AccountDeletion struct {
+	// Connections How many apps the person connected for an organization, which asking disconnects.
+	Connections int `json:"connections"`
+
+	// DueAt When the account is erased; absent where no deletion was asked for. One that is past with `handOver` not empty is held up by those organizations.
+	DueAt *time.Time `json:"dueAt,omitempty"`
+
+	// HandOver The organizations the person owns that have no active owner but them, whether they are active there themselves or are suspended because they asked for the deletion. The deletion waits until each is handed over or deleted.
+	HandOver []OwnedOrganization `json:"handOver"`
+}
+
+// AccountDeletionDue defines model for AccountDeletionDue.
+type AccountDeletionDue struct {
+	// DueAt When the account is erased.
+	DueAt time.Time `json:"dueAt"`
+}
+
+// AgeConfirmed Whether the person confirmed that they are of the age an account takes, 14 or older. A request that makes an account is refused 400 `age_unconfirmed` unless it is true. It is not kept.
+type AgeConfirmed = bool
 
 // App An app's record (ADR-0192 decision 2). Every difference between apps is one of these settings.
 type App struct {
@@ -4421,8 +4451,13 @@ type ChatMessage struct {
 	Id   string          `json:"id"`
 	Kind ChatMessageKind `json:"kind"`
 
+	// Quoted The message `repliedTo` names, given with the reply so that a reader of one page needs no other. Present where `repliedTo` is and that message is still kept.
+	Quoted *ChatQuote `json:"quoted,omitempty"`
+
 	// Recipient The GRN of the member, bot or group it went to.
-	Recipient string  `json:"recipient"`
+	Recipient string `json:"recipient"`
+
+	// RepliedTo The identifier of the message of this chat this one replies to.
 	RepliedTo *string `json:"repliedTo,omitempty"`
 
 	// Sender The GRN of the member or bot who wrote it.
@@ -4442,6 +4477,30 @@ type ChatMessageList struct {
 
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
+// ChatQuote The message `repliedTo` names, given with the reply so that a reader of one page needs no other. Present where `repliedTo` is and that message is still kept.
+type ChatQuote struct {
+	// Again Whether the reply has the same sender and the same whole body as this message: it says it again, and quotes what this message quotes (garam ADR-0418).
+	Again bool `json:"again"`
+
+	// Body Its first 200 characters.
+	Body string `json:"body"`
+
+	// Quoted The message that one said again quotes, through every earlier time it was said. Present where `again` is true and there is one.
+	Quoted *ChatSaid `json:"quoted,omitempty"`
+
+	// Sender The GRN of the member or bot who wrote it.
+	Sender string `json:"sender"`
+}
+
+// ChatSaid The message that one said again quotes, through every earlier time it was said. Present where `again` is true and there is one.
+type ChatSaid struct {
+	// Body Its first 200 characters.
+	Body string `json:"body"`
+
+	// Sender The GRN of the member or bot who wrote it.
+	Sender string `json:"sender"`
 }
 
 // ChatSettings defines model for ChatSettings.
@@ -6060,13 +6119,16 @@ type CoworkQuestionConflict struct {
 	// Limit The most bytes one file holds. Present with `cowork.file_size`.
 	Limit *int64 `json:"limit,omitempty"`
 
+	// Organizations The organizations that stand in the way of deleting an account. Present with `last_owner` from `requestMyDeletion`.
+	Organizations *[]OwnedOrganization `json:"organizations,omitempty"`
+
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
 	// Question A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 	Question *CoworkQuestion `json:"question,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -6908,6 +6970,44 @@ type DeviceTokenRequestClientId string
 // DeviceTokenRequestGrantType defines model for DeviceTokenRequest.GrantType.
 type DeviceTokenRequestGrantType string
 
+// EmailCodeRequest defines model for EmailCodeRequest.
+type EmailCodeRequest struct {
+	// Email Example: alice@example.com
+	Email string `json:"email"`
+}
+
+// EmailCodeSent defines model for EmailCodeSent.
+type EmailCodeSent struct {
+	// ExpiresAt When the code is no longer good.
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Flow What `verifyEmailCode` takes with the code. A client keeps it in memory alone: not in a URL, a cookie or a store.
+	Flow string `json:"flow"`
+}
+
+// EmailCodeVerification defines model for EmailCodeVerification.
+type EmailCodeVerification struct {
+	// AgeConfirmed Whether the person confirmed that they are of the age an account takes, 14 or older. A request that makes an account is refused 400 `age_unconfirmed` unless it is true. It is not kept.
+	AgeConfirmed *AgeConfirmed `json:"ageConfirmed,omitempty"`
+
+	// Code The eight digits of the mail; spaces in it are dropped.
+	//
+	// Example: 1234 5678
+	Code string `json:"code"`
+
+	// Email The address `flow` was answered for.
+	//
+	// Example: alice@example.com
+	Email string `json:"email"`
+	Flow  string `json:"flow"`
+
+	// Nickname The name of the account to make. Absent, the password of the account there is is replaced. An empty one is 400, and is not read as absent.
+	Nickname *string `json:"nickname,omitempty"`
+
+	// Password The new password, bounded and handled as at registration.
+	Password string `json:"password"`
+}
+
 // ErrandAnswerDraft Exactly one of the three.
 type ErrandAnswerDraft struct {
 	// Button The place of the button pressed, from 0.
@@ -7016,10 +7116,13 @@ type Error struct {
 	// Limit The most bytes one file holds. Present with `cowork.file_size`.
 	Limit *int64 `json:"limit,omitempty"`
 
+	// Organizations The organizations that stand in the way of deleting an account. Present with `last_owner` from `requestMyDeletion`.
+	Organizations *[]OwnedOrganization `json:"organizations,omitempty"`
+
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -7651,6 +7754,9 @@ type Language string
 
 // LoginReturnPath defines model for LoginReturnPath.
 type LoginReturnPath struct {
+	// AgeConfirmed Whether the person confirmed on the page they come from that they are of the age an account takes, 14 or older. It is not kept, and changes nothing for an account there is.
+	AgeConfirmed *bool `json:"ageConfirmed,omitempty"`
+
 	// Next The path on the site to land on once signed in: a console path, or the issuer's authorization request the site's `/login` was sent to continue to (ADR-0340).
 	Next *string `json:"next,omitempty"`
 }
@@ -8113,9 +8219,12 @@ type Order struct {
 	ForSubject string `json:"forSubject"`
 	Id         string `json:"id"`
 
-	// Maker The maker organization's identifier.
-	Maker    string    `json:"maker"`
-	PlacedAt time.Time `json:"placedAt"`
+	// Maker The maker organization's identifier when it was ordered.
+	Maker string `json:"maker"`
+
+	// MakerDeleted True once the maker organization was deleted: nobody answers the order any more, and its identifier may name another organization.
+	MakerDeleted *bool     `json:"makerDeleted,omitempty"`
+	PlacedAt     time.Time `json:"placedAt"`
 
 	// PlacedBy The GRN of the person who placed it.
 	PlacedBy string `json:"placedBy"`
@@ -8128,7 +8237,7 @@ type Order struct {
 	State       OrderState `json:"state"`
 	Title       string     `json:"title"`
 
-	// Turn Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn.
+	// Turn Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn or its maker was deleted.
 	Turn OrderTurn `json:"turn"`
 }
 
@@ -8138,7 +8247,7 @@ type OrderFor string
 // OrderState defines model for Order.State.
 type OrderState string
 
-// OrderTurn Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn.
+// OrderTurn Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn or its maker was deleted.
 type OrderTurn string
 
 // OrderDetail defines model for OrderDetail.
@@ -8237,12 +8346,38 @@ type OrgBotAccessList struct {
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
-// OrgDeletionCounts How many of each kind the deletion removes. Every one of these can be created again; what cannot is on `OrgDeletionPreview` itself.
+// OrgDeletionApp defines model for OrgDeletionApp.
+type OrgDeletionApp struct {
+	// BotsLeft The bots those organizations run through it on their own clusters. They stay there with their storage, and garam no longer reaches them.
+	BotsLeft int    `json:"botsLeft"`
+	Name     string `json:"name"`
+
+	// Organizations How many other organizations installed it.
+	Organizations int `json:"organizations"`
+}
+
+// OrgDeletionCluster defines model for OrgDeletionCluster.
+type OrgDeletionCluster struct {
+	// Bots The bots it runs, each with its storage.
+	Bots int    `json:"bots"`
+	Name string `json:"name"`
+
+	// Reachable Whether the cluster can be told to take them away. Where it cannot, because it is silent, only reports or has not done so for minutes, the bots and their storage stay there after the deletion, for the cluster's administrator to remove.
+	Reachable bool `json:"reachable"`
+}
+
+// OrgDeletionCounts How many of each kind the deletion removes. What it reaches outside the organization is on `OrgDeletionPreview` itself.
 //
 // A zero means the organization holds none of that kind. It never means the caller may not see them: no count here is filtered by what the caller could list, because the deletion is not filtered either — the cascade takes every row whatever the caller may read. A count narrowed to what one caller can see would under-report what the deletion destroys, which is the failure this operation exists to prevent. The one permission is on the operation itself.
 type OrgDeletionCounts struct {
 	// Bots Bots, each taking its operator assignment with it.
 	Bots int `json:"bots"`
+
+	// Documents Cowork pages and canvases, those in the trash and those the bots keep their memory in as well.
+	Documents int `json:"documents"`
+
+	// Files Files in Cowork, those in the trash as well.
+	Files int `json:"files"`
 
 	// Groups Groups, each taking its membership rows with it.
 	Groups int `json:"groups"`
@@ -8265,29 +8400,44 @@ type OrgDeletionCounts struct {
 
 // OrgDeletionPreview What deleting one organization would destroy, read from the server rather than assembled from what a caller happens to hold. A count taken from a list the caller already has is wrong exactly when that list is filtered or stale, which is when the answer matters most.
 type OrgDeletionPreview struct {
-	// Counts How many of each kind the deletion removes. Every one of these can be created again; what cannot is on `OrgDeletionPreview` itself.
+	// Apps The organization's apps that other organizations installed. Each is uninstalled from them, and their `listOrgEvents` says why.
+	Apps []OrgDeletionApp `json:"apps"`
+
+	// Clusters The organization's clusters that still run bots garam declared there.
+	Clusters []OrgDeletionCluster `json:"clusters"`
+
+	// Confirmation What `deleteOrg` takes to delete what this answered.
+	Confirmation string `json:"confirmation"`
+
+	// Counts How many of each kind the deletion removes. What it reaches outside the organization is on `OrgDeletionPreview` itself.
 	//
 	// A zero means the organization holds none of that kind. It never means the caller may not see them: no count here is filtered by what the caller could list, because the deletion is not filtered either — the cascade takes every row whatever the caller may read. A count narrowed to what one caller can see would under-report what the deletion destroys, which is the failure this operation exists to prevent. The one permission is on the operation itself.
 	Counts OrgDeletionCounts `json:"counts"`
+
+	// OrdersKept Orders placed with the organization by others, which stay with who placed them.
+	OrdersKept int `json:"ordersKept"`
 }
 
 // OrgEvent defines model for OrgEvent.
 type OrgEvent struct {
 	At time.Time `json:"at"`
 
-	// Detail The role a member came in with, the bot's name, the mail's subject, or, for `bot_model_limit`, the route, the model and the limit, as `<route> <model> <limit>`.
+	// BotsLeft Of an app no longer installed, the bots this organization ran through it on its own clusters. They stay there with their storage until the cluster's administrator removes them. Absent where there was none.
+	BotsLeft *int `json:"botsLeft,omitempty"`
+
+	// Detail The role a member came in with, the bot's name, the mail's subject, the app's name, or, for `bot_model_limit`, the route, the model and the limit, as `<route> <model> <limit>`.
 	Detail string `json:"detail"`
 	Id     string `json:"id"`
 
-	// Kind `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103).
+	// Kind `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103). The three of an app say why one of another organization is no longer installed: its owner deleted it, made it private, or was deleted itself. The last is said once the owner is gone; until then the app reads as deleted.
 	Kind OrgEventKind `json:"kind"`
 
-	// Who The GRN of the principal it concerns.
+	// Who The GRN of the principal it concerns; of an app, the organization that owned it.
 	Who     string `json:"who"`
 	WhoName string `json:"whoName"`
 }
 
-// OrgEventKind `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103).
+// OrgEventKind `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103). The three of an app say why one of another organization is no longer installed: its owner deleted it, made it private, or was deleted itself. The last is said once the owner is gone; until then the app reads as deleted.
 type OrgEventKind string
 
 // OrgEventList defines model for OrgEventList.
@@ -8399,6 +8549,16 @@ type OrganizationPatch struct {
 	Name    *string `json:"name,omitempty"`
 }
 
+// OwnedOrganization defines model for OwnedOrganization.
+type OwnedOrganization struct {
+	Name string `json:"name"`
+
+	// Slug The organization's identifier, as its path names it.
+	//
+	// Example: acme
+	Slug string `json:"slug"`
+}
+
 // OwnershipTransfer defines model for OwnershipTransfer.
 type OwnershipTransfer struct {
 	// To GRN of the member who becomes an owner.
@@ -8422,19 +8582,24 @@ type PasswordLogin struct {
 	// Password Sent on this request only. It is never returned by any endpoint, never logged, and never placed in an error message (ADR-0041).
 	Password string `json:"password"`
 
-	// Username Example: alice
+	// Username The account's username, or the address of an account made with an email address: a value with `@` is an address.
+	//
+	// Example: alice
 	Username string `json:"username"`
 }
 
 // PasswordRegistration defines model for PasswordRegistration.
 type PasswordRegistration struct {
+	// AgeConfirmed Whether the person confirmed that they are of the age an account takes, 14 or older. A request that makes an account is refused 400 `age_unconfirmed` unless it is true. It is not kept.
+	AgeConfirmed *AgeConfirmed `json:"ageConfirmed,omitempty"`
+
 	// InvitationToken The invitation being accepted, where the person registers from one. It names the organization and the role the new account joins with. Absent, the account joins nothing.
 	InvitationToken *string `json:"invitationToken,omitempty"`
 
 	// Password At least 15 characters, at most 128 bytes. Handled as the login password is: never returned, logged, or echoed.
 	Password string `json:"password"`
 
-	// Username Lowercase letters, digits and `-`. It becomes the account's GRN identifier under the reserved `local-` prefix, which no provider subject may claim, so a local account and a provider account can never resolve to one user row (ADR-0041).
+	// Username Lowercase letters, digits and `-`. It names the sign-in and is the account's first nickname. The account's GRN is drawn at random and does not hold it (ADR-0421).
 	//
 	// Example: alice
 	Username string `json:"username"`
@@ -9058,10 +9223,13 @@ type RegistrationGone struct {
 	// Limit The most bytes one file holds. Present with `cowork.file_size`.
 	Limit *int64 `json:"limit,omitempty"`
 
+	// Organizations The organizations that stand in the way of deleting an account. Present with `last_owner` from `requestMyDeletion`.
+	Organizations *[]OwnedOrganization `json:"organizations,omitempty"`
+
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// RegistrationState The registration ended. Absent where the caller is not told there is one.
@@ -10065,6 +10233,12 @@ type ListOrgsParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// DeleteOrgParams defines parameters for DeleteOrg.
+type DeleteOrgParams struct {
+	// Confirmation The `confirmation` of the preview the caller was shown.
+	Confirmation *string `form:"confirmation,omitempty" json:"confirmation,omitempty"`
+}
+
 // ListAuditRecordsParams defines parameters for ListAuditRecords.
 type ListAuditRecordsParams struct {
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -10717,6 +10891,12 @@ type DecideDeviceCodeJSONRequestBody = DeviceDecision
 
 // DeviceTokenFormdataRequestBody defines body for DeviceToken for application/x-www-form-urlencoded ContentType.
 type DeviceTokenFormdataRequestBody = DeviceTokenRequest
+
+// RequestEmailCodeJSONRequestBody defines body for RequestEmailCode for application/json ContentType.
+type RequestEmailCodeJSONRequestBody = EmailCodeRequest
+
+// VerifyEmailCodeJSONRequestBody defines body for VerifyEmailCode for application/json ContentType.
+type VerifyEmailCodeJSONRequestBody = EmailCodeVerification
 
 // LoginWithReturnPathFormdataRequestBody defines body for LoginWithReturnPath for application/x-www-form-urlencoded ContentType.
 type LoginWithReturnPathFormdataRequestBody = LoginReturnPath
@@ -11506,6 +11686,7 @@ type ClientInterface interface {
 	// OauthCallback Complete the OAuth authorization code flow.
 	//
 	// Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path or the authorization request the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
+	// A sign-in that finds no account makes one only where the login was started with `ageConfirmed` true. Otherwise nothing is made, neither an account nor a session, and it redirects to the site's `/register?age=required`, with where the login was to land as `/login` takes it (`next` or `continue`); the person confirms their age there and starts the login again. An account whose erasing has begun is not signed in, and is sent to the site's `/login?error=account_erasing`.
 	//
 	// Corresponds with GET /v1/auth/callback/{provider} (the `OauthCallback` operationId).
 	OauthCallback(ctx context.Context, provider Provider, params *OauthCallbackParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11592,6 +11773,50 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/auth/device/token (the `DeviceToken` operationId).
 	DeviceTokenWithFormdataBody(ctx context.Context, body DeviceTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RequestEmailCodeWithBody Mail a code that proves an email address.
+	//
+	// Mails eight digits to the address and answers the `flow` that `verifyEmailCode` takes with them (ADR-0421). It signs nobody in and makes nothing.
+	// **Whether the address has an account is in no answer**: this does not look, so the answer, the mail and the time taken are the same for one that has and one that has not. Only who holds the mailbox learns it, from `verifyEmailCode`.
+	// The address is ASCII; its letters are made small and the spaces round it dropped before it is mailed to, and any other is 400. Where this garam sends no mail it is 409 `mail_unconfigured`, and an address that bounced or reported garam's mail as spam is 409 `mail_suppressed`. Codes are counted by address, by client and for the deployment, and past a bound the answer is 429. A mail the service refused or could not be reached for is 503 `mail_failed`. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/auth/email/code (the `RequestEmailCode` operationId).
+	RequestEmailCodeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RequestEmailCode Mail a code that proves an email address.
+	//
+	// Mails eight digits to the address and answers the `flow` that `verifyEmailCode` takes with them (ADR-0421). It signs nobody in and makes nothing.
+	// **Whether the address has an account is in no answer**: this does not look, so the answer, the mail and the time taken are the same for one that has and one that has not. Only who holds the mailbox learns it, from `verifyEmailCode`.
+	// The address is ASCII; its letters are made small and the spaces round it dropped before it is mailed to, and any other is 400. Where this garam sends no mail it is 409 `mail_unconfigured`, and an address that bounced or reported garam's mail as spam is 409 `mail_suppressed`. Codes are counted by address, by client and for the deployment, and past a bound the answer is 429. A mail the service refused or could not be reached for is 503 `mail_failed`. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/auth/email/code (the `RequestEmailCode` operationId).
+	RequestEmailCode(ctx context.Context, body RequestEmailCodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// VerifyEmailCodeWithBody Make an account or replace its password with a mailed code, and sign in.
+	//
+	// With `nickname` it makes the account of the address, and without one it replaces the password of the account there is; either sets the `garam_session` cookie (ADR-0421). Replacing the password ends every other sign-in of the account and every other code of its address, and is told to the address by mail.
+	// A code is good once, until its `expiresAt` and for five tries. A wrong one, one that lapsed or is spent, another address and an unknown `flow` are one refusal, 401 `code_rejected`. With a right code, a `nickname` for an address that has an account is 409 `account_exists`, and none for an address that has no account is 409 `account_absent`: nothing has changed then and the code is still good, so a client asks the person and sends it again the other way. With a right code and no other, an address whose account's erasing has begun is 409 `account_erasing`, with a `nickname` or without: nothing has changed and the code is not spent. A wrong code says nothing of the account.
+	// What the request says by itself is refused before the code is looked at, which costs no try: an address or a password out of bounds is 400, so is an empty `nickname`, and a `nickname` without `ageConfirmed` true is 400 `age_unconfirmed`. Passwords hashed at one time are bounded, so this answers 429 under load. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/auth/email/verify (the `VerifyEmailCode` operationId).
+	VerifyEmailCodeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// VerifyEmailCode Make an account or replace its password with a mailed code, and sign in.
+	//
+	// With `nickname` it makes the account of the address, and without one it replaces the password of the account there is; either sets the `garam_session` cookie (ADR-0421). Replacing the password ends every other sign-in of the account and every other code of its address, and is told to the address by mail.
+	// A code is good once, until its `expiresAt` and for five tries. A wrong one, one that lapsed or is spent, another address and an unknown `flow` are one refusal, 401 `code_rejected`. With a right code, a `nickname` for an address that has an account is 409 `account_exists`, and none for an address that has no account is 409 `account_absent`: nothing has changed then and the code is still good, so a client asks the person and sends it again the other way. With a right code and no other, an address whose account's erasing has begun is 409 `account_erasing`, with a `nickname` or without: nothing has changed and the code is not spent. A wrong code says nothing of the account.
+	// What the request says by itself is refused before the code is looked at, which costs no try: an address or a password out of bounds is 400, so is an empty `nickname`, and a `nickname` without `ageConfirmed` true is 400 `age_unconfirmed`. Passwords hashed at one time are bounded, so this answers 429 under load. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/auth/email/verify (the `VerifyEmailCode` operationId).
+	VerifyEmailCode(ctx context.Context, body VerifyEmailCodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// Login Start the OAuth authorization code flow.
 	//
 	// Redirects to the provider's authorization URL. Sets short-lived cookies carrying the OIDC state and PKCE verifier, which the callback validates.
@@ -11601,7 +11826,7 @@ type ClientInterface interface {
 
 	// LoginWithReturnPathWithBody Start the OAuth flow, landing on a console path or an authorization request afterwards.
 	//
-	// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+	// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body, so a path that names an invitation is in no URL sent to the provider (ADR-0006), and nothing in this answer repeats it. A callback that makes no account for want of `ageConfirmed` gives it back in the address of the site's `/register`, as it is in the address of `/login`. `ageConfirmed` is held beside it, and only the callback that would make a new account reads it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11610,7 +11835,7 @@ type ClientInterface interface {
 
 	// LoginWithReturnPathWithFormdataBody Start the OAuth flow, landing on a console path or an authorization request afterwards.
 	//
-	// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+	// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body, so a path that names an invitation is in no URL sent to the provider (ADR-0006), and nothing in this answer repeats it. A callback that makes no account for want of `ageConfirmed` gives it back in the address of the site's `/register`, as it is in the address of `/login`. `ageConfirmed` is held beside it, and only the callback that would make a new account reads it.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type.
 	//
@@ -11622,18 +11847,18 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/auth/logout (the `Logout` operationId).
 	Logout(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// LoginPasswordWithBody Sign in with a username and a password.
+	// LoginPasswordWithBody Sign in with a username or an email address and a password.
 	//
-	// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Verifications live at one time are bounded, so this answers 429 under load rather than hashing (ADR-0030's shape).
+	// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Tries that fail are counted for a name and the client together, for the name alone more loosely, for the client and for the deployment, and past any bound this answers 429 rather than hashing. A name no account holds is counted as one that has one, so a 429 says nothing of it either. An account whose erasing has begun is refused 409 `account_erasing`, once its password was right. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/auth/password/login (the `LoginPassword` operationId).
 	LoginPasswordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// LoginPassword Sign in with a username and a password.
+	// LoginPassword Sign in with a username or an email address and a password.
 	//
-	// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Verifications live at one time are bounded, so this answers 429 under load rather than hashing (ADR-0030's shape).
+	// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Tries that fail are counted for a name and the client together, for the name alone more loosely, for the client and for the deployment, and past any bound this answers 429 rather than hashing. A name no account holds is counted as one that has one, so a 429 says nothing of it either. An account whose erasing has begun is refused 409 `account_erasing`, once its password was right. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11643,6 +11868,7 @@ type ClientInterface interface {
 	// RegisterPasswordWithBody Create a password account and sign in.
 	//
 	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+	// Without `ageConfirmed` true it is refused 400 `age_unconfirmed`, and nothing is made. Where this garam mails codes, a new account has an email address or a provider's, and this is refused 409 `email_required`, with an invitation as without one (ADR-0421). A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11652,6 +11878,7 @@ type ClientInterface interface {
 	// RegisterPassword Create a password account and sign in.
 	//
 	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+	// Without `ageConfirmed` true it is refused 400 `age_unconfirmed`, and nothing is made. Where this garam mails codes, a new account has an email address or a provider's, and this is refused 409 `email_required`, with an invitation as without one (ADR-0421). A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11660,7 +11887,7 @@ type ClientInterface interface {
 
 	// ListProviders List the enabled sign-in providers.
 	//
-	// Public endpoint naming the sign-in providers the server has registered. A name absent from the list has no login route: `/v1/auth/login/{provider}` is generic and answers 404 for a provider nothing registered.
+	// Public endpoint naming the sign-in providers the server has registered. A name absent from the list has no login route: `/v1/auth/login/{provider}` is generic and answers 404 for a provider nothing registered. `email` is not a provider: it is in the list where this garam mails codes to sign up with (`requestEmailCode`), and has no login route.
 	//
 	// Corresponds with GET /v1/auth/providers (the `ListProviders` operationId).
 	ListProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11681,7 +11908,7 @@ type ClientInterface interface {
 
 	// AcceptInvitation Accept an invitation.
 	//
-	// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is. An invitation mailed to an address is accepted only by an account whose verified sign-in email is that address, and another account holding a verified email is refused 403 `invitation_other_account`; an account holding none accepts it as it would a link (garam-server ADR-0359).
+	// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is. An invitation mailed to an address is accepted only by an account whose verified sign-in email is that address, and another account holding a verified email is refused 403 `invitation_other_account`; an account holding none accepts it as it would a link (garam-server ADR-0359). An account whose deletion was asked for accepts none: 403 `account_closing`.
 	//
 	// Corresponds with POST /v1/invitations/{token}/accept (the `AcceptInvitation` operationId).
 	AcceptInvitation(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12044,6 +12271,28 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/me/cowork/tasks/done (the `ListMyDoneCoworkTasks` operationId).
 	ListMyDoneCoworkTasks(ctx context.Context, params *ListMyDoneCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CancelMyDeletion Keep the signed-in user's account.
+	//
+	// Takes the deletion back until erasing begins, past its date as well, and does nothing where none was asked for. The person has their organizations again, except where an administrator suspended them. The sign-ins and the app connections it ended do not come back (ADR-0420). Once erasing has begun it is refused 409 `account_erasing`. It is called as `getMyDeletion` is.
+	//
+	// Corresponds with DELETE /v1/me/deletion (the `CancelMyDeletion` operationId).
+	CancelMyDeletion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyDeletion Read what deleting the signed-in user's account would do, and whether it is due.
+	//
+	// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+	//
+	// Corresponds with GET /v1/me/deletion (the `GetMyDeletion` operationId).
+	GetMyDeletion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RequestMyDeletion Ask for the signed-in user's account to be deleted.
+	//
+	// Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
+	// Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+	//
+	// Corresponds with PUT /v1/me/deletion (the `RequestMyDeletion` operationId).
+	RequestMyDeletion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMyErrands List the errands a PC of the caller's is to do or has in hand.
 	//
 	// The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
@@ -12313,7 +12562,7 @@ type ClientInterface interface {
 
 	// CreateOrgWithBody Create an organization.
 	//
-	// The creator becomes the org's first `owner`.
+	// The creator becomes the org's first `owner`. An account whose deletion was asked for makes none, also beside the request that asks: 403 `account_closing`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12322,7 +12571,7 @@ type ClientInterface interface {
 
 	// CreateOrg Create an organization.
 	//
-	// The creator becomes the org's first `owner`.
+	// The creator becomes the org's first `owner`. An account whose deletion was asked for makes none, also beside the request that asks: 403 `account_closing`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12331,8 +12580,18 @@ type ClientInterface interface {
 
 	// DeleteOrg Delete an organization. Requires the `owner` role.
 	//
+	// Deletes the organization and what it holds, once its clusters have taken its bots and their storage away.
+	//
+	// `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
+	//
+	// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+	//
+	// Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
+	//
+	// An order another organization or person placed with this one stays with who placed it, with its conversation and files.
+	//
 	// Corresponds with DELETE /v1/orgs/{org} (the `DeleteOrg` operationId).
-	DeleteOrg(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteOrg(ctx context.Context, org Org, params *DeleteOrgParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetOrg Get an organization. Requires the `member` role.
 	//
@@ -14038,7 +14297,7 @@ type ClientInterface interface {
 
 	// GetOrgDeletionPreview What deleting the organization would destroy. Requires the `owner` role.
 	//
-	// What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts: an organization written to after this answers is deleted with what it holds then.
+	// What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts. `confirmation` stands for the members, the installations of the organization's apps and the clusters this answered, and `deleteOrg` refuses it once they changed. Of anything else, an organization written to after this answers is deleted with what it holds then.
 	//
 	// The counts are of the resources keyed on the organization itself. What is keyed on those in turn goes with its parent and is not counted apart from it — a group's members with the group, a project's members with the project, a bot's assignment with the bot, and an operator's keys with the operator.
 	//
@@ -14498,7 +14757,7 @@ type ClientInterface interface {
 
 	// CreateInvitationWithBody Create an invitation. Requires the `admin` role.
 	//
-	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359).
+	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359). An account whose deletion was asked for invites nobody: 403 `account_closing`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14507,7 +14766,7 @@ type ClientInterface interface {
 
 	// CreateInvitation Create an invitation. Requires the `admin` role.
 	//
-	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359).
+	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359). An account whose deletion was asked for invites nobody: 403 `account_closing`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -16619,6 +16878,7 @@ func (c *Client) PostUserInfo(ctx context.Context, reqEditors ...RequestEditorFn
 // OauthCallback Complete the OAuth authorization code flow.
 //
 // Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path or the authorization request the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
+// A sign-in that finds no account makes one only where the login was started with `ageConfirmed` true. Otherwise nothing is made, neither an account nor a session, and it redirects to the site's `/register?age=required`, with where the login was to land as `/login` takes it (`next` or `continue`); the person confirms their age there and starts the login again. An account whose erasing has begun is not signed in, and is sent to the site's `/login?error=account_erasing`.
 //
 // Corresponds with GET /v1/auth/callback/{provider} (the `OauthCallback` operationId).
 func (c *Client) OauthCallback(ctx context.Context, provider Provider, params *OauthCallbackParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16795,6 +17055,90 @@ func (c *Client) DeviceTokenWithFormdataBody(ctx context.Context, body DeviceTok
 	return c.Client.Do(req)
 }
 
+// RequestEmailCodeWithBody Mail a code that proves an email address.
+//
+// Mails eight digits to the address and answers the `flow` that `verifyEmailCode` takes with them (ADR-0421). It signs nobody in and makes nothing.
+// **Whether the address has an account is in no answer**: this does not look, so the answer, the mail and the time taken are the same for one that has and one that has not. Only who holds the mailbox learns it, from `verifyEmailCode`.
+// The address is ASCII; its letters are made small and the spaces round it dropped before it is mailed to, and any other is 400. Where this garam sends no mail it is 409 `mail_unconfigured`, and an address that bounced or reported garam's mail as spam is 409 `mail_suppressed`. Codes are counted by address, by client and for the deployment, and past a bound the answer is 429. A mail the service refused or could not be reached for is 503 `mail_failed`. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/auth/email/code (the `RequestEmailCode` operationId).
+func (c *Client) RequestEmailCodeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestEmailCodeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RequestEmailCode Mail a code that proves an email address.
+//
+// Mails eight digits to the address and answers the `flow` that `verifyEmailCode` takes with them (ADR-0421). It signs nobody in and makes nothing.
+// **Whether the address has an account is in no answer**: this does not look, so the answer, the mail and the time taken are the same for one that has and one that has not. Only who holds the mailbox learns it, from `verifyEmailCode`.
+// The address is ASCII; its letters are made small and the spaces round it dropped before it is mailed to, and any other is 400. Where this garam sends no mail it is 409 `mail_unconfigured`, and an address that bounced or reported garam's mail as spam is 409 `mail_suppressed`. Codes are counted by address, by client and for the deployment, and past a bound the answer is 429. A mail the service refused or could not be reached for is 503 `mail_failed`. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/auth/email/code (the `RequestEmailCode` operationId).
+func (c *Client) RequestEmailCode(ctx context.Context, body RequestEmailCodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestEmailCodeRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// VerifyEmailCodeWithBody Make an account or replace its password with a mailed code, and sign in.
+//
+// With `nickname` it makes the account of the address, and without one it replaces the password of the account there is; either sets the `garam_session` cookie (ADR-0421). Replacing the password ends every other sign-in of the account and every other code of its address, and is told to the address by mail.
+// A code is good once, until its `expiresAt` and for five tries. A wrong one, one that lapsed or is spent, another address and an unknown `flow` are one refusal, 401 `code_rejected`. With a right code, a `nickname` for an address that has an account is 409 `account_exists`, and none for an address that has no account is 409 `account_absent`: nothing has changed then and the code is still good, so a client asks the person and sends it again the other way. With a right code and no other, an address whose account's erasing has begun is 409 `account_erasing`, with a `nickname` or without: nothing has changed and the code is not spent. A wrong code says nothing of the account.
+// What the request says by itself is refused before the code is looked at, which costs no try: an address or a password out of bounds is 400, so is an empty `nickname`, and a `nickname` without `ageConfirmed` true is 400 `age_unconfirmed`. Passwords hashed at one time are bounded, so this answers 429 under load. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/auth/email/verify (the `VerifyEmailCode` operationId).
+func (c *Client) VerifyEmailCodeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewVerifyEmailCodeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// VerifyEmailCode Make an account or replace its password with a mailed code, and sign in.
+//
+// With `nickname` it makes the account of the address, and without one it replaces the password of the account there is; either sets the `garam_session` cookie (ADR-0421). Replacing the password ends every other sign-in of the account and every other code of its address, and is told to the address by mail.
+// A code is good once, until its `expiresAt` and for five tries. A wrong one, one that lapsed or is spent, another address and an unknown `flow` are one refusal, 401 `code_rejected`. With a right code, a `nickname` for an address that has an account is 409 `account_exists`, and none for an address that has no account is 409 `account_absent`: nothing has changed then and the code is still good, so a client asks the person and sends it again the other way. With a right code and no other, an address whose account's erasing has begun is 409 `account_erasing`, with a `nickname` or without: nothing has changed and the code is not spent. A wrong code says nothing of the account.
+// What the request says by itself is refused before the code is looked at, which costs no try: an address or a password out of bounds is 400, so is an empty `nickname`, and a `nickname` without `ageConfirmed` true is 400 `age_unconfirmed`. Passwords hashed at one time are bounded, so this answers 429 under load. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/auth/email/verify (the `VerifyEmailCode` operationId).
+func (c *Client) VerifyEmailCode(ctx context.Context, body VerifyEmailCodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewVerifyEmailCodeRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // Login Start the OAuth authorization code flow.
 //
 // Redirects to the provider's authorization URL. Sets short-lived cookies carrying the OIDC state and PKCE verifier, which the callback validates.
@@ -16814,7 +17158,7 @@ func (c *Client) Login(ctx context.Context, provider Provider, reqEditors ...Req
 
 // LoginWithReturnPathWithBody Start the OAuth flow, landing on a console path or an authorization request afterwards.
 //
-// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body, so a path that names an invitation is in no URL sent to the provider (ADR-0006), and nothing in this answer repeats it. A callback that makes no account for want of `ageConfirmed` gives it back in the address of the site's `/register`, as it is in the address of `/login`. `ageConfirmed` is held beside it, and only the callback that would make a new account reads it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16833,7 +17177,7 @@ func (c *Client) LoginWithReturnPathWithBody(ctx context.Context, provider Provi
 
 // LoginWithReturnPathWithFormdataBody Start the OAuth flow, landing on a console path or an authorization request afterwards.
 //
-// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body, so a path that names an invitation is in no URL sent to the provider (ADR-0006), and nothing in this answer repeats it. A callback that makes no account for want of `ageConfirmed` gives it back in the address of the site's `/register`, as it is in the address of `/login`. `ageConfirmed` is held beside it, and only the callback that would make a new account reads it.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type.
 //
@@ -16865,9 +17209,9 @@ func (c *Client) Logout(ctx context.Context, reqEditors ...RequestEditorFn) (*ht
 	return c.Client.Do(req)
 }
 
-// LoginPasswordWithBody Sign in with a username and a password.
+// LoginPasswordWithBody Sign in with a username or an email address and a password.
 //
-// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Verifications live at one time are bounded, so this answers 429 under load rather than hashing (ADR-0030's shape).
+// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Tries that fail are counted for a name and the client together, for the name alone more loosely, for the client and for the deployment, and past any bound this answers 429 rather than hashing. A name no account holds is counted as one that has one, so a 429 says nothing of it either. An account whose erasing has begun is refused 409 `account_erasing`, once its password was right. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16884,9 +17228,9 @@ func (c *Client) LoginPasswordWithBody(ctx context.Context, contentType string, 
 	return c.Client.Do(req)
 }
 
-// LoginPassword Sign in with a username and a password.
+// LoginPassword Sign in with a username or an email address and a password.
 //
-// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Verifications live at one time are bounded, so this answers 429 under load rather than hashing (ADR-0030's shape).
+// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Tries that fail are counted for a name and the client together, for the name alone more loosely, for the client and for the deployment, and past any bound this answers 429 rather than hashing. A name no account holds is counted as one that has one, so a 429 says nothing of it either. An account whose erasing has begun is refused 409 `account_erasing`, once its password was right. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16906,6 +17250,7 @@ func (c *Client) LoginPassword(ctx context.Context, body LoginPasswordJSONReques
 // RegisterPasswordWithBody Create a password account and sign in.
 //
 // Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+// Without `ageConfirmed` true it is refused 400 `age_unconfirmed`, and nothing is made. Where this garam mails codes, a new account has an email address or a provider's, and this is refused 409 `email_required`, with an invitation as without one (ADR-0421). A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16925,6 +17270,7 @@ func (c *Client) RegisterPasswordWithBody(ctx context.Context, contentType strin
 // RegisterPassword Create a password account and sign in.
 //
 // Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+// Without `ageConfirmed` true it is refused 400 `age_unconfirmed`, and nothing is made. Where this garam mails codes, a new account has an email address or a provider's, and this is refused 409 `email_required`, with an invitation as without one (ADR-0421). A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16943,7 +17289,7 @@ func (c *Client) RegisterPassword(ctx context.Context, body RegisterPasswordJSON
 
 // ListProviders List the enabled sign-in providers.
 //
-// Public endpoint naming the sign-in providers the server has registered. A name absent from the list has no login route: `/v1/auth/login/{provider}` is generic and answers 404 for a provider nothing registered.
+// Public endpoint naming the sign-in providers the server has registered. A name absent from the list has no login route: `/v1/auth/login/{provider}` is generic and answers 404 for a provider nothing registered. `email` is not a provider: it is in the list where this garam mails codes to sign up with (`requestEmailCode`), and has no login route.
 //
 // Corresponds with GET /v1/auth/providers (the `ListProviders` operationId).
 func (c *Client) ListProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16994,7 +17340,7 @@ func (c *Client) GetInvitation(ctx context.Context, token string, reqEditors ...
 
 // AcceptInvitation Accept an invitation.
 //
-// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is. An invitation mailed to an address is accepted only by an account whose verified sign-in email is that address, and another account holding a verified email is refused 403 `invitation_other_account`; an account holding none accepts it as it would a link (garam-server ADR-0359).
+// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is. An invitation mailed to an address is accepted only by an account whose verified sign-in email is that address, and another account holding a verified email is refused 403 `invitation_other_account`; an account holding none accepts it as it would a link (garam-server ADR-0359). An account whose deletion was asked for accepts none: 403 `account_closing`.
 //
 // Corresponds with POST /v1/invitations/{token}/accept (the `AcceptInvitation` operationId).
 func (c *Client) AcceptInvitation(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17807,6 +18153,58 @@ func (c *Client) ListMyDoneCoworkTasks(ctx context.Context, params *ListMyDoneCo
 	return c.Client.Do(req)
 }
 
+// CancelMyDeletion Keep the signed-in user's account.
+//
+// Takes the deletion back until erasing begins, past its date as well, and does nothing where none was asked for. The person has their organizations again, except where an administrator suspended them. The sign-ins and the app connections it ended do not come back (ADR-0420). Once erasing has begun it is refused 409 `account_erasing`. It is called as `getMyDeletion` is.
+//
+// Corresponds with DELETE /v1/me/deletion (the `CancelMyDeletion` operationId).
+func (c *Client) CancelMyDeletion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelMyDeletionRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyDeletion Read what deleting the signed-in user's account would do, and whether it is due.
+//
+// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+//
+// Corresponds with GET /v1/me/deletion (the `GetMyDeletion` operationId).
+func (c *Client) GetMyDeletion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyDeletionRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RequestMyDeletion Ask for the signed-in user's account to be deleted.
+//
+// Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
+// Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+//
+// Corresponds with PUT /v1/me/deletion (the `RequestMyDeletion` operationId).
+func (c *Client) RequestMyDeletion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestMyDeletionRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListMyErrands List the errands a PC of the caller's is to do or has in hand.
 //
 // The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
@@ -18356,7 +18754,7 @@ func (c *Client) ListOrgs(ctx context.Context, params *ListOrgsParams, reqEditor
 
 // CreateOrgWithBody Create an organization.
 //
-// The creator becomes the org's first `owner`.
+// The creator becomes the org's first `owner`. An account whose deletion was asked for makes none, also beside the request that asks: 403 `account_closing`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18375,7 +18773,7 @@ func (c *Client) CreateOrgWithBody(ctx context.Context, contentType string, body
 
 // CreateOrg Create an organization.
 //
-// The creator becomes the org's first `owner`.
+// The creator becomes the org's first `owner`. An account whose deletion was asked for makes none, also beside the request that asks: 403 `account_closing`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18394,9 +18792,19 @@ func (c *Client) CreateOrg(ctx context.Context, body CreateOrgJSONRequestBody, r
 
 // DeleteOrg Delete an organization. Requires the `owner` role.
 //
+// Deletes the organization and what it holds, once its clusters have taken its bots and their storage away.
+//
+// `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
+//
+// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+//
+// Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
+//
+// An order another organization or person placed with this one stays with who placed it, with its conversation and files.
+//
 // Corresponds with DELETE /v1/orgs/{org} (the `DeleteOrg` operationId).
-func (c *Client) DeleteOrg(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteOrgRequest(c.Server, org)
+func (c *Client) DeleteOrg(ctx context.Context, org Org, params *DeleteOrgParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteOrgRequest(c.Server, org, params)
 	if err != nil {
 		return nil, err
 	}
@@ -22059,7 +22467,7 @@ func (c *Client) ListCredentialEvents(ctx context.Context, org Org, params *List
 
 // GetOrgDeletionPreview What deleting the organization would destroy. Requires the `owner` role.
 //
-// What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts: an organization written to after this answers is deleted with what it holds then.
+// What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts. `confirmation` stands for the members, the installations of the organization's apps and the clusters this answered, and `deleteOrg` refuses it once they changed. Of anything else, an organization written to after this answers is deleted with what it holds then.
 //
 // The counts are of the resources keyed on the organization itself. What is keyed on those in turn goes with its parent and is not counted apart from it — a group's members with the group, a project's members with the project, a bot's assignment with the bot, and an operator's keys with the operator.
 //
@@ -23079,7 +23487,7 @@ func (c *Client) ListInvitations(ctx context.Context, org Org, params *ListInvit
 
 // CreateInvitationWithBody Create an invitation. Requires the `admin` role.
 //
-// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359).
+// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359). An account whose deletion was asked for invites nobody: 403 `account_closing`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -23098,7 +23506,7 @@ func (c *Client) CreateInvitationWithBody(ctx context.Context, org Org, contentT
 
 // CreateInvitation Create an invitation. Requires the `admin` role.
 //
-// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359).
+// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359). An account whose deletion was asked for invites nobody: 403 `account_closing`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -27831,6 +28239,86 @@ func NewDeviceTokenRequestWithBody(server string, contentType string, body io.Re
 	return req, nil
 }
 
+// NewRequestEmailCodeRequest calls the generic RequestEmailCode builder with application/json body
+func NewRequestEmailCodeRequest(server string, body RequestEmailCodeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRequestEmailCodeRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRequestEmailCodeRequestWithBody constructs an http.Request for the RequestEmailCode method, with any body, and a specified content type
+func NewRequestEmailCodeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/auth/email/code"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewVerifyEmailCodeRequest calls the generic VerifyEmailCode builder with application/json body
+func NewVerifyEmailCodeRequest(server string, body VerifyEmailCodeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewVerifyEmailCodeRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewVerifyEmailCodeRequestWithBody constructs an http.Request for the VerifyEmailCode method, with any body, and a specified content type
+func NewVerifyEmailCodeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/auth/email/verify"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewLoginRequest constructs an http.Request for the Login method
 func NewLoginRequest(server string, provider Provider) (*http.Request, error) {
 	var err error
@@ -29957,6 +30445,87 @@ func NewListMyDoneCoworkTasksRequest(server string, params *ListMyDoneCoworkTask
 	return req, nil
 }
 
+// NewCancelMyDeletionRequest constructs an http.Request for the CancelMyDeletion method
+func NewCancelMyDeletionRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/deletion"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMyDeletionRequest constructs an http.Request for the GetMyDeletion method
+func NewGetMyDeletionRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/deletion"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRequestMyDeletionRequest constructs an http.Request for the RequestMyDeletion method
+func NewRequestMyDeletionRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/deletion"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMyErrandsRequest constructs an http.Request for the ListMyErrands method
 func NewListMyErrandsRequest(server string, params *ListMyErrandsParams) (*http.Request, error) {
 	var err error
@@ -30901,7 +31470,7 @@ func NewCreateOrgRequestWithBody(server string, contentType string, body io.Read
 }
 
 // NewDeleteOrgRequest constructs an http.Request for the DeleteOrg method
-func NewDeleteOrgRequest(server string, org Org) (*http.Request, error) {
+func NewDeleteOrgRequest(server string, org Org, params *DeleteOrgParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -30924,6 +31493,33 @@ func NewDeleteOrgRequest(server string, org Org) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Confirmation != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "confirmation", *params.Confirmation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -49190,6 +49786,7 @@ type ClientWithResponsesInterface interface {
 	// OauthCallbackWithResponse Complete the OAuth authorization code flow.
 	//
 	// Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path or the authorization request the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
+	// A sign-in that finds no account makes one only where the login was started with `ageConfirmed` true. Otherwise nothing is made, neither an account nor a session, and it redirects to the site's `/register?age=required`, with where the login was to land as `/login` takes it (`next` or `continue`); the person confirms their age there and starts the login again. An account whose erasing has begun is not signed in, and is sent to the site's `/login?error=account_erasing`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -49278,6 +49875,50 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/auth/device/token (the `DeviceToken` operationId).
 	DeviceTokenWithFormdataBodyWithResponse(ctx context.Context, body DeviceTokenFormdataRequestBody, reqEditors ...RequestEditorFn) (*DeviceTokenResponse, error)
 
+	// RequestEmailCodeWithBodyWithResponse Mail a code that proves an email address.
+	//
+	// Mails eight digits to the address and answers the `flow` that `verifyEmailCode` takes with them (ADR-0421). It signs nobody in and makes nothing.
+	// **Whether the address has an account is in no answer**: this does not look, so the answer, the mail and the time taken are the same for one that has and one that has not. Only who holds the mailbox learns it, from `verifyEmailCode`.
+	// The address is ASCII; its letters are made small and the spaces round it dropped before it is mailed to, and any other is 400. Where this garam sends no mail it is 409 `mail_unconfigured`, and an address that bounced or reported garam's mail as spam is 409 `mail_suppressed`. Codes are counted by address, by client and for the deployment, and past a bound the answer is 429. A mail the service refused or could not be reached for is 503 `mail_failed`. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/email/code (the `RequestEmailCode` operationId).
+	RequestEmailCodeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestEmailCodeResponse, error)
+
+	// RequestEmailCodeWithResponse Mail a code that proves an email address.
+	//
+	// Mails eight digits to the address and answers the `flow` that `verifyEmailCode` takes with them (ADR-0421). It signs nobody in and makes nothing.
+	// **Whether the address has an account is in no answer**: this does not look, so the answer, the mail and the time taken are the same for one that has and one that has not. Only who holds the mailbox learns it, from `verifyEmailCode`.
+	// The address is ASCII; its letters are made small and the spaces round it dropped before it is mailed to, and any other is 400. Where this garam sends no mail it is 409 `mail_unconfigured`, and an address that bounced or reported garam's mail as spam is 409 `mail_suppressed`. Codes are counted by address, by client and for the deployment, and past a bound the answer is 429. A mail the service refused or could not be reached for is 503 `mail_failed`. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/email/code (the `RequestEmailCode` operationId).
+	RequestEmailCodeWithResponse(ctx context.Context, body RequestEmailCodeJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestEmailCodeResponse, error)
+
+	// VerifyEmailCodeWithBodyWithResponse Make an account or replace its password with a mailed code, and sign in.
+	//
+	// With `nickname` it makes the account of the address, and without one it replaces the password of the account there is; either sets the `garam_session` cookie (ADR-0421). Replacing the password ends every other sign-in of the account and every other code of its address, and is told to the address by mail.
+	// A code is good once, until its `expiresAt` and for five tries. A wrong one, one that lapsed or is spent, another address and an unknown `flow` are one refusal, 401 `code_rejected`. With a right code, a `nickname` for an address that has an account is 409 `account_exists`, and none for an address that has no account is 409 `account_absent`: nothing has changed then and the code is still good, so a client asks the person and sends it again the other way. With a right code and no other, an address whose account's erasing has begun is 409 `account_erasing`, with a `nickname` or without: nothing has changed and the code is not spent. A wrong code says nothing of the account.
+	// What the request says by itself is refused before the code is looked at, which costs no try: an address or a password out of bounds is 400, so is an empty `nickname`, and a `nickname` without `ageConfirmed` true is 400 `age_unconfirmed`. Passwords hashed at one time are bounded, so this answers 429 under load. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/email/verify (the `VerifyEmailCode` operationId).
+	VerifyEmailCodeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VerifyEmailCodeResponse, error)
+
+	// VerifyEmailCodeWithResponse Make an account or replace its password with a mailed code, and sign in.
+	//
+	// With `nickname` it makes the account of the address, and without one it replaces the password of the account there is; either sets the `garam_session` cookie (ADR-0421). Replacing the password ends every other sign-in of the account and every other code of its address, and is told to the address by mail.
+	// A code is good once, until its `expiresAt` and for five tries. A wrong one, one that lapsed or is spent, another address and an unknown `flow` are one refusal, 401 `code_rejected`. With a right code, a `nickname` for an address that has an account is 409 `account_exists`, and none for an address that has no account is 409 `account_absent`: nothing has changed then and the code is still good, so a client asks the person and sends it again the other way. With a right code and no other, an address whose account's erasing has begun is 409 `account_erasing`, with a `nickname` or without: nothing has changed and the code is not spent. A wrong code says nothing of the account.
+	// What the request says by itself is refused before the code is looked at, which costs no try: an address or a password out of bounds is 400, so is an empty `nickname`, and a `nickname` without `ageConfirmed` true is 400 `age_unconfirmed`. Passwords hashed at one time are bounded, so this answers 429 under load. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/auth/email/verify (the `VerifyEmailCode` operationId).
+	VerifyEmailCodeWithResponse(ctx context.Context, body VerifyEmailCodeJSONRequestBody, reqEditors ...RequestEditorFn) (*VerifyEmailCodeResponse, error)
+
 	// LoginWithResponse Start the OAuth authorization code flow.
 	//
 	// Redirects to the provider's authorization URL. Sets short-lived cookies carrying the OIDC state and PKCE verifier, which the callback validates.
@@ -49289,7 +49930,7 @@ type ClientWithResponsesInterface interface {
 
 	// LoginWithReturnPathWithBodyWithResponse Start the OAuth flow, landing on a console path or an authorization request afterwards.
 	//
-	// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+	// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body, so a path that names an invitation is in no URL sent to the provider (ADR-0006), and nothing in this answer repeats it. A callback that makes no account for want of `ageConfirmed` gives it back in the address of the site's `/register`, as it is in the address of `/login`. `ageConfirmed` is held beside it, and only the callback that would make a new account reads it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49298,7 +49939,7 @@ type ClientWithResponsesInterface interface {
 
 	// LoginWithReturnPathWithFormdataBodyWithResponse Start the OAuth flow, landing on a console path or an authorization request afterwards.
 	//
-	// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+	// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body, so a path that names an invitation is in no URL sent to the provider (ADR-0006), and nothing in this answer repeats it. A callback that makes no account for want of `ageConfirmed` gives it back in the address of the site's `/register`, as it is in the address of `/login`. `ageConfirmed` is held beside it, and only the callback that would make a new account reads it.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49312,18 +49953,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/auth/logout (the `Logout` operationId).
 	LogoutWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*LogoutResponse, error)
 
-	// LoginPasswordWithBodyWithResponse Sign in with a username and a password.
+	// LoginPasswordWithBodyWithResponse Sign in with a username or an email address and a password.
 	//
-	// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Verifications live at one time are bounded, so this answers 429 under load rather than hashing (ADR-0030's shape).
+	// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Tries that fail are counted for a name and the client together, for the name alone more loosely, for the client and for the deployment, and past any bound this answers 429 rather than hashing. A name no account holds is counted as one that has one, so a 429 says nothing of it either. An account whose erasing has begun is refused 409 `account_erasing`, once its password was right. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/auth/password/login (the `LoginPassword` operationId).
 	LoginPasswordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LoginPasswordResponse, error)
 
-	// LoginPasswordWithResponse Sign in with a username and a password.
+	// LoginPasswordWithResponse Sign in with a username or an email address and a password.
 	//
-	// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Verifications live at one time are bounded, so this answers 429 under load rather than hashing (ADR-0030's shape).
+	// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Tries that fail are counted for a name and the client together, for the name alone more loosely, for the client and for the deployment, and past any bound this answers 429 rather than hashing. A name no account holds is counted as one that has one, so a 429 says nothing of it either. An account whose erasing has begun is refused 409 `account_erasing`, once its password was right. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49333,6 +49974,7 @@ type ClientWithResponsesInterface interface {
 	// RegisterPasswordWithBodyWithResponse Create a password account and sign in.
 	//
 	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+	// Without `ageConfirmed` true it is refused 400 `age_unconfirmed`, and nothing is made. Where this garam mails codes, a new account has an email address or a provider's, and this is refused 409 `email_required`, with an invitation as without one (ADR-0421). A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49342,6 +49984,7 @@ type ClientWithResponsesInterface interface {
 	// RegisterPasswordWithResponse Create a password account and sign in.
 	//
 	// Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+	// Without `ageConfirmed` true it is refused 400 `age_unconfirmed`, and nothing is made. Where this garam mails codes, a new account has an email address or a provider's, and this is refused 409 `email_required`, with an invitation as without one (ADR-0421). A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49350,7 +49993,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListProvidersWithResponse List the enabled sign-in providers.
 	//
-	// Public endpoint naming the sign-in providers the server has registered. A name absent from the list has no login route: `/v1/auth/login/{provider}` is generic and answers 404 for a provider nothing registered.
+	// Public endpoint naming the sign-in providers the server has registered. A name absent from the list has no login route: `/v1/auth/login/{provider}` is generic and answers 404 for a provider nothing registered. `email` is not a provider: it is in the list where this garam mails codes to sign up with (`requestEmailCode`), and has no login route.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -49377,7 +50020,7 @@ type ClientWithResponsesInterface interface {
 
 	// AcceptInvitationWithResponse Accept an invitation.
 	//
-	// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is. An invitation mailed to an address is accepted only by an account whose verified sign-in email is that address, and another account holding a verified email is refused 403 `invitation_other_account`; an account holding none accepts it as it would a link (garam-server ADR-0359).
+	// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is. An invitation mailed to an address is accepted only by an account whose verified sign-in email is that address, and another account holding a verified email is refused 403 `invitation_other_account`; an account holding none accepts it as it would a link (garam-server ADR-0359). An account whose deletion was asked for accepts none: 403 `account_closing`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -49790,6 +50433,34 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/me/cowork/tasks/done (the `ListMyDoneCoworkTasks` operationId).
 	ListMyDoneCoworkTasksWithResponse(ctx context.Context, params *ListMyDoneCoworkTasksParams, reqEditors ...RequestEditorFn) (*ListMyDoneCoworkTasksResponse, error)
 
+	// CancelMyDeletionWithResponse Keep the signed-in user's account.
+	//
+	// Takes the deletion back until erasing begins, past its date as well, and does nothing where none was asked for. The person has their organizations again, except where an administrator suspended them. The sign-ins and the app connections it ended do not come back (ADR-0420). Once erasing has begun it is refused 409 `account_erasing`. It is called as `getMyDeletion` is.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/deletion (the `CancelMyDeletion` operationId).
+	CancelMyDeletionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CancelMyDeletionResponse, error)
+
+	// GetMyDeletionWithResponse Read what deleting the signed-in user's account would do, and whether it is due.
+	//
+	// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/deletion (the `GetMyDeletion` operationId).
+	GetMyDeletionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMyDeletionResponse, error)
+
+	// RequestMyDeletionWithResponse Ask for the signed-in user's account to be deleted.
+	//
+	// Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
+	// Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/deletion (the `RequestMyDeletion` operationId).
+	RequestMyDeletionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RequestMyDeletionResponse, error)
+
 	// ListMyErrandsWithResponse List the errands a PC of the caller's is to do or has in hand.
 	//
 	// The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
@@ -50079,7 +50750,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrgWithBodyWithResponse Create an organization.
 	//
-	// The creator becomes the org's first `owner`.
+	// The creator becomes the org's first `owner`. An account whose deletion was asked for makes none, also beside the request that asks: 403 `account_closing`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -50088,7 +50759,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrgWithResponse Create an organization.
 	//
-	// The creator becomes the org's first `owner`.
+	// The creator becomes the org's first `owner`. An account whose deletion was asked for makes none, also beside the request that asks: 403 `account_closing`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -50097,10 +50768,20 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteOrgWithResponse Delete an organization. Requires the `owner` role.
 	//
+	// Deletes the organization and what it holds, once its clusters have taken its bots and their storage away.
+	//
+	// `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
+	//
+	// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+	//
+	// Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
+	//
+	// An order another organization or person placed with this one stays with who placed it, with its conversation and files.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /v1/orgs/{org} (the `DeleteOrg` operationId).
-	DeleteOrgWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*DeleteOrgResponse, error)
+	DeleteOrgWithResponse(ctx context.Context, org Org, params *DeleteOrgParams, reqEditors ...RequestEditorFn) (*DeleteOrgResponse, error)
 
 	// GetOrgWithResponse Get an organization. Requires the `member` role.
 	//
@@ -51996,7 +52677,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetOrgDeletionPreviewWithResponse What deleting the organization would destroy. Requires the `owner` role.
 	//
-	// What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts: an organization written to after this answers is deleted with what it holds then.
+	// What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts. `confirmation` stands for the members, the installations of the organization's apps and the clusters this answered, and `deleteOrg` refuses it once they changed. Of anything else, an organization written to after this answers is deleted with what it holds then.
 	//
 	// The counts are of the resources keyed on the organization itself. What is keyed on those in turn goes with its parent and is not counted apart from it — a group's members with the group, a project's members with the project, a bot's assignment with the bot, and an operator's keys with the operator.
 	//
@@ -52512,7 +53193,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInvitationWithBodyWithResponse Create an invitation. Requires the `admin` role.
 	//
-	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359).
+	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359). An account whose deletion was asked for invites nobody: 403 `account_closing`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -52521,7 +53202,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateInvitationWithResponse Create an invitation. Requires the `admin` role.
 	//
-	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359).
+	// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359). An account whose deletion was asked for invites nobody: 403 `account_closing`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -55245,6 +55926,186 @@ func (r DeviceTokenResponse) ContentType() string {
 	return ""
 }
 
+// RequestEmailCodeResponse202Headers the declared response headers of an HTTP 202 response for RequestEmailCode
+type RequestEmailCodeResponse202Headers struct {
+	CacheControl *string
+}
+
+type RequestEmailCodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *EmailCodeSent
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// Headers202 the parsed response headers for an HTTP 202 response
+	Headers202 *RequestEmailCodeResponse202Headers
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r RequestEmailCodeResponse) GetJSON202() *EmailCodeSent {
+	return r.JSON202
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RequestEmailCodeResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RequestEmailCodeResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RequestEmailCodeResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r RequestEmailCodeResponse) GetApplicationproblemJSON415() *Error {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r RequestEmailCodeResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r RequestEmailCodeResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RequestEmailCodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RequestEmailCodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RequestEmailCodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RequestEmailCodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type VerifyEmailCodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *User
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *User
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r VerifyEmailCodeResponse) GetJSON200() *User {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r VerifyEmailCodeResponse) GetJSON201() *User {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r VerifyEmailCodeResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r VerifyEmailCodeResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r VerifyEmailCodeResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r VerifyEmailCodeResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r VerifyEmailCodeResponse) GetApplicationproblemJSON415() *Error {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r VerifyEmailCodeResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r VerifyEmailCodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r VerifyEmailCodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r VerifyEmailCodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r VerifyEmailCodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // LoginResponse302Headers the declared response headers of an HTTP 302 response for Login
 type LoginResponse302Headers struct {
 	Location *string
@@ -55412,6 +56273,12 @@ type LoginPasswordResponse struct {
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *Error
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *Error
 }
@@ -55429,6 +56296,21 @@ func (r LoginPasswordResponse) GetApplicationproblemJSON400() *Error {
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
 func (r LoginPasswordResponse) GetApplicationproblemJSON401() *Error {
 	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r LoginPasswordResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r LoginPasswordResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r LoginPasswordResponse) GetApplicationproblemJSON415() *Error {
+	return r.ApplicationproblemJSON415
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -55472,10 +56354,14 @@ type RegisterPasswordResponse struct {
 	JSON201 *PasswordRegistrationResult
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
 	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *Error
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *Error
 }
@@ -55490,6 +56376,11 @@ func (r RegisterPasswordResponse) GetApplicationproblemJSON400() *Error {
 	return r.ApplicationproblemJSON400
 }
 
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RegisterPasswordResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r RegisterPasswordResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
@@ -55498,6 +56389,11 @@ func (r RegisterPasswordResponse) GetApplicationproblemJSON404() *Error {
 // GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
 func (r RegisterPasswordResponse) GetApplicationproblemJSON409() *Error {
 	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r RegisterPasswordResponse) GetApplicationproblemJSON415() *Error {
+	return r.ApplicationproblemJSON415
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -58016,6 +58912,178 @@ func (r ListMyDoneCoworkTasksResponse) ContentType() string {
 	return ""
 }
 
+type CancelMyDeletionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CancelMyDeletionResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CancelMyDeletionResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CancelMyDeletionResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelMyDeletionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelMyDeletionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelMyDeletionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelMyDeletionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyDeletionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccountDeletion
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyDeletionResponse) GetJSON200() *AccountDeletion {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetMyDeletionResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetMyDeletionResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyDeletionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyDeletionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyDeletionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyDeletionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RequestMyDeletionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccountDeletionDue
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RequestMyDeletionResponse) GetJSON200() *AccountDeletionDue {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RequestMyDeletionResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RequestMyDeletionResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RequestMyDeletionResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r RequestMyDeletionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RequestMyDeletionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RequestMyDeletionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RequestMyDeletionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMyErrandsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -59259,6 +60327,8 @@ type CreateOrgResponse struct {
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -59274,6 +60344,11 @@ func (r CreateOrgResponse) GetApplicationproblemJSON400() *Error {
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
 func (r CreateOrgResponse) GetApplicationproblemJSON401() *Error {
 	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CreateOrgResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
 }
 
 // GetBody returns the raw response body bytes
@@ -59308,12 +60383,21 @@ func (r CreateOrgResponse) ContentType() string {
 type DeleteOrgResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteOrgResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
@@ -59329,6 +60413,11 @@ func (r DeleteOrgResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r DeleteOrgResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeleteOrgResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetBody returns the raw response body bytes
@@ -85167,6 +86256,7 @@ func (c *ClientWithResponses) PostUserInfoWithResponse(ctx context.Context, reqE
 // OauthCallbackWithResponse Complete the OAuth authorization code flow.
 //
 // Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path or the authorization request the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
+// A sign-in that finds no account makes one only where the login was started with `ageConfirmed` true. Otherwise nothing is made, neither an account nor a session, and it redirects to the site's `/register?age=required`, with where the login was to land as `/login` takes it (`next` or `continue`); the person confirms their age there and starts the login again. An account whose erasing has begun is not signed in, and is sent to the site's `/login?error=account_erasing`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -85309,6 +86399,74 @@ func (c *ClientWithResponses) DeviceTokenWithFormdataBodyWithResponse(ctx contex
 	return ParseDeviceTokenResponse(rsp)
 }
 
+// RequestEmailCodeWithBodyWithResponse Mail a code that proves an email address.
+//
+// Mails eight digits to the address and answers the `flow` that `verifyEmailCode` takes with them (ADR-0421). It signs nobody in and makes nothing.
+// **Whether the address has an account is in no answer**: this does not look, so the answer, the mail and the time taken are the same for one that has and one that has not. Only who holds the mailbox learns it, from `verifyEmailCode`.
+// The address is ASCII; its letters are made small and the spaces round it dropped before it is mailed to, and any other is 400. Where this garam sends no mail it is 409 `mail_unconfigured`, and an address that bounced or reported garam's mail as spam is 409 `mail_suppressed`. Codes are counted by address, by client and for the deployment, and past a bound the answer is 429. A mail the service refused or could not be reached for is 503 `mail_failed`. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/email/code (the `RequestEmailCode` operationId).
+func (c *ClientWithResponses) RequestEmailCodeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestEmailCodeResponse, error) {
+	rsp, err := c.RequestEmailCodeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestEmailCodeResponse(rsp)
+}
+
+// RequestEmailCodeWithResponse Mail a code that proves an email address.
+//
+// Mails eight digits to the address and answers the `flow` that `verifyEmailCode` takes with them (ADR-0421). It signs nobody in and makes nothing.
+// **Whether the address has an account is in no answer**: this does not look, so the answer, the mail and the time taken are the same for one that has and one that has not. Only who holds the mailbox learns it, from `verifyEmailCode`.
+// The address is ASCII; its letters are made small and the spaces round it dropped before it is mailed to, and any other is 400. Where this garam sends no mail it is 409 `mail_unconfigured`, and an address that bounced or reported garam's mail as spam is 409 `mail_suppressed`. Codes are counted by address, by client and for the deployment, and past a bound the answer is 429. A mail the service refused or could not be reached for is 503 `mail_failed`. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/email/code (the `RequestEmailCode` operationId).
+func (c *ClientWithResponses) RequestEmailCodeWithResponse(ctx context.Context, body RequestEmailCodeJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestEmailCodeResponse, error) {
+	rsp, err := c.RequestEmailCode(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestEmailCodeResponse(rsp)
+}
+
+// VerifyEmailCodeWithBodyWithResponse Make an account or replace its password with a mailed code, and sign in.
+//
+// With `nickname` it makes the account of the address, and without one it replaces the password of the account there is; either sets the `garam_session` cookie (ADR-0421). Replacing the password ends every other sign-in of the account and every other code of its address, and is told to the address by mail.
+// A code is good once, until its `expiresAt` and for five tries. A wrong one, one that lapsed or is spent, another address and an unknown `flow` are one refusal, 401 `code_rejected`. With a right code, a `nickname` for an address that has an account is 409 `account_exists`, and none for an address that has no account is 409 `account_absent`: nothing has changed then and the code is still good, so a client asks the person and sends it again the other way. With a right code and no other, an address whose account's erasing has begun is 409 `account_erasing`, with a `nickname` or without: nothing has changed and the code is not spent. A wrong code says nothing of the account.
+// What the request says by itself is refused before the code is looked at, which costs no try: an address or a password out of bounds is 400, so is an empty `nickname`, and a `nickname` without `ageConfirmed` true is 400 `age_unconfirmed`. Passwords hashed at one time are bounded, so this answers 429 under load. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/email/verify (the `VerifyEmailCode` operationId).
+func (c *ClientWithResponses) VerifyEmailCodeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VerifyEmailCodeResponse, error) {
+	rsp, err := c.VerifyEmailCodeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseVerifyEmailCodeResponse(rsp)
+}
+
+// VerifyEmailCodeWithResponse Make an account or replace its password with a mailed code, and sign in.
+//
+// With `nickname` it makes the account of the address, and without one it replaces the password of the account there is; either sets the `garam_session` cookie (ADR-0421). Replacing the password ends every other sign-in of the account and every other code of its address, and is told to the address by mail.
+// A code is good once, until its `expiresAt` and for five tries. A wrong one, one that lapsed or is spent, another address and an unknown `flow` are one refusal, 401 `code_rejected`. With a right code, a `nickname` for an address that has an account is 409 `account_exists`, and none for an address that has no account is 409 `account_absent`: nothing has changed then and the code is still good, so a client asks the person and sends it again the other way. With a right code and no other, an address whose account's erasing has begun is 409 `account_erasing`, with a `nickname` or without: nothing has changed and the code is not spent. A wrong code says nothing of the account.
+// What the request says by itself is refused before the code is looked at, which costs no try: an address or a password out of bounds is 400, so is an empty `nickname`, and a `nickname` without `ageConfirmed` true is 400 `age_unconfirmed`. Passwords hashed at one time are bounded, so this answers 429 under load. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/auth/email/verify (the `VerifyEmailCode` operationId).
+func (c *ClientWithResponses) VerifyEmailCodeWithResponse(ctx context.Context, body VerifyEmailCodeJSONRequestBody, reqEditors ...RequestEditorFn) (*VerifyEmailCodeResponse, error) {
+	rsp, err := c.VerifyEmailCode(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseVerifyEmailCodeResponse(rsp)
+}
+
 // LoginWithResponse Start the OAuth authorization code flow.
 //
 // Redirects to the provider's authorization URL. Sets short-lived cookies carrying the OIDC state and PKCE verifier, which the callback validates.
@@ -85326,7 +86484,7 @@ func (c *ClientWithResponses) LoginWithResponse(ctx context.Context, provider Pr
 
 // LoginWithReturnPathWithBodyWithResponse Start the OAuth flow, landing on a console path or an authorization request afterwards.
 //
-// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body, so a path that names an invitation is in no URL sent to the provider (ADR-0006), and nothing in this answer repeats it. A callback that makes no account for want of `ageConfirmed` gives it back in the address of the site's `/register`, as it is in the address of `/login`. `ageConfirmed` is held beside it, and only the callback that would make a new account reads it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85341,7 +86499,7 @@ func (c *ClientWithResponses) LoginWithReturnPathWithBodyWithResponse(ctx contex
 
 // LoginWithReturnPathWithFormdataBodyWithResponse Start the OAuth flow, landing on a console path or an authorization request afterwards.
 //
-// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+// The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body, so a path that names an invitation is in no URL sent to the provider (ADR-0006), and nothing in this answer repeats it. A callback that makes no account for want of `ageConfirmed` gives it back in the address of the site's `/register`, as it is in the address of `/login`. `ageConfirmed` is held beside it, and only the callback that would make a new account reads it.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85367,9 +86525,9 @@ func (c *ClientWithResponses) LogoutWithResponse(ctx context.Context, reqEditors
 	return ParseLogoutResponse(rsp)
 }
 
-// LoginPasswordWithBodyWithResponse Sign in with a username and a password.
+// LoginPasswordWithBodyWithResponse Sign in with a username or an email address and a password.
 //
-// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Verifications live at one time are bounded, so this answers 429 under load rather than hashing (ADR-0030's shape).
+// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Tries that fail are counted for a name and the client together, for the name alone more loosely, for the client and for the deployment, and past any bound this answers 429 rather than hashing. A name no account holds is counted as one that has one, so a 429 says nothing of it either. An account whose erasing has begun is refused 409 `account_erasing`, once its password was right. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85382,9 +86540,9 @@ func (c *ClientWithResponses) LoginPasswordWithBodyWithResponse(ctx context.Cont
 	return ParseLoginPasswordResponse(rsp)
 }
 
-// LoginPasswordWithResponse Sign in with a username and a password.
+// LoginPasswordWithResponse Sign in with a username or an email address and a password.
 //
-// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Verifications live at one time are bounded, so this answers 429 under load rather than hashing (ADR-0030's shape).
+// Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Tries that fail are counted for a name and the client together, for the name alone more loosely, for the client and for the deployment, and past any bound this answers 429 rather than hashing. A name no account holds is counted as one that has one, so a 429 says nothing of it either. An account whose erasing has begun is refused 409 `account_erasing`, once its password was right. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85400,6 +86558,7 @@ func (c *ClientWithResponses) LoginPasswordWithResponse(ctx context.Context, bod
 // RegisterPasswordWithBodyWithResponse Create a password account and sign in.
 //
 // Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+// Without `ageConfirmed` true it is refused 400 `age_unconfirmed`, and nothing is made. Where this garam mails codes, a new account has an email address or a provider's, and this is refused 409 `email_required`, with an invitation as without one (ADR-0421). A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85415,6 +86574,7 @@ func (c *ClientWithResponses) RegisterPasswordWithBodyWithResponse(ctx context.C
 // RegisterPasswordWithResponse Create a password account and sign in.
 //
 // Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+// Without `ageConfirmed` true it is refused 400 `age_unconfirmed`, and nothing is made. Where this garam mails codes, a new account has an email address or a provider's, and this is refused 409 `email_required`, with an invitation as without one (ADR-0421). A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85429,7 +86589,7 @@ func (c *ClientWithResponses) RegisterPasswordWithResponse(ctx context.Context, 
 
 // ListProvidersWithResponse List the enabled sign-in providers.
 //
-// Public endpoint naming the sign-in providers the server has registered. A name absent from the list has no login route: `/v1/auth/login/{provider}` is generic and answers 404 for a provider nothing registered.
+// Public endpoint naming the sign-in providers the server has registered. A name absent from the list has no login route: `/v1/auth/login/{provider}` is generic and answers 404 for a provider nothing registered. `email` is not a provider: it is in the list where this garam mails codes to sign up with (`requestEmailCode`), and has no login route.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -85474,7 +86634,7 @@ func (c *ClientWithResponses) GetInvitationWithResponse(ctx context.Context, tok
 
 // AcceptInvitationWithResponse Accept an invitation.
 //
-// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is. An invitation mailed to an address is accepted only by an account whose verified sign-in email is that address, and another account holding a verified email is refused 403 `invitation_other_account`; an account holding none accepts it as it would a link (garam-server ADR-0359).
+// The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is. An invitation mailed to an address is accepted only by an account whose verified sign-in email is that address, and another account holding a verified email is refused 403 `invitation_other_account`; an account holding none accepts it as it would a link (garam-server ADR-0359). An account whose deletion was asked for accepts none: 403 `account_closing`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -86157,6 +87317,52 @@ func (c *ClientWithResponses) ListMyDoneCoworkTasksWithResponse(ctx context.Cont
 	return ParseListMyDoneCoworkTasksResponse(rsp)
 }
 
+// CancelMyDeletionWithResponse Keep the signed-in user's account.
+//
+// Takes the deletion back until erasing begins, past its date as well, and does nothing where none was asked for. The person has their organizations again, except where an administrator suspended them. The sign-ins and the app connections it ended do not come back (ADR-0420). Once erasing has begun it is refused 409 `account_erasing`. It is called as `getMyDeletion` is.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/deletion (the `CancelMyDeletion` operationId).
+func (c *ClientWithResponses) CancelMyDeletionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CancelMyDeletionResponse, error) {
+	rsp, err := c.CancelMyDeletion(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelMyDeletionResponse(rsp)
+}
+
+// GetMyDeletionWithResponse Read what deleting the signed-in user's account would do, and whether it is due.
+//
+// Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/deletion (the `GetMyDeletion` operationId).
+func (c *ClientWithResponses) GetMyDeletionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMyDeletionResponse, error) {
+	rsp, err := c.GetMyDeletion(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyDeletionResponse(rsp)
+}
+
+// RequestMyDeletionWithResponse Ask for the signed-in user's account to be deleted.
+//
+// Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
+// Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/deletion (the `RequestMyDeletion` operationId).
+func (c *ClientWithResponses) RequestMyDeletionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RequestMyDeletionResponse, error) {
+	rsp, err := c.RequestMyDeletion(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestMyDeletionResponse(rsp)
+}
+
 // ListMyErrandsWithResponse List the errands a PC of the caller's is to do or has in hand.
 //
 // The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
@@ -86614,7 +87820,7 @@ func (c *ClientWithResponses) ListOrgsWithResponse(ctx context.Context, params *
 
 // CreateOrgWithBodyWithResponse Create an organization.
 //
-// The creator becomes the org's first `owner`.
+// The creator becomes the org's first `owner`. An account whose deletion was asked for makes none, also beside the request that asks: 403 `account_closing`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86629,7 +87835,7 @@ func (c *ClientWithResponses) CreateOrgWithBodyWithResponse(ctx context.Context,
 
 // CreateOrgWithResponse Create an organization.
 //
-// The creator becomes the org's first `owner`.
+// The creator becomes the org's first `owner`. An account whose deletion was asked for makes none, also beside the request that asks: 403 `account_closing`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86644,11 +87850,21 @@ func (c *ClientWithResponses) CreateOrgWithResponse(ctx context.Context, body Cr
 
 // DeleteOrgWithResponse Delete an organization. Requires the `owner` role.
 //
+// Deletes the organization and what it holds, once its clusters have taken its bots and their storage away.
+//
+// `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
+//
+// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+//
+// Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
+//
+// An order another organization or person placed with this one stays with who placed it, with its conversation and files.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /v1/orgs/{org} (the `DeleteOrg` operationId).
-func (c *ClientWithResponses) DeleteOrgWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*DeleteOrgResponse, error) {
-	rsp, err := c.DeleteOrg(ctx, org, reqEditors...)
+func (c *ClientWithResponses) DeleteOrgWithResponse(ctx context.Context, org Org, params *DeleteOrgParams, reqEditors ...RequestEditorFn) (*DeleteOrgResponse, error) {
+	rsp, err := c.DeleteOrg(ctx, org, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -89729,7 +90945,7 @@ func (c *ClientWithResponses) ListCredentialEventsWithResponse(ctx context.Conte
 
 // GetOrgDeletionPreviewWithResponse What deleting the organization would destroy. Requires the `owner` role.
 //
-// What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts: an organization written to after this answers is deleted with what it holds then.
+// What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts. `confirmation` stands for the members, the installations of the organization's apps and the clusters this answered, and `deleteOrg` refuses it once they changed. Of anything else, an organization written to after this answers is deleted with what it holds then.
 //
 // The counts are of the resources keyed on the organization itself. What is keyed on those in turn goes with its parent and is not counted apart from it — a group's members with the group, a project's members with the project, a bot's assignment with the bot, and an operator's keys with the operator.
 //
@@ -90581,7 +91797,7 @@ func (c *ClientWithResponses) ListInvitationsWithResponse(ctx context.Context, o
 
 // CreateInvitationWithBodyWithResponse Create an invitation. Requires the `admin` role.
 //
-// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359).
+// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359). An account whose deletion was asked for invites nobody: 403 `account_closing`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -90596,7 +91812,7 @@ func (c *ClientWithResponses) CreateInvitationWithBodyWithResponse(ctx context.C
 
 // CreateInvitationWithResponse Create an invitation. Requires the `admin` role.
 //
-// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359).
+// Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359). An account whose deletion was asked for invites nobody: 403 `account_closing`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -94581,6 +95797,162 @@ func ParseDeviceTokenResponse(rsp *http.Response) (*DeviceTokenResponse, error) 
 	return response, nil
 }
 
+// ParseRequestEmailCodeResponse parses an HTTP response from a RequestEmailCodeWithResponse call
+func ParseRequestEmailCodeResponse(rsp *http.Response) (*RequestEmailCodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RequestEmailCodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest EmailCodeSent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		var headers RequestEmailCodeResponse202Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers202 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseVerifyEmailCodeResponse parses an HTTP response from a VerifyEmailCodeWithResponse call
+func ParseVerifyEmailCodeResponse(rsp *http.Response) (*VerifyEmailCodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &VerifyEmailCodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest User
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest User
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseLoginResponse parses an HTTP response from a LoginWithResponse call
 func ParseLoginResponse(rsp *http.Response) (*LoginResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -94750,6 +96122,27 @@ func ParseLoginPasswordResponse(rsp *http.Response) (*LoginPasswordResponse, err
 		}
 		response.ApplicationproblemJSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -94790,6 +96183,13 @@ func ParseRegisterPasswordResponse(rsp *http.Response) (*RegisterPasswordRespons
 		}
 		response.ApplicationproblemJSON400 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -94803,6 +96203,13 @@ func ParseRegisterPasswordResponse(rsp *http.Response) (*RegisterPasswordRespons
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest Error
@@ -96755,6 +98162,136 @@ func ParseListMyDoneCoworkTasksResponse(rsp *http.Response) (*ListMyDoneCoworkTa
 	return response, nil
 }
 
+// ParseCancelMyDeletionResponse parses an HTTP response from a CancelMyDeletionWithResponse call
+func ParseCancelMyDeletionResponse(rsp *http.Response) (*CancelMyDeletionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelMyDeletionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyDeletionResponse parses an HTTP response from a GetMyDeletionWithResponse call
+func ParseGetMyDeletionResponse(rsp *http.Response) (*GetMyDeletionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyDeletionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccountDeletion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRequestMyDeletionResponse parses an HTTP response from a RequestMyDeletionWithResponse call
+func ParseRequestMyDeletionResponse(rsp *http.Response) (*RequestMyDeletionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RequestMyDeletionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccountDeletionDue
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListMyErrandsResponse parses an HTTP response from a ListMyErrandsWithResponse call
 func ParseListMyErrandsResponse(rsp *http.Response) (*ListMyErrandsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -97754,6 +99291,13 @@ func ParseCreateOrgResponse(rsp *http.Response) (*CreateOrgResponse, error) {
 		}
 		response.ApplicationproblemJSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
 	}
 
 	return response, nil
@@ -97776,6 +99320,13 @@ func ParseDeleteOrgResponse(rsp *http.Response) (*DeleteOrgResponse, error) {
 	case rsp.StatusCode == 204:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -97796,6 +99347,13 @@ func ParseDeleteOrgResponse(rsp *http.Response) (*DeleteOrgResponse, error) {
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	}
 

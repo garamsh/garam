@@ -995,7 +995,6 @@ function Screens({ core }: { core: Core }) {
                         })
                       }
                       home={() => enter(screenOf("home", orgId))}
-                      homeCurrent={active === "home" && screenOrgId === orgId}
                       items={menus}
                       current={
                         active === "settings" ||

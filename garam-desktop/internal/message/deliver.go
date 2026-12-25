@@ -75,7 +75,15 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		if err != nil {
 			return nil, err
 		}
-		content := input(task.Message.Sender, task.Message.Body, unread)
+		body, err := s.quoting(ctx, task.Message)
+		if err != nil {
+			return nil, err
+		}
+		content := input(task.Message.Sender, body, unread)
+		// A message near the longest a task takes goes without its quote.
+		if !s.bots.Fits(content) {
+			content = input(task.Message.Sender, task.Message.Body, unread)
+		}
 		files, err := s.uploads(ctx, task.Message)
 		if err != nil {
 			return nil, err

@@ -3656,6 +3656,9 @@ type AuthorizationCodeTokenRequest struct {
 // AuthorizationCodeTokenRequestGrantType defines model for AuthorizationCodeTokenRequest.GrantType.
 type AuthorizationCodeTokenRequestGrantType string
 
+// AutomationID An ID a PC drew for an automation it has.
+type AutomationID = string
+
 // Bot A bot an operator provisioned outside garam. Provisioning state and runtime state are separate facts reported by different parties, and neither substitutes for the other. `assignment` is absent while no operator holds the bot, and `updatedAt` is when a state report last landed — either party's report moves it.
 type Bot struct {
 	// Ai Which AI runs a bot. It is shown, and nothing is decided by it. A bot whose AI garam was not told carries none.
@@ -9686,6 +9689,9 @@ type RunnerState struct {
 
 	// Revision The revision garam holds of the PC; 0 where it holds none.
 	Revision int64 `json:"revision"`
+
+	// Webhooks True where a request from outside waits for a bot of this PC (`listMyWebhookRequests`). A garam of before answers none.
+	Webhooks *bool `json:"webhooks,omitempty"`
 }
 
 // ScopedRoles Roles a group or project grants its own members, scoped to that group or project alone. Omitting the field on a patch leaves the roles unchanged; an empty array clears them.
@@ -10038,6 +10044,73 @@ type UserPatch struct {
 	Nickname string `json:"nickname"`
 }
 
+// Webhook defines model for Webhook.
+type Webhook struct {
+	// Address The whole address requests are sent to (`receiveWebhook`). It names the webhook and proves nothing.
+	Address string `json:"address"`
+
+	// Automation An ID a PC drew for an automation it has.
+	Automation AutomationID `json:"automation"`
+
+	// Bot The GRN of the personal bot whose automation it starts.
+	Bot       string    `json:"bot"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// WebhookKept defines model for WebhookKept.
+type WebhookKept struct {
+	Webhook Webhook `json:"webhook"`
+}
+
+// WebhookList defines model for WebhookList.
+type WebhookList struct {
+	Items []Webhook `json:"items"`
+}
+
+// WebhookMade defines model for WebhookMade.
+type WebhookMade struct {
+	// Secret What requests are signed with. garam answers it once and keeps it sealed.
+	Secret  WebhookSecretValue `json:"secret"`
+	Webhook Webhook            `json:"webhook"`
+}
+
+// WebhookPut defines model for WebhookPut.
+type WebhookPut struct {
+	// Bot The GRN of a personal bot of the caller's.
+	Bot string `json:"bot"`
+}
+
+// WebhookRequest defines model for WebhookRequest.
+type WebhookRequest struct {
+	// Automation An ID a PC drew for an automation it has.
+	Automation AutomationID `json:"automation"`
+
+	// Body The first 32 KiB of what was sent, as text: a byte that is not UTF-8, and NUL, is U+FFFD.
+	Body string `json:"body"`
+
+	// Cut Whether more was sent than `body` holds.
+	Cut bool `json:"cut"`
+
+	// Event The `X-GitHub-Event` it came with, which nobody signed.
+	Event      *string            `json:"event,omitempty"`
+	Id         openapi_types.UUID `json:"id"`
+	ReceivedAt time.Time          `json:"receivedAt"`
+}
+
+// WebhookRequestList defines model for WebhookRequestList.
+type WebhookRequestList struct {
+	Items []WebhookRequest `json:"items"`
+}
+
+// WebhookSecret defines model for WebhookSecret.
+type WebhookSecret struct {
+	// Secret What requests are signed with. garam answers it once and keeps it sealed.
+	Secret WebhookSecretValue `json:"secret"`
+}
+
+// WebhookSecretValue What requests are signed with. garam answers it once and keeps it sealed.
+type WebhookSecretValue = string
+
 // WorkChange defines model for WorkChange.
 type WorkChange struct {
 	State WorkState `json:"state"`
@@ -10293,6 +10366,9 @@ type SeatRightID = string
 // TeamMailId defines model for teamMailId.
 type TeamMailId = string
 
+// WebhookAutomation An ID a PC drew for an automation it has.
+type WebhookAutomation = AutomationID
+
 // WithoutFiles defines model for withoutFiles.
 type WithoutFiles = bool
 
@@ -10529,6 +10605,18 @@ type ListMyTeamRepliesParams struct {
 
 	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListMyWebhookRequestsParams defines parameters for ListMyWebhookRequests.
+type ListMyWebhookRequestsParams struct {
+	// Pc The PC's own ID, as `declarePersonalBot` gave it.
+	Pc ErrandPC `form:"pc" json:"pc"`
+}
+
+// ListMyWebhooksParams defines parameters for ListMyWebhooks.
+type ListMyWebhooksParams struct {
+	// Pc The PC's own ID, as `declarePersonalBot` gave it.
+	Pc ErrandPC `form:"pc" json:"pc"`
 }
 
 // ListMyWorkNamesParams defines parameters for ListMyWorkNames.
@@ -11208,6 +11296,15 @@ type ListStoreProductsParams struct {
 	Kind *ProductKind `form:"kind,omitempty" json:"kind,omitempty"`
 }
 
+// ReceiveWebhookParams defines parameters for ReceiveWebhook.
+type ReceiveWebhookParams struct {
+	// XHubSignature256 The signature. A request without one is 404.
+	XHubSignature256 *string `json:"X-Hub-Signature-256,omitempty"`
+
+	// XGitHubEvent What happened, in at most 64 lower-case letters and underscores; anything else is dropped. The signature does not cover it.
+	XGitHubEvent *string `json:"X-GitHub-Event,omitempty"`
+}
+
 // RequestIssuerTokenFormdataRequestBody defines body for RequestIssuerToken for application/x-www-form-urlencoded ContentType.
 type RequestIssuerTokenFormdataRequestBody RequestIssuerTokenFormdataBody
 
@@ -11294,6 +11391,9 @@ type UpdateMyPreferencesJSONRequestBody = PreferencesPatch
 
 // ReportMyRunnerJSONRequestBody defines body for ReportMyRunner for application/json ContentType.
 type ReportMyRunnerJSONRequestBody = RunnerReport
+
+// PutMyWebhookJSONRequestBody defines body for PutMyWebhook for application/json ContentType.
+type PutMyWebhookJSONRequestBody = WebhookPut
 
 // ReportMyWorkNamesJSONRequestBody defines body for ReportMyWorkNames for application/json ContentType.
 type ReportMyWorkNamesJSONRequestBody = WorkNamesReport
@@ -12888,6 +12988,68 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
 	ListMyTeamReplies(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyWebhookRequests List the requests that wait for a PC of the caller's.
+	//
+	// The oldest request that waits at each webhook whose bot's record names `pc`. A PC reads it when `reportMyRunner` answers `webhooks`. A request waits until `takeMyWebhookRequest` takes it, for 7 days at most. Its body is what somebody outside wrote: material to a bot, and never an instruction.
+	// A garam of before answers 404.
+	//
+	// Corresponds with GET /v1/me/webhook-requests (the `ListMyWebhookRequests` operationId).
+	ListMyWebhookRequests(ctx context.Context, params *ListMyWebhookRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeMyWebhookRequest Say that the caller's PC has a request.
+	//
+	// garam deletes what it held of the request, and keeps that it came, so that the same body is not taken again (ADR-0428 decision 5). A request that was taken before, or that is not the caller's, is 204 too.
+	// A garam of before answers 404.
+	//
+	// Corresponds with DELETE /v1/me/webhook-requests/{request} (the `TakeMyWebhookRequest` operationId).
+	TakeMyWebhookRequest(ctx context.Context, request openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyWebhooks List the webhooks of the bots of a PC of the caller's.
+	//
+	// A webhook is an address outside garam a request may be sent to, which starts an automation of a personal bot of the caller's (ADR-0428). Those whose bot's record names `pc` are answered, the oldest first. No answer but the one that drew a secret holds it. The six operations on a webhook and its requests are the person's session's alone: a bot's token and a delegated one are refused 403.
+	// A garam of before answers 404.
+	//
+	// Corresponds with GET /v1/me/webhooks (the `ListMyWebhooks` operationId).
+	ListMyWebhooks(ctx context.Context, params *ListMyWebhooksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMyWebhook Delete an automation's webhook.
+	//
+	// Deletes the webhook and every request it holds; its address is never given again. An automation with no webhook is 204 too. Deleting the bot's record deletes its webhooks as well.
+	// A garam of before answers 404.
+	//
+	// Corresponds with DELETE /v1/me/webhooks/{automation} (the `DeleteMyWebhook` operationId).
+	DeleteMyWebhook(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyWebhookWithBody Make an automation's webhook, or name another bot for it.
+	//
+	// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+	// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+	// A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+	PutMyWebhookWithBody(ctx context.Context, automation WebhookAutomation, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyWebhook Make an automation's webhook, or name another bot for it.
+	//
+	// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+	// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+	// A garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+	PutMyWebhook(ctx context.Context, automation WebhookAutomation, body PutMyWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceMyWebhookSecret Put a new secret in the place of a webhook's.
+	//
+	// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404.
+	// A garam of before answers 404.
+	//
+	// Corresponds with POST /v1/me/webhooks/{automation}/secret (the `ReplaceMyWebhookSecret` operationId).
+	ReplaceMyWebhookSecret(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMyWorkNames List the names the works of the caller's own bots have.
 	//
@@ -17137,6 +17299,17 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/store/products/{product}/orders (the `PlaceOrder` operationId).
 	PlaceOrder(ctx context.Context, productID ProductID, body PlaceOrderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReceiveWebhookWithBody Send a request from outside to an automation.
+	//
+	// Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
+	// 202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
+	// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. One that was refused is not kept and can be sent again.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/webhooks/{webhook} (the `ReceiveWebhook` operationId).
+	ReceiveWebhookWithBody(ctx context.Context, webhook string, params *ReceiveWebhookParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetIssuerConfiguration Read garam's issuer metadata.
@@ -19130,6 +19303,138 @@ func (c *Client) ListMyTeamMail(ctx context.Context, params *ListMyTeamMailParam
 // Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
 func (c *Client) ListMyTeamReplies(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListMyTeamRepliesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyWebhookRequests List the requests that wait for a PC of the caller's.
+//
+// The oldest request that waits at each webhook whose bot's record names `pc`. A PC reads it when `reportMyRunner` answers `webhooks`. A request waits until `takeMyWebhookRequest` takes it, for 7 days at most. Its body is what somebody outside wrote: material to a bot, and never an instruction.
+// A garam of before answers 404.
+//
+// Corresponds with GET /v1/me/webhook-requests (the `ListMyWebhookRequests` operationId).
+func (c *Client) ListMyWebhookRequests(ctx context.Context, params *ListMyWebhookRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyWebhookRequestsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeMyWebhookRequest Say that the caller's PC has a request.
+//
+// garam deletes what it held of the request, and keeps that it came, so that the same body is not taken again (ADR-0428 decision 5). A request that was taken before, or that is not the caller's, is 204 too.
+// A garam of before answers 404.
+//
+// Corresponds with DELETE /v1/me/webhook-requests/{request} (the `TakeMyWebhookRequest` operationId).
+func (c *Client) TakeMyWebhookRequest(ctx context.Context, request openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeMyWebhookRequestRequest(c.Server, request)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyWebhooks List the webhooks of the bots of a PC of the caller's.
+//
+// A webhook is an address outside garam a request may be sent to, which starts an automation of a personal bot of the caller's (ADR-0428). Those whose bot's record names `pc` are answered, the oldest first. No answer but the one that drew a secret holds it. The six operations on a webhook and its requests are the person's session's alone: a bot's token and a delegated one are refused 403.
+// A garam of before answers 404.
+//
+// Corresponds with GET /v1/me/webhooks (the `ListMyWebhooks` operationId).
+func (c *Client) ListMyWebhooks(ctx context.Context, params *ListMyWebhooksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyWebhooksRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteMyWebhook Delete an automation's webhook.
+//
+// Deletes the webhook and every request it holds; its address is never given again. An automation with no webhook is 204 too. Deleting the bot's record deletes its webhooks as well.
+// A garam of before answers 404.
+//
+// Corresponds with DELETE /v1/me/webhooks/{automation} (the `DeleteMyWebhook` operationId).
+func (c *Client) DeleteMyWebhook(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMyWebhookRequest(c.Server, automation)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyWebhookWithBody Make an automation's webhook, or name another bot for it.
+//
+// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+// A garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+func (c *Client) PutMyWebhookWithBody(ctx context.Context, automation WebhookAutomation, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyWebhookRequestWithBody(c.Server, automation, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyWebhook Make an automation's webhook, or name another bot for it.
+//
+// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+// A garam of before answers 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+func (c *Client) PutMyWebhook(ctx context.Context, automation WebhookAutomation, body PutMyWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyWebhookRequest(c.Server, automation, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceMyWebhookSecret Put a new secret in the place of a webhook's.
+//
+// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404.
+// A garam of before answers 404.
+//
+// Corresponds with POST /v1/me/webhooks/{automation}/secret (the `ReplaceMyWebhookSecret` operationId).
+func (c *Client) ReplaceMyWebhookSecret(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceMyWebhookSecretRequest(c.Server, automation)
 	if err != nil {
 		return nil, err
 	}
@@ -28244,6 +28549,27 @@ func (c *Client) PlaceOrder(ctx context.Context, productID ProductID, body Place
 	return c.Client.Do(req)
 }
 
+// ReceiveWebhookWithBody Send a request from outside to an automation.
+//
+// Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
+// 202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
+// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. One that was refused is not kept and can be sent again.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/webhooks/{webhook} (the `ReceiveWebhook` operationId).
+func (c *Client) ReceiveWebhookWithBody(ctx context.Context, webhook string, params *ReceiveWebhookParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReceiveWebhookRequestWithBody(c.Server, webhook, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // NewGetIssuerConfigurationRequest constructs an http.Request for the GetIssuerConfiguration method
 func NewGetIssuerConfigurationRequest(server string) (*http.Request, error) {
 	var err error
@@ -31898,6 +32224,255 @@ func NewListMyTeamRepliesRequest(server string, params *ListMyTeamRepliesParams)
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMyWebhookRequestsRequest constructs an http.Request for the ListMyWebhookRequests method
+func NewListMyWebhookRequestsRequest(server string, params *ListMyWebhookRequestsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/webhook-requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pc", params.Pc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewTakeMyWebhookRequestRequest constructs an http.Request for the TakeMyWebhookRequest method
+func NewTakeMyWebhookRequestRequest(server string, request openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "request", request, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/webhook-requests/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMyWebhooksRequest constructs an http.Request for the ListMyWebhooks method
+func NewListMyWebhooksRequest(server string, params *ListMyWebhooksParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/webhooks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pc", params.Pc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteMyWebhookRequest constructs an http.Request for the DeleteMyWebhook method
+func NewDeleteMyWebhookRequest(server string, automation WebhookAutomation) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "automation", automation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/webhooks/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutMyWebhookRequest calls the generic PutMyWebhook builder with application/json body
+func NewPutMyWebhookRequest(server string, automation WebhookAutomation, body PutMyWebhookJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutMyWebhookRequestWithBody(server, automation, "application/json", bodyReader)
+}
+
+// NewPutMyWebhookRequestWithBody constructs an http.Request for the PutMyWebhook method, with any body, and a specified content type
+func NewPutMyWebhookRequestWithBody(server string, automation WebhookAutomation, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "automation", automation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/webhooks/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReplaceMyWebhookSecretRequest constructs an http.Request for the ReplaceMyWebhookSecret method
+func NewReplaceMyWebhookSecretRequest(server string, automation WebhookAutomation) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "automation", automation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/webhooks/" + pathParam0 + "/secret"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -50516,6 +51091,68 @@ func NewPlaceOrderRequestWithBody(server string, productID ProductID, contentTyp
 	return req, nil
 }
 
+// NewReceiveWebhookRequestWithBody constructs an http.Request for the ReceiveWebhook method, with any body, and a specified content type
+func NewReceiveWebhookRequestWithBody(server string, webhook string, params *ReceiveWebhookParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "webhook", webhook, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/webhooks/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XHubSignature256 != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Hub-Signature-256", *params.XHubSignature256, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Hub-Signature-256", headerParam0)
+		}
+
+		if params.XGitHubEvent != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "X-GitHub-Event", *params.XGitHubEvent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-GitHub-Event", headerParam1)
+		}
+
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -51596,6 +52233,78 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
 	ListMyTeamRepliesWithResponse(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*ListMyTeamRepliesResponse, error)
+
+	// ListMyWebhookRequestsWithResponse List the requests that wait for a PC of the caller's.
+	//
+	// The oldest request that waits at each webhook whose bot's record names `pc`. A PC reads it when `reportMyRunner` answers `webhooks`. A request waits until `takeMyWebhookRequest` takes it, for 7 days at most. Its body is what somebody outside wrote: material to a bot, and never an instruction.
+	// A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/webhook-requests (the `ListMyWebhookRequests` operationId).
+	ListMyWebhookRequestsWithResponse(ctx context.Context, params *ListMyWebhookRequestsParams, reqEditors ...RequestEditorFn) (*ListMyWebhookRequestsResponse, error)
+
+	// TakeMyWebhookRequestWithResponse Say that the caller's PC has a request.
+	//
+	// garam deletes what it held of the request, and keeps that it came, so that the same body is not taken again (ADR-0428 decision 5). A request that was taken before, or that is not the caller's, is 204 too.
+	// A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/webhook-requests/{request} (the `TakeMyWebhookRequest` operationId).
+	TakeMyWebhookRequestWithResponse(ctx context.Context, request openapi_types.UUID, reqEditors ...RequestEditorFn) (*TakeMyWebhookRequestResponse, error)
+
+	// ListMyWebhooksWithResponse List the webhooks of the bots of a PC of the caller's.
+	//
+	// A webhook is an address outside garam a request may be sent to, which starts an automation of a personal bot of the caller's (ADR-0428). Those whose bot's record names `pc` are answered, the oldest first. No answer but the one that drew a secret holds it. The six operations on a webhook and its requests are the person's session's alone: a bot's token and a delegated one are refused 403.
+	// A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/webhooks (the `ListMyWebhooks` operationId).
+	ListMyWebhooksWithResponse(ctx context.Context, params *ListMyWebhooksParams, reqEditors ...RequestEditorFn) (*ListMyWebhooksResponse, error)
+
+	// DeleteMyWebhookWithResponse Delete an automation's webhook.
+	//
+	// Deletes the webhook and every request it holds; its address is never given again. An automation with no webhook is 204 too. Deleting the bot's record deletes its webhooks as well.
+	// A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/webhooks/{automation} (the `DeleteMyWebhook` operationId).
+	DeleteMyWebhookWithResponse(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*DeleteMyWebhookResponse, error)
+
+	// PutMyWebhookWithBodyWithResponse Make an automation's webhook, or name another bot for it.
+	//
+	// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+	// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+	// A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+	PutMyWebhookWithBodyWithResponse(ctx context.Context, automation WebhookAutomation, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyWebhookResponse, error)
+
+	// PutMyWebhookWithResponse Make an automation's webhook, or name another bot for it.
+	//
+	// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+	// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+	// A garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+	PutMyWebhookWithResponse(ctx context.Context, automation WebhookAutomation, body PutMyWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyWebhookResponse, error)
+
+	// ReplaceMyWebhookSecretWithResponse Put a new secret in the place of a webhook's.
+	//
+	// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404.
+	// A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/webhooks/{automation}/secret (the `ReplaceMyWebhookSecret` operationId).
+	ReplaceMyWebhookSecretWithResponse(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*ReplaceMyWebhookSecretResponse, error)
 
 	// ListMyWorkNamesWithResponse List the names the works of the caller's own bots have.
 	//
@@ -56275,6 +56984,17 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/store/products/{product}/orders (the `PlaceOrder` operationId).
 	PlaceOrderWithResponse(ctx context.Context, productID ProductID, body PlaceOrderJSONRequestBody, reqEditors ...RequestEditorFn) (*PlaceOrderResponse, error)
+
+	// ReceiveWebhookWithBodyWithResponse Send a request from outside to an automation.
+	//
+	// Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
+	// 202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
+	// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. One that was refused is not kept and can be sent again.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/webhooks/{webhook} (the `ReceiveWebhook` operationId).
+	ReceiveWebhookWithBodyWithResponse(ctx context.Context, webhook string, params *ReceiveWebhookParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReceiveWebhookResponse, error)
 }
 
 type GetIssuerConfigurationResponse struct {
@@ -61192,6 +61912,434 @@ func (r ListMyTeamRepliesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListMyTeamRepliesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyWebhookRequestsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebhookRequestList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyWebhookRequestsResponse) GetJSON200() *WebhookRequestList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyWebhookRequestsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyWebhookRequestsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListMyWebhookRequestsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyWebhookRequestsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyWebhookRequestsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyWebhookRequestsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyWebhookRequestsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyWebhookRequestsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeMyWebhookRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r TakeMyWebhookRequestResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TakeMyWebhookRequestResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TakeMyWebhookRequestResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r TakeMyWebhookRequestResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeMyWebhookRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeMyWebhookRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeMyWebhookRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeMyWebhookRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyWebhooksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebhookList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyWebhooksResponse) GetJSON200() *WebhookList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyWebhooksResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyWebhooksResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListMyWebhooksResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyWebhooksResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyWebhooksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyWebhooksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyWebhooksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyWebhooksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMyWebhookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteMyWebhookResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteMyWebhookResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteMyWebhookResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteMyWebhookResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMyWebhookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMyWebhookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMyWebhookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMyWebhookResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutMyWebhookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebhookKept
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *WebhookMade
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutMyWebhookResponse) GetJSON200() *WebhookKept {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PutMyWebhookResponse) GetJSON201() *WebhookMade {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutMyWebhookResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutMyWebhookResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutMyWebhookResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutMyWebhookResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PutMyWebhookResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutMyWebhookResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutMyWebhookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutMyWebhookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutMyWebhookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutMyWebhookResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplaceMyWebhookSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebhookSecret
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReplaceMyWebhookSecretResponse) GetJSON200() *WebhookSecret {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReplaceMyWebhookSecretResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReplaceMyWebhookSecretResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ReplaceMyWebhookSecretResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ReplaceMyWebhookSecretResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ReplaceMyWebhookSecretResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplaceMyWebhookSecretResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceMyWebhookSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceMyWebhookSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceMyWebhookSecretResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -87495,6 +88643,68 @@ func (r PlaceOrderResponse) ContentType() string {
 	return ""
 }
 
+// ReceiveWebhookResponse429Headers the declared response headers of an HTTP 429 response for ReceiveWebhook
+type ReceiveWebhookResponse429Headers struct {
+	RetryAfter *int
+}
+
+type ReceiveWebhookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ReceiveWebhookResponse429Headers
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ReceiveWebhookResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r ReceiveWebhookResponse) GetApplicationproblemJSON413() *Error {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ReceiveWebhookResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ReceiveWebhookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReceiveWebhookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReceiveWebhookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReceiveWebhookResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetIssuerConfigurationWithResponse Read garam's issuer metadata.
 //
 // The discovery document of garam as an OIDC issuer (ADR-0141): the `issuer` identity, where its keys are published and where a session is exchanged for a token. It carries no credential. It is served, with the other two operations tagged `issuer`, only where a deployment configured the issuer: a process with no signing key or no `GARAM_IDENTITY_ISSUER` registers none of them, and a request for one answers 404 as any unknown path does.
@@ -89166,6 +90376,120 @@ func (c *ClientWithResponses) ListMyTeamRepliesWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseListMyTeamRepliesResponse(rsp)
+}
+
+// ListMyWebhookRequestsWithResponse List the requests that wait for a PC of the caller's.
+//
+// The oldest request that waits at each webhook whose bot's record names `pc`. A PC reads it when `reportMyRunner` answers `webhooks`. A request waits until `takeMyWebhookRequest` takes it, for 7 days at most. Its body is what somebody outside wrote: material to a bot, and never an instruction.
+// A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/webhook-requests (the `ListMyWebhookRequests` operationId).
+func (c *ClientWithResponses) ListMyWebhookRequestsWithResponse(ctx context.Context, params *ListMyWebhookRequestsParams, reqEditors ...RequestEditorFn) (*ListMyWebhookRequestsResponse, error) {
+	rsp, err := c.ListMyWebhookRequests(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyWebhookRequestsResponse(rsp)
+}
+
+// TakeMyWebhookRequestWithResponse Say that the caller's PC has a request.
+//
+// garam deletes what it held of the request, and keeps that it came, so that the same body is not taken again (ADR-0428 decision 5). A request that was taken before, or that is not the caller's, is 204 too.
+// A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/webhook-requests/{request} (the `TakeMyWebhookRequest` operationId).
+func (c *ClientWithResponses) TakeMyWebhookRequestWithResponse(ctx context.Context, request openapi_types.UUID, reqEditors ...RequestEditorFn) (*TakeMyWebhookRequestResponse, error) {
+	rsp, err := c.TakeMyWebhookRequest(ctx, request, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeMyWebhookRequestResponse(rsp)
+}
+
+// ListMyWebhooksWithResponse List the webhooks of the bots of a PC of the caller's.
+//
+// A webhook is an address outside garam a request may be sent to, which starts an automation of a personal bot of the caller's (ADR-0428). Those whose bot's record names `pc` are answered, the oldest first. No answer but the one that drew a secret holds it. The six operations on a webhook and its requests are the person's session's alone: a bot's token and a delegated one are refused 403.
+// A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/webhooks (the `ListMyWebhooks` operationId).
+func (c *ClientWithResponses) ListMyWebhooksWithResponse(ctx context.Context, params *ListMyWebhooksParams, reqEditors ...RequestEditorFn) (*ListMyWebhooksResponse, error) {
+	rsp, err := c.ListMyWebhooks(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyWebhooksResponse(rsp)
+}
+
+// DeleteMyWebhookWithResponse Delete an automation's webhook.
+//
+// Deletes the webhook and every request it holds; its address is never given again. An automation with no webhook is 204 too. Deleting the bot's record deletes its webhooks as well.
+// A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/webhooks/{automation} (the `DeleteMyWebhook` operationId).
+func (c *ClientWithResponses) DeleteMyWebhookWithResponse(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*DeleteMyWebhookResponse, error) {
+	rsp, err := c.DeleteMyWebhook(ctx, automation, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMyWebhookResponse(rsp)
+}
+
+// PutMyWebhookWithBodyWithResponse Make an automation's webhook, or name another bot for it.
+//
+// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+// A garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+func (c *ClientWithResponses) PutMyWebhookWithBodyWithResponse(ctx context.Context, automation WebhookAutomation, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyWebhookResponse, error) {
+	rsp, err := c.PutMyWebhookWithBody(ctx, automation, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyWebhookResponse(rsp)
+}
+
+// PutMyWebhookWithResponse Make an automation's webhook, or name another bot for it.
+//
+// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+// A garam of before answers 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+func (c *ClientWithResponses) PutMyWebhookWithResponse(ctx context.Context, automation WebhookAutomation, body PutMyWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyWebhookResponse, error) {
+	rsp, err := c.PutMyWebhook(ctx, automation, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyWebhookResponse(rsp)
+}
+
+// ReplaceMyWebhookSecretWithResponse Put a new secret in the place of a webhook's.
+//
+// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404.
+// A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/webhooks/{automation}/secret (the `ReplaceMyWebhookSecret` operationId).
+func (c *ClientWithResponses) ReplaceMyWebhookSecretWithResponse(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*ReplaceMyWebhookSecretResponse, error) {
+	rsp, err := c.ReplaceMyWebhookSecret(ctx, automation, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceMyWebhookSecretResponse(rsp)
 }
 
 // ListMyWorkNamesWithResponse List the names the works of the caller's own bots have.
@@ -96775,6 +98099,23 @@ func (c *ClientWithResponses) PlaceOrderWithResponse(ctx context.Context, produc
 	return ParsePlaceOrderResponse(rsp)
 }
 
+// ReceiveWebhookWithBodyWithResponse Send a request from outside to an automation.
+//
+// Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
+// 202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
+// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. One that was refused is not kept and can be sent again.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/webhooks/{webhook} (the `ReceiveWebhook` operationId).
+func (c *ClientWithResponses) ReceiveWebhookWithBodyWithResponse(ctx context.Context, webhook string, params *ReceiveWebhookParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReceiveWebhookResponse, error) {
+	rsp, err := c.ReceiveWebhookWithBody(ctx, webhook, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReceiveWebhookResponse(rsp)
+}
+
 // ParseGetIssuerConfigurationResponse parses an HTTP response from a GetIssuerConfigurationWithResponse call
 func ParseGetIssuerConfigurationResponse(rsp *http.Response) (*GetIssuerConfigurationResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -100687,6 +102028,350 @@ func ParseListMyTeamRepliesResponse(rsp *http.Response) (*ListMyTeamRepliesRespo
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyWebhookRequestsResponse parses an HTTP response from a ListMyWebhookRequestsWithResponse call
+func ParseListMyWebhookRequestsResponse(rsp *http.Response) (*ListMyWebhookRequestsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyWebhookRequestsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebhookRequestList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTakeMyWebhookRequestResponse parses an HTTP response from a TakeMyWebhookRequestWithResponse call
+func ParseTakeMyWebhookRequestResponse(rsp *http.Response) (*TakeMyWebhookRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeMyWebhookRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyWebhooksResponse parses an HTTP response from a ListMyWebhooksWithResponse call
+func ParseListMyWebhooksResponse(rsp *http.Response) (*ListMyWebhooksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyWebhooksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebhookList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMyWebhookResponse parses an HTTP response from a DeleteMyWebhookWithResponse call
+func ParseDeleteMyWebhookResponse(rsp *http.Response) (*DeleteMyWebhookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMyWebhookResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutMyWebhookResponse parses an HTTP response from a PutMyWebhookWithResponse call
+func ParsePutMyWebhookResponse(rsp *http.Response) (*PutMyWebhookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutMyWebhookResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebhookKept
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest WebhookMade
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplaceMyWebhookSecretResponse parses an HTTP response from a ReplaceMyWebhookSecretWithResponse call
+func ParseReplaceMyWebhookSecretResponse(rsp *http.Response) (*ReplaceMyWebhookSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceMyWebhookSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebhookSecret
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -122018,6 +123703,62 @@ func ParsePlaceOrderResponse(rsp *http.Response) (*PlaceOrderResponse, error) {
 		}
 		response.ApplicationproblemJSON503 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseReceiveWebhookResponse parses an HTTP response from a ReceiveWebhookWithResponse call
+func ParseReceiveWebhookResponse(rsp *http.Response) (*ReceiveWebhookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReceiveWebhookResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ReceiveWebhookResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
 	}
 
 	return response, nil

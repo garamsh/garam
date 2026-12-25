@@ -59,6 +59,7 @@ func (s *Server) ReportStep(bot string, in v1alpha1.StepContent) error {
 	if err := v1alpha1.CheckStep(in); err != nil {
 		return err
 	}
+	v1alpha1.MarkStepDirections(&in)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id := s.tools.messages[bot]

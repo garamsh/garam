@@ -15,6 +15,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
+	host "github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
@@ -349,4 +350,110 @@ func TestSteps_RunningStepsLoseTheirOutputPastWhatAMessageKeeps(t *testing.T) {
 
 	assert.Empty(t, got[0].Output)
 	assert.Equal(t, full, got[1].Output)
+}
+
+// restarted is the place as a start of the daemon leaves it, with a host running: it knows of no task.
+func restarted(t *testing.T, f *fixture) daemon.Service {
+	t.Helper()
+	svc := f.start(t)
+	svc.SetHost(v1alpha1.HostRunning, "child-1", "")
+	return svc
+}
+
+func TestSteps_NoneIsLeftRunningOfAMessageWhoseTaskIsEnded(t *testing.T) {
+	stop := func(svc daemon.Service) {
+		_, err := svc.SetStopped("reviewer", true)
+		require.NoError(t, err)
+	}
+	fail := func(svc daemon.Service) { svc.SetHost(v1alpha1.HostFailed, "", "gone") }
+	for name, c := range map[string]struct {
+		restart bool
+		end     func(daemon.Service)
+	}{
+		"the Bot is stopped now":                           {end: stop},
+		"the host fails after a restart of the daemon":     {restart: true, end: fail},
+		"the Bot is stopped after a restart of the daemon": {restart: true, end: stop},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			svc := workingOn(t, f)
+			reportSteps(t, svc, "t-1", step("s-1", v1alpha1.StepRunning, ""))
+			if c.restart {
+				svc = restarted(t, f)
+				require.Equal(t, v1alpha1.StepRunning, readSteps(t, svc).Steps[0].State)
+			}
+
+			c.end(svc)
+
+			assert.Equal(t, v1alpha1.StepCancelled, readSteps(t, svc).Steps[0].State)
+		})
+	}
+}
+
+func TestSteps_ATaskBegunAgainAfterARestartCancelsWhatItsEarlierRunLeftRunning(t *testing.T) {
+	f := newFixture(t)
+	reportSteps(t, workingOn(t, f), "t-1", step("s-1", v1alpha1.StepRunning, ""))
+	svc := restarted(t, f)
+
+	beginTask(t, svc, "t-1", "m-1")
+
+	assert.Equal(t, v1alpha1.StepCancelled, readSteps(t, svc).Steps[0].State)
+}
+
+func TestSteps_TheStopOfABegunMessageIsKeptWithItsStepsCancelled(t *testing.T) {
+	f := newFixture(t)
+	reportSteps(t, workingOn(t, f), "t-1", step("s-1", v1alpha1.StepRunning, ""))
+	svc := restarted(t, f)
+	_, err := svc.StopMessage("reviewer", "m-1")
+	require.NoError(t, err)
+	require.Contains(t, keptSteps(t, f), `"state":"running"`)
+
+	_, err = svc.MessageEnvironment("reviewer", "m-1")
+
+	require.ErrorIs(t, err, daemon.ErrMessageDone)
+	assert.Contains(t, keptSteps(t, f), `"state":"cancelled"`, "no read has to end it")
+}
+
+func TestStopMessage_AnEndThatIsNotKeptLeavesTheMessage(t *testing.T) {
+	f := newFixture(t)
+	svc := f.start(t)
+	putBot(t, svc, "reviewer", "", "Reviews")
+	_, err := svc.GiveMessage("reviewer", "m-1", "review", nil, nil)
+	require.NoError(t, err)
+	restore := unwritable(t, f)
+
+	_, err = svc.StopMessage("reviewer", "m-1")
+
+	require.ErrorIs(t, err, daemon.ErrNotKept)
+	restore()
+	assert.True(t, host.InboxHolds(filepath.Join(daemon.InboxDir(f.opts.StateDir), "reviewer"), "m-1"),
+		"a message with no end is still there to run")
+}
+
+func TestSteps_ASweepWritesWhatAFirstWriteFailedToKeep(t *testing.T) {
+	f := newFixture(t)
+	svc := workingOn(t, f)
+	restore := unwritable(t, f)
+	_, err := svc.ReportSteps("child-1", "reviewer", "t-1",
+		hosting.StepsReport{Steps: []v1alpha1.StepContent{step("s-1", v1alpha1.StepDone, "output")}})
+	require.ErrorIs(t, err, daemon.ErrNotKept)
+	restore()
+	require.Empty(t, keptSteps(t, f))
+
+	sweeping(t, svc)
+
+	require.Eventually(t, func() bool { return strings.Contains(keptSteps(t, f), "output") },
+		10*time.Second, 50*time.Millisecond)
+}
+
+func TestSteps_ABidirectionalControlOfAnOutputIsKeptAsAMark(t *testing.T) {
+	svc := workingOn(t, newFixture(t))
+	s := step("s-1", v1alpha1.StepDone, "a\u202eb\u061cc")
+	s.Command = "ls \u2066x"
+
+	reportSteps(t, svc, "t-1", s)
+
+	got := readSteps(t, svc).Steps[0]
+	assert.Equal(t, "a\ufffdb\u00b7c", got.Output)
+	assert.Equal(t, "ls \ufffdx", got.Command)
 }

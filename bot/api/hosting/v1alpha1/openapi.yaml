@@ -175,7 +175,7 @@ paths:
       - $ref: "#/components/parameters/Proof"
     put:
       operationId: reportSteps
-      summary: Report what one bot's task did since the last report of it (STEPS-1). Since 0.11.0.
+      summary: Report what one bot's task did since the last report of it (STEPS-1). Since 0.12.0.
       security: [{ credential: [] }]
       requestBody:
         required: true
@@ -312,7 +312,7 @@ components:
         stopMessages:
           type: array
           items: { type: string, pattern: "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$" }
-          description: The messages whose task the Bot is to stop, and never to begin (STEPS-4). Absent while there is none. Since 0.11.0.
+          description: The messages whose task the Bot is to stop, and never to begin (STEPS-4). Absent while there is none. Since 0.12.0.
     StepsReport:
       type: object
       required: [steps]
@@ -321,12 +321,12 @@ components:
           type: array
           maxItems: 200
           items: { $ref: "#/components/schemas/StepContent" }
-          description: The steps that changed since the last report, none where the report says only that the harness was heard of. Since 0.11.0.
+          description: The steps that changed since the last report, none where the report says only that the harness was heard of. Since 0.12.0.
     StepsAnswer:
       type: object
       required: [watched]
       properties:
-        watched: { type: boolean, description: "True while somebody reads the steps (STEPS-3). Since 0.11.0." }
+        watched: { type: boolean, description: "True while somebody reads the steps (STEPS-3). Since 0.12.0." }
     StepContent:
       type: object
       required: [id, state]

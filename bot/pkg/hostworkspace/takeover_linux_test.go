@@ -103,13 +103,10 @@ func testAdapter() int {
 func says(t *testing.T, p *Provider, name v1alpha1.Name, state agent.SessionState) {
 	t.Helper()
 	require.NoError(t, p.WriteFile(t.Context(), name, agent.TokenPath, []byte("token\n")))
+	// An adapter that does not listen yet counts as one that works, so it is first heard to say that it is idle.
+	require.NoError(t, p.WriteFile(t.Context(), name, adapterState, []byte(agent.SessionIdle)))
+	require.Eventually(t, func() bool { return p.Work(t.Context(), name) == botsession.Idle }, 5*time.Second, 10*time.Millisecond)
 	require.NoError(t, p.WriteFile(t.Context(), name, adapterState, []byte(state)))
-	want := botsession.Working
-	if state == agent.SessionIdle {
-		want = botsession.Idle
-	}
-	// One that does not listen yet may work.
-	require.Eventually(t, func() bool { return p.Work(t.Context(), name) == want }, 5*time.Second, 10*time.Millisecond)
 }
 
 // units starts runners as a service manager does, one at a time for each id.

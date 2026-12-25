@@ -1319,6 +1319,12 @@ developer-mode on|off` under a polkit action of its own, which asks
   for the person's password (garam-bot ADR 0078). The app reads the
   daemon again after the restart and says so where it still runs in
   developer mode because `daemon.env` gives the flag.
+- A web page opens a seat request with
+  `garam://inbox/seat/<organization>/<request id>`, which the packages
+  register. The app shows the Inbox and does nothing else; an address of
+  another shape does nothing. On Linux one app runs to a login session,
+  and a later launch hands over to it
+  ([ADR-0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-login-session.md)).
 - **Not built:** updating from inside the app with the bots at work.
   [desktop-update.md](./desktop-update.md) holds its design, in which a
   PC registered to a repository has the button as well
@@ -1378,6 +1384,9 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-login-session.md)
+  — a web page opens a seat request by a garam address that only moves
+  the screen; the app is one to a login session; accepted
 - [ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)
   — not built: Settings leads to the deletion of the account, and a
   person who is gone is shown as "Former member"

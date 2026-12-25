@@ -2,7 +2,8 @@
 Type=Application
 Name=garam
 Comment=The garam desktop app
-Exec=garam-desktop
+Exec=garam-desktop %u
 Icon=garam-desktop
 Terminal=false
 Categories=Utility;
+MimeType=x-scheme-handler/garam;

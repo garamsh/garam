@@ -143,6 +143,8 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   onRegistrationEnded: () => () => {},
   accessTrouble: async () => [],
   onOpenChat: () => () => {},
+  onLinkOpened: () => () => {},
+  takeLink: async () => null,
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},
@@ -574,4 +576,50 @@ test("a locked keyring is said where the account is, with its unlock", async () 
     expect(screen.queryByRole("button", { name: "Unlock keyring" })).toBeNull(),
   );
   expect(unlockKeyring).toHaveBeenCalledOnce();
+});
+
+test("a garam address opens the Inbox, launched with one or running", async () => {
+  const link = { organization: "acme", request: "r1" };
+  for (const launched of [true, false]) {
+    let opened = () => {};
+    let pending: typeof link | null = launched ? link : null;
+    render(
+      <App
+        core={{
+          ...coreOf(async () => [bot("ada")]),
+          onLinkOpened: (open) => {
+            opened = open;
+            return () => {};
+          },
+          takeLink: async () => {
+            const taken = pending;
+            pending = null;
+            return taken;
+          },
+        }}
+      />,
+    );
+    if (!launched) {
+      await waitFor(() =>
+        expect(
+          within(spaceMenu()).queryByRole("button", {
+            name: /^Inbox/,
+            current: "page",
+          }),
+        ).toBeNull(),
+      );
+      pending = link;
+      act(() => opened());
+    }
+
+    await waitFor(() =>
+      expect(
+        within(spaceMenu()).getByRole("button", {
+          name: /^Inbox/,
+          current: "page",
+        }),
+      ).toBeTruthy(),
+    );
+    cleanup();
+  }
 });

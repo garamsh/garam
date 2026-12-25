@@ -43,6 +43,8 @@ import (
 )
 
 func main() {
+	links := &app.Links{}
+	instance := singleInstance(links)
 	dist, err := fs.Sub(frontend.Dist, "dist")
 	if err != nil {
 		log.Fatal(err)
@@ -167,7 +169,8 @@ func main() {
 		// Signals are taken below, where no person is asked.
 		DisableDefaultSignalHandler: true,
 		// A quit that closes no window first is held the same way.
-		ShouldQuit: func() bool { return !closing.Hold() },
+		ShouldQuit:     func() bool { return !closing.Hold() },
+		SingleInstance: instance,
 		Services: []application.Service{
 			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
@@ -234,6 +237,7 @@ func main() {
 			app.Bound(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)),
 			app.Bound(botNotes),
 			app.Bound(closing),
+			app.Bound(app.NewLinkService(links)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),
@@ -251,6 +255,13 @@ func main() {
 	wails = application.New(options)
 	window = wails.Window.NewWithOptions(windowOptions())
 	handKey(window)
+	links.Attach(func() {
+		window.Show()
+		window.UnMinimise()
+		window.Focus()
+	}, func() { wails.Event.Emit(app.LinkOpened) })
+	// The address this launch was made with, if any.
+	links.Launched(os.Args)
 	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if closing.Hold() {
 			e.Cancel()

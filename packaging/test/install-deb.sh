@@ -54,6 +54,8 @@ for file in \
 do
 	[ -e "$file" ] || fail "$file is not installed"
 done
+grep -qx 'MimeType=x-scheme-handler/garam;' /usr/share/applications/garam-desktop.desktop ||
+	fail "the desktop entry takes no garam address"
 # No host connector (ADR-0331): no account, unit or setting of its own.
 ! getent passwd garam-connector >/dev/null || fail "the package made an account garam-connector"
 for file in /usr/bin/garam-connector /usr/lib/systemd/system/garam-connector.service \

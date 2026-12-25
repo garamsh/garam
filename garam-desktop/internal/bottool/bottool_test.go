@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -181,7 +182,7 @@ var hubTools = append([]string{
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
 	bottool.SuggestChange, bottool.ListSuggestions, bottool.DecideSuggestion,
 	bottool.WriteDraft, bottool.ReadDraft, bottool.DecideDraft, bottool.ListVersions, bottool.UndoVersion, bottool.ReadCanvas, bottool.ExportCanvasPage,
-}, coworkTools...)
+}, append(slices.Clone(coworkTools), hubtool.NameWork)...)
 
 // coworkTools are the Cowork's tools, which every bot is served in its
 // own Cowork.
@@ -618,7 +619,7 @@ func TestLists_ARestrictedBotIsAdvertisedTheMessagingBoardAndCoworkTools(t *test
 		bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListContacts, bottool.FindContacts,
 		bottool.ListProducts, bottool.ReadProduct, bottool.ListItems, bottool.ReadItem,
 		bottool.CreateItem, bottool.ChangeItem, bottool.HandOnItem, bottool.FinishItem,
-		bottool.PlaceOrder, bottool.ListOrders, bottool.ReadOrder, bottool.ListAppConnections,
+		bottool.PlaceOrder, bottool.ListOrders, bottool.ReadOrder, bottool.ListAppConnections, hubtool.NameWork,
 	}, coworkTools...), names("mira"))
 	assert.Contains(t, names("noor"), bottool.ListDocuments, "a bot that is not restricted is advertised them all")
 	assert.NotContains(t, names("noor"), bottool.ListProducts, "a bot with no registration has no board to reach")

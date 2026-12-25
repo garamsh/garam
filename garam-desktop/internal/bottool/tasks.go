@@ -117,7 +117,7 @@ func served(tools []tasktool.Tool) []Tool {
 	out := make([]Tool, 0, len(tools))
 	for _, t := range tools {
 		t.Description += holding[t.Name]
-		out = append(out, Tool(t))
+		out = append(out, Tool{Name: t.Name, Description: t.Description, Schema: t.Schema})
 	}
 	return out
 }

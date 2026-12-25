@@ -246,6 +246,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "bots.state": "상태",
   "bots.ai": "AI",
   "bots.where": "실행 위치",
+  "bots.works": "{name}의 하는 일 펼치기",
   "bots.everywhere": "전체",
   "bots.menu": "메뉴",
   "bots.failed": "{name}을(를) 바꾸지 못했습니다: {reason}",

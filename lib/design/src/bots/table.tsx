@@ -5,6 +5,9 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { listedWorks, rowCount, useNow, type Work } from "../chat/work";
+import { WorkCount, WorkRows } from "../chat/work-rows";
+import type { Say } from "../chat/words";
 import { useLongPress } from "../hooks/use-long-press";
 import { Button } from "../ui/button";
 import {
@@ -38,6 +41,14 @@ export type Row = {
   // The row's own menu, at its end. Its trigger is marked `data-more`,
   // which a right click or a long press on the row opens.
   menu?: ReactNode;
+  // What the bot does and did: beside the word stands the number of
+  // rows that open under the bot's line.
+  works?: {
+    all: readonly Work[];
+    say: Say;
+    time: (at: string) => string;
+    open?: (id: string) => void;
+  };
 };
 
 export type Group = { label?: string; rows: Row[] };
@@ -91,25 +102,63 @@ function Name({
   );
 }
 
-// One bot's line. Where it has a menu, a right click or a finger held
-// on the line opens that same menu.
+// One bot's line, and under it the rows of its works once their number
+// is pressed. Where it has a menu, a right click or a finger held on the
+// line opens that same menu.
 function Line({
+  row,
   menu,
+  cells,
   className,
   children,
 }: {
+  row: Row;
   menu: boolean;
+  // How many cells of the line stand before how it is, how many the rows
+  // under it lie across, and how many are left.
+  cells: { before: number; under: number; after: number };
   className: string;
-  children: ReactNode;
+  children: (count: ReactNode) => ReactNode;
 }) {
+  const { t } = useEnv();
   const press = useLongPress();
+  const [open, setOpen] = useState(false);
+  const now = useNow(!!row.works);
+  const listed = row.works ? listedWorks(row.works.all, now) : [];
+  const count = rowCount(listed);
+  const shown = open && count > 0;
   return (
-    <tr
-      {...(menu ? press : {})}
-      className={`${className} ${menu ? "touch:select-none touch:[-webkit-touch-callout:none]" : ""}`}
-    >
-      {children}
-    </tr>
+    <>
+      <tr
+        {...(menu ? press : {})}
+        className={`${className} ${shown ? "border-b-0" : ""} ${menu ? "touch:select-none touch:[-webkit-touch-callout:none]" : ""}`}
+      >
+        {children(
+          <WorkCount
+            count={count}
+            open={shown}
+            toggle={() => setOpen(!shown)}
+            label={t("bots.works", { name: row.name })}
+          />,
+        )}
+      </tr>
+      {shown && (
+        <tr className="border-b max-md:block">
+          <td colSpan={cells.before} className="max-md:hidden" />
+          <td colSpan={cells.under} className="px-3 pb-2.5 max-md:block">
+            <div className="border-l pl-1 max-md:ml-6.5">
+              <WorkRows
+                works={listed}
+                say={row.works!.say}
+                time={row.works!.time}
+                open={row.works!.open}
+              />
+            </div>
+          </td>
+          <td colSpan={cells.after} className="max-md:hidden" />
+        </tr>
+      )}
+    </>
   );
 }
 
@@ -361,66 +410,79 @@ export function BotsTable({
             {group.rows.map((row) => (
               <Line
                 key={row.id}
+                row={row}
+                cells={{
+                  before: selection ? 2 : 1,
+                  under: withAI ? 2 : 1,
+                  after: 2,
+                }}
                 menu={!!row.menu}
                 className={`h-13 border-b max-md:relative max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:px-3 max-md:pt-3.5 max-md:pb-2.75 ${row.id === chosen ? "bg-muted/50" : ""}`}
               >
-                {selection && (
-                  <td className="px-2 sm:px-3 max-md:w-10 max-md:shrink-0 max-md:px-0">
-                    {row.pickable && (
-                      <input
-                        type="checkbox"
-                        aria-label={t("bots.pick", { name: row.name })}
-                        checked={selection.picked.has(row.id)}
-                        onChange={(event) => pick(row.id, event.target.checked)}
-                        className={BOX}
-                      />
+                {(count) => (
+                  <>
+                    {selection && (
+                      <td className="px-2 sm:px-3 max-md:w-10 max-md:shrink-0 max-md:px-0">
+                        {row.pickable && (
+                          <input
+                            type="checkbox"
+                            aria-label={t("bots.pick", { name: row.name })}
+                            checked={selection.picked.has(row.id)}
+                            onChange={(event) =>
+                              pick(row.id, event.target.checked)
+                            }
+                            className={BOX}
+                          />
+                        )}
+                      </td>
                     )}
-                  </td>
-                )}
-                <td
-                  className={`px-2 sm:px-3 md:w-full md:max-w-0 md:whitespace-nowrap max-md:min-w-0 max-md:px-0 ${row.menu ? "max-md:pr-10" : ""} ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
-                >
-                  <span className="flex min-w-0 items-center">
-                    <Name row={row} chosen={chosen} choose={choose} />
-                    {row.note && (
-                      <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground">
-                        {row.note}
+                    <td
+                      className={`px-2 sm:px-3 md:w-full md:max-w-0 md:whitespace-nowrap max-md:min-w-0 max-md:px-0 ${row.menu ? "max-md:pr-10" : ""} ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
+                    >
+                      <span className="flex min-w-0 items-center">
+                        <Name row={row} chosen={chosen} choose={choose} />
+                        {row.note && (
+                          <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground">
+                            {row.note}
+                          </span>
+                        )}
                       </span>
+                    </td>
+                    <td
+                      className={`px-2 sm:px-3 max-md:mt-2 max-md:px-0 ${selection ? "max-md:ml-19.5" : "max-md:ml-9.5"}`}
+                    >
+                      <span className="flex items-center gap-1.5 whitespace-nowrap">
+                        {row.dot}
+                        {row.word}
+                        {count}
+                      </span>
+                    </td>
+                    {withAI && (
+                      // Beside an open profile there is room for it
+                      // only on a wide window; the profile says it.
+                      <td
+                        className={`px-2 text-muted-foreground max-md:hidden sm:px-3 ${chosen ? "max-xl:hidden" : ""}`}
+                      >
+                        <div title={row.ai} className="max-w-52 truncate">
+                          {row.ai}
+                        </div>
+                      </td>
                     )}
-                  </span>
-                </td>
-                <td
-                  className={`px-2 sm:px-3 max-md:mt-2 max-md:px-0 ${selection ? "max-md:ml-19.5" : "max-md:ml-9.5"}`}
-                >
-                  <span className="flex items-center gap-1.5 whitespace-nowrap">
-                    {row.dot}
-                    {row.word}
-                  </span>
-                </td>
-                {withAI && (
-                  // Beside an open profile there is room for it
-                  // only on a wide window; the profile says it.
-                  <td
-                    className={`px-2 text-muted-foreground max-md:hidden sm:px-3 ${chosen ? "max-xl:hidden" : ""}`}
-                  >
-                    <div title={row.ai} className="max-w-52 truncate">
-                      {row.ai}
-                    </div>
-                  </td>
-                )}
-                <td className="px-2 sm:px-3 max-md:mt-2 max-md:ml-3 max-md:min-w-0 max-md:px-0">
-                  {/* Its own width, or the name column takes all
+                    <td className="px-2 sm:px-3 max-md:mt-2 max-md:ml-3 max-md:min-w-0 max-md:px-0">
+                      {/* Its own width, or the name column takes all
                       but a letter of it. */}
-                  <div className="flex max-w-56 md:w-max">{row.place}</div>
-                </td>
-                {row.menu ? (
-                  // On a narrow screen it stands beside the name.
-                  <td className="px-2 text-right max-md:absolute max-md:top-3.5 max-md:right-1 max-md:flex max-md:h-9 max-md:items-center max-md:p-0">
-                    {row.menu}
-                  </td>
-                ) : (
-                  // Under a heading it is still a cell of that column.
-                  <td aria-hidden={!menus || undefined} className={end} />
+                      <div className="flex max-w-56 md:w-max">{row.place}</div>
+                    </td>
+                    {row.menu ? (
+                      // On a narrow screen it stands beside the name.
+                      <td className="px-2 text-right max-md:absolute max-md:top-3.5 max-md:right-1 max-md:flex max-md:h-9 max-md:items-center max-md:p-0">
+                        {row.menu}
+                      </td>
+                    ) : (
+                      // Under a heading it is still a cell of that column.
+                      <td aria-hidden={!menus || undefined} className={end} />
+                    )}
+                  </>
                 )}
               </Line>
             ))}

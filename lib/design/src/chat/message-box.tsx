@@ -1,4 +1,4 @@
-import { ArrowUpIcon } from "lucide-react";
+import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { Button } from "../ui/button";
@@ -14,6 +14,7 @@ export function MessageBox({
   above,
   start,
   note,
+  stop,
   ...field
 }: {
   send: { label: string; title: string; disabled: boolean };
@@ -23,7 +24,11 @@ export function MessageBox({
   start?: ReactNode;
   // What stands before the send button, such as the model that answers.
   note?: ReactNode;
+  // Given while the bot works: with nothing written and nothing to send,
+  // the button stops that work instead.
+  stop?: { label: string; run: () => void };
 } & Omit<ComponentProps<"textarea">, "className" | "onKeyDown">) {
+  const stops = !!stop && send.disabled && !String(field.value ?? "").trim();
   return (
     <div className="flex flex-col rounded-composer border border-input py-2.5 pr-3 pl-4 focus-within:border-ring">
       {above}
@@ -53,15 +58,23 @@ export function MessageBox({
             <span className="min-w-0 truncate text-caption">{note}</span>
           )}
           <Button
-            type="submit"
+            // A button of its own, so a press that was to stop never
+            // sends what is written as it lands.
+            key={stops ? "stop" : "send"}
+            type={stops ? "button" : "submit"}
             size="icon"
             // The mock's send is the ink of the page, not its blue.
             className="relative rounded-send bg-foreground text-background hover:bg-foreground/90 touch:after:absolute touch:after:-inset-1.5"
-            aria-label={send.label}
-            title={send.title}
-            disabled={send.disabled}
+            aria-label={stops ? stop.label : send.label}
+            title={stops ? stop.label : send.title}
+            disabled={!stops && send.disabled}
+            onClick={stops ? stop.run : undefined}
           >
-            <ArrowUpIcon aria-hidden />
+            {stops ? (
+              <SquareIcon aria-hidden className="size-3 fill-current" />
+            ) : (
+              <ArrowUpIcon aria-hidden />
+            )}
           </Button>
         </span>
       </div>

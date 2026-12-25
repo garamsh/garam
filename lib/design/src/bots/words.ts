@@ -14,4 +14,5 @@ export type Word =
   | "bots.pickAll"
   | "bots.picked"
   | "bots.state"
-  | "bots.where";
+  | "bots.where"
+  | "bots.works";

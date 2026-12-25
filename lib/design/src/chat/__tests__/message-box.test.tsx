@@ -49,3 +49,44 @@ describe("the message box", () => {
     expect(sent).not.toHaveBeenCalled();
   });
 });
+
+describe("the message box while the bot works", () => {
+  const box = (value: string, disabled: boolean) => {
+    const sent = vi.fn();
+    const stopped = vi.fn();
+    render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          sent();
+        }}
+      >
+        <MessageBox
+          aria-label="Message"
+          value={value}
+          onChange={() => {}}
+          send={{ label: "Send", title: "Send", disabled }}
+          stop={{ label: "Stop", run: stopped }}
+        />
+      </form>,
+    );
+    return { sent, stopped };
+  };
+
+  test("stops the work where nothing is written or to be sent", () => {
+    const { sent, stopped } = box("  ", true);
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(stopped).toHaveBeenCalledTimes(1);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["words are written", "hi", false],
+    ["written words cannot go yet", "hi", true],
+    ["files alone are to be sent", "", false],
+  ])("offers no stop where %s", (_, value, disabled) => {
+    box(value, disabled);
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
+  });
+});

@@ -39,6 +39,29 @@ type streamLine struct {
 	RateLimit rateLimit `json:"rate_limit_info"`
 }
 
+// taskLine is a `system` line of a subtype that says how a task of the harness's own stands, such as
+// a subagent it runs in the background.
+type taskLine struct {
+	Subtype      string `json:"subtype"`
+	ToolUseID    string `json:"tool_use_id"`
+	Backgrounded bool   `json:"is_backgrounded"`
+	// Status is a `task_notification` line's.
+	Status string `json:"status"`
+}
+
+const (
+	taskStarted      = "task_started"
+	taskNotification = "task_notification"
+)
+
+// subagent is a call that started a subagent.
+type subagent struct {
+	// parent is the parent of the call itself, background whether the harness runs it on past the
+	// call's result, and ended whether its end has been said.
+	parent            string
+	background, ended bool
+}
+
 // noticeModel is the model a line of the harness's own names: a notice of what stopped the turn, such
 // as a conversation too long for the model, and not the model's words.
 const noticeModel = "<synthetic>"
@@ -77,7 +100,7 @@ type outcome struct {
 // With hold the harness's own notices are kept in the outcome instead, for a caller that may run the
 // task again.
 func readStream(r io.Reader, log *slog.Logger, hold bool, emit func(v1alpha1.Event)) outcome {
-	s := stream{hold: hold}
+	s := stream{hold: hold, subagents: map[string]*subagent{}}
 	lines := bufio.NewReader(r)
 	for {
 		raw, err := lines.ReadBytes('\n')
@@ -111,6 +134,9 @@ type stream struct {
 	// usage is what the harness last said of its account's usage limits.
 	usage *v1alpha1.Usage
 
+	// subagents are the calls that started one, by the call's ID.
+	subagents map[string]*subagent
+
 	hold     bool
 	notices  []v1alpha1.Event
 	answered bool
@@ -125,6 +151,9 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 	}
 	if err := json.Unmarshal(raw, &kind); err != nil {
 		return err
+	}
+	if kind.Type == "system" {
+		return s.task(raw, emit)
 	}
 	if kind.Type != "assistant" && kind.Type != "user" && kind.Type != "result" && kind.Type != usageLine {
 		return nil
@@ -163,6 +192,16 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 	for _, b := range bs {
 		if e, ok := b.event(line.Type); ok {
 			e.Parent = line.ParentToolUseID
+			if e.Type == v1alpha1.EventToolCall && e.Call.Agent != "" {
+				s.subagents[e.Call.ID] = &subagent{parent: e.Parent}
+			}
+			// A backgrounded subagent's call is answered as soon as it starts, and that answer is not
+			// its end (SUB-1).
+			if e.Type == v1alpha1.EventToolResult {
+				if a := s.subagents[e.Result.ID]; a != nil && a.background {
+					continue
+				}
+			}
 			if e.Type == v1alpha1.EventMessage && e.Parent == "" {
 				s.said, s.skipped = e.Text, false
 			}
@@ -174,6 +213,33 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 			s.answered = s.answered || !notice
 			emit(e)
 		}
+	}
+
+	return nil
+}
+
+// task reads a `system` line: the end of a backgrounded subagent is said by the notification of its
+// task, and is the result of the call that started it. A line of another subtype, and one of a call
+// that started no subagent, such as a background shell command's, says nothing to the interface.
+func (s *stream) task(raw []byte, emit func(v1alpha1.Event)) error {
+	var subtype struct {
+		Subtype string `json:"subtype"`
+	}
+	if err := json.Unmarshal(raw, &subtype); err != nil || (subtype.Subtype != taskStarted && subtype.Subtype != taskNotification) {
+		return nil
+	}
+	var line taskLine
+	if err := json.Unmarshal(raw, &line); err != nil {
+		return err
+	}
+	a := s.subagents[line.ToolUseID]
+	switch {
+	case a == nil:
+	case line.Subtype == taskStarted:
+		a.background = a.background || line.Backgrounded
+	case a.background && !a.ended:
+		a.ended = true
+		emit(v1alpha1.Event{Type: v1alpha1.EventToolResult, Parent: a.parent, Result: &v1alpha1.ToolResult{ID: line.ToolUseID, IsError: line.Status != "completed"}})
 	}
 
 	return nil

@@ -223,6 +223,8 @@ const (
 	// EventUsage is what the harness said of the usage limits of the account it runs on: Usage (USE-1).
 	// Since 0.14.0.
 	EventUsage EventType = "usage"
+	// EventToolUpdate is what became known of a call while it runs: Update (STEP-1). Since 0.16.0.
+	EventToolUpdate EventType = "toolUpdate"
 	// EventSuggestion is what the harness suggests the person says next: Text, one line of at most
 	// MaxSuggestionBytes, of a task that asked for it (SUGG-1). Since 0.18.0.
 	EventSuggestion EventType = "suggestion"
@@ -251,6 +253,8 @@ type Event struct {
 	Text   string      `json:"text,omitempty"`
 	Call   *ToolCall   `json:"call,omitempty"`
 	Result *ToolResult `json:"result,omitempty"`
+	// Update is an EventToolUpdate's. Since 0.16.0.
+	Update *ToolUpdate `json:"update,omitempty"`
 	// Outcome and Reason are an EventTaskDone's.
 	Outcome Outcome `json:"outcome,omitempty"`
 	Reason  string  `json:"reason,omitempty"`
@@ -298,12 +302,57 @@ type ToolCall struct {
 	// Agent is set on a call that starts one of the harness's subagents: the subagent's name, as the
 	// harness names its kind, never its prompt. The call's result ends it (SUB-1). Since 0.10.0.
 	Agent string `json:"agent,omitempty"`
+	// Kind is what the call does, empty where the adapter does not say (STEP-1). Since 0.16.0.
+	Kind ToolKind `json:"kind,omitempty"`
+	// Server is true for a call of a tool of an MCP server (STEP-1). Since 0.16.0.
+	Server bool `json:"server,omitempty"`
+	// Label is the phrase the model wrote for the call, Title the tool's own title, which decides no
+	// kind, and Subject what the call acts on, such as a file or a command. Each is empty where the
+	// harness gives none (STEP-1). Since 0.16.0.
+	Label   string `json:"label,omitempty"`
+	Title   string `json:"title,omitempty"`
+	Subject string `json:"subject,omitempty"`
+}
+
+// ToolKind says what a call does (STEP-1). The enumeration is open: a caller reads a kind it does not
+// know as ToolKindOther. Added in release 0.16.0.
+type ToolKind string
+
+// The kinds of a call.
+const (
+	ToolKindRead      ToolKind = "read"
+	ToolKindEdit      ToolKind = "edit"
+	ToolKindCreate    ToolKind = "create"
+	ToolKindSearch    ToolKind = "search"
+	ToolKindCommand   ToolKind = "command"
+	ToolKindFetch     ToolKind = "fetch"
+	ToolKindWebSearch ToolKind = "webSearch"
+	ToolKindSubagent  ToolKind = "subagent"
+	ToolKindSkill     ToolKind = "skill"
+	// ToolKindOther is every other call: a tool server's among them, and one of a tool with no name or
+	// one the adapter does not know.
+	ToolKindOther ToolKind = "other"
+)
+
+// ToolUpdate is what became known of the call ID while it runs: its input, the next piece of its
+// output, or both (STEP-1). Since 0.16.0.
+type ToolUpdate struct {
+	ID string `json:"id"`
+	// Input is the call's arguments as they are now known, in place of what the call gave.
+	Input json.RawMessage `json:"input,omitempty"`
+	// Output is what the call wrote since the update before.
+	Output string `json:"output,omitempty"`
 }
 
 // ToolResult is the result of the call ID.
 type ToolResult struct {
 	ID      string `json:"id"`
 	IsError bool   `json:"isError"`
+	// Output is what the call answered, the whole of it, empty where the adapter does not say
+	// (STEP-1). Since 0.16.0.
+	Output string `json:"output,omitempty"`
+	// ExitCode is a command's exit code, absent where the harness gives none (STEP-1). Since 0.16.0.
+	ExitCode *int `json:"exitCode,omitempty"`
 }
 
 // EventPage is the body of GET .../sessions/{session}/events: the events after the sequence number

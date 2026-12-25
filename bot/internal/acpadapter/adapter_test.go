@@ -375,17 +375,35 @@ func TestAdapter_ReportsMessagesToolCallsAndTheirResults(t *testing.T) {
 	r.start("s", r.spec)
 	events := r.run("s", "calls", askToolCalls)
 
-	require.Len(t, events, 7, "events %+v", events)
+	require.Len(t, events, 11, "events %+v", events)
 	assert.Equal(t, v1alpha1.Event{Seq: events[0].Seq, Task: "calls", Type: v1alpha1.EventMessage, Text: "let me look"}, events[0])
-	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-1", Tool: "stub", Name: "echo", Input: json.RawMessage(`{"text":"hello"}`)}, events[1].Call)
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-1", Tool: "stub", Name: "echo", Input: json.RawMessage(`{"text":"hello"}`), Kind: v1alpha1.ToolKindOther, Server: true}, events[1].Call)
 	assert.Equal(t, &v1alpha1.ToolResult{ID: "call-1", IsError: false}, events[2].Result, "a result is reported once")
 	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-2", Tool: "", Name: "Run ls"}, events[3].Call, "a tool of the agent's own")
 	assert.Equal(t, &v1alpha1.ToolResult{ID: "call-2", IsError: true}, events[4].Result)
-	assert.Equal(t, "done", events[5].Text, "a thought is no event, and the chunks after a call are one message")
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-codex", Name: "stub: echo", Kind: v1alpha1.ToolKindOther, Server: true}, events[5].Call, "codex-acp's mark, not its ACP kind")
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-opencode", Name: "stub_echo"}, events[7].Call, "a name after a server means nothing of an agent that does not name tools so")
+	assert.Equal(t, "done", events[9].Text, "a thought is no event, and the chunks after a call are one message")
 	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, events).Outcome)
 	for _, e := range events {
 		assert.NotContains(t, e.Text, "greeting", "an update outside a prompt is no task's")
 	}
+}
+
+// TestAdapter_ReadsAServersToolOffItsNameWhereTheAgentNamesItSo holds STEP-1 for opencode, which
+// marks no call of a server's tool.
+func TestAdapter_ReadsAServersToolOffItsNameWhereTheAgentNamesItSo(t *testing.T) {
+	profile := fakeProfile()
+	profile.ServerNamedTools = true
+	r := newRig(t, profile)
+	spec := r.spec
+	spec.Tools = []v1alpha1.Tool{{Name: "stub", URL: "http://127.0.0.1:1/mcp", TokenFile: r.path("tool-token")}}
+	r.start("s", spec)
+	events := r.run("s", "calls", askToolCalls)
+
+	require.Len(t, events, 11, "events %+v", events)
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-opencode", Name: "stub_echo", Kind: v1alpha1.ToolKindOther, Server: true}, events[7].Call)
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-2", Name: "Run ls"}, events[3].Call, "a tool of the agent's own")
 }
 
 // TestAdapter_AllowsAToolCallOnceAndRejectsItWhereNoOnceIsOffered holds ADR 0048 decision 4.

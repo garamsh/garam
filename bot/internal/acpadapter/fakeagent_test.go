@@ -310,6 +310,8 @@ func (f *fakeAgent) prompt(m fakeMessage) {
 		f.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "call-1", "status": "completed"})
 		f.update(map[string]any{"sessionUpdate": "agent_thought_chunk", "content": map[string]any{"type": "text", "text": "a thought"}})
 		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "call-2", "title": "Run ls", "kind": "execute", "status": "failed"})
+		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "call-codex", "title": "stub: echo", "kind": "execute", "status": "completed", "_meta": map[string]any{"is_mcp_tool_call": true}})
+		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "call-opencode", "title": "stub_echo", "kind": "other", "status": "completed"})
 		f.say("do")
 		f.say("ne")
 		end("end_turn")

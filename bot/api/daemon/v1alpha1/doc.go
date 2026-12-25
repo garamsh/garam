@@ -94,6 +94,7 @@ const (
 	ErrScreenStopped          = "screen_stopped"
 	ErrBotBusy                = "bot_busy"
 	ErrFoldersForbidden       = "folders_forbidden"
+	ErrStepsForbidden         = "steps_forbidden"
 	ErrTrashUnavailable       = "trash_unavailable"
 	// ErrFolderMounted is a folder with something mounted inside it (DIR-4).
 	ErrFolderMounted = "folder_mounted"

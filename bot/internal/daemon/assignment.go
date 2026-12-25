@@ -297,9 +297,14 @@ func (s *service) hostEndedLocked() {
 	}
 	now := s.clock()
 	for name, a := range s.activity {
+		task, message := "", a.message()
+		if a.busy() {
+			task = a.currentID
+		}
 		if !a.cancel(now) {
 			continue
 		}
+		s.endStepsLocked(name, message, func(of string) bool { return of == task })
 		s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
 		if s.stops[name] == stopPending {
 			s.completeStopLocked(name)

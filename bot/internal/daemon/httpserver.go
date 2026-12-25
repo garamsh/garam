@@ -54,8 +54,8 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: h.getMessage, http.MethodPut: h.putMessage, http.MethodDelete: h.deleteMessage,
 	})
-	route(p+"/objects/Bot/{name}/messages/{id}/steps", map[string]http.HandlerFunc{http.MethodGet: h.messageSteps})
-	route(p+"/objects/Bot/{name}/messages/{id}/stop", map[string]http.HandlerFunc{http.MethodPost: h.stopMessage})
+	route(p+"/objects/Bot/{name}/messages/{id}/steps", map[string]http.HandlerFunc{http.MethodGet: h.stepsOwnerOnly(h.messageSteps)})
+	route(p+"/objects/Bot/{name}/messages/{id}/stop", map[string]http.HandlerFunc{http.MethodPost: h.stepsOwnerOnly(h.stopMessage)})
 	route(p+"/objects/Bot/{name}/forget-messages", map[string]http.HandlerFunc{http.MethodPost: h.forgetMessages})
 	route(p+"/objects/Bot/{name}/folders", map[string]http.HandlerFunc{http.MethodGet: h.folderOwner(owners, h.botFolderList)})
 	route(p+"/objects/Bot/{name}/folders/check", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.checkBotFolders)})
@@ -474,7 +474,7 @@ func (h *handler) deleteMessage(w http.ResponseWriter, r *http.Request) {
 }
 
 // messageSteps answers a message's steps that changed after after, holding the request while after is
-// their revision (STEPS-1). They are answered to whoever reads the message.
+// their revision (STEPS-1).
 func (h *handler) messageSteps(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	var after *int64
@@ -509,9 +509,6 @@ func (h *handler) stopMessage(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.fail(w, r, err)
 		return
-	}
-	if !v1alpha1.Admitted(r.Context(), h.owners) {
-		message.MovedTo = ""
 	}
 	answer(w, http.StatusOK, message)
 }
@@ -677,6 +674,18 @@ func (h *handler) ownerOnly(owners []int, next http.HandlerFunc) http.HandlerFun
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !v1alpha1.Admitted(r.Context(), owners) {
 			answer(w, http.StatusForbidden, v1alpha1.Error{Error: v1alpha1.ErrLoginForbidden, Message: "the login is the place owner's"})
+			return
+		}
+		next(w, r)
+	}
+}
+
+// stepsOwnerOnly serves next to the place's owners alone: a step holds the commands a task ran and what
+// they printed, and another admitted peer reads and stops none of them (STEPS-1, STEPS-4).
+func (h *handler) stepsOwnerOnly(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !v1alpha1.Admitted(r.Context(), h.owners) {
+			answer(w, http.StatusForbidden, v1alpha1.Error{Error: v1alpha1.ErrStepsForbidden, Message: "a message's steps are the place owner's"})
 			return
 		}
 		next(w, r)

@@ -114,8 +114,9 @@ func CheckStep(s StepContent) error {
 		return errors.New("outputCut does not fit its output")
 	}
 	for _, line := range lines {
-		if utf8.RuneCountInString(line.value) > line.most || strings.ContainsAny(line.value, "\r\n") {
-			return fmt.Errorf("a %s is one line of at most %d characters", line.name, line.most)
+		unshown := strings.ContainsFunc(line.value, func(r rune) bool { return !agent.Shows(r) })
+		if utf8.RuneCountInString(line.value) > line.most || unshown {
+			return fmt.Errorf("a %s is one line of at most %d characters, each of which shows", line.name, line.most)
 		}
 	}
 
@@ -135,7 +136,7 @@ func DropStepOutput(s *StepContent) {
 }
 
 // BoundSteps holds steps, in the order they started, to STEPS-4: past MaxStepsOutput the oldest ended
-// steps lose their output, and past MaxMessageSteps the oldest ended steps go, or the oldest where none
+// steps lose their output, then the oldest running ones, and past MaxMessageSteps the oldest ended steps go, or the oldest where none
 // ended. step reads the step of an element, changed hears of one that lost its output and dropped of one
 // that went.
 func BoundSteps[S any](steps []S, step func(*S) *Step, changed, dropped func(*S)) []S {
@@ -149,15 +150,15 @@ func BoundSteps[S any](steps []S, step func(*S) *Step, changed, dropped func(*S)
 	for i := range steps {
 		held += len(step(&steps[i]).Output)
 	}
-	for i := range steps {
-		s := step(&steps[i])
-		if held <= MaxStepsOutput {
-			break
-		}
-		if s.State != StepRunning && s.Output != "" {
-			held -= len(s.Output)
-			DropStepOutput(&s.StepContent)
-			changed(&steps[i])
+	// The ended steps lose theirs first, and the running ones where those are not enough.
+	for _, running := range []bool{false, true} {
+		for i := range steps {
+			s := step(&steps[i])
+			if held > MaxStepsOutput && (s.State == StepRunning) == running && s.Output != "" {
+				held -= len(s.Output)
+				DropStepOutput(&s.StepContent)
+				changed(&steps[i])
+			}
 		}
 	}
 

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -273,7 +274,7 @@ func TestReports_SendsAnItemOfTheTaskInHandAndNoMoreItemsAfterA404(t *testing.T)
 	member.Item("i-1", "Subagent Explore", "", nil)
 	require.Eventually(t, func() bool { return len(s.requests()) == 2 }, 5*time.Second, time.Millisecond)
 	task, item := s.requests()[0], s.requests()[1]
-	assert.Equal(t, task.path+hosting.ItemsSegment+"i-1", item.path, "ITEM-1: an item of the task in hand; none before it")
+	assert.Equal(t, task.path+hosting.ItemsSegment+itemID(path.Base(task.path), "i-1"), item.path, "ITEM-1: an item of the task in hand; none before it")
 	assert.JSONEq(t, `{"summary":"Subagent Explore"}`, item.body)
 
 	member.Item("i-1", "Subagent Explore", TaskDone, []string{"Grep"})
@@ -454,6 +455,90 @@ func TestAssign_RunsAPartForEachAssignedBotAndRestartsOnlyAChangedOne(t *testing
 	}, 5*time.Second, time.Millisecond)
 }
 
+// outcomes are the messages and outcomes of the task reports sent for mira, one for each, as the tasks they
+// are of are numbered from 1.
+func (s *hostingStandIn) outcomes() []string {
+	numbers := map[string]int{}
+	var all []string
+	for _, r := range s.requests() {
+		if !strings.HasPrefix(r.path, hosting.BotsPath+"mira"+hosting.TasksSegment) {
+			continue
+		}
+		if numbers[r.path] == 0 {
+			numbers[r.path] = len(numbers) + 1
+		}
+		var task hosting.Task
+		_ = json.Unmarshal([]byte(r.body), &task)
+		all = append(all, fmt.Sprintf("%d %s %s", numbers[r.path], task.Message, task.Outcome))
+	}
+
+	return all
+}
+
+// sends asserts that the task reports sent for mira are want and no more.
+func (s *hostingStandIn) sends(t *testing.T, want ...string) {
+	t.Helper()
+	assert.Eventually(t, func() bool { return len(s.outcomes()) >= len(want) }, 5*time.Second, time.Millisecond)
+	time.Sleep(20 * time.Millisecond)
+	assert.Equal(t, want, s.outcomes())
+}
+
+func TestReports_AMessageTakenAgainGoesOnWithItsTask(t *testing.T) {
+	s := startStandIn(t)
+	member := newTestReports(t, s.client(t, &fakeClock{at: time.Now()})).member("mira")
+	member.TaskStarted("hello", "first")
+	member.TaskStarted("hello", "first")
+	member.TaskStarted("hello", "second")
+	member.TaskEnded(TaskDone, nil)
+	member.TaskEnded(TaskDone, nil)
+	member.TaskStarted("no message", "")
+	member.TaskStarted("no message", "")
+	member.unassigned()
+	member.unassigned()
+	s.sends(t, "1 first ", "1 first cancelled", "2 second ", "2 second done", "3  ", "3  cancelled", "4  ", "4  cancelled")
+}
+
+func TestAssign_ARestartedPartGoesOnWithTheTaskInHandUnlessItTakesNoMessage(t *testing.T) {
+	mira := func(role string, drain bool, resume string) hosting.AssignedBot {
+		return hosting.AssignedBot{Bot: assignedBot("mira", role), Drain: drain, Resume: resume}
+	}
+	unread := mira("Lead", false, "")
+	unread.Bot = json.RawMessage(strings.Replace(string(unread.Bot), "game-team", "other-team", 1))
+	for name, c := range map[string]struct {
+		next  []hosting.AssignedBot
+		drain drainState
+		want  []string
+	}{
+		"it changed":                             {[]hosting.AssignedBot{mira("Director", false, "")}, drainState{}, []string{"1 first "}},
+		"it changed as it stops after the task":  {[]hosting.AssignedBot{mira("Director", true, "first")}, drainState{set: true, resume: "first"}, []string{"1 first "}},
+		"it changed as it stops after no task":   {[]hosting.AssignedBot{mira("Director", true, "")}, drainState{set: true}, []string{"1 first ", "1 first cancelled"}},
+		"it only stops, and its part goes on":    {[]hosting.AssignedBot{mira("Lead", true, "")}, drainState{set: true}, []string{"1 first "}},
+		"it changed to one that no part can run": {[]hosting.AssignedBot{unread}, drainState{}, []string{"1 first ", "1 first cancelled"}},
+		"it left":                                {nil, drainState{}, []string{"1 first ", "1 first cancelled"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := startStandIn(t)
+			reports := newTestReports(t, s.client(t, &fakeClock{at: time.Now()}))
+			h := &host{options: Options{
+				StatusFile: filepath.Join(t.TempDir(), "status.json"), HeartbeatInterval: 10 * time.Millisecond,
+				Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+			}, slots: map[string]*slot{}, awaiting: true}
+			h.prepare = hostedPart(reports, func() bool { return false })
+			h.failed = func(string, int64, Reason, string) {}
+			t.Cleanup(h.stopAll)
+			h.assign(t.Context(), hosting.Assignment{Cursor: "c", Namespace: "game-team", Bots: []hosting.AssignedBot{mira("Lead", false, "")}}, reports)
+			member := reports.member("mira")
+			member.TaskStarted("hello", "first")
+
+			h.assign(t.Context(), hosting.Assignment{Cursor: "d", Namespace: "game-team", Bots: c.next}, reports)
+			s.sends(t, c.want...)
+			got := member.drain.state()
+			got.changed, got.late = nil, nil
+			assert.Equal(t, c.drain, got)
+		})
+	}
+}
+
 func TestHostedPart_GivesAPartItsNameThePCFactAndTheBotsReportsAndDrain(t *testing.T) {
 	reports := newTestReports(t, startStandIn(t).client(t, &fakeClock{}))
 	for _, pc := range []bool{true, false} {
@@ -509,8 +594,7 @@ func TestHostsRequestsNameTheirBot(t *testing.T) {
 }
 
 func drainSet(d *Drain) bool {
-	set, _ := d.state()
-	return set
+	return !d.takesNew()
 }
 
 func TestMessageEnvironments_ReadsTheMessagesEnvironmentAndNoneFromAServerBefore040(t *testing.T) {

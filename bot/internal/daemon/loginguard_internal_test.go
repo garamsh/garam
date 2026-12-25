@@ -32,9 +32,10 @@ type loginEngine struct {
 	stopErr  error
 	running  []string
 	asked    int
-	usages   int // how often it was asked for its usage too
-	renewed  int // how often it was asked to renew first
-	refusals int // how many answers more are that it takes no login
+	askedOf  map[string]int // asked, by account
+	usages   int            // how often it was asked for its usage too
+	renewed  int            // how often it was asked to renew first
+	refusals int            // how many answers more are that it takes no login
 	stopped  int
 	onAsk    func() // run while the engine is asked
 	onWait   func() // run where a question waits for the account, with no lock held
@@ -115,6 +116,10 @@ func (e *loginEngine) Owner(ctx context.Context, _, account string, ask OwnerQue
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.asked++
+	if e.askedOf == nil {
+		e.askedOf = map[string]int{}
+	}
+	e.askedOf[account]++
 	if ask.Usage {
 		e.usages++
 	}

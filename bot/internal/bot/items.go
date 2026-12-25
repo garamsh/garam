@@ -12,7 +12,8 @@ import (
 // runItem is one worker or subagent the harness of the current task runs, which the adapter named
 // (interface 2's SUB-1), as the host reports it (interface 9's ITEM-2).
 type runItem struct {
-	// call is the ID of the tool call that started it, and id the host's identifier of it.
+	// call is the ID of the tool call that started it, and id the host's identifier of it, the same to each
+	// Driver that reads the call.
 	call, id, summary string
 	steps             []string
 }
@@ -25,7 +26,7 @@ const itemPrefix = "Subagent "
 func (d *Driver) trackItem(event agent.Event) {
 	switch {
 	case event.Type == agent.EventToolCall && event.Call != nil && event.Call.Agent != "":
-		it := &runItem{call: event.Call.ID, id: newItemID(), summary: itemSummary(event.Call.Agent)}
+		it := &runItem{call: event.Call.ID, id: itemID(d.run, event.Call.ID), summary: itemSummary(event.Call.Agent)}
 		d.items = append(d.items, it)
 		d.cfg.Tasks.Item(it.id, it.summary, "", nil)
 	case event.Type == agent.EventToolCall && event.Call != nil && d.item(event.Parent) >= 0:

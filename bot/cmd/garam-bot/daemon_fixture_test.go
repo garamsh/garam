@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -23,6 +24,7 @@ import (
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -390,7 +392,12 @@ func (f *fixturePlace) startTask(bot, summary, message string) error {
 	if err != nil {
 		return err
 	}
-	if entry.Stopped || entry.Stopping {
+	assignment, _ := svc.Assignment()
+	resumes := entry.Activity.Current == nil && message != "" && slices.ContainsFunc(assignment.Bots, func(b hosting.AssignedBot) bool {
+		var decl declaration.Bot
+		return json.Unmarshal(b.Bot, &decl) == nil && decl.Name == bot && b.Resume == message
+	})
+	if entry.Stopped || entry.Stopping && !resumes {
 		return errors.New("a stopped or stopping Bot takes no new message")
 	}
 	id := "t-" + newFixtureInstance()

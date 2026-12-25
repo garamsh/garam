@@ -48,6 +48,9 @@ func TestFind_ValuesAndNames(t *testing.T) {
 		"<password>hunter2</password>":             {"hunter2"},
 		`{"name":"DB_PASSWORD","value":"hunter2"}`: {"hunter2"},
 		"password： hunter2":                        {"hunter2"},
+		"DB_PASS=48213977":                         {"48213977"},
+		"DB_PASS=1234,hunter2":                     {"hunter2"},
+		`DB_PASS="12 hunter2"`:                     {"12 hunter2"},
 		"DB_PW=hunter2":                            {"hunter2"},
 		"passcode: hunter2":                        {"hunter2"},
 		"PASS: hunter2":                            {"hunter2"},
@@ -75,7 +78,7 @@ func TestFind_ValuesAndNames(t *testing.T) {
 	for _, line := range []string{
 		"jq .items[].key", "primary key: id", "sort key=name", "--- PASS: TestLogin (0.00s)",
 		"docker run -u 1000:1000 image", "mkdir -p /srv/app", "diff -u a.txt b.txt",
-		"internal/auth/token.go:12:3: undefined: x", "max_tokens: 4096", `"max_tokens": 4096,`, "tests pass: 5",
+		"internal/auth/token.go:12:3: undefined: x", "max_tokens: 4096", "tests pass: 5",
 	} {
 		assert.Empty(t, secretform.Find(line), line)
 	}

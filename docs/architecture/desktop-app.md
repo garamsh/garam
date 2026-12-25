@@ -78,7 +78,7 @@ them is the menu in two groups
 ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md), `menuOf`
 in `shellMenu.ts`): the person's own, Chat, Inbox, My bots and My
 documents, the same whichever organization is chosen, and under a rule
-the chosen one's Teams, Cowork and Manage. Teams draws the
+the chosen one's Teams and Cowork. Teams draws the
 organization's teams (`Teams.tsx`): as cards of those at the top of the
 tree, or as a list of the teams, the people or the bots. A team opens
 as one screen of the teams under it and everyone in it or in them, and
@@ -92,12 +92,11 @@ kept on the PC. What a person is on is read from the tasks of the Inbox,
 which are those that name the viewer: no route reads an organization's
 tasks, so a person shown with none may still be doing some.
 Who may change a team is the platform's answer, which the screen says
-where it refuses. Manage
-holds the administration's sections for an owner or admin, the products
-among them, and the products alone for anyone else; neither is shown
-before the role is read, and a role that could not be read is said, with
-a way to read it again. Picked while its row counts items waiting on the
-products' boards, an owner's or admin's Manage opens on the products. A screen of an
+where it refuses. The administration has no menu: its screens are Settings',
+and the requests of bots to register are answered in the Inbox's
+notifications
+([ADR-0427](./adr/0427-the-settings-are-one-menu-of-the-persons-and-the-organizations-screens-and-the-administration-has-no-menu-of-its-own.md)).
+A screen of an
 organization stays that organization's: choosing another changes the
 lower group and leaves the screen shown as it was, and a screen of
 another organization than the chosen one marks no row and keeps its list beside
@@ -114,7 +113,7 @@ personal Cowork
 ([ADR-0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)).
 Every icon is Lucide's (ADR-0292 decision 5), the robot on My bots
 alone. Teams' people lists who is in the organization with the person's
-own membership, and Manage holds the members' management. What is
+own membership, and Settings holds the members' management. What is
 hidden from a member is
 a courtesy of the page:
 the platform refuses a member the administrator's routes whatever the
@@ -126,7 +125,7 @@ page shows (`TestGroupFlow_RoleEnforcement` and
 `TestAdministrationReads_AnswerARefusalAndNeverARecord` in
 `garam-desktop/internal/account`). The menu is a tree: the menu shown
 folds its screen's list out under its own row (every one but Inbox,
-and Manage for an administrator alone, `NESTS`), placed there through a
+`NESTS`), placed there through a
 slot of the shell,
 and a click on that row folds it in or out; Inbox and the Store draw
 their list as a pane of the screen. A row's chevron shows on hover and
@@ -404,17 +403,27 @@ name of its PC where garam has one
 ([ADR-0400](./adr/0400-a-personal-bots-record-answers-the-name-its-pc-signed-in-with-which-is-shown-and-decides-nothing.md)),
 and starts the one picked.
 
-Settings holds the person's sections (profile, AI accounts, notifications,
-look), this PC's (connectors, secrets, groups, automations, workspaces,
-bot-to-bot limits, advanced) and, with no organization or when asked for,
-Join / Create: joining one of the account's organizations, and a link to garam.sh,
-which makes accounts and organizations. Profile ends with "Delete
+Settings is the menu entered, in the column's place: the person's
+screens (profile, AI accounts, notifications, look and language,
+connectors and secrets, this computer) and the chosen organization's
+(general, products, members, permissions, access log, connectors)
+([ADR-0427](./adr/0427-the-settings-are-one-menu-of-the-persons-and-the-organizations-screens-and-the-administration-has-no-menu-of-its-own.md)).
+A member sees the organization's products alone, and a role that was
+not read hides none of them. "Find in settings" goes to a screen or a
+row by name. The screens are named boxes of rows drawn by
+`lib/design/src/settings`, and a row the app has no call for is not
+drawn. What waits on the products' boards is counted on the settings
+row, which then opens the products. This computer holds the updates,
+the daemon, developer mode, the workspace, automations, the bot-to-bot
+limits and the groups. Join / Create, shown with no organization or when
+asked for, joins one of the account's organizations and links to
+garam.sh, which makes accounts and organizations. Profile ends with "Delete
 account", which opens the console's page of sign-ins in the browser: the
 app deletes no account itself, and what is on this PC stays, its bots
 declared anew under the account that signs in next
 ([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)).
-The organization's own screens
-are the lower group's ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
+The organization's bots are Teams'
+([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
 Teams' bots lists in one table
 ([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md))
 this PC's bots, the organization's registrations whose bot is not on
@@ -427,25 +436,24 @@ cluster bot's profile holds its name, place and state, Chat and Check
 tasks now;
 Its people lists who is in it, people and bots together (the registered
 bots of this PC and the bots on its clusters, ADR-0365),
-with the person's own membership and leaving; Manage, for an owner or
-admin, holds an overview, members with the invitations to the
-organization, bot clusters, the requests of bots to join,
-the access log, read from the platform in one call for every registered
-bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)), and the organization's settings
-([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
+with the person's own membership and leaving. In Settings, general
+holds the name, the identifier and leaving; members the people with the
+invitations to the organization; connectors its bot clusters; and the
+access log is read from the platform in one call for every registered
+bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md),
+[ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
 which asks `/v1/me` and the organization's members; one the organization does
 not list, or the core could not read, is a member's. The hub holds the groups
-on this PC, under no organization, so Settings holds them and no
-organization's Admin does
+on this PC, under no organization, so they stand under This computer
 ([ADR-0397](./adr/0397-the-desktop-keeps-this-pcs-groups-in-settings-and-its-manage-invites-and-confirms-in-dialogs.md)).
 The Inbox's Notifications hold the mail an administrator sent to every
 member, read through `OrgMailService`, as notices that only inform, with no reply
-and no mark ([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). Admin's members lists the organization's people with their roles
+and no mark ([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). Settings' members lists the organization's people with their roles
 (`OrganizationService.Members`) and changes a role, removes a member or
 hands the owner's ownership over, each through the platform's member
 calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md)).
-It lists the bots of the organization's teams beside the people, read
-through `TeamService`, which also adds either to a team;
+Each person's teams are read through `TeamService`, which also adds
+one to a team;
 an admin is not offered an owner's row or the owner role, and the
 platform refuses what the role does not allow. Leaving offers two
 leaves: `OrganizationService.Leave` only forgets the organization on this PC

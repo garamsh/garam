@@ -3106,6 +3106,10 @@ ADRs:
   — a web page opens a seat request in the desktop app by a garam address
   that only moves the screen, and the app is one to a session bus;
   accepted
+- [0427](./adr/0427-the-settings-are-one-menu-of-the-persons-and-the-organizations-screens-and-the-administration-has-no-menu-of-its-own.md)
+  — Settings is the menu entered, holding the person's screens and the
+  chosen organization's; a member sees its products alone; no overview;
+  supersedes in part 0269 and 0397; accepted
 - [0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)
   — an automation of a personal bot on an API key starts on a schedule
   or on a request signed as GitHub signs; garam-server takes the

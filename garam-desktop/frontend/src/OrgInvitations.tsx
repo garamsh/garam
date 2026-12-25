@@ -1,3 +1,4 @@
+import { PendingInvitations } from "@garam/design/settings/members";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -18,23 +19,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@garam/design/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@garam/design/ui/table";
-import { UserPlusIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import type { Invitation, Invited } from "./administration";
 import { useFormat, useT } from "./i18n";
+import { InSettings } from "./InSettings";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
 import { useRead } from "./useRead";
+
+// What a pending invitation is called, by the role it gives.
+const AS: Record<string, Word> = {
+  member: "invitations.as.member",
+  admin: "invitations.as.admin",
+  owner: "invitations.as.owner",
+};
 
 const ROLES: Record<string, Word> = {
   admin: "members.admin",
@@ -44,6 +44,21 @@ const ROLES: Record<string, Word> = {
 // The button that invites a person, and the dialog it opens: an
 // invitation is made with a role. Its token is a bearer secret, shown
 // once, when the invitation is made (ADR-0136).
+// A day by how far it is from today, on this PC's calendar.
+function day(t: ReturnType<typeof useT>, at: string) {
+  const start = (date: Date) =>
+    new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const days = Math.round(
+    (start(new Date(at)) - start(new Date())) / 86_400_000,
+  );
+  if (days === 0) return t("day.today");
+  if (days === -1) return t("day.yesterday");
+  if (days === 1) return t("day.tomorrow");
+  return days < 0
+    ? t("day.daysAgo", { count: -days })
+    : t("day.daysLater", { count: days });
+}
+
 export function InviteMember({
   core,
   org,
@@ -88,8 +103,7 @@ export function InviteMember({
       }}
     >
       <DialogTrigger asChild>
-        <Button>
-          <UserPlusIcon aria-hidden />
+        <Button variant="outline" className="h-9 px-3.5">
           {t("invitations.open")}
         </Button>
       </DialogTrigger>
@@ -100,7 +114,7 @@ export function InviteMember({
         data-holds-shortcuts=""
       >
         <DialogTitle className="text-xl font-bold">
-          {t("invitations.open")}
+          {t("invitations.title")}
         </DialogTitle>
         {problem && (
           <p role="alert" className="text-xs text-danger">
@@ -152,21 +166,18 @@ export function InviteMember({
 export function OrgInvitations({
   core,
   org,
-  counted,
 }: {
   core: Pick<Core, "members" | "orgInvitations" | "revokeInvitation">;
   org: string;
-  // Told how many wait, once they are read.
-  counted?: (count: number) => void;
 }) {
   const t = useT();
   const { date, dateTime } = useFormat();
   // Who invited is told by name, and as a former member once they left.
   const people = useRead(useCallback(() => core.members(org), [core, org]));
   const inviter = (grn: string) => {
-    if (!people.data) return "—";
+    if (!people.data) return undefined;
     const one = people.data.find((member) => member.id === grn);
-    return one ? one.name || "—" : t("cowork.ui.formerMember");
+    return one ? one.name : t("cowork.ui.formerMember");
   };
   const roleOf = (i: Invitation) => (ROLES[i.role] ? t(ROLES[i.role]) : i.role);
   const { data, failure, refresh } = useRead(
@@ -176,10 +187,6 @@ export function OrgInvitations({
   const [problem, setProblem] = useState<string>();
   // The invitation waiting for its cancelling to be confirmed.
   const [asked, setAsked] = useState<Invitation>();
-  const length = data?.length;
-  useEffect(() => {
-    if (length !== undefined) counted?.(length);
-  }, [length, counted]);
   const revoke = (id: string) => {
     setWorking(true);
     setProblem(undefined);
@@ -197,75 +204,33 @@ export function OrgInvitations({
     );
   };
   return (
-    <section
-      aria-label={t("invitations.title")}
-      className="flex flex-col gap-3 pt-2"
-    >
-      <h2 className="flex items-baseline gap-2 text-base font-semibold">
-        {t("invitations.title")}
-        {!!data?.length && (
-          <span className="text-sm font-normal text-muted-foreground">
-            {data.length}
-          </span>
-        )}
-      </h2>
-      {(failure || problem) && (
-        <p role="alert" className="text-xs text-danger">
-          {problem ?? t("invitations.readFailed", { reason: failure ?? "" })}
-        </p>
-      )}
-      {data && !data.length && (
-        <p className="text-sm text-muted-foreground">{t("invitations.none")}</p>
-      )}
-      {!!data?.length && (
-        <Table aria-label={t("invitations.title")}>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="text-muted-foreground">
-                {t("members.roleColumn")}
-              </TableHead>
-              <TableHead className="text-muted-foreground">
-                {t("invitations.by")}
-              </TableHead>
-              <TableHead className="text-muted-foreground">
-                {t("invitations.sent")}
-              </TableHead>
-              <TableHead className="text-muted-foreground">
-                {t("invitations.expires")}
-              </TableHead>
-              <TableHead className="w-24">
-                <span className="sr-only">{t("members.actions")}</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data.map((i) => (
-              <TableRow key={i.id}>
-                <TableCell className="py-2!">{roleOf(i)}</TableCell>
-                <TableCell className="max-w-0 truncate py-2!">
-                  {inviter(i.createdBy)}
-                </TableCell>
-                <TableCell className="py-2!">{date(i.createdAt)}</TableCell>
-                <TableCell className="py-2!">{date(i.expiresAt)}</TableCell>
-                <TableCell className="py-2! text-right">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={working}
-                    aria-label={t("invitations.revokeOf", {
-                      role: roleOf(i),
-                      sent: dateTime(i.createdAt),
-                    })}
-                    onClick={() => setAsked(i)}
-                  >
-                    {t("invitations.revoke")}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+    <InSettings>
+      <PendingInvitations
+        invitations={data?.map((i) => ({
+          id: i.id,
+          title: AS[i.role] ? t(AS[i.role]) : i.role,
+          detail: t(
+            inviter(i.createdBy) ? "invitations.row" : "invitations.rowNoBy",
+            {
+              by: inviter(i.createdBy) ?? "",
+              sent: day(t, i.createdAt),
+              expires: day(t, i.expiresAt),
+            },
+          ),
+          revokeLabel: t("invitations.revokeOf", {
+            role: roleOf(i),
+            sent: dateTime(i.createdAt),
+          }),
+        }))}
+        failure={
+          problem ??
+          (failure
+            ? t("invitations.readFailed", { reason: failure })
+            : undefined)
+        }
+        busy={working}
+        revoke={(id) => setAsked(data?.find((one) => one.id === id))}
+      />
       {asked && (
         <AlertDialog
           open
@@ -300,6 +265,6 @@ export function OrgInvitations({
           </AlertDialogContent>
         </AlertDialog>
       )}
-    </section>
+    </InSettings>
   );
 }

@@ -7,7 +7,6 @@ export const stubAdministration: Pick<
   | "policies"
   | "checkPermissions"
   | "computers"
-  | "orgRegistrations"
   | "orgRegistration"
   | "approveBot"
   | "endOrgRegistration"
@@ -21,7 +20,6 @@ export const stubAdministration: Pick<
   checkPermissions: async (_org, checks) =>
     checks.map((check) => ({ ...check, decision: "deny" })),
   computers: async () => ({ clusters: [], bots: [] }),
-  orgRegistrations: async () => [],
   orgRegistration: async (_org, slug) => registration(slug, "requested"),
   approveBot: async (_org, slug) => registration(slug, "active"),
   endOrgRegistration: async () => {},

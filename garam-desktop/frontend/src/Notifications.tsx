@@ -1,8 +1,9 @@
-import { Button } from "@garam/design/ui/button";
+import { NotificationSettings } from "@garam/design/settings/notifications";
 import { useEffect, useState } from "react";
 
 import type { Notifications as Kinds } from "./account";
 import { useT } from "./i18n";
+import { InSettings } from "./InSettings";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
@@ -64,54 +65,19 @@ export function Notifications({
     );
   };
   return (
-    <section
-      aria-label={t("settings.notifications")}
-      className="flex flex-col gap-4 pt-2"
-    >
-      <h1 className="screen-title">{t("settings.notifications")}</h1>
-      {!signedIn ? (
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-sm text-muted-foreground">
-            {t("notifications.signInFirst")}
-          </p>
-          {signIn && <Button onClick={signIn}>{t("profile.signIn")}</Button>}
-        </div>
-      ) : (
-        <>
-          <fieldset
-            className="flex flex-col gap-3 text-sm"
-            disabled={!kinds || saving}
-          >
-            <legend className="mb-1 text-sm font-semibold">
-              {t("notifications.tellMe")}
-            </legend>
-            {CHOICES.map(([kind, label, hint]) => (
-              <label key={kind} className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  checked={kinds?.[kind] ?? false}
-                  onChange={(event) => choose(kind, event.target.checked)}
-                  className="mt-0.5 accent-primary"
-                />
-                <span className="flex flex-col">
-                  {t(label)}
-                  <span className="text-xs text-muted-foreground">
-                    {t(hint)}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <p className="text-xs text-muted-foreground">
-            {t("notifications.kept")}
-          </p>
-          {failure && (
-            <p role="alert" className="text-xs text-danger">
-              {failure}
-            </p>
-          )}
-        </>
-      )}
-    </section>
+    <InSettings>
+      <NotificationSettings
+        kinds={CHOICES.map(([id, label, hint]) => ({
+          id,
+          label: t(label),
+          hint: t(hint),
+          on: kinds?.[id],
+        }))}
+        busy={saving}
+        choose={(id, on) => choose(id as keyof Kinds, on)}
+        failure={failure}
+        signIn={signedIn ? undefined : signIn}
+      />
+    </InSettings>
   );
 }

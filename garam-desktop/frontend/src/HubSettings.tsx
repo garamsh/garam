@@ -1,5 +1,11 @@
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
+} from "@garam/design/settings/frame";
+import { useUnsaved } from "@garam/design/settings/unsaved";
 import { useCallback, useEffect, useState } from "react";
 
 import type { HubCore, Settings } from "./hub";
@@ -30,6 +36,8 @@ export function HubSettings({ core }: { core: HubCore }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const [unsaved, setUnsaved] = useState(false);
+  useUnsaved(unsaved);
 
   const read = useCallback(() => {
     setReadFailure(undefined);
@@ -42,6 +50,7 @@ export function HubSettings({ core }: { core: HubCore }) {
 
   const change = (over: Partial<Draft>) => {
     setSaved(false);
+    setUnsaved(true);
     setDraft((now) => now && { ...now, ...over });
   };
   // An empty field is no limit of zero.
@@ -60,61 +69,64 @@ export function HubSettings({ core }: { core: HubCore }) {
         wakes: Number(draft.wakes),
       })
       .then(
-        () => setSaved(true),
+        () => {
+          setSaved(true);
+          setUnsaved(false);
+        },
         (error) => setFailure(t("hub.saveFailed", { reason: message(error) })),
       )
       .finally(() => setSaving(false));
   };
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-4 pt-2">
-      <h2 className="text-lg font-semibold">{t("hub.title")}</h2>
-      {readFailure && (
-        <div className="flex flex-col items-start gap-2">
-          <p role="alert" className="text-xs text-danger">
-            {t("hub.unreadable", { reason: readFailure })}
-          </p>
-          <Button type="button" variant="outline" onClick={read}>
-            {t("hub.tryAgain")}
-          </Button>
-        </div>
-      )}
-      {draft && (
-        // Nothing changes under a save on its way.
-        <fieldset disabled={saving} className="flex flex-col gap-4">
-          {LIMITS.map(([key, label]) => (
-            <label
-              key={key}
-              className="flex flex-col gap-1.5 text-sm font-medium"
-            >
-              {t(label)}
-              <Input
-                type="number"
-                min={0}
-                step={1}
-                value={draft[key]}
-                onChange={(event) => change({ [key]: event.target.value })}
-                className="font-normal"
-              />
-            </label>
-          ))}
-          {failure && (
+    <form onSubmit={save}>
+      <SettingsSection id="limits" title={t("hub.title")}>
+        {readFailure && (
+          <div className="flex flex-col items-start gap-2">
             <p role="alert" className="text-xs text-danger">
-              {failure}
+              {t("hub.unreadable", { reason: readFailure })}
             </p>
-          )}
-          <div className="flex items-center justify-end gap-3">
-            {saved && (
-              <span role="status" className="text-xs text-muted-foreground">
-                {t("hub.saved")}
-              </span>
-            )}
-            <Button type="submit" disabled={!whole}>
-              {t("hub.save")}
+            <Button type="button" variant="outline" onClick={read}>
+              {t("hub.tryAgain")}
             </Button>
           </div>
-        </fieldset>
-      )}
+        )}
+        {draft && (
+          // Nothing changes under a save on its way.
+          <fieldset disabled={saving} className="flex flex-col gap-3">
+            <SettingsGroup>
+              {LIMITS.map(([key, label]) => (
+                <SettingsRow key={key} title={t(label)}>
+                  <Input
+                    type="number"
+                    min={0}
+                    step={1}
+                    aria-label={t(label)}
+                    value={draft[key]}
+                    onChange={(event) => change({ [key]: event.target.value })}
+                    className="w-28"
+                  />
+                </SettingsRow>
+              ))}
+            </SettingsGroup>
+            {failure && (
+              <p role="alert" className="text-xs text-danger">
+                {failure}
+              </p>
+            )}
+            <div className="flex items-center justify-end gap-3">
+              {saved && (
+                <span role="status" className="text-xs text-muted-foreground">
+                  {t("hub.saved")}
+                </span>
+              )}
+              <Button type="submit" disabled={!whole}>
+                {t("hub.save")}
+              </Button>
+            </div>
+          </fieldset>
+        )}
+      </SettingsSection>
     </form>
   );
 }

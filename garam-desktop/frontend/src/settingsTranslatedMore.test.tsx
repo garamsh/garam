@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { AutomationForm } from "./AutomationForm";
@@ -63,7 +63,7 @@ test("Connectors is in Korean", async () => {
     />,
   );
 
-  expect(screen.getByRole("heading", { name: "커넥터" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "서비스" })).toBeTruthy();
   expect(await screen.findByText("아직 커넥터가 없습니다.")).toBeTruthy();
   expect(
     screen.getByRole("button", { name: "고급: MCP 서버를 직접 추가" }),
@@ -113,10 +113,6 @@ test("Automations is in Korean, with its schedule in Korean words", async () => 
   expect(await screen.findByText("매주 월요일 및 금요일 09:00")).toBeTruthy();
   expect(screen.getByRole("button", { name: "끄기" })).toBeTruthy();
   expect(screen.getByText("없음")).toBeTruthy();
-  fireEvent.click(await screen.findByRole("button", { name: "저장된 곳" }));
-  expect(
-    screen.getByText("자동화는 하나하나 /자동화 안의 마크다운 파일입니다."),
-  ).toBeTruthy();
 });
 
 test("Bot-to-bot limits is in Korean", async () => {

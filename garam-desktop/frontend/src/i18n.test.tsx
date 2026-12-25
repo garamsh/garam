@@ -38,6 +38,18 @@ function account(kept: string) {
   return core;
 }
 
+// What the select's list asks of jsdom, which it does not have.
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.scrollIntoView = () => {};
+
+// Opens a setting's select and picks one of its choices.
+async function choose(select: string | RegExp, choice: string) {
+  fireEvent.keyDown(await screen.findByRole("combobox", { name: select }), {
+    key: "ArrowDown",
+  });
+  fireEvent.click(await screen.findByRole("option", { name: choice }));
+}
+
 test("Korean says every word English does", () => {
   expect(Object.keys(ko).sort()).toEqual(Object.keys(en).sort());
   for (const [word, text] of Object.entries(ko)) {
@@ -136,7 +148,7 @@ test("choosing a language in Look keeps it with the account and changes the word
     </LanguageProvider>,
   );
 
-  fireEvent.click(await screen.findByRole("radio", { name: "한국어" }));
+  await choose(/Language|언어/, "한국어");
 
   await waitFor(() =>
     expect(
@@ -145,9 +157,9 @@ test("choosing a language in Look keeps it with the account and changes the word
   );
   expect(core.setLanguage).toHaveBeenCalledWith("ko");
   expect(localStorage.getItem("garam-desktop:language")).toBe("ko");
-  expect(
-    (screen.getByRole("radio", { name: "한국어" }) as HTMLInputElement).checked,
-  ).toBe(true);
+  expect(screen.getByRole("combobox", { name: "언어" }).textContent).toBe(
+    "한국어",
+  );
 });
 
 test("a language the account refuses is not applied, and the person is told", async () => {
@@ -159,7 +171,7 @@ test("a language the account refuses is not applied, and the person is told", as
     </LanguageProvider>,
   );
 
-  fireEvent.click(await screen.findByRole("radio", { name: "한국어" }));
+  await choose(/Language|언어/, "한국어");
 
   expect((await screen.findByRole("alert")).textContent).toContain("offline");
   expect(
@@ -179,10 +191,7 @@ test("a signed-out person's language is kept on this PC and applied", async () =
     </LanguageProvider>,
   );
 
-  expect(
-    await screen.findByText("Kept on this PC until you sign in."),
-  ).toBeDefined();
-  fireEvent.click(screen.getByRole("radio", { name: "한국어" }));
+  await choose("Language", "한국어");
 
   await waitFor(() =>
     expect(
@@ -210,7 +219,7 @@ test("a language chosen with no account signed in is there when the app opens ag
       </LanguageProvider>,
     );
   open();
-  fireEvent.click(await screen.findByRole("radio", { name: "한국어" }));
+  await choose(/Language|언어/, "한국어");
   await screen.findByRole("heading", { level: 1, name: "화면과 언어" });
   cleanup();
 

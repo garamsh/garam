@@ -1,10 +1,4 @@
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-} from "@garam/design/ui/alert-dialog";
+import { ClosingSection, ConfirmDialog } from "@garam/design/settings/closing";
 import { Button } from "@garam/design/ui/button";
 import {
   DropdownMenu,
@@ -16,6 +10,7 @@ import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useT } from "./i18n";
+import { InSettings } from "./InSettings";
 import { message } from "./message";
 import type { Joined } from "./organization";
 import type { Core } from "./place";
@@ -25,11 +20,14 @@ export function OrgHere({
   core,
   org,
   changed,
+  inSettings = false,
 }: {
   core: Core;
   org: Joined;
   // Called once the core has changed what the organization keeps.
   changed: () => void;
+  // Drawn as the settings draw theirs: a named box of one row.
+  inSettings?: boolean;
 }) {
   const t = useT();
   const [failure, setFailure] = useState<string>();
@@ -84,6 +82,68 @@ export function OrgHere({
       (error) => setFailure(message(error)),
     );
 
+  const more = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size={inSettings ? "icon" : "icon-sm"}
+          aria-label={t("here.more", { name: org.name })}
+        >
+          <EllipsisIcon aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-max">
+        <DropdownMenuItem onSelect={() => setLeaving(true)}>
+          {t("here.leaveOrg")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  const dialogs = (
+    <InSettings>
+      {leavingMembership && (
+        <ConfirmDialog
+          title={t("here.leaveMembershipAsk", { name: org.name })}
+          description={t("here.leaveMembershipLoses", { name: org.name })}
+          confirm={t("here.leaveMembershipConfirm")}
+          pending={pending}
+          onConfirm={() => void leaveMembership()}
+          onClose={() => setLeavingMembership(false)}
+        />
+      )}
+      {leaving && (
+        <ConfirmDialog
+          title={t("here.leaveAsk", { name: org.name })}
+          description={t("here.leaveStays")}
+          confirm={t("here.leave")}
+          onConfirm={() => {
+            setLeaving(false);
+            void change(core.leaveOrganization(org.id));
+          }}
+          onClose={() => setLeaving(false)}
+        />
+      )}
+    </InSettings>
+  );
+  if (inSettings) {
+    return (
+      <InSettings>
+        <ClosingSection
+          id="leave-organization"
+          title={t("here.section")}
+          name={org.name}
+          detail={t("here.line")}
+          action={t("here.leaveShort")}
+          actionLabel={t("here.leaveMembership", { name: org.name })}
+          act={left ? undefined : () => setLeavingMembership(true)}
+          more={more}
+          failure={failure}
+        />
+        {dialogs}
+      </InSettings>
+    );
+  }
   return (
     <section
       aria-label={t("here.title")}
@@ -110,74 +170,9 @@ export function OrgHere({
             {t("here.leaveMembership", { name: org.name })}
           </Button>
         )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label={t("here.more", { name: org.name })}
-            >
-              <EllipsisIcon aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-max">
-            <DropdownMenuItem onSelect={() => setLeaving(true)}>
-              {t("here.leaveOrg")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {more}
       </div>
-      {leavingMembership && (
-        <AlertDialog
-          open
-          onOpenChange={(open) =>
-            !open && !pending && setLeavingMembership(false)
-          }
-        >
-          <AlertDialogContent className="gap-3 p-6 data-[size=default]:max-w-lg data-[size=default]:sm:max-w-lg">
-            <AlertDialogTitle className="text-xl font-bold">
-              {t("here.leaveMembershipAsk", { name: org.name })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("here.leaveMembershipLoses", { name: org.name })}
-            </AlertDialogDescription>
-            <div className="flex justify-end gap-2">
-              <AlertDialogCancel>{t("here.cancel")}</AlertDialogCancel>
-              <Button
-                variant="destructive"
-                disabled={pending}
-                onClick={() => void leaveMembership()}
-              >
-                {t("here.leaveMembershipConfirm")}
-              </Button>
-            </div>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
-      {leaving && (
-        <AlertDialog open onOpenChange={(open) => !open && setLeaving(false)}>
-          <AlertDialogContent className="gap-3 p-6 data-[size=default]:max-w-lg data-[size=default]:sm:max-w-lg">
-            <AlertDialogTitle className="text-xl font-bold">
-              {t("here.leaveAsk", { name: org.name })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("here.leaveStays")}
-            </AlertDialogDescription>
-            <div className="flex justify-end gap-2">
-              <AlertDialogCancel>{t("here.cancel")}</AlertDialogCancel>
-              <Button
-                variant="destructive"
-                onClick={() => {
-                  setLeaving(false);
-                  void change(core.leaveOrganization(org.id));
-                }}
-              >
-                {t("here.leave")}
-              </Button>
-            </div>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
+      {dialogs}
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { particles } from "../cowork/errand/josa";
 import { SeatDialog } from "./dialog";
 import { useT } from "./env";
 
@@ -33,7 +34,11 @@ export function EndSeatDialog({
       run={run}
       close={close}
     >
-      {bot && <p className="text-sm">{t("seat.delete.bot", { bot })}</p>}
+      {bot && (
+        <p className="text-sm">
+          {t("seat.delete.bot", { bot, ga: particles(bot).ga })}
+        </p>
+      )}
       {waiting && (
         <ul className="flex flex-col gap-1.5 text-sm">
           <li>

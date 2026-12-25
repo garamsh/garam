@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "../ui/button";
+import { particles } from "../cowork/errand/josa";
 import {
   Dialog,
   DialogContent,
@@ -430,7 +431,10 @@ function Remove({ port, org, seat, close }: Of) {
   const bot = seat.bot!;
   return (
     <EndSeatDialog
-      title={t("seat.remove.title", { bot: bot.name })}
+      title={t("seat.remove.title", {
+        bot: bot.name,
+        eul: particles(bot.name).eul,
+      })}
       action={t("seat.remove")}
       waiting={seat.waiting}
       run={() => port.removeBot(org, seat.id, bot.grn)}

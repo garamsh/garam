@@ -336,7 +336,7 @@ describe("a seat's teams and its bot's owner", () => {
     show(port([filled]));
     await user.click(await more());
     await user.click(screen.getByRole("menuitem", { name: "seat.delete" }));
-    expect(screen.getByText("seat.delete.bot Jin")).toBeInTheDocument();
+    expect(screen.getByText("seat.delete.bot Jin 이(가)")).toBeInTheDocument();
   });
 });
 

@@ -1519,6 +1519,25 @@ test("says in a bot's chat that Claude Code is not installed, how to install it,
   await screen.findByRole("region", { name: signInLine });
 });
 
+test("says why an automation's message was not run on a login", async () => {
+  const why = /Stopped: the bot runs on a login now/;
+  const conversation = async () => [
+    entry({ task: TaskState.TaskFailed, reason: "automationOnLogin" }),
+  ];
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({ conversation })}
+    />,
+  );
+
+  expect(await screen.findByText(why)).toBeTruthy();
+});
+
 test("says why a message got no answer in one place, then offers only to send it again", async () => {
   let state = "notInstalled";
   signedOut(unsigned({ signIn: "needed", waitingBots: [] }), {

@@ -40,6 +40,9 @@ type Meeting struct {
 	Starts time.Time
 	// Calls are who the meeting names, sorted.
 	Calls []string
+	// Author made the page and Editor changed it last, both as the
+	// store kept them.
+	Author, Editor string
 }
 
 // Meetings answers every meeting outside the trash and the bots'
@@ -60,7 +63,10 @@ func (s *Store) Meetings(_ context.Context) ([]Meeting, error) {
 		if !ok {
 			return nil
 		}
-		out = append(out, Meeting{ID: n.ID, Title: n.Name, Path: n.Path, Starts: at, Calls: document.CalledOn(n)})
+		out = append(out, Meeting{
+			ID: n.ID, Title: n.Name, Path: n.Path, Starts: at, Calls: document.CalledOn(n),
+			Author: n.Author, Editor: n.Editor,
+		})
 		return nil
 	})
 	slices.SortFunc(out, func(a, b Meeting) int { return a.Starts.Compare(b.Starts) })

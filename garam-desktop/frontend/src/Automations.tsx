@@ -194,7 +194,11 @@ function Row({
               {t(
                 one.status.unchecked
                   ? "automations.unchecked"
-                  : "automations.held",
+                  : one.status.restart
+                    ? "automations.restart"
+                    : one.status.checkKey
+                      ? "automations.checkKey"
+                      : "automations.held",
               )}
             </p>
           )}

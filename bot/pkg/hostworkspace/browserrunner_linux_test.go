@@ -3,6 +3,7 @@ package hostworkspace
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -111,8 +112,11 @@ func TestBrowserRunners_ABrowserRunsOnAndTellsTheNextPlaceWhatItWaitsWith(t *tes
 	assert.Len(t, u.all(), 1)
 
 	require.NoError(t, b.Close())
-	assert.ErrorIs(t, syscall.Kill(-now.PID, 0), syscall.ESRCH)
 	<-b.Done()
+	// Close ends the whole group and waits for its leader; init reaps the rest in its own time, and a member
+	// that is dying still answers signal 0.
+	assert.Eventually(t, func() bool { return errors.Is(syscall.Kill(-now.PID, 0), syscall.ESRCH) },
+		10*time.Second, 20*time.Millisecond, "no process of the group is left")
 	running, err := r.Running(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, running)

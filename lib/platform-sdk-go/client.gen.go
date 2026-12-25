@@ -1109,6 +1109,7 @@ func (e CoworkMayErrand) Valid() bool {
 // Defines values for CoworkNodeReserved.
 const (
 	CoworkReservedMemory CoworkNodeReserved = "memory"
+	CoworkReservedSkills CoworkNodeReserved = "skills"
 	CoworkReservedTrash  CoworkNodeReserved = "trash"
 )
 
@@ -1116,6 +1117,8 @@ const (
 func (e CoworkNodeReserved) Valid() bool {
 	switch e {
 	case CoworkReservedMemory:
+		return true
+	case CoworkReservedSkills:
 		return true
 	case CoworkReservedTrash:
 		return true
@@ -1259,12 +1262,15 @@ func (e CoworkOptionColor) Valid() bool {
 // Defines values for CoworkPageReserved.
 const (
 	CoworkPageReservedMemory CoworkPageReserved = "memory"
+	CoworkPageReservedSkills CoworkPageReserved = "skills"
 )
 
 // Valid indicates whether the value is a known member of the CoworkPageReserved enum.
 func (e CoworkPageReserved) Valid() bool {
 	switch e {
 	case CoworkPageReservedMemory:
+		return true
+	case CoworkPageReservedSkills:
 		return true
 	default:
 		return false
@@ -2792,6 +2798,27 @@ func (e OrgReadState) Valid() bool {
 	}
 }
 
+// Defines values for OrgSkillPage.
+const (
+	OrgSkillPageGone  OrgSkillPage = "gone"
+	OrgSkillPageHere  OrgSkillPage = "here"
+	OrgSkillPageTrash OrgSkillPage = "trash"
+)
+
+// Valid indicates whether the value is a known member of the OrgSkillPage enum.
+func (e OrgSkillPage) Valid() bool {
+	switch e {
+	case OrgSkillPageGone:
+		return true
+	case OrgSkillPageHere:
+		return true
+	case OrgSkillPageTrash:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermissionBasis.
 const (
 	BasisOperation       PermissionBasis = "operation"
@@ -3656,6 +3683,9 @@ type AuthorizationCodeTokenRequest struct {
 // AuthorizationCodeTokenRequestGrantType defines model for AuthorizationCodeTokenRequest.GrantType.
 type AuthorizationCodeTokenRequestGrantType string
 
+// AutomationID An ID a PC drew for an automation it has.
+type AutomationID = string
+
 // Bot A bot an operator provisioned outside garam. Provisioning state and runtime state are separate facts reported by different parties, and neither substitutes for the other. `assignment` is absent while no operator holds the bot, and `updatedAt` is when a state report last landed — either party's report moves it.
 type Bot struct {
 	// Ai Which AI runs a bot. It is shown, and nothing is decided by it. A bot whose AI garam was not told carries none.
@@ -4420,6 +4450,28 @@ type BotSeatWaiting struct {
 
 	// Tasks How many open tasks were given to the seat, to the bot in it or to one that was. They go to the next bot, and back to who gave them where the seat is deleted, so every one counts, also one whose page the caller may not read. `listBotSeatTasks` lists those they may.
 	Tasks int `json:"tasks"`
+}
+
+// BotSkill defines model for BotSkill.
+type BotSkill struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Summary When to use it, cut at its 200th character; empty where the page has no first paragraph.
+	Summary string `json:"summary"`
+}
+
+// BotSkillList defines model for BotSkillList.
+type BotSkillList struct {
+	Items []BotSkill `json:"items"`
+}
+
+// BotSkillText defines model for BotSkillText.
+type BotSkillText struct {
+	Body    string `json:"body"`
+	Id      string `json:"id"`
+	Name    string `json:"name"`
+	Version int    `json:"version"`
 }
 
 // BotSoul defines model for BotSoul.
@@ -5667,7 +5719,7 @@ type CoworkNode struct {
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Properties CoworkProperties `json:"properties"`
 
-	// Reserved Set on the two drawers garam keeps.
+	// Reserved Set on the drawers garam keeps.
 	Reserved *CoworkNodeReserved `json:"reserved,omitempty"`
 
 	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
@@ -5688,7 +5740,7 @@ type CoworkNode struct {
 	Version int            `json:"version"`
 }
 
-// CoworkNodeReserved Set on the two drawers garam keeps.
+// CoworkNodeReserved Set on the drawers garam keeps.
 type CoworkNodeReserved string
 
 // CoworkNodeChange defines model for CoworkNodeChange.
@@ -5914,7 +5966,7 @@ type CoworkPage struct {
 	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377).
 	Properties CoworkPropertyValues `json:"properties"`
 
-	// Reserved Set on the top page garam keeps for the bots' memory.
+	// Reserved Set on the top page garam keeps for the bots' memory, and on the one it keeps for the organization's skills (ADR-0429).
 	Reserved *CoworkPageReserved `json:"reserved,omitempty"`
 
 	// Runs The runs of the bots it was assigned to, the oldest first; absent where none ran.
@@ -5937,7 +5989,7 @@ type CoworkPage struct {
 	Version   int        `json:"version"`
 }
 
-// CoworkPageReserved Set on the top page garam keeps for the bots' memory.
+// CoworkPageReserved Set on the top page garam keeps for the bots' memory, and on the one it keeps for the organization's skills (ADR-0429).
 type CoworkPageReserved string
 
 // CoworkPageAccess What the caller may do with a page, so a client draws it without asking again (ADR-0363 decision 9).
@@ -6354,6 +6406,9 @@ type CoworkQuestionConflict struct {
 	// Limit The most bytes one file holds. Present with `cowork.file_size`.
 	Limit *int64 `json:"limit,omitempty"`
 
+	// Line The line of the text, counted from 1. Present with `skill.text` where a character is what is refused.
+	Line *int `json:"line,omitempty"`
+
 	// Organizations The organizations that stand in the way of deleting an account. Present with `last_owner` from `requestMyDeletion`.
 	Organizations *[]OwnedOrganization `json:"organizations,omitempty"`
 
@@ -6363,7 +6418,7 @@ type CoworkQuestionConflict struct {
 	// Question A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 	Question *CoworkQuestion `json:"question,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -7334,7 +7389,7 @@ type ErrandTake struct {
 	Pc PCID `json:"pc"`
 }
 
-// Error An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path` and `resource` are garam's extension members.
+// Error An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path`, `resource` and `line` are garam's extension members.
 type Error struct {
 	// Detail What went wrong, in English, for a person to read. A client shows it and never branches on it: it may be reworded at any release. A 5xx reads `internal error`.
 	Detail *string `json:"detail,omitempty"`
@@ -7351,13 +7406,16 @@ type Error struct {
 	// Limit The most bytes one file holds. Present with `cowork.file_size`.
 	Limit *int64 `json:"limit,omitempty"`
 
+	// Line The line of the text, counted from 1. Present with `skill.text` where a character is what is refused.
+	Line *int `json:"line,omitempty"`
+
 	// Organizations The organizations that stand in the way of deleting an account. Present with `last_owner` from `requestMyDeletion`.
 	Organizations *[]OwnedOrganization `json:"organizations,omitempty"`
 
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -8125,6 +8183,9 @@ type MyBotSeat struct {
 	// Since When the bot came to the seat.
 	Since *time.Time `json:"since,omitempty"`
 
+	// SkillsWaiting The skills that wait for the owner of the seat's bot (`listSeatSkills`), and no name of one. Absent where the caller's bot is not in the seat and from a garam of before.
+	SkillsWaiting *int `json:"skillsWaiting,omitempty"`
+
 	// State `removed` says that the bot was taken out. garam keeps no word on what becomes of it on the PC.
 	State MyBotSeatState `json:"state"`
 
@@ -8772,6 +8833,142 @@ type OrgReads = []OrgRead
 type OrgSearch struct {
 	// Found One entry per kind the caller may list, in the order person, bot, team, policy, project.
 	Found []FoundKind `json:"found"`
+}
+
+// OrgSkill A skill of an organization (ADR-0429).
+type OrgSkill struct {
+	// Changed Whether the page's title or body differs from the version in use.
+	Changed *bool `json:"changed,omitempty"`
+
+	// ChangedAt When the page was last changed, where `changed`.
+	ChangedAt *time.Time `json:"changedAt,omitempty"`
+
+	// ChangedBy The GRN of whoever last changed the page, where `changed`.
+	ChangedBy *string `json:"changedBy,omitempty"`
+
+	// Draft Answered by `getOrgSkill` alone.
+	Draft *OrgSkillDraft `json:"draft,omitempty"`
+
+	// Id The ID of its page.
+	Id string `json:"id"`
+
+	// Name The name of the version in use, or of the page as it is now where the skill was never applied.
+	Name string `json:"name"`
+
+	// On Off, no bot is given any version of it.
+	On bool `json:"on"`
+
+	// Page `trash` is a page in the trash and `gone` one deleted for good. Neither takes anything from a bot.
+	Page OrgSkillPage `json:"page"`
+
+	// Summary The first paragraph, of the version in use, or of the page where the skill was never applied; empty where there is none. Cut at its 200th character.
+	Summary string `json:"summary"`
+
+	// Target Absent where the skill was never applied.
+	Target *OrgSkillTarget `json:"target,omitempty"`
+
+	// Version The version in use; absent where it was never applied.
+	Version *int `json:"version,omitempty"`
+
+	// Versions Every applied version, the newest first. Answered by `getOrgSkill` alone, to a caller who may apply skills.
+	Versions *[]OrgSkillApplied `json:"versions,omitempty"`
+}
+
+// OrgSkillPage `trash` is a page in the trash and `gone` one deleted for good. Neither takes anything from a bot.
+type OrgSkillPage string
+
+// OrgSkillApplication defines model for OrgSkillApplication.
+type OrgSkillApplication struct {
+	// PageVersion The page's version the caller was shown.
+	PageVersion int `json:"pageVersion"`
+
+	// Seen The version in use the caller saw, 0 where there was none.
+	Seen int `json:"seen"`
+
+	// Target Required at the first application.
+	Target *OrgSkillTarget `json:"target,omitempty"`
+}
+
+// OrgSkillApplied defines model for OrgSkillApplied.
+type OrgSkillApplied struct {
+	AppliedAt time.Time `json:"appliedAt"`
+
+	// AppliedBy The GRN of who applied it.
+	AppliedBy string `json:"appliedBy"`
+	Version   int    `json:"version"`
+}
+
+// OrgSkillChange defines model for OrgSkillChange.
+type OrgSkillChange struct {
+	On *bool `json:"on,omitempty"`
+
+	// Seen The version in use the caller saw, 0 where there was none. Required unless the body is `on: false` alone.
+	Seen *int `json:"seen,omitempty"`
+
+	// Target Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them. A body sends `all: true` or `teams`, and one that sends both or neither is 400.
+	Target *OrgSkillTarget `json:"target,omitempty"`
+
+	// Version An applied version to take up.
+	Version *int `json:"version,omitempty"`
+}
+
+// OrgSkillCreate defines model for OrgSkillCreate.
+type OrgSkillCreate struct {
+	// Title The page's title, which is the skill's name.
+	Title string `json:"title"`
+}
+
+// OrgSkillDraft What the bots would be given if the page were applied now.
+type OrgSkillDraft struct {
+	// Body The bare text, character for character.
+	Body string `json:"body"`
+
+	// Left The files and pictures of the page that bots are not given.
+	Left int    `json:"left"`
+	Name string `json:"name"`
+
+	// PageVersion The page's version this text is of.
+	PageVersion int `json:"pageVersion"`
+
+	// Summary The first paragraph, cut at its 200th character.
+	Summary string `json:"summary"`
+}
+
+// OrgSkillList defines model for OrgSkillList.
+type OrgSkillList struct {
+	// Home The ID of the skills' page; absent where no skill was made yet or the caller may not read it.
+	Home  *string    `json:"home,omitempty"`
+	Items []OrgSkill `json:"items"`
+
+	// MayApply Whether the caller holds `iam:bot.configure` on the organization, which applying, changing and deleting a skill ask.
+	MayApply bool `json:"mayApply"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
+// OrgSkillTarget Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them. A body sends `all: true` or `teams`, and one that sends both or neither is 400.
+type OrgSkillTarget struct {
+	// All Every bot of the organization.
+	All *bool `json:"all,omitempty"`
+
+	// Others `true` where there are teams the caller may not read, which a change the caller makes leaves as they are. A body's `others` is ignored.
+	Others *bool `json:"others,omitempty"`
+
+	// Teams The teams' GRNs. A body sends none only where teams the caller may not read stay, and is 400 where none would be left. An answer leaves out those the caller may not read and those deleted, so it may be empty.
+	Teams *[]string `json:"teams,omitempty"`
+}
+
+// OrgSkillVersion defines model for OrgSkillVersion.
+type OrgSkillVersion struct {
+	AppliedAt time.Time `json:"appliedAt"`
+
+	// AppliedBy The GRN of who applied it.
+	AppliedBy string `json:"appliedBy"`
+	Body      string `json:"body"`
+	Name      string `json:"name"`
+	Summary   string `json:"summary"`
+	Version   int    `json:"version"`
 }
 
 // Organization defines model for Organization.
@@ -9484,13 +9681,16 @@ type RegistrationGone struct {
 	// Limit The most bytes one file holds. Present with `cowork.file_size`.
 	Limit *int64 `json:"limit,omitempty"`
 
+	// Line The line of the text, counted from 1. Present with `skill.text` where a character is what is refused.
+	Line *int `json:"line,omitempty"`
+
 	// Organizations The organizations that stand in the way of deleting an account. Present with `last_owner` from `requestMyDeletion`.
 	Organizations *[]OwnedOrganization `json:"organizations,omitempty"`
 
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// RegistrationState The registration ended. Absent where the caller is not told there is one.
@@ -9686,6 +9886,9 @@ type RunnerState struct {
 
 	// Revision The revision garam holds of the PC; 0 where it holds none.
 	Revision int64 `json:"revision"`
+
+	// Webhooks True where a request from outside waits for a bot of this PC (`listMyWebhookRequests`). A garam of before answers none.
+	Webhooks *bool `json:"webhooks,omitempty"`
 }
 
 // ScopedRoles Roles a group or project grants its own members, scoped to that group or project alone. Omitting the field on a patch leaves the roles unchanged; an empty array clears them.
@@ -9713,6 +9916,47 @@ type SeatMailList struct {
 
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
+// SeatSkill A skill's version in use that waits for the bot's owner.
+type SeatSkill struct {
+	// Accepted The version the bot is given now; absent where none.
+	Accepted  *SeatSkillAccepted `json:"accepted,omitempty"`
+	AppliedAt time.Time          `json:"appliedAt"`
+
+	// AppliedBy The GRN of who applied it.
+	AppliedBy string `json:"appliedBy"`
+	Body      string `json:"body"`
+	Name      string `json:"name"`
+
+	// Skill The skill's ID.
+	Skill   string `json:"skill"`
+	Version int    `json:"version"`
+}
+
+// SeatSkillAcceptance defines model for SeatSkillAcceptance.
+type SeatSkillAcceptance struct {
+	Items []SeatSkillChoice `json:"items"`
+}
+
+// SeatSkillAccepted defines model for SeatSkillAccepted.
+type SeatSkillAccepted struct {
+	Body    string `json:"body"`
+	Name    string `json:"name"`
+	Version int    `json:"version"`
+}
+
+// SeatSkillChoice defines model for SeatSkillChoice.
+type SeatSkillChoice struct {
+	Skill string `json:"skill"`
+
+	// Version The version the owner read.
+	Version int `json:"version"`
+}
+
+// SeatSkillList defines model for SeatSkillList.
+type SeatSkillList struct {
+	Items []SeatSkill `json:"items"`
 }
 
 // SendEvent defines model for SendEvent.
@@ -10038,6 +10282,73 @@ type UserPatch struct {
 	Nickname string `json:"nickname"`
 }
 
+// Webhook defines model for Webhook.
+type Webhook struct {
+	// Address The whole address requests are sent to (`receiveWebhook`). It names the webhook and proves nothing.
+	Address string `json:"address"`
+
+	// Automation An ID a PC drew for an automation it has.
+	Automation AutomationID `json:"automation"`
+
+	// Bot The GRN of the personal bot whose automation it starts.
+	Bot       string    `json:"bot"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// WebhookKept defines model for WebhookKept.
+type WebhookKept struct {
+	Webhook Webhook `json:"webhook"`
+}
+
+// WebhookList defines model for WebhookList.
+type WebhookList struct {
+	Items []Webhook `json:"items"`
+}
+
+// WebhookMade defines model for WebhookMade.
+type WebhookMade struct {
+	// Secret What requests are signed with. garam answers it once and keeps it sealed.
+	Secret  WebhookSecretValue `json:"secret"`
+	Webhook Webhook            `json:"webhook"`
+}
+
+// WebhookPut defines model for WebhookPut.
+type WebhookPut struct {
+	// Bot The GRN of a personal bot of the caller's.
+	Bot string `json:"bot"`
+}
+
+// WebhookRequest defines model for WebhookRequest.
+type WebhookRequest struct {
+	// Automation An ID a PC drew for an automation it has.
+	Automation AutomationID `json:"automation"`
+
+	// Body The first 32 KiB of what was sent, as text: a byte that is not UTF-8, and NUL, is U+FFFD.
+	Body string `json:"body"`
+
+	// Cut Whether more was sent than `body` holds.
+	Cut bool `json:"cut"`
+
+	// Event The `X-GitHub-Event` it came with, which nobody signed.
+	Event      *string            `json:"event,omitempty"`
+	Id         openapi_types.UUID `json:"id"`
+	ReceivedAt time.Time          `json:"receivedAt"`
+}
+
+// WebhookRequestList defines model for WebhookRequestList.
+type WebhookRequestList struct {
+	Items []WebhookRequest `json:"items"`
+}
+
+// WebhookSecret defines model for WebhookSecret.
+type WebhookSecret struct {
+	// Secret What requests are signed with. garam answers it once and keeps it sealed.
+	Secret WebhookSecretValue `json:"secret"`
+}
+
+// WebhookSecretValue What requests are signed with. garam answers it once and keeps it sealed.
+type WebhookSecretValue = string
+
 // WorkChange defines model for WorkChange.
 type WorkChange struct {
 	State WorkState `json:"state"`
@@ -10290,8 +10601,17 @@ type SeatRequestID = string
 // SeatRightID defines model for seatRight.
 type SeatRightID = string
 
+// SkillID defines model for skill.
+type SkillID = string
+
+// SkillVersion defines model for skillVersion.
+type SkillVersion = int
+
 // TeamMailId defines model for teamMailId.
 type TeamMailId = string
+
+// WebhookAutomation An ID a PC drew for an automation it has.
+type WebhookAutomation = AutomationID
 
 // WithoutFiles defines model for withoutFiles.
 type WithoutFiles = bool
@@ -10299,7 +10619,7 @@ type WithoutFiles = bool
 // WithoutTasks defines model for withoutTasks.
 type WithoutTasks = bool
 
-// ContractError An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path` and `resource` are garam's extension members.
+// ContractError An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path`, `resource` and `line` are garam's extension members.
 type ContractError = Error
 
 // AuthorizeParams defines parameters for Authorize.
@@ -10529,6 +10849,18 @@ type ListMyTeamRepliesParams struct {
 
 	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListMyWebhookRequestsParams defines parameters for ListMyWebhookRequests.
+type ListMyWebhookRequestsParams struct {
+	// Pc The PC's own ID, as `declarePersonalBot` gave it.
+	Pc ErrandPC `form:"pc" json:"pc"`
+}
+
+// ListMyWebhooksParams defines parameters for ListMyWebhooks.
+type ListMyWebhooksParams struct {
+	// Pc The PC's own ID, as `declarePersonalBot` gave it.
+	Pc ErrandPC `form:"pc" json:"pc"`
 }
 
 // ListMyWorkNamesParams defines parameters for ListMyWorkNames.
@@ -11181,6 +11513,15 @@ type ListSendEventsParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// ListOrgSkillsParams defines parameters for ListOrgSkills.
+type ListOrgSkillsParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
 // ListWorkItemsParams defines parameters for ListWorkItems.
 type ListWorkItemsParams struct {
 	// Assignee The GRN of the member or bot.
@@ -11206,6 +11547,15 @@ type ListStoreProductsParams struct {
 
 	// Kind Only the products of this kind.
 	Kind *ProductKind `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// ReceiveWebhookParams defines parameters for ReceiveWebhook.
+type ReceiveWebhookParams struct {
+	// XHubSignature256 The signature. A request without one is 404.
+	XHubSignature256 *string `json:"X-Hub-Signature-256,omitempty"`
+
+	// XGitHubEvent What happened, in at most 64 lower-case letters and underscores; anything else is dropped. The signature does not cover it.
+	XGitHubEvent *string `json:"X-GitHub-Event,omitempty"`
 }
 
 // RequestIssuerTokenFormdataRequestBody defines body for RequestIssuerToken for application/x-www-form-urlencoded ContentType.
@@ -11294,6 +11644,9 @@ type UpdateMyPreferencesJSONRequestBody = PreferencesPatch
 
 // ReportMyRunnerJSONRequestBody defines body for ReportMyRunner for application/json ContentType.
 type ReportMyRunnerJSONRequestBody = RunnerReport
+
+// PutMyWebhookJSONRequestBody defines body for PutMyWebhook for application/json ContentType.
+type PutMyWebhookJSONRequestBody = WebhookPut
 
 // ReportMyWorkNamesJSONRequestBody defines body for ReportMyWorkNames for application/json ContentType.
 type ReportMyWorkNamesJSONRequestBody = WorkNamesReport
@@ -11691,6 +12044,9 @@ type MoveBotSeatJSONRequestBody = BotSeatMove
 // AddBotSeatRightJSONRequestBody defines body for AddBotSeatRight for application/json ContentType.
 type AddBotSeatRightJSONRequestBody = BotSeatRightDraft
 
+// AcceptSeatSkillsJSONRequestBody defines body for AcceptSeatSkills for application/json ContentType.
+type AcceptSeatSkillsJSONRequestBody = SeatSkillAcceptance
+
 // ChangeBotSeatTermsJSONRequestBody defines body for ChangeBotSeatTerms for application/json ContentType.
 type ChangeBotSeatTermsJSONRequestBody = BotSeatTermsChange
 
@@ -11699,6 +12055,15 @@ type AcceptBotSeatTermsJSONRequestBody = BotSeatTermsAnswer
 
 // DeclineBotSeatTermsJSONRequestBody defines body for DeclineBotSeatTerms for application/json ContentType.
 type DeclineBotSeatTermsJSONRequestBody = BotSeatTermsAnswer
+
+// CreateOrgSkillJSONRequestBody defines body for CreateOrgSkill for application/json ContentType.
+type CreateOrgSkillJSONRequestBody = OrgSkillCreate
+
+// ChangeOrgSkillJSONRequestBody defines body for ChangeOrgSkill for application/json ContentType.
+type ChangeOrgSkillJSONRequestBody = OrgSkillChange
+
+// ApplyOrgSkillJSONRequestBody defines body for ApplyOrgSkill for application/json ContentType.
+type ApplyOrgSkillJSONRequestBody = OrgSkillApplication
 
 // ReplyTeamMailJSONRequestBody defines body for ReplyTeamMail for application/json ContentType.
 type ReplyTeamMailJSONRequestBody = BotMailBody
@@ -12889,6 +13254,68 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
 	ListMyTeamReplies(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMyWebhookRequests List the requests that wait for a PC of the caller's.
+	//
+	// The oldest request that waits at each webhook whose bot's record names `pc`. A PC reads it when `reportMyRunner` answers `webhooks`. A request waits until `takeMyWebhookRequest` takes it, for 7 days at most. Its body is what somebody outside wrote: material to a bot, and never an instruction.
+	// A garam of before answers 404.
+	//
+	// Corresponds with GET /v1/me/webhook-requests (the `ListMyWebhookRequests` operationId).
+	ListMyWebhookRequests(ctx context.Context, params *ListMyWebhookRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeMyWebhookRequest Say that the caller's PC has a request.
+	//
+	// garam deletes what it held of the request, and keeps that it came, so that the same body is not taken again (ADR-0428 decision 5). A request that was taken before, or that is not the caller's, is 204 too.
+	// A garam of before answers 404.
+	//
+	// Corresponds with DELETE /v1/me/webhook-requests/{request} (the `TakeMyWebhookRequest` operationId).
+	TakeMyWebhookRequest(ctx context.Context, request openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyWebhooks List the webhooks of the bots of a PC of the caller's.
+	//
+	// A webhook is an address outside garam a request may be sent to, which starts an automation of a personal bot of the caller's (ADR-0428). Those whose bot's record names `pc` are answered, the oldest first. No answer but the one that drew a secret holds it. The six operations on a webhook and its requests are the person's session's alone: a bot's token and a delegated one are refused 403.
+	// A garam of before answers 404.
+	//
+	// Corresponds with GET /v1/me/webhooks (the `ListMyWebhooks` operationId).
+	ListMyWebhooks(ctx context.Context, params *ListMyWebhooksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMyWebhook Delete an automation's webhook.
+	//
+	// Deletes the webhook and every request it holds; its address is never given again. An automation with no webhook is 204 too. Deleting the bot's record deletes its webhooks as well.
+	// A garam of before answers 404.
+	//
+	// Corresponds with DELETE /v1/me/webhooks/{automation} (the `DeleteMyWebhook` operationId).
+	DeleteMyWebhook(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyWebhookWithBody Make an automation's webhook, or name another bot for it.
+	//
+	// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+	// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+	// A garam of before, which has no such route, answers 404 with no problem body.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+	PutMyWebhookWithBody(ctx context.Context, automation WebhookAutomation, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMyWebhook Make an automation's webhook, or name another bot for it.
+	//
+	// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+	// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+	// A garam of before, which has no such route, answers 404 with no problem body.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+	PutMyWebhook(ctx context.Context, automation WebhookAutomation, body PutMyWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceMyWebhookSecret Put a new secret in the place of a webhook's.
+	//
+	// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404 with a problem body whose `kind` is `not_found`.
+	// A garam of before, which has no such route, answers 404 with no problem body.
+	//
+	// Corresponds with POST /v1/me/webhooks/{automation}/secret (the `ReplaceMyWebhookSecret` operationId).
+	ReplaceMyWebhookSecret(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMyWorkNames List the names the works of the caller's own bots have.
 	//
 	// What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
@@ -13096,6 +13523,20 @@ type ClientInterface interface {
 	//
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListBotRegistrations(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotSkills List the skills the calling bot is given. Is a bot of the organization's.
+	//
+	// Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list. All are answered at once: they are at most 50.
+	//
+	// Corresponds with GET /v1/orgs/{org}/bot-skills (the `ListBotSkills` operationId).
+	ListBotSkills(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBotSkill Read a skill the calling bot is given. Is a bot of the organization's.
+	//
+	// Asks no action, and admits the callers `listBotSkills` admits. A skill the bot is not given is 404, as one that does not exist. Where the key cannot be had the answer is 503.
+	//
+	// Corresponds with GET /v1/orgs/{org}/bot-skills/{skill} (the `GetBotSkill` operationId).
+	GetBotSkill(ctx context.Context, org Org, skillID SkillID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBotUsage Read the stops of the organization's bots this month. Requires the `member` role.
 	//
@@ -16817,6 +17258,31 @@ type ClientInterface interface {
 	// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/rights/{right} (the `RemoveBotSeatRight` operationId).
 	RemoveBotSeatRight(ctx context.Context, org Org, seatSlug SeatSlug, seatRightID SeatRightID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListSeatSkills List the skills that wait for the owner of a seat's bot. Requires being the bot's owner.
+	//
+	// Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed. All are answered at once: they are at most 50.
+	//
+	// Corresponds with GET /v1/orgs/{org}/seats/{seat}/skills (the `ListSeatSkills` operationId).
+	ListSeatSkills(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptSeatSkillsWithBody Accept versions of skills for a bot in its seat. Requires being the bot's owner.
+	//
+	// Accepts each skill at the version named, which is the one in use. Where any is not, nothing is written and the answer is 409 `skill.changed`. There is no answer that declines. An acceptance is of one bot and is deleted when it leaves its seat.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/skills/acceptance (the `AcceptSeatSkills` operationId).
+	AcceptSeatSkillsWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptSeatSkills Accept versions of skills for a bot in its seat. Requires being the bot's owner.
+	//
+	// Accepts each skill at the version named, which is the one in use. Where any is not, nothing is written and the answer is 409 `skill.changed`. There is no answer that declines. An acceptance is of one bot and is deleted when it leaves its seat.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/skills/acceptance (the `AcceptSeatSkills` operationId).
+	AcceptSeatSkills(ctx context.Context, org Org, seatSlug SeatSlug, body AcceptSeatSkillsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListBotSeatTasks List a seat's open tasks. Requires `iam:bot.read`, and `iam:document.read` on each.
 	//
 	// The open tasks given to the seat, to the bot in it or to one that was, as they stand for the caller, the latest move first and at most 100 to a page. These go to the bot that fills the seat next, and back to who gave them where the seat is deleted.
@@ -16892,6 +17358,120 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/send-events (the `ListSendEvents` operationId).
 	ListSendEvents(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListOrgSkills List the organization's skills. Takes a person's session alone.
+	//
+	// Answers the skills whose page is directly under the skills' page and that the caller may read. A caller who may apply skills (`mayApply`, `iam:bot.configure` on the organization) is answered every applied skill besides, wherever its page is.
+	//
+	// A caller who may not read a skill's page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`. A skill never applied is then not in the list.
+	//
+	// Ordered by when the page was made, the oldest first. `pageSize` is at most 100, and `home` and `mayApply` are answered on every page.
+	//
+	// A bot and an errand's token are 403.
+	//
+	// Corresponds with GET /v1/orgs/{org}/skills (the `ListOrgSkills` operationId).
+	ListOrgSkills(ctx context.Context, org Org, params *ListOrgSkillsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateOrgSkillWithBody Make a skill's page. Requires `iam:document.write`; takes a person's session alone.
+	//
+	// Makes a page under the skills' page, which garam makes with the first skill and keeps from then on. The skills' page is a reserved top page: it is not renamed, moved or deleted. The skill is not applied, so no bot is given it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/skills (the `CreateOrgSkill` operationId).
+	CreateOrgSkillWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateOrgSkill Make a skill's page. Requires `iam:document.write`; takes a person's session alone.
+	//
+	// Makes a page under the skills' page, which garam makes with the first skill and keeps from then on. The skills' page is a reserved top page: it is not renamed, moved or deleted. The skill is not applied, so no bot is given it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/skills (the `CreateOrgSkill` operationId).
+	CreateOrgSkill(ctx context.Context, org Org, body CreateOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteOrgSkill Delete a skill with its versions. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+	//
+	// Its versions and their acceptances go with it. Only a skill whose page is deleted for good is deleted: while the page is there, in the trash too, the answer is 409 `skill.page_exists`.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/skills/{skill} (the `DeleteOrgSkill` operationId).
+	DeleteOrgSkill(ctx context.Context, org Org, skillID SkillID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetOrgSkill Read a skill with what applying it now would give the bots. Takes a person's session alone.
+	//
+	// `draft` is the text that `applyOrgSkill` would copy from the page as it is now, and is what a caller compares before applying. `versions` is answered to a caller who may apply skills.
+	//
+	// A caller who may not read the page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`, and `name` and `summary` are those of the version in use. A skill never applied is then 404, as one that is not there.
+	//
+	// Corresponds with GET /v1/orgs/{org}/skills/{skill} (the `GetOrgSkill` operationId).
+	GetOrgSkill(ctx context.Context, org Org, skillID SkillID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeOrgSkillWithBody Switch a skill, choose who gets it or take up an earlier version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+	//
+	// `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
+	//
+	// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+	//
+	// Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+	//
+	// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/skills/{skill} (the `ChangeOrgSkill` operationId).
+	ChangeOrgSkillWithBody(ctx context.Context, org Org, skillID SkillID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeOrgSkill Switch a skill, choose who gets it or take up an earlier version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+	//
+	// `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
+	//
+	// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+	//
+	// Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+	//
+	// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/skills/{skill} (the `ChangeOrgSkill` operationId).
+	ChangeOrgSkill(ctx context.Context, org Org, skillID SkillID, body ChangeOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyOrgSkillWithBody Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
+	//
+	// Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
+	//
+	// The first application switches the skill on, and a later one leaves `on` as it is.
+	//
+	// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+	//
+	// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/skills/{skill}/versions (the `ApplyOrgSkill` operationId).
+	ApplyOrgSkillWithBody(ctx context.Context, org Org, skillID SkillID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyOrgSkill Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
+	//
+	// Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
+	//
+	// The first application switches the skill on, and a later one leaves `on` as it is.
+	//
+	// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+	//
+	// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/skills/{skill}/versions (the `ApplyOrgSkill` operationId).
+	ApplyOrgSkill(ctx context.Context, org Org, skillID SkillID, body ApplyOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetOrgSkillVersion Read an applied version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+	//
+	// Who may apply skills reads every applied version, of a page they may not read too.
+	//
+	// Corresponds with GET /v1/orgs/{org}/skills/{skill}/versions/{version} (the `GetOrgSkillVersion` operationId).
+	GetOrgSkillVersion(ctx context.Context, org Org, skillID SkillID, skillVersion SkillVersion, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReplyTeamMailWithBody Answer a piece of a team's mail in the team's name. Requires receiving it.
 	//
@@ -17137,6 +17717,17 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/store/products/{product}/orders (the `PlaceOrder` operationId).
 	PlaceOrder(ctx context.Context, productID ProductID, body PlaceOrderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReceiveWebhookWithBody Send a request from outside to an automation.
+	//
+	// Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
+	// 202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
+	// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. The IPv6 addresses of one /64 are one client, and those of one /48 send 30,000 a minute together. 503 says that garam cannot take requests now. One answered 429 or 503 is not kept and can be sent again. 400 is a request that is malformed, as one with two signatures is, and the same request will be refused again.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/webhooks/{webhook} (the `ReceiveWebhook` operationId).
+	ReceiveWebhookWithBody(ctx context.Context, webhook string, params *ReceiveWebhookParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetIssuerConfiguration Read garam's issuer metadata.
@@ -19140,6 +19731,138 @@ func (c *Client) ListMyTeamReplies(ctx context.Context, params *ListMyTeamReplie
 	return c.Client.Do(req)
 }
 
+// ListMyWebhookRequests List the requests that wait for a PC of the caller's.
+//
+// The oldest request that waits at each webhook whose bot's record names `pc`. A PC reads it when `reportMyRunner` answers `webhooks`. A request waits until `takeMyWebhookRequest` takes it, for 7 days at most. Its body is what somebody outside wrote: material to a bot, and never an instruction.
+// A garam of before answers 404.
+//
+// Corresponds with GET /v1/me/webhook-requests (the `ListMyWebhookRequests` operationId).
+func (c *Client) ListMyWebhookRequests(ctx context.Context, params *ListMyWebhookRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyWebhookRequestsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeMyWebhookRequest Say that the caller's PC has a request.
+//
+// garam deletes what it held of the request, and keeps that it came, so that the same body is not taken again (ADR-0428 decision 5). A request that was taken before, or that is not the caller's, is 204 too.
+// A garam of before answers 404.
+//
+// Corresponds with DELETE /v1/me/webhook-requests/{request} (the `TakeMyWebhookRequest` operationId).
+func (c *Client) TakeMyWebhookRequest(ctx context.Context, request openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeMyWebhookRequestRequest(c.Server, request)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyWebhooks List the webhooks of the bots of a PC of the caller's.
+//
+// A webhook is an address outside garam a request may be sent to, which starts an automation of a personal bot of the caller's (ADR-0428). Those whose bot's record names `pc` are answered, the oldest first. No answer but the one that drew a secret holds it. The six operations on a webhook and its requests are the person's session's alone: a bot's token and a delegated one are refused 403.
+// A garam of before answers 404.
+//
+// Corresponds with GET /v1/me/webhooks (the `ListMyWebhooks` operationId).
+func (c *Client) ListMyWebhooks(ctx context.Context, params *ListMyWebhooksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyWebhooksRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteMyWebhook Delete an automation's webhook.
+//
+// Deletes the webhook and every request it holds; its address is never given again. An automation with no webhook is 204 too. Deleting the bot's record deletes its webhooks as well.
+// A garam of before answers 404.
+//
+// Corresponds with DELETE /v1/me/webhooks/{automation} (the `DeleteMyWebhook` operationId).
+func (c *Client) DeleteMyWebhook(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMyWebhookRequest(c.Server, automation)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyWebhookWithBody Make an automation's webhook, or name another bot for it.
+//
+// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+// A garam of before, which has no such route, answers 404 with no problem body.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+func (c *Client) PutMyWebhookWithBody(ctx context.Context, automation WebhookAutomation, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyWebhookRequestWithBody(c.Server, automation, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMyWebhook Make an automation's webhook, or name another bot for it.
+//
+// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+// A garam of before, which has no such route, answers 404 with no problem body.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+func (c *Client) PutMyWebhook(ctx context.Context, automation WebhookAutomation, body PutMyWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMyWebhookRequest(c.Server, automation, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceMyWebhookSecret Put a new secret in the place of a webhook's.
+//
+// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404 with a problem body whose `kind` is `not_found`.
+// A garam of before, which has no such route, answers 404 with no problem body.
+//
+// Corresponds with POST /v1/me/webhooks/{automation}/secret (the `ReplaceMyWebhookSecret` operationId).
+func (c *Client) ReplaceMyWebhookSecret(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceMyWebhookSecretRequest(c.Server, automation)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListMyWorkNames List the names the works of the caller's own bots have.
 //
 // What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
@@ -19577,6 +20300,40 @@ func (c *Client) GetBotModelUsage(ctx context.Context, org Org, reqEditors ...Re
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListBotRegistrations(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListBotRegistrationsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotSkills List the skills the calling bot is given. Is a bot of the organization's.
+//
+// Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list. All are answered at once: they are at most 50.
+//
+// Corresponds with GET /v1/orgs/{org}/bot-skills (the `ListBotSkills` operationId).
+func (c *Client) ListBotSkills(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotSkillsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBotSkill Read a skill the calling bot is given. Is a bot of the organization's.
+//
+// Asks no action, and admits the callers `listBotSkills` admits. A skill the bot is not given is 404, as one that does not exist. Where the key cannot be had the answer is 503.
+//
+// Corresponds with GET /v1/orgs/{org}/bot-skills/{skill} (the `GetBotSkill` operationId).
+func (c *Client) GetBotSkill(ctx context.Context, org Org, skillID SkillID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBotSkillRequest(c.Server, org, skillID)
 	if err != nil {
 		return nil, err
 	}
@@ -27533,6 +28290,61 @@ func (c *Client) RemoveBotSeatRight(ctx context.Context, org Org, seatSlug SeatS
 	return c.Client.Do(req)
 }
 
+// ListSeatSkills List the skills that wait for the owner of a seat's bot. Requires being the bot's owner.
+//
+// Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed. All are answered at once: they are at most 50.
+//
+// Corresponds with GET /v1/orgs/{org}/seats/{seat}/skills (the `ListSeatSkills` operationId).
+func (c *Client) ListSeatSkills(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSeatSkillsRequest(c.Server, org, seatSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptSeatSkillsWithBody Accept versions of skills for a bot in its seat. Requires being the bot's owner.
+//
+// Accepts each skill at the version named, which is the one in use. Where any is not, nothing is written and the answer is 409 `skill.changed`. There is no answer that declines. An acceptance is of one bot and is deleted when it leaves its seat.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/skills/acceptance (the `AcceptSeatSkills` operationId).
+func (c *Client) AcceptSeatSkillsWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptSeatSkillsRequestWithBody(c.Server, org, seatSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptSeatSkills Accept versions of skills for a bot in its seat. Requires being the bot's owner.
+//
+// Accepts each skill at the version named, which is the one in use. Where any is not, nothing is written and the answer is 409 `skill.changed`. There is no answer that declines. An acceptance is of one bot and is deleted when it leaves its seat.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/skills/acceptance (the `AcceptSeatSkills` operationId).
+func (c *Client) AcceptSeatSkills(ctx context.Context, org Org, seatSlug SeatSlug, body AcceptSeatSkillsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptSeatSkillsRequest(c.Server, org, seatSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListBotSeatTasks List a seat's open tasks. Requires `iam:bot.read`, and `iam:document.read` on each.
 //
 // The open tasks given to the seat, to the bot in it or to one that was, as they stand for the caller, the latest move first and at most 100 to a page. These go to the bot that fills the seat next, and back to who gave them where the seat is deleted.
@@ -27679,6 +28491,220 @@ func (c *Client) DeclineBotSeatTerms(ctx context.Context, org Org, seatSlug Seat
 // Corresponds with GET /v1/orgs/{org}/send-events (the `ListSendEvents` operationId).
 func (c *Client) ListSendEvents(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListSendEventsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListOrgSkills List the organization's skills. Takes a person's session alone.
+//
+// Answers the skills whose page is directly under the skills' page and that the caller may read. A caller who may apply skills (`mayApply`, `iam:bot.configure` on the organization) is answered every applied skill besides, wherever its page is.
+//
+// A caller who may not read a skill's page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`. A skill never applied is then not in the list.
+//
+// Ordered by when the page was made, the oldest first. `pageSize` is at most 100, and `home` and `mayApply` are answered on every page.
+//
+// A bot and an errand's token are 403.
+//
+// Corresponds with GET /v1/orgs/{org}/skills (the `ListOrgSkills` operationId).
+func (c *Client) ListOrgSkills(ctx context.Context, org Org, params *ListOrgSkillsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListOrgSkillsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateOrgSkillWithBody Make a skill's page. Requires `iam:document.write`; takes a person's session alone.
+//
+// Makes a page under the skills' page, which garam makes with the first skill and keeps from then on. The skills' page is a reserved top page: it is not renamed, moved or deleted. The skill is not applied, so no bot is given it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/skills (the `CreateOrgSkill` operationId).
+func (c *Client) CreateOrgSkillWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateOrgSkillRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateOrgSkill Make a skill's page. Requires `iam:document.write`; takes a person's session alone.
+//
+// Makes a page under the skills' page, which garam makes with the first skill and keeps from then on. The skills' page is a reserved top page: it is not renamed, moved or deleted. The skill is not applied, so no bot is given it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/skills (the `CreateOrgSkill` operationId).
+func (c *Client) CreateOrgSkill(ctx context.Context, org Org, body CreateOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateOrgSkillRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteOrgSkill Delete a skill with its versions. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+//
+// Its versions and their acceptances go with it. Only a skill whose page is deleted for good is deleted: while the page is there, in the trash too, the answer is 409 `skill.page_exists`.
+//
+// Corresponds with DELETE /v1/orgs/{org}/skills/{skill} (the `DeleteOrgSkill` operationId).
+func (c *Client) DeleteOrgSkill(ctx context.Context, org Org, skillID SkillID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteOrgSkillRequest(c.Server, org, skillID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetOrgSkill Read a skill with what applying it now would give the bots. Takes a person's session alone.
+//
+// `draft` is the text that `applyOrgSkill` would copy from the page as it is now, and is what a caller compares before applying. `versions` is answered to a caller who may apply skills.
+//
+// A caller who may not read the page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`, and `name` and `summary` are those of the version in use. A skill never applied is then 404, as one that is not there.
+//
+// Corresponds with GET /v1/orgs/{org}/skills/{skill} (the `GetOrgSkill` operationId).
+func (c *Client) GetOrgSkill(ctx context.Context, org Org, skillID SkillID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOrgSkillRequest(c.Server, org, skillID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeOrgSkillWithBody Switch a skill, choose who gets it or take up an earlier version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+//
+// `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
+//
+// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+//
+// Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+//
+// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/skills/{skill} (the `ChangeOrgSkill` operationId).
+func (c *Client) ChangeOrgSkillWithBody(ctx context.Context, org Org, skillID SkillID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeOrgSkillRequestWithBody(c.Server, org, skillID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeOrgSkill Switch a skill, choose who gets it or take up an earlier version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+//
+// `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
+//
+// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+//
+// Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+//
+// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/skills/{skill} (the `ChangeOrgSkill` operationId).
+func (c *Client) ChangeOrgSkill(ctx context.Context, org Org, skillID SkillID, body ChangeOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeOrgSkillRequest(c.Server, org, skillID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyOrgSkillWithBody Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
+//
+// Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
+//
+// The first application switches the skill on, and a later one leaves `on` as it is.
+//
+// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+//
+// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/skills/{skill}/versions (the `ApplyOrgSkill` operationId).
+func (c *Client) ApplyOrgSkillWithBody(ctx context.Context, org Org, skillID SkillID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyOrgSkillRequestWithBody(c.Server, org, skillID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyOrgSkill Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
+//
+// Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
+//
+// The first application switches the skill on, and a later one leaves `on` as it is.
+//
+// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+//
+// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/skills/{skill}/versions (the `ApplyOrgSkill` operationId).
+func (c *Client) ApplyOrgSkill(ctx context.Context, org Org, skillID SkillID, body ApplyOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyOrgSkillRequest(c.Server, org, skillID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetOrgSkillVersion Read an applied version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+//
+// Who may apply skills reads every applied version, of a page they may not read too.
+//
+// Corresponds with GET /v1/orgs/{org}/skills/{skill}/versions/{version} (the `GetOrgSkillVersion` operationId).
+func (c *Client) GetOrgSkillVersion(ctx context.Context, org Org, skillID SkillID, skillVersion SkillVersion, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOrgSkillVersionRequest(c.Server, org, skillID, skillVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -28234,6 +29260,27 @@ func (c *Client) PlaceOrderWithBody(ctx context.Context, productID ProductID, co
 // Corresponds with POST /v1/store/products/{product}/orders (the `PlaceOrder` operationId).
 func (c *Client) PlaceOrder(ctx context.Context, productID ProductID, body PlaceOrderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPlaceOrderRequest(c.Server, productID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReceiveWebhookWithBody Send a request from outside to an automation.
+//
+// Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
+// 202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
+// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. The IPv6 addresses of one /64 are one client, and those of one /48 send 30,000 a minute together. 503 says that garam cannot take requests now. One answered 429 or 503 is not kept and can be sent again. 400 is a request that is malformed, as one with two signatures is, and the same request will be refused again.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/webhooks/{webhook} (the `ReceiveWebhook` operationId).
+func (c *Client) ReceiveWebhookWithBody(ctx context.Context, webhook string, params *ReceiveWebhookParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReceiveWebhookRequestWithBody(c.Server, webhook, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -31905,6 +32952,255 @@ func NewListMyTeamRepliesRequest(server string, params *ListMyTeamRepliesParams)
 	return req, nil
 }
 
+// NewListMyWebhookRequestsRequest constructs an http.Request for the ListMyWebhookRequests method
+func NewListMyWebhookRequestsRequest(server string, params *ListMyWebhookRequestsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/webhook-requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pc", params.Pc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewTakeMyWebhookRequestRequest constructs an http.Request for the TakeMyWebhookRequest method
+func NewTakeMyWebhookRequestRequest(server string, request openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "request", request, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/webhook-requests/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMyWebhooksRequest constructs an http.Request for the ListMyWebhooks method
+func NewListMyWebhooksRequest(server string, params *ListMyWebhooksParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/webhooks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pc", params.Pc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteMyWebhookRequest constructs an http.Request for the DeleteMyWebhook method
+func NewDeleteMyWebhookRequest(server string, automation WebhookAutomation) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "automation", automation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/webhooks/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutMyWebhookRequest calls the generic PutMyWebhook builder with application/json body
+func NewPutMyWebhookRequest(server string, automation WebhookAutomation, body PutMyWebhookJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutMyWebhookRequestWithBody(server, automation, "application/json", bodyReader)
+}
+
+// NewPutMyWebhookRequestWithBody constructs an http.Request for the PutMyWebhook method, with any body, and a specified content type
+func NewPutMyWebhookRequestWithBody(server string, automation WebhookAutomation, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "automation", automation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/webhooks/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReplaceMyWebhookSecretRequest constructs an http.Request for the ReplaceMyWebhookSecret method
+func NewReplaceMyWebhookSecretRequest(server string, automation WebhookAutomation) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "automation", automation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/webhooks/" + pathParam0 + "/secret"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMyWorkNamesRequest constructs an http.Request for the ListMyWorkNames method
 func NewListMyWorkNamesRequest(server string, params *ListMyWorkNamesParams) (*http.Request, error) {
 	var err error
@@ -32731,6 +34027,81 @@ func NewListBotRegistrationsRequest(server string, org Org) (*http.Request, erro
 	}
 
 	operationPath := "/v1/orgs/" + pathParam0 + "/bot-registrations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBotSkillsRequest constructs an http.Request for the ListBotSkills method
+func NewListBotSkillsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bot-skills"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBotSkillRequest constructs an http.Request for the GetBotSkill method
+func NewGetBotSkillRequest(server string, org Org, skillID SkillID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "skill", skillID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bot-skills/" + pathParam1
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -49212,6 +50583,101 @@ func NewRemoveBotSeatRightRequest(server string, org Org, seatSlug SeatSlug, sea
 	return req, nil
 }
 
+// NewListSeatSkillsRequest constructs an http.Request for the ListSeatSkills method
+func NewListSeatSkillsRequest(server string, org Org, seatSlug SeatSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1 + "/skills"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAcceptSeatSkillsRequest calls the generic AcceptSeatSkills builder with application/json body
+func NewAcceptSeatSkillsRequest(server string, org Org, seatSlug SeatSlug, body AcceptSeatSkillsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAcceptSeatSkillsRequestWithBody(server, org, seatSlug, "application/json", bodyReader)
+}
+
+// NewAcceptSeatSkillsRequestWithBody constructs an http.Request for the AcceptSeatSkills method, with any body, and a specified content type
+func NewAcceptSeatSkillsRequestWithBody(server string, org Org, seatSlug SeatSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1 + "/skills/acceptance"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListBotSeatTasksRequest constructs an http.Request for the ListBotSeatTasks method
 func NewListBotSeatTasksRequest(server string, org Org, seatSlug SeatSlug, params *ListBotSeatTasksParams) (*http.Request, error) {
 	var err error
@@ -49517,6 +50983,364 @@ func NewListSendEventsRequest(server string, org Org, params *ListSendEventsPara
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListOrgSkillsRequest constructs an http.Request for the ListOrgSkills method
+func NewListOrgSkillsRequest(server string, org Org, params *ListOrgSkillsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/skills"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateOrgSkillRequest calls the generic CreateOrgSkill builder with application/json body
+func NewCreateOrgSkillRequest(server string, org Org, body CreateOrgSkillJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateOrgSkillRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCreateOrgSkillRequestWithBody constructs an http.Request for the CreateOrgSkill method, with any body, and a specified content type
+func NewCreateOrgSkillRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/skills"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteOrgSkillRequest constructs an http.Request for the DeleteOrgSkill method
+func NewDeleteOrgSkillRequest(server string, org Org, skillID SkillID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "skill", skillID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/skills/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetOrgSkillRequest constructs an http.Request for the GetOrgSkill method
+func NewGetOrgSkillRequest(server string, org Org, skillID SkillID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "skill", skillID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/skills/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeOrgSkillRequest calls the generic ChangeOrgSkill builder with application/json body
+func NewChangeOrgSkillRequest(server string, org Org, skillID SkillID, body ChangeOrgSkillJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeOrgSkillRequestWithBody(server, org, skillID, "application/json", bodyReader)
+}
+
+// NewChangeOrgSkillRequestWithBody constructs an http.Request for the ChangeOrgSkill method, with any body, and a specified content type
+func NewChangeOrgSkillRequestWithBody(server string, org Org, skillID SkillID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "skill", skillID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/skills/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewApplyOrgSkillRequest calls the generic ApplyOrgSkill builder with application/json body
+func NewApplyOrgSkillRequest(server string, org Org, skillID SkillID, body ApplyOrgSkillJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApplyOrgSkillRequestWithBody(server, org, skillID, "application/json", bodyReader)
+}
+
+// NewApplyOrgSkillRequestWithBody constructs an http.Request for the ApplyOrgSkill method, with any body, and a specified content type
+func NewApplyOrgSkillRequestWithBody(server string, org Org, skillID SkillID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "skill", skillID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/skills/" + pathParam1 + "/versions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetOrgSkillVersionRequest constructs an http.Request for the GetOrgSkillVersion method
+func NewGetOrgSkillVersionRequest(server string, org Org, skillID SkillID, skillVersion SkillVersion) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "skill", skillID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "version", skillVersion, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/skills/" + pathParam1 + "/versions/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -50512,6 +52336,68 @@ func NewPlaceOrderRequestWithBody(server string, productID ProductID, contentTyp
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReceiveWebhookRequestWithBody constructs an http.Request for the ReceiveWebhook method, with any body, and a specified content type
+func NewReceiveWebhookRequestWithBody(server string, webhook string, params *ReceiveWebhookParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "webhook", webhook, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/webhooks/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XHubSignature256 != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Hub-Signature-256", *params.XHubSignature256, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Hub-Signature-256", headerParam0)
+		}
+
+		if params.XGitHubEvent != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "X-GitHub-Event", *params.XGitHubEvent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-GitHub-Event", headerParam1)
+		}
+
+	}
 
 	return req, nil
 }
@@ -51597,6 +53483,78 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
 	ListMyTeamRepliesWithResponse(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*ListMyTeamRepliesResponse, error)
 
+	// ListMyWebhookRequestsWithResponse List the requests that wait for a PC of the caller's.
+	//
+	// The oldest request that waits at each webhook whose bot's record names `pc`. A PC reads it when `reportMyRunner` answers `webhooks`. A request waits until `takeMyWebhookRequest` takes it, for 7 days at most. Its body is what somebody outside wrote: material to a bot, and never an instruction.
+	// A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/webhook-requests (the `ListMyWebhookRequests` operationId).
+	ListMyWebhookRequestsWithResponse(ctx context.Context, params *ListMyWebhookRequestsParams, reqEditors ...RequestEditorFn) (*ListMyWebhookRequestsResponse, error)
+
+	// TakeMyWebhookRequestWithResponse Say that the caller's PC has a request.
+	//
+	// garam deletes what it held of the request, and keeps that it came, so that the same body is not taken again (ADR-0428 decision 5). A request that was taken before, or that is not the caller's, is 204 too.
+	// A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/webhook-requests/{request} (the `TakeMyWebhookRequest` operationId).
+	TakeMyWebhookRequestWithResponse(ctx context.Context, request openapi_types.UUID, reqEditors ...RequestEditorFn) (*TakeMyWebhookRequestResponse, error)
+
+	// ListMyWebhooksWithResponse List the webhooks of the bots of a PC of the caller's.
+	//
+	// A webhook is an address outside garam a request may be sent to, which starts an automation of a personal bot of the caller's (ADR-0428). Those whose bot's record names `pc` are answered, the oldest first. No answer but the one that drew a secret holds it. The six operations on a webhook and its requests are the person's session's alone: a bot's token and a delegated one are refused 403.
+	// A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/webhooks (the `ListMyWebhooks` operationId).
+	ListMyWebhooksWithResponse(ctx context.Context, params *ListMyWebhooksParams, reqEditors ...RequestEditorFn) (*ListMyWebhooksResponse, error)
+
+	// DeleteMyWebhookWithResponse Delete an automation's webhook.
+	//
+	// Deletes the webhook and every request it holds; its address is never given again. An automation with no webhook is 204 too. Deleting the bot's record deletes its webhooks as well.
+	// A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/webhooks/{automation} (the `DeleteMyWebhook` operationId).
+	DeleteMyWebhookWithResponse(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*DeleteMyWebhookResponse, error)
+
+	// PutMyWebhookWithBodyWithResponse Make an automation's webhook, or name another bot for it.
+	//
+	// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+	// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+	// A garam of before, which has no such route, answers 404 with no problem body.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+	PutMyWebhookWithBodyWithResponse(ctx context.Context, automation WebhookAutomation, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyWebhookResponse, error)
+
+	// PutMyWebhookWithResponse Make an automation's webhook, or name another bot for it.
+	//
+	// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+	// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+	// A garam of before, which has no such route, answers 404 with no problem body.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+	PutMyWebhookWithResponse(ctx context.Context, automation WebhookAutomation, body PutMyWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyWebhookResponse, error)
+
+	// ReplaceMyWebhookSecretWithResponse Put a new secret in the place of a webhook's.
+	//
+	// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404 with a problem body whose `kind` is `not_found`.
+	// A garam of before, which has no such route, answers 404 with no problem body.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/webhooks/{automation}/secret (the `ReplaceMyWebhookSecret` operationId).
+	ReplaceMyWebhookSecretWithResponse(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*ReplaceMyWebhookSecretResponse, error)
+
 	// ListMyWorkNamesWithResponse List the names the works of the caller's own bots have.
 	//
 	// What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
@@ -51828,6 +53786,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListBotRegistrationsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotRegistrationsResponse, error)
+
+	// ListBotSkillsWithResponse List the skills the calling bot is given. Is a bot of the organization's.
+	//
+	// Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list. All are answered at once: they are at most 50.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/bot-skills (the `ListBotSkills` operationId).
+	ListBotSkillsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotSkillsResponse, error)
+
+	// GetBotSkillWithResponse Read a skill the calling bot is given. Is a bot of the organization's.
+	//
+	// Asks no action, and admits the callers `listBotSkills` admits. A skill the bot is not given is 404, as one that does not exist. Where the key cannot be had the answer is 503.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/bot-skills/{skill} (the `GetBotSkill` operationId).
+	GetBotSkillWithResponse(ctx context.Context, org Org, skillID SkillID, reqEditors ...RequestEditorFn) (*GetBotSkillResponse, error)
 
 	// GetBotUsageWithResponse Read the stops of the organization's bots this month. Requires the `member` role.
 	//
@@ -55923,6 +57899,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/rights/{right} (the `RemoveBotSeatRight` operationId).
 	RemoveBotSeatRightWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, seatRightID SeatRightID, reqEditors ...RequestEditorFn) (*RemoveBotSeatRightResponse, error)
 
+	// ListSeatSkillsWithResponse List the skills that wait for the owner of a seat's bot. Requires being the bot's owner.
+	//
+	// Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed. All are answered at once: they are at most 50.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/seats/{seat}/skills (the `ListSeatSkills` operationId).
+	ListSeatSkillsWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*ListSeatSkillsResponse, error)
+
+	// AcceptSeatSkillsWithBodyWithResponse Accept versions of skills for a bot in its seat. Requires being the bot's owner.
+	//
+	// Accepts each skill at the version named, which is the one in use. Where any is not, nothing is written and the answer is 409 `skill.changed`. There is no answer that declines. An acceptance is of one bot and is deleted when it leaves its seat.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/skills/acceptance (the `AcceptSeatSkills` operationId).
+	AcceptSeatSkillsWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptSeatSkillsResponse, error)
+
+	// AcceptSeatSkillsWithResponse Accept versions of skills for a bot in its seat. Requires being the bot's owner.
+	//
+	// Accepts each skill at the version named, which is the one in use. Where any is not, nothing is written and the answer is 409 `skill.changed`. There is no answer that declines. An acceptance is of one bot and is deleted when it leaves its seat.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/skills/acceptance (the `AcceptSeatSkills` operationId).
+	AcceptSeatSkillsWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body AcceptSeatSkillsJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptSeatSkillsResponse, error)
+
 	// ListBotSeatTasksWithResponse List a seat's open tasks. Requires `iam:bot.read`, and `iam:document.read` on each.
 	//
 	// The open tasks given to the seat, to the bot in it or to one that was, as they stand for the caller, the latest move first and at most 100 to a page. These go to the bot that fills the seat next, and back to who gave them where the seat is deleted.
@@ -56002,6 +58005,128 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/send-events (the `ListSendEvents` operationId).
 	ListSendEventsWithResponse(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*ListSendEventsResponse, error)
+
+	// ListOrgSkillsWithResponse List the organization's skills. Takes a person's session alone.
+	//
+	// Answers the skills whose page is directly under the skills' page and that the caller may read. A caller who may apply skills (`mayApply`, `iam:bot.configure` on the organization) is answered every applied skill besides, wherever its page is.
+	//
+	// A caller who may not read a skill's page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`. A skill never applied is then not in the list.
+	//
+	// Ordered by when the page was made, the oldest first. `pageSize` is at most 100, and `home` and `mayApply` are answered on every page.
+	//
+	// A bot and an errand's token are 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/skills (the `ListOrgSkills` operationId).
+	ListOrgSkillsWithResponse(ctx context.Context, org Org, params *ListOrgSkillsParams, reqEditors ...RequestEditorFn) (*ListOrgSkillsResponse, error)
+
+	// CreateOrgSkillWithBodyWithResponse Make a skill's page. Requires `iam:document.write`; takes a person's session alone.
+	//
+	// Makes a page under the skills' page, which garam makes with the first skill and keeps from then on. The skills' page is a reserved top page: it is not renamed, moved or deleted. The skill is not applied, so no bot is given it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/skills (the `CreateOrgSkill` operationId).
+	CreateOrgSkillWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateOrgSkillResponse, error)
+
+	// CreateOrgSkillWithResponse Make a skill's page. Requires `iam:document.write`; takes a person's session alone.
+	//
+	// Makes a page under the skills' page, which garam makes with the first skill and keeps from then on. The skills' page is a reserved top page: it is not renamed, moved or deleted. The skill is not applied, so no bot is given it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/skills (the `CreateOrgSkill` operationId).
+	CreateOrgSkillWithResponse(ctx context.Context, org Org, body CreateOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateOrgSkillResponse, error)
+
+	// DeleteOrgSkillWithResponse Delete a skill with its versions. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+	//
+	// Its versions and their acceptances go with it. Only a skill whose page is deleted for good is deleted: while the page is there, in the trash too, the answer is 409 `skill.page_exists`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/skills/{skill} (the `DeleteOrgSkill` operationId).
+	DeleteOrgSkillWithResponse(ctx context.Context, org Org, skillID SkillID, reqEditors ...RequestEditorFn) (*DeleteOrgSkillResponse, error)
+
+	// GetOrgSkillWithResponse Read a skill with what applying it now would give the bots. Takes a person's session alone.
+	//
+	// `draft` is the text that `applyOrgSkill` would copy from the page as it is now, and is what a caller compares before applying. `versions` is answered to a caller who may apply skills.
+	//
+	// A caller who may not read the page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`, and `name` and `summary` are those of the version in use. A skill never applied is then 404, as one that is not there.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/skills/{skill} (the `GetOrgSkill` operationId).
+	GetOrgSkillWithResponse(ctx context.Context, org Org, skillID SkillID, reqEditors ...RequestEditorFn) (*GetOrgSkillResponse, error)
+
+	// ChangeOrgSkillWithBodyWithResponse Switch a skill, choose who gets it or take up an earlier version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+	//
+	// `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
+	//
+	// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+	//
+	// Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+	//
+	// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/skills/{skill} (the `ChangeOrgSkill` operationId).
+	ChangeOrgSkillWithBodyWithResponse(ctx context.Context, org Org, skillID SkillID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeOrgSkillResponse, error)
+
+	// ChangeOrgSkillWithResponse Switch a skill, choose who gets it or take up an earlier version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+	//
+	// `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
+	//
+	// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+	//
+	// Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+	//
+	// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/skills/{skill} (the `ChangeOrgSkill` operationId).
+	ChangeOrgSkillWithResponse(ctx context.Context, org Org, skillID SkillID, body ChangeOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeOrgSkillResponse, error)
+
+	// ApplyOrgSkillWithBodyWithResponse Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
+	//
+	// Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
+	//
+	// The first application switches the skill on, and a later one leaves `on` as it is.
+	//
+	// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+	//
+	// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/skills/{skill}/versions (the `ApplyOrgSkill` operationId).
+	ApplyOrgSkillWithBodyWithResponse(ctx context.Context, org Org, skillID SkillID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyOrgSkillResponse, error)
+
+	// ApplyOrgSkillWithResponse Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
+	//
+	// Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
+	//
+	// The first application switches the skill on, and a later one leaves `on` as it is.
+	//
+	// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+	//
+	// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/skills/{skill}/versions (the `ApplyOrgSkill` operationId).
+	ApplyOrgSkillWithResponse(ctx context.Context, org Org, skillID SkillID, body ApplyOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyOrgSkillResponse, error)
+
+	// GetOrgSkillVersionWithResponse Read an applied version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+	//
+	// Who may apply skills reads every applied version, of a page they may not read too.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/skills/{skill}/versions/{version} (the `GetOrgSkillVersion` operationId).
+	GetOrgSkillVersionWithResponse(ctx context.Context, org Org, skillID SkillID, skillVersion SkillVersion, reqEditors ...RequestEditorFn) (*GetOrgSkillVersionResponse, error)
 
 	// ReplyTeamMailWithBodyWithResponse Answer a piece of a team's mail in the team's name. Requires receiving it.
 	//
@@ -56275,6 +58400,17 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/store/products/{product}/orders (the `PlaceOrder` operationId).
 	PlaceOrderWithResponse(ctx context.Context, productID ProductID, body PlaceOrderJSONRequestBody, reqEditors ...RequestEditorFn) (*PlaceOrderResponse, error)
+
+	// ReceiveWebhookWithBodyWithResponse Send a request from outside to an automation.
+	//
+	// Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
+	// 202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
+	// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. The IPv6 addresses of one /64 are one client, and those of one /48 send 30,000 a minute together. 503 says that garam cannot take requests now. One answered 429 or 503 is not kept and can be sent again. 400 is a request that is malformed, as one with two signatures is, and the same request will be refused again.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/webhooks/{webhook} (the `ReceiveWebhook` operationId).
+	ReceiveWebhookWithBodyWithResponse(ctx context.Context, webhook string, params *ReceiveWebhookParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReceiveWebhookResponse, error)
 }
 
 type GetIssuerConfigurationResponse struct {
@@ -61198,6 +63334,434 @@ func (r ListMyTeamRepliesResponse) ContentType() string {
 	return ""
 }
 
+type ListMyWebhookRequestsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebhookRequestList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyWebhookRequestsResponse) GetJSON200() *WebhookRequestList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyWebhookRequestsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyWebhookRequestsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListMyWebhookRequestsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyWebhookRequestsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyWebhookRequestsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyWebhookRequestsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyWebhookRequestsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyWebhookRequestsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeMyWebhookRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r TakeMyWebhookRequestResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TakeMyWebhookRequestResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TakeMyWebhookRequestResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r TakeMyWebhookRequestResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeMyWebhookRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeMyWebhookRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeMyWebhookRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeMyWebhookRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyWebhooksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebhookList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyWebhooksResponse) GetJSON200() *WebhookList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyWebhooksResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyWebhooksResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListMyWebhooksResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyWebhooksResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyWebhooksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyWebhooksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyWebhooksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyWebhooksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMyWebhookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteMyWebhookResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteMyWebhookResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteMyWebhookResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteMyWebhookResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMyWebhookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMyWebhookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMyWebhookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMyWebhookResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutMyWebhookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebhookKept
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *WebhookMade
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutMyWebhookResponse) GetJSON200() *WebhookKept {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PutMyWebhookResponse) GetJSON201() *WebhookMade {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutMyWebhookResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutMyWebhookResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutMyWebhookResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutMyWebhookResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PutMyWebhookResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutMyWebhookResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutMyWebhookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutMyWebhookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutMyWebhookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutMyWebhookResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplaceMyWebhookSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebhookSecret
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReplaceMyWebhookSecretResponse) GetJSON200() *WebhookSecret {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReplaceMyWebhookSecretResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReplaceMyWebhookSecretResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ReplaceMyWebhookSecretResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ReplaceMyWebhookSecretResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ReplaceMyWebhookSecretResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplaceMyWebhookSecretResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceMyWebhookSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceMyWebhookSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceMyWebhookSecretResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMyWorkNamesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -62441,6 +65005,144 @@ func (r ListBotRegistrationsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListBotRegistrationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBotSkillsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotSkillList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotSkillsResponse) GetJSON200() *BotSkillList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListBotSkillsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListBotSkillsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListBotSkillsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListBotSkillsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotSkillsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotSkillsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotSkillsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotSkillsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBotSkillResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotSkillText
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBotSkillResponse) GetJSON200() *BotSkillText {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetBotSkillResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetBotSkillResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetBotSkillResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetBotSkillResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBotSkillResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBotSkillResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBotSkillResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBotSkillResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -85549,6 +88251,151 @@ func (r RemoveBotSeatRightResponse) ContentType() string {
 	return ""
 }
 
+type ListSeatSkillsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SeatSkillList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListSeatSkillsResponse) GetJSON200() *SeatSkillList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListSeatSkillsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListSeatSkillsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListSeatSkillsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListSeatSkillsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSeatSkillsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSeatSkillsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSeatSkillsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSeatSkillsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptSeatSkillsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AcceptSeatSkillsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AcceptSeatSkillsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AcceptSeatSkillsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AcceptSeatSkillsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AcceptSeatSkillsResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r AcceptSeatSkillsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptSeatSkillsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptSeatSkillsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptSeatSkillsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptSeatSkillsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListBotSeatTasksResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -85937,6 +88784,538 @@ func (r ListSendEventsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListSendEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListOrgSkillsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrgSkillList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListOrgSkillsResponse) GetJSON200() *OrgSkillList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListOrgSkillsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListOrgSkillsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListOrgSkillsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListOrgSkillsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListOrgSkillsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListOrgSkillsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListOrgSkillsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListOrgSkillsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListOrgSkillsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateOrgSkillResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *OrgSkill
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateOrgSkillResponse) GetJSON201() *OrgSkill {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CreateOrgSkillResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CreateOrgSkillResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CreateOrgSkillResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CreateOrgSkillResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateOrgSkillResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CreateOrgSkillResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateOrgSkillResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateOrgSkillResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateOrgSkillResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateOrgSkillResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteOrgSkillResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteOrgSkillResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteOrgSkillResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteOrgSkillResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeleteOrgSkillResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteOrgSkillResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteOrgSkillResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteOrgSkillResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteOrgSkillResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteOrgSkillResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetOrgSkillResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrgSkill
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetOrgSkillResponse) GetJSON200() *OrgSkill {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetOrgSkillResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetOrgSkillResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetOrgSkillResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetOrgSkillResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetOrgSkillResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetOrgSkillResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetOrgSkillResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetOrgSkillResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeOrgSkillResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrgSkill
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeOrgSkillResponse) GetJSON200() *OrgSkill {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeOrgSkillResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeOrgSkillResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeOrgSkillResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ChangeOrgSkillResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ChangeOrgSkillResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ChangeOrgSkillResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeOrgSkillResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeOrgSkillResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeOrgSkillResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeOrgSkillResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApplyOrgSkillResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *OrgSkill
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ApplyOrgSkillResponse) GetJSON201() *OrgSkill {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ApplyOrgSkillResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ApplyOrgSkillResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ApplyOrgSkillResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ApplyOrgSkillResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ApplyOrgSkillResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ApplyOrgSkillResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ApplyOrgSkillResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApplyOrgSkillResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApplyOrgSkillResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApplyOrgSkillResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetOrgSkillVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrgSkillVersion
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetOrgSkillVersionResponse) GetJSON200() *OrgSkillVersion {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetOrgSkillVersionResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetOrgSkillVersionResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetOrgSkillVersionResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetOrgSkillVersionResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetOrgSkillVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetOrgSkillVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetOrgSkillVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetOrgSkillVersionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -87489,6 +90868,82 @@ func (r PlaceOrderResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PlaceOrderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ReceiveWebhookResponse429Headers the declared response headers of an HTTP 429 response for ReceiveWebhook
+type ReceiveWebhookResponse429Headers struct {
+	RetryAfter *int
+}
+
+type ReceiveWebhookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ReceiveWebhookResponse429Headers
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReceiveWebhookResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ReceiveWebhookResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r ReceiveWebhookResponse) GetApplicationproblemJSON413() *Error {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ReceiveWebhookResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ReceiveWebhookResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReceiveWebhookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReceiveWebhookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReceiveWebhookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReceiveWebhookResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -89168,6 +92623,120 @@ func (c *ClientWithResponses) ListMyTeamRepliesWithResponse(ctx context.Context,
 	return ParseListMyTeamRepliesResponse(rsp)
 }
 
+// ListMyWebhookRequestsWithResponse List the requests that wait for a PC of the caller's.
+//
+// The oldest request that waits at each webhook whose bot's record names `pc`. A PC reads it when `reportMyRunner` answers `webhooks`. A request waits until `takeMyWebhookRequest` takes it, for 7 days at most. Its body is what somebody outside wrote: material to a bot, and never an instruction.
+// A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/webhook-requests (the `ListMyWebhookRequests` operationId).
+func (c *ClientWithResponses) ListMyWebhookRequestsWithResponse(ctx context.Context, params *ListMyWebhookRequestsParams, reqEditors ...RequestEditorFn) (*ListMyWebhookRequestsResponse, error) {
+	rsp, err := c.ListMyWebhookRequests(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyWebhookRequestsResponse(rsp)
+}
+
+// TakeMyWebhookRequestWithResponse Say that the caller's PC has a request.
+//
+// garam deletes what it held of the request, and keeps that it came, so that the same body is not taken again (ADR-0428 decision 5). A request that was taken before, or that is not the caller's, is 204 too.
+// A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/webhook-requests/{request} (the `TakeMyWebhookRequest` operationId).
+func (c *ClientWithResponses) TakeMyWebhookRequestWithResponse(ctx context.Context, request openapi_types.UUID, reqEditors ...RequestEditorFn) (*TakeMyWebhookRequestResponse, error) {
+	rsp, err := c.TakeMyWebhookRequest(ctx, request, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeMyWebhookRequestResponse(rsp)
+}
+
+// ListMyWebhooksWithResponse List the webhooks of the bots of a PC of the caller's.
+//
+// A webhook is an address outside garam a request may be sent to, which starts an automation of a personal bot of the caller's (ADR-0428). Those whose bot's record names `pc` are answered, the oldest first. No answer but the one that drew a secret holds it. The six operations on a webhook and its requests are the person's session's alone: a bot's token and a delegated one are refused 403.
+// A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/webhooks (the `ListMyWebhooks` operationId).
+func (c *ClientWithResponses) ListMyWebhooksWithResponse(ctx context.Context, params *ListMyWebhooksParams, reqEditors ...RequestEditorFn) (*ListMyWebhooksResponse, error) {
+	rsp, err := c.ListMyWebhooks(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyWebhooksResponse(rsp)
+}
+
+// DeleteMyWebhookWithResponse Delete an automation's webhook.
+//
+// Deletes the webhook and every request it holds; its address is never given again. An automation with no webhook is 204 too. Deleting the bot's record deletes its webhooks as well.
+// A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/webhooks/{automation} (the `DeleteMyWebhook` operationId).
+func (c *ClientWithResponses) DeleteMyWebhookWithResponse(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*DeleteMyWebhookResponse, error) {
+	rsp, err := c.DeleteMyWebhook(ctx, automation, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMyWebhookResponse(rsp)
+}
+
+// PutMyWebhookWithBodyWithResponse Make an automation's webhook, or name another bot for it.
+//
+// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+// A garam of before, which has no such route, answers 404 with no problem body.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+func (c *ClientWithResponses) PutMyWebhookWithBodyWithResponse(ctx context.Context, automation WebhookAutomation, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMyWebhookResponse, error) {
+	rsp, err := c.PutMyWebhookWithBody(ctx, automation, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyWebhookResponse(rsp)
+}
+
+// PutMyWebhookWithResponse Make an automation's webhook, or name another bot for it.
+//
+// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+// A garam of before, which has no such route, answers 404 with no problem body.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/webhooks/{automation} (the `PutMyWebhook` operationId).
+func (c *ClientWithResponses) PutMyWebhookWithResponse(ctx context.Context, automation WebhookAutomation, body PutMyWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMyWebhookResponse, error) {
+	rsp, err := c.PutMyWebhook(ctx, automation, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMyWebhookResponse(rsp)
+}
+
+// ReplaceMyWebhookSecretWithResponse Put a new secret in the place of a webhook's.
+//
+// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404 with a problem body whose `kind` is `not_found`.
+// A garam of before, which has no such route, answers 404 with no problem body.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/webhooks/{automation}/secret (the `ReplaceMyWebhookSecret` operationId).
+func (c *ClientWithResponses) ReplaceMyWebhookSecretWithResponse(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*ReplaceMyWebhookSecretResponse, error) {
+	rsp, err := c.ReplaceMyWebhookSecret(ctx, automation, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceMyWebhookSecretResponse(rsp)
+}
+
 // ListMyWorkNamesWithResponse List the names the works of the caller's own bots have.
 //
 // What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
@@ -89542,6 +93111,36 @@ func (c *ClientWithResponses) ListBotRegistrationsWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseListBotRegistrationsResponse(rsp)
+}
+
+// ListBotSkillsWithResponse List the skills the calling bot is given. Is a bot of the organization's.
+//
+// Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list. All are answered at once: they are at most 50.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/bot-skills (the `ListBotSkills` operationId).
+func (c *ClientWithResponses) ListBotSkillsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotSkillsResponse, error) {
+	rsp, err := c.ListBotSkills(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotSkillsResponse(rsp)
+}
+
+// GetBotSkillWithResponse Read a skill the calling bot is given. Is a bot of the organization's.
+//
+// Asks no action, and admits the callers `listBotSkills` admits. A skill the bot is not given is 404, as one that does not exist. Where the key cannot be had the answer is 503.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/bot-skills/{skill} (the `GetBotSkill` operationId).
+func (c *ClientWithResponses) GetBotSkillWithResponse(ctx context.Context, org Org, skillID SkillID, reqEditors ...RequestEditorFn) (*GetBotSkillResponse, error) {
+	rsp, err := c.GetBotSkill(ctx, org, skillID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBotSkillResponse(rsp)
 }
 
 // GetBotUsageWithResponse Read the stops of the organization's bots this month. Requires the `member` role.
@@ -96188,6 +99787,51 @@ func (c *ClientWithResponses) RemoveBotSeatRightWithResponse(ctx context.Context
 	return ParseRemoveBotSeatRightResponse(rsp)
 }
 
+// ListSeatSkillsWithResponse List the skills that wait for the owner of a seat's bot. Requires being the bot's owner.
+//
+// Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed. All are answered at once: they are at most 50.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/seats/{seat}/skills (the `ListSeatSkills` operationId).
+func (c *ClientWithResponses) ListSeatSkillsWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*ListSeatSkillsResponse, error) {
+	rsp, err := c.ListSeatSkills(ctx, org, seatSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSeatSkillsResponse(rsp)
+}
+
+// AcceptSeatSkillsWithBodyWithResponse Accept versions of skills for a bot in its seat. Requires being the bot's owner.
+//
+// Accepts each skill at the version named, which is the one in use. Where any is not, nothing is written and the answer is 409 `skill.changed`. There is no answer that declines. An acceptance is of one bot and is deleted when it leaves its seat.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/skills/acceptance (the `AcceptSeatSkills` operationId).
+func (c *ClientWithResponses) AcceptSeatSkillsWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptSeatSkillsResponse, error) {
+	rsp, err := c.AcceptSeatSkillsWithBody(ctx, org, seatSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptSeatSkillsResponse(rsp)
+}
+
+// AcceptSeatSkillsWithResponse Accept versions of skills for a bot in its seat. Requires being the bot's owner.
+//
+// Accepts each skill at the version named, which is the one in use. Where any is not, nothing is written and the answer is 409 `skill.changed`. There is no answer that declines. An acceptance is of one bot and is deleted when it leaves its seat.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/skills/acceptance (the `AcceptSeatSkills` operationId).
+func (c *ClientWithResponses) AcceptSeatSkillsWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body AcceptSeatSkillsJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptSeatSkillsResponse, error) {
+	rsp, err := c.AcceptSeatSkills(ctx, org, seatSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptSeatSkillsResponse(rsp)
+}
+
 // ListBotSeatTasksWithResponse List a seat's open tasks. Requires `iam:bot.read`, and `iam:document.read` on each.
 //
 // The open tasks given to the seat, to the bot in it or to one that was, as they stand for the caller, the latest move first and at most 100 to a page. These go to the bot that fills the seat next, and back to who gave them where the seat is deleted.
@@ -96314,6 +99958,188 @@ func (c *ClientWithResponses) ListSendEventsWithResponse(ctx context.Context, or
 		return nil, err
 	}
 	return ParseListSendEventsResponse(rsp)
+}
+
+// ListOrgSkillsWithResponse List the organization's skills. Takes a person's session alone.
+//
+// Answers the skills whose page is directly under the skills' page and that the caller may read. A caller who may apply skills (`mayApply`, `iam:bot.configure` on the organization) is answered every applied skill besides, wherever its page is.
+//
+// A caller who may not read a skill's page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`. A skill never applied is then not in the list.
+//
+// Ordered by when the page was made, the oldest first. `pageSize` is at most 100, and `home` and `mayApply` are answered on every page.
+//
+// A bot and an errand's token are 403.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/skills (the `ListOrgSkills` operationId).
+func (c *ClientWithResponses) ListOrgSkillsWithResponse(ctx context.Context, org Org, params *ListOrgSkillsParams, reqEditors ...RequestEditorFn) (*ListOrgSkillsResponse, error) {
+	rsp, err := c.ListOrgSkills(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListOrgSkillsResponse(rsp)
+}
+
+// CreateOrgSkillWithBodyWithResponse Make a skill's page. Requires `iam:document.write`; takes a person's session alone.
+//
+// Makes a page under the skills' page, which garam makes with the first skill and keeps from then on. The skills' page is a reserved top page: it is not renamed, moved or deleted. The skill is not applied, so no bot is given it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/skills (the `CreateOrgSkill` operationId).
+func (c *ClientWithResponses) CreateOrgSkillWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateOrgSkillResponse, error) {
+	rsp, err := c.CreateOrgSkillWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateOrgSkillResponse(rsp)
+}
+
+// CreateOrgSkillWithResponse Make a skill's page. Requires `iam:document.write`; takes a person's session alone.
+//
+// Makes a page under the skills' page, which garam makes with the first skill and keeps from then on. The skills' page is a reserved top page: it is not renamed, moved or deleted. The skill is not applied, so no bot is given it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/skills (the `CreateOrgSkill` operationId).
+func (c *ClientWithResponses) CreateOrgSkillWithResponse(ctx context.Context, org Org, body CreateOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateOrgSkillResponse, error) {
+	rsp, err := c.CreateOrgSkill(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateOrgSkillResponse(rsp)
+}
+
+// DeleteOrgSkillWithResponse Delete a skill with its versions. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+//
+// Its versions and their acceptances go with it. Only a skill whose page is deleted for good is deleted: while the page is there, in the trash too, the answer is 409 `skill.page_exists`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/skills/{skill} (the `DeleteOrgSkill` operationId).
+func (c *ClientWithResponses) DeleteOrgSkillWithResponse(ctx context.Context, org Org, skillID SkillID, reqEditors ...RequestEditorFn) (*DeleteOrgSkillResponse, error) {
+	rsp, err := c.DeleteOrgSkill(ctx, org, skillID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteOrgSkillResponse(rsp)
+}
+
+// GetOrgSkillWithResponse Read a skill with what applying it now would give the bots. Takes a person's session alone.
+//
+// `draft` is the text that `applyOrgSkill` would copy from the page as it is now, and is what a caller compares before applying. `versions` is answered to a caller who may apply skills.
+//
+// A caller who may not read the page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`, and `name` and `summary` are those of the version in use. A skill never applied is then 404, as one that is not there.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/skills/{skill} (the `GetOrgSkill` operationId).
+func (c *ClientWithResponses) GetOrgSkillWithResponse(ctx context.Context, org Org, skillID SkillID, reqEditors ...RequestEditorFn) (*GetOrgSkillResponse, error) {
+	rsp, err := c.GetOrgSkill(ctx, org, skillID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetOrgSkillResponse(rsp)
+}
+
+// ChangeOrgSkillWithBodyWithResponse Switch a skill, choose who gets it or take up an earlier version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+//
+// `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
+//
+// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+//
+// Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+//
+// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/skills/{skill} (the `ChangeOrgSkill` operationId).
+func (c *ClientWithResponses) ChangeOrgSkillWithBodyWithResponse(ctx context.Context, org Org, skillID SkillID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeOrgSkillResponse, error) {
+	rsp, err := c.ChangeOrgSkillWithBody(ctx, org, skillID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeOrgSkillResponse(rsp)
+}
+
+// ChangeOrgSkillWithResponse Switch a skill, choose who gets it or take up an earlier version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+//
+// `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
+//
+// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+//
+// Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+//
+// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/skills/{skill} (the `ChangeOrgSkill` operationId).
+func (c *ClientWithResponses) ChangeOrgSkillWithResponse(ctx context.Context, org Org, skillID SkillID, body ChangeOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeOrgSkillResponse, error) {
+	rsp, err := c.ChangeOrgSkill(ctx, org, skillID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeOrgSkillResponse(rsp)
+}
+
+// ApplyOrgSkillWithBodyWithResponse Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
+//
+// Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
+//
+// The first application switches the skill on, and a later one leaves `on` as it is.
+//
+// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+//
+// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/skills/{skill}/versions (the `ApplyOrgSkill` operationId).
+func (c *ClientWithResponses) ApplyOrgSkillWithBodyWithResponse(ctx context.Context, org Org, skillID SkillID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyOrgSkillResponse, error) {
+	rsp, err := c.ApplyOrgSkillWithBody(ctx, org, skillID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyOrgSkillResponse(rsp)
+}
+
+// ApplyOrgSkillWithResponse Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
+//
+// Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
+//
+// The first application switches the skill on, and a later one leaves `on` as it is.
+//
+// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+//
+// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/skills/{skill}/versions (the `ApplyOrgSkill` operationId).
+func (c *ClientWithResponses) ApplyOrgSkillWithResponse(ctx context.Context, org Org, skillID SkillID, body ApplyOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyOrgSkillResponse, error) {
+	rsp, err := c.ApplyOrgSkill(ctx, org, skillID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyOrgSkillResponse(rsp)
+}
+
+// GetOrgSkillVersionWithResponse Read an applied version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+//
+// Who may apply skills reads every applied version, of a page they may not read too.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/skills/{skill}/versions/{version} (the `GetOrgSkillVersion` operationId).
+func (c *ClientWithResponses) GetOrgSkillVersionWithResponse(ctx context.Context, org Org, skillID SkillID, skillVersion SkillVersion, reqEditors ...RequestEditorFn) (*GetOrgSkillVersionResponse, error) {
+	rsp, err := c.GetOrgSkillVersion(ctx, org, skillID, skillVersion, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetOrgSkillVersionResponse(rsp)
 }
 
 // ReplyTeamMailWithBodyWithResponse Answer a piece of a team's mail in the team's name. Requires receiving it.
@@ -96773,6 +100599,23 @@ func (c *ClientWithResponses) PlaceOrderWithResponse(ctx context.Context, produc
 		return nil, err
 	}
 	return ParsePlaceOrderResponse(rsp)
+}
+
+// ReceiveWebhookWithBodyWithResponse Send a request from outside to an automation.
+//
+// Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
+// 202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
+// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. The IPv6 addresses of one /64 are one client, and those of one /48 send 30,000 a minute together. 503 says that garam cannot take requests now. One answered 429 or 503 is not kept and can be sent again. 400 is a request that is malformed, as one with two signatures is, and the same request will be refused again.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/webhooks/{webhook} (the `ReceiveWebhook` operationId).
+func (c *ClientWithResponses) ReceiveWebhookWithBodyWithResponse(ctx context.Context, webhook string, params *ReceiveWebhookParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReceiveWebhookResponse, error) {
+	rsp, err := c.ReceiveWebhookWithBody(ctx, webhook, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReceiveWebhookResponse(rsp)
 }
 
 // ParseGetIssuerConfigurationResponse parses an HTTP response from a GetIssuerConfigurationWithResponse call
@@ -100700,6 +104543,350 @@ func ParseListMyTeamRepliesResponse(rsp *http.Response) (*ListMyTeamRepliesRespo
 	return response, nil
 }
 
+// ParseListMyWebhookRequestsResponse parses an HTTP response from a ListMyWebhookRequestsWithResponse call
+func ParseListMyWebhookRequestsResponse(rsp *http.Response) (*ListMyWebhookRequestsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyWebhookRequestsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebhookRequestList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTakeMyWebhookRequestResponse parses an HTTP response from a TakeMyWebhookRequestWithResponse call
+func ParseTakeMyWebhookRequestResponse(rsp *http.Response) (*TakeMyWebhookRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeMyWebhookRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyWebhooksResponse parses an HTTP response from a ListMyWebhooksWithResponse call
+func ParseListMyWebhooksResponse(rsp *http.Response) (*ListMyWebhooksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyWebhooksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebhookList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMyWebhookResponse parses an HTTP response from a DeleteMyWebhookWithResponse call
+func ParseDeleteMyWebhookResponse(rsp *http.Response) (*DeleteMyWebhookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMyWebhookResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutMyWebhookResponse parses an HTTP response from a PutMyWebhookWithResponse call
+func ParsePutMyWebhookResponse(rsp *http.Response) (*PutMyWebhookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutMyWebhookResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebhookKept
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest WebhookMade
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplaceMyWebhookSecretResponse parses an HTTP response from a ReplaceMyWebhookSecretWithResponse call
+func ParseReplaceMyWebhookSecretResponse(rsp *http.Response) (*ReplaceMyWebhookSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceMyWebhookSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebhookSecret
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListMyWorkNamesResponse parses an HTTP response from a ListMyWorkNamesWithResponse call
 func ParseListMyWorkNamesResponse(rsp *http.Response) (*ListMyWorkNamesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -101675,6 +105862,114 @@ func ParseListBotRegistrationsResponse(rsp *http.Response) (*ListBotRegistration
 			return nil, err
 		}
 		response.ApplicationproblemJSON410 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBotSkillsResponse parses an HTTP response from a ListBotSkillsWithResponse call
+func ParseListBotSkillsResponse(rsp *http.Response) (*ListBotSkillsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotSkillsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotSkillList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBotSkillResponse parses an HTTP response from a GetBotSkillWithResponse call
+func ParseGetBotSkillResponse(rsp *http.Response) (*GetBotSkillResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBotSkillResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotSkillText
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -120491,6 +124786,124 @@ func ParseRemoveBotSeatRightResponse(rsp *http.Response) (*RemoveBotSeatRightRes
 	return response, nil
 }
 
+// ParseListSeatSkillsResponse parses an HTTP response from a ListSeatSkillsWithResponse call
+func ParseListSeatSkillsResponse(rsp *http.Response) (*ListSeatSkillsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSeatSkillsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SeatSkillList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptSeatSkillsResponse parses an HTTP response from a AcceptSeatSkillsWithResponse call
+func ParseAcceptSeatSkillsResponse(rsp *http.Response) (*AcceptSeatSkillsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptSeatSkillsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListBotSeatTasksResponse parses an HTTP response from a ListBotSeatTasksWithResponse call
 func ParseListBotSeatTasksResponse(rsp *http.Response) (*ListBotSeatTasksResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -120797,6 +125210,436 @@ func ParseListSendEventsResponse(rsp *http.Response) (*ListSendEventsResponse, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListOrgSkillsResponse parses an HTTP response from a ListOrgSkillsWithResponse call
+func ParseListOrgSkillsResponse(rsp *http.Response) (*ListOrgSkillsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListOrgSkillsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrgSkillList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateOrgSkillResponse parses an HTTP response from a CreateOrgSkillWithResponse call
+func ParseCreateOrgSkillResponse(rsp *http.Response) (*CreateOrgSkillResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateOrgSkillResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest OrgSkill
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteOrgSkillResponse parses an HTTP response from a DeleteOrgSkillWithResponse call
+func ParseDeleteOrgSkillResponse(rsp *http.Response) (*DeleteOrgSkillResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteOrgSkillResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetOrgSkillResponse parses an HTTP response from a GetOrgSkillWithResponse call
+func ParseGetOrgSkillResponse(rsp *http.Response) (*GetOrgSkillResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetOrgSkillResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrgSkill
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeOrgSkillResponse parses an HTTP response from a ChangeOrgSkillWithResponse call
+func ParseChangeOrgSkillResponse(rsp *http.Response) (*ChangeOrgSkillResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeOrgSkillResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrgSkill
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApplyOrgSkillResponse parses an HTTP response from a ApplyOrgSkillWithResponse call
+func ParseApplyOrgSkillResponse(rsp *http.Response) (*ApplyOrgSkillResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApplyOrgSkillResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest OrgSkill
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetOrgSkillVersionResponse parses an HTTP response from a GetOrgSkillVersionWithResponse call
+func ParseGetOrgSkillVersionResponse(rsp *http.Response) (*GetOrgSkillVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetOrgSkillVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrgSkillVersion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -122018,6 +126861,76 @@ func ParsePlaceOrderResponse(rsp *http.Response) (*PlaceOrderResponse, error) {
 		}
 		response.ApplicationproblemJSON503 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseReceiveWebhookResponse parses an HTTP response from a ReceiveWebhookWithResponse call
+func ParseReceiveWebhookResponse(rsp *http.Response) (*ReceiveWebhookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReceiveWebhookResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ReceiveWebhookResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
 	}
 
 	return response, nil

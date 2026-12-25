@@ -154,6 +154,12 @@ export const hubCore = {
   readOrgChat: async (bot: string, upTo: string) => {
     await MessageService.ReadOrgChat(bot, upTo);
   },
+  // Whether the bot of this PC is asked for what the owner might say
+  // next, and the choice of it (ADR-0424).
+  suggestions: async (bot: string) => await MessageService.Suggestions(bot),
+  setSuggestions: async (bot: string, on: boolean) => {
+    await MessageService.SetSuggestions(bot, on);
+  },
   // Marks read what the bot chatted to the owner.
   markChatRead: async (bot: string) => {
     await MessageService.MarkChatRead(bot);

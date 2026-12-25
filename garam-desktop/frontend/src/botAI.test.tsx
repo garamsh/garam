@@ -1,5 +1,11 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { type BotAI, useAIWords } from "./botAI";
 import { BotList } from "./BotList";
@@ -183,3 +189,41 @@ test("an organization's People says which AI runs each bot, as garam answers it"
   fireEvent.click(await screen.findByRole("button", { name: /Cleo/ }));
   await said("Claude Code’s own");
 });
+
+test.each([
+  ["claude-code", true],
+  ["codex", false],
+])(
+  "a cluster's bot on %s has a suggestion setting only where its engine suggests",
+  async (engine, offered) => {
+    const setSuggestions = vi.fn(async () => {});
+    render(
+      <ClusterProfile
+        core={stubCore({ setSuggestions })}
+        bot={{
+          grn: "grn:acme/iam/bot/c",
+          org: "acme",
+          name: "Cleo",
+          namespace: "team",
+          instance: "grn:acme/iam/instance/9f",
+          instanceName: "lab-1",
+          ai: { engine, company: "", model: "" },
+        }}
+        close={() => {}}
+      />,
+    );
+
+    const setting = () =>
+      screen.queryByRole<HTMLInputElement>("checkbox", {
+        name: "Suggest what to say next",
+      });
+    if (!offered) {
+      await screen.findAllByText("Cleo");
+      expect(setting()).toBeNull();
+      return;
+    }
+    await waitFor(() => expect(setting()?.checked).toBe(true));
+    fireEvent.click(setting()!);
+    expect(setSuggestions).toHaveBeenCalledWith("grn:acme/iam/bot/c", false);
+  },
+);

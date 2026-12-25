@@ -27,6 +27,41 @@ func (c *Client) SetChat(ctx context.Context, org, with string, name *string, ar
 	return nil
 }
 
+// Suggestions reports whether the person has the answers of the bot with
+// in org come with a suggestion, as they do unless they turned it off.
+func (c *Client) Suggestions(ctx context.Context, org, with string) (bool, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return false, err
+	}
+	resp, err := api.ListChatMessagesWithResponse(ctx, org, &platformsdk.ListChatMessagesParams{With: with})
+	if err != nil {
+		return false, errorx.Wrap(err, "read the chat's settings", errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusOK || resp.JSON200 == nil {
+		return false, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return resp.JSON200.Suggest == nil || *resp.JSON200.Suggest, nil
+}
+
+// SetSuggestions has the answers of the bot with in org come with a
+// suggestion to the person, or not.
+func (c *Client) SetSuggestions(ctx context.Context, org, with string, on bool) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.SetChatSettingsWithResponse(ctx, org, &platformsdk.SetChatSettingsParams{With: with},
+		platformsdk.ChatSettings{Suggest: &on})
+	if err != nil {
+		return errorx.Wrap(err, "keep the chat's settings", errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusNoContent {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
 // DeleteChat deletes the person's chat with the bot with in org. A chat
 // the server says it has none of is deleted, so deleting again after an
 // answer that was lost succeeds.

@@ -318,40 +318,59 @@ func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (boo
 	if ready == nil {
 		runner, ready = p.startRunner(name)
 	}
-	launched := false
-	defer func() {
-		if runner != nil && !launched {
+	proc, launch, on, err := p.admit(name, spec, runner, ready)
+	if proc == nil || proc.runner == nil {
+		if runner != nil {
 			runner.close()
 			runner.process.kill()
 		}
-	}()
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	rec, err = p.cfg.load(name)
-	switch {
-	case err != nil:
-		return false, err
-	case p.closed:
-		return false, errors.New("the provider is closed")
-	case !rec.Running:
-		return true, nil
-	case !v1alpha1.SameSpec(rec.Spec, spec):
-		return false, nil
+		return on, err
 	}
-	var proc *process
-	if ready == nil {
-		proc, ready = p.launch(name, spec, runner)
-	}
-	if ready != nil {
-		p.log.Error("the workspace's sandbox did not start", "workspace", name, "error", ready)
-		proc = &process{done: make(chan struct{}), err: ready}
-		close(proc.done)
-	} else {
-		launched = true
-	}
-	p.live[name] = proc
+	p.begin(name, proc, launch)
 
 	return true, nil
+}
+
+// admit makes the run that runner is to start the workspace's, where its record is still of spec and it is
+// still to run: what stops the workspace from then on ends that run, started or not. With no runner, or with
+// nothing it can start, the run has failed for ready or for the launch's error, and holds no runner. It
+// answers what runOn does where there is no run.
+func (p *Provider) admit(name v1alpha1.Name, spec v1alpha1.Spec, runner *runnerClient, ready error) (*process, runnerLaunch, bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	rec, err := p.cfg.load(name)
+	switch {
+	case err != nil:
+		return nil, runnerLaunch{}, false, err
+	case p.closed:
+		return nil, runnerLaunch{}, false, errors.New("the provider is closed")
+	case !rec.Running:
+		return nil, runnerLaunch{}, true, nil
+	case !v1alpha1.SameSpec(rec.Spec, spec):
+		return nil, runnerLaunch{}, false, nil
+	}
+	var launch runnerLaunch
+	if ready == nil {
+		launch, ready = p.launch(name, spec)
+	}
+	proc := &process{done: make(chan struct{})}
+	p.live[name] = proc
+	if ready != nil {
+		p.failed(name, proc, ready)
+		return proc, runnerLaunch{}, true, nil
+	}
+	proc.runner, proc.guest = runner, newGuestClient(p.cfg.controlSocket(name))
+
+	return proc, launch, true, nil
+}
+
+// failed ends a run that did not start.
+func (p *Provider) failed(name v1alpha1.Name, proc *process, err error) {
+	if !proc.ending.Load() {
+		p.log.Error("the workspace's sandbox did not start", "workspace", name, "error", err)
+	}
+	proc.err = err
+	close(proc.done)
 }
 
 // Stop sets the workspace to stop and asks its helper to end every process it started, SIGTERM

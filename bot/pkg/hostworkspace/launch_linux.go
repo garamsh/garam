@@ -71,47 +71,52 @@ func (p *Provider) startRunner(name v1alpha1.Name) (*runnerClient, error) {
 // runnerStarts bounds the start of a runner, and of the sandbox it is given.
 const runnerStarts = 30 * time.Second
 
-// launch has the runner start one run of the workspace's sandbox.
-func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, runner *runnerClient) (*process, error) {
+// launch is what a run of the workspace's sandbox is, for its runner to start. p.mu is held.
+func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (runnerLaunch, error) {
 	l := p.layout(name, p.sendsOut(spec))
 	dir := p.cfg.dir(name)
 	sb := p.sandbox(name, spec, l)
 	if sb.err != nil {
-		return nil, sb.err
+		return runnerLaunch{}, sb.err
 	}
 	if err := p.confinable(spec, sb); err != nil {
-		return nil, err
+		return runnerLaunch{}, err
 	}
 	launch := runnerLaunch{
 		Workspace:        name,
-		Guest:            l.control,
-		Log:              filepath.Join(dir, "log"),
+		Guest:            hostText(l.control),
+		Log:              hostText(filepath.Join(dir, "log")),
 		Placeholders:     sb.placeholders,
-		PlaceholdersFile: filepath.Join(dir, placeholdersFile),
+		PlaceholdersFile: hostText(filepath.Join(dir, placeholdersFile)),
 	}
 	if sb.login != "" {
-		launch.LoginLock = loginLock(sb.login)
+		launch.LoginLock = hostText(loginLock(sb.login))
 	}
 	if l.egress != "" {
 		launch.Egress = p.egress(name, spec, sb, l.egress)
 		sb.trust = launch.Egress.GatewayBot != "" && len(hostRoots(hostRootFiles)) > 0
 	}
 	launch.Argv, launch.Options = p.bubblewrap.unseen(sb, optionsFD)
-	if err := writePlaceholders(launch.PlaceholdersFile, sb.placeholders); err != nil {
-		return nil, err
-	}
+
+	return launch, writePlaceholders(string(launch.PlaceholdersFile), sb.placeholders)
+}
+
+// begin has the run's runner start it. A run that does not start has ended. p.mu is not held: a runner may
+// take long, and the place's other workspaces are answered meanwhile.
+func (p *Provider) begin(name v1alpha1.Name, proc *process, launch runnerLaunch) {
 	ctx, cancel := context.WithTimeout(context.Background(), runnerStarts)
 	defer cancel()
-	state, err := runner.start(ctx, launch)
+	state, err := proc.runner.start(ctx, launch)
 	if err != nil {
+		proc.runner.close()
+		proc.runner.process.kill()
+		<-proc.runner.process.gone
 		launch.removeLeftovers()
-		return nil, err
+		p.failed(name, proc, err)
+		return
 	}
-	proc := &process{done: make(chan struct{}), guest: newGuestClient(l.control), runner: runner}
 	go p.follow(proc, launch, state.PID)
 	go p.awaitReady(name, proc)
-
-	return proc, nil
 }
 
 // egress is what a workspace of spec, whose sandbox is sb, reaches through the proxy at dir.
@@ -119,16 +124,16 @@ func (p *Provider) egress(name v1alpha1.Name, spec v1alpha1.Spec, sb sandboxSpec
 	rules := newEgressRules(spec.Egress, p.cfg.PublicNetwork)
 	e := &runnerEgress{
 		runnerEgressRules: runnerEgressRules{Rules: rules.rules, Public: rules.public},
-		Dir:               dir,
+		Dir:               hostText(dir),
 		Any:               p.cfg.Unsandboxed,
 		Login:             sb.loginHosts,
 	}
 	if account := profileOf(spec).Account; account != nil && sb.login != "" {
 		renews := p.renewing(*account, name, sb.login)
-		e.RenewsAt, e.LoginFile, e.RenewsWithin = renews.host, renews.file, renews.within
+		e.RenewsAt, e.LoginFile, e.RenewsWithin = renews.host, hostText(renews.file), renews.within
 	}
 	if bot := p.gatewayBot(spec); bot != "" {
-		e.GatewayDir, e.GatewayBot = p.cfg.EgressGateway, bot
+		e.GatewayDir, e.GatewayBot = hostText(p.cfg.EgressGateway), bot
 	}
 
 	return e

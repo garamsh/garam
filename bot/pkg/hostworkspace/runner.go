@@ -48,17 +48,17 @@ type runnerLaunch struct {
 	Workspace v1alpha1.Name `json:"workspace"`
 	// Argv is the sandbox's command, and Options the inner bubblewrap's, which it reads at optionsFD: they
 	// hold the workspace's environment, and any account of the host may read a command line.
-	Argv    []string `json:"argv"`
-	Options []string `json:"options"`
+	Argv    hostTexts `json:"argv"`
+	Options hostTexts `json:"options"`
 	// Guest is the path of the helper's socket and Log the workspace's log.
-	Guest string `json:"guest"`
-	Log   string `json:"log"`
+	Guest hostText `json:"guest"`
+	Log   hostText `json:"log"`
 	// Placeholders are the mount points bubblewrap makes on the host, removed once the sandbox ended, and
 	// PlaceholdersFile the record of them.
-	Placeholders     []string `json:"placeholders,omitempty"`
-	PlaceholdersFile string   `json:"placeholdersFile"`
+	Placeholders     hostTexts `json:"placeholders,omitempty"`
+	PlaceholdersFile hostText  `json:"placeholdersFile"`
 	// LoginLock is the file whose lock says that something runs on the login folder, empty for none.
-	LoginLock string `json:"loginLock,omitempty"`
+	LoginLock hostText `json:"loginLock,omitempty"`
 	// Egress is nil for a sandbox that sends nothing out.
 	Egress *runnerEgress `json:"egress,omitempty"`
 }
@@ -73,16 +73,16 @@ type runnerEgressRules struct {
 type runnerEgress struct {
 	runnerEgressRules
 	// Dir is the folder of its socket, made for the run.
-	Dir   string   `json:"dir"`
+	Dir   hostText `json:"dir"`
 	Any   bool     `json:"any,omitempty"`
 	Login []string `json:"login,omitempty"`
 	// RenewsAt, LoginFile and RenewsWithin are the host, file and time of a renewal (renewing).
 	RenewsAt     string        `json:"renewsAt,omitempty"`
-	LoginFile    string        `json:"loginFile,omitempty"`
+	LoginFile    hostText      `json:"loginFile,omitempty"`
 	RenewsWithin time.Duration `json:"renewsWithin,omitempty"`
 	// GatewayDir and GatewayBot are the way through the PC's egress gateway (gatewayRoute).
-	GatewayDir string `json:"gatewayDir,omitempty"`
-	GatewayBot string `json:"gatewayBot,omitempty"`
+	GatewayDir hostText `json:"gatewayDir,omitempty"`
+	GatewayBot string   `json:"gatewayBot,omitempty"`
 }
 
 // optionsFD is the descriptor the inner bubblewrap reads its options at, after the helper's listener.
@@ -91,11 +91,48 @@ const optionsFD = guest.ListenFD + 1
 // removeLeftovers removes what a run of the sandbox leaves on the host beside the workspace's own folders.
 func (l runnerLaunch) removeLeftovers() {
 	removePlaceholders(l.Placeholders)
-	_ = os.Remove(l.PlaceholdersFile)
-	_ = os.Remove(l.Guest)
+	_ = os.Remove(string(l.PlaceholdersFile))
+	_ = os.Remove(string(l.Guest))
 	if l.Egress != nil {
-		_ = os.RemoveAll(l.Egress.Dir)
+		_ = os.RemoveAll(string(l.Egress.Dir))
 	}
+}
+
+// hostText is a path or another text of the host's, whose bytes need not be UTF-8: JSON, which would change
+// those that are not, carries it as bytes.
+type hostText string
+
+func (t hostText) MarshalJSON() ([]byte, error) { return json.Marshal([]byte(t)) }
+
+func (t *hostText) UnmarshalJSON(raw []byte) error {
+	var text []byte
+	err := json.Unmarshal(raw, &text)
+	*t = hostText(text)
+
+	return err
+}
+
+// hostTexts are texts as hostText is one.
+type hostTexts []string
+
+func (t hostTexts) MarshalJSON() ([]byte, error) {
+	texts := make([]hostText, 0, len(t))
+	for _, one := range t {
+		texts = append(texts, hostText(one))
+	}
+
+	return json.Marshal(texts)
+}
+
+func (t *hostTexts) UnmarshalJSON(raw []byte) error {
+	var texts []hostText
+	err := json.Unmarshal(raw, &texts)
+	*t = make(hostTexts, 0, len(texts))
+	for _, one := range texts {
+		*t = append(*t, string(one))
+	}
+
+	return err
 }
 
 // runnerState is a runner's sandbox.

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -11,9 +12,13 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -152,7 +157,7 @@ func TestRunner_EndsWhereNobodyEverHeldTheLease(t *testing.T) {
 	r := newRunner(slog.New(slog.DiscardHandler))
 	r.lease = 50 * time.Millisecond
 	ended := make(chan error, 1)
-	go func() { ended <- r.serve(shortDir(t)) }()
+	go func() { ended <- r.serve(t.Context(), shortDir(t)) }()
 	select {
 	case err := <-ended:
 		require.NoError(t, err)
@@ -277,7 +282,11 @@ func TestRunner_ShowsNoCommandLineTheEnvironment(t *testing.T) {
 func TestRunner_ServesItsOwnAccountAlone(t *testing.T) {
 	open := shortDir(t)
 	require.NoError(t, os.Chmod(open, 0o755)) //nolint:gosec // the folder under test
-	require.ErrorContains(t, newRunner(slog.Default()).serve(open), "its account alone")
+	require.ErrorContains(t, newRunner(slog.Default()).serve(t.Context(), open), "its account alone")
+	link := filepath.Join(shortDir(t), "link")
+	require.NoError(t, os.Symlink(shortDir(t), link))
+	require.ErrorContains(t, newRunner(slog.Default()).serve(t.Context(), link), "its account alone")
+	require.ErrorContains(t, newRunner(slog.Default()).serve(t.Context(), "/proc/1/fd"), "of its account", "root's")
 
 	// A connection whose account the kernel does not name stands for another's.
 	accepts := func(listener net.Listener) chan net.Conn {
@@ -490,4 +499,270 @@ func TestRunner_WaitsForItsCaller(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
 	assert.Error(t, runOf(p, "one").runner.stop(ctx, 0))
+}
+
+// renews has the workspace's engine renew its login for within, as the runner sees it.
+func renews(t *testing.T, r *runner, within time.Duration) {
+	t.Helper()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	require.NotNil(t, r.run)
+	renewing{in: &r.run.renewals, file: filepath.Join(t.TempDir(), "login"), within: within}.begin()
+}
+
+func TestRunner_WaitsForARenewalBeforeItEndsByItself(t *testing.T) {
+	const lease, within = 200 * time.Millisecond, 2 * time.Second
+	for name, end := range map[string]func(run *process, told context.CancelFunc){
+		"nobody holds the lease": func(run *process, _ context.CancelFunc) { run.runner.close() },
+		"it is told to end":      func(_ *process, told context.CancelFunc) { told() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			requireSandbox(t)
+			p := newTestProvider(t, testConfig(t))
+			var own *runner
+			ctx, told := context.WithCancel(t.Context())
+			defer told()
+			p.spawn = func(_ []string, dir string) (runnerProcess, error) {
+				own = newRunner(p.log)
+				own.lease = lease
+				gone := make(chan struct{})
+				go func() {
+					defer close(gone)
+					_ = own.serve(ctx, dir)
+				}()
+				return runnerProcess{gone: gone, kill: told}, nil
+			}
+			running(t, p, "one", v1alpha1.Spec{})
+			processes := sandboxProcesses(t, runOf(p, "one"))
+			renews(t, own, within)
+			began := time.Now()
+			end(runOf(p, "one"), told)
+			time.Sleep(within / 2)
+			require.NotZero(t, left(processes), "the engine renews its login")
+			require.Eventually(t, func() bool { return left(processes) == 0 }, within+3*time.Second, 5*time.Millisecond)
+			assert.GreaterOrEqual(t, time.Since(began), within)
+		})
+	}
+}
+
+func TestRunner_GoesOnForOneThatTakesTheLeaseAsItRunsOut(t *testing.T) {
+	requireSandbox(t)
+	const lease = 200 * time.Millisecond
+	p := newTestProvider(t, testConfig(t))
+	var own *runner
+	inProcess(p, func(r *runner) { r.lease, own = lease, r })
+	running(t, p, "one", v1alpha1.Spec{})
+	run := runOf(p, "one")
+	processes := sandboxProcesses(t, run)
+	// The renewal holds the runner between the end of the lease and its own.
+	renews(t, own, 5*lease)
+	run.runner.close()
+	time.Sleep(3 * lease)
+	again, err := takeLease(t.Context(), run.runner.calls.socket)
+	require.NoError(t, err)
+	time.Sleep(5 * lease)
+	require.NotZero(t, left(processes), "the new holder came before the end")
+
+	lost := time.Now()
+	require.NoError(t, again.Close())
+	require.Eventually(t, func() bool {
+		own.mu.Lock()
+		defer own.mu.Unlock()
+		return own.holders == 0
+	}, 5*time.Second, time.Millisecond)
+	own.expired <- struct{}{} // what the timer of a lease before said
+	require.Eventually(t, func() bool {
+		own.mu.Lock()
+		defer own.mu.Unlock()
+		return own.ending
+	}, 5*time.Second, time.Millisecond)
+	assert.GreaterOrEqual(t, time.Since(lost), lease, "a lease that ran out before is not this one's")
+	_, err = takeLease(t.Context(), run.runner.calls.socket)
+	require.Error(t, err, "one that ends gives no lease")
+	require.Eventually(t, func() bool { return left(processes) == 0 }, 5*time.Second, 5*time.Millisecond)
+}
+
+func TestRunner_ToldToEndLetsTheWorkspaceEndItsWork(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	cfg.Entrypoint = []string{"sh", "-c", "trap 'sleep 0.3; echo done > /workspace/ended; exit 0' TERM; while :; do sleep 0.05; done"}
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", v1alpha1.Spec{})
+	run := runOf(p, "one")
+	var state runnerState
+	require.NoError(t, run.runner.ask(t.Context(), http.MethodGet, runnerStatePath, nil, nil, &state))
+	runner, _, ok := statOf(state.PID)
+	require.True(t, ok)
+	require.NotEqual(t, os.Getpid(), runner)
+	require.NoError(t, syscall.Kill(runner, syscall.SIGTERM))
+	select {
+	case <-run.done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("it stays")
+	}
+	assert.FileExists(t, filepath.Join(cfg.dir("one"), "data", "ended"))
+}
+
+// TestSandboxRun_SignalsNoProcessAfterItsOwn has the number of a sandbox that ended be another's.
+func TestSandboxRun_SignalsNoProcessAfterItsOwn(t *testing.T) {
+	start := func(args ...string) *exec.Cmd {
+		cmd := exec.Command(args[0], args[1:]...) //nolint:gosec // the test's own
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
+		require.NoError(t, cmd.Start())
+		return cmd
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	ended := start("true")
+	run := &sandboxRun{pid: ended.Process.Pid}
+	run.awaitDeath()
+	raw, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", ended.Process.Pid))
+	require.NoError(t, err, "nothing waited for it, so its number is no other's yet")
+	assert.Contains(t, string(raw), ") Z ")
+	require.NoError(t, ended.Wait())
+
+	other := start("sleep", "60")
+	run.pid = other.Process.Pid
+	run.kill()
+	time.Sleep(50 * time.Millisecond)
+	_, _, lives := statOf(other.Process.Pid)
+	assert.True(t, lives)
+	run.dead = false // the control
+	run.kill()
+	require.ErrorContains(t, other.Wait(), "killed")
+}
+
+func TestSealedOptions_RefuseANUL(t *testing.T) {
+	_, err := sealedOptions([]string{"--setenv", "A", "a\x00--ro-bind\x00/etc\x00/planted"})
+	require.ErrorContains(t, err, "NUL")
+	file, err := sealedOptions([]string{"--setenv", "A", "\xff"})
+	require.NoError(t, err)
+	raw, err := io.ReadAll(file)
+	require.NoError(t, err)
+	assert.Equal(t, "--setenv\x00A\x00\xff\x00", string(raw))
+	require.NoError(t, file.Close())
+}
+
+func TestCreate_StartsNothingOnAnEnvironmentThatHoldsANUL(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, testConfig(t))
+	_, _, err := p.Create(t.Context(), "one", v1alpha1.Spec{Resources: resources, Env: map[string]string{"A": "a\x00--ro-bind\x00/etc\x00/planted"}})
+	require.NoError(t, err)
+	ws, err := p.Get(t.Context(), "one")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhaseFailed, ws.Status.Phase)
+	assert.Contains(t, ws.Status.Reason, "NUL")
+}
+
+func TestRunnerLaunch_CarriesEveryByteOfAPath(t *testing.T) {
+	const odd = "/srv/\xff\xfe한 \"x\""
+	launch := runnerLaunch{
+		Argv: hostTexts{odd, ""}, Options: hostTexts{odd}, Guest: odd, Log: odd, Placeholders: hostTexts{odd},
+		PlaceholdersFile: odd, LoginLock: odd, Egress: &runnerEgress{Dir: odd, LoginFile: odd, GatewayDir: odd},
+	}
+	raw, err := json.Marshal(launch)
+	require.NoError(t, err)
+	var read runnerLaunch
+	require.NoError(t, json.Unmarshal(raw, &read))
+	assert.Equal(t, launch, read)
+}
+
+func TestRotatedLog_StaysWithinItsSizeWhereItCannotBeKept(t *testing.T) {
+	var warned bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&warned, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+	path := filepath.Join(t.TempDir(), "log")
+	// The name of the log before is a folder's that holds a file, so nothing is renamed there.
+	writeFiles(t, path+earlierLog, map[string]string{"held": ""})
+	log, err := openLog(path)
+	require.NoError(t, err)
+	line := append(bytes.Repeat([]byte("x"), maxLog/4), '\n')
+	for i := range 40 {
+		line[0] = byte('0' + i%10)
+		n, err := log.Write(line)
+		require.NoError(t, err)
+		require.Equal(t, len(line), n)
+	}
+	_, err = log.Write([]byte("the last\n"))
+	require.NoError(t, err)
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.LessOrEqual(t, len(raw), maxLog)
+	assert.True(t, bytes.HasSuffix(raw, append(bytes.Clone(line), "the last\n"...)), "it goes on")
+	assert.Equal(t, 1, strings.Count(warned.String(), "begun anew"), warned.String())
+	require.NoError(t, log.Close())
+
+	// Neither kept nor emptied: what does not fit is left out.
+	warned.Reset()
+	require.NoError(t, os.Remove(path))
+	require.NoError(t, os.WriteFile(path, bytes.Repeat([]byte("y"), maxLog), 0o600))
+	require.NoError(t, os.Chmod(path, 0o200))
+	log, err = openLog(path)
+	require.NoError(t, err)
+	require.NoError(t, os.Chmod(path, 0o000))
+	for range 3 {
+		_, err = log.Write(line)
+		require.NoError(t, err)
+	}
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	assert.Equal(t, int64(maxLog), info.Size())
+	assert.Equal(t, 1, strings.Count(warned.String(), "begun anew"), warned.String())
+}
+
+// TestProvider_AnswersOfTheOthersWhileARunnerStandsStill holds too that such a run is stopped.
+func TestProvider_AnswersOfTheOthersWhileARunnerStandsStill(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, testConfig(t))
+	running(t, p, "one", v1alpha1.Spec{})
+	asked, gone := make(chan struct{}), make(chan struct{})
+	spawn := p.spawn
+	p.spawn = func(_ []string, dir string) (runnerProcess, error) {
+		listener, err := net.Listen("unix", filepath.Join(dir, runnerSocketName))
+		if err != nil {
+			return runnerProcess{}, err
+		}
+		server := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			switch req.URL.Path {
+			case runnerVersionPath:
+				writeJSON(w, runnerVersion{Protocol: RunnerProtocol})
+			case runnerLeasePath:
+				w.WriteHeader(http.StatusOK)
+			case runnerStartPath:
+				close(asked)
+				<-gone
+			default:
+				<-gone
+			}
+		})}
+		go func() { _ = server.Serve(listener) }()
+		var once sync.Once
+		return runnerProcess{gone: gone, kill: func() { once.Do(func() { close(gone); _ = server.Close() }) }}, nil
+	}
+	created := make(chan error, 1)
+	go func() {
+		_, _, err := p.Create(context.Background(), "still", v1alpha1.Spec{Resources: resources})
+		created <- err
+	}()
+	<-asked
+	p.spawn = spawn
+
+	began := time.Now()
+	ws, err := p.Get(t.Context(), "one")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhaseRunning, ws.Status.Phase)
+	all, err := p.List(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, all, 2)
+	code, _ := run(t, p, "one", "true")
+	assert.Zero(t, code)
+	ws, err = p.Get(t.Context(), "still")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhasePending, ws.Status.Phase)
+	require.NoError(t, p.StopAccount(t.Context(), ClaudeHarness, "", 0), "every workspace of no account, that one among them")
+	assert.Less(t, time.Since(began), runnerStarts/2)
+	require.NoError(t, <-created)
+	waitPhase(t, p, "still", v1alpha1.PhaseStopped)
 }

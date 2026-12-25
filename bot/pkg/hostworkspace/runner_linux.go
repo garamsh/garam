@@ -12,8 +12,10 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -37,7 +39,8 @@ const (
 
 // RunnerMain is the program of a workspace's runner, which garam-bot runs under the verb the provider's
 // Config.RunnerArgs name. args name its folder, --dir. It answers the exit code once the sandbox it was
-// given ended and its caller knows, or nobody held its lease.
+// given ended and its caller knows, nobody held its lease, or it was told to end by SIGTERM. In the last two
+// the sandbox ends first, once its engine is not renewing its login.
 func RunnerMain(args []string, stderr io.Writer) int {
 	flags := flag.NewFlagSet("runner", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -46,8 +49,9 @@ func RunnerMain(args []string, stderr io.Writer) int {
 		return 2
 	}
 	log := slog.New(slog.NewJSONHandler(stderr, nil))
-	r := newRunner(log)
-	if err := r.serve(*dir); err != nil {
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer cancel()
+	if err := newRunner(log).serve(ctx, *dir); err != nil {
 		log.Error("the workspace's runner ended", "error", err)
 		return 1
 	}
@@ -60,33 +64,37 @@ func RunnerMain(args []string, stderr io.Writer) int {
 type runner struct {
 	log     *slog.Logger
 	network hostnet.Net
-	// lease is the constant runnerLease, but for a test's.
-	lease time.Duration
+	// lease and renewalWait are the constants runnerLease and renewalWait, but for a test's.
+	lease, renewalWait time.Duration
 
 	mu sync.Mutex
 	// run is the sandbox, nil before the start.
 	run *sandboxRun
-	// holders are the connections on the lease, and lost tells expired once there was none for lease.
+	// holders are the connections on the lease, none since lostAt where it is 0, and lost tells expired once
+	// there was none for lease. ending is set once the runner ends whoever comes.
 	holders int
+	lostAt  time.Time
 	lost    *time.Timer
 	expired chan struct{}
+	ending  bool
 	// told is closed once a caller was told that the sandbox ended.
 	told     chan struct{}
 	toldOnce sync.Once
 }
 
 func newRunner(log *slog.Logger) *runner {
-	return &runner{log: log, lease: runnerLease, expired: make(chan struct{}, 1), told: make(chan struct{})}
+	return &runner{log: log, lease: runnerLease, renewalWait: renewalWait, expired: make(chan struct{}, 1), told: make(chan struct{})}
 }
 
-// serve answers the calls on the control socket in dir until the runner's end.
-func (r *runner) serve(dir string) error {
-	info, err := os.Stat(dir)
+// serve answers the calls on the control socket in dir until the runner's end, which the end of ctx is.
+func (r *runner) serve(ctx context.Context, dir string) error {
+	info, err := os.Lstat(dir)
 	if err != nil {
 		return err
 	}
-	if !filepath.IsAbs(dir) || !info.IsDir() || info.Mode().Perm()&0o077 != 0 {
-		return fmt.Errorf("the runner's folder %q is not an absolute path of a folder that its account alone opens", dir)
+	owner, ok := info.Sys().(*syscall.Stat_t)
+	if !filepath.IsAbs(dir) || !info.IsDir() || info.Mode().Perm()&0o077 != 0 || !ok || int(owner.Uid) != os.Getuid() {
+		return fmt.Errorf("the runner's folder %q is not an absolute path of a folder of its account that its account alone opens", dir)
 	}
 	listener, err := net.Listen("unix", filepath.Join(dir, runnerSocketName))
 	if err != nil {
@@ -94,8 +102,8 @@ func (r *runner) serve(dir string) error {
 	}
 	server := &http.Server{Handler: r.routes(), ReadHeaderTimeout: 10 * time.Second}
 	defer server.Close()
-	go func() { _ = server.Serve(ownAccount{Listener: listener, log: r.log}) }()
 	r.mu.Lock()
+	r.lostAt = time.Now()
 	r.lost = time.AfterFunc(r.lease, func() {
 		select {
 		case r.expired <- struct{}{}:
@@ -103,24 +111,49 @@ func (r *runner) serve(dir string) error {
 		}
 	})
 	r.mu.Unlock()
+	go func() { _ = server.Serve(ownAccount{Listener: listener, log: r.log}) }()
 
-	select {
-	case <-r.told:
-	case <-r.expired:
-		r.mu.Lock()
-		run := r.run
-		r.mu.Unlock()
-		if run != nil {
-			r.log.Warn("nobody holds the workspace's lease; it ends", "workspace", run.launch.Workspace)
-			run.end(leaseGrace)
+	for serving := true; serving; {
+		select {
+		case <-r.told:
+			serving = false
+		case <-ctx.Done():
+			r.end("the runner is told to end", func() bool { return true })
+			serving = false
+		case <-r.expired:
+			serving = !r.end("nobody holds the workspace's lease", func() bool {
+				return r.holders == 0 && time.Since(r.lostAt) >= r.lease
+			})
 		}
-		return nil
 	}
-	// The answer that told it is still being written.
-	ctx, cancel := context.WithTimeout(context.Background(), runnerAnswers)
+	// An answer that tells of the end is still being written.
+	limit, cancel := context.WithTimeout(context.Background(), runnerAnswers)
 	defer cancel()
 
-	return errors.Join(server.Shutdown(ctx))
+	return errors.Join(server.Shutdown(limit))
+}
+
+// end ends the sandbox, once its engine is not renewing its login, unless still, which it asks with r.mu
+// held, says then that the runner goes on. No lease is given from then on. It answers whether it ended.
+func (r *runner) end(why string, still func() bool) bool {
+	r.mu.Lock()
+	run := r.run
+	r.mu.Unlock()
+	if run != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), r.renewalWait)
+		_ = run.renewals.wait(ctx, func(*renewal) bool { return true })
+		cancel()
+	}
+	r.mu.Lock()
+	r.ending = still()
+	ending, run := r.ending, r.run
+	r.mu.Unlock()
+	if ending && run != nil {
+		r.log.Warn("the workspace ends", "workspace", run.launch.Workspace, "reason", why)
+		run.end(leaseGrace)
+	}
+
+	return ending
 }
 
 // ownAccount accepts the connections of this process's own account alone, as the kernel names it.
@@ -217,25 +250,33 @@ func writeJSON(w http.ResponseWriter, answer any) {
 	_ = json.NewEncoder(w).Encode(answer)
 }
 
-// hold keeps the runner going until the caller's connection ends.
+// hold keeps the runner going until the caller's connection ends. One that ends already is held by nobody.
 func (r *runner) hold(w http.ResponseWriter, _ *http.Request) {
+	r.mu.Lock()
+	ending := r.ending
+	if !ending {
+		r.holders++
+		r.lost.Stop()
+	}
+	r.mu.Unlock()
+	if ending {
+		http.Error(w, "the runner ends", http.StatusConflict)
+		return
+	}
+	defer func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.holders--; r.holders == 0 {
+			r.lostAt = time.Now()
+			r.lost.Reset(r.lease)
+		}
+	}()
 	conn, _, err := http.NewResponseController(w).Hijack()
 	if err != nil {
 		http.Error(w, "the connection cannot be taken over", http.StatusInternalServerError)
 		return
 	}
 	defer conn.Close()
-	r.mu.Lock()
-	r.holders++
-	r.lost.Stop()
-	r.mu.Unlock()
-	defer func() {
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		if r.holders--; r.holders == 0 {
-			r.lost.Reset(r.lease)
-		}
-	}()
 	if _, err := io.WriteString(conn, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"); err != nil {
 		return
 	}
@@ -250,8 +291,8 @@ func (r *runner) start(w http.ResponseWriter, req *http.Request) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.run != nil {
-		http.Error(w, "the runner has a workspace", http.StatusConflict)
+	if r.run != nil || r.ending {
+		http.Error(w, "the runner has a workspace, or ends", http.StatusConflict)
 		return
 	}
 	run, err := startSandbox(launch, r.log.With("workspace", launch.Workspace), r.network)
@@ -265,9 +306,13 @@ func (r *runner) start(w http.ResponseWriter, req *http.Request) {
 
 // sandboxRun is the sandbox a runner runs.
 type sandboxRun struct {
-	launch   runnerLaunch
-	log      *slog.Logger
-	pid      int
+	launch runnerLaunch
+	log    *slog.Logger
+	pid    int
+	// signals is held while the process is signalled, and dead set before it is waited for: from then on its
+	// number may be another's.
+	signals  sync.Mutex
+	dead     bool
 	guest    *guestClient
 	egress   *egressProxy
 	renewals renewals
@@ -280,7 +325,7 @@ type sandboxRun struct {
 // startSandbox starts the sandbox of launch: the helper's socket, the egress proxy where it sends out, and
 // its process, which dies with this one.
 func startSandbox(launch runnerLaunch, log *slog.Logger, network hostnet.Net) (_ *sandboxRun, err error) {
-	run := &sandboxRun{launch: launch, log: log, guest: newGuestClient(launch.Guest), done: make(chan struct{})}
+	run := &sandboxRun{launch: launch, log: log, guest: newGuestClient(string(launch.Guest)), done: make(chan struct{})}
 	var login *os.File
 	run.release = func() {
 		if run.egress != nil {
@@ -298,14 +343,14 @@ func startSandbox(launch runnerLaunch, log *slog.Logger, network hostnet.Net) (_
 	}()
 	if launch.LoginLock != "" {
 		// Its caller holds the lock as this one does, until the sandbox started.
-		if login, err = os.OpenFile(launch.LoginLock, os.O_RDWR, 0o600); err != nil {
+		if login, err = os.OpenFile(string(launch.LoginLock), os.O_RDWR, 0o600); err != nil {
 			return nil, fmt.Errorf("the login folder's lock: %w", err)
 		}
 		if err := unix.Flock(int(login.Fd()), unix.LOCK_SH|unix.LOCK_NB); err != nil { //nolint:gosec // a descriptor fits
 			return nil, fmt.Errorf("the login folder's lock: %w", err)
 		}
 	}
-	listener, err := guestListener(launch.Guest)
+	listener, err := guestListener(string(launch.Guest))
 	if err != nil {
 		return nil, fmt.Errorf("the helper's socket: %w", err)
 	}
@@ -320,7 +365,7 @@ func startSandbox(launch runnerLaunch, log *slog.Logger, network hostnet.Net) (_
 			return nil, err
 		}
 	}
-	output, err := openLog(launch.Log)
+	output, err := openLog(string(launch.Log))
 	if err != nil {
 		return nil, err
 	}
@@ -341,6 +386,7 @@ func startSandbox(launch runnerLaunch, log *slog.Logger, network hostnet.Net) (_
 		}
 		run.pid = cmd.Process.Pid
 		started <- nil
+		run.awaitDeath()
 		if err := cmd.Wait(); !errors.Is(err, exec.ErrWaitDelay) {
 			run.err = err
 		}
@@ -354,6 +400,15 @@ func startSandbox(launch runnerLaunch, log *slog.Logger, network hostnet.Net) (_
 	}
 
 	return run, nil
+}
+
+// awaitDeath returns once the sandbox's process ended, before anything waits for it.
+func (s *sandboxRun) awaitDeath() {
+	for unix.Waitid(unix.P_PID, s.pid, nil, unix.WEXITED|unix.WNOWAIT, nil) == unix.EINTR { //nolint:errorlint // an errno
+	}
+	s.signals.Lock()
+	defer s.signals.Unlock()
+	s.dead = true
 }
 
 // guestListener is the helper's socket at path, as the sandbox inherits it.
@@ -371,8 +426,12 @@ func guestListener(path string) (*os.File, error) {
 	return listener.File()
 }
 
-// sealedOptions is a file in memory of the options, as bubblewrap's --args reads them.
+// sealedOptions is a file in memory of the options, as bubblewrap's --args reads them: a NUL ends each, so an
+// option that holds one would be more than one.
 func sealedOptions(options []string) (*os.File, error) {
+	if slices.ContainsFunc(options, func(option string) bool { return strings.ContainsRune(option, 0) }) {
+		return nil, errors.New("one of them holds a NUL")
+	}
 	fd, err := unix.MemfdCreate("options", unix.MFD_CLOEXEC)
 	if err != nil {
 		return nil, err
@@ -391,24 +450,25 @@ func sealedOptions(options []string) (*os.File, error) {
 }
 
 func (s *sandboxRun) startEgress(e runnerEgress, network hostnet.Net) error {
-	if err := os.RemoveAll(e.Dir); err != nil {
+	dir := string(e.Dir)
+	if err := os.RemoveAll(dir); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(e.Dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	rules := egressRules{rules: e.Rules, public: e.Public, any: e.Any, login: e.Login}
 	if e.RenewsAt != "" {
-		rules.renewing = renewing{in: &s.renewals, host: e.RenewsAt, workspace: s.launch.Workspace, file: e.LoginFile, within: e.RenewsWithin}
+		rules.renewing = renewing{in: &s.renewals, host: e.RenewsAt, workspace: s.launch.Workspace, file: string(e.LoginFile), within: e.RenewsWithin}
 	}
 	if e.GatewayBot != "" {
-		trust, err := newGatewayTrust(e.Dir, e.GatewayDir, e.GatewayBot, hostRoots(hostRootFiles))
+		trust, err := newGatewayTrust(dir, string(e.GatewayDir), e.GatewayBot, hostRoots(hostRootFiles))
 		if err != nil {
 			return err
 		}
-		rules.gateway = &gatewayRoute{dir: e.GatewayDir, bot: e.GatewayBot, trust: trust}
+		rules.gateway = &gatewayRoute{dir: string(e.GatewayDir), bot: e.GatewayBot, trust: trust}
 	}
-	proxy, err := startEgress(filepath.Join(e.Dir, egressSocketName), rules, s.log, network)
+	proxy, err := startEgress(filepath.Join(dir, egressSocketName), rules, s.log, network)
 	if err != nil {
 		return fmt.Errorf("the egress proxy: %w", err)
 	}
@@ -433,12 +493,11 @@ func (s *sandboxRun) state() runnerState {
 }
 
 // kill ends the sandbox's outer process group; each stage dies with its parent, and the PID namespace with
-// its first process, so nothing of the workspace outlives it. A run that has ended is not signalled: its
-// number may be another's now.
+// its first process, so nothing of the workspace outlives it.
 func (s *sandboxRun) kill() {
-	select {
-	case <-s.done:
-	default:
+	s.signals.Lock()
+	defer s.signals.Unlock()
+	if !s.dead {
 		_ = syscall.Kill(-s.pid, syscall.SIGKILL)
 	}
 }
@@ -471,6 +530,8 @@ type rotatedLog struct {
 	path string
 	file *os.File
 	size int64
+	// warned is set once a failure was logged: it is likely to be the next line's too.
+	warned bool
 }
 
 // openLog opens a workspace's log to append to.
@@ -497,11 +558,10 @@ func (l *rotatedLog) open() error {
 
 // Write takes all of p whatever becomes of the file, since a sandbox whose output is not read stands still.
 func (l *rotatedLog) Write(p []byte) (int, error) {
-	if l.file == nil || l.size > 0 && l.size+int64(len(p)) > maxLog {
-		_ = l.Close()
-		if err := errors.Join(os.Rename(l.path, l.path+earlierLog), l.open()); err != nil {
-			slog.Warn("a workspace's log could not be begun anew", "path", l.path, "error", err)
-			l.size = 0
+	if l.file == nil || l.full(p) {
+		if err := l.renew(p); err != nil && !l.warned {
+			l.warned = true
+			slog.Warn("a workspace's log could not be begun anew; what does not fit is left out", "path", l.path, "error", err)
 		}
 	}
 	if l.file != nil {
@@ -510,6 +570,28 @@ func (l *rotatedLog) Write(p []byte) (int, error) {
 	}
 
 	return len(p), nil
+}
+
+// full reports whether p goes in no more. A log that holds nothing takes a p of any size.
+func (l *rotatedLog) full(p []byte) bool { return l.size > 0 && l.size+int64(len(p)) > maxLog }
+
+// renew opens the log for p, a new one where p does not go in: the one before is emptied where it cannot be
+// kept beside it.
+func (l *rotatedLog) renew(p []byte) error {
+	var failed error
+	if l.file == nil {
+		if failed = l.open(); failed != nil || !l.full(p) {
+			return failed
+		}
+	}
+	_ = l.Close()
+	if failed = os.Rename(l.path, l.path+earlierLog); failed != nil {
+		if err := os.Truncate(l.path, 0); err != nil {
+			return errors.Join(failed, err)
+		}
+	}
+
+	return errors.Join(failed, l.open())
 }
 
 func (l *rotatedLog) Close() error {

@@ -2,6 +2,7 @@ package hostworkspace
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -277,9 +278,10 @@ func inProcess(p *Provider, set func(*runner)) {
 		r := newRunner(p.log)
 		set(r)
 		gone := make(chan struct{})
+		ctx, end := context.WithCancel(context.Background())
 		go func() {
 			defer close(gone)
-			_ = r.serve(dir)
+			_ = r.serve(ctx, dir)
 		}()
 
 		return runnerProcess{gone: gone, kill: func() {
@@ -288,7 +290,7 @@ func inProcess(p *Provider, set func(*runner)) {
 			if r.run != nil {
 				r.run.kill()
 			}
-			r.lost.Reset(0)
+			end()
 		}}, nil
 	}
 }

@@ -150,7 +150,12 @@ func (s *session) start() (err error) {
 			return err
 		}
 		s.tools[t.Name] = p
-		servers[t.Name] = map[string]string{"type": "http", "url": p.URL() + "/"}
+		server := map[string]any{"type": "http", "url": p.URL() + "/"}
+		if t.Socket != "" {
+			// In milliseconds. Without it Claude Code ends a call that has no answer after a minute.
+			server["timeout"] = harnessproxy.SocketCallLimit.Milliseconds()
+		}
+		servers[t.Name] = server
 	}
 	raw, err := json.Marshal(map[string]any{"mcpServers": servers})
 	if err != nil {

@@ -98,6 +98,9 @@ if [ -d /run/systemd/system ]; then
 		# binaries.
 		for person in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'); do
 			user_systemctl "$person" daemon-reload || true
+			if user_systemctl "$person" is-active --quiet garam-bot-daemon.service; then
+				echo "garam: restarting $person's garam-bot-daemon once its work in hand is done, which takes up to 2 minutes"
+			fi
 			user_systemctl "$person" try-restart garam-bot-daemon.service || true
 		done
 	fi

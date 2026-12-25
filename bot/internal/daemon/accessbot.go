@@ -38,6 +38,11 @@ type AccessBot struct {
 	Forbidden []string
 	// Task is the identifier of the task the Bot has in hand, and empty where it has none.
 	Task string
+	// Message is the message that task handles, which names the task to every host that runs it, and is empty
+	// where its host named none.
+	Message string
+	// Resting reports whether the Bot's host runs it with no task in hand.
+	Resting bool
 	// AuthKind is how the Bot reaches its model (OBJ-9): v1alpha1.AuthKindSubscription where the place
 	// keeps a login for its harness, and AuthKindAPIKey, the model gateway, otherwise.
 	AuthKind string
@@ -107,8 +112,9 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 		}
 	}
 	if a := s.activity[name]; a.busy() {
-		answer.Task = a.currentID
+		answer.Task, answer.Message = a.currentID, a.message()
 	}
+	answer.Resting = s.reports[name].body.Available && !s.activity[name].busy() && !s.goesOnUnreportedLocked(name)
 	if bot.Spec.WorkspaceStart != nil {
 		answer.WorkspaceStart = bot.Spec.WorkspaceStart.Time
 	}

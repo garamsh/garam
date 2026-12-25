@@ -195,7 +195,7 @@ func (h *handler) confirmScreen(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, fmt.Errorf("%w: the Bot declares no screen target the daemon runs", ErrNotFound))
 		return
 	}
-	h.screens.confirms.confirm(bot.UID, bot.Task)
+	h.screens.confirm(h.svc, name, bot)
 	w.WriteHeader(http.StatusNoContent)
 }
 

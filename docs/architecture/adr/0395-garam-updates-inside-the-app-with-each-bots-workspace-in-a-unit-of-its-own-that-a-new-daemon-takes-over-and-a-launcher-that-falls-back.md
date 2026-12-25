@@ -37,9 +37,10 @@ and what they rest on. The code read is garam's at
 ## Decision
 
 1. **Each bot's workspace is run by a runner in a systemd user unit of
-   its own,** which holds the sandbox, the egress proxy, the tool
-   sockets and the browser's pipes. A new daemon connects to it and a
-   new host child reads the answer from its first event.
+   its own,** which holds the sandbox and the egress proxy. A bot's
+   browser has one of its own, which holds the browser's pipe. A new
+   daemon connects to them and a new host child reads the answer from
+   its first event.
 2. **The runner ends itself two minutes after it lost its daemon,** and
    its unit carries the daemon's hardening. These and the unit's control
    group take the place of the parent-death signal between the daemon

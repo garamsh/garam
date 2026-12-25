@@ -73,6 +73,7 @@ var (
 	ErrReadOnly           = errors.New("read only")
 	ErrOwnerConflict      = errors.New("owner conflict")
 	ErrAlreadyClaimed     = errors.New("already claimed")
+	ErrTooManyCalls       = errors.New("as many calls of the Bot wait as it may hold open")
 	ErrUnknownBinding     = errors.New("unknown binding")
 	ErrNamespaceMismatch  = errors.New("namespace mismatch")
 	ErrCursorExpired      = errors.New("cursor expired")

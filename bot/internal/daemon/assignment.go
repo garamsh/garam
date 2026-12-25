@@ -303,7 +303,7 @@ func (s *service) forgetLocked(name string) {
 	delete(s.stops, name)
 	delete(s.awaited, name)
 	delete(s.reports, name)
-	delete(s.goesOn, name)
+	s.endUnreportedLocked(name)
 	delete(s.activity, name)
 	// A Bot made again under the same name is another one, with new workspaces (interface 7's WS-1).
 	s.forgetUIDLocked(name)

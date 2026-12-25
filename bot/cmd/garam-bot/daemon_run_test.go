@@ -212,6 +212,8 @@ func TestUnits_ARunnersHardeningIsTheDaemons(t *testing.T) {
 	assert.Contains(t, daemons, "NoNewPrivileges=yes")
 	assert.Contains(t, daemons, "KillMode=mixed", "a signal of systemd's to the sandbox would cut a login's renewal")
 	assert.Contains(t, daemons, "OOMPolicy=continue", "a build that takes too much memory would end the Bot's runner")
+	assert.Contains(t, daemons, "SystemCallFilter=@pkey", "a Bot's browser would end as it starts")
+	assert.Contains(t, daemons, fmt.Sprintf("TimeoutStopSec=%.0f", (stopCalls+90*time.Second).Seconds()), "the tool calls in hand, then the engines' end")
 	assert.Contains(t, inService(t, "garam-bot-daemon.service"), fmt.Sprintf("TimeoutStartSec=%.0f", startStep.Seconds()))
 }
 
@@ -240,13 +242,21 @@ func (r renewing) Renewed(ctx context.Context) {
 func TestAfterRenewals_RunsOnUntilNoEngineRenewsItsLogin(t *testing.T) {
 	provider, isolated := renewing{done: make(chan struct{})}, renewing{done: make(chan struct{})}
 	signalled, signal := context.WithCancel(t.Context())
-	ctx, renewed := afterRenewals(signalled, []daemon.WorkspaceProvider{{Provider: provider, Isolated: isolated}, {}}, slog.New(slog.DiscardHandler))
+	calls := make(chan struct{})
+	finish := func(ctx context.Context) {
+		left, ok := ctx.Deadline()
+		assert.True(t, ok && time.Until(left) <= v1alpha1.ToolCallTimeout, "a call that does not end keeps no daemon")
+		<-calls
+	}
+	ctx, renewed := afterRenewals(signalled, []daemon.WorkspaceProvider{{Provider: provider, Isolated: isolated}, {}}, finish, slog.New(slog.DiscardHandler))
 	signal()
 	ends := func() bool { return ctx.Err() != nil }
 	require.Never(t, ends, 50*time.Millisecond, 5*time.Millisecond)
 	close(provider.done)
 	require.Never(t, ends, 50*time.Millisecond, 5*time.Millisecond, "the workspaces with no network of the place's are asked too")
 	close(isolated.done)
+	require.Never(t, ends, 50*time.Millisecond, 5*time.Millisecond, "a tool call is in hand")
+	close(calls)
 	require.Eventually(t, ends, 5*time.Second, time.Millisecond)
 	renewed()
 }

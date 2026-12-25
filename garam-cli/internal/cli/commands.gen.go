@@ -133,15 +133,18 @@ var apiOperations = []apiOperation{
 		ID: "deleteOrg", Method: "DELETE", Path: "/v1/orgs/{org}",
 		Words: []string{"orgs"}, Verb: "delete", Short: "Delete an organization. Requires the `owner` role.",
 		Args: []string{"org"}, FromOrg: false,
+		Fields: []apiField{
+			{Name: "confirmation", In: "query", Kind: "string", Required: false, Help: "The `confirmation` of the preview the caller was shown."},
+		},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewDeleteOrgRequest(server, path[0])
+			return sdk.NewDeleteOrgRequest(server, path[0], nil)
 		},
 	},
 	{
 		ID: "getOrgDeletionPreview", Method: "GET", Path: "/v1/orgs/{org}/deletion-preview",
 		Words: []string{"orgs"}, Verb: "deletion-preview", Short: "What deleting the organization would destroy. Requires the `owner` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"counts.groups", "counts.projects", "counts.members", "counts.invitations", "counts.policies", "counts.bots", "counts.operators"},
+		Columns: []string{"counts.groups", "counts.projects", "counts.members", "counts.invitations", "counts.policies", "counts.bots", "counts.operators", "ordersKept", "confirmation"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetOrgDeletionPreviewRequest(server, path[0])
 		},
@@ -4245,7 +4248,7 @@ var apiOperations = []apiOperation{
 			{Name: "files", In: "body", Kind: "strings", Required: false, Help: "The identifiers of files uploaded to attach as documents."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"turn", "id", "product", "productName", "maker", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
+		Columns:  []string{"turn", "id", "product", "productName", "maker", "makerDeleted", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPlaceOrderRequestWithBody(server, path[0], contentType, body)
 		},
@@ -4254,7 +4257,7 @@ var apiOperations = []apiOperation{
 		ID: "listMyOrders", Method: "GET", Path: "/v1/store/orders",
 		Words: []string{"store", "orders"}, Verb: "list", Short: "List the orders the caller placed. Requires a signed-in person.",
 		Args: []string(nil), FromOrg: false,
-		Columns: []string{"turn", "id", "product", "productName", "maker", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
+		Columns: []string{"turn", "id", "product", "productName", "maker", "makerDeleted", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
 		Rows:    "orders",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyOrdersRequest(server)
@@ -4264,7 +4267,7 @@ var apiOperations = []apiOperation{
 		ID: "getMyOrder", Method: "GET", Path: "/v1/store/orders/{order}",
 		Words: []string{"store", "orders"}, Verb: "get", Short: "Read an order the caller placed. Requires a signed-in person.",
 		Args: []string{"order"}, FromOrg: false,
-		Columns: []string{"order.turn", "order.id", "order.product", "order.productName", "order.maker", "order.placedBy", "order.for", "order.forSubject", "order.title", "order.request", "order.state", "order.result", "order.placedAt", "order.deliveredAt"},
+		Columns: []string{"order.turn", "order.id", "order.product", "order.productName", "order.maker", "order.makerDeleted", "order.placedBy", "order.for", "order.forSubject", "order.title", "order.request", "order.state", "order.result", "order.placedAt", "order.deliveredAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetMyOrderRequest(server, path[0])
 		},
@@ -4290,7 +4293,7 @@ var apiOperations = []apiOperation{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"turn", "id", "product", "productName", "maker", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
+		Columns:  []string{"turn", "id", "product", "productName", "maker", "makerDeleted", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewAskOrderChangesRequestWithBody(server, path[0], contentType, body)
 		},
@@ -4299,7 +4302,7 @@ var apiOperations = []apiOperation{
 		ID: "withdrawOrder", Method: "POST", Path: "/v1/store/orders/{order}/withdrawal",
 		Words: []string{"store", "orders", "withdrawal"}, Verb: "withdraw", Short: "Withdraw an order the maker has not delivered. Requires a signed-in person.",
 		Args: []string{"order"}, FromOrg: false,
-		Columns: []string{"turn", "id", "product", "productName", "maker", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
+		Columns: []string{"turn", "id", "product", "productName", "maker", "makerDeleted", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewWithdrawOrderRequest(server, path[0])
 		},
@@ -4308,7 +4311,7 @@ var apiOperations = []apiOperation{
 		ID: "listReceivedOrders", Method: "GET", Path: "/v1/orgs/{org}/products/{product}/orders",
 		Words: []string{"products", "orders"}, Verb: "list", Short: "List the orders a product received. Requires `iam:product.read`.",
 		Args: []string{"product"}, FromOrg: true,
-		Columns: []string{"turn", "id", "product", "productName", "maker", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
+		Columns: []string{"turn", "id", "product", "productName", "maker", "makerDeleted", "placedBy", "for", "forSubject", "title", "request", "state", "result", "placedAt", "deliveredAt"},
 		Rows:    "orders",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListReceivedOrdersRequest(server, path[0], path[1])
@@ -4392,7 +4395,7 @@ var apiOperations = []apiOperation{
 		ID: "getReceivedOrder", Method: "GET", Path: "/v1/orgs/{org}/product-orders/{order}",
 		Words: []string{"product-orders"}, Verb: "get", Short: "Read an order the organization received. Requires `iam:product.read`.",
 		Args: []string{"order"}, FromOrg: true,
-		Columns: []string{"order.turn", "order.id", "order.product", "order.productName", "order.maker", "order.placedBy", "order.for", "order.forSubject", "order.title", "order.request", "order.state", "order.result", "order.placedAt", "order.deliveredAt"},
+		Columns: []string{"order.turn", "order.id", "order.product", "order.productName", "order.maker", "order.makerDeleted", "order.placedBy", "order.for", "order.forSubject", "order.title", "order.request", "order.state", "order.result", "order.placedAt", "order.deliveredAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetReceivedOrderRequest(server, path[0], path[1])
 		},

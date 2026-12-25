@@ -484,7 +484,16 @@ export interface paths {
         get: operations["getOrg"];
         put?: never;
         post?: never;
-        /** Delete an organization. Requires the `owner` role. */
+        /**
+         * Delete an organization. Requires the `owner` role.
+         * @description Deletes the organization and what it holds, once its clusters have taken its bots and their storage away.
+         *
+         *     `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
+         *
+         *     The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+         *
+         *     An order another organization or person placed with this one stays with who placed it, with its conversation and files.
+         */
         delete: operations["deleteOrg"];
         options?: never;
         head?: never;
@@ -501,7 +510,7 @@ export interface paths {
         };
         /**
          * What deleting the organization would destroy. Requires the `owner` role.
-         * @description What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts: an organization written to after this answers is deleted with what it holds then.
+         * @description What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts. `confirmation` stands for the members, the installations of the organization's apps and the clusters this answered, and `deleteOrg` refuses it once they changed. Of anything else, an organization written to after this answers is deleted with what it holds then.
          *
          *     The counts are of the resources keyed on the organization itself. What is keyed on those in turn goes with its parent and is not counted apart from it — a group's members with the group, a project's members with the project, a bot's assignment with the bot, and an operator's keys with the operator.
          */
@@ -7548,6 +7557,26 @@ export interface components {
         /** @description What deleting one organization would destroy, read from the server rather than assembled from what a caller happens to hold. A count taken from a list the caller already has is wrong exactly when that list is filtered or stale, which is when the answer matters most. */
         OrgDeletionPreview: {
             counts: components["schemas"]["OrgDeletionCounts"];
+            /** @description The organization's apps that other organizations installed. Each is uninstalled from them, and their `listOrgEvents` says why. */
+            apps: components["schemas"]["OrgDeletionApp"][];
+            /** @description The organization's clusters that still run bots garam declared there. */
+            clusters: components["schemas"]["OrgDeletionCluster"][];
+            /** @description Orders placed with the organization by others, which stay with who placed them. */
+            ordersKept: number;
+            /** @description What `deleteOrg` takes to delete what this answered. */
+            confirmation: string;
+        };
+        OrgDeletionApp: {
+            name: string;
+            /** @description How many other organizations installed it. */
+            organizations: number;
+        };
+        OrgDeletionCluster: {
+            name: string;
+            /** @description The bots it runs, each with its storage. */
+            bots: number;
+            /** @description Whether the cluster can be told to take them away. Where it cannot, because it is silent, only reports or has not done so for minutes, the bots and their storage stay there after the deletion, for the cluster's administrator to remove. */
+            reachable: boolean;
         };
         BotPermissionCheckRequest: {
             checks: components["schemas"]["BotPermissionCheck"][];
@@ -9013,14 +9042,14 @@ export interface components {
         OrgEvent: {
             id: string;
             /**
-             * @description `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103).
+             * @description `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103). The three of an app say why one of another organization is no longer installed: its owner deleted it, made it private, or was deleted itself.
              * @enum {string}
              */
-            kind: "member_joined" | "invitation_accepted" | "bot_registered" | "bot_ended" | "mail_sent" | "bot_model_limit";
-            /** @description The GRN of the principal it concerns. */
+            kind: "member_joined" | "invitation_accepted" | "bot_registered" | "bot_ended" | "mail_sent" | "bot_model_limit" | "app_deleted" | "app_unpublished" | "app_owner_deleted";
+            /** @description The GRN of the principal it concerns; of an app, the organization that owned it. */
             who: string;
             whoName: string;
-            /** @description The role a member came in with, the bot's name, the mail's subject, or, for `bot_model_limit`, the route, the model and the limit, as `<route> <model> <limit>`. */
+            /** @description The role a member came in with, the bot's name, the mail's subject, the app's name, or, for `bot_model_limit`, the route, the model and the limit, as `<route> <model> <limit>`. */
             detail: string;
             /** Format: date-time */
             at: string;
@@ -9677,7 +9706,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -11622,7 +11651,7 @@ export interface components {
         };
         Order: {
             /**
-             * @description Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn.
+             * @description Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn or its maker was deleted.
              * @enum {string}
              */
             turn: "orderer" | "maker" | "none";
@@ -11630,8 +11659,10 @@ export interface components {
             /** @description The product ordered; left out once its maker removed it. */
             product?: string;
             productName: string;
-            /** @description The maker organization's identifier. */
+            /** @description The maker organization's identifier when it was ordered. */
             maker: string;
+            /** @description True once the maker organization was deleted: nobody answers the order any more, and its identifier may name another organization. */
+            makerDeleted?: boolean;
             /** @description The GRN of the person who placed it. */
             placedBy: string;
             /** @enum {string} */
@@ -12654,7 +12685,10 @@ export interface operations {
     };
     deleteOrg: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `confirmation` of the preview the caller was shown. */
+                confirmation?: string;
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -12671,9 +12705,11 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     updateOrg: {

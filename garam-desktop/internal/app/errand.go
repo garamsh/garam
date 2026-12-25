@@ -30,6 +30,11 @@ func (k errandKeys) Spent(ctx context.Context, bot string) (bool, error) {
 	return spent[bot], err
 }
 
+// DayLimits implements errand.Keys.
+func (k errandKeys) DayLimits(ctx context.Context, bot string) (string, error) {
+	return k.secrets.DayLimits(ctx, bot)
+}
+
 // errandBots reads the errands' Bots by the owner's bot each does them
 // for, whose model keys they are given.
 func errandBots(workspaces errand.Repository) func(context.Context) (map[string][]string, error) {

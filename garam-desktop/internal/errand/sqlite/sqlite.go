@@ -19,19 +19,22 @@ var _ errand.Repository = (*Repository)(nil)
 // New returns the repository over db, which store opened.
 func New(db *sql.DB) *Repository { return &Repository{db: db} }
 
-const columns = "name, org, page, bot, bot_name, conversation, errand, run, message, last_run_at, why"
+const columns = "name, org, page, bot, bot_name, conversation, errand, run, message, last_run_at, why, stopped_at, day_limits"
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scan(s scanner) (errand.Workspace, error) {
 	var (
-		w    errand.Workspace
-		last int64
+		w             errand.Workspace
+		last, stopped int64
 	)
-	if err := s.Scan(&w.Name, &w.Org, &w.Page, &w.Bot, &w.BotName, &w.Conversation, &w.Errand, &w.Run, &w.Message, &last, &w.Why); err != nil {
+	if err := s.Scan(&w.Name, &w.Org, &w.Page, &w.Bot, &w.BotName, &w.Conversation, &w.Errand, &w.Run, &w.Message, &last, &w.Why, &stopped, &w.DayLimits); err != nil {
 		return errand.Workspace{}, err
 	}
 	w.LastRun = time.Unix(0, last).UTC()
+	if stopped != 0 {
+		w.Stopped = time.Unix(0, stopped).UTC()
+	}
 	return w, nil
 }
 
@@ -66,10 +69,15 @@ func (r *Repository) Workspace(ctx context.Context, name string) (errand.Workspa
 
 // Keep implements errand.Repository.
 func (r *Repository) Keep(ctx context.Context, w errand.Workspace) error {
-	_, err := r.db.ExecContext(ctx, "INSERT INTO errand_workspaces ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "+
+	var stopped int64
+	if !w.Stopped.IsZero() {
+		stopped = w.Stopped.UnixNano()
+	}
+	_, err := r.db.ExecContext(ctx, "INSERT INTO errand_workspaces ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "+
 		"ON CONFLICT (name) DO UPDATE SET bot_name = excluded.bot_name, errand = excluded.errand, run = excluded.run, "+
-		"message = excluded.message, last_run_at = excluded.last_run_at, why = excluded.why",
-		w.Name, w.Org, w.Page, w.Bot, w.BotName, w.Conversation, w.Errand, w.Run, w.Message, w.LastRun.UnixNano(), w.Why)
+		"message = excluded.message, last_run_at = excluded.last_run_at, why = excluded.why, "+
+		"stopped_at = excluded.stopped_at, day_limits = excluded.day_limits",
+		w.Name, w.Org, w.Page, w.Bot, w.BotName, w.Conversation, w.Errand, w.Run, w.Message, w.LastRun.UnixNano(), w.Why, stopped, w.DayLimits)
 	if err != nil {
 		return errorx.Wrap(err, "keep the errand's workspace")
 	}

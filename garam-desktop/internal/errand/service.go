@@ -57,6 +57,10 @@ const (
 	keptIdle   = 90 * 24 * time.Hour
 )
 
+// goesOnFor is how long after its run ended an errand goes on by itself,
+// as long as one its owner gave waits at garam (ADR-0398 decision 14).
+const goesOnFor = 7 * 24 * time.Hour
+
 // Service takes the errands that wait for this PC, runs each in a Bot
 // of its own and answers its bot's calls.
 type Service struct {
@@ -194,7 +198,7 @@ func (s *Service) resume(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	kept = slices.DeleteFunc(kept, func(w Workspace) bool { return !w.Why.passes() || s.busy(w.Bot) })
+	kept = slices.DeleteFunc(kept, func(w Workspace) bool { return !w.goesOn() || s.busy(w.Bot) })
 	if len(kept) == 0 {
 		return false, nil
 	}
@@ -593,10 +597,31 @@ func (s *Service) Unable(ctx context.Context, bot string) (Reason, error) {
 	if err != nil {
 		return "", fmt.Errorf("read what the bot used of its key: %w", err)
 	}
-	if spent {
-		return ReasonKeyLimit, nil
+	if !spent {
+		spent, err = s.spentBefore(ctx, bot)
 	}
-	return "", nil
+	if err != nil || !spent {
+		return "", err
+	}
+	return ReasonKeyLimit, nil
+}
+
+// spentBefore says whether a run of the bot's errands ended today for a
+// limit its owner has not changed since.
+func (s *Service) spentBefore(ctx context.Context, bot string) (bool, error) {
+	kept, err := s.repository.Workspaces(ctx)
+	if err != nil {
+		return false, err
+	}
+	kept = slices.DeleteFunc(kept, func(w Workspace) bool { return w.BotName != bot || w.DayLimits == "" })
+	if len(kept) == 0 {
+		return false, nil
+	}
+	limits, err := s.keys.DayLimits(ctx, bot)
+	if err != nil {
+		return false, fmt.Errorf("read the limits of the bot's keys: %w", err)
+	}
+	return slices.ContainsFunc(kept, func(w Workspace) bool { return w.spent(limits) }), nil
 }
 
 // begins says whether the bot's engine, where it has not answered, was

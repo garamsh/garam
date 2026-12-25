@@ -2,6 +2,8 @@
 -- task and personal bot, kept while its conversation is. message is
 -- what the run at work gave it, and empty while none is. why is why the
 -- last run ended without a word of the bot's, where that is known.
+-- stopped_at is when it did, 0 where none did, and day_limits what the
+-- bot could use of its model keys in a day then, where that ended it.
 CREATE TABLE errand_workspaces (
   name TEXT PRIMARY KEY,
   org TEXT NOT NULL,
@@ -14,6 +16,8 @@ CREATE TABLE errand_workspaces (
   message TEXT NOT NULL,
   last_run_at INTEGER NOT NULL,
   why TEXT NOT NULL,
+  stopped_at INTEGER NOT NULL,
+  day_limits TEXT NOT NULL,
   UNIQUE (org, page, bot, conversation)
 );
 

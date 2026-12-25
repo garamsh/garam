@@ -304,6 +304,9 @@ type Keys interface {
 	// Spent says whether the bot used up a model key's tokens for the
 	// day, its errands' among them.
 	Spent(ctx context.Context, bot string) (bool, error)
+	// DayLimits names the bot's model keys with the tokens its owner lets
+	// it use of each in a day, empty where they set no such limit.
+	DayLimits(ctx context.Context, bot string) (string, error)
 }
 
 // Workspace is the Bot one task and bot works in, kept while its
@@ -326,6 +329,22 @@ type Workspace struct {
 	// Why is why the last run ended without a word of its bot's, empty
 	// where it did not or nothing is known of it.
 	Why Reason
+	// Stopped is when that was, and stays once Why is forgotten.
+	Stopped time.Time
+	// DayLimits are the Keys.DayLimits of the bot then, where a day's
+	// limit ended the run.
+	DayLimits string
+}
+
+// goesOn says whether w's errand may still go on by itself.
+func (w Workspace) goesOn() bool { return w.Why.passes() && time.Since(w.Stopped) < goesOnFor }
+
+// spent says whether the day that limits ended w's run in lasts and they
+// are the same. What was used is counted while the app runs alone, so an
+// app started again knows of it by this.
+func (w Workspace) spent(limits string) bool {
+	const day = 24 * time.Hour
+	return w.DayLimits != "" && w.DayLimits == limits && !w.Stopped.Before(time.Now().UTC().Truncate(day))
 }
 
 // Passage is a part of the owner's own words that a bot was to write

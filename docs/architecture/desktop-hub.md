@@ -763,8 +763,10 @@ once the registered bot's record carries the value (#2779;
     under the task say why. A reason the hub does not know holds it back.
   - A bot that is paused or deleted has its run cut at once. A paused one
     goes on where it was by itself once its owner starts it again,
-    wherever they do, and one that a day's limit ended goes on once the
-    limit lets it. Both take their turn among what waits. A bot made
+    wherever they do, and one that a day's limit ended goes on the next
+    day by UTC, or once its owner changes the limit, also where the app
+    was started again meanwhile. Neither does 7 days after its run ended.
+    Both take their turn among what waits. A bot made
     again under the name of a deleted one goes on with nothing. One that
     is stopped elsewhere counts as paused after 30 seconds, since a change
     of its settings stops it for a moment.

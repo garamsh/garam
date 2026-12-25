@@ -1,7 +1,8 @@
 # ADR 0419: an errand runs in a hidden bot of its own, on a personal plan or a key behind the gateway, and says in a line why it cannot
 
 > Status: accepted; supersedes in part ADR-0398 (the sign-ins of
-> decision 12's table)
+> decision 12's table, and decision 14's "one press is one run": two
+> runs that ended go on by themselves, decision 4 here)
 > Date: 2026-12-24
 
 ## Context
@@ -37,8 +38,12 @@ settings are its own to send and what they bring is not known.
    while it does one has the run cut at once: what it wrote stays,
    nothing is written after, and it goes on in its workspace by itself
    once its owner starts it again, wherever they do. A run that a day's
-   limit ended goes on by itself too, once the limit lets it. A run that
-   ended for anything else waits for its owner to start it.
+   limit ended goes on by itself too, on the next day by UTC or once its
+   owner changes the limit. What was used is counted while the app runs
+   alone, so when the run ended is kept with the limits of then, and an
+   app started again does not use the limit up once more. Both go on
+   within 7 days of the run's end, as long as decision 14 of ADR-0398
+   has a pick wait. Every other run waits for its owner to start it.
 5. **An errand reaches its bot's own model keys, by a link to that bot's
    LLM socket**, and no other secret. A limit the owner set on a key is
    for all the bot uses, and the gateway counts by the workspace a

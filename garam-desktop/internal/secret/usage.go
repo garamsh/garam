@@ -2,6 +2,7 @@ package secret
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -147,15 +148,12 @@ func (l *Ledger) spent(binding string, now time.Time) bool {
 	})
 }
 
-// Spent implements Service.
-func (s *service) Spent(ctx context.Context) (map[string]bool, error) {
-	spent := map[string]bool{}
-	if s.usage == nil {
-		return spent, nil
-	}
+// eachDayLimit calls each for every bot of every model key that has a
+// limit of tokens a day.
+func (s *service) eachDayLimit(ctx context.Context, each func(k Secret, bot string)) error {
 	kept, err := s.repository.List(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, k := range kept {
 		if k.Kind != KindModel || k.Limits.TokensPerDay == 0 {
@@ -163,15 +161,45 @@ func (s *service) Spent(ctx context.Context) (map[string]bool, error) {
 		}
 		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, bot := range bots {
-			if s.usage.spent(GatewayName(k.ID, bot), s.now()) {
-				spent[bot] = true
-			}
+			each(k, bot)
 		}
 	}
+	return nil
+}
+
+// Spent implements Service.
+func (s *service) Spent(ctx context.Context) (map[string]bool, error) {
+	spent := map[string]bool{}
+	if s.usage == nil {
+		return spent, nil
+	}
+	err := s.eachDayLimit(ctx, func(k Secret, bot string) {
+		if s.usage.spent(GatewayName(k.ID, bot), s.now()) {
+			spent[bot] = true
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
 	return spent, nil
+}
+
+// DayLimits implements Service.
+func (s *service) DayLimits(ctx context.Context, bot string) (string, error) {
+	var limits []string
+	err := s.eachDayLimit(ctx, func(k Secret, of string) {
+		if of == bot {
+			limits = append(limits, fmt.Sprintf("%s=%d", k.ID, k.Limits.TokensPerDay))
+		}
+	})
+	if err != nil {
+		return "", err
+	}
+	slices.Sort(limits)
+	return strings.Join(limits, " "), nil
 }
 
 // WithUsage answers, on each bot given a model key, the usage ledger

@@ -112,3 +112,43 @@ func TestSpent_IsABotThatUsedUpTheTokensOfItsDay(t *testing.T) {
 	reached(connection.LimitTokensPerDay)
 	is(map[string]bool{"ann": true})
 }
+
+// What a bot used is counted anew once the app starts again, and what
+// its owner lets it use is as it was until they change it.
+func TestDayLimits_StayAsTheyAreWhereTheCountBeginsAnew(t *testing.T) {
+	open, _, _ := restartable(t)
+	ledger := secret.NewLedger()
+	secrets := open(&gateway{held: map[string]kept{}}, secret.WithUsage(ledger))
+	key, err := secrets.Add(t.Context(), secret.NewSecret{
+		Name: "Claude key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-opus-5-5"},
+		Limits: secret.Limits{TokensPerDay: 1000},
+	})
+	require.NoError(t, err)
+	require.NoError(t, secrets.Give(t.Context(), key.ID, "ann"))
+	is := func(bot, want string) {
+		t.Helper()
+		got, err := secrets.DayLimits(t.Context(), bot)
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
+	}
+	ledger.Add(secret.UsageEvent{Binding: secret.GatewayName(key.ID, "ann"), Model: "claude-opus", At: time.Now(), Reached: true, Limit: connection.LimitTokensPerDay})
+	spent, err := secrets.Spent(t.Context())
+	require.NoError(t, err)
+	require.True(t, spent["ann"])
+	is("ann", key.ID+"=1000")
+	is("bob", "")
+
+	secrets = open(&gateway{held: map[string]kept{}}, secret.WithUsage(secret.NewLedger()))
+	spent, err = secrets.Spent(t.Context())
+	require.NoError(t, err)
+	assert.False(t, spent["ann"])
+	is("ann", key.ID+"=1000")
+
+	for limits, want := range map[secret.Limits]string{
+		{TokensPerDay: 1000, RequestsPerMinute: 5}: key.ID + "=1000", {TokensPerDay: 2000}: key.ID + "=2000", {}: "",
+	} {
+		_, err = secrets.Change(t.Context(), key.ID, secret.Change{Name: "Claude key", Limits: limits, AllowedModels: []string{"claude-opus-5-5"}})
+		require.NoError(t, err)
+		is("ann", want)
+	}
+}

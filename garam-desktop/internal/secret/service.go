@@ -68,6 +68,10 @@ type Service interface {
 	// Spent answers the bots that used up the tokens a model key of
 	// theirs has for the day, as far as the gateway's records were read.
 	Spent(ctx context.Context) (map[string]bool, error)
+	// DayLimits names the model keys of the bot that have a limit of
+	// tokens a day, each with it, empty where none has. It changes with
+	// the limits alone.
+	DayLimits(ctx context.Context, bot string) (string, error)
 	// ForgetDecisions forgets what the bots were allowed by their
 	// organizations' decisions, those asked for now included, as at a
 	// sign-in and a sign-out. The next SyncGateway, which GatewayBehind

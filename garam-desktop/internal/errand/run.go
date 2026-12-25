@@ -178,7 +178,12 @@ func (r *run) keepWhy(ctx context.Context) {
 	}
 	w, found, err := r.service.repository.Workspace(ctx, r.workspace.Name)
 	if err == nil && found {
-		w.Why = r.why
+		w.Why, w.Stopped = r.why, time.Now().UTC()
+		if r.why == ReasonKeyLimit {
+			w.DayLimits, err = r.service.keys.DayLimits(ctx, r.bot)
+		}
+	}
+	if err == nil && found {
 		err = r.service.repository.Keep(ctx, w)
 	}
 	if err != nil {

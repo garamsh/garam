@@ -27,7 +27,7 @@ func TestRepository_KeepsEachWorkspaceWithItsPassages(t *testing.T) {
 	require.NoError(t, r.Keep(t.Context(), second))
 	require.NoError(t, r.Keep(t.Context(), first))
 	first.BotName, first.Errand, first.Run, first.Message, first.LastRun = "scouter", "e2", 4, "", time.Unix(9, 0).UTC()
-	first.Why = errand.ReasonKeyLimit
+	first.Why, first.Stopped, first.DayLimits = errand.ReasonKeyLimit, time.Unix(10, 0).UTC(), "k1=1000"
 	require.NoError(t, r.Keep(t.Context(), first))
 
 	all, err := r.Workspaces(t.Context())

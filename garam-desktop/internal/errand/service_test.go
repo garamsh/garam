@@ -417,7 +417,16 @@ type keys struct {
 	place    *place
 	followed []int
 	err      error
-	spent    bool
+	// spent is what was counted since the app started, and limits what
+	// the owner set.
+	spent  bool
+	limits string
+}
+
+func (k *keys) DayLimits(context.Context, string) (string, error) {
+	k.place.mu.Lock()
+	defer k.place.mu.Unlock()
+	return k.limits, nil
 }
 
 func (k *keys) Spent(context.Context, string) (bool, error) {
@@ -447,7 +456,7 @@ type rig struct {
 func start(t *testing.T, g *garam, p *place, m *memory) *rig {
 	t.Helper()
 	n := 0
-	r := &rig{garam: g, place: p, kept: m, keys: &keys{place: p}}
+	r := &rig{garam: g, place: p, kept: m, keys: &keys{place: p, limits: "k1=1000"}}
 	r.Service = errand.NewService(g, p, r.keys, m, func() string { n++; return "errand-" + string(rune('0'+n)) })
 	r.run(t)
 	return r
@@ -1182,6 +1191,10 @@ func TestRun_ADayWhoseTokensAreUsedUpIsWhyARunEnded(t *testing.T) {
 		why, err := r.Stopped(t.Context(), "e1", 1)
 		require.NoError(t, err)
 		assert.Equal(t, errand.ReasonKeyLimit, why)
+		kept, _, err := r.kept.Workspace(t.Context(), "errand-1")
+		require.NoError(t, err)
+		assert.Equal(t, "k1=1000", kept.DayLimits)
+		assert.WithinDuration(t, time.Now(), kept.Stopped, time.Minute)
 
 		after(23 * time.Hour)
 		assert.Len(t, g.words(), 2, "nothing goes on until there are more")
@@ -1189,7 +1202,7 @@ func TestRun_ADayWhoseTokensAreUsedUpIsWhyARunEnded(t *testing.T) {
 		r.keys.spent = false
 		p.turn = r.says(t, finish)
 		p.mu.Unlock()
-		after(11 * time.Second)
+		after(time.Hour)
 		assert.Equal(t, []string{"restart e1", "take e1", "finish "}, g.words()[2:], "and then it goes on by itself")
 		why, err = r.Stopped(t.Context(), "e1", 1)
 		require.NoError(t, err)
@@ -1200,7 +1213,7 @@ func TestRun_ADayWhoseTokensAreUsedUpIsWhyARunEnded(t *testing.T) {
 func TestRun_WhatPassedLetsNoErrandGoOnThatIsNotToBe(t *testing.T) {
 	paused := func() errand.Workspace {
 		return errand.Workspace{Name: "errand-0", Org: "acme", Page: "p", Bot: scout, BotName: "scout", Conversation: 1,
-			Errand: "e1", Run: 1, Why: errand.ReasonPaused, LastRun: time.Now()}
+			Errand: "e1", Run: 1, Why: errand.ReasonPaused, LastRun: time.Now(), Stopped: time.Now()}
 	}
 	for name, c := range map[string]struct {
 		change func(*garam, *errand.Workspace)
@@ -1212,6 +1225,10 @@ func TestRun_WhatPassedLetsNoErrandGoOnThatIsNotToBe(t *testing.T) {
 		"garam does not answer":       {func(g *garam, _ *errand.Workspace) { g.down["restart"] = errors.New("no answer") }, nil, true},
 		"its bot is switched off":     {func(g *garam, _ *errand.Workspace) { g.bots[0].Off = true }, nil, true},
 		"it failed for another thing": {func(_ *garam, w *errand.Workspace) { w.Why = "noModelKey" }, nil, true},
+		"it ended 7 days ago":         {func(_ *garam, w *errand.Workspace) { w.Stopped = time.Now().Add(-7 * 24 * time.Hour) }, nil, true},
+		"a day's limit ended it 7 days ago": {func(_ *garam, w *errand.Workspace) {
+			w.Why, w.DayLimits, w.Stopped = errand.ReasonKeyLimit, "k1=1000", time.Now().Add(-7*24*time.Hour)
+		}, nil, true},
 		"the owner started it again": {func(g *garam, _ *errand.Workspace) {
 			g.errands["e1"].State, g.errands["e1"].Run = errand.StateOver, 2
 		}, []string{"restart e1"}, false},
@@ -1240,7 +1257,7 @@ func TestRun_ErrandsThatGoOnTakeTheirTurns(t *testing.T) {
 		for _, id := range []string{"e1", "e2"} {
 			all = append(all, errand.Errand{ID: id, Org: "acme", Page: id, Bot: scout, Run: 1, State: errand.StateStopped})
 			m.kept["errand-"+id] = errand.Workspace{Name: "errand-" + id, Org: "acme", Page: id, Bot: scout, BotName: "scout", Conversation: 1,
-				Errand: id, Run: 1, Why: errand.ReasonPaused, LastRun: time.Now()}
+				Errand: id, Run: 1, Why: errand.ReasonPaused, LastRun: time.Now(), Stopped: time.Now()}
 		}
 		g := newGaram(all...)
 		r := start(t, g, newPlace(), m)
@@ -1291,7 +1308,7 @@ func TestRun_ABotMadeAgainUnderItsNameGoesOnWithNothingOfTheOneBefore(t *testing
 				g.bots = []errand.OwnBot{{Name: "scout", GRN: c.grn}}
 				p.bots["errand-0"] = true
 				w := kept
-				w.LastRun = time.Now()
+				w.LastRun, w.Stopped = time.Now(), time.Now()
 				m := newMemory(w)
 				r := drive(t, g, p, m, finish)
 				defer r.stop()
@@ -1314,7 +1331,7 @@ func TestRun_WhyARunEndedIsForgottenOnceTheErrandWaitsAgain(t *testing.T) {
 		g, p := newGaram(e), newPlace()
 		p.reason = "noModelKey"
 		r := start(t, g, p, newMemory(errand.Workspace{Name: "errand-0", Org: "acme", Page: "p", Bot: scout, BotName: "scout",
-			Conversation: 1, Errand: "e1", Run: 1, Why: "noModelKey", LastRun: time.Now()}))
+			Conversation: 1, Errand: "e1", Run: 1, Why: "noModelKey", LastRun: time.Now(), Stopped: time.Now()}))
 		defer r.stop()
 		after(time.Minute)
 		assert.Empty(t, g.words())
@@ -1322,4 +1339,47 @@ func TestRun_WhyARunEndedIsForgottenOnceTheErrandWaitsAgain(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, why)
 	})
+}
+
+// What the bot used is counted while the app runs alone: an app started
+// again has counted nothing, and would use up the limit once more.
+func TestRun_AnAppStartedAgainGoesOnWithNothingADaysLimitEndedToday(t *testing.T) {
+	const until = 23*time.Hour + 50*time.Minute
+	for name, c := range map[string]struct {
+		change func(*rig)
+		wait   time.Duration
+		held   bool
+	}{
+		"the same day":                       {func(*rig) {}, until, true},
+		"the same day, started by its owner": {func(r *rig) { r.garam.set(func() { r.garam.errands["e1"].State = errand.StateWaiting }) }, until, true},
+		"the day after":                      {func(*rig) {}, until + 11*time.Minute, false},
+		"the owner changed the limit":        {func(r *rig) { r.keys.limits = "k1=2000" }, time.Minute, false},
+		"the owner took the limit off":       {func(r *rig) { r.keys.limits = "" }, time.Minute, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				e := waiting()
+				e.State, e.Run = errand.StateStopped, 1
+				g := newGaram(e)
+				m := newMemory(errand.Workspace{Name: "errand-0", Org: "acme", Page: "p", Bot: scout, BotName: "scout", Conversation: 1,
+					Errand: "e1", Run: 1, LastRun: time.Now(), Stopped: time.Now(), Why: errand.ReasonKeyLimit, DayLimits: "k1=1000"})
+				// The rig's keys are new, and so is what they counted.
+				r := start(t, g, newPlace(), m)
+				defer r.stop()
+				r.place.mu.Lock()
+				c.change(r)
+				r.place.mu.Unlock()
+				after(c.wait)
+				why, err := r.Unable(t.Context(), "scout")
+				require.NoError(t, err)
+				if c.held {
+					assert.Empty(t, g.words())
+					assert.Equal(t, errand.ReasonKeyLimit, why)
+					return
+				}
+				assert.Equal(t, []string{"restart e1", "take e1"}, g.words())
+				assert.Empty(t, why)
+			})
+		})
+	}
 }

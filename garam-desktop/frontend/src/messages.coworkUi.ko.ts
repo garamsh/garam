@@ -73,6 +73,7 @@ export const coworkWordsKo: Record<Word, string> = {
   minutesAgo: "{n}분 전",
   hoursAgo: "{n}시간 전",
   daysAgo: "{n}일 전",
+  formerMember: "나간 사람",
   "role.view": "보기",
   "role.comment": "댓글",
   "role.edit": "편집",

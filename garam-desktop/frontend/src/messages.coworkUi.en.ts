@@ -73,6 +73,7 @@ export const coworkWordsEn: Record<Word, string> = {
   minutesAgo: "{n} min ago",
   hoursAgo: "{n} h ago",
   daysAgo: "{n} d ago",
+  formerMember: "Former member",
   "role.view": "view",
   "role.comment": "comment",
   "role.edit": "edit",

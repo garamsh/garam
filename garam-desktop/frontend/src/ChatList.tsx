@@ -294,7 +294,9 @@ export function ChatList({
                     name: one.name,
                     count: beside,
                   })}
-                  className="absolute right-2.5 bottom-1"
+                  // Above the row's menu button, which is laid over this
+                  // corner and takes the press even while unseen.
+                  className="absolute right-2.5 bottom-1 z-10"
                 />
               </div>
             </ManagedChatRow>

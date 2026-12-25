@@ -13289,8 +13289,8 @@ type ClientInterface interface {
 	// PutMyWebhookWithBody Make an automation's webhook, or name another bot for it.
 	//
 	// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
-	// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
-	// A garam of before answers 404.
+	// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+	// A garam of before, which has no such route, answers 404 with no problem body.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -13300,8 +13300,8 @@ type ClientInterface interface {
 	// PutMyWebhook Make an automation's webhook, or name another bot for it.
 	//
 	// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
-	// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
-	// A garam of before answers 404.
+	// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+	// A garam of before, which has no such route, answers 404 with no problem body.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -13310,8 +13310,8 @@ type ClientInterface interface {
 
 	// ReplaceMyWebhookSecret Put a new secret in the place of a webhook's.
 	//
-	// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404.
-	// A garam of before answers 404.
+	// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404 with a problem body whose `kind` is `not_found`.
+	// A garam of before, which has no such route, answers 404 with no problem body.
 	//
 	// Corresponds with POST /v1/me/webhooks/{automation}/secret (the `ReplaceMyWebhookSecret` operationId).
 	ReplaceMyWebhookSecret(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17722,7 +17722,7 @@ type ClientInterface interface {
 	//
 	// Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
 	// 202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
-	// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. One that was refused is not kept and can be sent again.
+	// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. The IPv6 addresses of one /64 are one client, and those of one /48 send 30,000 a minute together. 503 says that garam cannot take requests now. One answered 429 or 503 is not kept and can be sent again. 400 is a request that is malformed, as one with two signatures is, and the same request will be refused again.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -19806,8 +19806,8 @@ func (c *Client) DeleteMyWebhook(ctx context.Context, automation WebhookAutomati
 // PutMyWebhookWithBody Make an automation's webhook, or name another bot for it.
 //
 // The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
-// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
-// A garam of before answers 404.
+// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+// A garam of before, which has no such route, answers 404 with no problem body.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19827,8 +19827,8 @@ func (c *Client) PutMyWebhookWithBody(ctx context.Context, automation WebhookAut
 // PutMyWebhook Make an automation's webhook, or name another bot for it.
 //
 // The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
-// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
-// A garam of before answers 404.
+// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+// A garam of before, which has no such route, answers 404 with no problem body.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -19847,8 +19847,8 @@ func (c *Client) PutMyWebhook(ctx context.Context, automation WebhookAutomation,
 
 // ReplaceMyWebhookSecret Put a new secret in the place of a webhook's.
 //
-// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404.
-// A garam of before answers 404.
+// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404 with a problem body whose `kind` is `not_found`.
+// A garam of before, which has no such route, answers 404 with no problem body.
 //
 // Corresponds with POST /v1/me/webhooks/{automation}/secret (the `ReplaceMyWebhookSecret` operationId).
 func (c *Client) ReplaceMyWebhookSecret(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -29274,7 +29274,7 @@ func (c *Client) PlaceOrder(ctx context.Context, productID ProductID, body Place
 //
 // Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
 // 202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
-// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. One that was refused is not kept and can be sent again.
+// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. The IPv6 addresses of one /64 are one client, and those of one /48 send 30,000 a minute together. 503 says that garam cannot take requests now. One answered 429 or 503 is not kept and can be sent again. 400 is a request that is malformed, as one with two signatures is, and the same request will be refused again.
 //
 // Takes any type of body and a specified content type.
 //
@@ -53526,8 +53526,8 @@ type ClientWithResponsesInterface interface {
 	// PutMyWebhookWithBodyWithResponse Make an automation's webhook, or name another bot for it.
 	//
 	// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
-	// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
-	// A garam of before answers 404.
+	// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+	// A garam of before, which has no such route, answers 404 with no problem body.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -53537,8 +53537,8 @@ type ClientWithResponsesInterface interface {
 	// PutMyWebhookWithResponse Make an automation's webhook, or name another bot for it.
 	//
 	// The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
-	// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
-	// A garam of before answers 404.
+	// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+	// A garam of before, which has no such route, answers 404 with no problem body.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -53547,8 +53547,8 @@ type ClientWithResponsesInterface interface {
 
 	// ReplaceMyWebhookSecretWithResponse Put a new secret in the place of a webhook's.
 	//
-	// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404.
-	// A garam of before answers 404.
+	// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404 with a problem body whose `kind` is `not_found`.
+	// A garam of before, which has no such route, answers 404 with no problem body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -58405,7 +58405,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
 	// 202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
-	// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. One that was refused is not kept and can be sent again.
+	// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. The IPv6 addresses of one /64 are one client, and those of one /48 send 30,000 a minute together. 503 says that garam cannot take requests now. One answered 429 or 503 is not kept and can be sent again. 400 is a request that is malformed, as one with two signatures is, and the same request will be refused again.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -90882,14 +90882,23 @@ type ReceiveWebhookResponse429Headers struct {
 type ReceiveWebhookResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
 	ApplicationproblemJSON413 *Error
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *ReceiveWebhookResponse429Headers
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReceiveWebhookResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
 }
 
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
@@ -90905,6 +90914,11 @@ func (r ReceiveWebhookResponse) GetApplicationproblemJSON413() *Error {
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
 func (r ReceiveWebhookResponse) GetApplicationproblemJSON429() *Error {
 	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ReceiveWebhookResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -92676,8 +92690,8 @@ func (c *ClientWithResponses) DeleteMyWebhookWithResponse(ctx context.Context, a
 // PutMyWebhookWithBodyWithResponse Make an automation's webhook, or name another bot for it.
 //
 // The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
-// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
-// A garam of before answers 404.
+// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+// A garam of before, which has no such route, answers 404 with no problem body.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -92693,8 +92707,8 @@ func (c *ClientWithResponses) PutMyWebhookWithBodyWithResponse(ctx context.Conte
 // PutMyWebhookWithResponse Make an automation's webhook, or name another bot for it.
 //
 // The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
-// A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
-// A garam of before answers 404.
+// A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+// A garam of before, which has no such route, answers 404 with no problem body.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -92709,8 +92723,8 @@ func (c *ClientWithResponses) PutMyWebhookWithResponse(ctx context.Context, auto
 
 // ReplaceMyWebhookSecretWithResponse Put a new secret in the place of a webhook's.
 //
-// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404.
-// A garam of before answers 404.
+// Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404 with a problem body whose `kind` is `not_found`.
+// A garam of before, which has no such route, answers 404 with no problem body.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -100591,7 +100605,7 @@ func (c *ClientWithResponses) PlaceOrderWithResponse(ctx context.Context, produc
 //
 // Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
 // 202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
-// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. One that was refused is not kept and can be sent again.
+// Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. The IPv6 addresses of one /64 are one client, and those of one /48 send 30,000 a minute together. 503 says that garam cannot take requests now. One answered 429 or 503 is not kept and can be sent again. 400 is a request that is malformed, as one with two signatures is, and the same request will be refused again.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -126869,6 +126883,13 @@ func ParseReceiveWebhookResponse(rsp *http.Response) (*ReceiveWebhookResponse, e
 	case rsp.StatusCode == 202:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -126889,6 +126910,13 @@ func ParseReceiveWebhookResponse(rsp *http.Response) (*ReceiveWebhookResponse, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 

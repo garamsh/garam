@@ -5704,12 +5704,13 @@ paths:
         automation has a webhook, `bot` takes the place of the bot it
         had, its address and its secret stay, and the answer is 200.
 
-        A `bot` that is not a personal bot of the caller's is 404. A
-        person holds at most 10: 409 `webhook.too_many` past that. Where
-        the secret cannot be sealed nothing is made and the answer is
-        503.
+        A `bot` that is not a personal bot of the caller's is 404 with a
+        problem body whose `kind` is `not_found`. A person holds at most
+        10: 409 `webhook.too_many` past that. Where the secret cannot be
+        sealed nothing is made and the answer is 503.
 
-        A garam of before answers 404.
+        A garam of before, which has no such route, answers 404 with no
+        problem body.
       parameters:
         - $ref: '#/components/parameters/webhookAutomation'
       requestBody:
@@ -5776,9 +5777,11 @@ paths:
         refused from then on, and every request the webhook holds is
         deleted, those that wait among them: one of them may have been
         signed with a secret that got out (ADR-0428 decision 5). An
-        automation with no webhook is 404.
+        automation with no webhook is 404 with a problem body whose
+        `kind` is `not_found`.
 
-        A garam of before answers 404.
+        A garam of before, which has no such route, answers 404 with no
+        problem body.
       parameters:
         - $ref: '#/components/parameters/webhookAutomation'
       responses:
@@ -5880,8 +5883,12 @@ paths:
         does not tell why. A body over 256 KiB is 413. garam keeps the
         first 32 KiB. 429 is for too many requests of one client, 120 a
         minute to one address and 3,000 in all, for a 21st that would
-        wait at one webhook and for a 101st of one person in 24 hours. One
-        that was refused is not kept and can be sent again.
+        wait at one webhook and for a 101st of one person in 24 hours. The
+        IPv6 addresses of one /64 are one client, and those of one /48
+        send 30,000 a minute together. 503 says that garam cannot take
+        requests now. One answered 429 or 503 is not kept and can be sent
+        again. 400 is a request that is malformed, as one with two
+        signatures is, and the same request will be refused again.
       security: []
       parameters:
         - name: webhook
@@ -5913,6 +5920,8 @@ paths:
       responses:
         '202':
           description: garam has the request.
+        '400':
+          $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
         '413':
@@ -5929,6 +5938,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/bots/{bot}/switch-off:
     get:
       operationId: getBotSwitch

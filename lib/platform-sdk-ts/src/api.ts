@@ -2522,8 +2522,8 @@ export interface paths {
         /**
          * Make an automation's webhook, or name another bot for it.
          * @description The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
-         *     A `bot` that is not a personal bot of the caller's is 404. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
-         *     A garam of before answers 404.
+         *     A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+         *     A garam of before, which has no such route, answers 404 with no problem body.
          */
         put: operations["putMyWebhook"];
         post?: never;
@@ -2549,8 +2549,8 @@ export interface paths {
         put?: never;
         /**
          * Put a new secret in the place of a webhook's.
-         * @description Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404.
-         *     A garam of before answers 404.
+         * @description Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404 with a problem body whose `kind` is `not_found`.
+         *     A garam of before, which has no such route, answers 404 with no problem body.
          */
         post: operations["replaceMyWebhookSecret"];
         delete?: never;
@@ -2614,7 +2614,7 @@ export interface paths {
          * Send a request from outside to an automation.
          * @description Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
          *     202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
-         *     Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. One that was refused is not kept and can be sent again.
+         *     Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. The IPv6 addresses of one /64 are one client, and those of one /48 send 30,000 a minute together. 503 says that garam cannot take requests now. One answered 429 or 503 is not kept and can be sent again. 400 is a request that is malformed, as one with two signatures is, and the same request will be refused again.
          */
         post: operations["receiveWebhook"];
         delete?: never;
@@ -17707,6 +17707,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
             404: components["responses"]["Error"];
             413: components["responses"]["Error"];
             /** @description Too many requests. */
@@ -17720,6 +17721,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Error"];
                 };
             };
+            503: components["responses"]["Error"];
         };
     };
     getBotSwitch: {

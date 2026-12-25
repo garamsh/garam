@@ -157,6 +157,16 @@ describe("one step", () => {
     );
   });
 
+  test("shows a command once, in its box", () => {
+    render(
+      <WorkStepView
+        step={step("a", { kind: "command", command: "pnpm test" })}
+        say={say}
+      />,
+    );
+    expect(screen.getAllByText("pnpm test")).toHaveLength(1);
+  });
+
   test("says that a running command's output comes at its end", () => {
     render(
       <WorkStepView

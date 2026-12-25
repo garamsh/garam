@@ -57,6 +57,7 @@ export function Transcript({
   explained,
   all = entries,
   reply,
+  download,
 }: {
   entries: Entry[];
   left: string;
@@ -88,6 +89,9 @@ export function Transcript({
   all?: Entry[];
   // Starts a reply that quotes a message; absent where none is written.
   reply?: (id: string) => void;
+  // Downloads the file at an index of a message; absent, files are only
+  // named.
+  download?: (id: string, index: number) => void;
 }) {
   const t = useT();
   const format = useFormat();
@@ -142,11 +146,20 @@ export function Transcript({
               className="flex flex-wrap gap-1.5"
             >
               {entry.files.map((file, index) => (
-                <li
-                  key={`${file.name}/${index}`}
-                  className="max-w-48 truncate rounded-md bg-muted px-2 py-0.5 text-xs"
-                >
-                  {file.name}
+                <li key={`${file.name}/${index}`} className="max-w-48">
+                  {download ? (
+                    <button
+                      type="button"
+                      className="block max-w-full truncate rounded-md bg-muted px-2 py-0.5 text-xs outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11"
+                      onClick={() => download(entry.id, index)}
+                    >
+                      {file.name}
+                    </button>
+                  ) : (
+                    <span className="block truncate rounded-md bg-muted px-2 py-0.5 text-xs">
+                      {file.name}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

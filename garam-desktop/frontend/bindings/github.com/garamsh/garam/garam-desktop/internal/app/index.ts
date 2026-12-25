@@ -101,6 +101,7 @@ export type {
     AccountsAnswer,
     BotIsolation,
     BotPermissions,
+    ChatPage,
     ConnectorAnswer,
     CoworkFile,
     CoworkNotices,

@@ -12,6 +12,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { Chat } from "./Chat";
 import type { HubCore, Participant } from "./hub";
 import { ListingState, LoginState, SignInKind, type Core } from "./place";
+import { StarsContext } from "./stars";
 import { stubCore } from "./stubCore";
 import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import {
@@ -120,6 +121,45 @@ test("renames a chat from the row's menu", async () => {
   await waitFor(() =>
     expect(setChat).toHaveBeenCalledWith("ada", { name: "Release notes" }),
   );
+});
+
+test("stars a chat from the row's menu, which a phone's head does not", async () => {
+  const toggle = vi.fn();
+  render(
+    <StarsContext.Provider
+      value={{ all: [], starred: (_, id) => id === "bo", toggle }}
+    >
+      <Chat
+        finding={false}
+        setFinding={() => {}}
+        profile={() => null}
+        newBot={() => {}}
+        signInToClaude={() => {}}
+        core={stubCore({
+          participants: async () => [
+            who("ada", Kind.KindBot, "Ada"),
+            who("bo", Kind.KindBot, "Bo"),
+          ],
+          conversations: async () => [chatWith("ada"), chatWith("bo")],
+          listBots: async () => listed("ada", "bo") as never,
+        })}
+      />
+    </StarsContext.Provider>,
+  );
+
+  await menuOf("Ada", "Star");
+  expect(toggle).toHaveBeenCalledWith({
+    kind: "chat",
+    id: "ada",
+    name: "Ada",
+  });
+
+  await menuOf("Bo", "Remove star");
+  expect(toggle).toHaveBeenLastCalledWith({
+    kind: "chat",
+    id: "bo",
+    name: "Bo",
+  });
 });
 
 test("lists an archived chat only in the archive", async () => {

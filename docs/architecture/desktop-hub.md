@@ -1160,7 +1160,10 @@ hub decides is how a bot reaches them:
     developer mode, the app open or not. It is written when the bot is
     made, by each sync for one made before, and before
     `SetDeveloperMode` turns developer mode on, which changes nothing
-    where it cannot be. A daemon earlier than 0.29.0 keeps the
+    where it cannot be. A sync waits for no change of a bot: one that
+    has a change under way and does not require a sandbox yet is left to
+    the next sync, and turning developer mode on is refused until then.
+    A daemon earlier than 0.29.0 keeps the
     annotation and runs the bot: there no seat's bot is made or started
     from the app, developer mode is not turned on from it while a seat
     has a bot, and one turned on outside the app is stopped only by the

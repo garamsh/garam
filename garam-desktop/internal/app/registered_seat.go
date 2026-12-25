@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"slices"
@@ -51,10 +52,14 @@ func (h registeredHub) RequireSandbox(ctx context.Context, bot string) error {
 	if h.seats == nil {
 		return nil
 	}
-	if err := h.seats.RequireSandbox(ctx, bot); !errors.Is(err, place.ErrNotFound) {
-		return err
+	err := h.seats.RequireSandbox(ctx, bot)
+	if errors.Is(err, place.ErrNotFound) {
+		return nil
 	}
-	return nil
+	if errors.Is(err, place.ErrBotBusy) {
+		return fmt.Errorf("%w: %w", registeredbot.ErrBotBusy, err)
+	}
+	return err
 }
 
 // DeveloperMode implements registeredbot.Hub. A daemon that cannot be
@@ -175,7 +180,7 @@ func (h registeredHub) CreateSeatBot(ctx context.Context, b registeredbot.SeatBo
 	id := seatBotID(b.Name, b.Key)
 	bot, err := h.participants.CreateBot(ctx, participant.NewBot{
 		ID: id, Name: b.Name, Role: RegisteredBotRole, SOUL: b.SOUL, Harness: b.Engine, Model: b.Model,
-		WorkspaceKind: participant.WorkspaceKind(b.WorkspaceKind), Look: look,
+		WorkspaceKind: participant.WorkspaceKind(b.WorkspaceKind), Look: look, Sandboxed: true,
 	})
 	if errors.Is(err, participant.ErrTaken) {
 		// An earlier try made it and stopped before it was kept.

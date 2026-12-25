@@ -3,7 +3,8 @@
 
 /**
  * UpdateService checks garam.sh for a release newer than the running
- * app. It sends nothing but the request for the list.
+ * app, and brings one to this PC. It sends nothing but the requests for
+ * the list and the files of a release.
  * @module
  */
 
@@ -22,4 +23,38 @@ import * as $models from "./models.js";
  */
 export function CheckUpdate(): $CancellablePromise<$models.Update> {
     return $Call.ByID(2593256265);
+}
+
+/**
+ * PrepareUpdate brings the newest release this app may be followed by
+ * to this PC, and answers once it lies there whole and has run. Where
+ * the newest needs one between first, that one is brought. It turns
+ * nothing on. A download that was cut short goes on at the next call.
+ */
+export function PrepareUpdate(): $CancellablePromise<$models.PreparedUpdate> {
+    return $Call.ByID(3287504738);
+}
+
+/**
+ * TryAgain has the next start of the app run that version once more. It
+ * is what a person's press calls.
+ */
+export function TryAgain(version: string): $CancellablePromise<void> {
+    return $Call.ByID(304713579, version);
+}
+
+/**
+ * TurnOnUpdate has the next start of the app run a version that
+ * PrepareUpdate brought. It is what a person's press calls.
+ */
+export function TurnOnUpdate(version: string): $CancellablePromise<void> {
+    return $Call.ByID(3076102355, version);
+}
+
+/**
+ * WentBackFrom answers the version that did not start on this PC and in
+ * whose place this app runs, or "" where that is not so.
+ */
+export function WentBackFrom(): $CancellablePromise<string> {
+    return $Call.ByID(3471782561);
 }

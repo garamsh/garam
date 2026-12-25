@@ -83,10 +83,12 @@ test("the toast and the update notice are in Korean", async () => {
     ...stubCore(),
     checkUpdate: async () => ({
       current: "0.1.0",
+      currentDate: "0001-01-01T00:00:00Z",
       latest: "0.1.1",
       available: true,
       downloadUrl: "https://garam.sh/download",
       viaSystem: false,
+      inApp: false,
     }),
     openLink: vi.fn(),
   };
@@ -98,7 +100,7 @@ test("the toast and the update notice are in Korean", async () => {
     </Toaster>,
   );
   await screen.findByText("새 버전 0.1.1");
-  screen.getByText("설치하면 봇이 하던 일이 끊깁니다.");
+  screen.getByText("패키지를 내려받아 설치하세요. 봇이 하던 일은 이어집니다.");
   screen.getByRole("button", { name: "내려받기" });
   screen.getByRole("button", { name: "닫기" });
 });

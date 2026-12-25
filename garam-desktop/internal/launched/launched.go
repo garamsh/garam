@@ -6,7 +6,9 @@ package launched
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -17,6 +19,9 @@ import (
 	"time"
 
 	"github.com/godbus/dbus/v5"
+
+	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/versions"
 )
 
 // prefix begins the variables the launcher sets.
@@ -122,6 +127,45 @@ func (r *Run) GoesOn() {
 	if err := os.Remove(filepath.Join(r.dir, "ended")); err != nil && !errors.Is(err, os.ErrNotExist) {
 		slog.Error("the launcher goes on taking the app for one asked to end", "error", err)
 	}
+}
+
+// ErrNoLauncher is an app that no launcher started, whose versions are
+// whatever installed it.
+var ErrNoLauncher = errorx.New(errorx.KindFailedPrecondition, "no launcher started this app")
+
+// State asks the launcher what an update of this app goes by.
+func (r *Run) State(ctx context.Context) (versions.Report, error) {
+	var report versions.Report
+	out, err := r.call(ctx, "state")
+	if err == nil {
+		err = errorx.Wrap(json.Unmarshal(out, &report), "read the launcher's state")
+	}
+	return report, err
+}
+
+// TurnOn has the launcher run a version of the app from its next start
+// on.
+func (r *Run) TurnOn(ctx context.Context, version string) error {
+	_, err := r.call(ctx, "turn-on", versions.App, version)
+	return err
+}
+
+// TryAgain has the launcher forget that a version of the app was
+// undone, so that the app's next start picks it as before.
+func (r *Run) TryAgain(ctx context.Context, version string) error {
+	_, err := r.call(ctx, "try-again", versions.App, version)
+	return err
+}
+
+func (r *Run) call(ctx context.Context, args ...string) ([]byte, error) {
+	if r.tool == "" {
+		return nil, ErrNoLauncher
+	}
+	out, err := exec.CommandContext(ctx, r.tool, args...).Output() //nolint:gosec // the launcher names itself
+	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) {
+		err = fmt.Errorf("%w: %s", err, strings.TrimSpace(string(exit.Stderr)))
+	}
+	return out, errorx.Wrap(err, "ask the launcher to "+args[0])
 }
 
 // mark leaves the mark name, on the disk before it returns.

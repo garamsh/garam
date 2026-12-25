@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-import type { HubCore, Update } from "./hub";
+import type { HubCore, PreparedUpdate, Update } from "./hub";
 import { message } from "./message";
 import { useStored } from "./stored";
 
@@ -47,6 +47,87 @@ function useUpdateCheck(
   return checked?.for === key ? checked.at : { state: "checking" };
 }
 
+// Where the app brings its own update, how that stands.
+export type Prepared =
+  | { state: "preparing" }
+  | { state: "done"; update: PreparedUpdate }
+  | { state: "failed"; reason: string };
+
+type UpdateCore = Pick<
+  HubCore,
+  | "checkUpdate"
+  | "prepareUpdate"
+  | "turnOnUpdate"
+  | "wentBackFrom"
+  | "tryUpdateAgain"
+>;
+
+// The version that did not start on this PC, so that the one before runs.
+export type WentBack = {
+  from: string;
+  // The next start tries it again.
+  again: boolean;
+  // Why asking for that failed.
+  failed?: string;
+};
+
+// Asks the launcher once. It is no request to garam.sh, and so is made
+// whether or not the person lets the app look for updates.
+function useWentBack(core: UpdateCore): [WentBack | undefined, () => void] {
+  const [back, setBack] = useState<WentBack>();
+  useEffect(() => {
+    let current = true;
+    core.wentBackFrom().then(
+      (from) => current && from && setBack({ from, again: false }),
+      (error) => console.error("the launcher does not answer", message(error)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [core]);
+  const tryAgain = () => {
+    if (!back) return;
+    core.tryUpdateAgain(back.from).then(
+      () => setBack({ from: back.from, again: true }),
+      (error) =>
+        setBack({ from: back.from, again: false, failed: message(error) }),
+    );
+  };
+  return [back, tryAgain];
+}
+
+// Has the core bring the version a check found, once for each check. It
+// says nothing before it has ended.
+function usePreparedUpdate(
+  core: UpdateCore,
+  checked: Checked | undefined,
+): [Prepared | undefined, (update: PreparedUpdate) => void] {
+  const [prepared, setPrepared] = useState<{ for: Update; at: Prepared }>();
+  const found = checked?.state === "found" ? checked.update : undefined;
+  const wanted = found?.available && found.inApp ? found : undefined;
+  useEffect(() => {
+    if (!wanted) return;
+    let current = true;
+    const ends = (at: Prepared) => {
+      if (current) setPrepared({ for: wanted, at });
+    };
+    core.prepareUpdate().then(
+      (update) => ends({ state: "done", update }),
+      (error) => ends({ state: "failed", reason: message(error) }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [core, wanted]);
+  const change = (update: PreparedUpdate) =>
+    wanted && setPrepared({ for: wanted, at: { state: "done", update } });
+  if (!wanted) return [undefined, change];
+  return [
+    prepared?.for === wanted ? prepared.at : { state: "preparing" },
+    change,
+  ];
+}
+
 // What the app knows of updates, read by the bar and by Settings › This
 // PC › Advanced from the one check the app makes.
 type Updates = {
@@ -54,6 +135,15 @@ type Updates = {
   setChecks: (on: boolean) => void;
   checked: Checked | undefined;
   checkNow: () => void;
+  // Undefined where the app does not bring its own update.
+  prepared: Prepared | undefined;
+  // Turns the version that was prepared on, for the app's next start.
+  turnOn: () => void;
+  // Why turning it on failed.
+  turnOnFailed: string | undefined;
+  // Undefined where no version failed.
+  wentBack: WentBack | undefined;
+  tryAgain: () => void;
 };
 
 const UpdatesContext = createContext<Updates | undefined>(undefined);
@@ -63,17 +153,33 @@ export function UpdatesProvider({
   core,
   children,
 }: {
-  core: Pick<HubCore, "checkUpdate">;
+  core: UpdateCore;
   children: ReactNode;
 }) {
   const [checks, set] = useChecksForUpdates();
   const [again, setAgain] = useState(0);
   const checked = useUpdateCheck(core, checks, again);
+  const [prepared, setPrepared] = usePreparedUpdate(core, checked);
+  const [wentBack, tryAgain] = useWentBack(core);
+  const [failed, setFailed] = useState<{ of: Prepared; reason: string }>();
+  const turnOn = () => {
+    if (prepared?.state !== "done") return;
+    const { update } = prepared;
+    core.turnOnUpdate(update.version).then(
+      () => setPrepared({ ...update, turnedOn: true }),
+      (error) => setFailed({ of: prepared, reason: message(error) }),
+    );
+  };
   const value: Updates = {
     checks,
     setChecks: (on) => set(() => on),
     checked,
     checkNow: () => setAgain((n) => n + 1),
+    prepared,
+    turnOn,
+    turnOnFailed: failed?.of === prepared ? failed?.reason : undefined,
+    wentBack,
+    tryAgain,
   };
   return (
     <UpdatesContext.Provider value={value}>{children}</UpdatesContext.Provider>

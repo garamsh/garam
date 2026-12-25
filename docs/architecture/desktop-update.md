@@ -18,14 +18,15 @@ idle. The packages install the runners' unit and slice, so an update by
 the package manager ends no workspace, and the daemon's unit is of
 `Type=notify` with a watchdog. Of §What is downloaded and what is
 checked, a release tag publishes the signed files and the package holds
-its own `update.json`; no app downloads them yet. The launcher is built,
-with §Versions on disk and the launcher, §A version that does not start
-for a start without the button, and §Data written by a newer version but
-for what the app says of it. Nothing puts a version in a person's folder
-yet, so what it starts is the package's version or the one that
-replaced. There is no button, no egress keeper, no way in Settings to
-try a version again and no root helper. Each section below describes
-what
+its own `update.json`. The app downloads them, checks them, lays the
+version in the person's folder and has the launcher run it from the
+app's next start on, once the person presses. It says where it went back
+from a version and tries that one again. The launcher is built, with
+§Versions on disk and the launcher, §A version that does not start for a
+start without the button, and §Data written by a newer version but for
+what the app says of it. The button does not change the window or the
+daemon yet, and nothing says that the daemon went back. There is no
+egress keeper and no root helper. Each section below describes what
 [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
 decides, in the present tense of the finished design.
 
@@ -441,6 +442,8 @@ urgent line are what a person sets in `packaging/release.json`.
 - **A full disk** is asked about first: the download starts only with
   three times the unpacked size free. A write that fails removes what it
   wrote and leaves the running version alone.
+- **A version the package installed already** is not downloaded. The
+  app's next start runs it, and Settings says so.
 - **A home that runs no programs,** mounted `noexec` or refused by a
   policy such as fapolicyd's, is found by running the new version's
   self-check before the button is shown. There the app offers the
@@ -601,9 +604,20 @@ goes back** to the version that last passed. A bad end is any of these:
   launcher it failed for goes back to it. A name only keeps a version on
   the disk; a launcher goes by its own state alone. The same version
   installed again changes nothing.
+- **What does not count in that folder.** A name whose owner has no
+  account any more keeps nothing; `getent` says so, since an account may
+  come from elsewhere than `/etc/passwd`, and where it cannot say, the
+  name counts. Anyone can fill the folder, so root reads 10,000 names at
+  a time and takes away each that does not count. Where there were more
+  it takes no version away, since one of the names unread may be
+  someone's, and the next upgrade meets fewer. A person's launcher
+  remembers the name it left and does not list the folder.
 - **The refused version is not started or offered again**; a later one
-  is. The app says in one line that it went back and why, and Settings ›
-  This PC › Advanced can try the version again.
+  is. While the app runs in its place, a notice says so in one line with
+  **Try again**, and Settings › This PC › Advanced keeps both once the
+  notice is closed. Trying again has the launcher forget that it was
+  undone. The next start picks it as if for the first time, on a trial
+  and a copy of the data of its own.
 - **After the trial nothing goes back by itself.** A later release is
   the repair, as ADR-0376 decision 11 has it for the repositories.
 

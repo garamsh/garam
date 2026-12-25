@@ -63,6 +63,8 @@ vi.mock("@garam/design/cowork/window/unsent", async (original) => ({
 }));
 
 const openLink = vi.fn();
+// Somebody the space no longer lists.
+const LEFT = "grn:root/iam/user/u-left";
 const show = (space: CoworkSpace, title = "You", id = "") => {
   const core = { coworkSpace: () => space };
   const screenOf = (opening?: CoworkOpening) => (
@@ -1751,4 +1753,28 @@ test.each([
   expect(
     screen.queryByRole("menuitem", { name: /Save as template/ }),
   ).toBeNull();
+});
+
+test("an attendee who left the organization is said as that, and not by an ID", async () => {
+  const space = fakeCowork([coworkNode("Sync", NodeType.NodeSchedule)]);
+  space.nodes[0].schedule!.attendees = [LEFT];
+  show(space, "Acme", "acme");
+
+  fireEvent.click(await row("Sync"));
+
+  expect(
+    await screen.findByRole("button", { name: "Remove Former member" }),
+  ).toBeTruthy();
+  expect(document.body.textContent).not.toContain("u-left");
+});
+
+test("nobody is said to have left the person's own space", async () => {
+  const space = fakeCowork([coworkNode("Sync", NodeType.NodeSchedule)]);
+  space.nodes[0].schedule!.attendees = [LEFT];
+  show(space);
+
+  fireEvent.click(await row("Sync"));
+
+  await screen.findByLabelText("Add an attendee");
+  expect(screen.queryByText("Former member")).toBeNull();
 });

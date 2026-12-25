@@ -264,6 +264,7 @@ export const en = {
   "profile.cancel": "Cancel",
   "profile.organizations": "Organizations",
   "profile.signOut": "Sign out",
+  "profile.deleteAccount": "Delete account",
   "profile.renameFailed": "Couldn’t change the name: {reason}",
 
   "here.title": "Danger zone",

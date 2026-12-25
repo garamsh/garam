@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
@@ -20,6 +20,7 @@ export function SeatDraftDialog({
   initial,
   making,
   save,
+  unsure,
   close,
 }: {
   title: string;
@@ -28,6 +29,7 @@ export function SeatDraftDialog({
   // Making a seat asks for its teams too.
   making?: { teams: Choice[]; team?: string };
   save: (draft: SeatDraft) => Promise<unknown>;
+  unsure?: ComponentProps<typeof SeatDialog>["unsure"];
   close: (done: boolean) => void;
 }) {
   const t = useT();
@@ -52,6 +54,7 @@ export function SeatDraftDialog({
           teams,
         })
       }
+      unsure={unsure}
       close={close}
     >
       <Field label={t("seat.draft.name")}>

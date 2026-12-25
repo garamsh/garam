@@ -87,6 +87,78 @@ test("who manages the organization adds a seat", async () => {
   );
 });
 
+// Sends a new seat named Reception whose answer is lost.
+async function addUnanswered(core: Partial<Core>, sending = () => {}) {
+  const createSeat = vi.fn<Core["createSeat"]>(async () => {
+    sending();
+    throw Object.assign(new Error("no answer"), {
+      cause: { code: "organization.unanswered" },
+    });
+  });
+  manage(
+    stubCore({ createSeat, checkPermissions: answering("allow"), ...core }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Add seat" }));
+  const form = await screen.findByRole("dialog");
+  fireEvent.change(within(form).getByLabelText("Name"), {
+    target: { value: "Reception" },
+  });
+  fireEvent.change(within(form).getByLabelText("Instructions"), {
+    target: { value: "Answer callers." },
+  });
+  fireEvent.click(within(form).getByRole("button", { name: "Add seat" }));
+  return { form, createSeat };
+}
+
+test("an unanswered making whose seat is listed closes the window", async () => {
+  let made = false;
+  await addUnanswered(
+    { orgSeats: async () => (made ? [seat()] : []) },
+    () => (made = true),
+  );
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("an unanswered making that is not listed keeps what was written to send again", async () => {
+  // A seat of that name from before is not the one that was sent.
+  const { form, createSeat } = await addUnanswered({
+    orgSeats: async () => [seat()],
+  });
+
+  expect((await within(form).findByRole("alert")).textContent).toContain(
+    "may have been done",
+  );
+  expect(within(form).getByLabelText("Name")).toHaveProperty(
+    "value",
+    "Reception",
+  );
+  fireEvent.click(within(form).getByRole("button", { name: "Add seat" }));
+  await waitFor(() => expect(createSeat).toHaveBeenCalledTimes(2));
+});
+
+test("an unanswered making is not sent again until the list is read", async () => {
+  let listed: "none" | "unread" | "made" = "none";
+  const { form, createSeat } = await addUnanswered(
+    {
+      orgSeats: async () => {
+        if (listed === "unread") throw new Error("offline");
+        return listed === "made" ? [seat()] : [];
+      },
+    },
+    () => (listed = "unread"),
+  );
+
+  const check = await within(form).findByRole("button", {
+    name: "Check again",
+  });
+  expect(within(form).queryByRole("button", { name: "Add seat" })).toBeNull();
+  listed = "made";
+  fireEvent.click(check);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(createSeat).toHaveBeenCalledTimes(1);
+});
+
 test("writes to the bot in a seat, which has no chat", async () => {
   const mailSeat = vi.fn(async () => {});
   manage(
@@ -289,7 +361,7 @@ test("teams set short of a left team's rights are an error, and saved again with
   await waitFor(() => expect(save).toHaveProperty("disabled", false));
   fireEvent.click(save);
   expect((await within(form).findByRole("alert")).textContent).toContain(
-    "Save the teams again",
+    "Try again",
   );
   fireEvent.click(save);
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

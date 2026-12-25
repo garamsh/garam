@@ -4,7 +4,7 @@ import type { SeatsPort, SeatState } from "@garam/design/seats/port";
 import { useMemo } from "react";
 
 import { useT } from "./i18n";
-import { message } from "./message";
+import { codeOf, message } from "./message";
 import type { Core } from "./place";
 import { answeredInTime } from "./tasks";
 
@@ -48,6 +48,7 @@ export function seatsPort(core: Core, account = ""): SeatsPort {
         id: team.grn,
         name: team.name,
       })),
+    unanswered: (error) => codeOf(error)?.code === "organization.unanswered",
     mayKeep: async (org) => {
       const [answer] = await answeredInTime(
         core.checkPermissions(org, [

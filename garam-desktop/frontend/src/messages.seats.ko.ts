@@ -21,6 +21,7 @@ export const seatsKo: Record<keyof typeof seatsEn, string> = {
   "seat.ask": "부탁",
   "seat.ask.title": "{name} 자리 부탁",
   "seat.cancel": "취소",
+  "seat.check": "다시 확인",
   "seat.confirm.choose": "구성원 선택",
   "seat.confirm.member": "구성원",
   "seat.create.title": "자리 추가",

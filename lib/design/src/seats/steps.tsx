@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "../ui/button";
 import { particles } from "../cowork/errand/josa";
@@ -11,7 +11,7 @@ import {
 import { Textarea } from "../ui/textarea";
 import { ConfirmSeatDialog } from "./confirm-dialog";
 import { Field, SeatDialog } from "./dialog";
-import { SeatDraftDialog, TeamsField } from "./draft-dialog";
+import { type SeatDraft, SeatDraftDialog, TeamsField } from "./draft-dialog";
 import { EndSeatDialog } from "./end-dialog";
 import { useEnv, useT } from "./env";
 import type { Choice, SeatTerms } from "./model";
@@ -131,6 +131,19 @@ function Create({
   const t = useT();
   const read = useCallback(() => port.teams(org), [port, org]);
   const { data, failure } = useOnce<Choice[]>(read);
+  // What was sent, and the seats there were before it.
+  const sent = useRef<{ draft: SeatDraft; before: Set<string> }>(null);
+  const made = async () => {
+    const { draft, before } = sent.current!;
+    const seats = await port.seats(org);
+    const there = seats.some(
+      (one) => !before.has(one.id) && one.name === draft.terms.name,
+    );
+    // Its teams' rights are added after it is made, so an unanswered
+    // making added none.
+    if (there && draft.teams.length > 0) teamsFailed(draft.terms.name);
+    return there;
+  };
   // The form starts with the team it was opened from, so it waits for
   // the teams; ones that cannot be read leave the choice out.
   if (!data && !failure) return null;
@@ -139,11 +152,15 @@ function Create({
       title={t("seat.create.title")}
       action={t("seat.add")}
       making={{ teams: data ?? [], team }}
-      save={(draft) =>
-        port.create(org, draft).then((made) => {
-          if (made.teamsFailed) teamsFailed(draft.terms.name);
-        })
-      }
+      save={async (draft) => {
+        if (port.unanswered) {
+          const seats = await port.seats(org);
+          sent.current = { draft, before: new Set(seats.map((one) => one.id)) };
+        }
+        const answer = await port.create(org, draft);
+        if (answer.teamsFailed) teamsFailed(draft.terms.name);
+      }}
+      unsure={(error) => (port.unanswered?.(error) ? made : undefined)}
       close={close}
     />
   );

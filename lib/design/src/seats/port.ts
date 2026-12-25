@@ -43,6 +43,9 @@ export interface SeatsPort {
   rights: (org: string, seat: string) => Promise<SeatRight[]>;
   members: (org: string) => Promise<Choice[]>;
   teams: (org: string) => Promise<Choice[]>;
+  // Whether a failed step may have been taken all the same, where the
+  // app can tell.
+  unanswered?: (error: unknown) => boolean;
   // Whether the account may make seats and take the organization's
   // steps.
   mayKeep: (org: string) => Promise<boolean>;

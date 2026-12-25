@@ -28,6 +28,7 @@ export type Word =
   | "seat.ask"
   | "seat.ask.title"
   | "seat.cancel"
+  | "seat.check"
   | "seat.change.added"
   | "seat.change.removed"
   | "seat.confirm.choose"

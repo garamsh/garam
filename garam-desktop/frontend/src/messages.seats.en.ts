@@ -20,6 +20,7 @@ export const seatsEn = {
   "seat.ask": "Ask",
   "seat.ask.title": "Ask for the {name} seat",
   "seat.cancel": "Cancel",
+  "seat.check": "Check again",
   "seat.confirm.choose": "Choose a member",
   "seat.confirm.member": "Member",
   "seat.create.title": "Add a seat",

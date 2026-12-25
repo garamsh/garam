@@ -6,12 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/hubtool/hubtooltest"
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -114,6 +117,11 @@ func subject(t *testing.T, garam http.Handler) hubtooltest.Subject {
 			a := do(tool, arguments)
 			if a.Failed {
 				return "", errors.New(a.Text)
+			}
+			// A registered bot is told what to do with a request where
+			// a cluster's is told it is material (ADR-0394 decision 17).
+			if slices.Contains([]string{bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation, bottool.MarkNoticesRead}, tool) {
+				return strings.ReplaceAll(a.Text, bottool.SeatNote, tasktool.Note), nil
 			}
 			return a.Text, nil
 		},

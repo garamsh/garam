@@ -24,11 +24,14 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
@@ -876,4 +879,54 @@ func TestRegisteredBot_ABotItsOwnerStartedAgainRunsOnWhileTheEndIsRepeated(t *te
 	require.NoError(t, err)
 	assert.False(t, described.Stopped)
 	assert.Empty(t, narrowings(placed(t, reg.Bot)))
+}
+
+// A bot registered before seats may hold what its owner gave it, which
+// the app takes back and keeps telling them (ADR-0394 decision 7).
+func TestRegisteredBot_TheOwnersConnectorsAndSecretsAreTakenFromItAndTheOwnersBotKeepsThem(t *testing.T) {
+	s, org, _, _ := beginRegistered(t)
+	ctx := t.Context()
+	helper, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Helper", SOUL: "You help."})
+	require.NoError(t, err)
+	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, err := s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	bot := list[0].Bot
+	notes, err := s.hub.Connectors.Add(ctx, connectors.NewConnector{Name: "Notes", ServerURL: s.connector.URL})
+	require.NoError(t, err)
+	stored, err := s.hub.Secrets.Add(ctx, secret.NewSecret{Name: "Key", Value: "v4lue", Sites: []string{"example.com"}})
+	require.NoError(t, err)
+	require.NoError(t, s.hub.Connectors.Give(ctx, notes.ID, helper.ID))
+	require.NoError(t, s.hub.Secrets.Give(ctx, stored.ID, helper.ID))
+	// The hub gives a registered bot none, so the grants it held from
+	// before are written where they are kept.
+	for action, resource := range map[permission.Action]string{
+		permission.ActionToolCall: notes.ID, permission.ActionSecretUse: stored.ID,
+	} {
+		require.NoError(t, permissionsqlite.New(s.db).AddGrant(ctx, permission.Grant{Principal: bot, Action: action, Resource: resource}))
+	}
+
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+
+	connected, err := s.hub.Connectors.List(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []string{helper.ID}, connected[0].Bots)
+	secrets, err := s.hub.Secrets.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, secrets[0].Uses, 1)
+	assert.Equal(t, helper.ID, secrets[0].Uses[0].Bot)
+	list, err = s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []registeredbot.Given{
+		{Kind: registeredbot.GivenConnector, ID: notes.ID, Name: "Notes"},
+		{Kind: registeredbot.GivenSecret, ID: stored.ID, Name: "Key"},
+	}, list[0].Withheld)
+
+	require.NoError(t, s.hub.Registered.SeenWithheld(ctx, list[0].ID, list[0].Withheld[:1]))
+	list, err = s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	assert.Len(t, list[0].Withheld, 1, "what was not on the screen is still to be told")
 }

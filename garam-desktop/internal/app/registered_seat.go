@@ -231,10 +231,10 @@ func (h registeredHub) participant(ctx context.Context, id string) (participant.
 	return all[i], nil
 }
 
-// SeenWithheld forgets what was taken from the bot of the registration
-// id, once the owner was shown it.
-func (s *RegisteredBotService) SeenWithheld(ctx context.Context, id string) error {
-	return s.registered.SeenWithheld(ctx, id)
+// SeenWithheld forgets, of what was taken from the bot of the
+// registration id, what the owner was shown.
+func (s *RegisteredBotService) SeenWithheld(ctx context.Context, id string, shown []registeredbot.Given) error {
+	return s.registered.SeenWithheld(ctx, id, shown)
 }
 
 // Seats answers the seats that wait on the owner or hold their bot.

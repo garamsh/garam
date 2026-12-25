@@ -469,6 +469,9 @@ func TestSync_TakesTheOwnersConnectorsFromABotAndKeepsTellingThemUntilSeen(t *te
 	require.Error(t, service.Sync(t.Context()))
 	assert.Equal(t, []registeredbot.Given{mail}, repository.all["r1"].Withheld)
 
-	require.NoError(t, service.SeenWithheld(t.Context(), "r1"))
+	later := registeredbot.Given{Kind: registeredbot.GivenSecret, ID: "k1", Name: "Key"}
+	require.NoError(t, service.SeenWithheld(t.Context(), "r1", []registeredbot.Given{later}))
+	assert.Equal(t, []registeredbot.Given{mail}, repository.all["r1"].Withheld, "it was not on the screen")
+	require.NoError(t, service.SeenWithheld(t.Context(), "r1", []registeredbot.Given{mail}))
 	assert.Empty(t, repository.all["r1"].Withheld)
 }

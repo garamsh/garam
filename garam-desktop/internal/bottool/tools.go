@@ -155,6 +155,15 @@ func restrictedTools() []Tool {
 	return append(list, boardTools...)
 }
 
+// isCommentTool says name is a tool for what is said about pages.
+func isCommentTool(name string) bool {
+	switch name {
+	case ListComments, CommentOnPage, ResolveConversation, MarkNoticesRead:
+		return true
+	}
+	return false
+}
+
 // isRestricted says whether bot is served the messaging tools alone. A
 // bot whose standing cannot be read is, and the error says why.
 func (s *service) isRestricted(ctx context.Context, bot string) (bool, error) {
@@ -190,7 +199,11 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	case hubtool.Is(c.Name):
 		// Either bot is served the contacts and the Cowork's tools, each
 		// its own.
-		return s.callHub(ctx, c, limited, nil)
+		a := s.callHub(ctx, c, limited, nil)
+		if limited && isCommentTool(c.Name) {
+			return seatNoted(a)
+		}
+		return a
 	case tasktool.Is(c.Name):
 		a := coworkAnswer(s.callTask(ctx, c, limited))
 		if limited {

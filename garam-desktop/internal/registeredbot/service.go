@@ -92,9 +92,9 @@ type Service interface {
 	// (ADR-0275, garam-server ADR-0374). A bot with no active
 	// registration is ErrNotRegistered.
 	Acting(ctx context.Context, bot string) (Acting, error)
-	// SeenWithheld forgets what was taken from the bot of the
-	// registration id, once its owner was told.
-	SeenWithheld(ctx context.Context, id string) error
+	// SeenWithheld forgets, of what was taken from the bot of the
+	// registration id, what the owner was shown.
+	SeenWithheld(ctx context.Context, id string, shown []Given) error
 	// Trace tells the organization of e, as the bot.
 	botaccess.Tracer
 }

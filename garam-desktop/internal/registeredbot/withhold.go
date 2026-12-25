@@ -66,7 +66,7 @@ func (s *service) withholdFrom(ctx context.Context, r Registration) error {
 }
 
 // SeenWithheld implements Service.
-func (s *service) SeenWithheld(ctx context.Context, id string) error {
+func (s *service) SeenWithheld(ctx context.Context, id string, shown []Given) error {
 	done, err := s.alone(ctx)
 	if err != nil {
 		return err
@@ -76,6 +76,7 @@ func (s *service) SeenWithheld(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	r.Withheld = nil
+	// What was taken since the screen was read is still to be told.
+	r.Withheld = slices.DeleteFunc(r.Withheld, func(g Given) bool { return slices.Contains(shown, g) })
 	return s.repository.Save(ctx, r)
 }

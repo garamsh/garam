@@ -57,6 +57,10 @@ func TestCopyToSeat_SendsNothingItCannotFindAsShown(t *testing.T) {
 		"the bot is shown with none": {
 			registeredbot.Registration{ID: "r1", State: registeredbot.StateActive, Bot: "seat"}, shown,
 		},
+		"the bot is stopped": {
+			registeredbot.Registration{ID: "r1", State: registeredbot.StateActive, Bot: "seat", Personal: "mine",
+				Paused: registeredbot.PausedDeveloperMode}, shown,
+		},
 		"the bot was taken out": {
 			registeredbot.Registration{ID: "r1", State: registeredbot.StateEnded, Bot: "seat", Personal: "mine"}, shown,
 		},

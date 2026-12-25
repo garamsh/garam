@@ -1,0 +1,30 @@
+[Unit]
+Description=garam-bot workspace %i
+Documentation=https://github.com/garamsh/garam/blob/dev/bot/docs/operations/daemon-linux.md
+
+# One Bot's workspace, whose sandbox, egress proxy and log this process holds (garam ADR-0395). The daemon of
+# garam-bot-daemon.service starts it, and takes it over at its next start: an update of the daemon ends no
+# Bot's work. With no daemon for two minutes it ends by itself. Nothing else starts it.
+[Service]
+Type=exec
+Slice=garam-bots.slice
+ExecStart=/usr/bin/garam-bot workspace-runner --dir %t/garam-bot-runners/%i
+Restart=no
+# It is told to end by a signal of its own: its sandbox goes on until the engine has renewed its login, which
+# would be lost otherwise, and the end of the Bot's task is kept. That takes up to 70 seconds. What is left
+# in the unit is killed then. A program of the Bot's that the kernel ends for want of memory, such as a
+# build, ends alone.
+KillMode=mixed
+TimeoutStopSec=150
+OOMPolicy=continue
+
+# The daemon's own, line for line, whose reasons are in its unit: `go test ./cmd/garam-bot` compares them.
+UMask=0077
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=user mnt pid net ipc uts cgroup
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service @mount unshare setns pivot_root sethostname
+SystemCallFilter=landlock_create_ruleset landlock_add_rule landlock_restrict_self

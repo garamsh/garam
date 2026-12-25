@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -182,6 +183,45 @@ func TestRunDaemon_KeepsLoginFoldersAsTheInstalledUnitStartsIt(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, body)
 	assert.Contains(t, body, `"id":"default"`)
 	assert.DirExists(t, filepath.Join(root, "state", "garam-bot", "accounts"))
+}
+
+// inService are the settings of a unit's [Service] but for those of names.
+func inService(t *testing.T, unit string, names ...string) []string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "packaging", unit))
+	require.NoError(t, err)
+	_, service, ok := strings.Cut(string(raw), "\n[Service]\n")
+	require.True(t, ok)
+	service, _, _ = strings.Cut(service, "\n[")
+	var settings []string
+	for line := range strings.Lines(service) {
+		name, _, is := strings.Cut(strings.TrimSpace(line), "=")
+		if is && !strings.HasPrefix(name, "#") && !slices.Contains(names, name) {
+			settings = append(settings, strings.TrimSpace(line))
+		}
+	}
+
+	return settings
+}
+
+// Each Bot's workspace ran in the daemon's unit before it had one of its own, and is held to the same.
+func TestUnits_ARunnersHardeningIsTheDaemons(t *testing.T) {
+	daemons := inService(t, "garam-bot-daemon.service", "Type", "TimeoutStartSec", "WatchdogSec", "Environment", "EnvironmentFile", "ExecStart",
+		"Restart", "RestartSec", "StateDirectory", "StateDirectoryMode", "RuntimeDirectory", "RuntimeDirectoryMode")
+	assert.Equal(t, daemons, inService(t, "garam-bot-runner@.service", "Type", "Slice", "ExecStart", "Restart"))
+	assert.Contains(t, daemons, "NoNewPrivileges=yes")
+	assert.Contains(t, daemons, "KillMode=mixed", "a signal of systemd's to the sandbox would cut a login's renewal")
+	assert.Contains(t, daemons, "OOMPolicy=continue", "a build that takes too much memory would end the Bot's runner")
+	assert.Contains(t, inService(t, "garam-bot-daemon.service"), fmt.Sprintf("TimeoutStartSec=%.0f", startStep.Seconds()))
+}
+
+func TestStaysOn_NotWhereTheNextDaemonTakesNoWorkspaceOver(t *testing.T) {
+	assert.True(t, staysOn(filepath.Join("..", "..", "packaging", "garam-bot-daemon.service")), "the package's own")
+	assert.True(t, staysOn(""), "no unit is known")
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"earlier.service": "[Service]\nExecStart=/usr/bin/garam-bot daemon --api-socket=%t/garam-bot/api.sock\n"})
+	assert.False(t, staysOn(filepath.Join(dir, "earlier.service")))
+	assert.False(t, staysOn(filepath.Join(dir, "removed.service")))
 }
 
 // renewing is a workspace provider an engine of which renews its login until done is closed.

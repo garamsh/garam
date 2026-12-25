@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
@@ -261,8 +262,8 @@ func CheckSuggestion(message string, s Suggestion) error {
 		return errors.New("the message's identifier is not of MSG-1's form")
 	case s.Text == "" || len(s.Text) > MaxSuggestionBytes:
 		return fmt.Errorf("a suggestion is of 1 to %d bytes", MaxSuggestionBytes)
-	case strings.ContainsAny(s.Text, "\r\n"):
-		return errors.New("a suggestion is one line")
+	case !agent.ShowableSuggestion(s.Text):
+		return errors.New("a suggestion is one line of characters that show")
 	}
 	return nil
 }

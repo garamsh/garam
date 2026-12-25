@@ -336,6 +336,7 @@ func (s *service) EndForgottenMessages(name string, ids []string) (runs []string
 		if err := bot.DropMessage(filepath.Join(InboxDir(s.opts.StateDir), name), record.ID); err != nil {
 			return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
 		}
+		delete(s.suggestions[name], record.ID)
 		runs = append(runs, records.RunsOf(record.ID)...)
 		if record.Outcome == "" {
 			if err := records.Finish(record.ID, agent.OutcomeStopped, "", s.clock()); err != nil {
@@ -424,6 +425,7 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 // directory stays, since a host part may still read it. s.mu is held.
 func (s *service) dropMessagesLocked(name string) {
 	delete(s.environments, name)
+	delete(s.suggestions, name)
 	if err := os.RemoveAll(filepath.Join(AttachmentsDir(s.opts.StateDir), name)); err != nil {
 		s.log.Error("a deleted Bot's files are not dropped", "bot", name, "error", err)
 	}

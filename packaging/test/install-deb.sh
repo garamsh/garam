@@ -47,6 +47,8 @@ for file in \
 	/usr/share/garam/packages-key.asc \
 	/etc/garam-bot/declarations/workspaceclass-container.yaml \
 	/usr/lib/systemd/user/garam-bot-daemon.service \
+	/usr/lib/systemd/user/garam-bot-runner@.service \
+	/usr/lib/systemd/user/garam-bots.slice \
 	/etc/garam-bot/daemon.env
 do
 	[ -e "$file" ] || fail "$file is not installed"

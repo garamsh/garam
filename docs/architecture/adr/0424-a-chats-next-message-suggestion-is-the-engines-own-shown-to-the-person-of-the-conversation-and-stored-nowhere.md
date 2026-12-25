@@ -17,7 +17,9 @@ harness and hands it on is bot ADR 0118.
 
 1. **A suggestion is asked for, turn by turn.** A chat turn carries
    `suggest` and the reply that answers it may carry `suggestion`, one
-   line of at most 500 bytes. The desktop asks of its own bots by a
+   line of at most 500 bytes in which every character shows: one that
+   holds what a person cannot see is dropped whole at each step, not
+   cleaned. The desktop asks of its own bots by a
    message's `suggest` of interface 12. Each bot has a setting that
    stops the asking; it is on unless the person turns it off. The
    desktop keeps its own bots'; of a cluster bot it is a setting of the
@@ -36,9 +38,9 @@ harness and hands it on is bot ADR 0118.
 
 ## Consequences
 
-- A turn that asks may cost the person more of their engine's usage,
-  where the suggestion is a further model request. What it costs was not
-  measured.
+- Claude Code makes a suggestion with one more model call, which
+  carries the whole conversation, for each answer of a turn that asks.
+  What that costs the person was not measured.
 - A restart of a server or of a daemon forgets suggestions, and a server
   of several processes has to say how the process that is read holds
   what another took; that is the server's to decide.

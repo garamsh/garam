@@ -136,11 +136,12 @@ func (c *Client) PostChat(ctx context.Context, org, to, body, repliedTo string) 
 // ChatMessages answers a page of the signed-in person's chat with the
 // member or bot with in org, oldest first: the latest where pageToken is
 // empty, and next, which reads the page before it, empty at the start of
-// the chat.
-func (c *Client) ChatMessages(ctx context.Context, org, with, pageToken string) (said []ChatMessage, next string, err error) {
+// the chat. suggestion is what the person might say next to a bot, which
+// the latest page alone has (ADR-0424).
+func (c *Client) ChatMessages(ctx context.Context, org, with, pageToken string) (said []ChatMessage, next, suggestion string, err error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
-		return nil, "", err
+		return nil, "", "", err
 	}
 	params := &platformsdk.ListChatMessagesParams{With: with}
 	if pageToken != "" {
@@ -148,10 +149,10 @@ func (c *Client) ChatMessages(ctx context.Context, org, with, pageToken string) 
 	}
 	resp, err := api.ListChatMessagesWithResponse(ctx, org, params)
 	if err != nil {
-		return nil, "", errorx.Wrap(err, "read the chat", errorx.KindUnavailable)
+		return nil, "", "", errorx.Wrap(err, "read the chat", errorx.KindUnavailable)
 	}
 	if resp.JSON200 == nil {
-		return nil, "", refusal(resp.HTTPResponse, resp.Body)
+		return nil, "", "", refusal(resp.HTTPResponse, resp.Body)
 	}
 	said = make([]ChatMessage, 0, len(resp.JSON200.Messages))
 	for _, m := range resp.JSON200.Messages {
@@ -160,5 +161,8 @@ func (c *Client) ChatMessages(ctx context.Context, org, with, pageToken string) 
 	if token := resp.JSON200.NextPageToken; token != nil {
 		next = *token
 	}
-	return said, next, nil
+	if s := resp.JSON200.Suggestion; s != nil {
+		suggestion = *s
+	}
+	return said, next, suggestion, nil
 }

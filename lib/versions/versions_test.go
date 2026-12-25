@@ -39,6 +39,15 @@ func TestReadBy_HoldsAFormToItsOldestReader(t *testing.T) {
 	assert.False(t, data.ReadBy(versions.Form{OldestReader: 1, Writes: 4}))
 }
 
+func TestPartReport_OffersNoneUndoneOrBelowOneThatRan(t *testing.T) {
+	part := versions.PartReport{Highest: "0.2.0", Refused: []string{"0.3.0"}}
+	assert.False(t, part.Offers("0.1.0"))
+	assert.True(t, part.Offers("0.2.0"))
+	assert.False(t, part.Offers("0.3.0"))
+	assert.True(t, part.Offers("0.3.1"))
+	assert.True(t, versions.PartReport{}.Offers("0.1.0"))
+}
+
 func TestCheckFolder(t *testing.T) {
 	key := versionstest.Key(t, made.Add(-time.Hour), 0)
 	tests := []struct {
@@ -153,6 +162,8 @@ func TestCheckSigned(t *testing.T) {
 		signatures []byte
 		keys       openpgp.EntityList
 		refused    bool
+		// expired is one that is good on the PC and no longer as a new one.
+		expired bool
 	}{
 		{name: "by the key", signatures: sign(key, made), keys: openpgp.EntityList{key}},
 		{name: "by another key", signatures: sign(other, made), keys: openpgp.EntityList{key}, refused: true},
@@ -161,23 +172,36 @@ func TestCheckSigned(t *testing.T) {
 		{name: "by one the PC knows after one it does not", signatures: append(sign(other, made), sign(key, made)...), keys: openpgp.EntityList{key}},
 		{name: "by one the PC knows before one it does not", signatures: append(sign(key, made), sign(other, made)...), keys: openpgp.EntityList{key}},
 		{name: "by one that was stolen and one that was not", signatures: append(bytes.Clone(stolenBefore), sign(key, made)...), keys: openpgp.EntityList{stolen, key}},
-		{name: "before the key expired", signatures: inTime, keys: openpgp.EntityList{short}},
+		{name: "before the key expired", signatures: inTime, keys: openpgp.EntityList{short}, expired: true},
 		{name: "after the key expired", signatures: tooLate, keys: openpgp.EntityList{short}, refused: true},
 		{name: "before the key was stolen", signatures: stolenBefore, keys: openpgp.EntityList{stolen}, refused: true},
-		{name: "before the key was replaced", signatures: replacedBefore, keys: openpgp.EntityList{replaced}},
+		{name: "before the key was replaced", signatures: replacedBefore, keys: openpgp.EntityList{replaced}, expired: true},
+		{name: "by one that expired and one that did not", signatures: append(bytes.Clone(inTime), sign(key, made)...), keys: openpgp.EntityList{short, key}},
 		{name: "after the key was replaced", signatures: replacedAfter, keys: openpgp.EntityList{replaced}, refused: true},
 		{name: "with something behind it", signatures: append(sign(other, made), "more"...), keys: openpgp.EntityList{key}, refused: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := versions.CheckSigned(data, tt.signatures, tt.keys)
+			asNew := versions.CheckNew(data, tt.signatures, tt.keys, made.Add(time.Hour))
 			if tt.refused {
-				assert.ErrorIs(t, err, versions.ErrSignature)
+				require.ErrorIs(t, err, versions.ErrSignature)
+				require.ErrorIs(t, asNew, versions.ErrSignature)
+				assert.NotErrorIs(t, asNew, versions.ErrExpired)
 				return
+			}
+			if tt.expired {
+				require.ErrorIs(t, asNew, versions.ErrExpired)
+			} else {
+				require.NoError(t, asNew)
 			}
 			assert.NoError(t, err)
 		})
 	}
+	early := versions.CheckNew(data, sign(key, made), openpgp.EntityList{key}, made.Add(-2*day))
+	require.ErrorIs(t, early, versions.ErrClock)
+	assert.NotErrorIs(t, early, versions.ErrExpired)
+	assert.ErrorIs(t, versions.CheckNew(data, sign(other, made), openpgp.EntityList{key}, made.Add(-2*day)), versions.ErrSignature, "the clock excuses no other key")
 	assert.ErrorIs(t, versions.CheckSigned([]byte("{ }"), sign(key, made), openpgp.EntityList{key}), versions.ErrSignature, "a changed byte")
 }
 

@@ -112,3 +112,14 @@ the task, and mixed what the owner says with what the hub records.
   and wake nothing until #2949 marks messages.
 - `hub.db` keeps a table no code writes until the release after this
   one removes it.
+
+## Errata
+
+- 2026-12-26 — in the first release an automation starts on its schedule
+  alone. Decision 5, the third consequence and
+  [ADR-0321](./0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)
+  decision 5 say a message wakes one once the message server's marks
+  reach the desktop. The owner decided that a message wakes no bot:
+  `when` and the message signal stay in the file and the code as a place
+  for a later release, and a file that holds `when` is read and runs on
+  its schedule.

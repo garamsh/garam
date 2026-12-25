@@ -269,6 +269,10 @@ type Entry struct {
 	// usage limit or its end, first with this message, and empty where
 	// it did not.
 	MovedTo string `json:"movedTo,omitempty"`
+	// Suggestion is what the owner might say after this message, the last
+	// of the chat, as the bot's engine suggests it (ADR-0424). No record
+	// holds it.
+	Suggestion string `json:"suggestion,omitempty"`
 }
 
 // The reasons of a task that this hub knows, as the bot's daemon names
@@ -299,6 +303,10 @@ const (
 	// ReasonUsageLimit is a task that waits as every account the bot
 	// may use reached a usage limit.
 	ReasonUsageLimit = "usageLimit"
+	// ReasonAutomationOnLogin is an automation's task that was not run,
+	// as its bot came to run on a login before the task began. The hub
+	// names it, and no daemon.
+	ReasonAutomationOnLogin = "automationOnLogin"
 )
 
 // EventKind says what happened in a conversation besides a message.
@@ -377,6 +385,9 @@ type Result struct {
 	// MovedTo is the name of the engine account the bot had gone on to by
 	// itself, first with this task, and empty where it had not.
 	MovedTo string
+	// Suggestion is what the engine suggests the sender says next, of a
+	// task that asked for one.
+	Suggestion string
 	// Cancelled says the task ended stopped.
 	Cancelled bool
 	// NewsAt is when the daemon last heard of anything the task did, zero

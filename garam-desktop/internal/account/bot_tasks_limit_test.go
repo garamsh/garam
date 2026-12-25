@@ -41,7 +41,7 @@ type silentBots struct{}
 
 func (silentBots) Fits(string) bool              { return true }
 func (silentBots) Carries(context.Context) error { return nil }
-func (silentBots) Give(context.Context, string, string, string, []message.Upload) error {
+func (silentBots) Give(context.Context, string, string, string, []message.Upload, bool) error {
 	return message.ErrGone
 }
 func (silentBots) Read(context.Context, string, string) (message.Result, error) {

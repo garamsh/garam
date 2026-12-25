@@ -630,9 +630,23 @@ func TestLists_ARestrictedBotIsAdvertisedTheMessagingBoardAndCoworkTools(t *test
 		bottool.ListProducts, bottool.ReadProduct, bottool.ListItems, bottool.ReadItem,
 		bottool.CreateItem, bottool.ChangeItem, bottool.HandOnItem, bottool.FinishItem,
 		bottool.PlaceOrder, bottool.ListOrders, bottool.ReadOrder, bottool.ListAppConnections, hubtool.NameWork,
+		hubtool.ListSkills, hubtool.ReadSkill,
 	}, coworkTools...), names("mira"))
 	assert.Contains(t, names("noor"), bottool.ListDocuments, "a bot that is not restricted is advertised them all")
 	assert.NotContains(t, names("noor"), bottool.ListProducts, "a bot with no registration has no board to reach")
+	assert.NotContains(t, names("noor"), hubtool.ListSkills, "a skill is an organization's, and the bot is in none")
+	assert.NotContains(t, names("noor"), hubtool.ReadSkill)
+}
+
+func TestCall_ABotOfTheOwnersIsRefusedTheSkills(t *testing.T) {
+	s := bottool.NewService(&messages{}, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil, never)
+
+	for name, arguments := range map[string]string{hubtool.ListSkills: `{}`, hubtool.ReadSkill: `{"skill":"s"}`} {
+		refused := s.Call(t.Context(), call(name, arguments))
+
+		assert.True(t, refused.Failed, name)
+		assert.Equal(t, "the hub reaches no skills for you", refused.Text, name)
+	}
 }
 
 func TestAskOwner_ARestrictedBotIsNeitherAdvertisedNorServedIt(t *testing.T) {

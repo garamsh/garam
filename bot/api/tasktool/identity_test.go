@@ -80,3 +80,21 @@ func TestInstructions_CountTheToolsThatDoNotFit(t *testing.T) {
 	assert.Regexp(t, `, and [0-9]+ more\.`, text)
 	assert.Contains(t, text, "no tool that makes a new bot")
 }
+
+func TestInstructions_SayToLookAtTheSkillsWhereTheyAreListed(t *testing.T) {
+	const line = "Your organization may have skills, its own ways to do certain work: call list_skills before a piece of work."
+	who := tasktool.Identity{Name: "kim"}
+
+	assert.Contains(t, tasktool.Instructions(who, []string{tasktool.ListTasks, tasktool.ListSkills}), line)
+	assert.NotContains(t, tasktool.Instructions(who, []string{tasktool.ListTasks}), line)
+
+	// It keeps its place where the tools' names do not all fit.
+	tools := []string{tasktool.ListSkills}
+	for i := range 2000 {
+		tools = append(tools, "tool_"+strconv.Itoa(i))
+	}
+	long := strings.Repeat("<", 1000)
+	text := tasktool.Instructions(tasktool.Identity{Name: long, Role: long, Organization: long, Owner: long, RunsOn: long}, tools)
+	assert.LessOrEqual(t, len(text), daemon.MaxInstructions)
+	assert.Contains(t, text, line)
+}

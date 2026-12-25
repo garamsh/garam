@@ -126,6 +126,15 @@ type Service interface {
 
 	// SetChat names or archives the owner's chat with a participant.
 	SetChat(ctx context.Context, with string, change ChatChange) error
+	// SetSuggestions has the bot asked, or not, for what the owner might
+	// say after its answers (ADR-0424).
+	SetSuggestions(ctx context.Context, bot string, on bool) error
+	// Suggestions reports whether the bot is asked; it is unless the owner
+	// turned it off.
+	Suggestions(ctx context.Context, bot string) (bool, error)
+	// Suggested answers what the owner might say after the message of the
+	// bot's chat, empty where nothing is held.
+	Suggested(bot, message string) string
 	// DeleteChat deletes the owner's chat with a participant: the words,
 	// their files and the engine's records. The bot and its memory stay.
 	DeleteChat(ctx context.Context, with string) (Deletion, error)
@@ -170,11 +179,16 @@ type service struct {
 	// done with it, so that a chat is not deleted while a task of it is
 	// being given: a bot's id to its *sync.Mutex.
 	delivering sync.Map
+	// suggested holds, for each bot, the suggestion after its last
+	// answer to the owner: a bot's id to its suggestion. It is kept in
+	// memory alone.
+	suggested sync.Map
 
 	repository   Repository
 	participants Participants
 	permission   Permission
 	bots         Bots
+	engines      Engines
 	// registrar sends an application the owner confirmed; nil sends
 	// none.
 	registrar Registrar
@@ -188,6 +202,23 @@ type Option func(*service)
 // owner confirms.
 func WithRegistrar(r Registrar) Option {
 	return func(s *service) { s.registrar = r }
+}
+
+// Engines says what a bot's engine runs on, for a task nobody pressed
+// anything for (ADR-0377).
+type Engines interface {
+	// RunsUnattended says whether bot's engine runs on an API key now. A
+	// daemon that cannot be asked is ErrUnreachable.
+	RunsUnattended(ctx context.Context, bot string) (bool, error)
+	// GivenKey says whether the owner gave bot a model key. Its engine
+	// runs on the key once the bot is started again.
+	GivenKey(ctx context.Context, bot string) (bool, error)
+}
+
+// WithEngines has an automation's task begin only where e says its bot
+// runs on an API key as the task is to begin.
+func WithEngines(e Engines) Option {
+	return func(s *service) { s.engines = e }
 }
 
 // NewService returns the Service over its parts, which tells the time

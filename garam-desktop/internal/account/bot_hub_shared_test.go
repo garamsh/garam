@@ -43,7 +43,7 @@ func toolsAndMail(t *testing.T, garam http.Handler) (func(name, arguments string
 	}, nil, nil, func(context.Context, string) (bool, error) { return true, nil },
 		bottool.WithChannels(func(context.Context, string) (string, error) { return "org:acme", nil }),
 		bottool.WithRemotes(registered.Remote),
-		bottool.WithContacts(bots.Contacts(keeper{})))
+		bottool.WithContacts(bots.Contacts(keeper{})), bottool.WithSkills(bots.Skills(keeper{})))
 	return func(name, arguments string) bottool.Answer {
 		return s.Call(t.Context(), bottool.Call{Bot: hubtooltest.Slug, Task: "t1", Name: name, Arguments: json.RawMessage(arguments)})
 	}, taken, func() { require.NoError(t, registered.Deliver(t.Context())) }
@@ -106,6 +106,8 @@ func TestBotHub_WorksInTheCoworkAsTheClustersDo(t *testing.T) { hubtooltest.Run(
 func TestBotHub_WritesToTeamsAndReceivesForThemAsTheClustersDo(t *testing.T) {
 	hubtooltest.RunTeamMail(t, subject)
 }
+
+func TestBotHub_ReadsTheSkillsAsTheClustersDo(t *testing.T) { hubtooltest.RunSkills(t, subject) }
 
 // subject is keeper's tools over garam.
 func subject(t *testing.T, garam http.Handler) hubtooltest.Subject {

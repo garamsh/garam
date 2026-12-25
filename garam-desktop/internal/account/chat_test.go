@@ -84,7 +84,7 @@ func TestPostChat_SaysItToTheBotAndChatMessagesReadsItBack(t *testing.T) {
 	assert.Equal(t, helperBot, sent.Recipient)
 	assert.Equal(t, "summarize the release", sent.Body)
 
-	got, _, err := c.ChatMessages(t.Context(), "acme", helperBot, "")
+	got, _, _, err := c.ChatMessages(t.Context(), "acme", helperBot, "")
 	require.NoError(t, err)
 	assert.Equal(t, []account.ChatMessage{sent}, got)
 }

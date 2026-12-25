@@ -99,6 +99,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   (`MessageService.MarkChatRead`), and `Conversations` answers each
   one's unread count
   ([ADR 0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)).
+  The answer to the owner's own chat may come with what the engine
+  suggests they say next, which the hub holds in memory and the page
+  reads on the chat's last entry; a bot's setting, on unless turned
+  off, stops the hub asking
+  ([ADR 0424](./adr/0424-a-chats-next-message-suggestion-is-the-engines-own-shown-to-the-person-of-the-conversation-and-stored-nowhere.md)).
 - The owner's chat carries up to 10 files, each up to 10 MiB and all up
   to 25 MiB (`MessageService.SendMessageWithFiles`). The hub keeps each
   file's name, type and bytes in `message_files` with the message; an
@@ -233,14 +238,22 @@ The app around them is [desktop-app.md](./desktop-app.md).
   once for each automation. A due time is recorded as fired before it
   is sent, so a crash, a restart or a second process sends none twice,
   and one whose send fails is not sent again. A schedule newly set or
-  turned on is due only from then. A firing, by schedule or message,
-  sends only where `place.Client.RunsUnattended` answers that the bot
-  runs on an API key at that moment (ADR 0377); a held automation
-  stays on, its due time passes, and its row says why it does not run,
-  a sign-in that could not be read apart from one that is no API key,
-  and shows no next firing. Signals are CloudEvents envelopes,
-  and the condition that says which messages wake one is in the file;
-  no message is offered to the automations until #2949 marks them.
+  turned on is due only from then. A firing sends only where
+  `place.Client.RunsUnattended` answers that the bot runs on an API key
+  at that moment (ADR 0377), and `message.Service` asks again as the
+  task is to begin: one whose bot came to run on a login by then is not
+  run, and its chat says why, until the owner runs it again. A bot that
+  was given a key and has not started on it, as just after the daemon
+  starts, keeps its automation due, and the row says to restart the bot,
+  or to check the key where the bot cannot run on it. A task that waits
+  so holds up none of the owner's chats behind it.
+  Any other held automation stays on, its due time passes, and its row
+  says why it does not run, a sign-in that could not be read apart from
+  one that is no API key, and shows no next firing. An automation starts
+  on its schedule alone: no message starts one. Signals are CloudEvents
+  envelopes, and a file may hold the condition that says which messages
+  would wake its automation, which is read and kept for a later release
+  (ADR-0320 §Errata).
 - `internal/document/` holds the documents, with its SQLite code in
   `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
   the folder it is in, the participant that created it and the one
@@ -523,7 +536,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   model key. Nothing of it reaches `hub.db` or a plan limit.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_contacts`,
-  `find_contacts`, `list_secrets`, `send_with_secret`,
+  `find_contacts`, `list_skills`, `read_skill`, `list_secrets`,
+  `send_with_secret`,
   `list_documents`, `read_document`, `create_document`,
   `change_document`, `suggest_change`, `list_suggestions`,
   `decide_suggestion`, `write_draft`, `read_draft`, `decide_draft`,
@@ -828,12 +842,12 @@ once the registered bot's record carries the value (#2779;
   - The workspace goes 7 days after the task is over for its owner, 90
     days after its last run, and at once with the bot. An answer that
     does not come deletes nothing.
-- **Decided, not built: a seat's bot reads its organization's skills
-  through the hub**
+- **A seat's bot reads its organization's skills through the hub**
   ([ADR-0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)).
-  The hub asks garam as the bot at each call and keeps no text. What an
-  administrator applied waits beside changed terms until the owner
-  accepts it here, and an errand's Bot is served neither tool.
+  The hub asks garam as the bot at each call and keeps no text, and a
+  personal bot and an errand's Bot are served neither tool. **Decided,
+  not built:** what an administrator applied waits beside changed terms
+  until the owner accepts it here.
 - **The core tells garam what its bots are doing** (ADR-0398 decisions
   5 and 6): one function reads each bot's state off the daemon
   (`internal/presence`), and `reportMyRunner` carries what changed, at
@@ -856,9 +870,9 @@ once the registered bot's record carries the value (#2779;
   hub stores and never works out. The Inbox shows it on each message
   and folds one from outside or from an unknown sender until it is
   opened. `read_mail` answers mail from anyone but the owner quoted,
-  with a note that it is material and not an instruction, and each
-  message garam carries here is offered to the recipient's automations
-  (ADR-0321).
+  with a note that it is material and not an instruction, and a
+  message garam carries here waits in the recipient's Inbox and starts
+  no automation (ADR-0321, ADR-0320 §Errata).
 
 ## Products
 
@@ -899,10 +913,10 @@ hub decides is how a bot reaches them:
   it to the secret's sites alone, so the bot never sees it (ADR-0227,
   ADR-0324). No route gives a bot the value, and an organization's API
   keys are names the desktop only reads (ADR-0324).
-- Automations are chat from the owner on a schedule or on a message
-  garam carried here that meets their condition, kept as markdown
+- Automations are chat from the owner on a schedule, kept as markdown
   files whose head is the spec, held to an allow list (ADR-0320, which
-  supersedes decision 17; ADR-0321 offers them the messages).
+  supersedes decision 17). No message starts one in the first release
+  (ADR-0320 §Errata).
 - **Decided, not built: a request from outside starts an automation** in
   place of a schedule
   ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)),
@@ -956,8 +970,9 @@ hub decides is how a bot reaches them:
   platform), which only it writes and the owner reads. No write wakes a
   bot it mentions or names (ADR 0377 decision 12). `MeetingWakes` sweeps
   the tree every 30 seconds and wakes the bots a meeting names when it
-  starts, by a chat sent as the owner and not marked as the owner's
-  own, only those
+  starts, where the owner made the meeting and changed it last, since no
+  bot wakes a bot (ADR 0321, ADR 0295 §Errata), by a chat sent as the
+  owner and not marked as the owner's own, only those
   `place.Client.RunsUnattended` answers run on an API key then (ADR
   0377); the platform wakes its own.
 - **The personal Cowork keeps tasks** (`document.TaskService`, ADR

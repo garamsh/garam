@@ -28,6 +28,12 @@ type Sender interface {
 // anything (ADR-0377). place.Client is it.
 type Engines interface {
 	RunsUnattended(ctx context.Context, bot string) (bool, error)
+	// GivenKey says whether the owner gave bot a model key. Its engine
+	// runs on the key once the bot is started again.
+	GivenKey(ctx context.Context, bot string) (bool, error)
+	// KeyWorks says whether bot can run on the key it was given: it
+	// allows a model, and as far as the hub knows its value is there.
+	KeyWorks(ctx context.Context, bot string) (bool, error)
 }
 
 // Service is what the hub does with automations, the resource the page
@@ -51,14 +57,9 @@ type Service interface {
 	// owner, in a task marked as the automation's, where the bot's engine
 	// runs on an API key then; otherwise it sends nothing. A due time is
 	// recorded as claimed before it is sent, so it is sent once at most,
-	// and one that fails to send or is held is not sent again.
+	// and one that fails to send or is held is not sent again. One whose
+	// bot was given a model key and has not started on it stays due.
 	Fire(ctx context.Context) error
-	// Received offers m, a message its recipient received, to each
-	// automation of that bot that is on: one whose condition the message
-	// meets in its CloudEvents envelope fires, as the owner's chat of
-	// its instruction followed by the message quoted as material
-	// (ADR-0320, ADR-0321). A message no server marked wakes none.
-	Received(ctx context.Context, m message.Message) error
 	// Permits says whether the task a firing of the automation id gave
 	// may call the tool named tool: what its allow list says, and
 	// nothing for one that is gone.
@@ -154,9 +155,19 @@ func sameSchedule(a, b *Schedule) bool {
 // cannot be read holds it too, and a held one has no next firing.
 func (s *service) shown(ctx context.Context, r Resource) Resource {
 	r.Status.NextAt, r.Status.Held, r.Status.Unchecked = nil, false, false
+	r.Status.Restart, r.Status.CheckKey = false, false
 	if r.Spec.On && r.Spec.Bot != "" {
 		runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot)
 		r.Status.Held, r.Status.Unchecked = err != nil || !runs, err != nil
+		if err == nil && !runs {
+			given, err := s.engines.GivenKey(ctx, r.Spec.Bot)
+			works := false
+			if err == nil && given {
+				works, err = s.engines.KeyWorks(ctx, r.Spec.Bot)
+			}
+			r.Status.Restart = err == nil && given && works
+			r.Status.CheckKey = err == nil && given && !works
+		}
 	}
 	if r.Spec.On && !r.Status.Held && r.Spec.Schedule != nil {
 		next := r.Spec.Schedule.upcoming(r.Since, s.now())
@@ -182,8 +193,7 @@ func (s *service) Permits(ctx context.Context, id, tool string) (bool, error) {
 
 // valid answers d with its schedule, condition and allow list
 // normalized, or why it cannot be kept. Every automation has a
-// schedule: the message signal it could wake on instead is not received
-// yet (ADR-0320).
+// schedule, since nothing else starts one (ADR-0320 §Errata).
 func (s *service) valid(ctx context.Context, d Draft) (Draft, error) {
 	if d.Spec.Schedule == nil {
 		return Draft{}, ErrSchedule

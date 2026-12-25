@@ -21,6 +21,7 @@ import { CheckTasks } from "./CheckTasks";
 import { DeleteDialog } from "./DeleteDialog";
 import { Dot } from "./Dot";
 import type { ChatBot, HubCore } from "./hub";
+import { SuggestionSetting, suggests } from "./SuggestionSetting";
 import { HubAvatar } from "./HubAvatar";
 import { ClusterState } from "./ClusterState";
 import { useFormat, useT } from "./i18n";
@@ -427,7 +428,10 @@ export function ClusterProfile({
   close,
   chat,
 }: {
-  core: Pick<HubCore, "chatBotAvailability" | "checkTasks"> &
+  core: Pick<
+    HubCore,
+    "chatBotAvailability" | "checkTasks" | "suggestions" | "setSuggestions"
+  > &
     Pick<Core, "engines" | "computers">;
   bot: ChatBot;
   close: () => void;
@@ -453,6 +457,11 @@ export function ClusterProfile({
         org={bot.grn.slice(4, bot.grn.indexOf("/"))}
         id={bot.grn.slice(bot.grn.lastIndexOf("/") + 1)}
       />
+      {suggests(bot.ai?.engine) && (
+        <div className="px-5 py-4">
+          <SuggestionSetting key={bot.grn} core={core} bot={bot.grn} />
+        </div>
+      )}
     </Panel>
   );
 }

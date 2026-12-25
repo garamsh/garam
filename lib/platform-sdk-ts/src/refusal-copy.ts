@@ -194,6 +194,13 @@ const BY_REASON: Record<string, () => string> = {
   plugins_unsupported: () =>
     "This bot's cluster doesn't take workspace plugins yet: its definitions are older than interface 1 release 0.15.0, or garam can't tell which they are. Whoever runs the cluster upgrades them.",
   sign_in_again: () => "Sign in again to do this.",
+  "skill.changed": () =>
+    "The skill or its page changed meanwhile. Read what's there now.",
+  "skill.page_exists": () =>
+    "The skill's page is still there, or in the trash. Delete the page for good first.",
+  "skill.text": () =>
+    "The bots can't be given this text. Make sure it isn't empty or too long and has no hidden characters.",
+  "skill.too_many": () => "50 skills are on. Switch one off first.",
   suspend_self: () =>
     "You can't suspend yourself. Ask another owner or admin to do it.",
 };

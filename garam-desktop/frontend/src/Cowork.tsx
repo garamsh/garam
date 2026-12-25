@@ -31,6 +31,7 @@ import { forgetHeld, useHeldScroll } from "@garam/design/hooks/use-held";
 import { cn } from "@garam/design/lib/utils";
 import { MenuProvider } from "@garam/design/menu/env";
 import { Button } from "@garam/design/ui/button";
+import { ArchiveIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { CanvasImages } from "./canvasImages";
@@ -747,7 +748,7 @@ function SpaceCowork({
           recent={{ onSelect: () => go(null), current: place.at === "home" }}
           favorites={pinned.map((p) => ({
             id: p.id,
-            icon: kindIcon(port.stored(p.id)?.kind),
+            icon: p.drawer ? ArchiveIcon : kindIcon(port.stored(p.id)?.kind),
             title: p.title,
             current: current === p.id,
             onSelect: () => go(p.id),

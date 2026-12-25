@@ -58,7 +58,7 @@ export function CoworkMenu({
         </div>
       )}
       <section aria-label={words.pages}>
-        <h2 className="px-2.5 pt-1 pb-1.5 text-xs text-muted-foreground">
+        <h2 className="px-3 pt-1 pb-1.5 text-xs text-muted-foreground">
           {words.pages}
         </h2>
         {children}

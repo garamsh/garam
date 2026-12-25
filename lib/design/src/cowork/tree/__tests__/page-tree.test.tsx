@@ -46,8 +46,8 @@ describe("the tree of pages", () => {
   it("indents a row by its depth alone", () => {
     tree({ current: "a1" });
 
-    expect(row(/Alpha/).style.paddingLeft).toBe("20px");
-    expect(row(/Child/).style.paddingLeft).toBe("34px");
+    expect(row(/Alpha/).style.paddingLeft).toBe("12px");
+    expect(row(/Child/).style.paddingLeft).toBe("32px");
   });
 
   it("draws the icon the app gives a row's kind", () => {

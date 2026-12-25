@@ -8,7 +8,12 @@ import {
   UploadIcon,
   UsersIcon,
 } from "lucide-react";
-import { type ComponentType, type ReactNode, useState } from "react";
+import {
+  type ComponentType,
+  type ReactNode,
+  useState,
+  type CSSProperties,
+} from "react";
 
 import {
   DropdownMenu,
@@ -246,9 +251,9 @@ export function PageTree({
             setDragging(null);
             setDrop(null);
           }}
-          style={{ paddingLeft: 6 + depth * 14 }}
+          style={{ paddingLeft: 12 + (depth - 1) * 20 }}
           className={cn(
-            "group/item relative flex h-8 cursor-pointer items-center gap-1 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
+            "group/item relative flex h-8 cursor-pointer items-center gap-2.5 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
             current === p.id
               ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
               : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
@@ -310,27 +315,37 @@ export function PageTree({
             e.preventDefault();
           }}
         >
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-hidden
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpen((o) => ({ ...o, [p.id]: !unfolded }));
-            }}
-            className={cn(
-              "flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
-              !kids.length && "invisible",
-            )}
-          >
-            <ChevronRightIcon
+          {/* A page with pages under it gives its icon's place to the
+              fold while it is pointed at, and always under a finger,
+              which points at nothing. */}
+          <span className="relative flex size-4 shrink-0">
+            <Icon
               className={cn(
-                "size-3.5 transition-transform duration-100",
-                unfolded && "rotate-90",
+                "size-4 text-muted-foreground",
+                kids.length > 0 &&
+                  "group-focus-within/item:invisible group-hover/item:invisible touch:invisible",
               )}
             />
-          </button>
-          <Icon className="size-4 shrink-0 text-muted-foreground" />
+            {kids.length > 0 && (
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpen((o) => ({ ...o, [p.id]: !unfolded }));
+                }}
+                className="absolute -inset-1 flex items-center justify-center rounded text-muted-foreground opacity-0 group-focus-within/item:opacity-100 group-hover/item:opacity-100 hover:bg-muted touch:-inset-3.5 touch:opacity-100"
+              >
+                <ChevronRightIcon
+                  className={cn(
+                    "size-4 transition-transform duration-100",
+                    unfolded && "rotate-90",
+                  )}
+                />
+              </button>
+            )}
+          </span>
           <span
             className={cn(
               "min-w-0 flex-1 truncate",
@@ -470,7 +485,16 @@ export function PageTree({
           )}
         </div>
         {unfolded && kids.length > 0 && (
-          <ul role="group">{kids.map((k) => row(k, depth + 1))}</ul>
+          <ul
+            role="group"
+            // A line under the icon of the page above, down its pages.
+            className="relative before:pointer-events-none before:absolute before:inset-y-0 before:left-(--line) before:w-px before:bg-border"
+            style={
+              { "--line": `${19.5 + (depth - 1) * 20}px` } as CSSProperties
+            }
+          >
+            {kids.map((k) => row(k, depth + 1))}
+          </ul>
         )}
       </li>
     );

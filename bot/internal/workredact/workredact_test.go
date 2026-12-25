@@ -1,9 +1,12 @@
 package workredact_test
 
 import (
+	"encoding/base64"
 	"math/rand/v2"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,7 +31,7 @@ func TestText(t *testing.T) {
 		"a line of a value of several":  {"    line-two-of-a-value", "    [redacted]"},
 		"a token by its prefix":         {"use " + prefix + " now", "use [redacted] now"},
 		"a JWT":                         {"cookie " + jwt, "cookie [redacted]"},
-		"an Authorization header":       {"-H 'Authorization: Bearer abc.def'", "-H 'Authorization: [redacted]'"},
+		"an Authorization header":       {"-H 'Authorization: Bearer abc.def'", "-H 'Authorization: [redacted]"},
 		"a header inside JSON":          {`{\"authorization\": \"Basic dXNlcg==\"}`, `{\"authorization\": \"[redacted]\"}`},
 		"a Bearer alone":                {"sent Bearer abcdefghij0123456789", "sent Bearer [redacted]"},
 		"the user part of a URL":        {"git clone https://kim:pw@host/x.git", "git clone https://[redacted]@host/x.git"},
@@ -65,13 +68,13 @@ var sample = "start " + placed + "\nAuthorization: token " + prefix + "\n" + blo
 	"\rDB_PASSWORD=swordfish " + jwt + " end"
 
 // pieces cuts text where cut says to, and answers what a stream makes of them.
-func pieces(r *workredact.Redactor, text string, cut func() int) string {
+func pieces(r *workredact.Redactor, text string, secrets []string, cut func() int) string {
 	s := r.Stream()
 	var out strings.Builder
 	for text != "" {
 		n := min(max(cut(), 1), len(text))
 		out.WriteString(s.Write(text[:n]))
-		for _, secret := range leaks {
+		for _, secret := range secrets {
 			if strings.Contains(out.String(), secret) {
 				return "leaked while running: " + secret
 			}
@@ -90,10 +93,10 @@ func TestStream_HoweverTheTextIsCut(t *testing.T) {
 		require.NotContains(t, want, secret)
 	}
 
-	assert.Equal(t, want, pieces(r, sample, func() int { return 1 }), "one character at a time")
+	assert.Equal(t, want, pieces(r, sample, leaks, func() int { return 1 }), "one character at a time")
 	for at := range len(sample) {
 		first := true
-		got := pieces(r, sample, func() int {
+		got := pieces(r, sample, leaks, func() int {
 			if first {
 				first = false
 				return at
@@ -112,11 +115,10 @@ func FuzzStream(f *testing.F) {
 		random := rand.New(rand.NewPCG(seed, seed))
 		want := r.Text(text)
 
-		got := pieces(r, text, func() int { return random.IntN(9) + 1 })
+		// Of the test's secrets only the place's value is one wherever a fuzzed text puts it.
+		got := pieces(r, text, []string{placed}, func() int { return random.IntN(9) + 1 })
 
-		if !strings.HasPrefix(got, "leaked") {
-			require.Equal(t, want, got)
-		}
+		require.Equal(t, want, got)
 		require.NotContains(t, want, placed)
 	})
 }
@@ -125,13 +127,72 @@ func TestReadsSecrets(t *testing.T) {
 	for _, subject := range []string{
 		".env", "/w/app/.env.production", "cat ./.env | grep X", `head -n1 "/home/bot/.ssh/id_ed25519"`,
 		"certs/server.pem", "cat ~/.aws/credentials", "~/.docker/config.json", "docker --env-file=prod.env up",
-		"config/secrets.yaml",
+		"config/secrets.yaml", "cat .env*", "cat .env[a-z]", "cat {a,.env}", "git show HEAD:id_rsa",
+		"cat ~/.ssh/*", "cat ~/.aws/*", "cp id_rsa.bak x", "cat /proc/self/environ", "cat /proc/1234/environ",
 	} {
 		assert.True(t, workredact.ReadsSecrets(subject), subject)
 	}
 	for _, subject := range []string{
 		"", ".env.example", "id_ed25519.pub", "environment.go", "cat config.json", "secrets.go", "go test ./...",
+		"jq .items[].key", "jq .items.key", "ls *", "cat ~/.ssh/id_ed25519.pub",
 	} {
 		assert.False(t, workredact.ReadsSecrets(subject), subject)
 	}
+}
+
+// A value the place knows is found however a tool writes it.
+func TestText_AValueWrittenAnotherWay(t *testing.T) {
+	value := "p@ss w/rd&" + "<91c2>+more"
+	r := workredact.New([]string{value})
+	for name, written := range map[string]string{
+		"JSON":                   `p@ss w/rd\u0026\u003c91c2\u003e+more`,
+		"a URL's query":          url.QueryEscape(value),
+		"a URL's path":           url.PathEscape(value),
+		"base64":                 base64.StdEncoding.EncodeToString([]byte(value)),
+		"base64 after a byte":    base64.StdEncoding.EncodeToString([]byte("a" + value)),
+		"base64 after two":       base64.URLEncoding.EncodeToString([]byte("ab" + value + "cd")),
+		"a colour through it":    value[:4] + "\x1b[01;31m\x1b[K" + value[4:] + "\x1b[m",
+		"a colour through a key": "ghp_\x1b[01;31m" + strings.Repeat("a1B2", 9) + "\x1b[0m",
+	} {
+		got := r.Text("out: " + written + " done")
+
+		assert.Contains(t, got, workredact.Mark, name)
+		assert.Less(t, len(got), len("out: "+workredact.Mark+" done")+12, "%s: %q", name, got)
+	}
+}
+
+func TestAdd_AValueGotWhileTheTaskRuns(t *testing.T) {
+	r := workredact.New(nil)
+	s := r.Stream()
+	require.Equal(t, "", s.Write("got "+placed))
+
+	r.Add(placed)
+
+	assert.Equal(t, "got [redacted]", s.End())
+}
+
+func TestText_ALongLineThatBeginsABlock(t *testing.T) {
+	for name, cut := range map[string]int{"whole": 1 << 30, "in pieces": 7777} {
+		s := workredact.New(nil).Stream()
+		text := strings.Repeat("a", 300_000) + "-----BEGIN " + "PRIVATE KEY-----\nMIIEvQIBADANBg\n"
+		var out strings.Builder
+		for text != "" {
+			n := min(cut, len(text))
+			out.WriteString(s.Write(text[:n]))
+			text = text[n:]
+		}
+		out.WriteString(s.End())
+
+		assert.NotContains(t, out.String(), "MIIEvQIBADANBg", name)
+	}
+}
+
+func TestText_AValueThatRepeatsTakesTimeInProportion(t *testing.T) {
+	r := workredact.New([]string{strings.Repeat("a", 64)})
+	began := time.Now()
+
+	got := r.Text(strings.Repeat("a", 200<<10))
+
+	assert.Equal(t, workredact.Mark, got)
+	assert.Less(t, time.Since(began), 2*time.Second)
 }

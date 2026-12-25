@@ -5,8 +5,14 @@
 package workredact
 
 import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/garamsh/garam/bot/api/secretform"
@@ -23,21 +29,102 @@ const (
 	longest = 256 << 10
 )
 
-// Redactor takes out what one task's place knows and what has the form of a secret.
-type Redactor struct{ values []string }
+// Redactor takes out what one task's place knows and what has the form of a secret. It is safe for
+// concurrent use.
+type Redactor struct {
+	mu     sync.RWMutex
+	values []value
+}
 
-// New answers a Redactor for a task whose environment and place hold values. A value of several lines
-// is looked for line by line, however the lines are indented.
+// value is one text looked for, and the fewest bytes from where it is found to where it may be found
+// again.
+type value struct {
+	text   string
+	period int
+}
+
+// New answers a Redactor for a task whose environment and place hold values.
 func New(values []string) *Redactor {
 	r := &Redactor{}
-	for _, value := range values {
-		for _, line := range strings.FieldsFunc(value, isBreak) {
+	r.Add(values...)
+	return r
+}
+
+// Add takes the values the place gets while the task runs. What was answered before is not taken
+// back. A value of several lines is looked for line by line, however the lines are indented, and
+// each is also looked for as JSON writes it, as a URL does, and in base64.
+func (r *Redactor) Add(values ...string) {
+	var texts []string
+	for _, v := range values {
+		lines := strings.FieldsFunc(v, isBreak)
+		for _, line := range lines {
 			if line = strings.TrimSpace(line); utf8.RuneCountInString(line) >= shortest {
-				r.values = append(r.values, line)
+				texts = append(texts, line)
+				texts = append(texts, written(line)...)
+			}
+		}
+		if len(lines) > 1 && utf8.RuneCountInString(v) >= shortest {
+			texts = append(texts, encoded(v)...)
+		}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, text := range texts {
+		if !slices.ContainsFunc(r.values, func(known value) bool { return known.text == text }) {
+			r.values = append(r.values, value{text, period(text)})
+		}
+	}
+}
+
+// written answers v as other writings of it have it.
+func written(v string) []string {
+	var found []string
+	for _, html := range []bool{true, false} {
+		var out bytes.Buffer
+		encoder := json.NewEncoder(&out)
+		encoder.SetEscapeHTML(html)
+		if encoder.Encode(v) == nil {
+			found = append(found, strings.TrimSuffix(strings.TrimPrefix(out.String(), `"`), "\"\n"))
+		}
+	}
+	query := url.QueryEscape(v)
+	for _, escaped := range []string{query, strings.ReplaceAll(query, "+", "%20"), url.PathEscape(v)} {
+		found = append(found, escaped, escapes.ReplaceAllStringFunc(escaped, strings.ToLower))
+	}
+	return append(found, encoded(v)...)
+}
+
+var escapes = regexp.MustCompile(`%[0-9A-F]{2}`)
+
+// encoded answers the base64 characters that v alone settles, wherever in a group of three bytes it
+// begins.
+func encoded(v string) []string {
+	var found []string
+	for _, encoding := range []*base64.Encoding{base64.RawStdEncoding, base64.RawURLEncoding} {
+		for before := range 3 {
+			all := encoding.EncodeToString(append(make([]byte, before), v...))
+			from, to := (before*8+5)/6, (before+len(v))*8/6
+			if to-from >= shortest {
+				found = append(found, all[from:to])
 			}
 		}
 	}
-	return r
+	return found
+}
+
+// period is the least shift at which text can be found again after itself.
+func period(text string) int {
+	border := make([]int, len(text))
+	for i, k := 1, 0; i < len(text); i++ {
+		for k > 0 && text[i] != text[k] {
+			k = border[k-1]
+		}
+		if text[i] == text[k] {
+			k++
+		}
+		border[i] = k
+	}
+	return len(text) - border[len(text)-1]
 }
 
 // Text answers s with its secrets taken out.
@@ -56,6 +143,8 @@ type Stream struct {
 	block bool
 	// over says that the line in hand passed longest, and the rest of it is dropped.
 	over bool
+	// tail is the end of what was dropped of it, where a PEM block's mark may have begun.
+	tail string
 }
 
 // Stream answers a Stream for one text.
@@ -72,10 +161,13 @@ func (s *Stream) Write(piece string) string {
 		}
 		if !s.over && s.held.Len()+len(part) > longest {
 			s.over = true
+			s.skim(s.held.String())
 			s.held.Reset()
 			out.WriteString(Mark)
 		}
-		if !s.over {
+		if s.over {
+			s.skim(part)
+		} else {
 			s.held.WriteString(part)
 		}
 		if end < 0 {
@@ -92,8 +184,21 @@ func (s *Stream) Write(piece string) string {
 func (s *Stream) End() string {
 	line := s.held.String()
 	s.held.Reset()
-	s.over = false
+	s.over, s.tail = false, ""
 	return s.line(line)
+}
+
+// markRoom is more than the longest line that begins or ends a PEM block.
+const markRoom = 256
+
+// skim looks through a dropped piece of a line for where a PEM block begins and ends.
+func (s *Stream) skim(piece string) {
+	text := s.tail + piece
+	if strings.Contains(text, "-----") {
+		clean, _ := plain(text)
+		s.blocks(clean)
+	}
+	s.tail = text[max(0, len(text)-markRoom):]
 }
 
 // line answers one whole line with its secrets taken out.
@@ -101,20 +206,50 @@ func (s *Stream) line(line string) string {
 	if line == "" {
 		return ""
 	}
+	// A colour a tool wrote into the line parts no secret from itself.
+	text, at := plain(line)
 	var found []secretform.Span
-	for _, value := range s.r.values {
-		for from := 0; ; {
-			at := strings.Index(line[from:], value)
-			if at < 0 {
+	s.r.mu.RLock()
+	for _, v := range s.r.values {
+		for from := 0; from < len(text); {
+			i := strings.Index(text[from:], v.text)
+			if i < 0 {
 				break
 			}
-			found = append(found, secretform.Span{Start: from + at, End: from + at + len(value)})
-			from += at + 1
+			found = append(found, secretform.Span{Start: from + i, End: from + i + len(v.text)})
+			from += i + v.period
 		}
 	}
-	found = append(found, secretform.Find(line)...)
-	found = append(found, s.blocks(line)...)
+	s.r.mu.RUnlock()
+	found = append(found, secretform.Find(text)...)
+	found = append(found, s.blocks(text)...)
+	if at != nil {
+		for i, f := range found {
+			found[i] = secretform.Span{Start: at[f.Start], End: at[f.End-1] + 1}
+		}
+	}
 	return without(line, found)
+}
+
+// terminal matches what a terminal takes as an order and shows nothing of.
+var terminal = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-_])`)
+
+// plain answers line without its terminal codes, and where each byte of that is in line. Where the
+// line has none, at is nil.
+func plain(line string) (text string, at []int) {
+	if !strings.Contains(line, "\x1b") {
+		return line, nil
+	}
+	var out strings.Builder
+	done := 0
+	for _, code := range append(terminal.FindAllStringIndex(line, -1), []int{len(line), len(line)}) {
+		for i := done; i < code[0]; i++ {
+			at = append(at, i)
+		}
+		out.WriteString(line[done:code[0]])
+		done = code[1]
+	}
+	return out.String(), at
 }
 
 // blocks answers what of line is inside a PEM block, and keeps whether one goes on.

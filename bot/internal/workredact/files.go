@@ -2,6 +2,7 @@ package workredact
 
 import (
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -19,10 +20,59 @@ var (
 	examples = []string{".example", ".sample", ".template", ".dist"}
 )
 
-// secretFile says whether the file at p is one that holds secrets.
+var (
+	// copies are what a kept copy of a file adds to its name.
+	copies = []string{".bak", ".old", ".orig", ".backup", ".save", "~"}
+	// public are the files of a .ssh folder that hold no secret.
+	public = []string{"known_hosts", "known_hosts.old", "config", "authorized_keys"}
+	// environ is the file that says a process's environment.
+	environ = regexp.MustCompile(`(?:^|/)proc/[^/]+(?:/task/[^/]+)?/environ$`)
+)
+
+// secretFile says whether the file at p, or a file the pattern p matches, is one that holds secrets.
 func secretFile(p string) bool {
 	p = strings.ToLower(strings.ReplaceAll(p, `\`, "/"))
+	if environ.MatchString(p) {
+		return true
+	}
 	name := path.Base(p)
+	for cut := true; cut; {
+		cut = false
+		for _, end := range copies {
+			if rest, ok := strings.CutSuffix(name, end); ok && rest != "" {
+				name, cut = rest, true
+			}
+		}
+	}
+	glob := strings.IndexAny(name, "*?[")
+	folder := "/" + path.Dir(p) + "/"
+	switch {
+	case strings.Contains(folder, "/.ssh/") && !strings.HasSuffix(name, ".pub") && !slices.Contains(public, name):
+		return name != ".ssh"
+	case strings.Contains(folder, "/.aws/") && glob >= 0:
+		return true
+	// jq writes a member of each of a list as .items[].key.
+	case strings.Contains(name, "[]"):
+		return false
+	}
+	// A pattern names a secret file where what it says before its first sign does, or where it
+	// matches one and says enough of its name.
+	if glob >= 0 {
+		if glob >= 3 && slices.ContainsFunc(secretNames, func(secret string) bool {
+			matched, err := path.Match(name, secret)
+			return err == nil && matched
+		}) {
+			return true
+		}
+		if secretName(name[:glob], p) {
+			return true
+		}
+	}
+	return secretName(name, p)
+}
+
+// secretName says whether name, the last of the path p, is that of a file of secrets.
+func secretName(name, p string) bool {
 	switch {
 	case slices.Contains(secretNames, name):
 		return true
@@ -30,6 +80,9 @@ func secretFile(p string) bool {
 		return !slices.ContainsFunc(examples, func(end string) bool { return strings.HasSuffix(name, end) })
 	case strings.HasPrefix(name, "secrets."), strings.HasPrefix(name, "secret."):
 		return slices.Contains([]string{".yaml", ".yml", ".json", ".toml", ".env"}, path.Ext(name))
+	// .items.key is a member, not a file.
+	case path.Ext(name) == ".key" && strings.HasPrefix(name, "."):
+		return false
 	}
 	return slices.Contains(secretEndings, path.Ext(name)) ||
 		slices.ContainsFunc(secretPlaces, func(place string) bool { return strings.HasSuffix(p, place) })
@@ -39,7 +92,7 @@ func secretFile(p string) bool {
 // secrets, so that its whole output is withheld.
 func ReadsSecrets(subject string) bool {
 	words := strings.FieldsFunc(subject, func(r rune) bool {
-		return strings.ContainsRune(" \t\r\n\"'`|;&<>()=,", r)
+		return strings.ContainsRune(" \t\r\n\"'`|;&<>()=,{}:", r)
 	})
 	return slices.ContainsFunc(words, secretFile)
 }

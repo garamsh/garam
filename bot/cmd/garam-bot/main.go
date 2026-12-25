@@ -23,6 +23,7 @@ import (
 
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/workspace/shell"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 	"github.com/garamsh/garam/bot/pkg/tracing"
 )
@@ -45,6 +46,10 @@ func run() int {
 	// and end the process, so they never reach the command tree either (ADR 0220).
 	if len(os.Args) > 1 && os.Args[1] == guestCommand {
 		return guest.Main(os.Args[2:], os.Stderr)
+	}
+	// And as the runner of one workspace (garam ADR-0395), which is no command of a person's.
+	if len(os.Args) > 1 && os.Args[1] == runnerCommand {
+		return hostworkspace.RunnerMain(os.Args[2:], os.Stderr)
 	}
 
 	err := NewRootCommand().Execute()
@@ -81,6 +86,9 @@ func NewRootCommand() *cobra.Command {
 
 // guestCommand is the verb the host sandbox provider runs this binary with as its guest helper.
 const guestCommand = "sandbox-guest"
+
+// runnerCommand is the verb the host sandbox provider runs this binary with as a workspace's runner.
+const runnerCommand = "workspace-runner"
 
 // defaultInboxDir is where the manager mounts a Bot's inbox, and where send writes by default.
 const defaultInboxDir = "/run/garam-bot/inbox"

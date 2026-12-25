@@ -5,6 +5,8 @@ package hostworkspace
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"io/fs"
 	"time"
 
@@ -21,8 +23,23 @@ func (p *Provider) layOut(v1alpha1.Name, v1alpha1.Spec) (func(), error) {
 	return func() {}, supported()
 }
 
-func (p *Provider) launch(v1alpha1.Name, v1alpha1.Spec) (*process, error) {
-	return nil, supported()
+func (p *Provider) startRunner(v1alpha1.Name) (*runnerClient, error) { return nil, supported() }
+
+func (p *Provider) launch(v1alpha1.Name, v1alpha1.Spec) (runnerLaunch, error) {
+	return runnerLaunch{}, supported()
+}
+
+func (p *Provider) begin(v1alpha1.Name, *process, runnerLaunch) {}
+
+func (b bubblewrap) spawnRunner([]string, string) (runnerProcess, error) {
+	return runnerProcess{}, supported()
+}
+
+// RunnerMain refuses: the host sandbox runs on Linux alone.
+func RunnerMain(_ []string, stderr io.Writer) int {
+	fmt.Fprintln(stderr, supported())
+
+	return 1
 }
 
 func (p *Provider) checkFollowsNoLink() error { return supported() }

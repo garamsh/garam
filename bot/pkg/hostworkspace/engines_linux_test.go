@@ -317,7 +317,8 @@ func (e realEngine) aPlaceOf(t *testing.T, harness string, own *provider) *Provi
 	cfg.Engines = map[string]Engine{"codex": {Entrypoint: cfg.Entrypoint, Command: []string{e.program}}}
 	require.NoError(t, os.MkdirAll(filepath.Join(cfg.Logins, harness, DefaultAccount), 0o700))
 	p := newTestProvider(t, cfg)
-	p.network, p.commandPath = own.network(), t.TempDir()
+	reaching(p, own.network())
+	p.commandPath = t.TempDir()
 
 	return p
 }
@@ -596,7 +597,7 @@ read -r answer <&3
 echo "$answer"
 `), 0o700))
 	p := NewProgramPlace(t, program)
-	p.network = aProvider(t).network()
+	reaching(p, aProvider(t).network())
 	writeFiles(t, filepath.Join(p.cfg.Logins, ClaudeHarness, DefaultAccount), map[string]string{Profiles[ClaudeHarness].Account.File: "{}"})
 	var out bytes.Buffer
 	_, err := p.RunEngine(t.Context(), EngineCommand{Harness: ClaudeHarness, Account: DefaultAccount, Stdout: &out})

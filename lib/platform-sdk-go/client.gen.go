@@ -8570,7 +8570,7 @@ type PasswordRegistration struct {
 	// Password At least 15 characters, at most 128 bytes. Handled as the login password is: never returned, logged, or echoed.
 	Password string `json:"password"`
 
-	// Username Lowercase letters, digits and `-`. It becomes the account's GRN identifier under the reserved `local-` prefix, which no provider subject may claim, so a local account and a provider account can never resolve to one user row (ADR-0041).
+	// Username Lowercase letters, digits and `-`. It names the sign-in and is the account's first nickname. The account's GRN is drawn at random and does not hold it (ADR-0421).
 	//
 	// Example: alice
 	Username string `json:"username"`

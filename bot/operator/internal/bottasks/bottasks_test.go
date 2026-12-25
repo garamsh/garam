@@ -144,6 +144,8 @@ func TestService_WritesToTeamsAndReceivesForThemAsTheDesktopDoes(t *testing.T) {
 	hubtooltest.RunTeamMail(t, subject)
 }
 
+func TestService_ReadsTheSkillsAsTheDesktopDoes(t *testing.T) { hubtooltest.RunSkills(t, subject) }
+
 // subject is keeper's tools over garam.
 func subject(t *testing.T, garam http.Handler) hubtooltest.Subject {
 	handler, scopes := scoped(garam)
@@ -228,7 +230,7 @@ func TestService_TellsABotWhoItIs(t *testing.T) {
 	require.NoError(t, err)
 	for _, value := range []string{
 		`"keeper"`, `"librarian"`, `"organization":"Acme"`, `"owner":"Acme"`, "the bot cluster seoul",
-		tasktool.ListTasks, "garam", "no tool that makes a new bot",
+		tasktool.ListTasks, "garam", "no tool that makes a new bot", "call list_skills before a piece of work",
 	} {
 		assert.Contains(t, said, value)
 	}

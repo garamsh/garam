@@ -1238,8 +1238,8 @@ makes from `bot/browser/chrome-for-testing.json`,
 signs with the packages key and purges from the edge
 ([ADR-0368](./adr/0368-the-browser-targets-pin-is-made-from-a-version-file-in-the-repository-signed-by-each-release-tag-and-is-the-one-path-the-release-storage-overwrites.md));
 the package installs the public key at `/usr/share/garam/packages-key.asc`.
-The tag also publishes, under `garam/<version>/`, what an app will
-update itself from, an archive of the programs and a signed
+The tag also publishes, under `garam/<version>/`, what an app
+updates itself from, an archive of the programs and a signed
 `update.json` ([desktop-update.md](./desktop-update.md) §What is
 downloaded and what is checked).
 The same tag then publishes apt, dnf and pacman repositories under
@@ -1285,7 +1285,7 @@ update
   version, such as a development build, asks nothing. It sends only
   the request for the list. A new version shows a notice with Download
   (`GARAM_DOWNLOAD_URL`, default `https://garam.sh/download`) that says
-  installing it stops what the bots are doing. Settings › This PC ›
+  the bots go on with their work. Settings › This PC ›
   Advanced says the same version with how to check the package against
   the fingerprint shown on that page, turns the check off, kept in the
   webview's storage, and runs it on request. The notice and Advanced
@@ -1293,6 +1293,17 @@ update
   manager names one of garam's repositories, the running program being
   the package's, both say to get the release through the system update
   and offer no download (ADR-0376).
+- An app that the launcher started brings the version itself
+  (`internal/update`), from a repository's PC too, unless an
+  administrator turned that off. `UpdateService.PrepareUpdate` downloads
+  and checks it and lays it in the person's folder, with nothing on the
+  screen but a line in Advanced. Then the notice offers **Update** with
+  the date it was signed, and a press has the app's next start run it
+  (`TurnOnUpdate`). Where the version needs a newer system part, is
+  signed by a key this PC knows as good no more, or cannot run from the
+  person's folder, both places say why and offer the package. Where a
+  version did not start and the one before runs in its place, a notice
+  says so and tries it again on request (`WentBackFrom`, `TryAgain`).
 - What the app tells apart from a screen (a new version, a failure of
   the whole app, a message a chat not on screen got, a change that can
   be taken back) stands in one stack of notices, `Toaster` of the design
@@ -1343,9 +1354,9 @@ developer-mode on|off` under a polkit action of its own, which asks
   time and that it was asked to end (`internal/launched`), and on a
   version's first start begins its deliveries, automations, shares and
   repairs only once the page is shown.
-- **Not built:** updating from inside the app with the bots at work.
-  [desktop-update.md](./desktop-update.md) holds its design, in which a
-  PC registered to a repository has the button as well
+- **Not built:** changing to a new version without opening the app
+  again, and the daemon's part of an update in the app.
+  [desktop-update.md](./desktop-update.md) holds the design
   ([ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
 - The `garam` package's updates come from the repositories of ADR-0376.
   The separate `garam-desktop` AppImage's come from its update

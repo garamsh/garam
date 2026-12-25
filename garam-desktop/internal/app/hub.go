@@ -317,6 +317,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		}),
 		bottool.WithChannels(registrations.channel),
 		bottool.WithContacts(contactsOf(platform2, registered)),
+		bottool.WithSkills(skillsOf(platform2, registered)),
 		bottool.WithRemotes(registered.Remote),
 		bottool.WithLeftMemory(registered.LeftAtGaram),
 	}

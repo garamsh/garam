@@ -30,6 +30,8 @@ import type * as secret from "../bindings/github.com/garamsh/garam/garam-desktop
 export {
   type ConnectorAnswer,
   ConnectorState,
+  PackageReason,
+  type PreparedUpdate,
   type SecretAnswer,
   SecretState,
   type Update,
@@ -354,6 +356,17 @@ export const hubCore = {
     await ParticipantService.CreateGroup(group),
   // Asks garam.sh whether a release newer than this app exists.
   checkUpdate: async () => await UpdateService.CheckUpdate(),
+  // Downloads and checks that release, for as long as it takes.
+  prepareUpdate: async () => await UpdateService.PrepareUpdate(),
+  // Answers the version that did not start here and that the one before
+  // runs in place of, or "".
+  wentBackFrom: async () => await UpdateService.WentBackFrom(),
+  // Has the next start of the app run that one once more.
+  tryUpdateAgain: async (version: string) =>
+    await UpdateService.TryAgain(version),
+  // Has the next start of the app run it.
+  turnOnUpdate: async (version: string) =>
+    await UpdateService.TurnOnUpdate(version),
 };
 
 export type HubCore = typeof hubCore;

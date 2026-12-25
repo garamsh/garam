@@ -55,7 +55,29 @@ export const shellEn = {
   "update.verify":
     "Before installing, check the package against the key fingerprint shown on the download page: run gpg --show-keys on its signing-key.asc and compare the fingerprint, then gpg --verify on the package’s signature.",
   "update.download": "Download",
-  "update.cuts": "Installing it stops what your bots are doing.",
+  "update.install":
+    "Download the package and install it. What your bots are doing goes on.",
+  "update.turnOn": "Update",
+  "update.wentBack":
+    "Version {version} didn’t start, so you’re on the version before it.",
+  "update.tryAgain": "Try again",
+  "update.signed": "Signed on {date}.",
+  "update.urgent": "Please don’t wait with this one: {why}",
+  "update.turnedOn": "The app opens as this version the next time.",
+  "update.preparing": "Downloading and checking it…",
+  "update.ready": "garam {version} is ready on this PC.",
+  "update.currentSigned": "You have {version}, signed on {date}.",
+  "update.undone":
+    "No newer version can run on this PC now. One that didn’t start here isn’t offered again.",
+  "update.failed": "The update didn’t work: {reason}",
+  "update.packageNone": "This version can’t be updated to inside the app.",
+  "update.packageSystem":
+    "This version also changes garam’s system files, which the app can’t do.",
+  "update.packageKey":
+    "This PC’s copy of garam’s signing key is too old to check this version.",
+  "update.packageRuns":
+    "This PC doesn’t let programs run from your home folder, so the app can’t update itself.",
+  "update.packageStart": "This version was tried on this PC and didn’t start.",
 
   "signIn.continueTitle": "Continue in your browser",
   "signIn.inBrowser":
@@ -129,6 +151,16 @@ export const shellEn = {
   "error.permission.limit": "A limit can’t be below zero.",
   "error.server.unsupported":
     "The server does not have this yet. It may need an update.",
+  "error.update.refused":
+    "What was downloaded is not what garam released, so it was thrown away.",
+  "error.update.space":
+    "There isn’t enough free space on the disk. Make some room and try again.",
+  "error.update.download":
+    "The download didn’t finish. It goes on where it stopped the next time.",
+  "error.update.launcher":
+    "This PC couldn’t get ready to change versions. Try again later.",
+  "error.update.clock":
+    "This PC’s date is before the day the new version was signed. Check the PC’s clock.",
   "error.update.unreadable":
     "Couldn’t read the list of releases from garam.sh. Try again later.",
   "error.secret.no_keyring":

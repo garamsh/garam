@@ -101,11 +101,23 @@ export const stubHub: HubCore = {
   secrets: async () => [],
   checkUpdate: async () => ({
     current: "0.1.0",
+    currentDate: "0001-01-01T00:00:00Z",
     latest: "0.1.0",
     available: false,
     downloadUrl: "https://garam.sh/download",
     viaSystem: false,
+    inApp: false,
   }),
+  prepareUpdate: async () => {
+    throw new Error("no hub");
+  },
+  wentBackFrom: async () => "",
+  tryUpdateAgain: async () => {
+    throw new Error("no hub");
+  },
+  turnOnUpdate: async () => {
+    throw new Error("no hub");
+  },
   addSecret: async () => {
     throw new Error("no hub");
   },

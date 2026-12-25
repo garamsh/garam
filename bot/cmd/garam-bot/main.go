@@ -77,6 +77,9 @@ func NewRootCommand() *cobra.Command {
 		Short:         "Run one Bot from a file, or host the Bots of a directory, and probe whether they run",
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		// `--version` prints it, by which garam's app tells that a version it brought to the PC runs there
+		// (garam ADR-0395).
+		Version: version,
 	}
 	root.AddCommand(newRunCommand(), newProbeCommand(), newSendCommand(), newStatusCommand(), newWorkspaceCommand(), newDaemonCommand(), newAdmitCommand(), newDeveloperModeCommand(),
 		newSystemStateCommand(), newDiskCommand())

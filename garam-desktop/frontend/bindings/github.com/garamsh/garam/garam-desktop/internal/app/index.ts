@@ -99,6 +99,7 @@ export {
     ListingState,
     LoginState,
     MemoryState,
+    PackageReason,
     SecretState,
     StartOutcome
 } from "./models.js";
@@ -132,6 +133,7 @@ export type {
     OrganizationDecisions,
     PersonalBotSwitch,
     PersonalBotTrouble,
+    PreparedUpdate,
     ScreenActivity,
     SeatLink,
     SecretAnswer,

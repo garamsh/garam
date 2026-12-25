@@ -55,7 +55,29 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "update.verify":
     "설치하기 전에 내려받기 페이지에 표시된 키 지문과 패키지를 대조해 주세요. signing-key.asc에 gpg --show-keys를 실행해 지문을 비교한 다음, 패키지의 서명에 gpg --verify를 실행합니다.",
   "update.download": "내려받기",
-  "update.cuts": "설치하면 봇이 하던 일이 끊깁니다.",
+  "update.install": "패키지를 내려받아 설치하세요. 봇이 하던 일은 이어집니다.",
+  "update.turnOn": "업데이트",
+  "update.wentBack":
+    "새 버전 {version}이(가) 켜지지 않아 앞 버전으로 실행 중입니다.",
+  "update.tryAgain": "다시 시도",
+  "update.signed": "{date}에 서명된 버전입니다.",
+  "update.urgent": "미루지 않는 것이 좋습니다: {why}",
+  "update.turnedOn": "다음에 앱을 열면 이 버전으로 열립니다.",
+  "update.preparing": "내려받아 확인하는 중…",
+  "update.ready": "garam {version}을(를) 이 PC에 받아 두었습니다.",
+  "update.currentSigned": "지금은 {date}에 서명된 {version}입니다.",
+  "update.undone":
+    "지금 이 PC에서 쓸 수 있는 새 버전이 없습니다. 여기서 시작하지 못한 버전은 다시 권하지 않습니다.",
+  "update.failed": "업데이트하지 못했습니다: {reason}",
+  "update.packageNone": "이 버전은 앱 안에서 업데이트할 수 없습니다.",
+  "update.packageSystem":
+    "이 버전은 garam의 시스템 파일도 바꾸므로 앱이 직접 업데이트할 수 없습니다.",
+  "update.packageKey":
+    "이 PC에 있는 garam 서명 키가 오래되어 이 버전을 확인할 수 없습니다.",
+  "update.packageRuns":
+    "이 PC는 홈 폴더의 프로그램을 실행하지 못하게 되어 있어 앱이 직접 업데이트할 수 없습니다.",
+  "update.packageStart":
+    "이 버전을 이 PC에서 시험 삼아 켜 보았지만 시작되지 않았습니다.",
 
   "signIn.continueTitle": "브라우저에서 계속해 주세요",
   "signIn.inBrowser":
@@ -130,6 +152,16 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.permission.limit": "한도는 0보다 작을 수 없습니다.",
   "error.server.unsupported":
     "서버에 아직 이 기능이 없습니다. 서버 업데이트가 필요할 수 있습니다.",
+  "error.update.refused":
+    "내려받은 것이 garam이 배포한 것과 달라서 버렸습니다.",
+  "error.update.space":
+    "디스크에 빈 자리가 모자랍니다. 자리를 만든 뒤 다시 시도해 주세요.",
+  "error.update.download":
+    "내려받기가 끝나지 않았습니다. 다음에 멈춘 곳부터 이어 받습니다.",
+  "error.update.launcher":
+    "이 PC에서 버전을 바꿀 준비를 하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+  "error.update.clock":
+    "이 PC의 날짜가 새 버전이 서명된 날짜보다 이릅니다. PC의 시계를 확인해 주세요.",
   "error.update.unreadable":
     "garam.sh에서 릴리스 목록을 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
   "error.secret.no_keyring":

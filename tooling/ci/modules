@@ -30,6 +30,10 @@ lib/platform-sdk-go api
 lib/session
 # The trace setup of garam-server (#2961).
 lib/tracing
+# The versions of garam on a PC and their signature (ADR-0395).
+lib/versions
+# What picks the version a start runs (ADR-0395).
+garam-launch
 # The client CLI derives its commands from api/openapi.yaml, and its
 # coverage test reads it.
 garam-cli api

@@ -20,9 +20,11 @@ import (
 const Binary = "sluice"
 
 // LibDir is the folder, beside the app's own executable's, that the
-// app's packages install the gateway's program in: /usr/lib/garam for
-// /usr/bin/garam-desktop, and the same within an AppImage. It is not
-// on PATH, so a sluice another package installs is not the app's.
+// garam-desktop package and the AppImage install the gateway's program
+// in: /usr/lib/garam for /usr/bin/garam-desktop. It is not on PATH, so a
+// sluice another package installs is not the app's. A version of the
+// garam package's holds the program and the app in one folder
+// (ADR-0395).
 const LibDir = "../lib/garam"
 
 // startTimeout bounds how long Run waits for a gateway it started to

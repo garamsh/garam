@@ -46,6 +46,9 @@ Each root folder is an executable unit or what supports one
 - `garam-desktop/` — the Linux desktop app;
 - `garam-cli/` — `garam`, the one client CLI
   ([ADR-0133](./docs/architecture/adr/0133-garam-is-the-one-client-cli-and-carries-every-services-commands-from-garam-cli.md));
+- `garam-launch/` — the program that starts the installed version of the
+  app and the daemon, and goes back from one that fails
+  ([ADR-0395](./docs/architecture/adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md));
 - `bot/` — garam-bot, the daemon that runs bots, with the operator under
   `bot/operator/` ([bot/README.md](./bot/README.md));
 - `lib/` — the code libraries more than one of them links, and the API

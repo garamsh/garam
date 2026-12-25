@@ -60,6 +60,8 @@ type daemonConfig struct {
 	browser browserConfig
 	// progress is told of each step of the start that is finished. No flag sets it (runDaemon).
 	progress func()
+	// launched is what garam's launcher said of this run (runDaemon).
+	launched *launched
 }
 
 // loginHarness is the one harness whose workspaces get the user's login folder, which holds a
@@ -101,8 +103,8 @@ func daemonCommand(cfg *daemonConfig) *cobra.Command {
 	flags.StringToStringVar(&cfg.workspaceImages, "workspace-image", nil, "the image of a harness's workspaces, harness=image, repeated for each; with --container-host and --workspace-helper-image, or none of the three, and then the daemon serves no workspaces")
 
 	flags.BoolVar(&cfg.sandbox.off, "no-host-sandbox", false, "link no host sandbox: at a pc the daemon runs a Bot's workspace on the host in a bubblewrap and Landlock sandbox, provider "+hostProvider+", unless this is given")
-	flags.StringVar(&cfg.sandbox.entrypoint, "sandbox-entrypoint", defaultSandboxEntrypoint, "the claude-code adapter each host sandbox workspace starts, which runs the claude command it finds on the host")
-	flags.StringVar(&cfg.sandbox.acpEntrypoint, "sandbox-acp-entrypoint", defaultSandboxACPEntrypoint, "the ACP adapter each host sandbox workspace of the codex, opencode and antigravity harnesses starts, run with the harness's name")
+	flags.StringVar(&cfg.sandbox.entrypoint, "sandbox-entrypoint", installedBeside(defaultSandboxEntrypoint), "the claude-code adapter each host sandbox workspace starts, which runs the claude command it finds on the host")
+	flags.StringVar(&cfg.sandbox.acpEntrypoint, "sandbox-acp-entrypoint", installedBeside(defaultSandboxACPEntrypoint), "the ACP adapter each host sandbox workspace of the codex, opencode and antigravity harnesses starts, run with the harness's name")
 	flags.StringVar(&cfg.sandbox.bwrap, "sandbox-bwrap", "", "the bubblewrap program the host sandbox runs, such as /usr/lib/garam/bwrap, the copy the .deb's AppArmor profile is attached to (garam ADR 0361); empty, bwrap is looked up on PATH")
 	flags.StringSliceVar(&cfg.sandbox.readOnly, "sandbox-read-only", nil, "a host path each host sandbox workspace sees read-only at the same path beside the system's, such as the folder claude is installed in, repeated for each")
 	flags.StringVar(&cfg.sandbox.runtimeDir, "sandbox-runtime-dir", filepath.Join(paths.runtime, "sandbox"), "the folder of the host sandbox's sockets, the daemon's account's alone, short enough for a socket's path")
@@ -313,7 +315,11 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 // child has ended too.
 func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	manager := newServiceManager(cfg.options.Logger)
-	defer context.AfterFunc(ctx, func() { manager.tell("STOPPING=1") })()
+	cfg.launched = newLaunched(cfg.options.Logger)
+	defer context.AfterFunc(ctx, func() {
+		cfg.launched.ends()
+		manager.tell("STOPPING=1")
+	})()
 	cfg = loginFolders(personsOwn(cfg, os.Getuid()))
 	cfg.progress = manager.progress
 	on, err := developerModeFromFile(cfg.developerModeFile)
@@ -418,6 +424,10 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	}
 	serving <- host
 	ctx, cancel := context.WithCancel(ctx)
+	if err := cfg.launched.ready(ctx); err != nil {
+		cancel()
+		return errors.Join(err, listener.Close())
+	}
 	hosted := make(chan struct{})
 	go func() {
 		defer close(hosted)

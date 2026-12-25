@@ -97,7 +97,7 @@ func (p *Provider) reachesLogin(spec v1alpha1.Spec) bool {
 
 // sandbox is the workspace's sandbox: its folders, its socket directories, the login folder and
 // the read-only paths bound in, and the helper's serve stage running the entrypoint.
-func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) sandboxSpec {
+func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, release release) sandboxSpec {
 	s := sandboxSpec{
 		hostname:  string(name),
 		home:      homePath,
@@ -111,7 +111,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 		workdir:     v1alpha1.DataPath,
 		stage:       []string{"serve"},
 		writable:    []string{v1alpha1.DataPath, "/tmp", "/run"},
-		argv:        p.entrypoint(spec),
+		argv:        release.command(p.entrypoint(spec)),
 		noLandlock:  p.noLandlock || p.cfg.Unsandboxed,
 		unsandboxed: p.cfg.Unsandboxed,
 	}

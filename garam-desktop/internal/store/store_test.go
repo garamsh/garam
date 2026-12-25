@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -56,13 +57,87 @@ func TestOpen_ClosesTheDatabaseToOthersAndMigratesOnce(t *testing.T) {
 	writes, oldestReader, err := store.Form()
 	require.NoError(t, err)
 	assert.Equal(t, version, writes, "a release says which form it leaves")
-	assert.Equal(t, version, oldestReader, "an earlier version refuses it, as below")
-
-	_, err = db.Exec("PRAGMA user_version = 99")
-	require.NoError(t, err)
+	assert.LessOrEqual(t, oldestReader, version)
+	var recorded int
+	require.NoError(t, db.QueryRow("SELECT form FROM oldest_reader").Scan(&recorded))
+	assert.Equal(t, oldestReader, recorded, "a version before reads it in the database")
 	require.NoError(t, db.Close())
-	_, err = store.Open(t.Context(), path)
-	assert.ErrorIs(t, err, store.ErrNewerSchema)
+}
+
+func TestOpen_OpensADatabaseOfANewerVersionThatThisOneReads(t *testing.T) {
+	writes, _, err := store.Form()
+	require.NoError(t, err)
+	for name, c := range map[string]struct {
+		newer string
+		opens bool
+	}{
+		"it reads it":          {fmt.Sprintf("UPDATE oldest_reader SET form = %d", writes), true},
+		"it is too old for it": {fmt.Sprintf("UPDATE oldest_reader SET form = %d", writes+1), false},
+		"nothing says so":      {"DELETE FROM oldest_reader", false},
+		"nothing can say so":   {"DROP TABLE oldest_reader", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "hub.db")
+			db, err := store.Open(t.Context(), path)
+			require.NoError(t, err)
+			_, err = db.Exec(c.newer + "; CREATE TABLE added_since (a INTEGER); PRAGMA user_version = 99")
+			require.NoError(t, err)
+			require.NoError(t, db.Close())
+
+			db, err = store.Open(t.Context(), path)
+			if !c.opens {
+				require.ErrorIs(t, err, store.ErrNewerSchema)
+				return
+			}
+			require.NoError(t, err)
+			_, err = db.Exec("INSERT INTO participants (id, kind, name, role) VALUES ('owner', 'person', 'Ada', '')")
+			require.NoError(t, err)
+			var version, oldest int
+			require.NoError(t, db.QueryRow("PRAGMA user_version").Scan(&version))
+			require.NoError(t, db.QueryRow("SELECT form FROM oldest_reader").Scan(&oldest))
+			assert.Equal(t, [2]int{99, writes}, [2]int{version, oldest}, "what the newer version says stays")
+			require.NoError(t, db.Close())
+		})
+	}
+}
+
+// TestMigrations_SaysWhichVersionsReadIt holds a migration after the
+// oldest form that still works on the database to what such a version
+// does not notice.
+func TestMigrations_SaysWhichVersionsReadIt(t *testing.T) {
+	_, oldest, err := store.Form()
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	for _, file := range files[oldest:] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		for _, s := range unnoticedNot(string(statements)) {
+			t.Errorf("%s: a version of form %d may not work on what this leaves: raise oldestReader in store.go to this migration's form, or say here why it may:\n%s", file, oldest, s)
+		}
+	}
+	assert.Len(t, unnoticedNot(`CREATE TABLE a (b INTEGER);
+CREATE UNIQUE INDEX c ON a (b); -- one; more
+ALTER TABLE a ADD COLUMN d TEXT NOT NULL DEFAULT '';
+ALTER TABLE a ADD COLUMN e TEXT NOT NULL;
+ALTER TABLE a DROP COLUMN b;
+UPDATE a SET b = 1;`), 3, "control")
+}
+
+// unnoticedNot are the statements that do more than add a table, an
+// index, or a column that a row may be written without.
+func unnoticedNot(statements string) []string {
+	statements = regexp.MustCompile(`--[^\n]*`).ReplaceAllString(statements, "")
+	var more []string
+	for s := range strings.SplitSeq(statements, ";") {
+		s = strings.ToUpper(strings.Join(strings.Fields(s), " "))
+		column := strings.HasPrefix(s, "ALTER TABLE") && strings.Contains(s, " ADD COLUMN ") &&
+			(!strings.Contains(s, " NOT NULL") || strings.Contains(s, " DEFAULT "))
+		if s != "" && !column && !regexp.MustCompile(`^CREATE (TABLE|(UNIQUE )?INDEX) `).MatchString(s) {
+			more = append(more, s)
+		}
+	}
+	return more
 }
 
 // TestMigrations_AreNumberedInTheOrderTheyMerged holds each new

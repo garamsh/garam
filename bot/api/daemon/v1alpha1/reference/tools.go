@@ -26,8 +26,12 @@ type tools struct {
 	calls    map[string]*toolCall
 	// queue holds the calls no poll has taken, oldest first (CALL-3).
 	queue []*toolCall
-	// arrived is closed, and replaced, when a call arrives.
+	// arrived is closed, and replaced, when a call arrives or the tools are handed over.
 	arrived chan struct{}
+	// awaited is until when a call waits for the next client that serves tools, zero where one serves (CALL-11).
+	awaited time.Time
+	// handed counts the handovers, each of which ends the polls that wait (CALL-11).
+	handed int
 }
 
 // toolCall is one open call.
@@ -199,11 +203,20 @@ func (s *Server) pollToolCalls(w http.ResponseWriter, r *http.Request) {
 	}
 	timer := time.NewTimer(time.Duration(wait) * time.Second)
 	defer timer.Stop()
+	s.mu.Lock()
+	handed := s.tools.handed
+	s.mu.Unlock()
 	for {
 		if r.Context().Err() != nil {
 			return // a poll that ended takes no call: it could not be given it (CALL-4)
 		}
 		s.mu.Lock()
+		if handed != s.tools.handed {
+			s.mu.Unlock()
+			answer(w, http.StatusOK, v1alpha1.ToolCalls{Calls: []v1alpha1.ToolCall{}}) // they are the next client's
+			return
+		}
+		s.tools.awaited = time.Time{}
 		taken := []v1alpha1.ToolCall{}
 		for _, c := range s.tools.queue {
 			c.taken = true
@@ -225,6 +238,17 @@ func (s *Server) pollToolCalls(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+}
+
+// handOverTools has the calls no poll takes wait for the client that serves next (CALL-11).
+func (s *Server) handOverTools(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tools.awaited = s.now().Add(v1alpha1.ToolHandoverWindow)
+	s.tools.handed++
+	close(s.tools.arrived)
+	s.tools.arrived = make(chan struct{})
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // answerToolCall takes the client's answer to a call it was given (CALL-5).
@@ -300,15 +324,20 @@ func (s *Server) CallTool(ctx context.Context, bot, tool, name string, arguments
 	s.tools.queue = append(s.tools.queue, c)
 	close(s.tools.arrived)
 	s.tools.arrived = make(chan struct{})
-	s.mu.Unlock()
-
-	unclaimed := time.AfterFunc(v1alpha1.ToolClaimWindow, func() {
+	var unclaimed *time.Timer
+	unclaimed = time.AfterFunc(max(v1alpha1.ToolClaimWindow, s.tools.awaited.Sub(s.now())), func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if !c.taken {
-			s.endCallLocked(c, v1alpha1.ToolError(v1alpha1.ToolErrNoClient, "no client serves this tool"))
+		if c.taken || s.tools.calls[c.ID] != c {
+			return
 		}
+		if left := s.tools.awaited.Sub(s.now()); left > 0 {
+			unclaimed.Reset(left) // a client handed over since the call arrived
+			return
+		}
+		s.endCallLocked(c, v1alpha1.ToolError(v1alpha1.ToolErrNoClient, "no client serves this tool"))
 	})
+	s.mu.Unlock()
 	defer unclaimed.Stop()
 	deadline := time.AfterFunc(v1alpha1.ToolCallTimeout, func() { s.lapse(c) })
 	defer deadline.Stop()

@@ -27,6 +27,7 @@ Drafted for garamsh/garam#3230, the bot domain's half of garam ADR 0366, in the 
    - Landlock lets it write the Bot's browser profile (a folder of the Bot's state, which the workspace does not see), `/tmp` and `/workspace/downloads` alone.
    - It has an egress socket of its own carrying the target's narrowed `hosts`, with no secret bound, no login host and no trust bundle.
    - It starts `chrome-headless-shell` from the signed pin of garam ADR 0366 §2, with `--remote-debugging-pipe`, `--disable-dev-shm-usage`, and `--proxy-server` with `--proxy-bypass-list=<-loopback>`.
+   - Where the place's workspaces are units of their own (garam ADR-0395), so is each browser, whose runner holds its pipe: the browser, its tabs, a take over and the confirmation of a task last over a restart of the daemon. Elsewhere the browser is the daemon's child and ends with it.
    - The daemon fetches the build when the target is installed and checks the pin's sha256. The daemon reads the pin once a day.
 5. **Interface 12 carries the Screen tab, for the socket's own account alone** (a release of `v1alpha1`). It has calls to:
    - list a Bot's targets with their state;

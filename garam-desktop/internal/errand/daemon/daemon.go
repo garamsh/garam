@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/tasktool"
@@ -194,5 +195,7 @@ func (p *Place) Remove(ctx context.Context, name string) error {
 	return p.client.DeleteErrandBot(ctx, name)
 }
 
-// Names implements errand.Place.
-func (p *Place) Names(ctx context.Context) ([]string, error) { return p.client.ErrandBots(ctx) }
+// Idle implements errand.Place.
+func (p *Place) Idle(ctx context.Context, before time.Time) ([]string, error) {
+	return p.client.IdleErrandBots(ctx, before)
+}

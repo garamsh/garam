@@ -291,8 +291,9 @@ type Place interface {
 	// Remove deletes the errand Bot name with all it holds. One that is
 	// gone is no error.
 	Remove(ctx context.Context, name string) error
-	// Names answers the errand Bots the place holds.
-	Names(ctx context.Context) ([]string, error)
+	// Idle answers the errand Bots the place holds that are stopped and
+	// were last declared before before.
+	Idle(ctx context.Context, before time.Time) ([]string, error)
 }
 
 // Keys gives an errand's Bot what its owner's bot uses to reach its

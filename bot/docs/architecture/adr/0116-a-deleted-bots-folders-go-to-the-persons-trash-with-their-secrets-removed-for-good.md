@@ -13,6 +13,8 @@ Interface 12 has the place owner see and remove them (DIR-1 to DIR-8). A client 
 
 A folder is a Bot's by the identity it was kept for, never by its name, the browser's among them: a browser folder that names no identity is nobody's and is listed for the person. A Bot with no identity yet has none. Releases through 0.36 named a browser folder after the Bot's name. The first daemon after them renames each such folder of a Bot it holds to that Bot's identity, before it serves the socket a Bot can be made through, and marks that it did: without the mark, a Bot made later under a deleted Bot's name would be given its sign-ins. A daemon that cannot finish does not start.
 
+The browser folders stand beside the builds of the browser. Pruning the builds removes no Bot's folder: it removes only a folder named as a pin names a version, which no running browser uses, and leaves every name it does not know. Releases through 0.36 removed every folder there but the pinned build's, the Bots' among them.
+
 A folder with another filesystem mounted inside it is not removed at all, since a removal would reach what is not the Bot's.
 
 Where a folder has no trash it can be renamed into, nothing is removed and the daemon says so; only a request that says `permanent` removes for good. It copies nothing to another filesystem, which could fail half way through a large folder and leave two.
@@ -29,6 +31,7 @@ Folders of Bots deleted before this, or by a removal of the declaration alone, a
 - A secret a Bot wrote into a file of another name goes to the trash with it. The list is by name, since reading every file to find tokens would still miss them and would read what the person did not ask the daemon to.
 - The place's deletion of a Bot by another client, or of a Bot's declaration file, keeps the folders, which the person then finds in the list.
 - A trash keeps its size until the person empties it.
+- A daemon put back to a release through 0.36 and then updated again takes no folder over a second time, and that release's pruning removes the folders kept by identity: the Bots sign in again.
 
 ## Signs the decision was wrong
 

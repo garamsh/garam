@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/pkg/browserpin"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -86,4 +87,32 @@ func TestBrowserLauncher_AnEarlierReleasesFoldersAreTakenOverOnce(t *testing.T) 
 	require.NoError(t, l.Adopt(map[string]string{"gone": "uid-new"}))
 	assert.DirExists(t, l.own("gone"))
 	assert.NoDirExists(t, l.own("uid-new"))
+}
+
+// The daemon takes the folders over at its start and then prunes the builds beside them.
+func TestBrowserLauncher_PruningTheBuildsLeavesTheBotsFolders(t *testing.T) {
+	var cfg daemonConfig
+	cfg.browser.dir = t.TempDir()
+	l := newBrowserLauncher(cfg)
+	signedIn(t, l, "ada")
+	signedIn(t, l, "gone")
+	for _, version := range []string{"1.0.0.1", "1.0.0.2", "1.0.0.3"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(cfg.browser.dir, version), 0o700))
+	}
+	require.NoError(t, l.Adopt(map[string]string{"ada": "uid-a"}))
+	// A browser still runs the build before the pinned one.
+	_, release, err := l.hold(func() (string, string, error) { return "build", "1.0.0.2", nil })
+	require.NoError(t, err)
+
+	require.NoError(t, browserpin.Prune(cfg.browser.dir, "1.0.0.3", l.InUse))
+
+	assertLogin(t, l, "uid-a", "ada")
+	assert.DirExists(t, l.own("gone"), "a deleted Bot's folder is the person's to remove")
+	assert.NoDirExists(t, filepath.Join(cfg.browser.dir, "1.0.0.1"))
+	assert.DirExists(t, filepath.Join(cfg.browser.dir, "1.0.0.2"), "a running browser's build stays")
+
+	release()
+	release()
+	require.NoError(t, browserpin.Prune(cfg.browser.dir, "1.0.0.3", l.InUse))
+	assert.NoDirExists(t, filepath.Join(cfg.browser.dir, "1.0.0.2"))
 }

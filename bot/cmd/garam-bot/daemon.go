@@ -407,7 +407,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		<-hosted
 	}()
 	go svc.Run(ctx)
-	pin, err := startBrowserPin(ctx, cfg.browser, svc, cfg.options.Logger)
+	pin, err := startBrowserPin(ctx, cfg.browser, svc, launcher.InUse, cfg.options.Logger)
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}

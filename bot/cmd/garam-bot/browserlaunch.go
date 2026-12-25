@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -30,6 +31,38 @@ type browserLauncher struct {
 	cfg daemonConfig
 	// pin holds the build; it is nil until the pin is read, and where no pin is read.
 	pin atomic.Pointer[browserpin.Manager]
+	// running counts the browsers running each version of the build.
+	mu      sync.Mutex
+	running map[string]int
+}
+
+// hold answers the build browser names and counts a browser running it until release, so the build
+// is not pruned meanwhile. A newer pin cannot take the build between the two.
+func (l *browserLauncher) hold(browser func() (string, string, error)) (build string, release func(), err error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	build, version, err := browser()
+	if err != nil {
+		return "", nil, err
+	}
+	if l.running == nil {
+		l.running = map[string]int{}
+	}
+	l.running[version]++
+	return build, sync.OnceFunc(func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if l.running[version]--; l.running[version] == 0 {
+			delete(l.running, version)
+		}
+	}), nil
+}
+
+// InUse reports whether a browser runs the build of version.
+func (l *browserLauncher) InUse(version string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.running[version] > 0
 }
 
 func newBrowserLauncher(cfg daemonConfig) *browserLauncher { return &browserLauncher{cfg: cfg} }
@@ -40,10 +73,16 @@ func (l *browserLauncher) Launch(ctx context.Context, bot, uid string, hosts []s
 	if pin == nil {
 		return nil, errors.New("the browser target has no browser: no pin is read on this PC")
 	}
-	build, _, err := pin.Browser()
+	build, release, err := l.hold(pin.Browser)
 	if err != nil {
 		return nil, fmt.Errorf("the browser target has no browser: %w", err)
 	}
+	started := false
+	defer func() {
+		if !started {
+			release()
+		}
+	}()
 	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{Bwrap: l.cfg.sandbox.bwrap, HelperArgs: []string{guestCommand}})
 	if err != nil {
 		return nil, err
@@ -66,6 +105,11 @@ func (l *browserLauncher) Launch(ctx context.Context, bot, uid string, hosts []s
 	if err != nil {
 		return nil, err
 	}
+	started = true
+	go func() {
+		<-browser.Done()
+		release()
+	}()
 	target, err := screen.NewBrowser(ctx, browser, hosts)
 	if err != nil {
 		return nil, errors.Join(err, browser.Close())

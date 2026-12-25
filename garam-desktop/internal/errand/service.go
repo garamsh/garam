@@ -390,9 +390,11 @@ func (s *Service) left(r *run) {
 	s.Touch()
 }
 
-// sweep removes the workspaces that are due and the errand Bots none is
-// kept for. A run at work is left alone, and so is what garam or the
-// place does not answer about.
+// sweep removes the workspaces that are due. An errand Bot none is kept
+// for may be of another profile of the app, or of records since made
+// anew, so it goes only once it has been stopped and undeclared as long
+// as an idle workspace is kept. A run at work is left alone, and so is
+// what garam or the place does not answer about.
 func (s *Service) sweep(ctx context.Context) error {
 	s.mu.Lock()
 	recent := time.Since(s.swept) < roundEvery
@@ -401,7 +403,7 @@ func (s *Service) sweep(ctx context.Context) error {
 		return nil
 	}
 	began := time.Now()
-	names, err := s.place.Names(ctx)
+	idle, err := s.place.Idle(ctx, began.Add(-keptIdle))
 	if err != nil {
 		return fmt.Errorf("list the errands' bots: %w", err)
 	}
@@ -425,7 +427,7 @@ func (s *Service) sweep(ctx context.Context) error {
 		}
 		failures = append(failures, err)
 	}
-	for _, name := range names {
+	for _, name := range idle {
 		if !slices.ContainsFunc(kept, func(w Workspace) bool { return w.Name == name }) && !s.runs(name) {
 			failures = append(failures, s.place.Remove(ctx, name))
 		}

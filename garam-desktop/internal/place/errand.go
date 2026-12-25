@@ -2,14 +2,17 @@ package place
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"k8s.io/apimachinery/pkg/api/equality"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // confinedSince is the release that runs a confined Bot and says why a
@@ -19,6 +22,10 @@ const confinedSince = "0.36.0"
 // annotationErrand marks a Bot that does an errand of the Bot it names.
 // No list of the owner's Bots has it.
 const annotationErrand = "garam.sh/errand"
+
+// annotationDeclared holds the day, by UTC, an errand's Bot was last
+// declared for a run.
+const annotationDeclared = "garam.sh/errand-declared"
 
 // errandHosts are the hosts an errand's Bot reaches: its engine's own.
 // It is never empty, since a Bot that names none is held to none.
@@ -65,7 +72,10 @@ func errandBot(name string, of Described, soul, instructions string) declared.Bo
 	was := of.object.Spec
 	bot := declared.Bot{}
 	bot.Name = name
-	bot.Annotations = map[string]string{annotationErrand: of.Name}
+	bot.Annotations = map[string]string{
+		annotationErrand:   of.Name,
+		annotationDeclared: time.Now().UTC().Format(time.DateOnly),
+	}
 	bot.Spec.Persona = declared.Persona{Role: was.Persona.Role, Soul: soul, Instructions: instructions}
 	for _, f := range was.Persona.Config {
 		if f.Path == guideFile || strings.HasPrefix(f.Path, skillsFolder) {
@@ -113,7 +123,8 @@ func (c *Client) DeclareErrand(ctx context.Context, name, of, soul, instructions
 	if held, err = c.StopErrand(ctx, name); err != nil {
 		return err
 	}
-	if equality.Semantic.DeepEqual(held.object.Spec, bot.Spec) {
+	if equality.Semantic.DeepEqual(held.object.Spec, bot.Spec) &&
+		held.object.Annotations[annotationDeclared] == bot.Annotations[annotationDeclared] {
 		return nil
 	}
 	_, err = c.Replace(ctx, OfBot(bot), held.Revision)
@@ -136,15 +147,25 @@ func (c *Client) StopErrand(ctx context.Context, name string) (Described, error)
 	return c.Describe(ctx, name)
 }
 
-// ErrandBots answers the names of the Bots that do errands.
-func (c *Client) ErrandBots(ctx context.Context) ([]string, error) {
+// IdleErrandBots answers the names of the Bots that do errands, are
+// stopped and were last declared before the day of before. One that says
+// no day is not among them.
+func (c *Client) IdleErrandBots(ctx context.Context, before time.Time) ([]string, error) {
 	objects, err := c.list(ctx, v1alpha1.KindBot)
 	if err != nil {
 		return nil, err
 	}
+	day := before.UTC().Format(time.DateOnly)
 	names := []string{}
 	for _, e := range objects {
-		if name, ok := errandOf(e); ok {
+		var object struct {
+			Metadata metav1.ObjectMeta `json:"metadata"`
+		}
+		name, ok := errandOf(e)
+		if !ok || !e.Stopped || json.Unmarshal(e.Object, &object) != nil {
+			continue
+		}
+		if declared := object.Metadata.Annotations[annotationDeclared]; declared != "" && declared < day {
 			names = append(names, name)
 		}
 	}

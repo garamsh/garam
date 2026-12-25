@@ -222,12 +222,14 @@ func (c cowork) Comments(context.Context, string, hubtool.CommentQuery) (hubtool
 // place is the PC's place, whose Bots do what turn says of the messages
 // they are given.
 type place struct {
-	mu       sync.Mutex
-	reason   errand.Reason
-	persona  errand.Persona
-	gone     bool
-	paused   bool
-	bots     map[string]bool
+	mu      sync.Mutex
+	reason  errand.Reason
+	persona errand.Persona
+	gone    bool
+	paused  bool
+	bots    map[string]bool
+	// idle has the Bots stopped and undeclared long enough to be swept.
+	idle     map[string]bool
 	declared []string
 	given    []string
 	left     []string
@@ -241,7 +243,7 @@ type place struct {
 }
 
 func newPlace() *place {
-	return &place{bots: map[string]bool{}, progress: map[string]errand.Progress{}, persona: errand.Persona{Soul: "Calm."}}
+	return &place{bots: map[string]bool{}, idle: map[string]bool{}, progress: map[string]errand.Progress{}, persona: errand.Persona{Soul: "Calm."}}
 }
 
 func (p *place) Unable(context.Context, string) (errand.Reason, error) {
@@ -322,10 +324,10 @@ func (p *place) Remove(_ context.Context, name string) error {
 	return nil
 }
 
-func (p *place) Names(context.Context) ([]string, error) {
+func (p *place) Idle(context.Context, time.Time) ([]string, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return slices.Sorted(maps.Keys(p.bots)), nil
+	return slices.Sorted(maps.Keys(p.idle)), nil
 }
 
 // memory is a Repository of this process alone.
@@ -797,7 +799,8 @@ func TestRun_RemovesWhatIsDue(t *testing.T) {
 				if c.closed > 0 {
 					g.closed["e0"] = time.Now().Add(-c.closed)
 				}
-				p.bots["errand-0"], p.bots["errand-x"], p.gone = true, true, c.gone
+				p.bots["errand-0"], p.bots["errand-x"], p.bots["errand-y"], p.gone = true, true, true, c.gone
+				p.idle["errand-x"] = true
 				// The bot of an owner signed out goes all the same.
 				if c.gone {
 					g.down["list"] = errors.New("no answer")
@@ -809,7 +812,8 @@ func TestRun_RemovesWhatIsDue(t *testing.T) {
 				after(time.Second)
 				assert.Equal(t, c.stays, p.bots["errand-0"])
 				assert.Equal(t, c.stays, len(m.kept) == 1)
-				assert.False(t, p.bots["errand-x"], "a Bot nothing is kept of goes")
+				assert.False(t, p.bots["errand-x"], "a Bot nothing is kept of goes once it has idled")
+				assert.True(t, p.bots["errand-y"], "one lately used may be another profile's")
 			})
 		})
 	}

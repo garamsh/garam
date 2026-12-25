@@ -40,8 +40,9 @@ type objectLister interface {
 // startBrowserPin starts the daily reading of the pin, which runs while some Bot declares an enabled
 // browser target, until ctx ends. It starts nothing where no pin address is set or the keys file is
 // missing, and refuses a keys file that is there and unreadable or holds no key. It answers the
-// manager that holds the build, nil where it started none.
-func startBrowserPin(ctx context.Context, cfg browserConfig, svc objectLister, logger *slog.Logger) (*browserpin.Manager, error) {
+// manager that holds the build, nil where it started none. A build inUse names is not pruned.
+func startBrowserPin(ctx context.Context, cfg browserConfig, svc objectLister, inUse func(version string) bool,
+	logger *slog.Logger) (*browserpin.Manager, error) {
 	if cfg.pinURL == "" {
 		return nil, nil
 	}
@@ -61,7 +62,7 @@ func startBrowserPin(ctx context.Context, cfg browserConfig, svc objectLister, l
 	if err != nil {
 		return nil, err
 	}
-	manager := browserpin.New(browserpin.Options{PinURL: cfg.pinURL, Dir: cfg.dir, Keys: keys, Logger: logger})
+	manager := browserpin.New(browserpin.Options{PinURL: cfg.pinURL, Dir: cfg.dir, Keys: keys, InUse: inUse, Logger: logger})
 	go manager.Run(ctx, func() bool {
 		entries, err := svc.Objects(v1alpha1.KindBot)
 		return err == nil && wantsBrowser(entries)

@@ -19,8 +19,10 @@ first would open the PC's hub twice.
 2. An address only moves the screen: it opens the Inbox, answers nothing
    and takes no other step. Any page can send one at any moment, so the
    app is raised and the move waits while it would lose what the person
-   is doing: a sign-in, the making of a new bot, an open dialog, or a
-   typed field that still holds its text.
+   is doing: a sign-in, the making of a new bot, the first included, an
+   open dialog, a typed field that still holds its text, or the caret in
+   an editor. A checkbox or radio button is no typed field. A move that
+   has waited 5 minutes is dropped.
 3. The app takes a launch with exactly one argument of that shape, both
    identifiers bounded. Any other argument does nothing.
 4. The app does not use the two values yet: it opens the Inbox. A later
@@ -31,8 +33,8 @@ first would open the PC's hub twice.
    command line to the app that holds it and ends, having opened neither
    the hub nor the keyring; where that app does not answer within 5
    seconds, the launch says so and ends. What arrives over the bus is
-   read as any other command line. A session with no bus has no such
-   limit.
+   read as any other command line. A session with no bus, or one whose
+   bus refuses the name, has no such limit.
 6. The update from inside the app (ADR-0395) has two exceptions, which
    the change that builds it makes. The new version the running app
    starts with the socket of the handover does not take the name at its

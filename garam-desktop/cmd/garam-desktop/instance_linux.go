@@ -34,8 +34,8 @@ func (r running) Launched(args []string) *dbus.Error {
 // claimInstance makes this launch the one app of its session bus, or
 // hands args to the app that is it. handed says that the launch is then
 // over. It comes before anything that opens the hub or asks for the
-// keyring, so two launches never both do. A session with no bus has no
-// limit. An app that does not answer within [instanceWait] is an error.
+// keyring, so two launches never both do. A session with no bus, or one
+// whose bus refuses the name, has no limit. An app that does not answer within [instanceWait] is an error.
 func claimInstance(links *app.Links, args []string) (handed bool, err error) {
 	// The connection holds the name for as long as this process runs.
 	conn, err := dbus.ConnectSessionBus()
@@ -56,6 +56,10 @@ func handOver(conn *dbus.Conn, links *app.Links, args []string, wait time.Durati
 	var last error
 	for range instanceTries {
 		reply, err := conn.RequestName(instanceName, dbus.NameFlagDoNotQueue)
+		var refused dbus.Error
+		if errors.As(err, &refused) {
+			return false, nil
+		}
 		if err != nil {
 			return false, fmt.Errorf("take the single instance's name: %w", err)
 		}

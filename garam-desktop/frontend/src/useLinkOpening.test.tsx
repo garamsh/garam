@@ -85,6 +85,65 @@ test.each([{ busy: true }, { dialog: true }])(
   },
 );
 
+test.each([5 * 60_000 - 5000, 5 * 60_000])(
+  "an address held for %i ms opens only under five minutes",
+  async (held) => {
+    const { open, send, set } = await screenOf({ busy: true });
+    await send();
+    await act(() => vi.advanceTimersByTimeAsync(held));
+
+    set({});
+    await pass();
+
+    expect(open).toHaveBeenCalledTimes(held < 5 * 60_000 ? 1 : 0);
+  },
+);
+
+test.each(["checkbox", "radio"])(
+  "a %s ticked holds no address",
+  async (type) => {
+    const { open, send } = await screenOf();
+    const box = document.body.appendChild(document.createElement("input"));
+    box.type = type;
+    fireEvent.click(box);
+    fireEvent.input(box);
+
+    await send();
+
+    expect(open).toHaveBeenCalledOnce();
+    box.remove();
+  },
+);
+
+test("an address waits while the caret is in an editor", async () => {
+  const { open, send } = await screenOf();
+  const editor = document.body.appendChild(document.createElement("div"));
+  editor.setAttribute("contenteditable", "true");
+  editor.tabIndex = 0;
+  editor.focus();
+
+  await send();
+  expect(open).not.toHaveBeenCalled();
+
+  editor.blur();
+  await pass();
+  expect(open).toHaveBeenCalledOnce();
+  editor.remove();
+});
+
+test("an editor that cannot be written in holds no address", async () => {
+  const { open, send } = await screenOf();
+  const editor = document.body.appendChild(document.createElement("div"));
+  editor.setAttribute("contenteditable", "false");
+  editor.tabIndex = 0;
+  editor.focus();
+
+  await send();
+
+  expect(open).toHaveBeenCalledOnce();
+  editor.remove();
+});
+
 test.each(["emptied", "gone"])(
   "an address waits while a typed field holds its text, until it is %s",
   async (end) => {

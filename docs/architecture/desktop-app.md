@@ -1323,10 +1323,11 @@ developer-mode on|off` under a polkit action of its own, which asks
   `garam://inbox/seat/<organization>/<request id>`, which the packages
   register. The app shows the Inbox and does nothing else, and uses
   neither identifier yet; an address of another shape does nothing. It
-  waits while a sign-in or a new bot is on screen, a dialog is open or a
-  typed field holds its text. On Linux one app runs to a session bus,
-  and a later launch hands over to it or, unanswered for 5 seconds, says
-  so and ends
+  waits while a sign-in, a new bot or the first bot's screen is up, a
+  dialog is open, a typed field holds its text or the caret is in an
+  editor, and is dropped after 5 minutes. On Linux one app runs to a
+  session bus, unless the bus refuses it the name, and a later launch
+  hands over to it or, unanswered for 5 seconds, says so and ends
   ([ADR-0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)).
 - **Not built:** updating from inside the app with the bots at work.
   [desktop-update.md](./desktop-update.md) holds its design, in which a

@@ -48,6 +48,15 @@ func TestHandOver_TheNameOfAnAppThatEndedIsTaken(t *testing.T) {
 	assert.False(t, handed)
 }
 
+func TestHandOver_ABusThatRefusesTheNameStartsTheApp(t *testing.T) {
+	secretservicetest.BusRefusing(t, instanceName)
+
+	handed, err := handOver(onBus(t), &app.Links{}, nil, time.Second)
+
+	require.NoError(t, err)
+	assert.False(t, handed)
+}
+
 // hung owns the name and never answers, as a stopped app does.
 type hung struct{ release chan struct{} }
 

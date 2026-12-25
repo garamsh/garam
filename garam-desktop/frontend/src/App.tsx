@@ -589,8 +589,11 @@ function Screens({ core }: { core: Core }) {
     [onOpenChat],
   );
   // A garam:// address opens the Inbox and does nothing else
-  // (ADR-0426). It waits out a sign-in and the making of a bot.
-  useLinkOpening(core, signingIn || view === "new", () => setView("inbox"));
+  // (ADR-0426). It waits out a sign-in and the making of a bot, the
+  // first one included.
+  useLinkOpening(core, signingIn || view === "new" || shown === "first", () =>
+    setView("inbox"),
+  );
 
   // Leaving for another screen forgets what a click or the search had
   // opened.

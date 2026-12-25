@@ -662,6 +662,40 @@ test("a garam address leaves a sign-in as it is until it is put away", async () 
   );
 });
 
+test("a garam address waits on the first bot's screen", async () => {
+  let opened = () => {};
+  let pending: { organization: string; request: string } | null = null;
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        onLinkOpened: (open) => {
+          opened = open;
+          return () => {};
+        },
+        takeLink: async () => {
+          const taken = pending;
+          pending = null;
+          return taken;
+        },
+      }}
+    />,
+  );
+  await screen.findByText("Name your first bot");
+  const inbox = () =>
+    within(spaceMenu()).queryByRole("button", {
+      name: /^Inbox/,
+      current: "page",
+    });
+
+  pending = { organization: "acme", request: "r1" };
+  await act(async () => opened());
+  expect(inbox()).toBeNull();
+
+  toMenu("Chat");
+  await waitFor(() => expect(inbox()).toBeTruthy());
+});
+
 test("a garam address waits while a new bot is being made", async () => {
   let opened = () => {};
   let pending: { organization: string; request: string } | null = null;

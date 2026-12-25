@@ -166,8 +166,8 @@ func (r *runner) end(why string, still func() bool) bool {
 	return ending
 }
 
-// keepTaskEnd keeps the end of the Bot's last task, which nobody may have read. A task that runs still has none:
-// it is given to the next sandbox.
+// keepTaskEnd keeps the end of the Bot's last task, which nobody may have read. A task that runs still is
+// stopped and has none: it is given to the next sandbox.
 func (s *sandboxRun) keepTaskEnd() {
 	if s.launch.TaskEnd == "" {
 		return

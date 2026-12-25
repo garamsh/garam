@@ -106,11 +106,14 @@ has a holder:
   it ended. What a tool was called with or answered is left out. It is
   in the workspace's folder, mode 0600, outside the sandbox. The next
   daemon moves it to the message's record before the bot's host is
-  answered: a task that finished meanwhile is not run twice. Of a task
-  that had not finished nothing is saved, and it runs again.
-- **A message of a controller's** has no record at the daemon, so the
-  saved end of its task is dropped and the task runs again. That is only
-  after the two minutes: a runner taken over in time still holds it.
+  answered: a task that finished meanwhile is not run twice.
+- **A task that had not finished** after the two minutes is stopped, and
+  nothing of it is saved. It runs again from its start, also where it
+  had used a tool already, so what that tool did can be done twice.
+- **A message of a controller's** has no record at the daemon. The saved
+  end of its task is kept with the Bot's messages, until the controller
+  hands the message out again and is told of it, or a conversation of
+  the Bot is deleted.
 - **The unit carries the daemon's hardening**, line for line:
   `NoNewPrivileges`, the system call, address family and namespace
   filters. A check in `bot/` fails when the two units differ in them.

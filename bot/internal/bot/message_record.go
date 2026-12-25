@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -104,17 +105,46 @@ func (r *MessageRecords) Get(id string) (MessageRecord, error) {
 	}
 	var record MessageRecord
 	if err := json.Unmarshal(data, &record); err != nil {
-		return MessageRecord{}, fmt.Errorf("read the message %s: %w", id, err)
+		return r.setAside(id, err)
 	}
 	return record, nil
 }
 
-// Finish records how the task of id ended, and its result cut to MaxResult bytes. An id with no
-// record, a message no daemon gave, is left without one, and a record already done is left as it is.
+// brokenSuffix ends the name a record that cannot be read is set aside under, after a "." and its own.
+const brokenSuffix = ".broken"
+
+// setAside ends the message id as failed, whose record holds what no record does, as why says, so that it
+// holds up no other message and its client sees its end. The file is kept beside the records.
+func (r *MessageRecords) setAside(id string, why error) (MessageRecord, error) {
+	failed := func(err error) (MessageRecord, error) {
+		return MessageRecord{}, fmt.Errorf("set the record of the message %s aside, which cannot be read (%w): %w", id, why, err)
+	}
+	info, err := os.Stat(r.path(id))
+	if err != nil {
+		return failed(err)
+	}
+	// The daemon and its host may both come upon it: they name it, and what takes its place, the same.
+	written := info.ModTime().UTC()
+	aside := filepath.Join(r.dir, fmt.Sprintf(".%s.%d%s", id, written.UnixNano(), brokenSuffix))
+	if err := os.Link(r.path(id), aside); err != nil && !errors.Is(err, fs.ErrExist) {
+		return failed(err)
+	}
+	record := MessageRecord{ID: id, Outcome: agent.OutcomeFailed, GivenAt: written, DoneAt: &written}
+	if err := r.replace(record); err != nil {
+		return failed(err)
+	}
+	slog.Error("a message's record cannot be read; the message ends as failed and the record is kept beside it", "message", id, "kept", aside, "error", why)
+
+	return record, nil
+}
+
+// Finish records how the task of id ended, and its result cut to MaxResult bytes, and drops what KeepEnd keeps
+// of it. An id with no record, a message no daemon gave, is left without one, and a record already done is left
+// as it is.
 func (r *MessageRecords) Finish(id string, outcome agent.Outcome, result string, doneAt time.Time) error {
 	record, err := r.Get(id)
 	if errors.Is(err, ErrNoMessage) {
-		return nil
+		return r.dropEnd(id)
 	}
 	if err != nil || record.Outcome != "" {
 		return err
@@ -198,12 +228,15 @@ const (
 )
 
 // KeepEnd keeps the events of a run that ended with no host to read them, for the host that is given the
-// message again. A run of no message that waits for its end is not kept, and it answers whether it was one.
+// message again. One of a message that has its end, or whose task never began, is not kept, and it answers
+// whether it was. One of no message held is: a controller's message has no record, and is handed out again.
 func (r *MessageRecords) KeepEnd(events []agent.Event) (kept bool, err error) {
-	if len(events) == 0 || !slices.ContainsFunc(r.Unfinished(), func(id string) bool {
-		return slices.Contains(r.RunsOf(id), events[0].Task)
-	}) {
+	if len(events) == 0 {
 		return false, nil
+	}
+	held, err := r.holder(events[0].Task)
+	if err != nil || held != "" && !slices.Contains(r.Unfinished(), held) {
+		return false, err
 	}
 	data, err := json.Marshal(events)
 	if err != nil {
@@ -213,30 +246,70 @@ func (r *MessageRecords) KeepEnd(events []agent.Event) (kept bool, err error) {
 	return true, r.note(endFile, string(data))
 }
 
-// EndOf are the events KeepEnd keeps of run, none where it keeps none.
-func (r *MessageRecords) EndOf(run string) ([]agent.Event, error) {
-	data, err := os.ReadFile(filepath.Join(r.dir, endFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
+// holder is the message held whose task run is a run of, empty for none.
+func (r *MessageRecords) holder(run string) (string, error) {
+	ids, err := r.held()
 	if err != nil {
-		return nil, fmt.Errorf("read the end of a run: %w", err)
+		return "", err
 	}
-	var events []agent.Event
-	if err := json.Unmarshal(data, &events); err != nil {
-		return nil, fmt.Errorf("read the end of a run: %w", err)
-	}
-	if len(events) == 0 || events[0].Task != run {
-		return nil, nil
+	for _, id := range ids {
+		if slices.Contains(r.RunsOf(id), run) {
+			return id, nil
+		}
 	}
 
-	return events, nil
+	return "", nil
+}
+
+// EndOf are the events KeepEnd keeps of run, none where it keeps none.
+func (r *MessageRecords) EndOf(run string) []agent.Event {
+	events := r.keptEnd()
+	if len(events) == 0 || events[0].Task != run {
+		return nil
+	}
+
+	return events
+}
+
+// keptEnd are the events KeepEnd keeps. Those that cannot be read are dropped, and their task runs again: a
+// Bot's messages wait for the read.
+func (r *MessageRecords) keptEnd() []agent.Event {
+	path := filepath.Join(r.dir, endFile)
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	var events []agent.Event
+	if err == nil {
+		err = json.Unmarshal(data, &events)
+	}
+	if err != nil {
+		slog.Error("the end of a task that nobody read cannot be read; the task runs again", "path", path, "error", errors.Join(err, os.Remove(path)))
+		return nil
+	}
+
+	return events
+}
+
+// DropEndOfNoMessage drops what KeepEnd keeps of a run of no message held: what it said may be of a conversation
+// that was deleted.
+func (r *MessageRecords) DropEndOfNoMessage() error {
+	events := r.keptEnd()
+	if len(events) == 0 {
+		return nil
+	}
+	held, err := r.holder(events[0].Task)
+	if err != nil || held != "" {
+		return err
+	}
+
+	return r.dropEnd(events[0].Task)
 }
 
 // dropEnd removes what KeepEnd keeps of a run of the message id.
 func (r *MessageRecords) dropEnd(id string) error {
 	for _, run := range r.RunsOf(id) {
-		if events, err := r.EndOf(run); err == nil && events == nil {
+		if r.EndOf(run) == nil {
 			continue
 		}
 		if err := os.Remove(filepath.Join(r.dir, endFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -441,18 +514,11 @@ func (r *MessageRecords) stageFile(data []byte) (string, error) {
 // RanAfter reports whether the task of a message that began after at has run to its end. An adapter
 // starts a task's run only once every run before it has returned, so no run stopped before at is left.
 func (r *MessageRecords) RanAfter(at time.Time) (bool, error) {
-	files, err := os.ReadDir(r.dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
+	ids, err := r.held()
 	if err != nil {
-		return false, fmt.Errorf("read the messages: %w", err)
+		return false, err
 	}
-	for _, file := range files {
-		id, ok := strings.CutSuffix(file.Name(), ".json")
-		if !ok || strings.HasPrefix(id, ".") {
-			continue
-		}
+	for _, id := range ids {
 		// A record that cannot be read says nothing of its run.
 		record, err := r.Get(id)
 		if err == nil && record.StartedAt != nil && record.StartedAt.After(at) &&
@@ -466,16 +532,9 @@ func (r *MessageRecords) RanAfter(at time.Time) (bool, error) {
 
 // Unfinished are the messages whose task began and has no end yet. One whose record cannot be read may be.
 func (r *MessageRecords) Unfinished() []string {
-	files, err := os.ReadDir(r.dir)
-	if err != nil {
-		return nil
-	}
+	ids, _ := r.held()
 	var unfinished []string
-	for _, file := range files {
-		id, ok := strings.CutSuffix(file.Name(), ".json")
-		if !ok || strings.HasPrefix(id, ".") {
-			continue
-		}
+	for _, id := range ids {
 		record, err := r.Get(id)
 		if err != nil && !errors.Is(err, ErrNoMessage) || err == nil && record.StartedAt != nil && record.Outcome == "" {
 			unfinished = append(unfinished, id)
@@ -488,6 +547,17 @@ func (r *MessageRecords) Unfinished() []string {
 // Runs are the identifiers the adapter may have been given a task of a held message under: each
 // message's own, and those of its runs again at another account.
 func (r *MessageRecords) Runs() ([]string, error) {
+	ids, err := r.held()
+	var runs []string
+	for _, id := range ids {
+		runs = append(runs, r.RunsOf(id)...)
+	}
+
+	return runs, err
+}
+
+// held are the identifiers of the messages held.
+func (r *MessageRecords) held() ([]string, error) {
 	files, err := os.ReadDir(r.dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -495,16 +565,14 @@ func (r *MessageRecords) Runs() ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read the messages: %w", err)
 	}
-	var runs []string
+	var ids []string
 	for _, file := range files {
-		id, ok := strings.CutSuffix(file.Name(), ".json")
-		if !ok || strings.HasPrefix(id, ".") {
-			continue
+		if id, ok := strings.CutSuffix(file.Name(), ".json"); ok && !strings.HasPrefix(id, ".") {
+			ids = append(ids, id)
 		}
-		runs = append(runs, r.RunsOf(id)...)
 	}
 
-	return runs, nil
+	return ids, nil
 }
 
 // RunsOf are the identifiers the adapter may have been given a task of the message id under.

@@ -278,7 +278,7 @@ type accountFailure struct {
 	tried   []string
 	verdict accounts.Verdict
 	// renewed is set where the login the task failed on is not the one a login folder holds: the person
-	// signed in since, or has to.
+	// signed in since, has to, or removed the account.
 	renewed bool
 }
 
@@ -355,9 +355,16 @@ func (s *service) accountFailureLocked(decl *declaration.Bot, name, task, messag
 		// What the provider answered is surer than the engine's words of it.
 		f.verdict = accounts.Verdict{Cause: accounts.CauseUsageLimit, ResumesAt: ran.refusedUntil}
 	}
-	f.renewed = ran.signIns != s.guard.signInsTo(f.harness, ran.account)
+	f.renewed = ran.signIns != s.guard.signInsTo(f.harness, ran.account) || s.guard != nil && s.removedLocked(f.harness, ran.account)
 
 	return f, true
+}
+
+// removedLocked reports whether the place holds the account no longer. s.mu is held.
+func (s *service) removedLocked(harness, account string) bool {
+	list, err := s.opts.Accounts.List(harness)
+
+	return err == nil && !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == account })
 }
 
 // markFailureLocked rests or expires the account as the failure says, and answers whether it did. s.mu is

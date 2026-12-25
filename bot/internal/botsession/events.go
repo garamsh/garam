@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
+	"time"
 	"unicode/utf8"
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
@@ -86,6 +88,52 @@ func page(d *json.Decoder, take func(agent.Event)) (next uint64, err error) {
 // MaxSaid is the most bytes of a task's words that are kept of it.
 const MaxSaid = 1 << 20
 
+// endPoll is how often LastEnd looks for the end of a task it stopped.
+const endPoll = 100 * time.Millisecond
+
+// LastEnd is End for a caller that ends the workspace next. It stops a task that still runs, so that none ends
+// between the read and the workspace's end with nobody to know. A task that the stop cut short has no end, and
+// one that was complete before the stop came has.
+func LastEnd(ctx context.Context, dial Dial, token string) ([]agent.Event, error) {
+	events, err := End(ctx, dial, token)
+	if err != nil || len(events) > 0 {
+		return events, err
+	}
+	client := clientOf(dial)
+	work, task := of(ctx, client, token)
+	if work == None || work == Working && task == "" {
+		return nil, nil
+	}
+	if work == Working {
+		res, err := call(ctx, client, http.MethodPost, token, "sessions/"+ID+"/tasks/"+url.PathEscape(task)+"/stop")
+		if err != nil {
+			return nil, err
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != http.StatusAccepted {
+			return nil, fmt.Errorf("the adapter answered a stop %s", res.Status)
+		}
+	}
+	for {
+		// Of one that runs nothing any more, the end is there.
+		events, err := End(ctx, dial, token)
+		if err != nil || work == Idle && len(events) == 0 {
+			return nil, err
+		}
+		if len(events) > 0 {
+			if work == Working && events[len(events)-1].Outcome != agent.OutcomeCompleted {
+				return nil, nil
+			}
+			return events, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(endPoll):
+		}
+	}
+}
+
 // End is what a caller needs of the session's last task where that has ended: what it said, up to MaxSaid,
 // that it called a tool, and its end. It is none where the adapter holds no session, or where its last task
 // still runs or there was none.
@@ -93,7 +141,7 @@ func End(ctx context.Context, dial Dial, token string) ([]agent.Event, error) {
 	client := clientOf(dial)
 	var last end
 	for after := uint64(0); ; {
-		res, err := get(ctx, client, token, "sessions/"+ID+"/events?wait=0&after="+strconv.FormatUint(after, 10))
+		res, err := call(ctx, client, http.MethodGet, token, "sessions/"+ID+"/events?wait=0&after="+strconv.FormatUint(after, 10))
 		if err != nil {
 			return nil, err
 		}

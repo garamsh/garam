@@ -57,7 +57,8 @@ func testRunner(dir string) int {
 const adapterState = "/workspace/session"
 
 // testAdapter is a workspace's adapter that answers for one session, whose events are the file of its state's
-// name and .events. Told to stop, it takes a second.
+// name and .events. The one it runs is "last" where the file .stops is there, which holds how the task ends when
+// it is stopped. Told to stop itself, it takes a second.
 func testAdapter() int {
 	stops := make(chan os.Signal, 1)
 	signal.Notify(stops, syscall.SIGTERM)
@@ -68,6 +69,15 @@ func testAdapter() int {
 			w.WriteHeader(http.StatusUnauthorized)
 		case err != nil:
 			w.WriteHeader(http.StatusNotFound)
+		case strings.HasSuffix(r.URL.Path, "/tasks/last/stop"):
+			var events []agent.Event
+			raw, _ := os.ReadFile(adapterState + ".events")
+			_ = json.Unmarshal(raw, &events)
+			outcome, _ := os.ReadFile(adapterState + ".stops")
+			events = append(events, agent.Event{Seq: 3, Task: "last", Type: agent.EventTaskDone, Outcome: agent.Outcome(outcome)})
+			raw, _ = json.Marshal(events)
+			_ = os.WriteFile(adapterState+".events", raw, 0o600)
+			w.WriteHeader(http.StatusAccepted)
 		case strings.HasSuffix(r.URL.Path, "/events"):
 			var events []agent.Event
 			if raw, err := os.ReadFile(adapterState + ".events"); err == nil && r.URL.Query().Get("after") == "0" {
@@ -75,7 +85,11 @@ func testAdapter() int {
 			}
 			writeJSON(w, agent.EventPage{Events: events, Next: 9})
 		default:
-			writeJSON(w, agent.Session{ID: botsession.ID, State: agent.SessionState(state)})
+			session := agent.Session{ID: botsession.ID, State: agent.SessionState(state)}
+			if _, err := os.Stat(adapterState + ".stops"); err == nil {
+				session.Task = "last"
+			}
+			writeJSON(w, session)
 		}
 	})}
 	go func() { _ = server.ListenAndServe() }()
@@ -522,14 +536,25 @@ func ranTasks(t *testing.T, p *Provider, name v1alpha1.Name, ended bool) {
 }
 
 func TestTaskEnd_IsWhatARunnerKeptThatEndedByItself(t *testing.T) {
-	for name, ended := range map[string]bool{"the task ended": true, "the task runs still": false} {
+	for name, c := range map[string]struct {
+		ended bool
+		stops agent.Outcome
+	}{
+		"the task ended":                                {ended: true},
+		"the task runs still":                           {},
+		"the task runs until the runner stops it":       {stops: agent.OutcomeStopped},
+		"the task is complete before the stop is there": {stops: agent.OutcomeCompleted, ended: true},
+	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			cfg, u := outlivedConfig(t)
 			before := newTestProvider(t, cfg)
 			running(t, before, "one", v1alpha1.Spec{})
 			says(t, before, "one", agent.SessionWorking)
-			ranTasks(t, before, "one", ended)
+			ranTasks(t, before, "one", c.ended && c.stops == "")
+			if c.stops != "" {
+				require.NoError(t, before.WriteFile(t.Context(), "one", adapterState+".stops", []byte(c.stops)))
+			}
 			require.NoError(t, before.Close())
 			require.NoError(t, u.all()[0].cmd.Process.Signal(syscall.SIGTERM))
 			<-u.all()[0].gone
@@ -538,7 +563,7 @@ func TestTaskEnd_IsWhatARunnerKeptThatEndedByItself(t *testing.T) {
 			waitPhase(t, p, "one", v1alpha1.PhaseRunning)
 			events, err := p.TaskEnd("one")
 			require.NoError(t, err)
-			if !ended {
+			if !c.ended {
 				assert.Empty(t, events, "it is to run again")
 				return
 			}

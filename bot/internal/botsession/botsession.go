@@ -40,9 +40,9 @@ func clientOf(dial Dial) *http.Client {
 	}}
 }
 
-// get asks the adapter for path, and answers its response, which the caller closes.
-func get(ctx context.Context, client *http.Client, token, path string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://adapter"+agent.PathPrefix+path, nil)
+// call asks the adapter for path, and answers its response, which the caller closes.
+func call(ctx context.Context, client *http.Client, method, token, path string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, "http://adapter"+agent.PathPrefix+path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -53,18 +53,25 @@ func get(ctx context.Context, client *http.Client, token, path string) (*http.Re
 
 // Of asks the adapter that dial reaches, with the token it takes.
 func Of(ctx context.Context, dial Dial, token string) Work {
-	res, err := get(ctx, clientOf(dial), token, "sessions/"+ID)
+	work, _ := of(ctx, clientOf(dial), token)
+
+	return work
+}
+
+// of is Of, with the task that runs where the adapter names it.
+func of(ctx context.Context, client *http.Client, token string) (work Work, task string) {
+	res, err := call(ctx, client, http.MethodGet, token, "sessions/"+ID)
 	if err != nil {
-		return Working
+		return Working, ""
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusNotFound {
-		return None
+		return None, ""
 	}
 	var session agent.Session
 	if res.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(res.Body, maxState)).Decode(&session) != nil || session.State != agent.SessionIdle {
-		return Working
+		return Working, session.Task
 	}
 
-	return Idle
+	return Idle, ""
 }

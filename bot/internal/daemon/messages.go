@@ -224,11 +224,15 @@ func (s *service) KeepTaskEnd(name string, events []agent.Event) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	records, err := s.recordsLocked(name)
+	kept := false
 	if err == nil {
-		_, err = records.KeepEnd(events)
+		kept, err = records.KeepEnd(events)
 	}
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+	if !kept {
+		s.log.Info("the end that a bot's workspace kept of a task is dropped: its message has its end already", "bot", name)
 	}
 
 	return nil

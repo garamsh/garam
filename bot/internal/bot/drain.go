@@ -24,6 +24,8 @@ type Drain struct {
 	// a source was asked for it. done is the last message done with, which is not resumed.
 	resume, done string
 	until        time.Time
+	// asks asks the source for that message. next alone uses it.
+	asks resumer
 }
 
 // resumeWait is how long a source is asked for the message to resume: garam hands one out again only once
@@ -121,21 +123,19 @@ func (d *Drain) state() drainState {
 // next asks source for a message once the flag is clear. A call under way when the flag is set is
 // ended, and made again once it is clear. A message the source answers all the same is in hand.
 //
-// While the flag is set and there is a message to resume, source is asked for that one: another that it
-// answers is kept until the flag is clear. One that does not come in time is given up, and unheld is told.
+// While the flag is set and there is a message to resume, source is asked for that one (resumer). One that does
+// not come in time is given up, and unheld is told.
 func (d *Drain) next(ctx context.Context, source MessageSource, unheld func(message string)) (Message, error) {
-	var kept *Message
 	for {
 		now := d.state()
-		if !now.set && kept != nil {
-			return *kept, nil
+		if !now.set {
+			if kept := d.asks.take(); kept != nil {
+				return *kept, nil
+			}
 		}
-		if kept != nil || now.set && now.resume == "" {
+		if now.set && now.resume == "" {
 			select {
 			case <-now.changed:
-			case <-now.late:
-				d.finished(now.resume)
-				unheld(now.resume)
 			case <-ctx.Done():
 				return Message{}, ctx.Err()
 			}
@@ -155,23 +155,81 @@ func (d *Drain) next(ctx context.Context, source MessageSource, unheld func(mess
 			case <-call.Done():
 			}
 		}()
-		m, err := source.Next(call)
+		m, err := d.ask(call, source, now)
 		drained := call.Err() != nil && ctx.Err() == nil
 		cancel()
 		<-watched
-		if err == nil && (!now.set || m.ID == now.resume) {
+		if err == nil {
 			return m, nil
 		}
 		if late {
 			d.finished(now.resume)
 			unheld(now.resume)
 		}
-		if err == nil {
-			kept = &m
-			continue
-		}
 		if !drained {
 			return m, err
 		}
+	}
+}
+
+// resuming is a source of more than one that is asked for one message alone.
+type resuming interface {
+	Resume(ctx context.Context, id string) (Message, error)
+}
+
+// ask makes one call of source as now says, for its next message or for the one to resume.
+func (d *Drain) ask(ctx context.Context, source MessageSource, now drainState) (Message, error) {
+	if !now.set {
+		return source.Next(ctx)
+	}
+	if of, ok := source.(resuming); ok {
+		return of.Resume(ctx, now.resume)
+	}
+
+	return d.asks.next(ctx, source.Next, now.resume)
+}
+
+// resumeAgain is how long after another message a source is asked for the one to resume a second time: garam
+// leaves that one for 30 seconds to the process it gave it before.
+const resumeAgain = 35 * time.Second
+
+// resumer asks a source that hands out what it chooses for one message alone. garam hands the oldest out first,
+// but for one that another process was given a moment ago. A second ask takes back the message the first gave,
+// and each time one is given spends one of its three: so there is one second ask, once the wanted message is
+// free, and another that it gives instead is kept.
+type resumer struct {
+	kept  *Message
+	at    time.Time // when kept came
+	again bool      // the second ask was made
+}
+
+// take answers the message kept, nil for none, and forgets it.
+func (r *resumer) take() *Message {
+	kept := r.kept
+	*r = resumer{}
+
+	return kept
+}
+
+// next asks until the message id comes. An error leaves what it holds for the next call.
+func (r *resumer) next(ctx context.Context, ask func(context.Context) (Message, error), id string) (Message, error) {
+	for {
+		if r.kept != nil {
+			var free <-chan time.Time
+			if !r.again {
+				free = time.After(time.Until(r.at.Add(resumeAgain)))
+			}
+			select {
+			case <-free:
+				r.kept, r.again = nil, true
+			case <-ctx.Done():
+				return Message{}, ctx.Err()
+			}
+		}
+		m, err := ask(ctx)
+		if err != nil || m.ID == id {
+			return m, err
+		}
+		r.kept, r.at = &m, time.Now()
 	}
 }

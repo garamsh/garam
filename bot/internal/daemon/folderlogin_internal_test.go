@@ -972,3 +972,66 @@ func TestFolderLogin_AMessageAtTheLimitOfTheLastAccountIsHeldUntilItEnds(t *test
 	assert.Equal(t, bot.RetryRun, askedOf(t, s, "m1", func() {}, saidLimit))
 	assert.Equal(t, http.StatusServiceUnavailable, environmentOf(t, s).Code)
 }
+
+// An account may go while a Bot works on it: its login leaves the PC at once, and the engine goes on with what it
+// holds in memory until the task ends.
+func TestRemoveAccount_ATaskThatRunsOnItGoesOnAndTheNextRunsOnAnother_ACCT4(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	for name, restarted := range map[string]bool{"in the daemon that began it": false, "after a restart of the daemon": true} {
+		for end, c := range map[string]struct {
+			said string
+			want string
+		}{
+			"it completes":                      {},
+			"it fails, as the login is no more": {said: refusedLogin, want: bot.RetryRun},
+			"it fails for a reason of its own":  {said: "no such file", want: bot.RetryRun},
+		} {
+			t.Run(name+", "+end, func(t *testing.T) {
+				s, g, e, second := twoAccounts(t)
+				require.NoError(t, s.UseAccount(harness, second))
+				account, err := s.EngineAccount("ada")
+				require.NoError(t, err)
+				require.Equal(t, second, account.ID)
+				if !restarted {
+					startTask(t, s, "ada", "m1")
+					require.Empty(t, s.LoginWaits(t.Context(), "ada"))
+				}
+				stopped := e.stopped
+				folder := filepath.Join(s.opts.StateDir, "logins", harness, second)
+				require.NoError(t, os.MkdirAll(folder, 0o700))
+				require.NoError(t, s.RemoveAccount(harness, second))
+				if restarted {
+					require.NoError(t, g.Close())
+					g = openGuard(t, s.opts.StateDir, e)
+					s.SetLoginFolders(&WorkspaceProvider{Guard: g})
+					s.WorkspaceGoesOn("ada", second, true)
+					asked := e.asked
+					assert.Equal(t, needsSignIn, s.LoginWaits(t.Context(), "ada"), "no other task begins on it")
+					assert.Equal(t, asked, e.asked, "the engine is not asked of it")
+					startTask(t, s, "ada", "m1")
+				}
+				assert.Equal(t, stopped, e.stopped, "its workspace runs on")
+				assert.Equal(t, second, s.using["ada"])
+
+				if c.said == "" {
+					require.NoError(t, s.ReportTask("instance-1", "ada", "t-m1", hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: "m1"}))
+				} else {
+					records := askTask(t, s, "ada", "m1", c.said)
+					require.Eventually(t, func() bool {
+						record, err := records.Get("m1")
+						return err == nil && record.Retry == c.want
+					}, 5*time.Second, time.Millisecond, "the host is answered %s", c.want)
+				}
+				account, err = s.EngineAccount("ada")
+				require.NoError(t, err)
+				assert.Equal(t, accounts.DefaultID, account.ID)
+				assert.Empty(t, s.LoginWaits(t.Context(), "ada"))
+				assert.NoDirExists(t, folder, "nothing brings it back")
+				list, err := s.opts.Accounts.List(harness)
+				require.NoError(t, err)
+				assert.Len(t, list, 1)
+				assert.False(t, g.SignedInOnce(harness, second))
+			})
+		}
+	}
+}

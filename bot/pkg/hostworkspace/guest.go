@@ -275,7 +275,8 @@ func (c *guestClient) work(ctx context.Context) botsession.Work {
 	return botsession.Of(ctx, dial, token)
 }
 
-// taskEnd is the end of the last task the workspace's adapter ran for its Bot, none where that has none.
+// taskEnd is the end of the last task the workspace's adapter ran for its Bot, none where that has none. A task
+// that runs is stopped: the workspace ends next.
 func (c *guestClient) taskEnd(ctx context.Context) ([]agent.Event, error) {
 	dial, token, err := c.adapter(ctx)
 	if errors.Is(err, v1alpha1.ErrFileNotFound) {
@@ -285,7 +286,7 @@ func (c *guestClient) taskEnd(ctx context.Context) ([]agent.Event, error) {
 		return nil, err
 	}
 
-	return botsession.End(ctx, dial, token)
+	return botsession.LastEnd(ctx, dial, token)
 }
 
 // adapter is how the workspace's adapter is reached, and the token it takes. It answers

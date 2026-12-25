@@ -147,6 +147,13 @@ func TestPendingStop_OfARestartCompletesWhereItsTaskComesNoMore(t *testing.T) {
 			p.takeOut("first")
 			p.ticks()
 		},
+		"its record is broken": func(p *stopped) {
+			require.NoError(p, os.WriteFile(filepath.Join(MessagesDir(p.opts.StateDir), "ada", "first.json"), []byte("{"), 0o600))
+			p.ticks()
+			m, err := p.Message("ada", "first")
+			require.NoError(p, err)
+			assert.Equal(p, v1alpha1.OutcomeFailed, m.Outcome, "its client sees its end")
+		},
 		"the message is forgotten": func(p *stopped) {
 			_, _, err := p.EndForgottenMessages("ada", []string{"first"})
 			require.NoError(p, err)
@@ -251,9 +258,7 @@ func TestStopAfterCurrent_WaitsForATaskThatTheHostOfARestartHasNotTakenUpYet(t *
 func TestAccessServer_KeepsTheEndThatAWorkspaceOfBeforeKept(t *testing.T) {
 	end := []agent.Event{{Seq: 1, Task: "first", Type: agent.EventMessage, Text: "said"}, {Seq: 2, Task: "first", Type: agent.EventTaskDone, Outcome: agent.OutcomeCompleted}}
 	of := func(l *lasting) []agent.Event {
-		events, err := bot.NewMessageRecords(filepath.Join(MessagesDir(l.svc.(*service).opts.StateDir), "ada")).EndOf("first")
-		require.NoError(l, err)
-		return events
+		return bot.NewMessageRecords(filepath.Join(MessagesDir(l.svc.(*service).opts.StateDir), "ada")).EndOf("first")
 	}
 	for name, c := range map[string]struct {
 		before func(*lasting)

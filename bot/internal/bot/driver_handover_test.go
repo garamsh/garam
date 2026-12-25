@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -149,7 +150,9 @@ type handover struct {
 	inbox   string
 	records *bot.MessageRecords
 	tasks   *taskReports
-	stop    func()
+	// source stands in for the inbox where it is set.
+	source bot.MessageSource
+	stop   func()
 }
 
 func newHandover(t *testing.T, messages ...string) *handover {
@@ -182,8 +185,12 @@ func (h *handover) start(decl *v1alpha1.Bot, drain *bot.Drain) *bot.Driver {
 		h.stop()
 	}
 	waits := &sleeps{}
+	source := h.source
+	if source == nil {
+		source = bot.NewInbox(h.inbox, time.Millisecond, waits.sleep, nil)
+	}
 	driver, err := bot.NewDriver(bot.DriverConfig{
-		Bot: decl, Place: h.place, Messages: bot.NewInbox(h.inbox, time.Millisecond, waits.sleep, nil), Records: h.records,
+		Bot: decl, Place: h.place, Messages: source, Records: h.records,
 		Environments: h, Tasks: h.tasks, Drain: drain, RetryWait: time.Minute, LoginFolders: true, Sleep: waits.sleep,
 		Logger: slog.New(slog.DiscardHandler),
 	})
@@ -315,12 +322,12 @@ func TestDriver_ReadsTheEndThatAWorkspaceOfBeforeKeptAndRunsTheTaskNotAgain(t *t
 
 			assert.Equal(t, "one\n\ntwo", h.record("m1").Result)
 			assert.Equal(t, []string{"m1"}, h.adapter.ran())
-			h.eventually(func() bool { events, err := h.records.EndOf("m1"); return err == nil && len(events) == 0 }, "it is kept no longer")
+			h.eventually(func() bool { return len(h.records.EndOf("m1")) == 0 }, "it is kept no longer")
 		})
 	}
 }
 
-func TestMessageRecords_KeepTheEndOfARunWhoseMessageWaitsForItAlone(t *testing.T) {
+func TestMessageRecords_KeepNoEndOfAMessageThatDoesNotWaitForIt(t *testing.T) {
 	records := bot.NewMessageRecords(t.TempDir())
 	for _, id := range []string{"begun", "waits", "done"} {
 		require.NoError(t, records.Create(id, time.Now()))
@@ -328,23 +335,16 @@ func TestMessageRecords_KeepTheEndOfARunWhoseMessageWaitsForItAlone(t *testing.T
 	require.NoError(t, records.Start("begun", time.Now()))
 	require.NoError(t, records.Start("done", time.Now()))
 	require.NoError(t, records.Finish("done", agent.OutcomeCompleted, "", time.Now()))
-	for run, want := range map[string]bool{"begun": true, "retry1.begun": true, "waits": false, "done": false, "another": false} {
+	for run, want := range map[string]bool{"begun": true, "retry1.begun": true, "waits": false, "done": false} {
 		kept, err := records.KeepEnd(ended(run, agent.OutcomeCompleted, "said"))
 		require.NoError(t, err)
 		assert.Equal(t, want, kept, run)
 	}
 	require.NoError(t, records.Remove("done"))
-	events, err := records.EndOf("retry1.begun")
-	if len(events) == 0 {
-		events, err = records.EndOf("begun")
-	}
-	require.NoError(t, err)
-	assert.NotEmpty(t, events, "the end of another message's run stays")
+	assert.NotEmpty(t, append(records.EndOf("retry1.begun"), records.EndOf("begun")...), "the end of another message's run stays")
 	require.NoError(t, records.Remove("begun"))
 	for _, run := range records.RunsOf("begun") {
-		events, err = records.EndOf(run)
-		require.NoError(t, err)
-		assert.Empty(t, events, "it goes with its message")
+		assert.Empty(t, records.EndOf(run), "it goes with its message")
 	}
 }
 
@@ -460,4 +460,167 @@ func TestDriver_ReadsAPageOfEventsOfAnyLength(t *testing.T) {
 	h.start(driverBot(agentfake.Harness), nil)
 	h.eventually(h.done("m1"), "the end is read")
 	assert.Equal(t, strings.Join(said, "\n\n"), h.record("m1").Result)
+}
+
+// turns is a controller's source that hands out what the test sends, and keeps the answers.
+type turns struct {
+	sent    chan bot.Message
+	mu      sync.Mutex
+	answers map[string]string
+}
+
+func newTurns() *turns { return &turns{sent: make(chan bot.Message, 4), answers: map[string]string{}} }
+
+func (s *turns) send(id string) {
+	s.sent <- bot.Message{ID: id, Content: bot.Chat{Sender: "ada", Body: "work on " + id}}
+}
+
+func (s *turns) Next(ctx context.Context) (bot.Message, error) {
+	select {
+	case m := <-s.sent:
+		return m, nil
+	case <-ctx.Done():
+		return bot.Message{}, ctx.Err()
+	}
+}
+
+func (*turns) Done(context.Context, bot.Message, agent.Outcome) error { return nil }
+
+func (s *turns) Answer(_ context.Context, m bot.Message, outcome agent.Outcome, said string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.answers[m.ID] += string(outcome) + ": " + said
+
+	return nil
+}
+
+func (s *turns) answer(id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.answers[id]
+}
+
+// garam leaves a message for a while to the process it gave it, so another comes first after a restart.
+func TestDriver_TheMessageInHandRunsOnceWhereGaramGivesAnotherFirst(t *testing.T) {
+	other := driverBot(agentfake.Harness)
+	other.Spec.Persona.Instructions = "Keep them long."
+	for spec, next := range map[string]*v1alpha1.Bot{"the same session": driverBot(agentfake.Harness), "a session of another spec": other} {
+		for of, second := range map[string]bool{"one source": false, "two sources": true} {
+			t.Run(spec+", "+of, func(t *testing.T) {
+				h, chat, mail := newHandover(t), newTurns(), newTurns()
+				h.source = chat
+				if second {
+					h.source = bot.NewBeside(mail, chat, nil, nil)
+				} else {
+					mail = chat
+				}
+				chat.send("in-hand")
+				h.start(driverBot(agentfake.Harness), nil)
+				h.eventually(h.adapter.runs1("in-hand"), "the task begins")
+				h.adapter.say("one")
+				h.stop()
+
+				mail.send("another")
+				h.start(next, nil)
+				h.eventually(func() bool { return len(h.tasks.all()) == 2 }, "the other is taken")
+				h.adapter.say("two")
+				h.adapter.add(agent.Event{Type: agent.EventToolCall, Call: &agent.ToolCall{ID: "c", Name: "Write"}})
+				h.adapter.end(agent.OutcomeFailed)
+				h.eventually(h.adapter.runs1("another"), "the other begins once the task in hand has ended")
+				h.adapter.say("theirs")
+				h.adapter.end(agent.OutcomeCompleted)
+				chat.send("in-hand")
+				h.eventually(func() bool { return chat.answer("in-hand") != "" }, "its message comes again")
+
+				assert.Equal(t, "failed: one\n\ntwo", chat.answer("in-hand"))
+				assert.Equal(t, "completed: theirs", mail.answer("another"))
+				assert.Equal(t, []string{"in-hand", "another"}, h.adapter.ran(), "neither runs twice")
+			})
+		}
+	}
+}
+
+func TestDriver_AControllersMessageEndsFromWhatAWorkspaceOfBeforeKept(t *testing.T) {
+	h, chat := newHandover(t), newTurns()
+	h.source = chat
+	kept, err := h.records.KeepEnd(ended("in-hand", agent.OutcomeCompleted, "one"))
+	require.NoError(t, err)
+	require.True(t, kept, "the place holds no record of a controller's message")
+	h.start(driverBot(agentfake.Harness), nil)
+	chat.send("another")
+	h.eventually(h.adapter.runs1("another"), "the other begins")
+	h.adapter.end(agent.OutcomeCompleted)
+	chat.send("in-hand")
+	h.eventually(func() bool { return chat.answer("in-hand") != "" }, "its message comes again")
+	assert.Equal(t, "completed: one", chat.answer("in-hand"))
+	assert.Equal(t, []string{"another"}, h.adapter.ran())
+	h.eventually(func() bool { return len(h.records.EndOf("in-hand")) == 0 }, "it is kept no longer")
+}
+
+func TestDriver_AnInboxFileOfANameUsedBeforeRunsThoughASessionOfBeforeEndedOneOfItsName(t *testing.T) {
+	h := newHandover(t, "m1")
+	h.start(driverBot(agentfake.Harness), nil)
+	h.eventually(h.adapter.runs1("m1"), "the task begins")
+	h.stop()
+	h.adapter.end(agent.OutcomeCompleted)
+	require.NoError(t, h.records.Remove("m1"))
+	require.NoError(t, os.Remove(filepath.Join(h.inbox, "m1")))
+	h.give("m2")
+	other := driverBot(agentfake.Harness)
+	other.Spec.Persona.Instructions = "Keep them long."
+	h.start(other, nil)
+	h.eventually(h.adapter.runs1("m2"), "the next begins in a session of the other spec")
+	writeFile(t, filepath.Join(h.inbox, "m1"), "work anew")
+	h.adapter.end(agent.OutcomeCompleted)
+	h.eventually(h.adapter.runs1("m1"), "the file's task begins")
+	assert.Equal(t, []string{"m1", "m2", "m1"}, h.adapter.ran())
+}
+
+func TestDriver_FilesThatCannotBeReadHoldUpNoMessage(t *testing.T) {
+	h, dir := newHandover(t), t.TempDir()
+	h.records = bot.NewMessageRecords(dir)
+	h.give("broken")
+	h.give("m1")
+	require.NoError(t, h.records.Start("broken", time.Now()))
+	for _, name := range []string{"broken.json", ".end"} {
+		writeFile(t, filepath.Join(dir, name), `{"id":"bro`)
+	}
+	h.start(driverBot(agentfake.Harness), nil)
+	h.eventually(h.adapter.runs1("m1"), "the next message begins")
+	assert.Equal(t, agent.OutcomeFailed, h.record("broken").Outcome, "its client sees its end")
+	assert.NoFileExists(t, filepath.Join(h.inbox, "broken"))
+	assert.NoFileExists(t, filepath.Join(dir, ".end"))
+	aside, err := filepath.Glob(filepath.Join(dir, ".broken.*.broken"))
+	require.NoError(t, err)
+	require.Len(t, aside, 1)
+	kept, err := os.ReadFile(aside[0])
+	require.NoError(t, err)
+	assert.Equal(t, `{"id":"bro`, string(kept))
+	assert.Equal(t, []string{"m1"}, h.adapter.ran())
+}
+
+func TestMessageRecords_DropTheEndOfATurnOnceAConversationIsForgotten(t *testing.T) {
+	records := bot.NewMessageRecords(t.TempDir())
+	require.NoError(t, records.DropEndOfNoMessage())
+	require.NoError(t, records.Create("m1", time.Now()))
+	require.NoError(t, records.Start("m1", time.Now()))
+	for run, stays := range map[string]bool{"m1": true, "turn": false} {
+		_, err := records.KeepEnd(ended(run, agent.OutcomeCompleted, "said"))
+		require.NoError(t, err)
+		require.NoError(t, records.DropEndOfNoMessage())
+		assert.Equal(t, stays, len(records.EndOf(run)) > 0, run)
+	}
+
+	_, err := records.KeepEnd(ended("turn", agent.OutcomeCompleted, "said"))
+	require.NoError(t, err)
+	p, turns, waits := startAdapter(t), newTurns(), &sleeps{}
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: p, Messages: turns, Records: records, Sleep: waits.sleep, Logger: slog.New(slog.DiscardHandler),
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, driver)
+	require.Eventually(t, func() bool { _, ok := p.session(); return ok }, 5*time.Second, time.Millisecond)
+	require.NoError(t, driver.ForgetConversation(t.Context(), oneChat))
+	assert.Empty(t, records.EndOf("turn"), "a chat deleted at the Bot leaves nothing it said")
 }

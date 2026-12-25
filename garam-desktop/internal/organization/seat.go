@@ -1,0 +1,127 @@
+package organization
+
+import "context"
+
+// SeatState is who a seat waits for, or that a bot is in it.
+type SeatState string
+
+// Seat is a place an organization keeps for a member's bot (ADR-0394),
+// as who keeps seats reads it.
+type Seat struct {
+	// ID is what the organization's paths name the seat by.
+	ID    string    `json:"id"`
+	State SeatState `json:"state"`
+	// Version is the last version of its terms.
+	Version int    `json:"version"`
+	Name    string `json:"name"`
+	Job     string `json:"job"`
+	// Shown says every member may read the instructions while the seat
+	// is open.
+	Shown bool `json:"shown"`
+	// Teams are the GRNs of its teams that the account may read.
+	Teams []string `json:"teams"`
+	// TeamsApart names each team that a filled seat or its bot is in
+	// and the other is not.
+	TeamsApart []string     `json:"teamsApart"`
+	Bot        *SeatBot     `json:"bot,omitempty"`
+	Request    *SeatRequest `json:"request,omitempty"`
+	Waiting    *SeatWaiting `json:"waiting,omitempty"`
+	// LeftOut is how many confirmed rights the bot was not given.
+	LeftOut int `json:"leftOut"`
+}
+
+// SeatBot is the bot in a seat.
+type SeatBot struct {
+	GRN  string `json:"grn"`
+	Name string `json:"name"`
+	// Owner names the member who owns it.
+	Owner           string `json:"owner"`
+	AcceptedVersion int    `json:"acceptedVersion"`
+	// DeclinedVersion is the later version the owner declined, 0 for
+	// none.
+	DeclinedVersion int `json:"declinedVersion,omitempty"`
+}
+
+// SeatRequest is the live request or application of a seat.
+type SeatRequest struct {
+	ID string `json:"id"`
+	// Member names who is asked or applies.
+	Member  string `json:"member"`
+	Version int    `json:"version"`
+}
+
+// SeatWaiting is how much waits for the next bot of a seat.
+type SeatWaiting struct {
+	Tasks    int `json:"tasks"`
+	Messages int `json:"messages"`
+}
+
+// SeatTerms is one version of what a seat's bot is named, is for and
+// is told.
+type SeatTerms struct {
+	Name string `json:"name"`
+	Job  string `json:"job"`
+	// Instructions is empty where the account may not read them.
+	Instructions string `json:"instructions,omitempty"`
+}
+
+// SeatDraft is a seat to make.
+type SeatDraft struct {
+	Terms SeatTerms `json:"terms"`
+	// About is its introduction, one line, or empty.
+	About string `json:"about"`
+	// Teams are the GRNs of the teams it is in.
+	Teams []string `json:"teams"`
+}
+
+// SeatRight is one entry of what a seat's bot may be given.
+type SeatRight struct {
+	ID   string `json:"id"`
+	Kind string `json:"kind"`
+	// Name is what the resource is called, empty where the account may
+	// not read it.
+	Name string `json:"name,omitempty"`
+	Role string `json:"role,omitempty"`
+	// Givable says the account may give it now.
+	Givable bool `json:"givable"`
+}
+
+// SeatDirectory is the seats of an organization as who keeps them reads
+// and changes them. The platform decides what the account may do; a
+// refusal is the error. Every seat and request is named by its ID, and
+// every member, bot and team by its GRN.
+type SeatDirectory interface {
+	// Seats answers every seat of org.
+	Seats(ctx context.Context, org string) ([]Seat, error)
+	// SeatTerms answers the last version of seat's terms.
+	SeatTerms(ctx context.Context, org, seat string) (SeatTerms, error)
+	// SeatRights answers what seat's bot may be given.
+	SeatRights(ctx context.Context, org, seat string) ([]SeatRight, error)
+	// CreateSeat makes an open seat.
+	CreateSeat(ctx context.Context, org string, draft SeatDraft) error
+	// ChangeSeatTerms writes the version after version, the one read.
+	ChangeSeatTerms(ctx context.Context, org, seat string, version int, terms SeatTerms) error
+	// ShowSeatInstructions says whether every member may read the
+	// instructions while seat is open.
+	ShowSeatInstructions(ctx context.Context, org, seat string, shown bool) error
+	// AddSeatTeam puts seat in team.
+	AddSeatTeam(ctx context.Context, org, seat, team string) error
+	// RemoveSeatTeam takes seat out of team.
+	RemoveSeatTeam(ctx context.Context, org, seat, team string) error
+	// AskForSeat asks member to take seat with the rights confirmed.
+	AskForSeat(ctx context.Context, org, seat, member string, version int, rights []string) error
+	// TakeBackSeatRequest ends a request of the organization's.
+	TakeBackSeatRequest(ctx context.Context, org, request string, version int) error
+	// ApproveSeatApplication approves a member's application with the
+	// rights confirmed.
+	ApproveSeatApplication(ctx context.Context, org, request string, version int, rights []string) error
+	// RefuseSeatApplication declines a member's application.
+	RefuseSeatApplication(ctx context.Context, org, request string, version int) error
+	// RemoveSeatBot takes bot out of seat.
+	RemoveSeatBot(ctx context.Context, org, seat, bot string) error
+	// MailSeat writes body to the bot at seat, as the person.
+	MailSeat(ctx context.Context, org, seat, body string) error
+	// DeleteSeat deletes seat as it was read: at version, with bot in
+	// it, or with none where bot is empty.
+	DeleteSeat(ctx context.Context, org, seat string, version int, bot string) error
+}

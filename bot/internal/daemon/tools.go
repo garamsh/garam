@@ -109,8 +109,9 @@ func (s *service) keptToolsLocked() map[string]map[string]v1alpha1.ToolList {
 func (s *service) restoreToolsLocked(kept map[string]map[string]v1alpha1.ToolList) bool {
 	dropped := false
 	for name, lists := range kept {
+		_, held := s.objects[v1alpha1.KindBot+"/"+name]
 		for tool, list := range lists {
-			if !s.garamToolLocked(name, tool) || v1alpha1.CheckToolList(list) != nil {
+			if (held || !s.unread) && !s.garamToolLocked(name, tool) || v1alpha1.CheckToolList(list) != nil {
 				dropped = true
 				continue
 			}

@@ -64,7 +64,9 @@ type world struct {
 	checkEr error
 }
 
-func (w *world) SendMessageWithFiles(_ context.Context, bot, body string, files []message.Upload) (message.Message, error) {
+func (w *world) SendMessageWithFiles(
+	_ context.Context, bot, body, _ string, files []message.Upload,
+) (message.Message, error) {
 	w.calls = append(w.calls, "send "+bot+" "+body)
 	w.sent = append(w.sent, files...)
 	return message.Message{ID: "m-1", Recipient: bot, Body: body}, nil

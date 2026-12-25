@@ -305,7 +305,7 @@ components:
           type: boolean
           description: >-
             Asks for what the person might say next, as a suggestion event where the harness offers
-            one with its answer (SUGG-1). Added in release 0.16.0.
+            one with its answer (SUGG-1). Added in release 0.18.0.
     Input:
       type: object
       required: [text]

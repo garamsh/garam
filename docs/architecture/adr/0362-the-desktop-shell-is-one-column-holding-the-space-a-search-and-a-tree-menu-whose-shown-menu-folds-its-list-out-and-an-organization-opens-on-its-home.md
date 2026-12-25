@@ -7,7 +7,9 @@
 > [ADR-0398](./0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
 > (decision 2's menu for each space, not built); decision 6 in part
 > superseded by
-> [ADR-0404](./0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)
+> [ADR-0404](./0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md);
+> the column's width, top and foot superseded in part by
+> [ADR-0423](./0423-the-menu-column-is-as-wide-as-a-person-drags-it-and-a-screen-with-a-menu-of-its-own-takes-its-place.md)
 > Date: 2026-12-21
 
 Drafted for the desktop's menu A and density B (garam#3189's design

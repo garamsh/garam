@@ -540,8 +540,9 @@ test("a registered bot whose organization is not told who opened it shows on the
   const details = within(notice as HTMLElement).getByText("Details");
   expect(details.closest("details")!.open).toBe(false);
   expect(details.closest("details")!.textContent).toContain(
-    "Sending failed 3 times in a row · garam.sh does not answer",
+    "Sending failed 3 times in a row",
   );
+  expect(notice.textContent).not.toContain("does not answer");
 });
 
 // A prompt dismissed at start leaves no answer on who is signed in, and

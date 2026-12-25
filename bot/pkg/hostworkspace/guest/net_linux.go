@@ -11,6 +11,16 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// unreadable keeps the helper's memory, environment and descriptors from the other programs of its user, the
+// workspace's own among them. What it starts is its own program again, and the user's to read.
+func unreadable() error {
+	if err := unix.Prctl(unix.PR_SET_DUMPABLE, 0, 0, 0, 0); err != nil {
+		return fmt.Errorf("keep the helper's memory to itself: %w", err)
+	}
+
+	return nil
+}
+
 // unprivilegedPortStart is the sysctl that sets the lowest port an unprivileged process binds, per
 // network namespace.
 const unprivilegedPortStart = "/proc/sys/net/ipv4/ip_unprivileged_port_start"

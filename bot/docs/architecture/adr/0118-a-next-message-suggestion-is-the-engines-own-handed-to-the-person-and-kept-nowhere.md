@@ -11,7 +11,7 @@ Claude Code 2.1.329 and 2.1.358, run against a stand-in of its provider, write a
 
 ## Decision
 
-1. **Only a message that asks gets one.** Interface 12's message and a connector's chat turn carry `suggest`; the host passes it to the adapter as interface 2's `suggest` (SUGG-1) and asks nothing of an adapter before 0.16.0.
+1. **Only a message that asks gets one.** Interface 12's message and a connector's chat turn carry `suggest`; the host passes it to the adapter as interface 2's `suggest` (SUGG-1) and asks nothing of an adapter before 0.18.0.
 2. **It travels beside the answer and is stored by nobody on the way.** The adapter sends it as an event of the task. The host posts it with a chat turn's reply, or hands it to its place over interface 9 before it ends the message (SUGGEST-1), so a reader of a done message finds it. The daemon holds it in memory and answers it on the message (MSG-14). No side writes it to a file, a log, a status or a refusal.
 3. **It is optional all the way.** One that is too long, has a line break, or cannot be handed on is dropped, and nothing waits for it or repeats it.
 

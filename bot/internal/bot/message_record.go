@@ -421,6 +421,27 @@ func (r *MessageRecords) RanAfter(at time.Time) (bool, error) {
 	return false, nil
 }
 
+// Unfinished are the messages whose task began and has no end yet. One whose record cannot be read may be.
+func (r *MessageRecords) Unfinished() []string {
+	files, err := os.ReadDir(r.dir)
+	if err != nil {
+		return nil
+	}
+	var unfinished []string
+	for _, file := range files {
+		id, ok := strings.CutSuffix(file.Name(), ".json")
+		if !ok || strings.HasPrefix(id, ".") {
+			continue
+		}
+		record, err := r.Get(id)
+		if err != nil && !errors.Is(err, ErrNoMessage) || err == nil && record.StartedAt != nil && record.Outcome == "" {
+			unfinished = append(unfinished, id)
+		}
+	}
+
+	return unfinished
+}
+
 // Runs are the identifiers the adapter may have been given a task of a held message under: each
 // message's own, and those of its runs again at another account.
 func (r *MessageRecords) Runs() ([]string, error) {

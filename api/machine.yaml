@@ -3129,6 +3129,8 @@ components:
         body:
           type: string
           description: What the person wrote.
+        quoted:
+          $ref: '#/components/schemas/BotChatQuote'
         sentAt:
           type: string
           format: date-time
@@ -3160,6 +3162,22 @@ components:
             Whether the person is to be shown what they might say next, so
             the bot's process asks its harness for a suggestion and posts it
             with the answer where one is given. Absent, false.
+    BotChatQuote:
+      type: object
+      description: >-
+        The earlier message of the chat the person's message quotes, so
+        that the bot knows what they mean. It is something to read, not
+        part of the instruction. Absent where there is none. A message
+        that says an earlier one's words again quotes what that one
+        quoted (garam ADR-0418).
+      required: [sender, body]
+      properties:
+        sender:
+          type: string
+          description: The GRN of the person or the bot who wrote it.
+        body:
+          type: string
+          description: What it said.
     BotChatReplySubmission:
       type: object
       required: [body]

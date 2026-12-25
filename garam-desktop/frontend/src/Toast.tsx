@@ -1,12 +1,21 @@
-import { useEffect } from "react";
+import { Toast as Stacked } from "@garam/design/ui/toast";
+import { FolderInputIcon, PauseIcon, Trash2Icon } from "lucide-react";
+import { useState } from "react";
 
 import { useT } from "./i18n";
 
-// A pause just asked for, which Start takes back.
+// A change just made, which can be taken back.
 export interface Undoable {
   name: string;
   says: string;
+  icon?: keyof typeof ICONS;
 }
+
+const ICONS = {
+  pause: <PauseIcon aria-hidden />,
+  trash: <Trash2Icon aria-hidden />,
+  move: <FolderInputIcon aria-hidden />,
+};
 
 const STAYS_MS = 10_000;
 
@@ -20,25 +29,18 @@ export function Toast({
   dismiss: () => void;
 }) {
   const t = useT();
-  useEffect(() => {
-    const gone = setTimeout(dismiss, STAYS_MS);
-    return () => clearTimeout(gone);
-  }, [done, dismiss]);
+  // Each change stays its own whole time.
+  const [last, setLast] = useState({ done, n: 0 });
+  if (last.done !== done) setLast({ done, n: last.n + 1 });
   return (
-    <div
-      role="status"
-      className="fixed inset-x-4 bottom-4 mx-auto flex w-fit items-center gap-4 rounded-xl bg-foreground py-2.5 pr-3 pl-4 text-sm text-background shadow-lg"
-    >
-      {done.says}
-      {undo && (
-        <button
-          type="button"
-          onClick={() => undo(done.name)}
-          className="shrink-0 font-semibold underline-offset-4 hover:underline"
-        >
-          {t("toast.undo")}
-        </button>
-      )}
-    </div>
+    <Stacked
+      key={last.n}
+      title={done.says}
+      icon={done.icon && ICONS[done.icon]}
+      action={undo && { label: t("toast.undo"), run: () => undo(done.name) }}
+      duration={STAYS_MS}
+      first
+      close={dismiss}
+    />
   );
 }

@@ -6,7 +6,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.16.0"
+const SpecRelease = "0.18.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -183,7 +183,7 @@ type TaskRequest struct {
 	// nothing a sender or the bot chose. Added in release 0.13.0.
 	Conversation string `json:"conversation,omitempty"`
 	// Suggest asks for what the person might say next, as an EventSuggestion where the harness offers
-	// one with its answer (SUGG-1). Added in release 0.16.0.
+	// one with its answer (SUGG-1). Added in release 0.18.0.
 	Suggest bool `json:"suggest,omitempty"`
 }
 
@@ -224,7 +224,7 @@ const (
 	// Since 0.14.0.
 	EventUsage EventType = "usage"
 	// EventSuggestion is what the harness suggests the person says next: Text, one line of at most
-	// MaxSuggestionBytes, of a task that asked for it (SUGG-1). Since 0.16.0.
+	// MaxSuggestionBytes, of a task that asked for it (SUGG-1). Since 0.18.0.
 	EventSuggestion EventType = "suggestion"
 	// EventTaskDone is the task's end, its last event: Outcome and Reason (EVT-2).
 	EventTaskDone EventType = "taskDone"

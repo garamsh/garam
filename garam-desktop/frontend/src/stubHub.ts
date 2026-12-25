@@ -26,6 +26,7 @@ export const stubHub: HubCore = {
   checkTasks: async () => {},
   sendWithFiles: async () => {},
   messageFile: async () => ({ name: "", type: "", data: "" }),
+  earlierChat: async () => ({ messages: [], next: "" }),
   sendMail: async () => {},
   exchanged: async () => [],
   markRead: async () => {},

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
 )
 
 // Cases returns every case of the suite.
@@ -42,6 +43,7 @@ func Cases() []Case {
 			Requirement: "TOOL-1", Name: "the harness reaches only the session's MCP servers, with their token files' tokens",
 			run: toolCalls,
 		},
+		{Requirement: "STEP-1", Name: "a call of a tool server says so, and an update is of a call that runs", run: serverCalls},
 		{
 			Requirement: "TOOL-2", Name: "tool requests verify each server against its trust file's roots alone, read again when it changes",
 			run: toolTrust,
@@ -243,6 +245,68 @@ func toolCalls(t *testing.T, s *Subject) {
 			}
 		}
 	}
+}
+
+// serverCalls runs a task that calls the session's tools and checks what its events say of the calls
+// (STEP-1). What a harness calls is its own, so a server's mark is asked for only where the stub took
+// a call.
+func serverCalls(t *testing.T, s *Subject) {
+	if s.Tools == nil || s.WriteToolToken == nil || len(s.Session.Tools) == 0 {
+		t.Skip("the subject gives no MCP server stub, no way to write a tool's token file, or no tool")
+	}
+	var info v1alpha1.Info
+	r := s.call(t, http.MethodGet, "info", nil)
+	r.want(t, "GET info", http.StatusOK, "")
+	r.decode(t, "GET info", &info)
+	if before(info.SpecRelease, 0, 16) {
+		t.Skipf("the adapter is of release %s, which says nothing of what a call does", info.SpecRelease)
+	}
+	for _, tool := range s.Session.Tools {
+		if err := s.WriteToolToken(tool.Name, "conformance-"+tool.Name+"-"+rand.Text()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.session(t, "steps")
+	taken := len(s.Tools.Requests())
+	s.task(t, "steps", "steps-1", "Call the echo tool of each MCP server you have, with the text ready.")
+	events := s.until(t, "steps", 0, doneOf("steps-1"))
+	called := slices.ContainsFunc(s.Tools.Requests()[taken:], func(r mcpfake.Request) bool { return r.Method == "tools/call" })
+	running, marked := map[string]bool{}, false
+	for _, e := range events {
+		switch e.Type {
+		case v1alpha1.EventToolCall:
+			running[e.Call.ID] = true
+			if e.Call.Server {
+				marked = true
+				if e.Call.Kind != "" && e.Call.Kind != v1alpha1.ToolKindOther {
+					t.Fatalf("the call %+v of a tool server is of the kind %q, want other", *e.Call, e.Call.Kind)
+				}
+			}
+		case v1alpha1.EventToolUpdate:
+			if e.Update == nil || !running[e.Update.ID] {
+				t.Fatalf("the update %+v is of no call that runs", e.Update)
+			}
+		case v1alpha1.EventToolResult:
+			if !running[e.Result.ID] {
+				t.Fatalf("the result %+v is of no call that runs", *e.Result)
+			}
+			delete(running, e.Result.ID)
+		}
+	}
+	if called && !marked {
+		t.Fatalf("a tool server took a call and no toolCall says server; read %+v", events)
+	}
+}
+
+// before reports whether release, major.minor.patch, is earlier than major.minor. One that cannot be
+// read is earlier than every release.
+func before(release string, major, minor int) bool {
+	var a, b int
+	if _, err := fmt.Sscanf(release, "%d.%d.", &a, &b); err != nil {
+		return true
+	}
+
+	return a < major || a == major && b < minor
 }
 
 // socketToolCalls runs two tasks in a session whose one tool is named by its socket, with its token

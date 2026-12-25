@@ -134,6 +134,18 @@ export interface BotPermissions {
 }
 
 /**
+ * ChatPage is a page of a chat read back from its latest.
+ */
+export interface ChatPage {
+    "messages": message$0.Entry[] | null;
+
+    /**
+     * Next reads the page before this one, empty at the chat's start.
+     */
+    "next": string;
+}
+
+/**
  * ConnectorAnswer is what a step on a connector came to, where the
  * owner acts on why it was not taken.
  */

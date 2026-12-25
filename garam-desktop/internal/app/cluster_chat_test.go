@@ -21,7 +21,9 @@ const clusterHelper = "grn:acme/iam/bot/decl-helper"
 // platformChat keeps the organization chat as the platform does, for
 // the one bot of acme the person may chat with.
 type platformChat struct {
-	said []account.ChatMessage
+	// earlier are the older pages, by the token that reads each.
+	earlier map[string][]account.ChatMessage
+	said    []account.ChatMessage
 	// asked is the organization each list of chats was read for, ""
 	// for every one, and read is what was marked read.
 	asked []string
@@ -77,8 +79,17 @@ func (p *platformChat) PostChat(
 	return m, nil
 }
 
-func (p *platformChat) ChatMessages(_ context.Context, _, _ string) ([]account.ChatMessage, error) {
-	return p.said, nil
+func (p *platformChat) ChatMessages(
+	_ context.Context, _, _, pageToken string,
+) ([]account.ChatMessage, string, error) {
+	if pageToken != "" {
+		return p.earlier[pageToken], "", nil
+	}
+	next := ""
+	if len(p.earlier) > 0 {
+		next = "older"
+	}
+	return p.said, next, nil
 }
 
 // noHub fails a test that reaches the hub's messages.
@@ -197,4 +208,21 @@ func TestMessageService_AClusterBotsChatIsNamedAndDeletedOnThePlatform(t *testin
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"acme " + clusterHelper + " Plans", "delete acme " + clusterHelper}, chat.changed)
+}
+
+func TestMessageService_ReadsAClusterBotsChatBackPastItsLatestPage(t *testing.T) {
+	chats := &platformChat{earlier: map[string][]account.ChatMessage{
+		"older": {{ID: "m-0", Sender: clusterHelper, Recipient: "grn:root/iam/user/u-1", Body: "before"}},
+	}}
+	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chats)
+
+	latest, err := s.EarlierChat(t.Context(), clusterHelper, "")
+	require.NoError(t, err)
+	before, err := s.EarlierChat(t.Context(), clusterHelper, latest.Next)
+	require.NoError(t, err)
+
+	require.Len(t, before.Messages, 1)
+	assert.Equal(t, "before", before.Messages[0].Body)
+	assert.Equal(t, clusterHelper, before.Messages[0].Sender)
+	assert.Empty(t, before.Next)
 }

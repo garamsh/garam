@@ -5,6 +5,7 @@ import {
   CheckSquareIcon,
   EllipsisIcon,
   PencilIcon,
+  StarIcon,
   Trash2Icon,
 } from "lucide-react";
 import {
@@ -52,6 +53,7 @@ export function ManagedChatRow({
   archive,
   remove,
   select,
+  star,
   children,
 }: {
   name: string;
@@ -72,6 +74,9 @@ export function ManagedChatRow({
   remove?: () => void;
   // Starts picking, with this chat picked.
   select: () => void;
+  // Stars the chat or takes its star off; left out where stars are not
+  // kept.
+  star?: { label: string; toggle: () => void; on: boolean };
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -161,6 +166,15 @@ export function ManagedChatRow({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
+          {star && (
+            <DropdownMenuItem onSelect={star.toggle}>
+              <StarIcon
+                aria-hidden
+                className={star.on ? "fill-current text-primary" : ""}
+              />
+              {star.label}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={rename}>
             <PencilIcon aria-hidden />
             {words.rename}

@@ -124,6 +124,7 @@
   --leading-read: 1.65;
   /* A chat's lines, closer than a page's. */
   --leading-chat: 1.6;
+  --leading-page: 1.75;
   --spacing-section: 6rem;
   --spacing-row: 2.25rem;
   --spacing-row-compact: 2rem;

@@ -1321,8 +1321,9 @@ developer-mode on|off` under a polkit action of its own, which asks
   developer mode because `daemon.env` gives the flag.
 - A web page opens a seat request with
   `garam://inbox/seat/<organization>/<request id>`, which the packages
-  register. The app shows the Inbox and does nothing else, and uses
-  neither identifier yet; an address of another shape does nothing. It
+  register. The app shows the Inbox, with the request selected where it
+  is one that waits for the person, and does nothing else; an address
+  of another shape does nothing. It
   waits while a sign-in, a new bot or the first bot's screen is up, a
   dialog is open, a typed field holds its text or the caret is in an
   editor, and is dropped after 5 minutes. On Linux one app runs to a

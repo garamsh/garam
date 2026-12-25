@@ -67,7 +67,9 @@ export function InboxSeat({
     }),
     [t],
   );
-  const [accepting, setAccepting] = useState(false);
+  // The seat as it was when the window was opened, so that what is
+  // accepted is what the person read and never a later version.
+  const [accepting, setAccepting] = useState<SeatView>();
   const [failure, setFailure] = useState<string>();
   const change = seat.state === "filled";
   const request = seat.request;
@@ -77,7 +79,7 @@ export function InboxSeat({
   };
   const accept = () => {
     if (!change) {
-      setAccepting(true);
+      setAccepting(seat);
       return;
     }
     setFailure(undefined);
@@ -108,22 +110,23 @@ export function InboxSeat({
           {t("seat.failed", { reason: failure })}
         </p>
       )}
-      {accepting && request && (
+      {accepting?.request && (
         <Accept
           core={core}
           organization={organization}
           bots={bots}
           accept={(choice) =>
             core.acceptSeat(
-              seat.organization,
-              request.id,
-              request.version,
+              accepting.organization,
+              accepting.request!.id,
+              accepting.request!.version,
               choice,
             )
           }
-          close={(taken) => {
-            setAccepting(false);
-            if (taken) done();
+          close={() => {
+            setAccepting(undefined);
+            // Read again whether it was taken or refused as changed.
+            done();
           }}
         />
       )}

@@ -22,10 +22,15 @@ export const seatsKo: Record<keyof typeof seatsEn, string> = {
   "seat.approve.title": "{member}님의 신청 승인",
   "seat.ask": "부탁",
   "seat.ask.title": "{name} 자리 부탁",
+  "seat.away.unread": "다른 PC의 자리 봇을 읽지 못했습니다",
   "seat.bring": "이 PC로 옮기기",
+  "seat.bring.noAccount":
+    "이 PC에 쓸 AI 계정이 없습니다. 계정을 먼저 추가해 주세요",
   "seat.bring.title": "이 PC로 옮길까요",
   "seat.bring.action": "옮기기",
-  "seat.bring.line": "원래 PC의 봇은 멈추고, 그 PC의 기억은 따라오지 않습니다.",
+  "seat.bring.developer": "개발자 모드에서는 옮길 수 없습니다",
+  "seat.bring.line":
+    "원래 PC의 봇은 그 PC가 연결되면 멈춥니다. 그 PC의 기억은 따라오지 않습니다.",
   "seat.away": "다른 PC",
   "seat.cancel": "취소",
   "seat.check": "다시 확인",

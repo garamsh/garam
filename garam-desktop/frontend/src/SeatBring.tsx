@@ -2,12 +2,14 @@ import type { SeatAccount } from "@garam/design/seats/accept-dialog";
 import { Field, Pick, SeatDialog } from "@garam/design/seats/dialog";
 import { SeatsProvider } from "@garam/design/seats/env";
 import { Button } from "@garam/design/ui/button";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { useT } from "./i18n";
+import { message } from "./message";
 import type { Core } from "./place";
 import type { SeatView } from "./registeredBots";
 import { useSeatsEnv } from "./seatsPort";
+import { usePolled } from "./usePolled";
 import { type SeatAccountsCore, useSeatAccounts } from "./useSeatAccounts";
 
 type BringCore = SeatAccountsCore & Pick<Core, "bringSeatBot">;
@@ -64,13 +66,26 @@ function Line() {
   return <p className="text-sm">{t("seat.bring.line")}</p>;
 }
 
+function Developer() {
+  const t = useT();
+  return (
+    <p role="alert" className="text-xs text-danger">
+      {t("seat.bring.developer")}
+    </p>
+  );
+}
+
 function Ask({ core, seat, close }: AskProps) {
   const t = useT();
+  const read = useCallback(() => core.daemonStatus(), [core]);
+  const { data, failure } = usePolled(read);
+  const developer =
+    !!data?.status.developerModeKnown && data.status.developerMode;
   return (
     <SeatDialog
       title={t("seat.bring.title")}
       action={t("seat.bring.action")}
-      complete
+      complete={!!data && !developer}
       run={() =>
         core.bringSeatBot(seat.organization, seat.id, {
           engine: "",
@@ -83,6 +98,12 @@ function Ask({ core, seat, close }: AskProps) {
       close={close}
     >
       <Line />
+      {!!failure && (
+        <p role="alert" className="text-xs text-danger">
+          {t("seat.failed", { reason: message(failure, t) })}
+        </p>
+      )}
+      {developer && <Developer />}
     </SeatDialog>
   );
 }
@@ -147,11 +168,12 @@ function AskWith({ core, seat, close }: AskProps) {
           />
         </Field>
       )}
-      {data?.developerMode && (
-        <p role="alert" className="text-xs text-danger">
-          {t("seat.accept.developer")}
+      {data && !chosen && (
+        <p className="text-sm text-muted-foreground">
+          {t("seat.bring.noAccount")}
         </p>
       )}
+      {data?.developerMode && <Developer />}
     </SeatDialog>
   );
 }

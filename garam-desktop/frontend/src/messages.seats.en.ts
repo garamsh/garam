@@ -21,11 +21,15 @@ export const seatsEn = {
   "seat.approve.title": "Approve {member}'s application",
   "seat.ask": "Ask",
   "seat.ask.title": "Ask for the {name} seat",
+  "seat.away.unread": "Could not read the seats' bots on other PCs",
   "seat.bring": "Move to this PC",
+  "seat.bring.noAccount":
+    "This PC has no AI account for it. Add an account first",
   "seat.bring.title": "Move it to this PC?",
   "seat.bring.action": "Move",
+  "seat.bring.developer": "You cannot move it in developer mode",
   "seat.bring.line":
-    "The bot stops on its old PC, and what it remembered there does not come along.",
+    "The bot on the other PC stops once that PC connects. Its memory there does not come along.",
   "seat.away": "On another PC",
   "seat.cancel": "Cancel",
   "seat.check": "Check again",

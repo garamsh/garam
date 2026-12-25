@@ -365,6 +365,7 @@ function InboxOf({
   keeper,
   linked,
   onLinked,
+  review = false,
   registrations = noRegistrations,
   cowork,
   account,
@@ -390,6 +391,8 @@ function InboxOf({
   olderOrgMail?: (pageToken: string) => Promise<OrgMailPage>;
   // Reads the newest page of one organization's mail.
   orgMailOf?: (org: string) => Promise<OrgMailPage>;
+  // Opens on the notifications, where the applications to review are.
+  review?: boolean;
   // The seats of the organizations, and their answers; without it no
   // request for one is shown.
   seats?: SeatCore;
@@ -558,7 +561,9 @@ function InboxOf({
     ),
   );
   const spaceName = useSpaceName();
-  const [tab, setTab] = useState<Tab>(calls ? "tasks" : "notifications");
+  const [tab, setTab] = useState<Tab>(
+    calls && !review ? "tasks" : "notifications",
+  );
   const [selected, setSelected] = useState<string>();
   const [others, setOthers] = useState(false);
   const [markFailure, setMarkFailure] = useState<string>();
@@ -983,10 +988,11 @@ function InboxOf({
   // changes no organization the person is working in.
   const looked = useRef<SeatLink>(undefined);
   useEffect(() => {
-    if (!linked || looked.current === linked) return;
+    if (!seats || !linked || looked.current === linked) return;
     looked.current = linked;
     const before = pressed.current;
-    void (seats ? seats.seats() : Promise.resolve([]))
+    void seats
+      .seats()
       .then((list) => {
         const seat = list.find(
           (one) =>

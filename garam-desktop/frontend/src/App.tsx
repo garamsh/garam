@@ -358,6 +358,9 @@ function Screens({ core }: { core: Core }) {
   const admin = role?.org === screenOrgId && administers(role?.role);
   // With no organization there is nothing of one to be on.
   const shown = ofOrganization(view) && !screenOrg ? "bots" : view;
+  useEffect(() => {
+    if (shown !== "inbox") setReviewing(false);
+  }, [shown]);
   const [yoursPartial, setYoursPartial] = useState(false);
   const yours = useYoursCount(core.tasks, shown, setYoursPartial);
   const held = useHeldCount(core, shown);
@@ -600,6 +603,12 @@ function Screens({ core }: { core: Core }) {
   // that is the person's, and does nothing else (ADR-0426). It waits out a sign-in and the making of a bot, the
   // first one included.
   const [linked, setLinked] = useState<SeatLink>();
+  // Set where the Inbox is opened for the applications to review.
+  const [reviewing, setReviewing] = useState(false);
+  const review = () => {
+    setReviewing(true);
+    setView("inbox");
+  };
   useLinkOpening(
     core,
     signingIn || view === "new" || shown === "first",
@@ -1324,7 +1333,11 @@ function Screens({ core }: { core: Core }) {
                       registrations={core.registrations}
                       cowork={core}
                       account={person?.id}
-                      linked={linked}
+                      // Held until it is known who is signed in and which
+                      // organizations were joined, which the request
+                      // is matched against.
+                      linked={person && overview ? linked : undefined}
+                      review={reviewing}
                       onLinked={(link) =>
                         setLinked((held) => (held === link ? undefined : held))
                       }
@@ -1370,7 +1383,7 @@ function Screens({ core }: { core: Core }) {
                       core={core}
                       org={screenOrg}
                       admin={!!admin}
-                      review={() => setView("inbox")}
+                      review={review}
                       openNode={(id) => {
                         enter(screenOf("cowork"));
                         setOpening({ id });
@@ -1461,7 +1474,7 @@ function Screens({ core }: { core: Core }) {
                         show={setAdminSection}
                         orgBots={openOrgBots}
                         changed={readOrganizations}
-                        review={() => setView("inbox")}
+                        review={review}
                       />
                     ) : (
                       <OProducts

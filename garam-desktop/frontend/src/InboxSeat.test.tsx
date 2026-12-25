@@ -4,12 +4,14 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { forgetHeld } from "@garam/design/hooks/use-held";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Paused } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 import { Inbox } from "./Inbox";
+import { InboxSeat } from "./InboxSeat";
 import type { Core } from "./place";
 import type { SeatView } from "./registeredBots";
 import { stubCore } from "./stubCore";
@@ -206,9 +208,7 @@ test("answers an application for a seat the person keeps", async () => {
   );
   fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
   fireEvent.click(await screen.findByRole("button", { name: /Support/ }));
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Refuse application" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Decline" }));
   await waitFor(() =>
     expect(refuseSeatApplication).toHaveBeenCalledWith("", "o1", "r7", 2),
   );
@@ -246,4 +246,42 @@ test("opens the request an address names, and only the Inbox for any other", asy
     await at(organization, request);
     expect(screen.queryByText("Answer the mail.")).toBeNull();
   }
+});
+
+test("accepts the version the window was opened on, not a later one", async () => {
+  const acceptSeat = vi.fn(async () => {});
+  const core = stubCore({
+    listAccounts: (async () => ({
+      state: "read",
+      accounts: [account("a1", "key")],
+      detail: "",
+    })) as Core["listAccounts"],
+    acceptSeat,
+  });
+  const drawn = (one: SeatView) => (
+    <InboxSeat
+      core={core}
+      seat={one}
+      organization="Acme"
+      bots={[]}
+      done={() => {}}
+    />
+  );
+  const view = render(drawn(seat({})));
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+  const dialog = await screen.findByRole("dialog");
+
+  view.rerender(
+    drawn(
+      seat({
+        terms: terms(3, "Answer the calls."),
+        request: { ...seat({}).request!, version: 3 },
+      }),
+    ),
+  );
+  fireEvent.click(within(dialog).getByRole("button", { name: "Accept" }));
+
+  await waitFor(() =>
+    expect(acceptSeat).toHaveBeenCalledWith("o1", "r1", 2, expect.anything()),
+  );
 });

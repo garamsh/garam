@@ -320,6 +320,11 @@ function Bots({
   const above = (
     <>
       {seatList}
+      {!!seats.failure && (
+        <p role="alert" className="text-xs text-danger">
+          {t("seat.away.unread")}
+        </p>
+      )}
       <BotUsage core={core} org={org.id} />
       {/* One line, for the first read that failed; what the other
           read is listed. */}

@@ -10,7 +10,9 @@ type Spec struct {
 	// Schedule is when it fires on its own; nil for none.
 	Schedule *Schedule `json:"schedule"`
 	On       bool      `json:"on"`
-	// When is the condition a message has to meet to wake it.
+	// When is the condition a message would have to meet to wake it. It
+	// is read and kept, and no message is offered to it in the first
+	// release (ADR-0320 §Errata).
 	When Condition `json:"when"`
 	// Allow is what the task a firing gives may call, nothing where it
 	// is empty.
@@ -36,6 +38,12 @@ type Status struct {
 	// Unchecked says it is held because how its bot signs in could not
 	// be read, not because the bot does not run on an API key.
 	Unchecked bool `json:"unchecked"`
+	// Restart says it is held until its bot is started again: the bot
+	// was given a model key, and its engine still runs on a login.
+	Restart bool `json:"restart"`
+	// CheckKey says it is held as the bot cannot run on the model key it
+	// was given: the key allows no model, or its value is gone.
+	CheckKey bool `json:"checkKey"`
 }
 
 // Resource is one automation: its spec, its status, and the instruction

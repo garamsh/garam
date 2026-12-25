@@ -98,6 +98,8 @@ test("Automations is in Korean, with its schedule in Korean words", async () => 
                 error: "",
                 held: false,
                 unchecked: false,
+                restart: false,
+                checkKey: false,
               },
             },
           ],

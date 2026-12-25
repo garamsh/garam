@@ -103,6 +103,12 @@ func (p *onePlace) WorkspaceAsked(name string) {
 	}
 }
 
+func (p *onePlace) WorkspaceOnKey(name string, onKey bool) {
+	if p.Service != nil {
+		p.Service.WorkspaceOnKey(name, onKey)
+	}
+}
+
 func (p *onePlace) LeaveEngineAccount(name string) {
 	if p.Service != nil {
 		p.Service.LeaveEngineAccount(name)

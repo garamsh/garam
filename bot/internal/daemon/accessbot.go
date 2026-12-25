@@ -43,8 +43,8 @@ type AccessBot struct {
 	Message string
 	// Resting reports whether the Bot's host runs it with no task in hand.
 	Resting bool
-	// AuthKind is how the Bot reaches its model (OBJ-9): v1alpha1.AuthKindSubscription where the place
-	// keeps a login for its harness, and AuthKindAPIKey, the model gateway, otherwise.
+	// AuthKind is how the Bot reaches its model (OBJ-9): v1alpha1.AuthKindSubscription where it does or
+	// may on a login, and AuthKindAPIKey, a model key or the model gateway, where it does not.
 	AuthKind string
 	// Subscription reports whether the Bot declares that it reaches its model by a login of an
 	// account the person signed in, so that no model key is given it.

@@ -217,6 +217,29 @@ describe("one step", () => {
   });
 });
 
+test("draws no head for a step that has nothing to say in it", () => {
+  const { container, rerender } = render(
+    <WorkStepView step={step("a", { subject: undefined })} say={say} />,
+  );
+  expect(container.textContent).not.toContain("work.seconds");
+  rerender(
+    <WorkStepView
+      step={step("a", { subject: undefined, exitCode: 2 })}
+      say={say}
+    />,
+  );
+  expect(container.textContent).toContain("work.exit 2");
+});
+
+test("draws a record's first 50 works and the rest once asked", () => {
+  const works = Array.from({ length: 52 }, (_, n) => work({ id: `w${n}` }));
+  render(<WorkRecord works={works} say={say} open={() => {}} />);
+  expect(screen.getAllByRole("listitem")).toHaveLength(50);
+  fireEvent.click(screen.getByRole("button", { name: "work.more" }));
+  expect(screen.getAllByRole("listitem")).toHaveLength(52);
+  expect(screen.queryByRole("button", { name: "work.more" })).toBeNull();
+});
+
 describe("a bot's works in a list", () => {
   const listed = (works: Work[]) => listedWorks(works, NOW);
 
@@ -229,6 +252,15 @@ describe("a bot's works in a list", () => {
     ]);
     expect(rows.map((one) => one.id)).toEqual(["run", "wait", "new"]);
     expect(rowCount(rows)).toBe(3);
+  });
+
+  test("stands the ended works under those that run and wait", () => {
+    const rows = listed([
+      work({ id: "new", state: "done", endedAt: ago(1) }),
+      work({ id: "run" }),
+      work({ id: "wait", state: "waiting" }),
+    ]);
+    expect(rows.map((one) => one.id)).toEqual(["run", "wait", "new"]);
   });
 
   test("has no number for one running and no other", () => {

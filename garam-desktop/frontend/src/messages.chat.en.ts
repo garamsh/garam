@@ -151,6 +151,7 @@ export const chatEn = {
   "work.outputGone": "The output is no longer kept.",
   "work.progress": "{done} of {count}",
   "work.quiet": "No news for {minutes} min",
+  "work.more": "Show earlier",
   "work.record": "Work record",
   "work.running": "Running",
   "work.seconds": "{seconds} s",

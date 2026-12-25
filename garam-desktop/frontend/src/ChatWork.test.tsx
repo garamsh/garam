@@ -210,20 +210,127 @@ test("says a work is stopping until it ends, and takes no second stop", async ()
   expect(screen.queryByRole("button", { name: "Stop this work" })).toBeNull();
 });
 
-test("says why a stop did not go", async () => {
+const coded = (code: string) =>
+  new Error("the core's own words", { cause: { code } });
+
+test("says in the person's words why a stop did not go, while that work runs", async () => {
+  let works = [work()];
   chat(
     coreOf({
+      chatWorks: async () => works,
       stopWork: async () => {
-        throw new Error("the daemon is older");
+        throw coded("message.stop_refused");
       },
     }),
   );
   fireEvent.click(
     await screen.findByRole("button", { name: "Stop this work" }),
   );
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "the daemon is older",
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t stop the work: This account may not stop this bot’s work. Ask the bot’s owner on this PC.",
   );
+
+  works = [work({ state: "done" as HubWork["state"], endedAt: ago(0) })];
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull(), {
+    timeout: 4_000,
+  });
+});
+
+test("says nothing of a stop of a work that had ended", async () => {
+  const stopWork = vi.fn(async () => {
+    throw coded("message.work_ended");
+  });
+  chat(coreOf({ stopWork }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Stop this work" }),
+  );
+  await act(() => new Promise((done) => setTimeout(done, 20)));
+  expect(stopWork).toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("says why a stop kept for later was refused", async () => {
+  chat(coreOf({ works: [work({ stopFailure: "message.stop_unsupported" })] }));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "too old to stop work",
+  );
+});
+
+test.each([
+  [
+    "the works",
+    {
+      chatWorks: async () => {
+        throw new Error("the disk is full");
+      },
+    },
+  ],
+  [
+    "the steps of the work in hand",
+    {
+      workSteps: async () => {
+        throw new Error("the disk is full");
+      },
+    },
+  ],
+])("says that %s could not be read", async (_, given) => {
+  chat(coreOf(given));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "the disk is full",
+  );
+});
+
+test("reads a chat's works in a hidden window only while one runs", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let works = [work()];
+  const chatWorks = vi.fn(async () => works);
+  chat(coreOf({ chatWorks }));
+  await card();
+  const hidden = vi
+    .spyOn(document, "visibilityState", "get")
+    .mockReturnValue("hidden");
+  const reads = () => chatWorks.mock.calls.length;
+  let before = reads();
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  expect(reads()).toBeGreaterThan(before);
+
+  works = [work({ state: "done" as HubWork["state"], endedAt: ago(0) })];
+  await act(() => vi.advanceTimersByTimeAsync(3_000));
+  before = reads();
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(reads()).toBe(before);
+  hidden.mockRestore();
+});
+
+// A daemon that tells no steps tells no news of a work either.
+const untold = (over: Partial<HubWork> = {}) =>
+  work({
+    name: "",
+    steps: 0,
+    newsAt: undefined,
+    state: "failed" as HubWork["state"],
+    endedAt: ago(20),
+    ...over,
+  });
+
+test("says nothing of an ended work whose daemon told no steps, unless it was stopped", async () => {
+  chat(
+    coreOf({
+      working: false,
+      entries: [
+        entry({ task: TaskState.TaskFailed }),
+        entry({ id: "3", body: "And the build", task: TaskState.TaskDone }),
+      ],
+      works: [
+        untold(),
+        untold({ message: "3", state: "stopped" as HubWork["state"] }),
+      ],
+    }),
+  );
+  await screen.findByRole("button", { name: "Show what ada is doing: 1" });
+  // The stopped one's line, and none for the failed one.
+  expect(screen.getAllByRole("img", { name: "Stopped" })).toHaveLength(1);
+  expect(screen.queryByRole("img", { name: "Failed" })).toBeNull();
 });
 
 test.each([
@@ -396,6 +503,15 @@ test("says what a bot does in its row, stands it first, and opens its chat at a 
   );
   fireEvent.click(screen.getByRole("button", { name: /Sum the refunds/ }));
   expect(chatAt).toHaveBeenCalledWith("ada", "2");
+});
+
+test("counts no work in My bots that an old daemon ended", async () => {
+  botList(coreOf({ works: [untold(), untold({ message: "2" })] }));
+  await screen.findByRole("table");
+  await act(() => new Promise((done) => setTimeout(done, 20)));
+  expect(
+    screen.queryByRole("button", { name: /what ada is doing/ }),
+  ).toBeNull();
 });
 
 test("reads the works of a list again every 15 seconds, and not while the window is hidden", async () => {

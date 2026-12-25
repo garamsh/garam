@@ -2,9 +2,19 @@ import type { Work, WorkStep } from "@garam/design/chat/work";
 import { useCallback, useEffect, useState } from "react";
 
 import { type Entry, type HubCore, type HubWork, OWNER } from "./hub";
+import { useT } from "./i18n";
 import { plainText } from "./Markdown";
+import { message } from "./message";
 import { usePolled } from "./usePolled";
-import { drawnWork, runs, told, useSteps, useStop } from "./works";
+import {
+  drawnWork,
+  ended,
+  listable,
+  runs,
+  told,
+  useSteps,
+  useStop,
+} from "./works";
 
 // How long the place may go unanswered before the work of its bot is
 // said to be disconnected (ADR-0417 decision 8).
@@ -44,11 +54,6 @@ function useLasting(holds: boolean, ms: number) {
   return holds && lasted;
 }
 
-const ended = (work: HubWork) =>
-  work.state !== "running" &&
-  work.state !== "waiting" &&
-  work.state !== "stopping";
-
 // The works of the open chat with a bot: the one it does now with its
 // steps, the lines of those that ended, and the panel's record.
 export function useChatWork({
@@ -69,8 +74,18 @@ export function useChatWork({
   // Told when a stop went, for the lists to be read at once.
   changed: () => void;
 }) {
-  const read = useCallback(() => core.chatWorks(bot), [core, bot]);
-  const { data, refresh } = usePolled(read);
+  // A hidden window reads on only while a work runs, to say it ended.
+  const [kept] = useState(() => new Map<string, HubWork[]>());
+  const read = useCallback(async () => {
+    const last = kept.get(bot);
+    if (last && !last.some(runs) && document.visibilityState === "hidden")
+      return { bot, works: last };
+    const read = await core.chatWorks(bot);
+    kept.set(bot, read);
+    return { bot, works: read };
+  }, [core, bot, kept]);
+  const { data: held, failure: readFailure, refresh } = usePolled(read);
+  const data = held?.bot === bot ? held.works : undefined;
   const works = data ?? [];
   const asked = new Map(
     entries
@@ -103,7 +118,17 @@ export function useChatWork({
     refresh();
     changed();
   }, [refresh, changed]);
-  const { stop, failure: stopFailure } = useStop(core, stopping);
+  const { stop, failure: unstopped } = useStop(core, stopping);
+  const t = useT();
+  // Said of the work in hand alone: one that ended has nothing to stop.
+  const reason =
+    running && unstopped?.id === running.message
+      ? message(unstopped.error, t)
+      : running?.stopFailure &&
+        t(`error.${running.stopFailure}` as Parameters<typeof t>[0]);
+  const stopFailure = reason ? t("work.stopFailed", { reason }) : undefined;
+  // A read that fails after one that answered keeps what it answered.
+  const failure = data ? (now.steps ? undefined : now.failure) : readFailure;
 
   // An ended work is a line above its answer, or under its message
   // where it has none. One that only ran and answered is left to the
@@ -112,7 +137,8 @@ export function useChatWork({
   const below = new Map<string, HubWork>();
   const lined = new Set<string>();
   for (const work of works) {
-    if (!ended(work) || (work.steps === 0 && work.state === "done")) continue;
+    if (!ended(work) || !listable(work)) continue;
+    if (work.steps === 0 && work.state === "done") continue;
     if (!asked.has(work.message)) continue;
     lined.add(work.message);
     const answer = entries.findLast(
@@ -125,10 +151,7 @@ export function useChatWork({
   const opened = works.find((work) => work.message === viewed);
   const of = opened?.message === running?.message ? now : then;
   const record: ChatWorkRecord = {
-    works: works
-      .filter((work) => !ended(work) || told(work) || work.state !== "done")
-      .map(drawn)
-      .reverse(),
+    works: works.filter(listable).map(drawn).reverse(),
     viewed: opened && {
       work: drawn(opened),
       total: opened.steps,
@@ -150,6 +173,7 @@ export function useChatWork({
     disconnected,
     stop,
     stopFailure,
+    failure,
     refresh,
   };
 }

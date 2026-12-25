@@ -15,7 +15,7 @@ import { RegistrationState } from "./registeredBots";
 import { clock, stateOf, botStateWord } from "./state";
 import type { Undoable } from "./Toast";
 import { usePolled } from "./usePolled";
-import { drawnWork, useSay, useWorks } from "./works";
+import { drawnWork, useSay, useWorks, listable } from "./works";
 
 // The bots of this PC on the person's own Bots: the list, and the
 // profile of the one opened beside it. Where the PC holds none, what
@@ -82,7 +82,7 @@ export function BotList({
   const rows = bots.map((bot): BotRow & { busy: boolean } => {
     const { kind } = stateOf(bot, t, (at) => clock(at, format.time));
     const all = (works.data ?? [])
-      .filter((work) => work.bot === bot.name)
+      .filter((work) => work.bot === bot.name && listable(work))
       .map((work) => drawnWork(work));
     // A bot that pauses after its task still works on it.
     const inHand =

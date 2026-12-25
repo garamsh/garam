@@ -27,7 +27,7 @@ import { useFormat, useT } from "./i18n";
 import { RowsLoading } from "./Loading";
 import { OrgFilter } from "./OrgFilter";
 import { sentWhen } from "./sentWhen";
-import { drawnWork, useSay } from "./works";
+import { drawnWork, useSay, listable } from "./works";
 
 // What a row says of a chat besides its name: when it was last said,
 // how the bot stands, and whose it is, the person's own where no
@@ -88,7 +88,7 @@ export function ChatList({
   const t = useT();
   const format = useFormat();
   const say = useSay();
-  const drawn = works.map((work) => ({
+  const drawn = works.filter(listable).map((work) => ({
     ...drawnWork(work),
     bot: work.bot,
   }));

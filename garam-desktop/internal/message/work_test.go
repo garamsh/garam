@@ -382,6 +382,12 @@ func TestStopWork_WithdrawsAKeptStopTheDaemonThenRefuses(t *testing.T) {
 	h.deliver(t)
 
 	assert.NotEqual(t, message.WorkStopping, h.work(t, m.ID).State)
+	assert.Equal(t, "message.stop_refused", h.work(t, m.ID).StopFailure, "why is said")
+	// Asked again, it is no longer of the stop that was refused.
+	h.cut = true
+	require.NoError(t, h.StopWork(t.Context(), m.ID))
+	assert.Empty(t, h.work(t, m.ID).StopFailure)
+	h.cut = false
 	_, given := h.inputs.Load(m.ID)
 	assert.True(t, given, "the message is given")
 }

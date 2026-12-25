@@ -1,6 +1,8 @@
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { useState } from "react";
 
 import { cn } from "../lib/utils";
+import { Button } from "../ui/button";
 import { duration, lasted, useNow, type Work } from "./work";
 import { WorkMark } from "./work-mark";
 import type { Say } from "./words";
@@ -147,6 +149,9 @@ export function WorkRows({
   );
 }
 
+// How many works a record draws before the rest are asked for.
+const RECORD_SHOWN = 50;
+
 /**
  * The works of a chat in its panel, the newest first.
  */
@@ -161,14 +166,16 @@ export function WorkRecord({
 }) {
   // One that waits counts too: its time is how long it has waited.
   const now = useNow(works.some((work) => !ended(work)));
+  const [all, setAll] = useState(false);
   if (works.length === 0) return null;
+  const shown = all ? works : works.slice(0, RECORD_SHOWN);
   return (
     <section aria-label={say("work.record")} className="flex flex-col">
       <h3 className="mx-2 mb-1.5 text-xs font-medium text-muted-foreground">
         {say("work.record")}
       </h3>
       <ul className="flex flex-col">
-        {works.map((work) => (
+        {shown.map((work) => (
           <li key={work.id}>
             <button
               type="button"
@@ -188,6 +195,17 @@ export function WorkRecord({
           </li>
         ))}
       </ul>
+      {shown.length < works.length && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="self-start text-muted-foreground"
+          onClick={() => setAll(true)}
+        >
+          {say("work.more")}
+        </Button>
+      )}
     </section>
   );
 }

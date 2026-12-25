@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 
 import type { HubCore, HubStep, HubWork } from "./hub";
 import { useT } from "./i18n";
+import { codeOf } from "./message";
 import { usePolled } from "./usePolled";
 
 // What a bot does for the person's messages, as the hub holds it
@@ -27,6 +28,17 @@ export function runs(work: HubWork) {
     work.state === "running" || (work.state === "stopping" && !!work.startedAt)
   );
 }
+
+export const ended = (work: HubWork) =>
+  work.state !== "running" &&
+  work.state !== "waiting" &&
+  work.state !== "stopping";
+
+// Whether a work is said once it has ended. A daemon that tells no steps
+// has nothing to say of one, unless the person stopped it (ADR-0417
+// decision 11).
+export const listable = (work: HubWork) =>
+  !ended(work) || told(work) || work.state === "stopped";
 
 // A work as the screens draw it. since is when its message was sent,
 // which is how long one that waits has waited.
@@ -85,16 +97,19 @@ export function told(work: HubWork) {
 }
 
 export function useStop(core: HubCore, changed: () => void) {
-  const t = useT();
-  const [failure, setFailure] = useState<string>();
+  // The work whose stop did not go, and why.
+  const [failure, setFailure] = useState<{ id: string; error: unknown }>();
   const stop = useCallback(
     (id: string) => {
       setFailure(undefined);
       return core.stopWork(id).then(changed, (error) => {
-        setFailure(t("work.stopFailed", { reason: String(error) }));
+        // A work that ended meanwhile has nothing left to stop.
+        if (codeOf(error)?.code !== "message.work_ended")
+          setFailure({ id, error });
+        changed();
       });
     },
-    [core, changed, t],
+    [core, changed],
   );
   return { stop, failure };
 }

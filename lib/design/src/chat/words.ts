@@ -19,6 +19,7 @@ export type Word =
   | "work.failed"
   | "work.hours"
   | "work.minutes"
+  | "work.more"
   | "work.omitted"
   | "work.output"
   | "work.outputAtEnd"

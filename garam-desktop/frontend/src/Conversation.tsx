@@ -500,6 +500,11 @@ export function Conversation({
                 {t("conversation.readFailed", { reason: readFailure })}
               </p>
             )}
+            {tasksOf.failure && !readFailure && (
+              <p role="alert" className="text-xs text-danger">
+                {t("conversation.readFailed", { reason: tasksOf.failure })}
+              </p>
+            )}
             {!entries && !readFailure && <MessagesLoading />}
             {entries?.length === 0 && (
               <p className="text-sm text-muted-foreground">

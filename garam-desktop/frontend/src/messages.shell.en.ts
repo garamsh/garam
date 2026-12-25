@@ -111,6 +111,11 @@ export const shellEn = {
     "Not sent: over the message limit or the wake chain’s, or a bot chatting with another bot, which sends it a message instead.",
   "error.message.daemon_unreachable":
     "This PC’s daemon can’t be asked now. Check that the garam bot service is running, then try again.",
+  "error.message.stop_unsupported":
+    "The garam bot service on this PC is too old to stop work. Update it.",
+  "error.message.stop_refused":
+    "This account may not stop this bot’s work. Ask the bot’s owner on this PC.",
+  "error.message.work_ended": "The work has ended.",
   "error.message.gone": "The daemon has no such bot or message.",
   "error.message.refused": "The daemon refuses the message.",
   "error.place.unreachable": "The garam bot service on this PC isn’t running.",

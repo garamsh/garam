@@ -47,6 +47,9 @@ type Work struct {
 	// Steps counts every step the work had, those no longer kept among
 	// them.
 	Steps int `json:"steps"`
+	// StopFailure is the code of why a stop kept for later was refused
+	// once it was sent, empty for none.
+	StopFailure string `json:"stopFailure,omitempty"`
 }
 
 // Step is one step of a work, in the words of the bot's daemon.
@@ -116,7 +119,7 @@ var (
 	ErrStopRefused = errorx.NewWithCode(errorx.KindPermissionDenied, "message.stop_refused",
 		"this account may not stop this bot's work: ask the bot's owner on this PC", nil)
 	// ErrEnded is a stop of a work that has ended.
-	ErrEnded = errorx.New(errorx.KindFailedPrecondition, "the work has ended")
+	ErrEnded = errorx.NewWithCode(errorx.KindFailedPrecondition, "message.work_ended", "the work has ended", nil)
 )
 
 // NameWork implements Service.
@@ -129,12 +132,24 @@ func (s *service) NameWork(ctx context.Context, bot, task, name string, done, to
 
 // Works implements Service.
 func (s *service) Works(ctx context.Context) ([]Work, error) {
-	return s.repository.Works(ctx, s.now().Add(-listedFor))
+	works, err := s.repository.Works(ctx, s.now().Add(-listedFor))
+	return s.withStopFailures(works), err
 }
 
 // ChatWorks implements Service.
 func (s *service) ChatWorks(ctx context.Context, bot string) ([]Work, error) {
-	return s.repository.ChatWorks(ctx, bot)
+	works, err := s.repository.ChatWorks(ctx, bot)
+	return s.withStopFailures(works), err
+}
+
+// withStopFailures says of each work why its kept stop was refused.
+func (s *service) withStopFailures(works []Work) []Work {
+	for i := range works {
+		if code, ok := s.refused.Load(works[i].Message); ok {
+			works[i].StopFailure, _ = code.(string)
+		}
+	}
+	return works
 }
 
 // WorkBot implements Service.
@@ -211,6 +226,7 @@ func (s *service) StopWork(ctx context.Context, id string) error {
 	if task.State != TaskPending && task.State != TaskGiven {
 		return ErrEnded
 	}
+	s.refused.Delete(id)
 	// Recorded first: the task may end before the daemon has answered.
 	if err := s.repository.AskStop(ctx, id, true); err != nil {
 		return err
@@ -266,6 +282,12 @@ func (s *service) stopOwed(ctx context.Context, owed Task) error {
 	err = s.sendStop(ctx, still[i])
 	switch {
 	case errors.Is(err, ErrNoStop), errors.Is(err, ErrStopRefused):
+		refusal := ErrStopRefused
+		if errors.Is(err, ErrNoStop) {
+			refusal = ErrNoStop
+		}
+		code, _, _ := errorx.CodeOf(refusal)
+		s.refused.Store(owed.Message.ID, code)
 		return errors.Join(err, s.repository.AskStop(ctx, owed.Message.ID, false))
 	// A given task the daemon does not hold is failed by reading it.
 	case errors.Is(err, ErrGone):

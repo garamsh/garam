@@ -628,6 +628,12 @@ export interface Work {
      * them.
      */
     "steps": number;
+
+    /**
+     * StopFailure is the code of why a stop kept for later was refused
+     * once it was sent, empty for none.
+     */
+    "stopFailure"?: string;
 }
 
 /**

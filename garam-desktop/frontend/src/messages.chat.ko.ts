@@ -156,6 +156,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "work.outputGone": "출력은 더 이상 보관하지 않습니다.",
   "work.progress": "{count}개 중 {done}개",
   "work.quiet": "{minutes}분째 새 소식 없음",
+  "work.more": "이전 것 더 보기",
   "work.record": "작업 기록",
   "work.running": "실행 중",
   "work.seconds": "{seconds}초",

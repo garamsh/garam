@@ -25,6 +25,8 @@ export function WorkStepView({ step, say }: { step: WorkStep; say: Say }) {
   const now = useNow(step.state === "running");
   const { target } = stepText(step, say);
   const said = output(step, say);
+  // A command stands whole in the box below.
+  const described = step.command ? undefined : target;
   const missing = !said
     ? step.outputCut
       ? say("work.outputGone")
@@ -34,21 +36,20 @@ export function WorkStepView({ step, say }: { step: WorkStep; say: Say }) {
     : undefined;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-      <div className="flex items-center gap-2.5 px-1 pb-3 text-sm">
-        <WorkMark state={step.state} say={say} />
-        {/* A command stands whole in the box below. */}
-        <span className="min-w-0 flex-1 truncate">
-          {!step.command && target}
-        </span>
-        {!!step.exitCode && (
-          <span className="shrink-0 text-destructive">
-            {say("work.exit", { code: step.exitCode })}
+      {(described || !!step.exitCode) && (
+        <div className="flex items-center gap-2.5 px-1 pb-3 text-sm">
+          <WorkMark state={step.state} say={say} />
+          <span className="min-w-0 flex-1 truncate">{described}</span>
+          {!!step.exitCode && (
+            <span className="shrink-0 text-destructive">
+              {say("work.exit", { code: step.exitCode })}
+            </span>
+          )}
+          <span className="shrink-0 text-muted-foreground tabular-nums">
+            {duration(lasted(step, now), say)}
           </span>
-        )}
-        <span className="shrink-0 text-muted-foreground tabular-nums">
-          {duration(lasted(step, now), say)}
-        </span>
-      </div>
+        </div>
+      )}
       {(step.command || said) && (
         <pre
           tabIndex={0}

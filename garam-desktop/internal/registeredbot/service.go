@@ -97,6 +97,11 @@ type Service interface {
 	SeenWithheld(ctx context.Context, id string, shown []Given) error
 	// Trace tells the organization of e, as the bot.
 	botaccess.Tracer
+	// Memories reads the memory garam still keeps of the owner's bots,
+	// from page, empty for the first.
+	Memories(ctx context.Context, page string) (LeftMemories, error)
+	// DeleteMemory deletes a page of it for good, with what is under it.
+	DeleteMemory(ctx context.Context, id string) error
 }
 
 type service struct {
@@ -109,6 +114,9 @@ type service struct {
 	pc PC
 	// turn holds one value while a Sync, an End or a Leave runs.
 	turn chan struct{}
+	// brought holds the registrations whose memory there is no more to
+	// bring over of until the app starts again. The turn guards it.
+	brought map[string]bool
 }
 
 // NewService returns the Service over its parts, which tells the time
@@ -120,7 +128,7 @@ func NewService(
 	return &service{
 		repository: repository, platform: platform, hub: hub,
 		organizations: organizations, now: now, pc: pc,
-		turn: make(chan struct{}, 1),
+		turn: make(chan struct{}, 1), brought: map[string]bool{},
 	}
 }
 

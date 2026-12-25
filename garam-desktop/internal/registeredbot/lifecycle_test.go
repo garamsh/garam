@@ -348,3 +348,5 @@ type noOrganizations struct{}
 func (noOrganizations) IDs(context.Context) ([]string, error) { return nil, nil }
 
 func (s *steps) Given(context.Context, string) ([]registeredbot.Given, error) { return nil, nil }
+
+func (s *steps) KeepsMemory() bool { return false }

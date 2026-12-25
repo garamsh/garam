@@ -97,3 +97,38 @@ func (p PersonalCowork) ChangeMemory(ctx context.Context, bot, id string, c docu
 func (p PersonalCowork) Forget(ctx context.Context, bot, id string) error {
 	return p.Nodes.Forget(ctx, bot, id)
 }
+
+// MemoryHere is an organization's Cowork for a bot whose memory is kept
+// on this PC: what reaches the memory goes to Here, and the rest to the
+// organization.
+type MemoryHere struct {
+	Cowork
+	Here Cowork
+}
+
+var _ Cowork = MemoryHere{}
+
+// Memory implements Cowork.
+func (m MemoryHere) Memory(ctx context.Context, bot, parent, query string) ([]document.Node, error) {
+	return m.Here.Memory(ctx, bot, parent, query)
+}
+
+// MemoryNode implements Cowork.
+func (m MemoryHere) MemoryNode(ctx context.Context, bot, id string) (document.Node, error) {
+	return m.Here.MemoryNode(ctx, bot, id)
+}
+
+// Remember implements Cowork.
+func (m MemoryHere) Remember(ctx context.Context, bot string, d document.NodeDraft) (document.Node, error) {
+	return m.Here.Remember(ctx, bot, d)
+}
+
+// ChangeMemory implements Cowork.
+func (m MemoryHere) ChangeMemory(ctx context.Context, bot, id string, c document.NodeChange) (document.Node, error) {
+	return m.Here.ChangeMemory(ctx, bot, id, c)
+}
+
+// Forget implements Cowork.
+func (m MemoryHere) Forget(ctx context.Context, bot, id string) error {
+	return m.Here.Forget(ctx, bot, id)
+}

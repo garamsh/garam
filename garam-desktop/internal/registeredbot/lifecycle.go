@@ -78,7 +78,7 @@ func (s *service) Sync(ctx context.Context) error {
 			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("sync the registered bot %q", r.Name)))
 		}
 	}
-	return failed
+	return errors.Join(failed, s.bringMemories(ctx))
 }
 
 // sync follows what the organization says of r. Only an answer that

@@ -15,6 +15,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as document$0 from "../document/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as errand$0 from "../errand/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -65,10 +68,28 @@ export function Done(): $CancellablePromise<$models.TaskInbox> {
 }
 
 /**
- * ErrandBots answers the person's personal bots, to give a task to.
+ * ErrandBots answers the person's personal bots, to give a task to. One
+ * of this PC says why it can do none now, where the PC's daemon tells.
  */
 export function ErrandBots(): $CancellablePromise<document$0.ErrandBot[] | null> {
     return $Call.ByID(3437692497);
+}
+
+/**
+ * ErrandPassage answers what question asks the person to let the bot, a
+ * GRN, write on the task at page: their own words, which this PC alone
+ * keeps. It is nil where this PC does not know them.
+ */
+export function ErrandPassage(space: string, page: string, bot: string, question: string): $CancellablePromise<errand$0.Passage | null> {
+    return $Call.ByID(3583712065, space, page, bot, question);
+}
+
+/**
+ * ErrandStopped answers why the errand's last run ended without a word
+ * of its bot's, empty where this PC does not know it.
+ */
+export function ErrandStopped(id: string, run: number): $CancellablePromise<string> {
+    return $Call.ByID(1813362352, id, run);
 }
 
 /**

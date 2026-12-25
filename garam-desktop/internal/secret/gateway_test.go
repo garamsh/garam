@@ -41,6 +41,8 @@ type gateway struct {
 	deletes []string
 	// noKeys counts the times it was told no bot has a model key.
 	noKeys int
+	// errands are the bots that do errands it was last given.
+	errands map[string][]string
 }
 
 func (g *gateway) HoldNoModelKeys(context.Context) error {
@@ -64,7 +66,7 @@ func (g *gateway) UnlistModelKeys(context.Context) error { return nil }
 
 func (g *gateway) Ready(context.Context) (bool, error) { return !g.off, nil }
 
-func (g *gateway) Set(_ context.Context, copies []secret.Copy) (secret.LeftOut, error) {
+func (g *gateway) Set(_ context.Context, copies []secret.Copy, errands map[string][]string) (secret.LeftOut, error) {
 	if g.refuse {
 		return nil, errorx.New(errorx.KindInvalidArgument, "the gateway refused the table")
 	}
@@ -80,7 +82,7 @@ func (g *gateway) Set(_ context.Context, copies []secret.Copy) (secret.LeftOut, 
 			g.deletes = append(g.deletes, name)
 		}
 	}
-	g.held = next
+	g.held, g.errands = next, errands
 	return nil, nil
 }
 

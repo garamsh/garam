@@ -138,6 +138,47 @@ func TestEgressProxy_ForwardsTheLLMHostToTheBotsLLMSocket(t *testing.T) {
 	assert.Equal(t, "llm bot-a egress /llm/key/v1/messages", string(body))
 }
 
+// TestEgressProxy_ABotWhoseLLMSocketIsALinkReachesThatListenerAlone holds that a Bot whose LLM socket
+// is a link to another's has that Bot's model listener as it is then, and no destination of that Bot's.
+func TestEgressProxy_ABotWhoseLLMSocketIsALinkReachesThatListenerAlone(t *testing.T) {
+	dir := gatewayDir(t)
+	owners := fakeGateway(t, dir, "owner", "")
+	require.NoError(t, egresssocket.WriteHosts(dir, "owner", []string{"203.0.113.7"}))
+	link := egresssocket.LLM(dir, "errand")
+	require.NoError(t, os.Symlink(filepath.Base(egresssocket.LLM(dir, "owner")), link))
+	rules := newEgressRules(nil, false)
+	rules.gateway = &gatewayRoute{dir: dir, bot: "errand"}
+	sock := filepath.Join(dir, "egress.sock")
+	e, err := startEgress(sock, rules, slog.New(slog.DiscardHandler), hostnet.Net{})
+	require.NoError(t, err)
+	t.Cleanup(e.close)
+	client := &http.Client{Transport: &http.Transport{
+		Proxy: http.ProxyURL(&url.URL{Scheme: "http", Host: "proxy"}),
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", sock)
+		},
+	}}
+	ask := func() (int, string) {
+		resp, err := client.Get("http://egress/llm/key/v1/messages")
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+
+		return resp.StatusCode, string(body)
+	}
+
+	_, said := ask()
+	assert.Equal(t, "llm owner egress /llm/key/v1/messages", said)
+	_, err = e.dial(context.Background(), "tcp", "203.0.113.7:443")
+	require.ErrorIs(t, err, errRefused)
+	assert.Empty(t, owners)
+
+	require.NoError(t, os.Remove(link))
+	e.llm.Transport.(*http.Transport).CloseIdleConnections()
+	code, _ := ask()
+	assert.GreaterOrEqual(t, code, http.StatusBadRequest, "with no socket there is no way round it")
+}
+
 func TestDestinationMatches(t *testing.T) {
 	assert.True(t, destinationMatches("api.example.com", "api.example.com", 443))
 	assert.False(t, destinationMatches("api.example.com", "api.example.com", 80))

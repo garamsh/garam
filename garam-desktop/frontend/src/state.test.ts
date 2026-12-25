@@ -115,3 +115,21 @@ test("a queued Bot says where it waits in its cluster's queue or at its limit", 
     "대기 중: 클러스터의 작업 공간 수 상한에 닿았습니다",
   );
 });
+
+test("a Bot with no tokens of its key left for the day says so, though it works", () => {
+  const spent = (over: Partial<Bot>) =>
+    stateOf(
+      { ...available("Starting"), keySpent: true, ...over } as Bot,
+      english,
+      inEnglish,
+    );
+  const said = { kind: "notReady", sentence: "Today’s limit is used up" };
+  expect(spent({})).toEqual(said);
+  expect(
+    spent({
+      activity: { current: { summary: "Fees", startedAt: "" } },
+    } as unknown as Partial<Bot>),
+  ).toEqual(said);
+  expect(spent({ stopped: true }).kind).toBe("paused");
+  expect(spent({ keySpent: false }).kind).toBe("starting");
+});

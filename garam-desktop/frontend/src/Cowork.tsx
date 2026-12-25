@@ -33,13 +33,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CanvasImages } from "./canvasImages";
 import {
   type CoworkCore,
-  type CoworkNode,
   NodeType,
   type PageSharing,
   depthOf,
 } from "./coworkCore";
-import { AgendaCards } from "./CoworkAgenda";
 import { Trash } from "./CoworkDesk";
+import { HomePane } from "./CoworkHomePane";
 import { follows, type OfferViews, PageScreen } from "./CoworkPageScreen";
 import { kindIcon, TypePicker } from "./CoworkPicker";
 import {
@@ -356,11 +355,11 @@ function SpaceCowork({
   own.viewer = viewer || own.viewer;
   const [pages, setPages] = useState(own.pages);
   own.pages = pages;
+  // Whether the pages were read, here or before the screen was left.
+  const [read, setRead] = useState(() => Object.keys(own.pages).length > 0);
   const port = own.port;
   const tree = useRead(cowork.tree);
   const pins = useRead(cowork.pins);
-  const mySchedule = useRead(cowork.mySchedule);
-  const myTodos = useRead(cowork.myTodos);
   const readNotices = useCallback(() => cowork.pages.notices(), [cowork]);
   const notices = useRead(readNotices).data;
   const [place, setPlace] = useState<Place>(() => own.place);
@@ -406,6 +405,7 @@ function SpaceCowork({
       (list) => {
         if (sent !== loads.current) return;
         setPages(Object.fromEntries(list.map((p) => [p.id, p])));
+        setRead(true);
         setDrawers(port.drawers());
       },
       (error: unknown) => {
@@ -419,8 +419,6 @@ function SpaceCowork({
     load();
     tree.refresh();
     pins.refresh();
-    mySchedule.refresh();
-    myTodos.refresh();
   };
   useEffect(load, [load]);
   // A file sent into a drawer is a new page, and the drawer may not be
@@ -799,18 +797,10 @@ function SpaceCowork({
             {t("cowork.damaged", { reason: notices.damaged })}
           </p>
         )}
-        {(tree.failure ??
-          pins.failure ??
-          mySchedule.failure ??
-          myTodos.failure) && (
+        {(tree.failure ?? pins.failure) && (
           <p role="alert" className="px-6 pt-2 text-xs text-danger">
             {t("cowork.readFailed", {
-              reason:
-                tree.failure ??
-                pins.failure ??
-                mySchedule.failure ??
-                myTodos.failure ??
-                "",
+              reason: tree.failure ?? pins.failure ?? "",
             })}
           </p>
         )}
@@ -876,23 +866,18 @@ function SpaceCowork({
             />
           </div>
         ) : (
-          <div className="flex flex-col gap-6 px-9 py-8">
-            <h1 className="min-w-0 truncate screen-title">
-              {space === "" ? title : t("menu.cowork")}
-            </h1>
-            {mySchedule.data && myTodos.data && (
-              <AgendaCards
-                agenda={{ schedule: mySchedule.data, todos: myTodos.data }}
-                people={people.data ?? []}
-                open={(n: CoworkNode) => go(n.id)}
-              />
-            )}
-            {Object.keys(pages).length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                {t("cowork.empty")}
-              </p>
-            )}
-          </div>
+          <HomePane
+            title={space === "" ? title : t("cowork.home")}
+            pages={Object.values(plain)}
+            read={read}
+            kindOf={(id) => port.stored(id)?.kind}
+            people={people.data ?? []}
+            ours={space !== ""}
+            failed={!read && failure !== undefined}
+            again={changed}
+            create={() => void newPage(null)}
+            open={(id) => go(id)}
+          />
         )}
       </div>
       <Palette

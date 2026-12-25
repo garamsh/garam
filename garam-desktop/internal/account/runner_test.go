@@ -40,7 +40,7 @@ func reporting(t *testing.T, r presence.Report, status int, body string) (string
 	getenv, _ := sessionEnvironment(t, srv.URL)
 	client := fromEnvironment(t, getenv, newRing(true))
 	signIn(t, client, srv)
-	answer, err := app.NewPresenceRunner(account.RegisteredBots{Client: client}).ReportRunner(t.Context(), r)
+	answer, err := app.NewPresenceRunner(account.RegisteredBots{Client: client}, func() {}).ReportRunner(t.Context(), r)
 	return sent, answer, err
 }
 
@@ -54,6 +54,23 @@ func TestReportRunner_TellsEachBotsStateAlone(t *testing.T) {
 	assert.JSONEq(t, `{"revision":4,"all":true,"changes":[{"bot":"grn:acme/iam/bot/reg-1","status":"working"}]}`,
 		sent[len("PUT "):])
 	assert.Equal(t, presence.Answer{Revision: 4, Refused: []string{"grn:acme/iam/bot/reg-1"}}, answer)
+}
+
+func TestReportRunner_TellsWhereAnErrandWaits(t *testing.T) {
+	for _, waits := range []bool{true, false} {
+		told := 0
+		runner := app.NewPresenceRunner(answering{account.RunnerAnswer{Errands: waits}}, func() { told++ })
+		_, err := runner.ReportRunner(t.Context(), presence.Report{})
+		require.NoError(t, err)
+		assert.Equal(t, waits, told == 1)
+	}
+}
+
+// answering is a garam that answers every report alike.
+type answering struct{ answer account.RunnerAnswer }
+
+func (a answering) ReportRunner(context.Context, account.RunnerReport) (account.RunnerAnswer, error) {
+	return a.answer, nil
 }
 
 func TestReportRunner_AHeartbeatNamesNoBotAndAQuittingPCNamesNone(t *testing.T) {
@@ -116,7 +133,7 @@ func TestPresence_TheDaemonsSummaryIsSentNowhere(t *testing.T) {
 	bot := oneBusyBot{summary: "a private first line"}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	service := presence.NewService(bot, bot, bot, app.NewPresenceRunner(account.RegisteredBots{Client: client}), nil,
+	service := presence.NewService(bot, bot, bot, app.NewPresenceRunner(account.RegisteredBots{Client: client}, func() {}), nil,
 		func(context.Context, time.Duration) error { cancel(); return context.Canceled }, time.Now)
 
 	service.Run(ctx, func(err error) { t.Error(err) })

@@ -229,6 +229,30 @@ describe("what stands of an errand", () => {
     expect(restart).toHaveBeenCalled();
   });
 
+  it("says why it stopped, and starts a paused bot with it", async () => {
+    const restart = vi.fn();
+    render(
+      <ErrandLine
+        errand={errand}
+        mine
+        why="The bot is paused"
+        paused
+        restart={restart}
+        face={face}
+        t={t}
+      />,
+    );
+    expect(screen.getByText("The bot is paused")).toBeInTheDocument();
+    await press("errand.resume");
+    expect(restart).toHaveBeenCalled();
+  });
+
+  it("offers a waiting one no button but that of its paused bot", () => {
+    const waiting: Errand = { ...errand, state: "waiting" };
+    render(<ErrandLine errand={waiting} mine why="Off" face={face} t={t} />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("tells anybody else the owner, and offers them nothing", () => {
     render(
       <ErrandLine

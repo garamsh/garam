@@ -208,8 +208,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		return coworkAnswer(s.askOwner(ctx, c))
 	case AskForConnector:
 		value, err = s.askForConnector(ctx, c)
-	case ApplyToRegister:
-		value, err = s.applyToRegister(ctx, c)
+	case ApplyForSeat:
+		value, err = s.applyForSeat(ctx, c)
 	case ListSecrets:
 		value, err = s.listSecrets(ctx, c)
 	case SendWithSecret:

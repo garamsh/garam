@@ -180,7 +180,7 @@ func names(tools []bottool.Tool) []string {
 // hubTools is the names of the hub's own tools.
 var hubTools = append([]string{
 	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListContacts, bottool.FindContacts,
-	bottool.ListConnectors, bottool.AskForConnector, bottool.AskOwner, bottool.ApplyToRegister, bottool.ListSecrets, bottool.SendWithSecret,
+	bottool.ListConnectors, bottool.AskForConnector, bottool.AskOwner, bottool.ApplyForSeat, bottool.ListSecrets, bottool.SendWithSecret,
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
 	bottool.SuggestChange, bottool.ListSuggestions, bottool.DecideSuggestion,
 	bottool.WriteDraft, bottool.ReadDraft, bottool.DecideDraft, bottool.ListVersions, bottool.UndoVersion, bottool.ReadCanvas, bottool.ExportCanvasPage,

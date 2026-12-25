@@ -97,8 +97,8 @@ func (s *service) AskToRegister(ctx context.Context, bot string, o Offer) (Ask, 
 	if o.Organization == "" || o.Bot == "" || o.Name == "" || strings.TrimSpace(o.SOUL) == "" {
 		return Ask{}, ErrOffer
 	}
-	question := fmt.Sprintf("Apply to register %s with %s as %s? The organization reads this SOUL, and nothing else of the bot.",
-		o.Bot, o.Organization, o.Name)
+	question := fmt.Sprintf("Apply to %s for a seat named %s, prepared from %s? The organization reads these instructions, and nothing else of the bot.",
+		o.Organization, o.Name, o.Bot)
 	if n := len([]rune(question)); n > MaxQuestionRunes {
 		return Ask{}, ErrQuestion
 	}

@@ -78,7 +78,7 @@ type Service interface {
 	// account, empty for none, and whether it runs a task.
 	WorkspaceGoesOn(name, account string, works bool)
 	// KeepTaskEnd keeps the events of a task of the Bot name that ended with no host to read them, unless its
-	// message has its end already.
+	// message has its end already or its controller was told.
 	KeepTaskEnd(name string, events []agent.Event) error
 	// KeepsWorkspace reports whether a workspace of the Bot of the name and the identity uid may run on: the
 	// place holds the Bot and it is not stopped, or the place could not read which it holds.

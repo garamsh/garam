@@ -1005,9 +1005,10 @@ func TestRemoveAccount_ATaskThatRunsOnItGoesOnAndTheNextRunsOnAnother_ACCT4(t *t
 					g = openGuard(t, s.opts.StateDir, e)
 					s.SetLoginFolders(&WorkspaceProvider{Guard: g})
 					s.WorkspaceGoesOn("ada", second, true)
-					asked := e.asked
+					asked := func() (n int) { e.set(func() { n = e.askedOf[second] }); return n }
+					before := asked()
 					assert.Equal(t, needsSignIn, s.LoginWaits(t.Context(), "ada"), "no other task begins on it")
-					assert.Equal(t, asked, e.asked, "the engine is not asked of it")
+					assert.Equal(t, before, asked(), "the engine is not asked of it")
 					startTask(t, s, "ada", "m1")
 				}
 				assert.Equal(t, stopped, e.stopped, "its workspace runs on")

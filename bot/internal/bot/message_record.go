@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -144,7 +145,7 @@ func (r *MessageRecords) setAside(id string, why error) (MessageRecord, error) {
 func (r *MessageRecords) Finish(id string, outcome agent.Outcome, result string, doneAt time.Time) error {
 	record, err := r.Get(id)
 	if errors.Is(err, ErrNoMessage) {
-		return r.dropEnd(id)
+		return r.noteTold(r.RunsOf(id)...)
 	}
 	if err != nil || record.Outcome != "" {
 		return err
@@ -223,27 +224,103 @@ const (
 	// endFile holds the events of a run that ended with no host to read them. The daemon alone writes it, and
 	// the message's end removes it.
 	endFile = ".end"
+	// toldFile names the runs of told, one a line.
+	toldFile = ".told"
 	// ranOnFile holds the engine account the Bot's last message ran on. The daemon alone writes it.
 	ranOnFile = ".ran-on"
 )
 
-// KeepEnd keeps the events of a run that ended with no host to read them, for the host that is given the
-// message again. One of a message that has its end, or whose task never began, is not kept, and it answers
-// whether it was. One of no message held is: a controller's message has no record, and is handed out again.
+// maxEnds is the most runs whose end is kept: one message is in hand at a time, and those before it that nobody
+// was told of are few.
+const maxEnds = 4
+
+// KeepEnd keeps the events of a run that ended with no host to read them, or whose end nobody was told of, for
+// the host that is given the message again. One of a message that has its end, or whose task never began, is not
+// kept, and it answers whether it was. One of no message held is, but for those of told: a controller's message
+// has no record, and is handed out again.
 func (r *MessageRecords) KeepEnd(events []agent.Event) (kept bool, err error) {
 	if len(events) == 0 {
 		return false, nil
 	}
-	held, err := r.holder(events[0].Task)
+	run := events[0].Task
+	held, err := r.holder(run)
 	if err != nil || held != "" && !slices.Contains(r.Unfinished(), held) {
 		return false, err
 	}
-	data, err := json.Marshal(events)
+	if held == "" {
+		if told, err := r.told(); err != nil || slices.Contains(told, run) {
+			return false, err
+		}
+	}
+	ends, err := r.keptEnds()
 	if err != nil {
 		return false, err
 	}
+	ends = append(slices.DeleteFunc(ends, func(e agent.Event) bool { return e.Task == run }), events...)
+	for tasks := tasksOf(ends); len(tasks) > maxEnds; tasks = tasks[1:] {
+		ends = slices.DeleteFunc(ends, func(e agent.Event) bool { return e.Task == tasks[0] })
+	}
 
-	return true, r.note(endFile, string(data))
+	return true, r.writeEnds(ends)
+}
+
+// tasksOf are the tasks of events, in the order of their first.
+func tasksOf(events []agent.Event) []string {
+	var tasks []string
+	for _, e := range events {
+		if !slices.Contains(tasks, e.Task) {
+			tasks = append(tasks, e.Task)
+		}
+	}
+
+	return tasks
+}
+
+func (r *MessageRecords) writeEnds(events []agent.Event) error {
+	if len(events) == 0 {
+		if err := os.Remove(filepath.Join(r.dir, endFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	data, err := json.Marshal(events)
+	if err != nil {
+		return err
+	}
+
+	return r.note(endFile, string(data))
+}
+
+// maxTold is the most runs that toldFile names: a workspace keeps the end of the last task of its session alone.
+const maxTold = 8
+
+// told are the runs of no message held whose end is kept no more, for its message was told of it or its
+// conversation was deleted.
+func (r *MessageRecords) told() ([]string, error) {
+	data, err := os.ReadFile(filepath.Join(r.dir, toldFile))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("read whose end is kept no more: %w", err)
+	}
+
+	return strings.Fields(string(data)), nil
+}
+
+// noteTold adds runs to told, and drops what KeepEnd keeps of them.
+func (r *MessageRecords) noteTold(runs ...string) error {
+	told, err := r.told()
+	if err != nil {
+		return err
+	}
+	told = append(slices.DeleteFunc(told, func(run string) bool { return slices.Contains(runs, run) }), runs...)
+	if err := r.note(toldFile, strings.Join(told[max(0, len(told)-maxTold):], "\n")); err != nil {
+		return err
+	}
+	ends, err := r.keptEnds()
+	if err != nil {
+		return err
+	}
+
+	return r.dropEnds(ends, runs)
 }
 
 // holder is the message held whose task run is a run of, empty for none.
@@ -262,62 +339,76 @@ func (r *MessageRecords) holder(run string) (string, error) {
 }
 
 // EndOf are the events KeepEnd keeps of run, none where it keeps none.
-func (r *MessageRecords) EndOf(run string) []agent.Event {
-	events := r.keptEnd()
-	if len(events) == 0 || events[0].Task != run {
-		return nil
-	}
+func (r *MessageRecords) EndOf(run string) ([]agent.Event, error) {
+	ends, err := r.keptEnds()
 
-	return events
+	return slices.DeleteFunc(ends, func(e agent.Event) bool { return e.Task != run }), err
 }
 
-// keptEnd are the events KeepEnd keeps. Those that cannot be read are dropped, and their task runs again: a
-// Bot's messages wait for the read.
-func (r *MessageRecords) keptEnd() []agent.Event {
+// keptEnds are the events KeepEnd keeps. What holds no events is dropped, and its tasks run again: a Bot's
+// messages wait for the read.
+func (r *MessageRecords) keptEnds() ([]agent.Event, error) {
 	path := filepath.Join(r.dir, endFile)
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	var events []agent.Event
-	if err == nil {
-		err = json.Unmarshal(data, &events)
+		return nil, nil
 	}
 	if err != nil {
-		slog.Error("the end of a task that nobody read cannot be read; the task runs again", "path", path, "error", errors.Join(err, os.Remove(path)))
-		return nil
+		return nil, fmt.Errorf("read the ends of tasks that nobody read: %w", err)
+	}
+	var events []agent.Event
+	if err := json.Unmarshal(data, &events); err != nil {
+		slog.Error("the end of a task that nobody read is broken; the task runs again", "path", path, "error", errors.Join(err, os.Remove(path)))
+		return nil, nil
 	}
 
-	return events
+	return events, nil
 }
 
-// DropEndOfNoMessage drops what KeepEnd keeps of a run of no message held: what it said may be of a conversation
-// that was deleted.
-func (r *MessageRecords) DropEndOfNoMessage() error {
-	events := r.keptEnd()
-	if len(events) == 0 {
-		return nil
-	}
-	held, err := r.holder(events[0].Task)
-	if err != nil || held != "" {
+// ForgetEnds has no end kept of the runs of no message held, those KeepEnd keeps and last, the run the session
+// ended last, empty for none: what they said may be of a conversation that was deleted.
+func (r *MessageRecords) ForgetEnds(last string) error {
+	ends, err := r.keptEnds()
+	if err != nil {
 		return err
 	}
+	var forgotten []string
+	for _, run := range append(tasksOf(ends), last) {
+		held, err := r.holder(run)
+		if err != nil {
+			return err
+		}
+		if held == "" && run != "" {
+			forgotten = append(forgotten, run)
+		}
+	}
+	if len(forgotten) == 0 {
+		return nil
+	}
 
-	return r.dropEnd(events[0].Task)
+	return r.noteTold(forgotten...)
 }
 
-// dropEnd removes what KeepEnd keeps of a run of the message id.
+// dropEnd removes what KeepEnd keeps of the runs of the message id.
 func (r *MessageRecords) dropEnd(id string) error {
-	for _, run := range r.RunsOf(id) {
-		if r.EndOf(run) == nil {
-			continue
-		}
-		if err := os.Remove(filepath.Join(r.dir, endFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("drop the end of a run of the message %s: %w", id, err)
-		}
+	ends, err := r.keptEnds()
+	if err == nil {
+		err = r.dropEnds(ends, r.RunsOf(id))
+	}
+	if err != nil {
+		return fmt.Errorf("drop the end of a run of the message %s: %w", id, err)
 	}
 
 	return nil
+}
+
+func (r *MessageRecords) dropEnds(ends []agent.Event, runs []string) error {
+	dropped := func(e agent.Event) bool { return slices.Contains(runs, e.Task) }
+	if !slices.ContainsFunc(ends, dropped) {
+		return nil
+	}
+
+	return r.writeEnds(slices.DeleteFunc(ends, dropped))
 }
 
 // Acted records that the task of id called a tool, so that a later host knows it too.
@@ -443,11 +534,14 @@ func cut(text string) string {
 	return text[:end]
 }
 
-// Take marks the record of id taken and drops its result. The record stays, so that Create refuses the
+// Take marks the record of id taken and drops its result, and what setAside kept of it. The record stays, so that Create refuses the
 // identifier: a task that ran under it is not run again under it.
 func (r *MessageRecords) Take(id string) error {
 	record, err := r.Get(id)
 	if err != nil {
+		return err
+	}
+	if err := r.dropAside(id); err != nil {
 		return err
 	}
 	record.Result, record.Taken = "", true
@@ -472,10 +566,41 @@ func (r *MessageRecords) replace(record MessageRecord) error {
 
 // Remove drops the record of id, where one is held.
 func (r *MessageRecords) Remove(id string) error {
+	if err := errors.Join(r.dropAside(id), r.dropEnd(id)); err != nil {
+		return err
+	}
 	if err := os.Remove(r.path(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove the message %s: %w", id, err)
 	}
-	return r.dropEnd(id)
+
+	return nil
+}
+
+// dropAside removes what setAside kept of id.
+func (r *MessageRecords) dropAside(id string) error {
+	files, err := os.ReadDir(r.dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove the broken records of the message %s: %w", id, err)
+	}
+	for _, file := range files {
+		if !asideOf(file.Name(), id) {
+			continue
+		}
+		if err := os.Remove(filepath.Join(r.dir, file.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove a broken record of the message %s: %w", id, err)
+		}
+	}
+
+	return nil
+}
+
+// asideOf reports whether setAside gave the name to a record of id. Another's id may begin with id and a ".".
+func asideOf(name, id string) bool {
+	written, begins := strings.CutPrefix(name, "."+id+".")
+	written, ends := strings.CutSuffix(written, brokenSuffix)
+	_, err := strconv.ParseInt(written, 10, 64)
+
+	return begins && ends && err == nil
 }
 
 // path is the file of id's record. Its suffix keeps an id of "." or ".." a file's name.

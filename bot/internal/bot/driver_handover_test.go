@@ -126,6 +126,13 @@ func (a *told) gone() {
 	a.spec, a.task = "", ""
 }
 
+func (a *told) opened() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return a.spec != ""
+}
+
 // ran are the tasks begun, in order.
 func (a *told) ran() []string {
 	a.mu.Lock()
@@ -292,6 +299,14 @@ func TestDriver_ASecondRunOfAMessageGoesOnWithTheNextDriver(t *testing.T) {
 }
 
 // ended are the events a workspace's runner keeps of a task that ended.
+func endOf(t *testing.T, records *bot.MessageRecords, run string) []agent.Event {
+	t.Helper()
+	events, err := records.EndOf(run)
+	require.NoError(t, err)
+
+	return events
+}
+
 func ended(run string, outcome agent.Outcome, said ...string) []agent.Event {
 	events := []agent.Event{}
 	for _, text := range said {
@@ -322,7 +337,7 @@ func TestDriver_ReadsTheEndThatAWorkspaceOfBeforeKeptAndRunsTheTaskNotAgain(t *t
 
 			assert.Equal(t, "one\n\ntwo", h.record("m1").Result)
 			assert.Equal(t, []string{"m1"}, h.adapter.ran())
-			h.eventually(func() bool { return len(h.records.EndOf("m1")) == 0 }, "it is kept no longer")
+			h.eventually(func() bool { return len(endOf(t, h.records, "m1")) == 0 }, "it is kept no longer")
 		})
 	}
 }
@@ -341,10 +356,10 @@ func TestMessageRecords_KeepNoEndOfAMessageThatDoesNotWaitForIt(t *testing.T) {
 		assert.Equal(t, want, kept, run)
 	}
 	require.NoError(t, records.Remove("done"))
-	assert.NotEmpty(t, append(records.EndOf("retry1.begun"), records.EndOf("begun")...), "the end of another message's run stays")
+	assert.NotEmpty(t, append(endOf(t, records, "retry1.begun"), endOf(t, records, "begun")...), "the end of another message's run stays")
 	require.NoError(t, records.Remove("begun"))
 	for _, run := range records.RunsOf("begun") {
-		assert.Empty(t, records.EndOf(run), "it goes with its message")
+		assert.Empty(t, endOf(t, records, run), "it goes with its message")
 	}
 }
 
@@ -541,6 +556,117 @@ func TestDriver_TheMessageInHandRunsOnceWhereGaramGivesAnotherFirst(t *testing.T
 	}
 }
 
+func TestDriver_TheEndOfTheMessageInHandOutlivesTheHostThatOpenedAnotherSession(t *testing.T) {
+	h, chat := newHandover(t), newTurns()
+	h.source = chat
+	other := driverBot(agentfake.Harness)
+	other.Spec.Persona.Instructions = "Keep them long."
+	chat.send("in-hand")
+	h.start(driverBot(agentfake.Harness), nil)
+	h.eventually(h.adapter.runs1("in-hand"), "the task begins")
+	h.stop()
+	h.adapter.say("one")
+	h.adapter.add(agent.Event{Type: agent.EventToolCall, Call: &agent.ToolCall{ID: "c", Name: "Write"}})
+	h.adapter.end(agent.OutcomeFailed)
+
+	chat.send("another")
+	h.start(other, nil)
+	h.eventually(h.adapter.runs1("another"), "the other begins in a session of its own")
+	h.stop()
+	h.adapter.end(agent.OutcomeCompleted)
+	// A workspace that ended meanwhile kept the other's end too.
+	_, err := h.records.KeepEnd(ended("another", agent.OutcomeCompleted, "theirs"))
+	require.NoError(t, err)
+	h.adapter.gone()
+	h.start(other, nil)
+	chat.send("in-hand")
+	h.eventually(func() bool { return chat.answer("in-hand") != "" }, "its message comes again")
+	chat.send("another")
+	h.eventually(func() bool { return chat.answer("another") != "" }, "so does the other")
+	assert.Equal(t, "failed: one", chat.answer("in-hand"))
+	assert.Equal(t, "completed: theirs", chat.answer("another"))
+	assert.Equal(t, []string{"in-hand", "another"}, h.adapter.ran(), "neither runs twice")
+}
+
+func TestDriver_WaitsForAnEndThatCannotBeReadForAWhile(t *testing.T) {
+	h, dir := newHandover(t), t.TempDir()
+	h.records = bot.NewMessageRecords(dir)
+	h.give("m1")
+	require.NoError(t, h.records.Start("m1", time.Now()))
+	_, err := h.records.KeepEnd(ended("m1", agent.OutcomeCompleted, "one"))
+	require.NoError(t, err)
+	kept := filepath.Join(dir, ".end")
+	require.NoError(t, os.Rename(kept, kept+"s"))
+	require.NoError(t, os.Mkdir(kept, 0o700))
+	inbox := h.inbox
+	h.inbox = t.TempDir()
+	h.start(driverBot(agentfake.Harness), nil)
+	h.eventually(h.adapter.opened, "a session that shows nothing of it is there")
+	h.inbox = inbox
+	h.start(driverBot(agentfake.Harness), nil)
+	h.eventually(func() bool { return len(h.tasks.all()) > 0 }, "the message is taken")
+	time.Sleep(50 * time.Millisecond)
+	require.DirExists(t, kept, "what cannot be read is not dropped")
+	require.NoError(t, os.Remove(kept))
+	require.NoError(t, os.Rename(kept+"s", kept))
+	h.eventually(h.done("m1"), "it is read once it can be")
+	assert.Equal(t, "one", h.record("m1").Result)
+	assert.Empty(t, h.adapter.ran())
+}
+
+func TestMessageRecords_TakeLeavesNoTextOfItsMessageAlone(t *testing.T) {
+	dir := t.TempDir()
+	records := bot.NewMessageRecords(dir)
+	for _, id := range []string{"a", "a.1", "b"} {
+		require.NoError(t, records.Create(id, time.Now()))
+		writeFile(t, filepath.Join(dir, id+".json"), `{"result":"what `+id)
+		_, err := records.Get(id)
+		require.NoError(t, err)
+	}
+	require.NoError(t, records.Take("a"))
+	files, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	var aside []string
+	for _, file := range files {
+		if strings.HasSuffix(file.Name(), ".broken") {
+			raw, err := os.ReadFile(filepath.Join(dir, file.Name()))
+			require.NoError(t, err)
+			aside = append(aside, string(raw))
+		}
+	}
+	assert.ElementsMatch(t, []string{`{"result":"what a.1`, `{"result":"what b`}, aside)
+}
+
+func TestMessageRecords_KeepTheEndsOfTheLastRunsAlone(t *testing.T) {
+	records := bot.NewMessageRecords(t.TempDir())
+	for _, run := range []string{"1", "2", "3", "4", "2", "5"} {
+		_, err := records.KeepEnd(ended(run, agent.OutcomeCompleted, "said"))
+		require.NoError(t, err)
+	}
+	for run, stays := range map[string]bool{"1": false, "2": true, "3": true, "4": true, "5": true} {
+		assert.Equal(t, stays, len(endOf(t, records, run)) == 2, run)
+	}
+}
+
+// The session shows a task for as long as it lasts, and its workspace may keep the end once more.
+func TestMessageRecords_KeepNoEndAgainOfAMessageThatWasToldOrForgotten(t *testing.T) {
+	dir := t.TempDir()
+	records := bot.NewMessageRecords(dir)
+	require.NoError(t, records.Create("taken", time.Now()))
+	require.NoError(t, records.Start("taken", time.Now()))
+	require.NoError(t, records.Finish("taken", agent.OutcomeCompleted, "said", time.Now()))
+	require.NoError(t, records.Take("taken"))
+	require.NoError(t, records.Finish("turn", agent.OutcomeCompleted, "said", time.Now()))
+	require.NoError(t, records.ForgetEnds("deleted"))
+	records = bot.NewMessageRecords(dir)
+	for run, keeps := range map[string]bool{"taken": false, "turn": false, "deleted": false, "next": true} {
+		kept, err := records.KeepEnd(ended(run, agent.OutcomeCompleted, "said"))
+		require.NoError(t, err)
+		assert.Equal(t, keeps, kept, run)
+		assert.Equal(t, keeps, len(endOf(t, records, run)) > 0, run)
+	}
+}
+
 func TestDriver_AControllersMessageEndsFromWhatAWorkspaceOfBeforeKept(t *testing.T) {
 	h, chat := newHandover(t), newTurns()
 	h.source = chat
@@ -555,7 +681,7 @@ func TestDriver_AControllersMessageEndsFromWhatAWorkspaceOfBeforeKept(t *testing
 	h.eventually(func() bool { return chat.answer("in-hand") != "" }, "its message comes again")
 	assert.Equal(t, "completed: one", chat.answer("in-hand"))
 	assert.Equal(t, []string{"another"}, h.adapter.ran())
-	h.eventually(func() bool { return len(h.records.EndOf("in-hand")) == 0 }, "it is kept no longer")
+	h.eventually(func() bool { return len(endOf(t, h.records, "in-hand")) == 0 }, "it is kept no longer")
 }
 
 func TestDriver_AnInboxFileOfANameUsedBeforeRunsThoughASessionOfBeforeEndedOneOfItsName(t *testing.T) {
@@ -602,14 +728,14 @@ func TestDriver_FilesThatCannotBeReadHoldUpNoMessage(t *testing.T) {
 
 func TestMessageRecords_DropTheEndOfATurnOnceAConversationIsForgotten(t *testing.T) {
 	records := bot.NewMessageRecords(t.TempDir())
-	require.NoError(t, records.DropEndOfNoMessage())
+	require.NoError(t, records.ForgetEnds(""))
 	require.NoError(t, records.Create("m1", time.Now()))
 	require.NoError(t, records.Start("m1", time.Now()))
 	for run, stays := range map[string]bool{"m1": true, "turn": false} {
 		_, err := records.KeepEnd(ended(run, agent.OutcomeCompleted, "said"))
 		require.NoError(t, err)
-		require.NoError(t, records.DropEndOfNoMessage())
-		assert.Equal(t, stays, len(records.EndOf(run)) > 0, run)
+		require.NoError(t, records.ForgetEnds(""))
+		assert.Equal(t, stays, len(endOf(t, records, run)) > 0, run)
 	}
 
 	_, err := records.KeepEnd(ended("turn", agent.OutcomeCompleted, "said"))
@@ -622,5 +748,18 @@ func TestMessageRecords_DropTheEndOfATurnOnceAConversationIsForgotten(t *testing
 	runUntilCleanup(t, driver)
 	require.Eventually(t, func() bool { _, ok := p.session(); return ok }, 5*time.Second, time.Millisecond)
 	require.NoError(t, driver.ForgetConversation(t.Context(), oneChat))
-	assert.Empty(t, records.EndOf("turn"), "a chat deleted at the Bot leaves nothing it said")
+	assert.Empty(t, endOf(t, records, "turn"), "a chat deleted at the Bot leaves nothing it said")
+
+	turns.send("in-session")
+	require.Eventually(t, func() bool { return turns.answer("in-session") != "" }, 5*time.Second, time.Millisecond)
+	dir := t.TempDir()
+	next, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: p, Messages: newTurns(), Records: bot.NewMessageRecords(dir), Sleep: waits.sleep, Logger: slog.New(slog.DiscardHandler),
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, next)
+	require.Eventually(t, func() bool { return next.ForgetConversation(t.Context(), oneChat) == nil }, 5*time.Second, time.Millisecond)
+	kept, err := bot.NewMessageRecords(dir).KeepEnd(ended("in-session", agent.OutcomeCompleted, "said"))
+	require.NoError(t, err)
+	assert.False(t, kept, "nor does the session, whose workspace keeps its last task's end")
 }

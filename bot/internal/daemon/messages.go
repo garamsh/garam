@@ -232,7 +232,7 @@ func (s *service) KeepTaskEnd(name string, events []agent.Event) error {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	if !kept {
-		s.log.Info("the end that a bot's workspace kept of a task is dropped: its message has its end already", "bot", name)
+		s.log.Info("the end that a bot's workspace kept of a task is dropped: its message has its end already or was forgotten", "bot", name)
 	}
 
 	return nil

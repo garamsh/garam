@@ -258,7 +258,9 @@ func TestStopAfterCurrent_WaitsForATaskThatTheHostOfARestartHasNotTakenUpYet(t *
 func TestAccessServer_KeepsTheEndThatAWorkspaceOfBeforeKept(t *testing.T) {
 	end := []agent.Event{{Seq: 1, Task: "first", Type: agent.EventMessage, Text: "said"}, {Seq: 2, Task: "first", Type: agent.EventTaskDone, Outcome: agent.OutcomeCompleted}}
 	of := func(l *lasting) []agent.Event {
-		return bot.NewMessageRecords(filepath.Join(MessagesDir(l.svc.(*service).opts.StateDir), "ada")).EndOf("first")
+		events, err := bot.NewMessageRecords(filepath.Join(MessagesDir(l.svc.(*service).opts.StateDir), "ada")).EndOf("first")
+		require.NoError(l, err)
+		return events
 	}
 	for name, c := range map[string]struct {
 		before func(*lasting)
@@ -275,7 +277,7 @@ func TestAccessServer_KeepsTheEndThatAWorkspaceOfBeforeKept(t *testing.T) {
 			l.provider.taskEnd = end
 			c.before(l)
 			require.Equal(t, http.StatusOK, l.acquire())
-			assert.Equal(t, c.want, of(l))
+			assert.ElementsMatch(t, c.want, of(l))
 			assert.Empty(t, l.provider.taskEnd, "it is kept once")
 			assert.NoError(t, l.provider.unreadable)
 		})

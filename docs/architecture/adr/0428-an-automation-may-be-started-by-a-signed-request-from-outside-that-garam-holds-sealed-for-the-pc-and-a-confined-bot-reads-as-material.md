@@ -51,11 +51,13 @@ This is the whole decision, garam-server's part included.
    says why in one line, by the daemon's reason (ADR-0419 decision 3).
    - **The daemon must first say of such a bot that it runs on a key.**
      Today it answers `subscription` for every Claude Code bot of a
-     place that keeps a login, and only such a place confines one. It is
-     to answer `apiKey` where the bot's declaration names no
-     subscription, its workspace is the place's own, and the gateway is
-     known to put a key in for it. What is not known stays
-     `subscription` (interface 12, OBJ-9).
+     place that keeps a login, and only such a place confines one. At a
+     place that keeps its engine's login it is to answer `apiKey` only
+     where all three hold: the bot's declaration names no subscription,
+     its workspace is the place's own, and the gateway is known to put a
+     key in for it, an empty one being none. What is not known stays
+     `subscription` there (interface 12, OBJ-9). A place that keeps no
+     such login answers as it does today.
    - **A bot in an organization is not one.** Whether anyone outside may
      write to it is its administrator's to say (`contact_public`,
      ADR-0321 decision 3), and a member's automation would go around
@@ -64,7 +66,10 @@ This is the whole decision, garam-server's part included.
      at each tool call. Where the bot is registered it does none of the
      three and deletes the webhook, and where that cannot be read it
      refuses. The PC deletes it, since garam does not know which
-     personal bot's record a registered bot had.
+     personal bot's record a registered bot had. As the app starts and
+     as the person signs in, it deletes the webhook of every automation
+     whose bot is registered, by the automation and not by what garam
+     lists, since a list may no longer show it.
    - **A bot on a cluster is not one yet.** It has no automation to add
      this to, and garam cannot tell which of its turns a tool call
      belongs to, so nothing would hold the turn to decision 9.
@@ -152,7 +157,8 @@ This is the whole decision, garam-server's part included.
      of a task and of tools it does not have.
    - The PC asks of that Bot too, once it is declared and before it is
      given anything, that it runs on a key, since a key that could not
-     be handed over is not an error elsewhere.
+     be handed over is not an error elsewhere. The Bot is declared to
+     run on a key alone, so one whose key goes waits and takes no login.
 10. **Its tools are what the automation allows, of `chat`, `mail`,
     `document` and `todo`** (ADR-0320 decision 6). Tools named one by
     one and every tool at once are not offered for a request, so no
@@ -177,10 +183,13 @@ This is the whole decision, garam-server's part included.
     - **One that was fetched outlives a failure that passes.** Where the
       daemon cannot be asked, the bot is paused, its key's day is used
       up, or its engine or its keys are still being read, the request
-      waits in the app and is given later. It ends as failed, with the
-      reason in the chat, only for one that does not pass by itself: the
-      bot is in an organization, has no model key, or cannot be
-      confined on this PC.
+      waits in the app and is given later. It ends as failed at once,
+      with the reason in the chat, for one that does not pass by itself:
+      the bot is in an organization, has no key for its engine and
+      model, or cannot be confined on this PC.
+    - **It waits in the app for 24 hours at most**, and one that was
+      given runs for 24 at most. Past either it ends as failed with the
+      reason, so that no request holds the owner's chat for good.
     - A Bot made for a request is used again for it after the app was
       closed, so a request never has two.
 
@@ -217,7 +226,8 @@ This is the whole decision, garam-server's part included.
   could read them while it does: it has the key.
 - A PC that is off for a week loses what came before that.
 - A request that waits in the app holds back what the owner writes to
-  that bot meanwhile. The same reasons hold back the bot's own work.
+  that bot meanwhile, for a day at most. The same reasons hold back the
+  bot's own work.
 - Once the daemon tells a bot on a key from one on a subscription,
   schedules and meetings start Claude Code bots on a key too, which they
   did not before.

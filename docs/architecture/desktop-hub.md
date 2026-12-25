@@ -531,7 +531,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   model key. Nothing of it reaches `hub.db` or a plan limit.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_contacts`,
-  `find_contacts`, `list_secrets`, `send_with_secret`,
+  `find_contacts`, `list_skills`, `read_skill`, `list_secrets`,
+  `send_with_secret`,
   `list_documents`, `read_document`, `create_document`,
   `change_document`, `suggest_change`, `list_suggestions`,
   `decide_suggestion`, `write_draft`, `read_draft`, `decide_draft`,
@@ -836,12 +837,12 @@ once the registered bot's record carries the value (#2779;
   - The workspace goes 7 days after the task is over for its owner, 90
     days after its last run, and at once with the bot. An answer that
     does not come deletes nothing.
-- **Decided, not built: a seat's bot reads its organization's skills
-  through the hub**
+- **A seat's bot reads its organization's skills through the hub**
   ([ADR-0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)).
-  The hub asks garam as the bot at each call and keeps no text. What an
-  administrator applied waits beside changed terms until the owner
-  accepts it here, and an errand's Bot is served neither tool.
+  The hub asks garam as the bot at each call and keeps no text, and a
+  personal bot and an errand's Bot are served neither tool. **Decided,
+  not built:** what an administrator applied waits beside changed terms
+  until the owner accepts it here.
 - **The core tells garam what its bots are doing** (ADR-0398 decisions
   5 and 6): one function reads each bot's state off the daemon
   (`internal/presence`), and `reportMyRunner` carries what changed, at

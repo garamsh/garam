@@ -28,6 +28,9 @@ func (s *service) callHub(ctx context.Context, c Call, limited bool, standing er
 	case s.contacts != nil:
 		place.Contacts = contactsAs{contacts: s.contacts, bot: c.Bot}
 	}
+	if limited && s.skills != nil {
+		place.Skills = skillsAs{skills: s.skills, bot: c.Bot}
+	}
 	if w, err := s.coworkOf(limited); err == nil {
 		place.Cowork = coworkAs{cowork: w, tasks: s.coworks.tasks(limited), call: c}
 	}

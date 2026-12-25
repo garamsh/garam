@@ -7417,6 +7417,11 @@ export interface components {
         };
         AccountDeletion: {
             /**
+             * @description The name of the account, by which its person sees which of their accounts this is.
+             * @example Ada
+             */
+            nickname: string;
+            /**
              * Format: date-time
              * @description When the account is erased; absent where no deletion was asked for. One that is past with `handOver` not empty is held up by those organizations.
              */

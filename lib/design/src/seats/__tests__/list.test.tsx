@@ -395,6 +395,27 @@ describe("a message asked for from elsewhere", () => {
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+
+  it("opens again where the seat is named anew", async () => {
+    const filled: Seat = {
+      ...SEAT,
+      state: "filled",
+      bot: { grn: "b1", name: "Helper", owner: "Sam", acceptedVersion: 3 },
+    };
+    const given = port([filled]);
+    const { rerender } = render(<Listed port={given} write="s1" />);
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: "seat.cancel" }),
+    );
+
+    rerender(<Listed port={given} />);
+    rerender(<Listed port={given} write="s1" />);
+
+    expect(
+      await screen.findByRole("dialog", { name: "seat.mail.title Helper" }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("a seat made short of its teams' rights", () => {

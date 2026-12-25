@@ -686,3 +686,93 @@ test("writes a task from a team’s page for who receives the team’s mail", as
   expect(made).toHaveBeenCalledOnce();
   expect(JSON.stringify(made.mock.calls[0])).toContain('"assignee":"u/bo"');
 });
+
+test("offers to add a member in the middle of a team that holds none", async () => {
+  show(acme([team("dev")], { dev: [] }));
+
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+
+  await screen.findByText("No members yet");
+  fireEvent.click(screen.getByRole("button", { name: "Add member" }));
+  expect(await screen.findByRole("dialog")).toBeDefined();
+});
+
+test("writes a task for one who may be given it, not for a bot that may not", async () => {
+  show(
+    acme(
+      [{ ...team("dev"), contact: "bot/kai" }],
+      { dev: ["bot/kai", "u/bo"] },
+      {
+        tasks: { ...taskCalls, drafts: async () => [] },
+        coworkSpace: () => ({
+          ...fakeCowork([]),
+          people: async () => [
+            { id: "u/ann", name: "Ann", bot: false, you: true },
+            { id: "u/bo", name: "Bo", bot: false, you: false },
+          ],
+        }),
+      },
+    ),
+    "dashboard",
+    "u/ann",
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+  await within(await screen.findByRole("list", { name: "Members" })).findByText(
+    "Bo",
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Give a task" }));
+
+  const to = await screen.findByRole("button", { name: /Assignee/ });
+  expect(to.textContent).toContain("Bo");
+});
+
+test("says the people are not read, and does not open the window by itself later", async () => {
+  let answer: (people: unknown[]) => void = () => {};
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["u/bo"] },
+      {
+        tasks: { ...taskCalls, drafts: async () => [] },
+        coworkSpace: () => ({
+          ...fakeCowork([]),
+          people: () =>
+            new Promise((done) => {
+              answer = done as typeof answer;
+            }),
+        }),
+      },
+    ),
+    "dashboard",
+    "u/ann",
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+  await within(await screen.findByRole("list", { name: "Members" })).findByText(
+    "Bo",
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Give a task" }));
+  await screen.findByText("The people a task may go to are not read yet.");
+  await act(async () =>
+    answer([{ id: "u/ann", name: "Ann", bot: false, you: true }]),
+  );
+
+  expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+});
+
+test("draws the members before the lines they say of themselves answer", async () => {
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["u/bo"] },
+      { abouts: () => new Promise(() => {}) },
+    ),
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+
+  await within(await screen.findByRole("list", { name: "Members" })).findByText(
+    "Bo",
+  );
+});

@@ -64,7 +64,7 @@ function Name({
   choose?: (id: string) => void;
 }) {
   const style =
-    "inline-flex max-w-full items-center gap-2.5 rounded-md py-1 text-left align-middle font-medium sm:mr-2 sm:pr-2";
+    "inline-flex min-w-0 max-w-full items-center gap-2.5 rounded-md py-1 text-left align-middle font-medium sm:mr-2 sm:pr-2";
   const inside = (
     <>
       {row.avatar}
@@ -343,12 +343,14 @@ export function BotsTable({
                 <td
                   className={`px-2 sm:px-3 md:w-full md:max-w-0 md:whitespace-nowrap max-md:min-w-0 max-md:px-0 ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
                 >
-                  <Name row={row} chosen={chosen} choose={choose} />
-                  {row.note && (
-                    <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 align-middle text-xs font-medium text-muted-foreground">
-                      {row.note}
-                    </span>
-                  )}
+                  <span className="flex min-w-0 items-center">
+                    <Name row={row} chosen={chosen} choose={choose} />
+                    {row.note && (
+                      <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground">
+                        {row.note}
+                      </span>
+                    )}
+                  </span>
                 </td>
                 <td
                   className={`px-2 sm:px-3 max-md:mt-2 max-md:px-0 ${selection ? "max-md:ml-19.5" : "max-md:ml-9.5"}`}

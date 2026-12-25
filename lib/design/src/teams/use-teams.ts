@@ -63,19 +63,13 @@ export function useTeams(port: TeamsPort, org: string) {
       port.doing ? or(port.doing(org), undefined) : undefined,
       port.botsPartly ? or(port.botsPartly(org), true) : false,
     ]).then(
-      async ([teams, people, bots, presence, doing, partly]) => {
-        const ids = [...(people ?? []), ...(bots ?? [])].map(({ id }) => id);
-        // A line not read leaves the role in its place.
-        const abouts =
-          port.abouts && ids.length
-            ? await or(port.abouts(org, ids), undefined)
-            : undefined;
+      ([teams, people, bots, presence, doing, partly]) => {
         if (!current) return;
-        setData({
+        setData((before) => ({
           teams,
           presence,
           doing: doing ?? new Map(),
-          abouts: abouts ?? new Map(),
+          abouts: before?.abouts ?? new Map(),
           botsUnread: !bots || partly,
           peopleUnread: !people,
           people: [
@@ -93,8 +87,16 @@ export function useTeams(port: TeamsPort, org: string) {
               bot: true,
             })),
           ],
-        });
+        }));
         setFailure(undefined);
+        // Read apart, so that no screen waits for them; a line not read
+        // leaves the role in its place.
+        const ids = [...(people ?? []), ...(bots ?? [])].map(({ id }) => id);
+        if (port.abouts && ids.length)
+          void port.abouts(org, ids).then(
+            (abouts) => current && setData((now) => now && { ...now, abouts }),
+            () => undefined,
+          );
         // A team gone since is forgotten; one read before keeps its
         // members until it answers again.
         setMembers(

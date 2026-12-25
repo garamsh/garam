@@ -12,6 +12,7 @@ import { ChevronLeftIcon } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 
 import { openMore } from "./context-menu";
+import { ActionButton } from "./denied";
 import { useEnv } from "./env";
 import type { TeamChange } from "./dialog";
 import { Faces } from "./faces";
@@ -80,13 +81,14 @@ export function TeamPage({
     );
   const parent = work.tree.above(team).at(-1);
   // A task from here is for who receives the team's mail, and for the
-  // first member where that is not told.
-  const to =
-    team.contact && held.has(team.contact)
-      ? team.contact
-      : ([...held.keys()][0] ?? "");
+  // first member where that is not told or may not be given one.
+  const candidates = [
+    ...(team.contact && held.has(team.contact) ? [team.contact] : []),
+    ...held.keys(),
+  ];
+  const empty = roll.state === "read" && held.size === 0;
   return (
-    <div className="flex flex-col gap-6 max-md:gap-5.5">
+    <div data-team-page className="flex grow flex-col gap-6 max-md:gap-5.5">
       {/* On a phone the way up is one bar, with the team's menu. */}
       <div
         data-own-bar={menu ? "" : undefined}
@@ -127,8 +129,11 @@ export function TeamPage({
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
+        {/* A phone's menu is in the bar above, not beside the title. */}
         <div
-          onContextMenu={openMore}
+          onContextMenu={(event) =>
+            openMore(event, event.currentTarget.closest("[data-team-page]"))
+          }
           className="group/head flex items-start gap-3 max-md:flex-wrap max-md:gap-x-2.5 max-md:gap-y-4"
         >
           <div className="flex min-w-0 flex-1 flex-col gap-2 max-md:basis-full">
@@ -151,7 +156,7 @@ export function TeamPage({
               variant="outline"
               size="lg"
               className="px-3.5 max-md:h-10 max-md:flex-1"
-              disabled={!to}
+              disabled={roll.state !== "read"}
               onClick={(event) => {
                 setGiven(false);
                 setWriting(event.currentTarget);
@@ -172,7 +177,7 @@ export function TeamPage({
       {GiveTask && (
         <GiveTask
           team={team}
-          to={to}
+          candidates={candidates}
           on={writing}
           close={() => setWriting(undefined)}
           given={() => setGiven(true)}
@@ -235,7 +240,7 @@ export function TeamPage({
           </ul>
         </section>
       )}
-      <section className="flex flex-col gap-2">
+      <section className={`flex flex-col gap-2 ${empty ? "grow" : ""}`}>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="flex-1 text-sm font-semibold whitespace-nowrap">
             {roll.state === "read"
@@ -252,7 +257,7 @@ export function TeamPage({
               aria-label={t("team.findMember")}
             />
           )}
-          <KindChoice kind={kind} choose={setKind} />
+          {!empty && <KindChoice kind={kind} choose={setKind} />}
         </div>
         {roll.state !== "read" && (
           <p
@@ -283,10 +288,21 @@ export function TeamPage({
             />
           ))}
         </ul>
-        {roll.state === "read" && rows.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            {t(held.size ? "team.noneFound" : "team.empty")}
-          </p>
+        {roll.state === "read" && held.size > 0 && rows.length === 0 && (
+          <p className="text-sm text-muted-foreground">{t("team.noneFound")}</p>
+        )}
+        {empty && (
+          <div className="flex min-h-60 grow flex-col items-center justify-center gap-4">
+            <p className="text-sm text-muted-foreground">{t("team.empty")}</p>
+            <ActionButton
+              variant="outline"
+              size="lg"
+              allowed={work.may("add", team)}
+              onClick={() => ask({ kind: "add", team })}
+            >
+              {t("team.add.action")}
+            </ActionButton>
+          </div>
         )}
       </section>
     </div>

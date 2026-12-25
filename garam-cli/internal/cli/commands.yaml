@@ -43,6 +43,8 @@ exclude:
   acceptBotSeat: a bot starts on one PC by the app's own identifier of it, which only the app knows (ADR-0394)
   moveBotSeat: a PC's word that the bot of a seat runs on it, which only its app gives (ADR-0394)
   forgetMovedMemory: a bot's call with its own credential, once its PC has written the pages (ADR-0394)
+  listBotSkills: a bot's call for the skills it is given, which the CLI never is (ADR-0429)
+  getBotSkill: a bot's call for a skill it is given, which the CLI never is (ADR-0429)
 
 # Operations a hand-written command already serves.
 hand:
@@ -92,6 +94,10 @@ names:
 rows:
   acceptBotSeatTerms: ""
   applyForBotSeat: ""
+  createOrgSkill: ""
+  getOrgSkill: ""
+  changeOrgSkill: ""
+  applyOrgSkill: ""
   declineBotSeatTerms: ""
   getChatWork: steps
   listBotCoworkNotices: notices

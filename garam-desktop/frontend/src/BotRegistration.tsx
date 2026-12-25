@@ -12,7 +12,11 @@ import { type FormEvent, useState } from "react";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Core } from "./place";
-import { type Registration, RegistrationState } from "./registeredBots";
+import {
+  type Registration,
+  RegistrationState,
+  WithheldKind,
+} from "./registeredBots";
 import { useRead } from "./useRead";
 import { WorkspaceKindChoice } from "./WorkspaceKindChoice";
 
@@ -58,8 +62,37 @@ export function RegistrationCard({
       },
     );
   };
+  const seen = () => {
+    setFailure(undefined);
+    core
+      .seenWithheld(r.id, r.withheld ?? [])
+      .then(changed, (error: unknown) => setFailure(message(error, t)));
+  };
   return (
     <section className="flex flex-col gap-2">
+      {!!r.withheld?.length && (
+        <div
+          role="status"
+          className="flex flex-col items-start gap-2 rounded-md border p-3 text-sm"
+        >
+          <p>{t("orgBots.withheld")}</p>
+          <ul className="text-muted-foreground">
+            {r.withheld.map((one) => (
+              <li key={`${one.kind}/${one.id}`}>
+                {t(
+                  one.kind === WithheldKind.GivenSecret
+                    ? "orgBots.withheld.secret"
+                    : "orgBots.withheld.connector",
+                  { name: one.name },
+                )}
+              </li>
+            ))}
+          </ul>
+          <Button variant="outline" size="sm" onClick={seen}>
+            {t("orgBots.withheld.seen")}
+          </Button>
+        </div>
+      )}
       {r.state === RegistrationState.StateRequested && (
         <>
           <p className="text-sm">

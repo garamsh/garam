@@ -38,7 +38,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.reasonDone": "완료",
   "inbox.pageUnopened": "페이지를 열 수 없습니다: {reason}",
   "inbox.sharedElsewhere": "공유받은 페이지는 이 앱에서 열 수 없습니다.",
-  "inbox.needs": "확인 필요",
+  "inbox.needs": "내 차례",
   "inbox.earlier": "이전",
   "inbox.unread": "읽지 않음",
   "inbox.noMessages": "아직 메시지가 없습니다.",

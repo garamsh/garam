@@ -91,6 +91,7 @@ test("Admin opens its sections from its menu and its cards, Products among them"
       show={show}
       orgBots={() => {}}
       changed={() => {}}
+      review={() => {}}
     />,
   );
   const nav = screen.getByRole("navigation", { name: "Admin of Acme" });

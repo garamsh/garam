@@ -1,5 +1,6 @@
 import type { Core } from "./place";
 import { stubAdministration } from "./stubAdministration";
+import { stubSeatAdmin } from "./stubSeatAdmin";
 import { stubShop } from "./stubShop";
 import { stubTeams } from "./stubTeams";
 
@@ -8,6 +9,7 @@ import { stubTeams } from "./stubTeams";
 export const stubOrganization: Pick<
   Core,
   | keyof typeof stubAdministration
+  | keyof typeof stubSeatAdmin
   | keyof typeof stubShop
   | keyof typeof stubTeams
   | "organizations"
@@ -23,6 +25,7 @@ export const stubOrganization: Pick<
   | "transferOwnership"
 > = {
   ...stubAdministration,
+  ...stubSeatAdmin,
   ...stubShop,
   ...stubTeams,
   organizations: async () => ({

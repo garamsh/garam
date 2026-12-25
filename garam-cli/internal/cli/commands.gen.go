@@ -455,7 +455,7 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
+		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt", "skillsWaiting"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewAcceptBotSeatTermsRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -468,7 +468,7 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
+		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt", "skillsWaiting"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewDeclineBotSeatTermsRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -515,6 +515,116 @@ var apiOperations = []apiOperation{
 		Args: []string{"seat", "right"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRemoveBotSeatRightRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "listOrgSkills", Method: "GET", Path: "/v1/orgs/{org}/skills",
+		Words: []string{"skills"}, Verb: "list", Short: "List the organization's skills. Takes a person's session alone.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
+		Rows:    "items",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListOrgSkillsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "createOrgSkill", Method: "POST", Path: "/v1/orgs/{org}/skills",
+		Words: []string{"skills"}, Verb: "create", Short: "Make a skill's page. Requires `iam:document.write`; takes a person's session alone.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "title", In: "body", Kind: "string", Required: true, Help: "The page's title, which is the skill's name."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCreateOrgSkillRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "getOrgSkill", Method: "GET", Path: "/v1/orgs/{org}/skills/{skill}",
+		Words: []string{"skills"}, Verb: "get", Short: "Read a skill with what applying it now would give the bots. Takes a person's session alone.",
+		Args: []string{"skill"}, FromOrg: true,
+		Columns: []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetOrgSkillRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "changeOrgSkill", Method: "PATCH", Path: "/v1/orgs/{org}/skills/{skill}",
+		Words: []string{"skills"}, Verb: "change", Short: "Switch a skill, choose who gets it or take up an earlier version. Requires `iam:bot.configure` on the organization; takes a person's session alone.",
+		Args: []string{"skill"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "seen", In: "body", Kind: "integer", Required: false, Help: "The version in use the caller saw, 0 where there was none."},
+			{Name: "on", In: "body", Kind: "boolean", Required: false, Help: ""},
+			{Name: "target", In: "body", Kind: "json", Required: false, Help: "Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them."},
+			{Name: "version", In: "body", Kind: "integer", Required: false, Help: "An applied version to take up."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeOrgSkillRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "deleteOrgSkill", Method: "DELETE", Path: "/v1/orgs/{org}/skills/{skill}",
+		Words: []string{"skills"}, Verb: "delete", Short: "Delete a skill with its versions. Requires `iam:bot.configure` on the organization; takes a person's session alone.",
+		Args: []string{"skill"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteOrgSkillRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "applyOrgSkill", Method: "POST", Path: "/v1/orgs/{org}/skills/{skill}/versions",
+		Words: []string{"skills", "versions"}, Verb: "apply", Short: "Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.",
+		Args: []string{"skill"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageVersion", In: "body", Kind: "integer", Required: true, Help: "The page's version the caller was shown."},
+			{Name: "seen", In: "body", Kind: "integer", Required: true, Help: "The version in use the caller saw, 0 where there was none."},
+			{Name: "target", In: "body", Kind: "json", Required: false, Help: "Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "name", "summary", "page", "on", "target.all", "target.others", "version", "changed", "changedBy", "changedAt", "draft.name", "draft.summary", "draft.body", "draft.pageVersion", "draft.left"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewApplyOrgSkillRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "getOrgSkillVersion", Method: "GET", Path: "/v1/orgs/{org}/skills/{skill}/versions/{version}",
+		Words: []string{"skills", "versions"}, Verb: "get", Short: "Read an applied version. Requires `iam:bot.configure` on the organization; takes a person's session alone.",
+		Args: []string{"skill", "version"}, FromOrg: true,
+		Columns: []string{"version", "name", "summary", "body", "appliedBy", "appliedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			p2, err := strconv.Atoi(path[2])
+			if err != nil {
+				return nil, err
+			}
+			return sdk.NewGetOrgSkillVersionRequest(server, path[0], path[1], p2)
+		},
+	},
+	{
+		ID: "listSeatSkills", Method: "GET", Path: "/v1/orgs/{org}/seats/{seat}/skills",
+		Words: []string{"seats", "skills"}, Verb: "list", Short: "List the skills that wait for the owner of a seat's bot. Requires being the bot's owner.",
+		Args: []string{"seat"}, FromOrg: true,
+		Columns: []string{"skill", "version", "name", "body", "appliedBy", "appliedAt", "accepted.version", "accepted.name", "accepted.body"},
+		Rows:    "items",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListSeatSkillsRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "acceptSeatSkills", Method: "POST", Path: "/v1/orgs/{org}/seats/{seat}/skills/acceptance",
+		Words: []string{"seats", "skills", "acceptance"}, Verb: "accept", Short: "Accept versions of skills for a bot in its seat. Requires being the bot's owner.",
+		Args: []string{"seat"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "items", In: "body", Kind: "json", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAcceptSeatSkillsRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{
@@ -566,7 +676,7 @@ var apiOperations = []apiOperation{
 			{Name: "terms", In: "body", Kind: "json", Required: false, Help: "What both sides agree to."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
+		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt", "skillsWaiting"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewApplyForBotSeatRequestWithBody(server, path[0], contentType, body)
 		},
@@ -616,7 +726,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
+		Columns: []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt", "skillsWaiting"},
 		Rows:    "seats",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyBotSeatsRequest(server, nil)

@@ -470,6 +470,8 @@ test("keeps what one batch of checks refused when another is not answered", asyn
       {},
       {
         checkPermissions: async (_org, checks) => {
+          // The seats ask beside the teams' own checks.
+          if (checks[0].action === "iam:bot.register") return [];
           if (batches++ > 0) throw new Error("no answer");
           return checks.map((check) => ({ ...check, decision: "deny" }));
         },

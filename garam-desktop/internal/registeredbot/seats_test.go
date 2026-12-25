@@ -347,6 +347,23 @@ func TestAccept_IsRefusedWhereThePCCannotVouchForItsSandbox(t *testing.T) {
 	}
 }
 
+func TestBring_MovesNothingWhereThePCCannotVouchForItsSandbox(t *testing.T) {
+	elsewhere := registeredbot.PC{ID: "pc-2", Name: "laptop"}
+	for name, h := range map[string]*pc{"developer mode": {developer: true}, "unknown": {unknown: true}} {
+		t.Run(name, func(t *testing.T) {
+			// It keeps the bot, so no choice is checked on the way.
+			r := inSeat()
+			r.Paused = registeredbot.PausedElsewhere
+			s := &server{seats: []registeredbot.Seat{filled(&elsewhere)}, answer: filled(&thisPC)}
+
+			err := seats(keeping(r), s, h).Bring(t.Context(), "acme", "s1", registeredbot.Choice{})
+
+			assert.ErrorIs(t, err, registeredbot.ErrDeveloperMode)
+			assert.Empty(t, s.moved)
+		})
+	}
+}
+
 func TestSync_SaysThisPCRunsABotRegisteredBeforeSeats(t *testing.T) {
 	old := inSeat()
 	old.Seat, old.Slug = "", "reg-s1"

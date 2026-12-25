@@ -14,8 +14,10 @@ import { BOT_STATUS } from "@garam/design/lib/bot-status";
 import { AvailabilityStatus } from "./hub";
 import { orgEn } from "./messages.org.en";
 import { OrgBots } from "./OrgBots";
+import { WithheldKind } from "./registeredBots";
 import type { Bot, Core } from "./place";
 import { RegistrationState } from "./registeredBots";
+import type { SeatView } from "./registeredBots";
 import { stubCore } from "./stubCore";
 import { registrationOf } from "./stubRegisteredBots";
 
@@ -571,4 +573,168 @@ test("chooses the bot another screen asked for, once, and says it did", async ()
     await screen.findByRole("complementary", { name: "Profile of indexer" }),
   ).toBeDefined();
   expect(onOpened).toHaveBeenCalledTimes(1);
+});
+
+test("says what was taken from a bot and closes it for what was shown", async () => {
+  const seenWithheld = vi.fn(async () => {});
+  const withheld = [
+    { kind: WithheldKind.GivenConnector, id: "c1", name: "notion" },
+    { kind: WithheldKind.GivenSecret, id: "s1", name: "API_KEY" },
+  ];
+  const core = stubCore({
+    registrations: async () => [
+      registrationOf({
+        id: "a",
+        name: "Painter",
+        state: RegistrationState.StateActive,
+        bot: "painter",
+        withheld,
+      }),
+    ],
+    seenWithheld,
+  });
+  show(core, { bots: [own("painter")] });
+
+  const profile = await open("painter");
+  await within(profile).findByText("Connector notion");
+  expect(within(profile).getByText("Secret API_KEY")).toBeTruthy();
+  fireEvent.click(within(profile).getByRole("button", { name: "OK" }));
+  await waitFor(() => expect(seenWithheld).toHaveBeenCalledWith("a", withheld));
+});
+
+const away = (over: Record<string, unknown> = {}) =>
+  ({
+    organization: "o1",
+    id: "s1",
+    slug: "reg-s1",
+    state: "filled",
+    terms: { version: 1, name: "Support", job: "" },
+    accepted: null,
+    pc: { id: "pc2", name: "desk" },
+    here: false,
+    bot: "",
+    ...over,
+  }) as unknown as SeatView;
+
+test("moves the bot of a seat that another PC runs to this PC after one question", async () => {
+  const bringSeatBot = vi.fn(async () => {});
+  const core = stubCore({
+    ...withBots(["mira"]),
+    seats: async () => [away({ bot: "mira" })],
+    bringSeatBot,
+  });
+  show(core, { bots: [own("mira")] });
+
+  const profile = await open("mira");
+  fireEvent.click(
+    await within(profile).findByRole("button", { name: "Move to this PC" }),
+  );
+  const window = await screen.findByRole("dialog");
+  expect(
+    within(window).getByText(
+      "The bot on the other PC stops once that PC connects. Its memory there does not come along.",
+    ),
+  ).toBeDefined();
+  expect(bringSeatBot).not.toHaveBeenCalled();
+  const move = within(window).getByRole("button", { name: "Move" });
+  await waitFor(() => expect(move.hasAttribute("disabled")).toBe(false));
+  fireEvent.click(move);
+
+  await waitFor(() =>
+    expect(bringSeatBot).toHaveBeenCalledWith("o1", "s1", expect.anything()),
+  );
+});
+
+test("lists a seat's bot this PC holds none of, and says why a move of it failed", async () => {
+  const bringSeatBot = vi.fn(async () => {
+    throw new Error("the seat moved meanwhile");
+  });
+  const core = stubCore({
+    seats: async () => [away()],
+    listAccounts: (async () => ({
+      accounts: [{ id: "a1", label: "sam", state: "ready", kind: "key" }],
+    })) as never,
+    bringSeatBot,
+  });
+  show(core, { bots: [] });
+
+  const profile = await open("Support");
+  fireEvent.click(
+    within(profile).getByRole("button", { name: "Move to this PC" }),
+  );
+  const window = await screen.findByRole("dialog");
+  const move = within(window).getByRole("button", { name: "Move" });
+  await waitFor(() => expect(move.hasAttribute("disabled")).toBe(false));
+  fireEvent.click(move);
+
+  expect(
+    await within(window).findByText(/the seat moved meanwhile/),
+  ).toBeDefined();
+});
+
+test("moves no bot to a PC in developer mode, one it keeps included", async () => {
+  const stub = stubCore({});
+  const core = stubCore({
+    ...withBots(["mira"]),
+    seats: async () => [away({ bot: "mira" })],
+    daemonStatus: async () => {
+      const daemon = await stub.daemonStatus();
+      return {
+        ...daemon,
+        status: {
+          ...daemon.status,
+          developerModeKnown: true,
+          developerMode: true,
+        },
+      };
+    },
+  });
+  show(core, { bots: [own("mira")] });
+
+  const profile = await open("mira");
+  fireEvent.click(
+    await within(profile).findByRole("button", { name: "Move to this PC" }),
+  );
+  const window = await screen.findByRole("dialog");
+
+  expect(
+    await within(window).findByText("You cannot move it in developer mode"),
+  ).toBeDefined();
+  expect(
+    within(window)
+      .getByRole("button", { name: "Move" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+});
+
+test("says why a PC with no account cannot take a seat's bot", async () => {
+  const core = stubCore({
+    seats: async () => [away()],
+    listAccounts: (async () => ({ accounts: [] })) as never,
+  });
+  show(core, { bots: [] });
+
+  const profile = await open("Support");
+  fireEvent.click(
+    within(profile).getByRole("button", { name: "Move to this PC" }),
+  );
+
+  expect(
+    await within(await screen.findByRole("dialog")).findByText(
+      /no AI account for it/,
+    ),
+  ).toBeDefined();
+});
+
+test("says that the seats' bots on other PCs could not be read", async () => {
+  const core = stubCore({
+    seats: async () => {
+      throw new Error("down");
+    },
+  });
+  show(core, { bots: [] });
+
+  expect(
+    await screen.findByText("Could not read the seats' bots on other PCs"),
+  ).toBeDefined();
 });

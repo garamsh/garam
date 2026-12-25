@@ -34,17 +34,18 @@ function show(refuse = vi.fn(() => Promise.resolve())) {
     refuse,
   };
   const done = vi.fn();
-  render(
+  const drawn = (one: Seat) => (
     <SeatApplication
       env={env}
       port={port as unknown as SeatsPort}
       org="acme"
       organization="Acme"
-      seat={seat}
+      seat={one}
       done={done}
-    />,
+    />
   );
-  return { port, done };
+  const view = render(drawn(seat));
+  return { port, done, read: (one: Seat) => view.rerender(drawn(one)) };
 }
 
 describe("a member's application in the Inbox", () => {
@@ -57,7 +58,7 @@ describe("a member's application in the Inbox", () => {
     ).toBeInTheDocument();
     await userEvent
       .setup()
-      .click(screen.getByRole("button", { name: "seat.refuse" }));
+      .click(screen.getByRole("button", { name: "seat.decline" }));
 
     expect(port.refuse).toHaveBeenCalledWith("acme", "r1", 2);
     expect(done).toHaveBeenCalled();
@@ -77,12 +78,26 @@ describe("a member's application in the Inbox", () => {
     expect(done).toHaveBeenCalled();
   });
 
+  it("approves the version the window was opened on", async () => {
+    const { port, read } = show();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "seat.approve" }));
+    const dialog = await screen.findByRole("dialog");
+    read({ ...seat, version: 4, request: { ...seat.request!, version: 4 } });
+    await user.click(
+      within(dialog).getByRole("button", { name: "seat.approve" }),
+    );
+
+    expect(port.approve).toHaveBeenCalledWith("acme", "r1", 2, []);
+  });
+
   it("keeps the reason a refusal was not taken", async () => {
     show(vi.fn(() => Promise.reject(new Error("changed"))));
 
     await userEvent
       .setup()
-      .click(screen.getByRole("button", { name: "seat.refuse" }));
+      .click(screen.getByRole("button", { name: "seat.decline" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("changed");
   });

@@ -77,6 +77,7 @@ func (l *stepLog) take(task string, reported []v1alpha1.StepContent, now time.Ti
 	revision := l.Revision + 1
 	changed := false
 	for _, in := range reported {
+		v1alpha1.MarkStepDirections(&in)
 		at := slices.IndexFunc(l.Steps, func(k keptStep) bool { return k.ID == in.ID })
 		switch {
 		case at < 0 && slices.Contains(l.Dropped, in.ID):
@@ -268,6 +269,15 @@ func (s *service) endStepsLocked(name, messageID string, ended func(task string)
 	}
 }
 
+// endBegunStepsLocked cancels every step left running of the messages of the Bot name whose task began and
+// has no end, where no host has that task in hand (STEPS-2). It goes by the records, so it holds where the
+// activity does not know the task. s.mu is held.
+func (s *service) endBegunStepsLocked(name string) {
+	for _, id := range s.TasksBegun(name) {
+		s.endStepsLocked(name, id, func(string) bool { return true })
+	}
+}
+
 // MessageSteps answers the steps of a message that changed after the revision after (STEPS-1). Where
 // after is the revision they are at, it waits up to wait for a change.
 func (s *service) MessageSteps(ctx context.Context, name, id string, after *int64, wait time.Duration) (v1alpha1.Steps, error) {
@@ -384,14 +394,16 @@ func (s *service) StopMessage(name, id string) (v1alpha1.Message, error) {
 // endStoppedLocked ends the message id of the Bot name as stopped, so its task never begins, or begins
 // no more. s.mu is held.
 func (s *service) endStoppedLocked(records *bot.MessageRecords, name, id string) error {
-	if err := bot.DropMessage(filepath.Join(InboxDir(s.opts.StateDir), name), id); err != nil {
+	// The end is kept before anything of the message goes, so one that is not kept leaves it whole.
+	if err := records.Finish(id, agent.OutcomeStopped, "", s.clock()); err != nil {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	s.forgetEnvironmentLocked(name, id)
-	if err := errors.Join(s.dropFilesLocked(name, id), records.Finish(id, agent.OutcomeStopped, "", s.clock())); err != nil {
+	s.endStepsLocked(name, id, func(string) bool { return true })
+	err := bot.DropMessage(filepath.Join(InboxDir(s.opts.StateDir), name), id)
+	if err := errors.Join(err, s.dropFilesLocked(name, id)); err != nil {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
-	s.endStepsLocked(name, id, func(string) bool { return true })
 	return nil
 }
 

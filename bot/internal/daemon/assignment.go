@@ -128,8 +128,9 @@ func (s *service) ReportTask(instance, name, id string, body hosting.Task) error
 	if body.Outcome == "" {
 		s.taskStartedLocked(name, id)
 		s.messageStartedLocked(name, body.Message)
-		// A task that takes a message again leaves none of an earlier one's steps running.
-		s.endStepsLocked(name, body.Message, func(of string) bool { return of != id })
+		// A task that begins leaves no earlier run's steps of its message running, one under the same
+		// identifier before a restart included.
+		s.endStepsLocked(name, body.Message, func(string) bool { return true })
 		if s.stops[name] == stopPending && s.awaited[name] != body.Message {
 			// The host took it as the stop came.
 			s.awaited[name] = body.Message
@@ -294,6 +295,12 @@ func (s *service) hostEndedLocked() {
 	clear(s.reports)
 	if s.host.State == v1alpha1.HostStopped {
 		return
+	}
+	// The records say what was begun, which a daemon started since knows of no other way.
+	for _, o := range s.objects {
+		if _, ok := o.value.(*declaration.Bot); ok {
+			s.endBegunStepsLocked(o.name)
+		}
 	}
 	now := s.clock()
 	for name, a := range s.activity {

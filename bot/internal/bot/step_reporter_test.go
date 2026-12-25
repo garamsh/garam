@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
@@ -124,4 +126,19 @@ func TestReports_SendsNoMoreStepsOnceAPlaceAnswersThem404(t *testing.T) {
 
 	member.Step(running(""))
 	assert.Empty(t, queuedSteps(member))
+}
+
+func TestMember_HoldsABoundedNumberOfReportsOfStepsWhileThePlaceTakesNone(t *testing.T) {
+	m := taskMember()
+	for i := range 3 * maxQueuedSteps {
+		m.Step(daemon.StepContent{ID: fmt.Sprintf("s-%d", i), State: daemon.StepDone})
+		// Another report between two keeps them from being one.
+		m.Item("i-1", "work", "", nil)
+		m.Usage(agent.Usage{})
+	}
+
+	held := queuedSteps(m)
+	require.Len(t, held, maxQueuedSteps+1, "the one being sent aside")
+	assert.Equal(t, "s-0", held[0][0].ID, "the one being sent stays")
+	assert.Equal(t, fmt.Sprintf("s-%d", 3*maxQueuedSteps-1), held[len(held)-1][0].ID)
 }

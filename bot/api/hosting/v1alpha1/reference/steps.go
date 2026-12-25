@@ -24,6 +24,7 @@ type messageSteps struct {
 // take merges one step of a report: an ended step changes no more, and an output a report names none of
 // stands.
 func (m *messageSteps) take(in daemon.StepContent, at time.Time) {
+	daemon.MarkStepDirections(&in)
 	i := slices.IndexFunc(m.steps, func(s daemon.Step) bool { return s.ID == in.ID })
 	switch {
 	case i < 0 && slices.Contains(m.dropped, in.ID):

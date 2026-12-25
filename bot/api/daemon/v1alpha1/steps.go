@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
@@ -100,8 +101,8 @@ func CheckStep(s StepContent) error {
 		return errors.New("a step's id is not of its form")
 	case s.Parent != "" && !stepIDForm.MatchString(s.Parent):
 		return errors.New("a step's parent is not of an id's form")
-	case len(s.Name) > MaxStepName || len(s.Tool) > MaxStepName || strings.ContainsAny(s.Name+s.Tool, "\r\n"):
-		return fmt.Errorf("a name is one line of at most %d bytes", MaxStepName)
+	case len(s.Name) > MaxStepName || len(s.Tool) > MaxStepName || strings.ContainsFunc(s.Name+s.Tool, unshown):
+		return fmt.Errorf("a name is one line of at most %d bytes, each character of which shows", MaxStepName)
 	case s.Kind != "" && !stepKindForm.MatchString(string(s.Kind)):
 		return errors.New("kind is not a kind")
 	case !slices.Contains([]string{StepRunning, StepDone, StepFailed, StepCancelled}, s.State):
@@ -114,13 +115,30 @@ func CheckStep(s StepContent) error {
 		return errors.New("outputCut does not fit its output")
 	}
 	for _, line := range lines {
-		unshown := strings.ContainsFunc(line.value, func(r rune) bool { return !agent.Shows(r) })
-		if utf8.RuneCountInString(line.value) > line.most || unshown {
+		if utf8.RuneCountInString(line.value) > line.most || strings.ContainsFunc(line.value, unshown) {
 			return fmt.Errorf("a %s is one line of at most %d characters, each of which shows", line.name, line.most)
 		}
 	}
 
 	return nil
+}
+
+func unshown(r rune) bool { return !agent.Shows(r) }
+
+// MarkStepDirections shows each bidirectional control of a step's command and output, which would have the
+// text read in another order than it is, as a mark of as many bytes, so that OutputCut.At still holds
+// (STEPS-4). Since 0.41.0.
+func MarkStepDirections(s *StepContent) {
+	mark := func(r rune) rune {
+		switch {
+		case !unicode.Is(unicode.Bidi_Control, r):
+			return r
+		case utf8.RuneLen(r) == utf8.RuneLen('·'):
+			return '·'
+		}
+		return utf8.RuneError
+	}
+	s.Command, s.Output = strings.Map(mark, s.Command), strings.Map(mark, s.Output)
 }
 
 // DropStepOutput takes the output of s away and keeps its size.

@@ -1,9 +1,14 @@
 package bot
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
+	"net"
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -222,14 +227,160 @@ func TestSteps_LeavesOutOfALineWhatDoesNotShowAndTheSecretItHid(t *testing.T) {
 	d, told := stepping()
 	hidden := stepSecret[:8] + "\u200b" + stepSecret[8:]
 	called(d, agent.ToolCall{
-		ID: "c1", Name: "Fetch", Kind: agent.ToolKindFetch,
-		Label: "a\u202eb\nc", Title: "look \u2764\ufe0f", Subject: "get " + hidden,
+		ID: "c1", Name: "Fe\u200btch", Tool: "docs \u26a0\ufe0f", Kind: agent.ToolKindFetch,
+		Label: "a\u202eb\nc \u26a0\ufe0f \U0001f468\u200d\U0001f469", Title: "look \u2764\ufe0f", Subject: "get " + hidden,
 	})
 
 	require.Len(t, told.steps, 1)
 	step := told.steps[0]
-	assert.Equal(t, "ab c", step.Label)
+	assert.Equal(t, "Fetch", step.Name)
+	assert.Equal(t, "docs \u26a0", step.Tool)
+	assert.Equal(t, "ab c \u26a0 \U0001f468\U0001f469", step.Label)
 	assert.Equal(t, "look \u2764", step.Title)
 	assert.Equal(t, "get [redacted]", step.Subject)
 	assert.NoError(t, daemon.CheckStep(step))
+}
+
+func TestSteps_LeavesOutTheWordsAtEveryGapOfACutCommand(t *testing.T) {
+	for name, subject := range map[string]string{
+		"a … of the command's own before the gap": "echo … then send " + stepSecret[:12] + "…" + " now",
+		"a key that began in what was left out":   "cat <<EOF\n…\nMIIEpQIBAAKCAQEA0abcdefgh\nqrstuvwxyz012345\n-----END PRIVATE KEY-----\nEOF",
+	} {
+		d, told := stepping()
+		called(d, agent.ToolCall{ID: "c1", Name: "Bash", Kind: agent.ToolKindCommand, Subject: subject, SubjectBytes: 4000})
+
+		require.Len(t, told.steps, 1, name)
+		for _, gone := range []string{stepSecret[:12], "MIIEpQ", "qrstuv"} {
+			assert.NotContains(t, told.steps[0].Command, gone, name)
+		}
+	}
+}
+
+func TestSteps_TakesACutCommandFromItsArgumentsWhereThoseCameWhole(t *testing.T) {
+	d, told := stepping()
+	whole := "echo " + stepSecret + " && " + strings.Repeat("true && ", 400) + "true"
+	input, err := json.Marshal(map[string]string{"command": whole})
+	require.NoError(t, err)
+	called(d, agent.ToolCall{ID: "c1", Name: "Bash", Kind: agent.ToolKindCommand, Subject: "echo…true", SubjectBytes: len(whole), Input: input})
+	answered(d, agent.ToolResult{ID: "c1", Output: "fine\n"})
+
+	require.Len(t, told.steps, 2)
+	assert.True(t, strings.HasPrefix(told.steps[0].Command, "echo [redacted] && true"), "the command as it was")
+	assert.Equal(t, "fine\n", told.steps[1].Output, "nothing of it was left out, so its output shows")
+}
+
+func TestSteps_WithholdsTheOutputOfACommandOrASearchItCannotSeeWhole(t *testing.T) {
+	for name, call := range map[string]agent.ToolCall{
+		"a command that came cut":           {Name: "Bash", Kind: agent.ToolKindCommand, Subject: "grep a…b", SubjectBytes: 4000},
+		"a search whose arguments were out": {Name: "Grep", Kind: agent.ToolKindSearch, InputBytes: 100000},
+	} {
+		d, told := stepping()
+		call.ID = "c1"
+		called(d, call)
+		answered(d, agent.ToolResult{ID: "c1", Output: "line of a file\n"})
+
+		require.Len(t, told.steps, 2, name)
+		assert.Equal(t, "[redacted]", told.steps[1].Output, name)
+	}
+
+	d, told := stepping()
+	called(d, agent.ToolCall{ID: "c2", Name: "Grep", Kind: agent.ToolKindSearch})
+	d.trackStep(agent.Event{Task: d.run, Type: agent.EventToolUpdate, Update: &agent.ToolUpdate{ID: "c2", InputBytes: 100000}})
+	answered(d, agent.ToolResult{ID: "c2", Output: "line of a file\n"})
+
+	require.Len(t, told.steps, 2)
+	assert.Equal(t, "[redacted]", told.steps[1].Output, "arguments left out of an update")
+}
+
+func TestSteps_AnIdentifierUsedAgainKeepsWhatEitherCallWithholds(t *testing.T) {
+	plain := agent.ToolCall{ID: "c1", Name: "Read", Kind: agent.ToolKindRead, Subject: "README.md"}
+	secret := agent.ToolCall{ID: "c1", Name: "Read", Kind: agent.ToolKindRead, Subject: "/work/.env"}
+	for name, calls := range map[string][]agent.ToolCall{"the later reads it": {plain, secret}, "the earlier read it": {secret, plain}} {
+		d, told := stepping()
+		for _, call := range calls {
+			called(d, call)
+		}
+		answered(d, agent.ToolResult{ID: "c1", Output: "PLAIN=1\n"})
+
+		assert.Equal(t, "[redacted]", told.steps[len(told.steps)-1].Output, name)
+	}
+}
+
+func TestSteps_TakesSecretsOutBeforeALineAndACommandAreCut(t *testing.T) {
+	d, told := stepping()
+	before := func(most int) string { return strings.Repeat("a", most-12) + " " + stepSecret }
+	called(d, agent.ToolCall{ID: "c1", Name: "Fetch", Kind: agent.ToolKindFetch, Label: before(daemon.MaxStepTitle)})
+	called(d, agent.ToolCall{ID: "c2", Name: "Bash", Kind: agent.ToolKindCommand, Subject: before(daemon.MaxStepCommand)})
+
+	require.Len(t, told.steps, 2)
+	assert.NotContains(t, told.steps[0].Label, stepSecret[:8])
+	assert.NotContains(t, told.steps[1].Command, stepSecret[:8])
+}
+
+func TestSteps_TakesOutTheHostsCredentials(t *testing.T) {
+	told := &toldSteps{}
+	d := &Driver{cfg: DriverConfig{Tasks: told, Credentials: func() []string { return []string{stepSecret} }}, run: "turn-1"}
+	d.know(nil)
+
+	called(d, agent.ToolCall{ID: "c1", Name: "Fetch", Label: "use " + stepSecret})
+
+	require.Len(t, told.steps, 1)
+	assert.Equal(t, "use [redacted]", told.steps[0].Label)
+}
+
+func TestSteps_TakesOutACredentialTheHostGotWhileTheTaskRuns(t *testing.T) {
+	call := agent.Event{Seq: 1, Task: "turn-1", Type: agent.EventToolCall, Call: &agent.ToolCall{ID: "c1", Name: "Fetch", Label: "use " + stepSecret}}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"events": []agent.Event{call}, "next": 1})
+	}))
+	t.Cleanup(server.Close)
+	dial := func(ctx context.Context) (net.Conn, error) {
+		var dialer net.Dialer
+		return dialer.DialContext(ctx, "tcp", server.Listener.Addr().String())
+	}
+	held := "the-first-credential"
+	told := &toldSteps{}
+	d := &Driver{
+		cfg:    DriverConfig{Tasks: told, Logger: slog.New(slog.DiscardHandler), Credentials: func() []string { return []string{held} }},
+		client: newAdapterClient(&redialer{dial: dial, sleep: sleep}, func() (string, string) { return "token", "" }),
+		run:    "turn-1", called: true, acted: map[string]bool{},
+	}
+	d.know(nil)
+	held = stepSecret
+
+	require.NoError(t, d.read(t.Context(), 0))
+
+	require.Len(t, told.steps, 1)
+	assert.Equal(t, "use [redacted]", told.steps[0].Label)
+}
+
+func TestSteps_PutsNoSecretOfARunningStepInWhatReachesThePlace(t *testing.T) {
+	stand := startStandIn(t)
+	stand.answer = func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, hosting.StepsSuffix) {
+			_, _ = w.Write([]byte(`{"watched":true}`))
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+	member := newTestReports(t, stand.client(t, &fakeClock{at: time.Now()})).member("mira")
+	member.TaskStarted("from Ada", "turn-1")
+	d := &Driver{cfg: DriverConfig{Tasks: member}, run: "turn-1"}
+	d.know(map[string]string{"TOKEN": stepSecret})
+	sent := func(words ...string) func() bool {
+		return func() bool {
+			return slices.ContainsFunc(stand.requests(), func(r received) bool {
+				return !slices.ContainsFunc(words, func(word string) bool { return !strings.Contains(r.body, word) })
+			})
+		}
+	}
+
+	called(d, agent.ToolCall{ID: "c1", Name: "Bash", Kind: agent.ToolKindCommand, Label: "use " + stepSecret, Subject: "echo " + stepSecret})
+	require.Eventually(t, sent(`"state":"running"`, `"label":"use [redacted]"`, `"command":"echo [redacted]"`), 5*time.Second, time.Millisecond)
+	piece(d, "c1", "said "+stepSecret+"\n")
+	require.Eventually(t, sent(`"state":"running"`, `"output":"said [redacted]\n"`), 10*time.Second, 10*time.Millisecond)
+
+	for _, r := range stand.requests() {
+		assert.NotContains(t, r.path+r.query+r.body+fmt.Sprint(r.header), stepSecret)
+	}
 }

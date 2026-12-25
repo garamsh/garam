@@ -15,6 +15,8 @@ const (
 	// newsEvery is the least between two reports that say only that the harness was heard of, well
 	// within the time a client waits before it says there is no news.
 	newsEvery = 30 * time.Second
+	// maxQueuedSteps is the most reports of steps held while the place takes none.
+	maxQueuedSteps = 8
 )
 
 // stepReports is what a member holds of the current task's steps. Its member's mu guards it.
@@ -126,7 +128,26 @@ func (m *member) queueStepsLocked(steps []daemon.StepContent) {
 		}
 	}
 	m.tasks = append(m.tasks, next)
+	m.boundStepsLocked()
 	signal(m.queued)
+}
+
+// boundStepsLocked drops the oldest queued report of steps past maxQueuedSteps, the one being sent aside: a
+// place that answers again is told the newest, and ends the steps of a task that ended. m.mu is held.
+func (m *member) boundStepsLocked() {
+	held := 0
+	for _, report := range m.tasks[1:] {
+		if report.steps != nil {
+			held++
+		}
+	}
+	for i := 1; held > maxQueuedSteps && i < len(m.tasks); i++ {
+		if m.tasks[i].steps != nil {
+			m.tasks = slices.Delete(m.tasks, i, i+1)
+			held--
+			i--
+		}
+	}
 }
 
 // joinSteps is before with what after says of each step, where one report holds the two.

@@ -918,6 +918,10 @@ func (d *Driver) settle(ctx context.Context, outcome agent.Outcome) error {
 		if again {
 			return nil
 		}
+		// A message stopped while its retry was awaited ends as stopped, not as the run before did.
+		if d.cfg.Stops.has(d.current.ID) {
+			outcome = agent.OutcomeStopped
+		}
 	}
 	return d.finish(ctx, outcome)
 }
@@ -943,7 +947,11 @@ func (d *Driver) askAgain(ctx context.Context) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		if record.Retry == RetryRun && !d.cfg.Stops.has(m.ID) {
+		// A stop ends the wait (STEPS-4).
+		if d.cfg.Stops.has(m.ID) {
+			return false, nil
+		}
+		if record.Retry == RetryRun {
 			d.attempt = record.Attempt
 			d.cfg.Logger.Info("task failed at an account; run again", "task", m.ID, "attempt", d.attempt)
 			d.run = taskRun(m.ID, d.attempt)

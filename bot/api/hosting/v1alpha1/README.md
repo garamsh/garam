@@ -184,7 +184,7 @@ Since 0.7.0. What the harness of a Bot's task says of the usage limits of the ac
 
 ## Steps
 
-Since 0.11.0. A step is a call of the task in hand, as interface 12's STEPS-2 has it, which the host reports so the place shows the person of the message what the task does (garam-bot ADR 0117).
+Since 0.12.0. A step is a call of the task in hand, as interface 12's STEPS-2 has it, which the host reports so the place shows the person of the message what the task does (garam-bot ADR 0117).
 
 - **STEPS-1.** `PUT .../bots/{name}/tasks/{task}/steps` takes a `StepsReport` for a Bot assigned to the instance, and answers 200 with a `StepsAnswer`.
   - **`{task}`** is the task in hand, as TASK-1 names it.
@@ -193,7 +193,7 @@ Since 0.11.0. A step is a call of the task in hand, as interface 12's STEPS-2 ha
   - **The client** reports a step as it starts and as it ends, in the order of the bot's task reports, so that it is taken between the task's start and its end. It takes secrets out of a step before it reports it (garam-bot ADR 0117 decision 4) and holds it to interface 12's STEPS-4. One answered 404, as a server of an earlier release answers, sends no more reports of steps for the instance's life.
 - **STEPS-2.** A place that keeps a Bot's activity MUST keep the steps of the task in hand for its message (TASK-1's `message`), as interface 12's STEPS-2 and STEPS-4 say, and time them by its own clock. It drops the steps of a task that is not in hand, or that names no message, and answers 200. A step still running when its task ends, or as TASK-5 ends the task in hand, is `cancelled`.
 - **STEPS-3.** `watched` is true while somebody reads the message's steps (interface 12's STEPS-3). While it is false the client MAY hold back a running step's output; it reports the output whole at the step's end either way. While it is true it reports the output that came at most once in 2 seconds.
-- **STEPS-4.** Since 0.11.0, `AssignedBot`'s `stopMessages` names the messages whose task the Bot is to stop: a message that was stopped after its task began (interface 12's STEPS-4). The place names each until the message is done, and wakes a held read of the assignment when it adds one (ASSIGN-2). The client MUST end the task of a named message that runs, by interface 2's TASK-2, and MUST NOT begin one for it. A message that never began is ended by the place and not named.
+- **STEPS-4.** Since 0.12.0, `AssignedBot`'s `stopMessages` names the messages whose task the Bot is to stop: a message that was stopped after its task began (interface 12's STEPS-4). The place names each until the message is done, and wakes a held read of the assignment when it adds one (ASSIGN-2). The client MUST end the task of a named message that runs, by interface 2's TASK-2, and MUST NOT begin one for it. A message that never began is ended by the place and not named.
 
 ## A message's environment
 
@@ -266,8 +266,8 @@ A client of interface 12 may give a message files, each whole, that the Bot's ta
 - **Release 0.9.0** adds the code `message_done` (ENV-4), so that a message removed while its client holds it never runs (garam-bot ADR 0113).
   - **A client of 0.8.0 at a server of 0.9.0** takes the refusal as a failure and asks again, so it gives the adapter no task of the message. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **Release 0.10.0** adds `AssignedBot`'s `resume` (DRAIN-3, garam ADR-0395). A client of 0.9.0 ignores it (T-2) and takes no message while it drains, so the server's stop then waits as interface 12's STOP-10 bounds it. The daemon serves this interface and runs its client in one binary, so the two move together.
-- **Release 0.11.0** adds the report of a task's steps (STEPS-1 to STEPS-3), a call, and `AssignedBot`'s `stopMessages` (STEPS-4).
-  - **A client of 0.11.0 at a server of 0.10.0** is answered 404 for a report of steps and sends no more (STEPS-1). **A client of 0.10.0** reports none and ignores `stopMessages` (T-2), so a stopped message of its Bot runs on. The daemon serves this interface and runs its client in one binary, so the two move together.
+- **Release 0.12.0** adds the report of a task's steps (STEPS-1 to STEPS-3), a call, and `AssignedBot`'s `stopMessages` (STEPS-4).
+  - **A client of 0.12.0 at a server of 0.11.0** is answered 404 for a report of steps and sends no more (STEPS-1). **A client of 0.11.0 or earlier** reports none and ignores `stopMessages` (T-2), so a stopped message of its Bot runs on. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the daemon and the cluster connector.
 

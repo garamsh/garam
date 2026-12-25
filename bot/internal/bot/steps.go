@@ -70,7 +70,11 @@ func (d *Driver) trackStep(event agent.Event) {
 			return
 		}
 		step := s.begin(d.run, event.Call, event.Parent)
-		if s.find(step.content.ID) < 0 {
+		// An identifier used again is a new call, which withholds what the earlier one did too.
+		if i := s.find(step.content.ID); i >= 0 {
+			step.secret = step.secret || s.open[i].secret
+			s.open[i] = step
+		} else {
 			s.open = append(s.open, step)
 		}
 		d.cfg.Tasks.Step(step.content)
@@ -80,7 +84,8 @@ func (d *Driver) trackStep(event agent.Event) {
 			return
 		}
 		step := s.open[i]
-		step.secret = step.secret || readsSecrets("", event.Update.Input)
+		step.secret = step.secret || readsSecrets("", event.Update.Input) ||
+			step.content.Kind == agent.ToolKindSearch && leftOut(event.Update.Input, event.Update.InputBytes)
 		if event.Update.Output == "" || step.secret {
 			return
 		}
@@ -140,9 +145,16 @@ func (s *runSteps) begin(run string, call *agent.ToolCall, parent string) *openS
 	if parent != "" {
 		content.Parent = stepID(run, parent)
 	}
-	subject := call.Subject
-	if call.SubjectBytes > 0 {
-		subject = trimAtGap(subject)
+	// A command that came cut is taken from its arguments where those came whole, so that its secrets
+	// are looked for in all of it.
+	subject, cut := call.Subject, call.SubjectBytes > 0
+	if cut && kind == agent.ToolKindCommand && call.InputBytes == 0 {
+		if command := commandOf(call.Input); command != "" {
+			subject, cut = command, false
+		}
+	}
+	if cut {
+		subject = trimAtGaps(subject)
 	}
 	if kind == agent.ToolKindCommand {
 		content.Command = cutBytes(r.Text(subject), daemon.MaxStepCommand)
@@ -151,8 +163,10 @@ func (s *runSteps) begin(run string, call *agent.ToolCall, parent string) *openS
 	}
 	return &openStep{
 		content: content,
-		// A command that came cut may name a file of secrets in what was left out.
-		secret: readsSecrets(call.Subject, call.Input) || kind == agent.ToolKindCommand && call.SubjectBytes > 0,
+		// A command that came cut may name a file of secrets in what was left out, and so may the
+		// arguments of a search that were left out whole.
+		secret: readsSecrets(subject, call.Input) || kind == agent.ToolKindCommand && cut ||
+			kind == agent.ToolKindSearch && leftOut(call.Input, call.InputBytes),
 	}
 }
 
@@ -266,20 +280,39 @@ func aroundCut(output string, cut *agent.Cut) (head, tail string) {
 	return head, tail
 }
 
-// trimAtGap takes out of a cut subject the word at each side of the … that stands for what was left
-// out, which may be part of a secret.
-func trimAtGap(subject string) string {
-	head, tail, ok := strings.Cut(subject, "…")
-	if !ok {
-		return subject
+// trimAtGaps takes out of a cut subject the words at each side of every …, one of which stands for what
+// was left out and may have parted a secret, and what follows one up to the end of a PEM block that began
+// in what was left out.
+func trimAtGaps(subject string) string {
+	const gap, spaces = "…", " \t\n"
+	var out strings.Builder
+	done := 0
+	for from := 0; ; {
+		at := strings.Index(subject[from:], gap)
+		if at < 0 {
+			break
+		}
+		at += from
+		from = at + len(gap)
+		rest, skip := subject[from:], 0
+		if end, ok := secretform.BlockEnds(rest); ok {
+			if begin, ok := secretform.BlockBegins(rest); !ok || begin >= end {
+				skip = end
+			}
+		}
+		if i := strings.IndexAny(rest[skip:], spaces); i >= 0 {
+			skip += i
+		} else {
+			skip = len(rest)
+		}
+		if start := strings.LastIndexAny(subject[:at], spaces) + 1; start >= done {
+			out.WriteString(subject[done:start])
+			out.WriteString(gap)
+		}
+		done = max(done, from+skip)
 	}
-	head = head[:strings.LastIndexAny(head, " \t\n")+1]
-	if i := strings.IndexAny(tail, " \t\n"); i >= 0 {
-		tail = tail[i:]
-	} else {
-		tail = ""
-	}
-	return head + "…" + tail
+	out.WriteString(subject[done:])
+	return out.String()
 }
 
 // outputEnds keeps both ends of a step's output and counts what was left out between them.
@@ -344,23 +377,36 @@ func knownKind(kind agent.ToolKind) bool {
 	}, kind)
 }
 
+// leftOut reports whether a call's arguments, of bytes bytes, were left out.
+func leftOut(input json.RawMessage, bytes int) bool { return bytes > 0 && len(input) == 0 }
+
+// commandOf is the command a call's arguments name, empty where they name none. A command of words is
+// joined by spaces.
+func commandOf(input json.RawMessage) string {
+	var args struct {
+		Command json.RawMessage `json:"command"`
+	}
+	// An input of another shape names none.
+	_ = json.Unmarshal(input, &args)
+	var command string
+	if json.Unmarshal(args.Command, &command) == nil {
+		return command
+	}
+	var words []string
+	_ = json.Unmarshal(args.Command, &words)
+	return strings.Join(words, " ")
+}
+
 // readsSecrets reports whether a call that acts on subject, with the arguments input, reads a file of
 // secrets.
 func readsSecrets(subject string, input json.RawMessage) bool {
 	var args struct {
-		Command  json.RawMessage `json:"command"`
-		FilePath string          `json:"file_path"`
-		Filepath string          `json:"filePath"`
-		Path     string          `json:"path"`
+		FilePath string `json:"file_path"`
+		Filepath string `json:"filePath"`
+		Path     string `json:"path"`
 	}
 	// An input of another shape names no file.
 	_ = json.Unmarshal(input, &args)
-	var command string
-	if json.Unmarshal(args.Command, &command) != nil {
-		var words []string
-		_ = json.Unmarshal(args.Command, &words)
-		command = strings.Join(words, " ")
-	}
-	return slices.ContainsFunc([]string{subject, command, cmp.Or(args.FilePath, args.Filepath), args.Path},
+	return slices.ContainsFunc([]string{subject, commandOf(input), cmp.Or(args.FilePath, args.Filepath), args.Path},
 		workredact.ReadsSecrets)
 }

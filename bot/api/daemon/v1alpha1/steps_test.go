@@ -23,6 +23,8 @@ func TestCheckStep_STEPS2(t *testing.T) {
 		"a state that is none":       func(s *v1alpha1.StepContent) { s.State = "waiting" },
 		"a label over 120":           func(s *v1alpha1.StepContent) { s.Label = strings.Repeat("a", v1alpha1.MaxStepTitle+1) },
 		"a subject of two lines":     func(s *v1alpha1.StepContent) { s.Subject = "a\nb" },
+		"a name that reorders text":  func(s *v1alpha1.StepContent) { s.Name = "a\u202eb" },
+		"a tool of no width":         func(s *v1alpha1.StepContent) { s.Tool = "a\u200bb" },
 		"a label that reorders text": func(s *v1alpha1.StepContent) { s.Label = "a\u202eb" },
 		"a title with a control":     func(s *v1alpha1.StepContent) { s.Title = "a\x1bb" },
 		"a subject of no width":      func(s *v1alpha1.StepContent) { s.Subject = "a\u200bb" },

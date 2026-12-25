@@ -97,7 +97,7 @@ import {
   RegistrationState,
   type SeatView,
 } from "./registeredBots";
-import { answeredInTime, type InboxNotices } from "./tasks";
+import { answeredInTime, type InboxNotices, TASK_CHANGED } from "./tasks";
 import { useOwnLock } from "./useOwnLock";
 import type {
   HeldComment,
@@ -1537,7 +1537,11 @@ function InboxOf({
                     notice.seat.organization
                   }
                   bots={ownBots}
-                  done={seatsRead.refresh}
+                  done={() => {
+                    seatsRead.refresh();
+                    // The count beside the menu is read again with it.
+                    dispatchEvent(new Event(TASK_CHANGED));
+                  }}
                 />
               )}
               {"answer" in notice && <Answer last={notice.answer.last} />}

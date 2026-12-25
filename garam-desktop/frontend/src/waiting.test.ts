@@ -2,7 +2,8 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { type TaskCalls, taskCalls, taskPort } from "./tasks";
-import { useYoursCount } from "./waiting";
+import type { SeatView } from "./registeredBots";
+import { useSeatCount, useYoursCount } from "./waiting";
 
 afterEach(cleanup);
 
@@ -37,4 +38,14 @@ test("reads the count again as soon as a task is answered", async () => {
   );
 
   await waitFor(() => expect(result.current).toBe(0));
+});
+
+test("counts the seat requests that wait for an answer", async () => {
+  const asked = { state: "asked", request: { byOrganization: true } };
+  const own = { state: "asked", request: { byOrganization: false } };
+  const core = {
+    seats: async () => [asked, own] as unknown as SeatView[],
+  };
+  const { result } = renderHook(() => useSeatCount(core, "inbox"));
+  await waitFor(() => expect(result.current).toBe(1));
 });

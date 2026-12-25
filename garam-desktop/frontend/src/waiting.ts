@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { type HubCore, OWNER } from "./hub";
+import { seatWaits } from "./InboxSeat";
 import { botChats } from "./orgChats";
 import { unreadOrg } from "./orgReads";
 import type { Core } from "./place";
@@ -77,6 +78,19 @@ export function useHeldCount(
     return all[0].length + all[1].length;
   }, [core]);
   return useMenuCount(read, shown);
+}
+
+// How many requests for a bot of the person's wait for an answer
+// (ADR-0394).
+export function useSeatCount(
+  core: Pick<Core, "seats"> | undefined,
+  shown: string | undefined,
+) {
+  const read = useCallback(
+    async () => (await answeredInTime(core!.seats())).filter(seatWaits).length,
+    [core],
+  );
+  return useMenuCount(core && read, shown);
 }
 
 // Sent as an open chat is read, so the mark beside Chat is read again.

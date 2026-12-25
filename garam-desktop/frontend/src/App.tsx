@@ -94,6 +94,7 @@ import {
 import { OProducts } from "./OProducts";
 import {
   useHeldCount,
+  useSeatCount,
   useUnreadChats,
   useWaitingCount,
   useYoursCount,
@@ -358,6 +359,7 @@ function Screens({ core }: { core: Core }) {
   const [yoursPartial, setYoursPartial] = useState(false);
   const yours = useYoursCount(core.tasks, shown, setYoursPartial);
   const held = useHeldCount(core, shown);
+  const seatsAsking = useSeatCount(signedIn ? core : undefined, shown);
   const { count: unread, read: unreadChats } = useUnreadChats(
     core,
     shown,
@@ -1051,7 +1053,7 @@ function Screens({ core }: { core: Core }) {
                         enter(screenOf(menu, orgId));
                       }}
                       waiting={org ? waiting : 0}
-                      yours={yours + held}
+                      yours={yours + held + seatsAsking}
                       yoursPartial={yoursPartial}
                       unread={unread}
                       search={() => {

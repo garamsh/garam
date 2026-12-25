@@ -40,7 +40,6 @@ export const seatsEn = {
   "seat.failed": "It could not be done: {reason}",
   "seat.hide": "Stop showing the instructions",
   "seat.instructions": "Instructions",
-  "seat.instructionsHidden": "The instructions are shown once you are asked",
   "seat.job": "Job",
   "seat.leftOut": "{count} rights not given",
   "seat.mail": "Write a message",
@@ -80,6 +79,23 @@ export const seatsEn = {
   "seat.waiting.next": "{count} open tasks go to the next bot",
   "seat.waits": "{tasks} tasks and {messages} messages waiting",
   "inbox.reasonSeat": "Seat",
+  "seat.accept.reach":
+    "A bot that is deceived can use the AI sign-in and reach what that account has connected, such as connectors",
+  "seat.apply": "Apply",
+  "seat.apply.new": "Apply for a new seat",
+  "seat.apply.seat": "Apply for a seat",
+  "seat.apply.title": "Apply for the {name} seat",
+  "seat.delete.bot": "{bot} leaves the seat",
+  "seat.request.changed":
+    "{organization} changed the instructions of the '{name}' seat",
+  "seat.request.subject": "{organization} asks you to take the '{name}' seat",
+  "seat.teams": "Change teams",
+  "seat.teams.botStays": "The bot already in the seat keeps its teams",
+  "seat.teams.failed":
+    "The {name} seat was added, but not the teams' rights. Change its teams from its menu",
+  "seat.teams.ok": "OK",
+  "seat.withdraw": "Withdraw application",
+  "seat.withdraw.title": "Withdraw the application for {name}?",
   "error.registeredbot.seat_changed": "The seat changed. Open it again",
   "error.registeredbot.seat_engine": "A seat’s bot runs on Claude or Codex",
   "error.registeredbot.developer_mode":

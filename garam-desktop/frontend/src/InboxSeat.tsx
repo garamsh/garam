@@ -101,6 +101,7 @@ export function InboxSeat({
   return (
     <SeatsProvider env={env}>
       <SeatRequest
+        organization={organization}
         when={format.dateTime(seatAt(seat), {
           dateStyle: "medium",
           timeStyle: "short",

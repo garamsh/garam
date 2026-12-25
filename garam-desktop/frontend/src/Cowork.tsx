@@ -16,6 +16,7 @@ import {
 } from "@garam/design/cowork/page/use-page";
 import type { Page, Role } from "@garam/design/cowork/port/model";
 import type { Named } from "@garam/design/cowork/port/port";
+import { CoworkMenu } from "@garam/design/cowork/menu/cowork-menu";
 import { PageTree } from "@garam/design/cowork/tree/page-tree";
 import { movedNotice } from "@garam/design/cowork/tree/moved";
 import {
@@ -27,6 +28,8 @@ import { sendToDrawer } from "@garam/design/cowork/files/drawer-uploads";
 import { useUploads } from "@garam/design/cowork/files/upload";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
 import { forgetHeld, useHeldScroll } from "@garam/design/hooks/use-held";
+import { cn } from "@garam/design/lib/utils";
+import { MenuProvider } from "@garam/design/menu/env";
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -344,6 +347,7 @@ function SpaceCowork({
   opening?: CoworkOpening;
 }) {
   const t = useT();
+  const menuEnv = useMemo(() => ({ t }), [t]);
   const { spoken } = useLanguage();
   const cowork = useMemo(() => core.coworkSpace(space), [core, space]);
   const people = useRead(cowork.people);
@@ -726,17 +730,48 @@ function SpaceCowork({
     ...(space === "" && { shareRoles: ["comment", "edit"] }),
   };
 
+  // An organization's tree stands in Cowork's own menu; the person's
+  // documents keep theirs under the menu's row.
+  const listed = (tree: React.ReactNode) =>
+    space === "" ? (
+      tree
+    ) : (
+      <MenuProvider env={menuEnv}>
+        <CoworkMenu
+          words={{
+            recent: t("cowork.home"),
+            favorites: t("star.favorites"),
+            pages: env.t("pages"),
+            untitled: t("cowork.untitled"),
+          }}
+          recent={{ onSelect: () => go(null), current: place.at === "home" }}
+          favorites={pinned.map((p) => ({
+            id: p.id,
+            icon: kindIcon(port.stored(p.id)?.kind),
+            title: p.title,
+            current: current === p.id,
+            onSelect: () => go(p.id),
+          }))}
+        >
+          {tree}
+        </CoworkMenu>
+      </MenuProvider>
+    );
+
   return (
     <CoworkProvider env={env}>
       <InColumn>
-        {/* Out to the column's edges: a tree row starts where the
-          menu's own rows do. */}
         <nav
           ref={treeScroll}
           aria-label={title}
-          className="-ml-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
+          className={cn(
+            "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto",
+            // Out to the column's edges: a tree row under a menu's row
+            // starts where the menu's own rows do.
+            space === "" && "-ml-4",
+          )}
         >
-          {pinned.length > 0 && (
+          {space === "" && pinned.length > 0 && (
             <section aria-label={t("cowork.pinned")}>
               <h2 className="px-2 text-xs text-muted-foreground">
                 {t("cowork.pinned")}
@@ -762,29 +797,31 @@ function SpaceCowork({
               </ul>
             </section>
           )}
-          <PageTree
-            pages={plain}
-            current={current}
-            roleOn={(p) => (port.stored(p.id)?.role as never) ?? null}
-            rules={{ owner: space === "" ? OWNER : "", orgDefault: "edit" }}
-            onOpen={go}
-            onNewPage={(parent) => void newPage(parent)}
-            iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
-            onMove={(to) => moveAndSay(to.id, to.parent, to.before)}
-            onTrash={(id) => void trashFromTree(id)}
-            onDrawer={
-              drawers
-                ? (id, on) =>
-                    port.setDrawer &&
-                    void write(port.setDrawer(id, on).catch(drawerRefused))
-                : undefined
-            }
-            mayBeDrawer={mayBeDrawer}
-            onFiles={(id, files, folder) => {
-              if (folder) setFailure(env.t("drawer.noFolders"));
-              sendToDrawer(env, id, files);
-            }}
-          />
+          {listed(
+            <PageTree
+              pages={plain}
+              current={current}
+              roleOn={(p) => (port.stored(p.id)?.role as never) ?? null}
+              rules={{ owner: space === "" ? OWNER : "", orgDefault: "edit" }}
+              onOpen={go}
+              onNewPage={(parent) => void newPage(parent)}
+              iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
+              onMove={(to) => moveAndSay(to.id, to.parent, to.before)}
+              onTrash={(id) => void trashFromTree(id)}
+              onDrawer={
+                drawers
+                  ? (id, on) =>
+                      port.setDrawer &&
+                      void write(port.setDrawer(id, on).catch(drawerRefused))
+                  : undefined
+              }
+              mayBeDrawer={mayBeDrawer}
+              onFiles={(id, files, folder) => {
+                if (folder) setFailure(env.t("drawer.noFolders"));
+                sendToDrawer(env, id, files);
+              }}
+            />,
+          )}
         </nav>
       </InColumn>
       <div

@@ -1,13 +1,13 @@
 "use client";
 
-import { ListIcon, type LucideIcon, PaperclipIcon } from "lucide-react";
+import { ListIcon, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Place, type MenuPlace } from "../../menu/place";
+import { MenuEntry, MenuGroup } from "../../menu/entry";
+import type { MenuPlace } from "../../menu/place";
 
 export interface CoworkMenuWords {
   recent: string;
-  files: string;
   favorites: string;
   pages: string;
   untitled: string;
@@ -26,11 +26,6 @@ export interface CoworkScreen extends MenuPlace {
   current?: boolean;
 }
 
-const ROW =
-  "flex w-full items-center gap-2.5 rounded-md px-3 text-left text-sm text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current]:bg-sidebar-accent aria-[current]:text-sidebar-accent-foreground";
-
-const LABEL = "px-3 pt-3.5 pb-1.5 text-xs text-muted-foreground";
-
 /**
  * What the menu holds once Cowork is entered (ADR-0423): the pages
  * changed last, the files, the person's favorites and the tree. The way
@@ -39,58 +34,33 @@ const LABEL = "px-3 pt-3.5 pb-1.5 text-xs text-muted-foreground";
 export function CoworkMenu({
   words,
   recent,
-  files,
   favorites,
   children,
 }: {
   words: CoworkMenuWords;
   recent: CoworkScreen;
-  /** Absent in an app that has no screen of files. */
-  files?: CoworkScreen;
   favorites: readonly Favorite[];
   /** The tree of pages. */
   children: ReactNode;
 }) {
-  const screen = (to: CoworkScreen, Icon: LucideIcon, name: string) => (
-    <Place
-      to={to}
-      aria-current={to.current ? "page" : undefined}
-      className={`${ROW} h-8.5 aria-[current]:font-semibold max-md:h-11`}
-    >
-      <Icon aria-hidden className="size-4 shrink-0" />
-      <span className="truncate">{name}</span>
-    </Place>
-  );
   return (
-    <div className="flex flex-col">
-      <div className="flex flex-col gap-px">
-        {screen(recent, ListIcon, words.recent)}
-        {files && screen(files, PaperclipIcon, words.files)}
-      </div>
+    <div className="flex flex-col gap-3">
+      <ul>
+        <MenuEntry {...recent} icon={ListIcon} label={words.recent} />
+      </ul>
       {favorites.length > 0 && (
-        <section aria-label={words.favorites}>
-          <h2 className={LABEL}>{words.favorites}</h2>
-          <ul>
-            {favorites.map(({ id, icon: Icon, title, current, ...to }) => (
-              <li key={id}>
-                <Place
-                  to={to}
-                  aria-current={current ? "page" : undefined}
-                  className={`${ROW} h-8 max-md:h-11`}
-                >
-                  <Icon
-                    aria-hidden
-                    className="size-4 shrink-0 text-muted-foreground"
-                  />
-                  <span className="truncate">{title || words.untitled}</span>
-                </Place>
-              </li>
+        <div>
+          <MenuGroup label={words.favorites}>
+            {favorites.map(({ id, title, ...one }) => (
+              <MenuEntry key={id} {...one} label={title || words.untitled} />
             ))}
-          </ul>
-        </section>
+          </MenuGroup>
+        </div>
       )}
       <section aria-label={words.pages}>
-        <h2 className={LABEL}>{words.pages}</h2>
+        <h2 className="px-2.5 pt-1 pb-1.5 text-xs text-muted-foreground">
+          {words.pages}
+        </h2>
         {children}
       </section>
     </div>

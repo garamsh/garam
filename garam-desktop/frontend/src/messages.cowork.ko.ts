@@ -3,6 +3,7 @@ import type { coworkEn } from "./messages.cowork.en";
 // Cowork의 말입니다. messages.ko.ts에서 `ko`에 합칩니다.
 export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "menu.cowork": "Cowork",
+  "cowork.find": "Cowork에서 찾기",
   "cowork.pinned": "고정됨",
   "cowork.pin": "고정",
   "cowork.unpin": "고정 해제",

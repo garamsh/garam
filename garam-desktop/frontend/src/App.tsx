@@ -636,6 +636,23 @@ function Screens({ core }: { core: Core }) {
   };
   const openAccounts = () =>
     enter(screenOf("settings"), { drill: true, section: "ai" });
+  // Inside the chosen organization's Cowork the menu is Cowork's own
+  // (ADR-0423), and its way back leads where it was entered from.
+  const coworkMenu = active === "cowork" && !signingIn && screenOrgId === orgId;
+  const before = useRef<{
+    to: Target;
+    drill: boolean;
+    section: SettingsSection;
+  }>(undefined);
+  useEffect(() => {
+    if (active && active !== "cowork" && !signingIn)
+      before.current = { to: screenOf(active), drill: !folded, section };
+  });
+  const goBack = () => {
+    const last = before.current;
+    if (last) enter(last.to, { drill: last.drill, section: last.section });
+    else enter(screenOf("chat"));
+  };
   // Which Cowork a page is in: an organization's, or the person's own
   // documents.
   const coworkOf = (space: string): Target => ({
@@ -674,6 +691,11 @@ function Screens({ core }: { core: Core }) {
   // Shows Cowork and has it do one thing of its own.
   const askCowork = (ask: Extract<CoworkOpening, { ask: unknown }>["ask"]) => {
     enter(coworkOf(coworkAt));
+    setOpening({ ask });
+  };
+  // The chosen organization's Cowork, from its row in the menu.
+  const askOrgCowork = (ask: "drawer" | "trash") => {
+    enter(coworkOf(orgId));
     setOpening({ ask });
   };
   // What the search finds besides the menus: the space's pages and,
@@ -951,10 +973,11 @@ function Screens({ core }: { core: Core }) {
                   // A screen of another organization than the menu's
                   // keeps its list beside itself.
                   nests={
-                    !!active &&
-                    NESTS.has(active as MenuKey) &&
-                    (active !== "admin" || admin) &&
-                    (!ofOrganization(active) || screenOrgId === orgId)
+                    coworkMenu ||
+                    (!!active &&
+                      NESTS.has(active as MenuKey) &&
+                      (active !== "admin" || admin) &&
+                      (!ofOrganization(active) || screenOrgId === orgId))
                   }
                   column={
                     <SpaceMenu
@@ -1000,6 +1023,56 @@ function Screens({ core }: { core: Core }) {
                       search={() => setCommandsOpen(true)}
                       settings={() => enter(screenOf("settings"))}
                       settingsCurrent={active === "settings"}
+                      entered={
+                        coworkMenu
+                          ? {
+                              title: wordOf("cowork"),
+                              back: { onSelect: goBack },
+                              action: (
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("cowork.ui.newPage")}
+                                  title={t("cowork.ui.newPage")}
+                                  onClick={() => askCowork("top")}
+                                >
+                                  <PlusIcon aria-hidden />
+                                </Button>
+                              ),
+                              find: {
+                                label: t("cowork.find"),
+                                run: () => setCommandsOpen(true),
+                              },
+                            }
+                          : undefined
+                      }
+                      coworkMore={
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              data-more
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={t("cowork.ui.more")}
+                              title={t("cowork.ui.more")}
+                            >
+                              <MoreHorizontalIcon aria-hidden />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-auto">
+                            <DropdownMenuItem
+                              onSelect={() => askOrgCowork("drawer")}
+                            >
+                              {t("cowork.ui.newDrawer")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() => askOrgCowork("trash")}
+                            >
+                              {t("cowork.trash")}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      }
                       account={
                         <>
                           {keyringLocked && (
@@ -1035,7 +1108,7 @@ function Screens({ core }: { core: Core }) {
                           >
                             <PlusIcon aria-hidden />
                           </Button>
-                        ) : active === "cowork" || active === "documents" ? (
+                        ) : active === "documents" ? (
                           <>
                             <Button
                               variant="ghost"

@@ -8,7 +8,6 @@ import { CoworkMenu, type CoworkMenuWords } from "../cowork-menu";
 
 const words: CoworkMenuWords = {
   recent: "Recent",
-  files: "Files",
   favorites: "Favorites",
   pages: "Pages",
   untitled: "Untitled",
@@ -43,23 +42,15 @@ describe("CoworkMenu", () => {
     );
   });
 
-  it("draws the files only where the app has that screen", () => {
-    draw();
-    expect(screen.queryByText("Files")).toBeNull();
-
-    draw({ files: { onSelect: () => {} } });
-    expect(screen.getByRole("button", { name: "Files" })).toBeVisible();
-  });
-
   it("lists the favorites above the tree, and no empty group", async () => {
     draw();
-    expect(screen.queryByRole("region", { name: "Favorites" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Favorites" })).toBeNull();
 
     const open = vi.fn();
     draw({
       favorites: [{ id: "a", icon: FileTextIcon, title: "", onSelect: open }],
     });
-    const group = screen.getByRole("region", { name: "Favorites" });
+    const group = screen.getByRole("list", { name: "Favorites" });
     await userEvent.click(
       within(group).getByRole("button", { name: "Untitled" }),
     );

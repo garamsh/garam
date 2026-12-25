@@ -44,12 +44,15 @@ export function GiveTask({
   // A press before the people are read says so; the window does not open
   // by itself later.
   const [missed, setMissed] = useState(false);
+  const [pressed, setPressed] = useState(on);
+  if (on !== pressed) {
+    setPressed(on);
+    if (on) setMissed(!ready);
+  }
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a press
   useEffect(() => {
-    if (!on) return;
-    setMissed(!ready);
-    if (!ready) close();
-  }, [on]);
+    if (on && missed) close();
+  }, [on, missed]);
   if (!on || !port || !writer)
     return missed ? (
       <p role="alert" className="text-sm text-muted-foreground">

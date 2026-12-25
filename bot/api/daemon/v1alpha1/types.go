@@ -418,6 +418,8 @@ type Message struct {
 	// Suggestion is what the harness suggests the person says next, of a completed message that asked
 	// for it, while the daemon that took it runs: it is kept in memory alone (MSG-14). Since 0.40.0.
 	Suggestion string `json:"suggestion,omitempty"`
+	// NewsAt is when the place last heard of anything the message's task did (STEPS-5). Since 0.41.0.
+	NewsAt *time.Time `json:"newsAt,omitempty"`
 }
 
 // MaxForgotten is the most messages one request forgets (MSG-13). Since 0.32.0.

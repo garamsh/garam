@@ -17,6 +17,8 @@ export interface Person {
   owner?: string;
   // Only a bot is ever at work.
   status?: BotStatus;
+  // The line they say of what they do.
+  about?: string;
   // What the person is on, of the tasks the viewer may read.
   doing?: string;
 }
@@ -28,6 +30,7 @@ interface Read {
   peopleUnread: boolean;
   presence: { who: string; status: string; doing?: string }[];
   doing: ReadonlyMap<string, string>;
+  abouts: ReadonlyMap<string, string>;
 }
 
 const STATUSES = ["online", "away", "offline", "working"] as const;
@@ -62,10 +65,11 @@ export function useTeams(port: TeamsPort, org: string) {
     ]).then(
       ([teams, people, bots, presence, doing, partly]) => {
         if (!current) return;
-        setData({
+        setData((before) => ({
           teams,
           presence,
           doing: doing ?? new Map(),
+          abouts: before?.abouts ?? new Map(),
           botsUnread: !bots || partly,
           peopleUnread: !people,
           people: [
@@ -83,8 +87,16 @@ export function useTeams(port: TeamsPort, org: string) {
               bot: true,
             })),
           ],
-        });
+        }));
         setFailure(undefined);
+        // Read apart, so that no screen waits for them; a line not read
+        // leaves the role in its place.
+        const ids = [...(people ?? []), ...(bots ?? [])].map(({ id }) => id);
+        if (port.abouts && ids.length)
+          void port.abouts(org, ids).then(
+            (abouts) => current && setData((now) => now && { ...now, abouts }),
+            () => undefined,
+          );
         // A team gone since is forgotten; one read before keeps its
         // members until it answers again.
         setMembers(
@@ -130,6 +142,7 @@ export function useTeams(port: TeamsPort, org: string) {
         one.id,
         {
           ...one,
+          about: data?.abouts.get(one.id),
           status: STATUSES.find((s) => s === reported.get(one.id)?.status),
           doing: data?.doing.get(one.id) || reported.get(one.id)?.doing,
         },

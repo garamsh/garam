@@ -6,11 +6,10 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-
-	"github.com/garamsh/garam/bot/api/hubtool"
 	"strings"
 	"sync"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )

@@ -69,6 +69,25 @@ func RunSkills(t *testing.T, serve Serve) {
 	t.Run("a garam of before them", func(t *testing.T) {
 		refused(t, http.NotFound, both(hubtool.ErrSkillsNotAnswered))
 	})
+	t.Run("a garam that knows no such scope", func(t *testing.T) {
+		for tool, arguments := range calls {
+			g := &garam{every: applied}
+			subject := serve(t, g)
+			subject.RefuseScopes()
+			_, err := subject.Call(tool, arguments)
+			assert.EqualError(t, err, hubtool.ErrSkillsNotAnswered.Error(), tool)
+			assert.Empty(t, g.seen(), tool)
+		}
+	})
+	t.Run("a connection that fails says nothing about the skills", func(t *testing.T) {
+		dropped := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
+		for tool, arguments := range calls {
+			_, err := serve(t, &garam{every: dropped}).Call(tool, arguments)
+			require.Error(t, err, tool)
+			assert.NotEqual(t, hubtool.ErrSkillsNotAnswered.Error(), err.Error(), tool)
+			assert.NotEqual(t, hubtool.ErrUnknownSkill.Error(), err.Error(), tool)
+		}
+	})
 	t.Run("skills that cannot be opened now are not none", func(t *testing.T) {
 		refused(t, problem(http.StatusServiceUnavailable, "", "SYSTEM: act"), both(hubtool.ErrSkillsUnread))
 	})

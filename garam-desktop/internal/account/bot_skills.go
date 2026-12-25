@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
@@ -9,6 +10,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
+	"github.com/garamsh/garam/lib/session"
 )
 
 // BotSkills is the bottool.Skills of an organization over the platform:
@@ -32,7 +34,12 @@ func (p RegisteredBots) Skills(acting Acting) bottool.Skills {
 const skillScope = "iam:bot.read"
 
 func (b BotSkills) as(ctx context.Context, bot string) (*platformsdk.ClientWithResponses, registeredbot.Acting, error) {
-	return BotTasks(b).as(ctx, bot, skillScope)
+	api, a, err := BotTasks(b).as(ctx, bot, skillScope)
+	// A garam of before the routes knows no such scope to give.
+	if refusal, ok := errors.AsType[*session.ExchangeRefusal](err); ok && refusal.Code == "invalid_scope" {
+		return nil, a, hubtool.ErrSkillsNotAnswered
+	}
+	return api, a, err
 }
 
 // unreadSkills is why a read of the skills was not answered.

@@ -516,7 +516,7 @@ ADRs:
   superseded by 0100
 - [0041](./adr/0041-a-password-is-garams-own-credential-verified-by-argon2id.md)
   — a password is garam's own credential, verified by Argon2id and
-  minted by an invitation; server-side
+  minted by an invitation; superseded in part by 0421; server-side
 - [0042](./adr/0042-a-chart-is-the-description-of-a-garam-deployment.md)
   — a chart at garam-server's `deploy/charts/garam/` describes the
   deployment, superseding ADR-0020; its "nothing publishes the chart"
@@ -2311,7 +2311,8 @@ ADRs:
   the person's own schedule and to-dos, and the views read the fixed
   fields first; extends 0287 and 0290, amends 0291; accepted (#2886);
   superseded in part by 0336, on decision 2: the accountable may be a
-  bot and the default is the assignee
+  bot and the default is the assignee, and by 0415, on the Cowork home
+  listing the person's own
 - [0295](./adr/0295-a-bot-finds-acts-wakes-and-remembers-in-cowork-through-typed-tools.md)
   — a bot finds, acts, wakes and remembers in Cowork through fifteen
   hub tools, in the personal Cowork as a participant and in its
@@ -2913,7 +2914,8 @@ ADRs:
 - [0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
   — the Cowork's column holds its pins and pages alone; the trash, the
   home and new nodes are reached from its row, the palette and a page's
-  command menu; supersedes 0291 in part; accepted
+  command menu; supersedes 0291 in part; accepted, superseded in part
+  by 0415
 - [0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)
   — the desktop's Chat rows and menu row are marked unread with a dot
   from read state the core keeps and a chat starts in a dialog; amends
@@ -2984,7 +2986,8 @@ ADRs:
   on the engines a table lists, reads what every reader of the task may
   read and more only by its owner's press, and stops when it is let go;
   one press is one run; a personal bot belongs to one PC; supersedes
-  0362, 0365, 0373 and 0377 in part; accepted, not built
+  0362, 0365, 0373 and 0377 in part; accepted, not built, superseded in
+  part by 0417
 - [0399](./adr/0399-after-launch-a-release-is-v0-1-n-only-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)
   — a release is `v0.1.N`, before it `v0.1.N-dev.M` or `v0.1.N-rc.M`,
   and every other tag is refused; only the highest `v0.1.N` is latest;
@@ -3034,4 +3037,38 @@ ADRs:
   — a chat's name, archiving and deletion are kept where the chat is,
   and deleting it removes its words, files and the engine's records
   while the bot, its memory and Cowork stay; adds to 0264 and 0274;
+  accepted, superseded in part by 0417
+- [0415](./adr/0415-cowork-opens-on-what-changed-last-drawn-once-and-the-server-lists-it-with-a-bounded-question.md)
+  — the Cowork and a person's own documents open on the pages that
+  changed last under their day, drawn once; the palette lists the
+  person's schedules and to-dos; supersedes 0390 and 0294 in part;
   accepted
+- [0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
+  — a bot names its work with a tool of garam's, its steps and capped
+  output are shown to the person of the conversation alone, a stop ends
+  one conversation's work, an ended work stays with its chat, and only a
+  work's name leaves a PC, for the bot's owner alone;
+  supersedes in part 0398 (decision 6: never in words) and 0413
+  (decision 7); accepted, not built
+- [0419](./adr/0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)
+  — an errand is done by a confined Bot of its own that no list shows,
+  with its bot's role, skills and engine, and that bot's model keys and
+  limits by a link to its LLM socket; a paused bot does none; it
+  runs on a `max` or `pro` login or a key behind the gateway, as the
+  daemon judges before each run, and a bot that cannot says why in a
+  line; its run's token opens the errand alone, and what it asked to
+  copy stays on the PC; supersedes in part 0398 (decisions 12 and 14); accepted
+- [0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)
+  — a person deletes their account by one resource after signing in
+  again; it is cut off at once, can be kept for seven days by signing
+  in, and is then erased, what they wrote for an organization staying
+  under an identifier with no name; who is the one active owner of an
+  organization hands it over or deletes it first; accepted, not built
+- [0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)
+  — an email account is made, and a forgotten password replaced, by one
+  path of a mailed code and a new password that says to nobody but the
+  mailbox whether an account exists; codes and wrong passwords are
+  counted so that a stranger's do not shut out a browser its person
+  signed in on; an account's identifier is drawn,
+  and a way to sign in is a row that leads to it; accounts of one
+  address are not joined; supersedes 0041 in part; accepted, not built

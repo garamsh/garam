@@ -1,0 +1,153 @@
+package place
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"k8s.io/apimachinery/pkg/api/equality"
+)
+
+// confinedSince is the release that runs a confined Bot and says why a
+// Bot could not be one (OBJ-11).
+const confinedSince = "0.36.0"
+
+// annotationErrand marks a Bot that does an errand of the Bot it names.
+// No list of the owner's Bots has it.
+const annotationErrand = "garam.sh/errand"
+
+// errandHosts are the hosts an errand's Bot reaches: its engine's own.
+// It is never empty, since a Bot that names none is held to none.
+var errandHosts = []string{"api.anthropic.com", "platform.claude.com"}
+
+// Configuration the Bot of an errand has as its owner's has it: the
+// skills, and the text its harness reads beside the instructions.
+const (
+	skillsFolder = "skills/"
+	guideFile    = "CLAUDE.md"
+)
+
+// ConfinedReason answers why the Bot name would do no work confined, as
+// the daemon names it and empty where it would. A daemon that knows no
+// confined Bot is ErrUnsupported.
+func (c *Client) ConfinedReason(ctx context.Context, name string) (string, error) {
+	if err := c.requires(ctx, confinedSince); err != nil {
+		return "", err
+	}
+	bot, err := c.Describe(ctx, name)
+	return bot.confinedReason, err
+}
+
+// Files answers what the Bot's configuration holds of its skills, by
+// each file's path in the skills' folder, and its guide.
+func (d Described) Files() (skills map[string]string, guide string) {
+	skills = map[string]string{}
+	for _, f := range d.object.Spec.Persona.Config {
+		if path, ok := strings.CutPrefix(f.Path, skillsFolder); ok {
+			skills[path] = f.Content
+		} else if f.Path == guideFile {
+			guide = f.Content
+		}
+	}
+	return skills, guide
+}
+
+// errandBot is the Bot name that does errands of the owner's Bot of: who
+// it is, its skills, its engine and its accounts, and nothing else it
+// has. Each field is named, so one added to a Bot is not carried unseen.
+// It works where the host sandbox keeps it, whatever place the owner's
+// Bot works in.
+func errandBot(name string, of Described, soul, instructions string) declared.Bot {
+	was := of.object.Spec
+	bot := declared.Bot{}
+	bot.Name = name
+	bot.Annotations = map[string]string{annotationErrand: of.Name}
+	bot.Spec.Persona = declared.Persona{Role: was.Persona.Role, Soul: soul, Instructions: instructions}
+	for _, f := range was.Persona.Config {
+		if f.Path == guideFile || strings.HasPrefix(f.Path, skillsFolder) {
+			bot.Spec.Persona.Config = append(bot.Spec.Persona.Config, f)
+		}
+	}
+	bot.Spec.Agent = declared.Agent{
+		Harness: was.Agent.Harness, Model: was.Agent.Model, WorkerModel: was.Agent.WorkerModel,
+		Accounts: slices.Clone(was.Agent.Accounts), Auth: was.Agent.Auth, PaidKeys: was.Agent.PaidKeys, Confined: true,
+	}
+	declareHub(&bot.Spec)
+	for _, host := range errandHosts {
+		bot.Spec.Permissions.Egress = append(bot.Spec.Permissions.Egress, declared.EgressPermission{Host: host})
+	}
+	bot.Spec.Workspaces = []declared.WorkspaceAttachment{{Name: homeWorkspace, Template: &declared.WorkspaceTemplate{
+		Class: KindHostSandbox.Class(), Lifetime: declared.LifetimeBot,
+	}}}
+	bot.Spec.Placement = declared.PlacementShared
+	return bot
+}
+
+// DeclareErrand writes the Bot name that does errands of the owner's Bot
+// of, with soul and instructions, as that Bot is now. A Bot of the name
+// is stopped first, and keeps its workspace.
+func (c *Client) DeclareErrand(ctx context.Context, name, of, soul, instructions string) error {
+	if err := c.requires(ctx, confinedSince); err != nil {
+		return err
+	}
+	owners, err := c.Describe(ctx, of)
+	if err != nil {
+		return err
+	}
+	bot := errandBot(name, owners, soul, instructions)
+	held, err := c.Describe(ctx, name)
+	if errors.Is(err, ErrNotFound) {
+		_, err = c.Create(ctx, OfBot(bot))
+		return err
+	}
+	if err != nil {
+		return err
+	}
+	if held.object.Annotations[annotationErrand] == "" {
+		return ErrOwnerConflict
+	}
+	if held, err = c.StopErrand(ctx, name); err != nil {
+		return err
+	}
+	if equality.Semantic.DeepEqual(held.object.Spec, bot.Spec) {
+		return nil
+	}
+	_, err = c.Replace(ctx, OfBot(bot), held.Revision)
+	return err
+}
+
+// StopErrand stops the errand's Bot name at once, ending its task, and
+// answers it once it has stopped.
+func (c *Client) StopErrand(ctx context.Context, name string) (Described, error) {
+	bot, err := c.Describe(ctx, name)
+	if err != nil || bot.Stopped {
+		return bot, err
+	}
+	if _, err := c.Stop(ctx, name, StopNow); err != nil {
+		return Described{}, err
+	}
+	if err := c.awaitStopped(ctx, name); err != nil {
+		return Described{}, err
+	}
+	return c.Describe(ctx, name)
+}
+
+// ErrandBots answers the names of the Bots that do errands.
+func (c *Client) ErrandBots(ctx context.Context) ([]string, error) {
+	objects, err := c.list(ctx, v1alpha1.KindBot)
+	if err != nil {
+		return nil, err
+	}
+	names := []string{}
+	for _, e := range objects {
+		if name, ok := errandOf(e); ok {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names, nil
+}

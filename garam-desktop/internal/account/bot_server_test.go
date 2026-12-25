@@ -32,6 +32,8 @@ type seen struct {
 type botGaram struct {
 	issuer *issuertest.Issuer
 	handle func(w http.ResponseWriter, r *http.Request, path string)
+	// person answers what the signed-in person calls, nil for nothing.
+	person func(w http.ResponseWriter, r *http.Request, path string)
 
 	mu    sync.Mutex
 	calls []seen
@@ -43,6 +45,10 @@ func (g *botGaram) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "DPoP ")
+	if !ok && g.person != nil {
+		g.person(w, r, strings.TrimPrefix(r.URL.Path, "/api"))
+		return
+	}
 	if !ok || r.Header.Get("DPoP") == "" {
 		w.WriteHeader(http.StatusUnauthorized)
 		return

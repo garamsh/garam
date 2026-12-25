@@ -66,7 +66,7 @@ export function botStateWord(kind: Kind, t: Say): string {
 // stateOf picks a Bot's one state. A pause the person set outranks what
 // the daemon reports, and a fault outranks the task it interrupted.
 export function stateOf(
-  { stopped, stopping, fault, activity: { current }, available }: Bot,
+  { stopped, stopping, fault, activity: { current }, available, keySpent }: Bot,
   t: Say,
   time: (at: string) => string,
   // A time that may be of another day.
@@ -106,6 +106,10 @@ export function stateOf(
         : t("state.afterItsTask"),
       since: current?.startedAt,
     };
+  }
+  // The daemon does not know it: its gateway refuses the key's requests.
+  if (keySpent) {
+    return { kind: "notReady", sentence: t("state.keyLimit") };
   }
   if (current) {
     return {

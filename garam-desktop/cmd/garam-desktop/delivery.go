@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -10,6 +11,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	bottooldaemon "github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
+	"github.com/garamsh/garam/garam-desktop/internal/errand"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/presence"
@@ -36,6 +38,11 @@ type delivery struct {
 	apps *tokenbroker.Binder
 	// presence tells garam what this PC's bots are doing (ADR-0398).
 	presence presence.Service
+	// errands runs the tasks given to the owner's personal bots
+	// (ADR-0398).
+	errands *errand.Service
+	// running is done once the errands at work have stopped.
+	running sync.WaitGroup
 }
 
 // carrierEvery is how often the carrier asks the organizations.
@@ -47,13 +54,16 @@ func (d *delivery) ServiceStartup(ctx context.Context, _ application.ServiceOpti
 	go app.NewCourier(d.messages, place.ClockSleep).Run(ctx, func(err error) { log.Print(err) })
 	go d.tools.Run(ctx, func(err error) { log.Print(err) })
 	go d.carry(ctx)
+	d.running.Go(func() { d.errands.Run(ctx, func(err error) { log.Print(err) }) })
 	go d.presence.Run(ctx, func(err error) { log.Print(err) })
 	return nil
 }
 
 // ServiceShutdown tells garam this PC runs no bot any more. A failure
-// is logged and holds no quit: what garam holds ages out.
+// is logged and holds no quit: what garam holds ages out. The errands
+// at work are waited for, which their quit bounds.
 func (d *delivery) ServiceShutdown() error {
+	d.running.Wait()
 	if err := d.presence.Quit(context.Background()); err != nil {
 		log.Print(err)
 	}

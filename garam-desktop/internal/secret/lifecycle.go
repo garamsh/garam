@@ -146,6 +146,15 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	if err := s.repository.Change(ctx, changed); err != nil {
 		return Secret{}, err
 	}
+	if s.usage != nil && changed.Limits != was.Limits {
+		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, id)
+		if err != nil {
+			return Secret{}, err
+		}
+		for _, bot := range bots {
+			s.usage.lift(GatewayName(id, bot), s.now())
+		}
+	}
 	if changed.Uses, err = s.uses(ctx, changed); err != nil {
 		return Secret{}, err
 	}

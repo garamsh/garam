@@ -15,6 +15,9 @@ import type { Word } from "./messages.en";
 // The groups the palette lists what it finds under, in this order.
 export const GROUPS = {
   pages: "commands.pages",
+  // The person's own schedules and to-dos, found by the group's name.
+  schedule: "cowork.mySchedule",
+  todos: "cowork.myTodos",
   bots: "commands.bots",
   people: "commands.people",
   settings: "commands.settings",
@@ -70,18 +73,23 @@ export function Commands({
     (group) => {
       const named =
         asked !== "" && heading(group).toLowerCase().startsWith(asked);
+      // Their rows are pages as well, so they show under their own
+      // name alone, all of them.
+      const mine = group === "schedule" || group === "todos";
       return commands
         .filter(
           (one) =>
             one.group === group &&
-            (asked
-              ? named || one.label.toLowerCase().includes(asked)
-              : group === "view" ||
-                group === "go" ||
-                group === "commands" ||
-                (cowork && group === "pages")),
+            (mine
+              ? named
+              : asked
+                ? named || one.label.toLowerCase().includes(asked)
+                : group === "view" ||
+                  group === "go" ||
+                  group === "commands" ||
+                  (cowork && group === "pages")),
         )
-        .slice(0, asked || group === "pages" ? EACH : undefined);
+        .slice(0, !mine && (asked || group === "pages") ? EACH : undefined);
     },
   );
   const at = Math.min(chosen, Math.max(found.length - 1, 0));

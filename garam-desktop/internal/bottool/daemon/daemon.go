@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -55,8 +56,22 @@ type Participants interface {
 	List(ctx context.Context) ([]participant.Participant, error)
 }
 
+// Errands answers the calls of the bots that do errands, which have the
+// tools of their errand and none of the hub's. errand.Service is it.
+type Errands interface {
+	Holds(ctx context.Context, bot string) (bool, error)
+	Call(ctx context.Context, bot, task, name string, arguments json.RawMessage) (hubtool.Answer, error)
+}
+
+// Option sets what New is not given positionally.
+type Option func(*Server)
+
+// WithErrands has the calls of an errand's bot answered by errands.
+func WithErrands(errands Errands) Option { return func(s *Server) { s.errands = errands } }
+
 // Server serves the hub's tools to the bots at the daemon.
 type Server struct {
+	errands      Errands
 	tools        bottool.Service
 	participants Participants
 	client       Client
@@ -67,11 +82,15 @@ type Server struct {
 
 // New returns the Server of tools, which puts each bot's list on the
 // hub entry of participants' bots, over client, pacing itself by sleep.
-func New(tools bottool.Service, participants Participants, client Client, sleep place.Sleep) *Server {
-	return &Server{
+func New(tools bottool.Service, participants Participants, client Client, sleep place.Sleep, opts ...Option) *Server {
+	s := &Server{
 		tools: tools, participants: participants, client: client, sleep: sleep,
 		republish: republishEvery, check: checkEvery,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // published is how putting the lists ended: what the lists followed,
@@ -324,18 +343,35 @@ func fit(tools []bottool.Tool) (v1alpha1.ToolList, int) {
 func (s *Server) answer(ctx context.Context, call v1alpha1.ToolCall) error {
 	ctx, cancel := context.WithDeadline(ctx, call.Deadline)
 	defer cancel()
-	var a bottool.Answer
-	if call.Tool != bottool.Entry {
-		a = bottool.Answer{Text: fmt.Sprintf("the hub serves no tools entry %q", call.Tool), Failed: true}
-	} else {
-		a = s.tools.Call(ctx, bottool.Call{Bot: call.Bot, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
-	}
-	err := s.client.AnswerToolCall(ctx, call.ID, toolAnswer(a))
+	err := s.client.AnswerToolCall(ctx, call.ID, toolAnswer(s.called(ctx, call)))
 	// A call that ended before its answer is the harness's to retry.
 	if err != nil && !errors.Is(err, place.ErrNotFound) {
 		return fmt.Errorf("answer %s's call of %s: %w", call.Bot, call.Name, err)
 	}
 	return nil
+}
+
+// called does call. Whose a call is comes before what it calls: where
+// that cannot be told it is refused, so an errand's bot is never
+// answered as one of the owner's.
+func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Answer {
+	if call.Tool != bottool.Entry {
+		return bottool.Answer{Text: fmt.Sprintf("the hub serves no tools entry %q", call.Tool), Failed: true}
+	}
+	if s.errands != nil {
+		errand, err := s.errands.Holds(ctx, call.Bot)
+		if err != nil {
+			return bottool.Answer{Text: "the call cannot be answered now: try again in a while", Failed: true}
+		}
+		if errand {
+			a, err := s.errands.Call(ctx, call.Bot, call.Task, call.Name, call.Arguments)
+			if err != nil {
+				return bottool.Answer{Text: err.Error(), Failed: true}
+			}
+			return bottool.Answer{Text: a.Text, Structured: a.Structured}
+		}
+	}
+	return s.tools.Call(ctx, bottool.Call{Bot: call.Bot, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
 }
 
 // toolAnswer is a as MCP's CallToolResult. An answer too large for the

@@ -33,8 +33,8 @@ info:
     `application/problem+json`: `type` is `about:blank`, `title` the
     status's reason phrase, `status` the status code, `detail` what a
     person reads and `instance` the request's path. garam's `kind` and,
-    where one applies, `reason`, `path` and `resource` are extension
-    members; a client branches on `kind` and `reason`, never on
+    where one applies, `reason`, `path`, `resource` and `line` are
+    extension members; a client branches on `kind` and `reason`, never on
     `detail` (ADR-0327).
 
     Every list pages one way: a caller asks `pageSize` entries, at most
@@ -146,6 +146,18 @@ tags:
     description: >-
       The apps an organization connects by OAuth, whose tokens garam
       keeps sealed, and which of its bots may use each (ADR-0342).
+  - name: skill
+    description: >-
+      An organization's skills (ADR-0429): a Cowork page a member
+      writes, the versions of its text an administrator applied, what
+      the owner of a seat's bot accepted, and what a bot is given. A
+      skill's ID is its page's. A version is a copy that is never
+      rewritten, and a bot reads that copy and never the page. A skill is a page
+      directly under the skills' page, or one that was applied; the ID
+      of any other page is 404 at every route here.
+
+
+      A garam of before answers 404 to every route here.
 paths:
   /v1/auth/login/{provider}:
     get:
@@ -2997,6 +3009,412 @@ paths:
       responses:
         '204':
           description: The entry is off the list.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/skills:
+    get:
+      operationId: listOrgSkills
+      tags: [skill]
+      summary: List the organization's skills. Takes a person's session alone.
+      description: >-
+        Answers the skills whose page is directly under the skills' page
+        and that the caller may read. A caller who may apply skills
+        (`mayApply`, `iam:bot.configure` on the organization) is answered
+        every applied skill besides, wherever its page is.
+
+
+        A caller who may not read a skill's page, by `iam:document.read`
+        or because the page is deleted, is answered neither `draft`,
+        `changed`, `changedBy` nor `changedAt`. A skill never applied is
+        then not in the list.
+
+
+        Ordered by when the page was made, the oldest first. `pageSize`
+        is at most 100, and `home` and `mayApply` are answered on every
+        page.
+
+
+        A bot and an errand's token are 403.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The skills.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgSkillList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createOrgSkill
+      tags: [skill]
+      summary: Make a skill's page. Requires `iam:document.write`; takes a person's session alone.
+      description: >-
+        Makes a page under the skills' page, which garam makes with the
+        first skill and keeps from then on. The skills' page is a
+        reserved top page: it is not renamed, moved or deleted. The skill
+        is not applied, so no bot is given it.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgSkillCreate'
+      responses:
+        '201':
+          description: The skill, never applied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgSkill'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/skills/{skill}:
+    get:
+      operationId: getOrgSkill
+      tags: [skill]
+      summary: Read a skill with what applying it now would give the bots. Takes a person's session alone.
+      description: >-
+        `draft` is the text that `applyOrgSkill` would copy from the page
+        as it is now, and is what a caller compares before applying.
+        `versions` is answered to a caller who may apply skills.
+
+
+        A caller who may not read the page, by `iam:document.read` or
+        because the page is deleted, is answered neither `draft`,
+        `changed`, `changedBy` nor `changedAt`, and `name` and `summary`
+        are those of the version in use. A skill never applied is then
+        404, as one that is not there.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/skill'
+      responses:
+        '200':
+          description: The skill.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgSkill'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: changeOrgSkill
+      tags: [skill]
+      summary: Switch a skill, choose who gets it or take up an earlier version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+      description: >-
+        `version` takes up a version applied before, under its number,
+        and every acceptance of a newer one is deleted with it.
+
+
+        A body that is `on: false` alone needs no `seen`, ignores one
+        that is sent, and is always taken of an applied skill. Every other body names the
+        version in use the caller saw in `seen`: 400 without it, and 409
+        `skill.changed` where it is not the version in use.
+
+
+        Switching on past 50 skills is 409 `skill.too_many`. Switching
+        off deletes nothing.
+
+
+        A skill never applied is 404 here, `on: false` too: there is
+        nothing to change until it is applied.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/skill'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgSkillChange'
+      responses:
+        '200':
+          description: The skill.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgSkill'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteOrgSkill
+      tags: [skill]
+      summary: Delete a skill with its versions. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+      description: >-
+        Its versions and their acceptances go with it. Only a skill whose
+        page is deleted for good is deleted: while the page is there, in
+        the trash too, the answer is 409 `skill.page_exists`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/skill'
+      responses:
+        '204':
+          description: The skill is deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/skills/{skill}/versions:
+    post:
+      operationId: applyOrgSkill
+      tags: [skill]
+      summary: Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
+      description: >-
+        Copies the page's title, its first paragraph and its body into a
+        new version, numbered from 1 for the skill, and puts it in use.
+        `pageVersion` is the version of the page the caller was shown,
+        and `seen` the version in use it was compared with, 0 where the
+        skill was never applied. Where either has changed since the
+        answer is 409 `skill.changed` and nothing is written. The first
+        application names a `target`. No bot applies a skill, whatever a
+        policy grants it.
+
+
+        The first application switches the skill on, and a later one
+        leaves `on` as it is.
+
+
+        The ID of a page that is no skill is 404. A skill applied before
+        takes a new version wherever its page has been moved. A caller
+        who may not read the page is 403 where the skill was applied
+        before, and 404 where it never was.
+
+
+        The text is refused with 400 `skill.text` where it is empty,
+        over 64 KiB of UTF-8, its title is over 100 characters, or it
+        holds a character nobody sees or one that turns the direction of
+        the text; `line` names the line of the last. An empty title is
+        refused the same way. A first application past 50 skills switched
+        on is 409 `skill.too_many`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/skill'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgSkillApplication'
+      responses:
+        '201':
+          description: The skill, with the new version in use.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgSkill'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/skills/{skill}/versions/{version}:
+    get:
+      operationId: getOrgSkillVersion
+      tags: [skill]
+      summary: Read an applied version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+      description: >-
+        Who may apply skills reads every applied version, of a page they
+        may not read too.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/skill'
+        - $ref: '#/components/parameters/skillVersion'
+      responses:
+        '200':
+          description: The version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgSkillVersion'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seats/{seat}/skills:
+    get:
+      operationId: listSeatSkills
+      tags: [skill]
+      summary: List the skills that wait for the owner of a seat's bot. Requires being the bot's owner.
+      description: >-
+        Each skill that is on and goes to the bot and whose version in use
+        its owner has not accepted. `accepted` is the version the bot is
+        given now, and is absent where it is given none. A skill switched
+        off or no longer going to the bot is not listed. All are
+        answered at once: they are at most 50.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+      responses:
+        '200':
+          description: What waits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatSkillList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seats/{seat}/skills/acceptance:
+    post:
+      operationId: acceptSeatSkills
+      tags: [skill]
+      summary: Accept versions of skills for a bot in its seat. Requires being the bot's owner.
+      description: >-
+        Accepts each skill at the version named, which is the one in use.
+        Where any is not, nothing is written and the answer is 409
+        `skill.changed`. There is no answer that declines. An acceptance
+        is of one bot and is deleted when it leaves its seat.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeatSkillAcceptance'
+      responses:
+        '204':
+          description: The versions are accepted.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bot-skills:
+    get:
+      operationId: listBotSkills
+      tags: [skill]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: List the skills the calling bot is given. Is a bot of the organization's.
+      description: >-
+        Asks no action. A bot calls with its registered credential or its
+        token, which needs the scope `iam:bot.read`; a person's session
+        and an errand's token are 403. garam decides what is given from
+        the bot that calls, at each call. A bot declared on a cluster is
+        given the version in use of each skill that is on and goes to
+        it. A bot in a seat is given the newest version its owner
+        accepted that is not newer than the one in use, and where there
+        is none, not the skill. Where the key cannot be had the answer is
+        503 and never an empty list. All are answered at once: they are at
+        most 50.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The skills.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSkillList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bot-skills/{skill}:
+    get:
+      operationId: getBotSkill
+      tags: [skill]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Read a skill the calling bot is given. Is a bot of the organization's.
+      description: >-
+        Asks no action, and admits the callers `listBotSkills` admits. A
+        skill the bot is not given is 404, as one that does not exist.
+        Where the key cannot be had the answer is 503.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/skill'
+      responses:
+        '200':
+          description: The text.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSkillText'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -16493,6 +16911,24 @@ components:
           type: string
           enum: [working]
           x-enum-varnames: [ContactPresenceWorking]
+    skill:
+      name: skill
+      in: path
+      required: true
+      description: A skill's identifier, which is its page's.
+      x-go-name: SkillID
+      schema:
+        type: string
+        maxLength: 64
+    skillVersion:
+      name: version
+      in: path
+      required: true
+      description: The number of an applied version.
+      x-go-name: SkillVersion
+      schema:
+        type: integer
+        minimum: 1
     seat:
       name: seat
       in: path
@@ -20463,6 +20899,307 @@ components:
           description: The version the caller read.
         terms:
           $ref: '#/components/schemas/BotSeatTerms'
+    OrgSkillList:
+      type: object
+      required: [mayApply, items]
+      properties:
+        home:
+          type: string
+          description: >-
+            The ID of the skills' page; absent where no skill was made
+            yet or the caller may not read it.
+        mayApply:
+          type: boolean
+          description: >-
+            Whether the caller holds `iam:bot.configure` on the
+            organization, which applying, changing and deleting a skill
+            ask.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrgSkill'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    OrgSkill:
+      type: object
+      required: [id, name, summary, page, on]
+      description: A skill of an organization (ADR-0429).
+      properties:
+        id:
+          type: string
+          description: The ID of its page.
+        name:
+          type: string
+          description: >-
+            The name of the version in use, or of the page as it is now
+            where the skill was never applied.
+        summary:
+          type: string
+          description: >-
+            The first paragraph, of the version in use, or of the page
+            where the skill was never applied; empty where there is none.
+            Cut at its 200th character.
+        page:
+          type: string
+          enum: [here, trash, gone]
+          x-enum-varnames: [OrgSkillPageHere, OrgSkillPageTrash, OrgSkillPageGone]
+          description: >-
+            `trash` is a page in the trash and `gone` one deleted for
+            good. Neither takes anything from a bot.
+        'on':
+          type: boolean
+          description: Off, no bot is given any version of it.
+        target:
+          $ref: '#/components/schemas/OrgSkillTarget'
+          description: Absent where the skill was never applied.
+        version:
+          type: integer
+          minimum: 1
+          description: The version in use; absent where it was never applied.
+        changed:
+          type: boolean
+          description: >-
+            Whether the page's title or body differs from the version in
+            use.
+        changedBy:
+          type: string
+          description: The GRN of whoever last changed the page, where `changed`.
+        changedAt:
+          type: string
+          format: date-time
+          description: When the page was last changed, where `changed`.
+        draft:
+          $ref: '#/components/schemas/OrgSkillDraft'
+          description: Answered by `getOrgSkill` alone.
+        versions:
+          type: array
+          description: >-
+            Every applied version, the newest first. Answered by
+            `getOrgSkill` alone, to a caller who may apply skills.
+          items:
+            $ref: '#/components/schemas/OrgSkillApplied'
+    OrgSkillTarget:
+      type: object
+      description: >-
+        Who gets a skill: every bot of the organization, or the bots that
+        are members of the teams named, not of those beneath them. A body
+        sends `all: true` or `teams`, and one that sends both or neither
+        is 400.
+      properties:
+        all:
+          type: boolean
+          description: Every bot of the organization.
+        teams:
+          type: array
+          maxItems: 20
+          description: >-
+            The teams' GRNs. A body sends none only where teams the
+            caller may not read stay, and is 400 where none would be
+            left. An answer leaves out those the caller may not read and
+            those deleted, so it may be empty.
+          items:
+            type: string
+        others:
+          type: boolean
+          readOnly: true
+          description: >-
+            `true` where there are teams the caller may not read, which a
+            change the caller makes leaves as they are. A body's `others`
+            is ignored.
+    OrgSkillDraft:
+      type: object
+      required: [name, summary, body, pageVersion, left]
+      description: What the bots would be given if the page were applied now.
+      properties:
+        name:
+          type: string
+        summary:
+          type: string
+          description: The first paragraph, cut at its 200th character.
+        body:
+          type: string
+          description: The bare text, character for character.
+        pageVersion:
+          type: integer
+          minimum: 1
+          description: The page's version this text is of.
+        left:
+          type: integer
+          minimum: 0
+          description: The files and pictures of the page that bots are not given.
+    OrgSkillApplied:
+      type: object
+      required: [version, appliedBy, appliedAt]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        appliedBy:
+          type: string
+          description: The GRN of who applied it.
+        appliedAt:
+          type: string
+          format: date-time
+    OrgSkillVersion:
+      type: object
+      required: [version, name, summary, body, appliedBy, appliedAt]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        summary:
+          type: string
+        body:
+          type: string
+        appliedBy:
+          type: string
+          description: The GRN of who applied it.
+        appliedAt:
+          type: string
+          format: date-time
+    OrgSkillCreate:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: The page's title, which is the skill's name.
+    OrgSkillApplication:
+      type: object
+      required: [pageVersion, seen]
+      properties:
+        pageVersion:
+          type: integer
+          minimum: 1
+          description: The page's version the caller was shown.
+        seen:
+          type: integer
+          minimum: 0
+          description: The version in use the caller saw, 0 where there was none.
+        target:
+          $ref: '#/components/schemas/OrgSkillTarget'
+          description: Required at the first application.
+    OrgSkillChange:
+      type: object
+      minProperties: 1
+      properties:
+        seen:
+          type: integer
+          minimum: 0
+          description: >-
+            The version in use the caller saw, 0 where there was none.
+            Required unless the body is `on: false` alone.
+        'on':
+          type: boolean
+        target:
+          $ref: '#/components/schemas/OrgSkillTarget'
+        version:
+          type: integer
+          minimum: 1
+          description: An applied version to take up.
+    SeatSkillList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeatSkill'
+    SeatSkill:
+      type: object
+      required: [skill, version, name, body, appliedBy, appliedAt]
+      description: A skill's version in use that waits for the bot's owner.
+      properties:
+        skill:
+          type: string
+          description: The skill's ID.
+        version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        body:
+          type: string
+        appliedBy:
+          type: string
+          description: The GRN of who applied it.
+        appliedAt:
+          type: string
+          format: date-time
+        accepted:
+          $ref: '#/components/schemas/SeatSkillAccepted'
+          description: The version the bot is given now; absent where none.
+    SeatSkillAccepted:
+      type: object
+      required: [version, name, body]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        body:
+          type: string
+    SeatSkillAcceptance:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/SeatSkillChoice'
+    SeatSkillChoice:
+      type: object
+      required: [skill, version]
+      properties:
+        skill:
+          type: string
+          maxLength: 64
+        version:
+          type: integer
+          minimum: 1
+          description: The version the owner read.
+    BotSkillList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BotSkill'
+    BotSkill:
+      type: object
+      required: [id, name, summary]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        summary:
+          type: string
+          description: >-
+            When to use it, cut at its 200th character; empty where the
+            page has no first paragraph.
+    BotSkillText:
+      type: object
+      required: [id, name, body, version]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        body:
+          type: string
+        version:
+          type: integer
+          minimum: 1
     BotSeatTermsAnswer:
       type: object
       required: [version]
@@ -20869,6 +21606,13 @@ components:
         removedAt:
           type: string
           format: date-time
+        skillsWaiting:
+          type: integer
+          minimum: 0
+          description: >-
+            The skills that wait for the owner of the seat's bot
+            (`listSeatSkills`), and no name of one. Absent where the
+            caller's bot is not in the seat and from a garam of before.
     MyBotSeatList:
       type: object
       required: [seats]
@@ -22389,7 +23133,7 @@ components:
         An RFC 9457 Problem Details object, served as
         `application/problem+json` (ADR-0327). `type`, `title`, `status`,
         `detail` and `instance` are RFC 9457's members; `kind`, `reason`,
-        `path` and `resource` are garam's extension members.
+        `path`, `resource` and `line` are garam's extension members.
       required: [type, title, status, kind]
       properties:
         type:
@@ -22469,6 +23213,15 @@ components:
             character nobody sees: a control, zero-width or direction
             character, a line or paragraph separator or a Hangul filler
             (garam-server ADR-0394 decision 6).
+            Skills (ADR-0429): `skill.text`, on the 400 that refuses
+            applying a text that is empty, too long, or holds a
+            character nobody sees or one that turns the text's
+            direction, with `line` for the character; `skill.changed`,
+            on the 409 that says the page or the version in use is not
+            the one the caller saw; `skill.too_many`, on the 409 that
+            refuses switching on a 51st skill; `skill.page_exists`, on
+            the 409 that refuses deleting a skill whose page is not
+            deleted for good.
             Operator keys: `key_issuance_unconfigured`, on the 409 that
             refuses issuing one where this garam has no token endpoint
             configured.
@@ -22518,6 +23271,12 @@ components:
             `/Statement`. A key the format does not name is spelled as
             it was sent. Absent where the reason is about the document
             as a whole or about no document.
+        line:
+          type: integer
+          minimum: 1
+          description: >-
+            The line of the text, counted from 1. Present with
+            `skill.text` where a character is what is refused.
         resource:
           type: string
           description: >-
@@ -23712,9 +24471,9 @@ components:
           $ref: '#/components/schemas/CoworkNodeType'
         reserved:
           type: string
-          enum: [trash, memory]
-          x-enum-varnames: [CoworkReservedTrash, CoworkReservedMemory]
-          description: Set on the two drawers garam keeps.
+          enum: [trash, memory, skills]
+          x-enum-varnames: [CoworkReservedTrash, CoworkReservedMemory, CoworkReservedSkills]
+          description: Set on the drawers garam keeps.
         body:
           type: string
           description: Its markdown body, or a canvas; absent in a list.
@@ -24965,9 +25724,11 @@ components:
           description: May be empty, and need not be unique among its siblings.
         reserved:
           type: string
-          enum: [memory]
-          x-enum-varnames: [CoworkPageReservedMemory]
-          description: Set on the top page garam keeps for the bots' memory.
+          enum: [memory, skills]
+          x-enum-varnames: [CoworkPageReservedMemory, CoworkPageReservedSkills]
+          description: >-
+            Set on the top page garam keeps for the bots' memory, and on
+            the one it keeps for the organization's skills (ADR-0429).
         body:
           type: string
           description: Its markdown body, or a canvas; absent in a list.
@@ -26792,7 +27553,8 @@ components:
         bot's own memory there (ADR-0295). It also asks for the organization's app
         connections' short access tokens for that bot's gateway
         (ADR-0346), and finds and reads the organization's contacts and
-        mails a seat (ADR-0396). The bot is the principal the policy
+        mails a seat (ADR-0396), and lists and reads the skills the bot
+        is given (ADR-0429). The bot is the principal the policy
         service decides there, and a route that does not name it refuses it.
     sessionCookie:
       type: apiKey

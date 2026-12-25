@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import type { SeatLink } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type { Core } from "./place";
 
 // How often a held address looks again whether the screen is free.
@@ -24,7 +25,7 @@ const writing = () =>
 export function useLinkOpening(
   core: Pick<Core, "onLinkOpened" | "takeLink">,
   busy: boolean,
-  open: () => void,
+  open: (link: SeatLink) => void,
 ) {
   const now = useRef({ busy, open });
   useEffect(() => {
@@ -53,6 +54,8 @@ export function useLinkOpening(
     };
     let waiting: ReturnType<typeof setInterval> | undefined;
     let until = 0;
+    // The last address opened, which alone is shown.
+    let held: SeatLink;
     const drop = () => {
       clearInterval(waiting);
       waiting = undefined;
@@ -67,12 +70,13 @@ export function useLinkOpening(
       )
         return;
       drop();
-      now.current.open();
+      now.current.open(held);
     };
     const take = () =>
       takeLink().then(
         (link) => {
           if (!link) return;
+          held = link;
           until = Date.now() + HOLD_MS;
           waiting ??= setInterval(tryOpen, LOOK_MS);
           tryOpen();

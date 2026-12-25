@@ -6,6 +6,7 @@ import { inboxEn } from "./messages.inbox.en";
 import { settingsEn } from "./messages.settings.en";
 import { botsEn } from "./messages.bots.en";
 import { chatEn } from "./messages.chat.en";
+import { seatsEn } from "./messages.seats.en";
 import { orgEn } from "./messages.org.en";
 import { shellEn } from "./messages.shell.en";
 import { storeEn } from "./messages.store.en";
@@ -264,6 +265,7 @@ export const en = {
   "profile.cancel": "Cancel",
   "profile.organizations": "Organizations",
   "profile.signOut": "Sign out",
+  "profile.deleteAccount": "Delete account",
   "profile.renameFailed": "Couldn’t change the name: {reason}",
 
   "here.title": "Danger zone",
@@ -364,6 +366,7 @@ export const en = {
   ...inboxEn,
   ...shellEn,
   ...orgEn,
+  ...seatsEn,
   ...coworkEn,
   ...prefixed("cowork.ui.", coworkWordsEn),
   ...prefixed("cowork.task.", taskWordsEn),

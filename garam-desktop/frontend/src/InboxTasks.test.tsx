@@ -805,3 +805,18 @@ test("offers to bring back a task that was put off", async () => {
   fireEvent.click(await opened().findByRole("button", { name: "Bring back" }));
   await waitFor(() => expect(resume).toHaveBeenCalledWith("", "p"));
 });
+
+// The applications to review are among the notifications.
+test.each([
+  [false, "false"],
+  [true, "true"],
+])("opened to review (%s) shows the notifications: %s", async (review, on) => {
+  const cowork: CoworkCore = {
+    coworkSpace: () => fakeCowork([]),
+    tasks: calls({}),
+  };
+  render(<Inbox core={stubCore({})} cowork={cowork} review={review} />);
+
+  const tab = await screen.findByRole("tab", { name: /Notifications/ });
+  expect(tab.getAttribute("aria-selected")).toBe(on);
+});

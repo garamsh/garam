@@ -30,7 +30,9 @@ export function SeatApplication({
 }) {
   const request = seat.request!;
   const [terms, setTerms] = useState<SeatTerms>();
-  const [approving, setApproving] = useState(false);
+  // The seat as it was when the window was opened, so that what is
+  // approved is what the window read and never a later version.
+  const [approving, setApproving] = useState<Seat>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   useEffect(() => {
@@ -73,7 +75,7 @@ export function SeatApplication({
               size="lg"
               className={INK}
               disabled={busy}
-              onClick={() => setApproving(true)}
+              onClick={() => setApproving(seat)}
             >
               {env.t("seat.approve")}
             </Button>
@@ -83,7 +85,7 @@ export function SeatApplication({
               disabled={busy}
               onClick={refuse}
             >
-              {env.t("seat.refuse")}
+              {env.t("seat.decline")}
             </Button>
           </div>
         </div>
@@ -92,9 +94,9 @@ export function SeatApplication({
         <SeatStep
           port={port}
           org={org}
-          step={{ kind: "approve", seat }}
+          step={{ kind: "approve", seat: approving }}
           close={() => {
-            setApproving(false);
+            setApproving(undefined);
             done();
           }}
           teamsFailed={() => {}}

@@ -1,19 +1,33 @@
 import { CoworkProvider } from "@garam/design/cowork/env/env";
+import { useTeamSeats } from "@garam/design/seats/team-seats";
 import { TeamsProvider } from "@garam/design/teams/env";
 import { GiveTask, type GiveTaskProps } from "@garam/design/teams/give-task";
 import type { TeamsPort } from "@garam/design/teams/port";
 import { TeamsScreen, type TeamsPart } from "@garam/design/teams/teams";
-import { type ComponentType, useContext, useMemo } from "react";
+import {
+  type ComponentType,
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useMemo,
+} from "react";
 
 import { Stage } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import { LooksContext } from "./HubAvatar";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Core } from "./place";
+import { seatsPort, useSeatsEnv } from "./seatsPort";
 import { answeredInTime } from "./tasks";
 import { useTaskScreenEnv } from "./useTaskScreenEnv";
 
 export type { TeamsPart };
+
+// Every seat of the organization's, for the list of its bots that the
+// Teams screen shows.
+const SeatList = createContext<ReactNode>(null);
+export const useSeatList = () => useContext(SeatList);
 
 const TEAM_ACTS = [
   ["rename", "iam:group.update"],
@@ -133,19 +147,29 @@ export function Teams({
 }) {
   const t = useT();
   const looks = useContext(LooksContext);
+  // The screen reads again where this changes, and env does with every
+  // read of the seats.
+  const why = useCallback((error: unknown) => message(error, t), [t]);
+  const seatsEnv = useSeatsEnv();
+  const seatPort = useMemo(() => seatsPort(core, account), [core, account]);
+  const { seats, list, dialog } = useTeamSeats(seatsEnv, seatPort, screen.org);
   const env = useMemo(
     () => ({
+      seats,
       t,
-      why: (error: unknown) => message(error, t),
+      why,
       looks,
       giveTask: core.tasks && giveTaskFrom(core, screen.org, account),
     }),
-    [t, looks, core, screen.org, account],
+    [seats, t, why, looks, core, screen.org, account],
   );
   const port = useMemo(() => teamsPort(core), [core]);
   return (
     <TeamsProvider env={env}>
-      <TeamsScreen port={port} {...screen} />
+      <SeatList.Provider value={list}>
+        <TeamsScreen port={port} {...screen} />
+      </SeatList.Provider>
+      {dialog}
     </TeamsProvider>
   );
 }

@@ -1,5 +1,6 @@
 import { OrganizationService } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { administrationCore } from "./administration";
+import { seatAdminCore } from "./seatAdmin";
 import { shopCore } from "./shop";
 import { teamCore } from "./teamCore";
 import type * as organization from "../bindings/github.com/garamsh/garam/garam-desktop/internal/organization";
@@ -19,6 +20,7 @@ export const organizationCore = {
   ...administrationCore,
   ...shopCore,
   ...teamCore,
+  ...seatAdminCore,
   organizations: async () => await OrganizationService.Overview(),
   joinOrganization: async (id: string) => await OrganizationService.Join(id),
   // An empty id is this PC only.

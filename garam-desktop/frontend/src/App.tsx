@@ -38,7 +38,7 @@ import {
   useState,
 } from "react";
 
-import type { Person } from "./account";
+import { DELETE_ACCOUNT, type Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
 import { type AccountFailure, AppNotices } from "./AppNotices";
 import { KeyringNotice } from "./KeyringNotice";
@@ -94,6 +94,7 @@ import {
 import { OProducts } from "./OProducts";
 import {
   useHeldCount,
+  useSeatCount,
   useUnreadChats,
   useWaitingCount,
   useYoursCount,
@@ -131,6 +132,7 @@ import { Toast, type Undoable } from "./Toast";
 import { MessageToasts } from "./MessageToasts";
 import { UpdateNotice } from "./UpdateNotice";
 import { UnsavedDialog } from "./UnsavedDialog";
+import type { SeatLink } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { useLinkOpening } from "./useLinkOpening";
 import { UpdatesProvider } from "./updates";
 import { answeredInTime } from "./tasks";
@@ -356,9 +358,18 @@ function Screens({ core }: { core: Core }) {
   const admin = role?.org === screenOrgId && administers(role?.role);
   // With no organization there is nothing of one to be on.
   const shown = ofOrganization(view) && !screenOrg ? "bots" : view;
+  useEffect(() => {
+    if (shown !== "inbox") setReviewing(false);
+  }, [shown]);
   const [yoursPartial, setYoursPartial] = useState(false);
   const yours = useYoursCount(core.tasks, shown, setYoursPartial);
   const held = useHeldCount(core, shown);
+  const seatsAsking = useSeatCount(
+    signedIn ? core : undefined,
+    shown,
+    orgs.map((one) => one.id).join(" "),
+    person?.id,
+  );
   const { count: unread, read: unreadChats } = useUnreadChats(
     core,
     shown,
@@ -588,11 +599,23 @@ function Screens({ core }: { core: Core }) {
       }),
     [onOpenChat],
   );
-  // A garam:// address opens the Inbox and does nothing else
-  // (ADR-0426). It waits out a sign-in and the making of a bot, the
+  // A garam:// address opens the Inbox, at the request it names where
+  // that is the person's, and does nothing else (ADR-0426). It waits out a sign-in and the making of a bot, the
   // first one included.
-  useLinkOpening(core, signingIn || view === "new" || shown === "first", () =>
-    setView("inbox"),
+  const [linked, setLinked] = useState<SeatLink>();
+  // Set where the Inbox is opened for the applications to review.
+  const [reviewing, setReviewing] = useState(false);
+  const review = () => {
+    setReviewing(true);
+    setView("inbox");
+  };
+  useLinkOpening(
+    core,
+    signingIn || view === "new" || shown === "first",
+    (link) => {
+      setLinked(link);
+      setView("inbox");
+    },
   );
 
   // Leaving for another screen forgets what a click or the search had
@@ -1058,7 +1081,7 @@ function Screens({ core }: { core: Core }) {
                         enter(screenOf(menu, orgId));
                       }}
                       waiting={org ? waiting : 0}
-                      yours={yours + held}
+                      yours={yours + held + seatsAsking}
                       yoursPartial={yoursPartial}
                       unread={unread}
                       search={() => {
@@ -1304,10 +1327,20 @@ function Screens({ core }: { core: Core }) {
                       orgMail={signedIn ? orgMailCore.list : undefined}
                       olderOrgMail={signedIn ? orgMailCore.older : undefined}
                       orgMailOf={signedIn ? orgMailCore.ofOrg : undefined}
+                      seats={signedIn ? core : undefined}
+                      keeper={signedIn ? core : undefined}
                       organizations={orgNames}
                       registrations={core.registrations}
                       cowork={core}
                       account={person?.id}
+                      // Held until it is known who is signed in and which
+                      // organizations were joined, which the request
+                      // is matched against.
+                      linked={person && overview ? linked : undefined}
+                      review={reviewing}
+                      onLinked={(link) =>
+                        setLinked((held) => (held === link ? undefined : held))
+                      }
                       openLink={core.openLink}
                       openCowork={openCowork}
                       newBot={newBot}
@@ -1350,10 +1383,7 @@ function Screens({ core }: { core: Core }) {
                       core={core}
                       org={screenOrg}
                       admin={!!admin}
-                      review={() => {
-                        setAdminSection("requests");
-                        enter(screenOf("admin"));
-                      }}
+                      review={review}
                       openNode={(id) => {
                         enter(screenOf("cowork"));
                         setOpening({ id });
@@ -1444,6 +1474,7 @@ function Screens({ core }: { core: Core }) {
                         show={setAdminSection}
                         orgBots={openOrgBots}
                         changed={readOrganizations}
+                        review={review}
                       />
                     ) : (
                       <OProducts
@@ -1469,6 +1500,8 @@ function Screens({ core }: { core: Core }) {
                         disconnect,
                         disconnected,
                         rename,
+                        deleteAccount: async () =>
+                          core.openLink((await core.web()) + DELETE_ACCOUNT),
                       }}
                     />
                   ) : shown === undefined && state.read ? (

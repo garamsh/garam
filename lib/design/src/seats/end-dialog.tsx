@@ -39,13 +39,15 @@ export function EndSeatDialog({
           {t("seat.delete.bot", { bot, ga: particles(bot).ga })}
         </p>
       )}
-      {waiting && (
+      {waiting && (waiting.tasks > 0 || (deletes && waiting.messages > 0)) && (
         <ul className="flex flex-col gap-1.5 text-sm">
-          <li>
-            {t(deletes ? "seat.waiting.back" : "seat.waiting.next", {
-              count: String(waiting.tasks),
-            })}
-          </li>
+          {waiting.tasks > 0 && (
+            <li>
+              {t(deletes ? "seat.waiting.back" : "seat.waiting.next", {
+                count: String(waiting.tasks),
+              })}
+            </li>
+          )}
           {deletes && waiting.messages > 0 && (
             <li>
               {t("seat.waiting.messages", {

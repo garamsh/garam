@@ -7,6 +7,7 @@ import { coworkKo } from "./messages.cowork.ko";
 import type { Word } from "./messages.en";
 import { inboxKo } from "./messages.inbox.ko";
 import { settingsKo } from "./messages.settings.ko";
+import { seatsKo } from "./messages.seats.ko";
 import { orgKo } from "./messages.org.ko";
 import { shellKo } from "./messages.shell.ko";
 import { storeKo } from "./messages.store.ko";
@@ -256,6 +257,7 @@ export const ko: Record<Word, string> = {
   "profile.cancel": "취소",
   "profile.organizations": "조직",
   "profile.signOut": "로그아웃",
+  "profile.deleteAccount": "계정 삭제",
   "profile.disconnect": "이 기기 끊기",
   "profile.disconnectAsk": "이 기기를 끊을까요?",
   "profile.disconnectCancel": "취소",
@@ -363,6 +365,7 @@ export const ko: Record<Word, string> = {
   ...inboxKo,
   ...shellKo,
   ...orgKo,
+  ...seatsKo,
   ...coworkKo,
   ...prefixed("cowork.ui.", coworkWordsKo),
   ...prefixed("cowork.task.", taskWordsKo),

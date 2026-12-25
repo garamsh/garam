@@ -34,6 +34,7 @@ export function SeatDialog({
   destroys,
   complete,
   run,
+  unsure,
   refuse,
   close,
   children,
@@ -44,6 +45,9 @@ export function SeatDialog({
   // Whether what the step needs is there.
   complete: boolean;
   run: () => Promise<unknown>;
+  // Where a failure leaves it unknown whether the step was taken, the
+  // way to find out.
+  unsure?: (error: unknown) => (() => Promise<boolean>) | undefined;
   // The other answer, where the window asks for one: it stands where
   // giving up would, which the window's X does.
   refuse?: () => Promise<unknown>;
@@ -54,6 +58,9 @@ export function SeatDialog({
   const { t, why } = useEnv();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
+  // Set while that could not be found out: the step is not sent again
+  // before it is.
+  const [unknown, setUnknown] = useState<() => Promise<boolean>>();
   const gone = useRef(false);
   useEffect(() => {
     gone.current = false;
@@ -61,22 +68,47 @@ export function SeatDialog({
       gone.current = true;
     };
   }, []);
+  // A window closed on the way has the list read once more.
+  const stay = (reason: string) => {
+    if (gone.current) close(false);
+    else {
+      setFailure(reason);
+      setBusy(false);
+    }
+  };
+  const find = (taken: () => Promise<boolean>, reason: string) =>
+    taken().then(
+      (done) => {
+        if (done) close(true);
+        else {
+          setUnknown(undefined);
+          stay(reason);
+        }
+      },
+      () => {
+        setUnknown(() => taken);
+        stay(reason);
+      },
+    );
   const take = (answer: () => Promise<unknown>) => {
     setBusy(true);
     setFailure(undefined);
     answer().then(
       () => close(true),
       (error: unknown) => {
-        // A window closed on the way has the list read once more.
-        if (gone.current) return close(false);
-        setFailure(why(error));
-        setBusy(false);
+        const taken = unsure?.(error);
+        if (taken && !gone.current) void find(taken, why(error));
+        else stay(why(error));
       },
     );
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (complete && !busy) take(run);
+    if (busy) return;
+    if (unknown) {
+      setBusy(true);
+      find(unknown, failure ?? "");
+    } else if (complete) take(run);
   };
   return (
     <Dialog open onOpenChange={(open) => !open && close(false)}>
@@ -100,7 +132,7 @@ export function SeatDialog({
                 disabled={busy}
                 onClick={() => take(refuse)}
               >
-                {t("seat.refuse")}
+                {t("seat.decline")}
               </Button>
             ) : (
               <Button
@@ -115,9 +147,9 @@ export function SeatDialog({
               type="submit"
               variant={destroys ? "destructive" : "default"}
               className={destroys ? undefined : INK}
-              disabled={!complete || busy}
+              disabled={(!unknown && !complete) || busy}
             >
-              {action}
+              {unknown ? t("seat.check") : action}
             </Button>
           </div>
         </form>

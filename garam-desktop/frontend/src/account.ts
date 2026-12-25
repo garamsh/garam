@@ -10,6 +10,9 @@ export type Notifications = account.Notifications;
 
 // Where on garam.sh an organization is made, after the address web gives.
 export const NEW_ORGANIZATION = "/console/orgs/new";
+// Where on garam.sh a person deletes their account, after signing in
+// again there (ADR-0420).
+export const DELETE_ACCOUNT = "/console/sessions";
 
 // What the page asks of the core about the person's account. The core
 // holds the session.

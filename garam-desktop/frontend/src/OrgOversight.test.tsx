@@ -31,6 +31,7 @@ const admin = (core: ReturnType<typeof stubCore>, section: AdminSection) => (
     show={() => {}}
     orgBots={() => {}}
     changed={() => {}}
+    review={() => {}}
   />
 );
 
@@ -173,6 +174,23 @@ const record = (id: number, action: string) => ({
   lastAt: "2026-12-13T09:00:00Z",
 });
 
+test("an invitation of somebody who left names a former member", async () => {
+  const core = stubCore({
+    orgInvitations: async () => [
+      {
+        id: "i1",
+        role: "member",
+        createdBy: "grn:root/iam/user/u-left",
+        createdAt: "2026-12-11T09:00:00Z",
+        expiresAt: "2026-12-18T09:00:00Z",
+      },
+    ],
+  });
+  render(<OrgInvitations core={core} org="o1" />);
+
+  expect(await screen.findByText(/Former member/)).toBeDefined();
+});
+
 test("an invitation is made with a role, its token shown once, and revoked while unused", async () => {
   const invite = vi.fn(async (_org: string, role: string) => ({
     token: "tok-123",
@@ -260,6 +278,7 @@ test("the overview says what waits and what happened last, from one read of the 
     ],
     botAccess,
   });
+  const review = vi.fn();
   render(
     <OrgAdmin
       core={core}
@@ -269,6 +288,7 @@ test("the overview says what waits and what happened last, from one read of the 
       show={show}
       orgBots={() => {}}
       changed={() => {}}
+      review={review}
     />,
   );
 
@@ -279,7 +299,7 @@ test("the overview says what waits and what happened last, from one read of the 
     screen.getByText("The owner’s bot opened Painter’s key"),
   ).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Review" }));
-  expect(show).toHaveBeenCalledWith("requests");
+  expect(review).toHaveBeenCalledTimes(1);
   expect(botAccess).toHaveBeenCalledTimes(1);
 });
 

@@ -50,6 +50,7 @@ export function OrgAdmin({
   show,
   orgBots,
   changed,
+  review,
 }: {
   core: Core;
   org: Joined;
@@ -59,6 +60,8 @@ export function OrgAdmin({
   // Opens the organization's bots, where one is offered to it.
   orgBots: () => void;
   changed: () => void;
+  // Opens the Inbox, where applications wait.
+  review: () => void;
 }) {
   const t = useT();
   // One read of the access log serves the overview and the Access log,
@@ -100,7 +103,13 @@ export function OrgAdmin({
         className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6"
       >
         {section === "overview" && (
-          <Overview core={core} org={org} show={show} opened={opened} />
+          <Overview
+            core={core}
+            org={org}
+            show={show}
+            review={review}
+            opened={opened}
+          />
         )}
         {section === "members" && (
           <Members
@@ -149,11 +158,13 @@ function Overview({
   core,
   org,
   show,
+  review,
   opened,
 }: {
   core: Core;
   org: Joined;
   show: (section: AdminSection) => void;
+  review: () => void;
   opened: AccessRead;
 }) {
   const t = useT();
@@ -237,9 +248,7 @@ function Overview({
           () => show("bots"),
           here > 0 ? t("admin.botsHere", { count: String(here) }) : "",
         )}
-        {card(t("admin.requests"), offers.data && applications.length, () =>
-          show("requests"),
-        )}
+        {card(t("admin.requests"), offers.data && applications.length, review)}
       </div>
       {(applications.length > 0 || waiting > 0) && (
         <section className="flex flex-col gap-1">
@@ -255,11 +264,7 @@ function Overview({
                     name: r.name,
                   })}
                 </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => show("requests")}
-                >
+                <Button variant="ghost" size="sm" onClick={review}>
                   {t("admin.review")}
                 </Button>
               </li>

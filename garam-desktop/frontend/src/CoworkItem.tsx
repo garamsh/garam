@@ -1,3 +1,4 @@
+import { useName } from "@garam/design/cowork/env/env";
 import { Button } from "@garam/design/ui/button";
 import { CheckIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -29,13 +30,15 @@ export const statusWord = (status: TodoStatus) =>
   `cowork.status.${status}` as Word;
 
 // Names the one an ID is: "You" for the person reading, the name the
-// space gives them, or the ID where it lists no one by it.
+// space gives them, or what the shared screens say of an ID the space
+// lists no one by.
 export function usePersonName(people: Person[]) {
   const t = useT();
+  const other = useName();
   return (id: string) => {
     const one = people.find((p) => p.id === id);
     if (one?.you) return t("cowork.you");
-    return one?.name || id;
+    return one?.name || other(id);
   };
 }
 

@@ -162,7 +162,7 @@ export function MenuColumn({
         onPointerDown={drag}
         onDoubleClick={() => keep(MENU_WIDTH.start)}
         onKeyDown={key}
-        className="absolute inset-y-0 -right-1 z-20 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 hover:after:bg-sidebar-border focus-visible:after:bg-sidebar-ring"
+        className="absolute inset-y-0 -right-1 z-20 w-2 cursor-col-resize touch-none outline-none focus-visible:ring-0 after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 hover:after:bg-sidebar-border focus-visible:after:bg-sidebar-ring"
       />
     </Column>
   );

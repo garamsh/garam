@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ListIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -490,7 +490,12 @@ describe("MenuColumn", () => {
 });
 
 describe("the focus and the scroll as a menu is entered and left", () => {
-  const menu = (inside?: MenuInside) => (
+  const menu = (
+    inside?: MenuInside,
+    settings?: ReactNode,
+    current?: "cowork",
+    after?: ReactNode,
+  ) => (
     <MenuProvider env={env}>
       <SpaceMenu
         org={acme}
@@ -498,7 +503,11 @@ describe("the focus and the scroll as a menu is entered and left", () => {
         join={{}}
         search={() => {}}
         mine={[{ key: "chat", href: "/chat" }]}
-        organization={[{ key: "cowork", onSelect: () => {} }]}
+        organization={[
+          { key: "cowork", onSelect: () => {}, current: current === "cowork" },
+        ]}
+        settings={settings}
+        after={after}
         account={null}
         inside={inside}
       />
@@ -527,6 +536,63 @@ describe("the focus and the scroll as a menu is entered and left", () => {
     view.rerender(menu());
 
     expect(row()).toHaveFocus();
+  });
+
+  it("returns to the settings' row where the settings were entered by it", () => {
+    const view = render(menu(undefined, <SettingsRow label="Settings" />));
+    fireEvent.click(screen.getByRole("link", { name: "menu.chat" }));
+    const settings = () => screen.getByRole("button", { name: "Settings" });
+    fireEvent.click(settings());
+
+    view.rerender(menu(entered));
+    expect(screen.getByRole("button", { name: "shell.back" })).toHaveFocus();
+    view.rerender(menu(undefined, <SettingsRow label="Settings" />));
+
+    expect(settings()).toHaveFocus();
+  });
+
+  it("returns to the row of the screen come back to, entered another way", () => {
+    const view = render(menu(entered));
+
+    view.rerender(menu(undefined, undefined, "cowork"));
+
+    expect(screen.getByRole("button", { name: "menu.cowork" })).toHaveFocus();
+  });
+
+  it("waits for a list that arrives late to scroll back to it", async () => {
+    // jsdom lays nothing out: a list scrolls as far as its rows.
+    const at = new WeakMap<Element, number>();
+    const held = vi
+      .spyOn(Element.prototype, "scrollTop", "get")
+      .mockImplementation(function (this: Element) {
+        return at.get(this) ?? 0;
+      });
+    const set = vi
+      .spyOn(Element.prototype, "scrollTop", "set")
+      .mockImplementation(function (this: Element, to: number) {
+        at.set(this, Math.min(to, this.querySelectorAll("li").length * 20));
+      });
+    const late = (
+      <ul>
+        {Array.from({ length: 6 }, (_, i) => (
+          <li key={i}>chat</li>
+        ))}
+      </ul>
+    );
+    const view = render(menu(undefined, undefined, undefined, late));
+    const list = () => screen.getByRole("navigation");
+    list().scrollTop = 80;
+    fireEvent.scroll(list());
+
+    view.rerender(menu(entered));
+    view.rerender(menu());
+    // The short list holds it higher, and that is not the place left.
+    fireEvent.scroll(list());
+    view.rerender(menu(undefined, undefined, undefined, late));
+
+    await waitFor(() => expect(list().scrollTop).toBe(80));
+    held.mockRestore();
+    set.mockRestore();
   });
 
   it("walks the entries of the entered menu with the arrows", () => {

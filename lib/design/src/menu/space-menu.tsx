@@ -5,7 +5,7 @@ import {
   ChevronRightIcon,
   ChevronsUpDownIcon,
   createLucideIcon,
-  FileTextIcon,
+  FileIcon,
   InboxIcon,
   MessageCircleIcon,
   NotebookTextIcon,
@@ -57,7 +57,7 @@ export const MENU_ICONS: Record<MenuKey, LucideIcon> = {
   chat: MessageCircleIcon,
   inbox: InboxIcon,
   bots: BotIcon,
-  documents: FileTextIcon,
+  documents: FileIcon,
   teams: UsersIcon,
   cowork: NotebookTextIcon,
   admin: SettingsIcon,
@@ -96,7 +96,7 @@ export interface MenuOrg extends MenuPlace {
 }
 
 const FOOT_ROW =
-  "relative flex h-8.5 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current]:bg-sidebar-accent aria-[current]:font-semibold aria-[current]:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent max-md:h-11";
+  "relative flex h-8.5 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current]:bg-sidebar-accent aria-[current]:font-semibold aria-[current]:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent max-md:h-11";
 
 // The settings' mark: a hub and eight spokes apart from it.
 const SettingsMark = createLucideIcon("settings-mark", [
@@ -124,7 +124,12 @@ export function SettingsRow({
   attention?: string;
 }) {
   return (
-    <button type="button" {...props} className={cn(FOOT_ROW, className)}>
+    <button
+      type="button"
+      data-row="settings"
+      {...props}
+      className={cn(FOOT_ROW, className)}
+    >
       <SettingsMark
         aria-hidden
         className="size-4 shrink-0 text-muted-foreground"
@@ -209,8 +214,9 @@ export function SpaceMenu({
     </MenuGroup>
   );
 
-  // Entering a screen's own menu and coming back take the focus with
-  // them: to the way back, and to the row it was entered by.
+  // Entering a screen's own menu puts the focus on the way back. Coming
+  // out puts it on the row it was entered by, or, entered some other
+  // way, on the row of the screen come back to.
   const root = useRef<HTMLDivElement>(null);
   const by = useRef<string>(undefined);
   const entered = !!inside;
@@ -218,18 +224,46 @@ export function SpaceMenu({
   useEffect(() => {
     if (was.current === entered) return;
     was.current = entered;
+    const find = (to: string) => root.current?.querySelector<HTMLElement>(to);
+    if (entered) return find("[data-back]")?.focus();
+    const row = by.current;
+    by.current = undefined;
     const at = document.activeElement;
     // Only where the menu had the focus, or lost it with its rows.
     if (at && at !== document.body && !root.current?.contains(at)) return;
-    if (!by.current) return;
-    const to = entered ? "[data-back]" : `[data-row="${by.current}"]`;
-    root.current?.querySelector<HTMLElement>(to)?.focus();
+    const left = row && find(`[data-row="${row}"]`);
+    (left || find("[data-row][aria-current]"))?.focus();
   }, [entered]);
 
-  // The groups come back scrolled as they were left.
+  // The groups come back scrolled as they were left. A list an app
+  // fills in after them is waited for.
   const scrolled = useRef(0);
+  const restoring = useRef(false);
   const restore = useCallback((list: HTMLElement | null) => {
-    if (list) list.scrollTop = scrolled.current;
+    if (!list) return;
+    const to = scrolled.current;
+    list.scrollTop = to;
+    if (list.scrollTop >= to) return;
+    restoring.current = true;
+    // A list arrives in the tree, or grows as it unfolds.
+    const grown = ["animationend", "transitionend"];
+    // The person scrolling for themselves ends the wait.
+    const taken = ["wheel", "pointerdown", "keydown"];
+    const again = () => {
+      list.scrollTop = to;
+      if (list.scrollTop >= to) done();
+    };
+    const watch = new MutationObserver(again);
+    const done = () => {
+      restoring.current = false;
+      watch.disconnect();
+      for (const event of grown) list.removeEventListener(event, again);
+      for (const event of taken) list.removeEventListener(event, done);
+    };
+    watch.observe(list, { childList: true, subtree: true });
+    for (const event of grown) list.addEventListener(event, again);
+    for (const event of taken) list.addEventListener(event, done);
+    return done;
   }, []);
 
   return (
@@ -250,7 +284,7 @@ export function SpaceMenu({
               className="flex h-10 w-full min-w-0 items-center gap-2 rounded-lg px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent"
             >
               {badge(org, "size-6.5")}
-              <span className="min-w-0 truncate text-left text-[0.90625rem] font-semibold">
+              <span className="min-w-0 truncate text-left text-name font-semibold">
                 {org.name}
               </span>
               <ChevronsUpDownIcon
@@ -261,13 +295,13 @@ export function SpaceMenu({
             <DropdownMenuContent
               align="start"
               collisionPadding={8}
-              className="w-(--radix-dropdown-menu-trigger-width) p-1.5"
+              className="w-(--radix-dropdown-menu-trigger-width) p-1.5 max-md:mt-0.75"
             >
               {orgs.map((one) => (
                 <DropdownMenuItem
                   key={one.id}
                   asChild
-                  className="h-9.5 w-full gap-2.5 px-2.5 aria-[current]:bg-accent max-md:h-11"
+                  className="h-9.5 w-full gap-2.5 px-2.5 aria-[current]:bg-accent max-md:h-11.5"
                 >
                   <Place
                     to={one}
@@ -287,7 +321,7 @@ export function SpaceMenu({
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 asChild
-                className="h-9.5 w-full gap-2.5 px-2.5 max-md:h-11"
+                className="h-9.5 w-full gap-2.5 px-2.5 max-md:h-11.5"
               >
                 <Place to={join}>
                   <span className="flex size-6 shrink-0 items-center justify-center">
@@ -352,7 +386,9 @@ export function SpaceMenu({
           inside
             ? undefined
             : (event) => {
-                scrolled.current = event.currentTarget.scrollTop;
+                // A list still short holds the place lower than it was.
+                if (!restoring.current)
+                  scrolled.current = event.currentTarget.scrollTop;
               }
         }
         aria-label={inside ? inside.title : t("shell.menu")}
@@ -422,7 +458,7 @@ function Row({ row }: { row: MenuRow }) {
           aria-current={row.current ? "page" : undefined}
           aria-expanded={list?.fold ? out : undefined}
           className={cn(
-            "relative flex h-8.5 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-150 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.99] has-data-[pending=true]:bg-sidebar-accent max-md:h-11",
+            "relative flex h-8.5 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm transition-colors duration-150 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.99] has-data-[pending=true]:bg-sidebar-accent max-md:h-11",
             row.current &&
               !row.nests &&
               "bg-sidebar-accent font-semibold text-sidebar-accent-foreground",

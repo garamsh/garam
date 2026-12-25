@@ -1,17 +1,11 @@
 "use client";
 
-import {
-  ListIcon,
-  type LucideIcon,
-  PaperclipIcon,
-  SearchIcon,
-} from "lucide-react";
+import { ListIcon, type LucideIcon, PaperclipIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Place, type MenuPlace } from "../../menu/place";
 
 export interface CoworkMenuWords {
-  find: string;
   recent: string;
   files: string;
   favorites: string;
@@ -38,20 +32,18 @@ const ROW =
 const LABEL = "px-3 pt-3.5 pb-1.5 text-xs text-muted-foreground";
 
 /**
- * What the menu holds once Cowork is entered (ADR-0415): the search, the
- * pages changed last, the files, the person's favorites and the tree.
- * The way back and the new page stand above it, in the menu's frame.
+ * What the menu holds once Cowork is entered (ADR-0423): the pages
+ * changed last, the files, the person's favorites and the tree. The way
+ * back, the new page and the search stand above it, in the menu's frame.
  */
 export function CoworkMenu({
   words,
-  find,
   recent,
   files,
   favorites,
   children,
 }: {
   words: CoworkMenuWords;
-  find: () => void;
   recent: CoworkScreen;
   /** Absent in an app that has no screen of files. */
   files?: CoworkScreen;
@@ -71,14 +63,6 @@ export function CoworkMenu({
   );
   return (
     <div className="flex flex-col">
-      <button
-        type="button"
-        onClick={find}
-        className="mb-2.5 flex h-8.5 w-full items-center gap-2.5 rounded-md border border-sidebar-border px-3 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:h-10"
-      >
-        <SearchIcon aria-hidden className="size-4 shrink-0" />
-        <span className="truncate">{words.find}</span>
-      </button>
       <div className="flex flex-col gap-px">
         {screen(recent, ListIcon, words.recent)}
         {files && screen(files, PaperclipIcon, words.files)}

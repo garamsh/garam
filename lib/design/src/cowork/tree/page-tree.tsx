@@ -19,6 +19,7 @@ import { cn } from "../../lib/utils";
 import { droppedFiles } from "../files/drawer-uploads";
 import { useKeeps } from "../files/use-keeps";
 import { useUploads } from "../files/upload";
+import { useLongPress } from "../../hooks/use-long-press";
 import { reveal } from "../env/design";
 import { useDesign, useEnv, useT } from "../env/env";
 import { MenuEntries } from "../page/menu-entries";
@@ -109,6 +110,7 @@ export function PageTree({
   // The row whose menu is open, reached from the keyboard with the
   // menu key or Shift+F10.
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const press = useLongPress();
 
   const move = (id: string, parent: string | null, before: string | null) =>
     onMove({
@@ -208,6 +210,12 @@ export function PageTree({
       // A tree owns items and groups, so the list item says nothing.
       <li key={p.id} role="none">
         <div
+          {...press}
+          onPointerDown={(e) => {
+            // A finger held on a row asks for its menu, not for a drag.
+            e.currentTarget.draggable = e.pointerType !== "touch";
+            press.onPointerDown(e);
+          }}
           draggable
           onDragStart={(e) => {
             e.dataTransfer.effectAllowed = "move";
@@ -240,7 +248,7 @@ export function PageTree({
           }}
           style={{ paddingLeft: 6 + depth * 14 }}
           className={cn(
-            "group/item flex h-8 cursor-pointer items-center gap-1 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
+            "group/item relative flex h-8 cursor-pointer items-center gap-1 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
             current === p.id
               ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
               : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
@@ -357,7 +365,9 @@ export function PageTree({
           {controls && (
             // They take no room until the row is pointed at or holds
             // the focus, so a name is cut no sooner than it must be.
-            <span className="-ml-1 hidden shrink-0 justify-end group-focus-within/item:flex group-hover/item:flex has-data-[state=open]:flex touch:flex">
+            // Under a finger they are not shown: holding the row opens
+            // the menu, which hangs from where its button lies.
+            <span className="-ml-1 hidden shrink-0 justify-end group-focus-within/item:flex group-hover/item:flex has-data-[state=open]:flex touch:pointer-events-none touch:absolute touch:right-1 touch:flex touch:opacity-0">
               {editable && (
                 <button
                   type="button"
@@ -382,6 +392,7 @@ export function PageTree({
                 onOpenChange={(on) => setMenuFor(on ? p.id : null)}
               >
                 <DropdownMenuTrigger
+                  data-more
                   tabIndex={-1}
                   aria-label={t("pageMenu")}
                   title={t("pageMenu")}
@@ -409,6 +420,18 @@ export function PageTree({
                 >
                   <MenuEntries
                     entries={[
+                      ...(editable
+                        ? [
+                            {
+                              id: "subpage",
+                              label: t("block.subpage"),
+                              run: () => {
+                                setOpen((o) => ({ ...o, [p.id]: true }));
+                                onNewPage(p.id);
+                              },
+                            },
+                          ]
+                        : []),
                       ...(editable
                         ? (
                             [

@@ -7,7 +7,6 @@ import { type MenuEnv, MenuProvider } from "../../../menu/env";
 import { CoworkMenu, type CoworkMenuWords } from "../cowork-menu";
 
 const words: CoworkMenuWords = {
-  find: "Find in Cowork",
   recent: "Recent",
   files: "Files",
   favorites: "Favorites",
@@ -25,7 +24,6 @@ const draw = (over: Partial<Parameters<typeof CoworkMenu>[0]> = {}) =>
     <MenuProvider env={env}>
       <CoworkMenu
         words={words}
-        find={() => {}}
         recent={{ href: "/cowork" }}
         favorites={[]}
         {...over}
@@ -36,13 +34,9 @@ const draw = (over: Partial<Parameters<typeof CoworkMenu>[0]> = {}) =>
   );
 
 describe("CoworkMenu", () => {
-  it("opens the search and marks the screen shown", async () => {
-    const find = vi.fn();
-    draw({ find, recent: { href: "/cowork", current: true } });
+  it("marks the screen shown", () => {
+    draw({ recent: { href: "/cowork", current: true } });
 
-    await userEvent.click(screen.getByRole("button", { name: words.find }));
-
-    expect(find).toHaveBeenCalledOnce();
     expect(screen.getByRole("link", { name: "Recent" })).toHaveAttribute(
       "aria-current",
       "page",

@@ -23,6 +23,7 @@ import {
 } from "react";
 
 import { UnreadDot } from "../components/unread-dot";
+import { useLongPress } from "../hooks/use-long-press";
 import { openMore } from "../teams/context-menu";
 import { orgColor, orgInitial } from "../lib/org-color";
 import { cn } from "../lib/utils";
@@ -85,7 +86,9 @@ export interface MenuRow extends MenuPlace {
   // What the menu shown offers beside its row, and how many buttons it
   // is. A right click on the row opens the menu of the one marked
   // `data-more`.
-  action?: { content: React.ReactNode; buttons: 1 | 2 };
+  // `quiet` shows them on approach alone, and where nothing approaches
+  // a long press opens the menu.
+  action?: { content: React.ReactNode; buttons: 1 | 2; quiet?: boolean };
   // Drawn without showing, while where it leads is still being read.
   held?: boolean;
 }
@@ -434,6 +437,8 @@ function Row({ row }: { row: MenuRow }) {
   const { t } = useEnv();
   const { list, action, count } = row;
   const out = !!list?.out;
+  const hold = useLongPress();
+  const press = action?.quiet ? hold : { onContextMenu: openMore };
   const here = !!(row.here ?? row.current);
   // The open list of chats marks the chat chosen, so its row's own mark
   // gives way to that one, and what folds it or starts a chat shows on
@@ -450,7 +455,7 @@ function Row({ row }: { row: MenuRow }) {
       : undefined;
   return (
     <li className={cn("group/row", row.held && "invisible")}>
-      <div className="relative" onContextMenu={openMore}>
+      <div className="relative" {...press}>
         <Place
           to={row}
           data-row={row.key}
@@ -527,6 +532,9 @@ function Row({ row }: { row: MenuRow }) {
               row.nests ? "right-7" : "right-1",
               quiet &&
                 "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 max-md:opacity-100 touch:opacity-100",
+              // Under a finger it opens by holding the row instead.
+              action.quiet &&
+                "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-[state=open]:opacity-100 touch:pointer-events-none touch:opacity-0!",
             )}
           >
             {action.content}

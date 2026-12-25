@@ -29,6 +29,9 @@ const DefaultRest = time.Hour
 // long, up to this.
 const MaxRest = 24 * time.Hour
 
+// restForgotten is how long after its end a rest of no named end still doubles the next.
+const restForgotten = 24 * time.Hour
+
 // maxScanned is how much of a failed turn's text is read: the end of it, where an engine puts its
 // last error.
 const maxScanned = 8 << 10
@@ -96,6 +99,20 @@ var (
 	// dateAt is "try again at Dec 14th, 2026 3:45 PM".
 	dateAt = regexp.MustCompile(`(?i)try again at ([A-Za-z]{3,9}) (\d{1,2})(?:st|nd|rd|th)?,? (\d{4}) (\d{1,2}):(\d{2})\s*([ap]m)`)
 )
+
+// emptyBalance is an engine saying that the key's balance is spent, in the shapes matcher's patterns
+// take. It is no usage limit: no time brings it back.
+var emptyBalance = regexp.MustCompile(line + `(?:your )?credit balance is too low|` + line + `quota exceeded\. check your plan and billing details|` +
+	jsonError + `insufficient_quota|billing_error)"|"message"\s*:\s*"your credit balance is too low`)
+
+// EmptyBalance reports whether the end of a failed turn's text says that the key's balance is spent.
+func EmptyBalance(text string) bool {
+	if len(text) > maxScanned {
+		text = text[len(text)-maxScanned:]
+	}
+
+	return emptyBalance.MatchString(text)
+}
 
 // Classify says what a failed turn's text of the harness's engine means for the account, and when a
 // usage limit is lifted where it says. now is the time the failure was read, in the zone the engine

@@ -114,6 +114,8 @@ export const ko: Record<Word, string> = {
   "aiAccounts.openRecordsFailed": "폴더를 열지 못했어요.",
   "transcript.automationOnLogin": "봇이 이제 로그인으로 돌아 자동화를 멈췄어요",
   "transcript.signInLost": "로그인이 끊겨 멈췄어요",
+  "transcript.balanceEmpty":
+    "이 키의 잔액이 부족합니다. 충전한 뒤 다시 보내세요.",
   "transcript.keysUnread": "아직 키를 읽지 못해 기다리고 있어요",
   "transcript.keyNotFound": "저장한 키를 찾지 못해 기다리고 있어요",
   "transcript.keyNotUsable": "지금 이 봇이 쓸 수 없는 키라서 기다리고 있어요",

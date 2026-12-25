@@ -779,7 +779,8 @@ list names removed accounts alone, also where one account is left.
 
 Where no engine named when a limit ends (interface 12's `restGuessed`,
 release 0.42.0), the row and the bot say that the limit is reached and
-show no time.
+show no time. A message that failed as the key's balance is spent says
+so in the chat (`balanceEmpty`).
 
 The first message a bot handles on another account after a limit, and
 the first one it completes back, say so in one line under them (interface 12's

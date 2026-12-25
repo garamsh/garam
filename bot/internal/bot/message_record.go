@@ -247,6 +247,9 @@ const (
 	toldFile = ".told"
 	// ranOnFile holds the engine account the Bot's last message ran on. The daemon alone writes it.
 	ranOnFile = ".ran-on"
+	// taskAccountFile holds the message in hand and the engine account its task started on. The daemon
+	// alone writes it.
+	taskAccountFile = ".task-account"
 )
 
 // maxEnds is the most runs whose end is kept: one message is in hand at a time, and those before it that nobody
@@ -497,6 +500,25 @@ func (r *MessageRecords) Returned(id string) error {
 	}
 
 	return r.note(ranOnFile, record.MovedTo+"\n"+record.MovedTo)
+}
+
+// TaskStarts records the engine account the task of the message id runs on, so that a later daemon knows it.
+func (r *MessageRecords) TaskStarts(id, account string) error {
+	return r.note(taskAccountFile, id+"\n"+account)
+}
+
+// TaskAccount is the account TaskStarts recorded of the message id, and false where it holds none.
+func (r *MessageRecords) TaskAccount(id string) (string, bool, error) {
+	data, err := os.ReadFile(filepath.Join(r.dir, taskAccountFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("read what the task of the message %s runs on: %w", id, err)
+	}
+	of, account, ok := strings.Cut(string(data), "\n")
+
+	return account, ok && of == id, nil
 }
 
 // BroughtBack records that the person has the Bot run where it would with no usage limit reached, so that its

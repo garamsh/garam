@@ -255,9 +255,26 @@ func (s *service) taskStartedLocked(name, task string) {
 	if id, ok := s.using[name]; ok && held {
 		// The host asks for no login for a task that its workspace runs already.
 		s.ranOn[name] = taskAccount{task: task, account: id, model: taskModel(decl), signIns: s.guard.signInsTo(decl.Spec.Agent.Harness, id), letRun: runs}
+		s.keepTaskAccountLocked(name, id)
 		return
 	}
 	delete(s.ranOn, name)
+}
+
+// keepTaskAccountLocked keeps with the Bot's message in hand the account its task runs on, so that its
+// end is that account's also where the daemon was started again meanwhile. s.mu is held.
+func (s *service) keepTaskAccountLocked(name, account string) {
+	id := s.activity[name].message()
+	if !bot.ValidTaskID(id) {
+		return
+	}
+	records, err := s.recordsLocked(name)
+	if err == nil {
+		err = records.TaskStarts(id, account)
+	}
+	if err != nil {
+		s.log.Warn("the account a task runs on was not kept", "bot", name, "message", id, "error", err)
+	}
 }
 
 // accountFailedLocked reads a failed task of a Bot that ran on an engine account, the account the task
@@ -293,20 +310,29 @@ func (s *service) taskDoneLocked(name, task, messageID string) {
 	if !held || !s.accountEngine(decl.Spec.Agent.Harness) {
 		return
 	}
+	var account string
 	if ran, ok := s.ranOn[name]; ok && ran.task == task {
-		if err := s.opts.Accounts.Answered(decl.Spec.Agent.Harness, ran.account, ran.model); err != nil {
-			s.log.Warn("that an account answered was not kept", "bot", name, "account", ran.account, "error", err)
+		account = ran.account
+	}
+	if bot.ValidTaskID(messageID) {
+		records, err := s.recordsLocked(name)
+		if err == nil {
+			var kept string
+			var ok bool
+			if kept, ok, err = records.TaskAccount(messageID); ok {
+				account = kept
+			}
+			err = errors.Join(err, records.Returned(messageID))
+		}
+		if err != nil {
+			s.log.Warn("that a Bot's message was done was not noted", "bot", name, "message", messageID, "error", err)
 		}
 	}
-	if !bot.ValidTaskID(messageID) {
+	if account == "" {
 		return
 	}
-	records, err := s.recordsLocked(name)
-	if err == nil {
-		err = records.Returned(messageID)
-	}
-	if err != nil {
-		s.log.Warn("that a Bot is back on its own account was not noted", "bot", name, "message", messageID, "error", err)
+	if err := s.opts.Accounts.Answered(decl.Spec.Agent.Harness, account, taskModel(decl)); err != nil {
+		s.log.Warn("that an account answered was not kept", "bot", name, "account", account, "error", err)
 	}
 }
 

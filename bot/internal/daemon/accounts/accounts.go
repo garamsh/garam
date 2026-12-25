@@ -114,10 +114,10 @@ type meta struct {
 	RestUntil *time.Time `json:"restUntil,omitempty"`
 	// ModelRests is until when the account rests for the Bots on one model alone, by isOf's names.
 	ModelRests map[string]time.Time `json:"modelRests,omitempty"`
-	// Guessed are the rests whose end no engine named, and Backoff how long the last of each was: by the
+	// Guessed are the rests whose end no engine named, and Backoff the last such rest of each: by the
 	// names of ModelRests, and by wholeRest for RestUntil.
-	Guessed map[string]bool          `json:"guessed,omitempty"`
-	Backoff map[string]time.Duration `json:"backoff,omitempty"`
+	Guessed map[string]bool    `json:"guessed,omitempty"`
+	Backoff map[string]backoff `json:"backoff,omitempty"`
 	// Made is set on a Claude folder the daemon created, which Remove deletes; a folder the person
 	// made is theirs, and Remove sets it aside instead.
 	Made bool `json:"made,omitempty"`
@@ -617,12 +617,19 @@ func (s *Store) mark(harness, id string, state State) error {
 	return s.writeMeta(harness, id, m)
 }
 
+// backoff is a rest of no named end: how long it was, and when it ends.
+type backoff struct {
+	Length time.Duration `json:"length"`
+	Until  time.Time     `json:"until"`
+}
+
 // wholeRest names the rest of an account as a whole among its rests of models. No model has this name.
 const wholeRest = "*"
 
 // Rest records that the account reached its usage limit and is usable again at until. Where until is zero
 // it is tried again after DefaultRest, twice as long as the time before where no task was done on it since
-// (Answered), up to MaxRest, and no sooner than a rest it has already.
+// (Answered), up to MaxRest, and no sooner than a rest it has already. A rest that ended longer than
+// restForgotten ago counts no more.
 func (s *Store) Rest(harness, id string, until time.Time) error {
 	return s.rest(harness, id, until, func(m *meta, end endOfRest) {
 		var before time.Time
@@ -666,10 +673,10 @@ func (s *Store) rest(harness, id string, until time.Time, keep func(m *meta, end
 	}
 	m := s.readMeta(harness, id)
 	if m.Guessed == nil {
-		m.Guessed, m.Backoff = map[string]bool{}, map[string]time.Duration{}
+		m.Guessed, m.Backoff = map[string]bool{}, map[string]backoff{}
 	}
 	if m.Backoff == nil {
-		m.Backoff = map[string]time.Duration{}
+		m.Backoff = map[string]backoff{}
 	}
 	keep(&m, func(of string, before time.Time) time.Time {
 		if !until.IsZero() {
@@ -677,9 +684,10 @@ func (s *Store) rest(harness, id string, until time.Time, keep func(m *meta, end
 			delete(m.Backoff, of)
 			return until
 		}
-		length := m.Backoff[of]
+		last := m.Backoff[of]
+		length := last.Length
 		switch {
-		case length == 0:
+		case length == 0 || s.now().Sub(last.Until) > restForgotten:
 			length = DefaultRest
 		case !before.After(s.now()):
 			// It was tried again and met the limit still.
@@ -689,7 +697,7 @@ func (s *Store) rest(harness, id string, until time.Time, keep func(m *meta, end
 		if !usual.After(before) {
 			return before
 		}
-		m.Guessed[of], m.Backoff[of] = true, length
+		m.Guessed[of], m.Backoff[of] = true, backoff{Length: length, Until: usual}
 
 		return usual
 	})
@@ -708,7 +716,7 @@ func (s *Store) Answered(harness, id, model string) error {
 	m := s.readMeta(harness, id)
 	was := len(m.Backoff)
 	model = strings.ToLower(model)
-	maps.DeleteFunc(m.Backoff, func(of string, _ time.Duration) bool { return of == wholeRest || isOf(model, of) })
+	maps.DeleteFunc(m.Backoff, func(of string, _ backoff) bool { return of == wholeRest || isOf(model, of) })
 	if len(m.Backoff) == was {
 		return nil
 	}
@@ -875,8 +883,14 @@ func (s *Store) Choose(harness string, wanted []string, paidKeys bool, model str
 	if err != nil {
 		return Choice{}, err
 	}
+
+	return pick(s.orderedLocked(harness, list, wanted, model), paidKeys), nil
+}
+
+// pick is the Choice among the accounts of Ordered.
+func pick(ordered []Account, paidKeys bool) Choice {
 	var out Choice
-	for i, a := range s.orderedLocked(harness, list, wanted, model) {
+	for i, a := range ordered {
 		if i == 0 && a.State == StateExpired {
 			// A limit alone has a Bot go on with another account.
 			break
@@ -884,11 +898,11 @@ func (s *Store) Choose(harness string, wanted []string, paidKeys bool, model str
 		switch {
 		case a.Kind == KindAPIKey && !paidKeys, a.State == StateExpired:
 		case a.State == StateReady:
-			return Choice{ID: a.ID}, nil
+			return Choice{ID: a.ID}
 		case a.State == StateResting && (out.ResumesAt == nil || a.RestUntil.Before(*out.ResumesAt)):
 			out.ResumesAt, out.ResumesGuessed = a.RestUntil, a.RestGuessed
 		}
 	}
 
-	return out, nil
+	return out
 }

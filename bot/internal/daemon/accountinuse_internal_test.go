@@ -347,3 +347,52 @@ func TestMessage_SaysNothingWhereTheWayBackMeetsTheLimitStill_MSG13(t *testing.T
 	limited("m5")
 	assert.Equal(t, time.Hour, restOf(), "from the start again after it answered")
 }
+
+// The daemon that ends a task need not be the one that saw it begin: the account is kept with the message.
+func TestReportTask_ATaskDoneAfterARestartEndsTheDoublingOfItsAccountsRest(t *testing.T) {
+	s, _, _, now, _ := accountPlace(t)
+	// met has the account meet a limit of no named end, and answers how long it rests.
+	met := func(s *service) time.Duration {
+		require.NoError(t, s.opts.Accounts.Rest("claude-code", accounts.DefaultID, time.Time{}))
+		list, err := s.Accounts("claude-code")
+		require.NoError(t, err)
+		return list[0].RestUntil.Sub(*now)
+	}
+	// restarted is the daemon started anew on what the one before it kept.
+	restarted := func() *service {
+		opts := s.opts
+		opts.Accounts = accounts.Open(opts.Now).WithLogins(filepath.Join(filepath.Dir(s.opts.StateDir), "accounts"), filepath.Join(filepath.Dir(s.opts.StateDir), "logins"))
+		svc, err := NewService(opts)
+		require.NoError(t, err)
+		svc.SetHost(v1alpha1.HostRunning, "instance-1", "")
+		return svc.(*service)
+	}
+	require.Equal(t, time.Hour, met(s))
+	*now = now.Add(time.Hour + time.Minute)
+	_, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+	startTask(t, s, "mira", "m1")
+
+	after := restarted()
+	require.Equal(t, 2*time.Hour, met(after), "the doubling is kept over the restart")
+	require.NoError(t, after.ReportTask("instance-1", "mira", "t-m1", hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: "m1"}))
+	*now = now.Add(2*time.Hour + time.Minute)
+
+	assert.Equal(t, time.Hour, met(after), "the task was done on it")
+}
+
+func TestMessage_SaysWhyItFailedWhereTheEngineSaysTheBalanceIsSpent_MSG12(t *testing.T) {
+	s, _, _, _, _ := accountPlace(t)
+	_, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+	failTask(t, s, "mira", "m1", "Credit balance is too low")
+	failTask(t, s, "mira", "m2", "the build failed")
+
+	spent, err := s.Message("mira", "m1")
+	require.NoError(t, err)
+	other, err := s.Message("mira", "m2")
+	require.NoError(t, err)
+
+	assert.Equal(t, v1alpha1.ReasonBalanceEmpty, spent.Reason)
+	assert.Empty(t, other.Reason)
+}

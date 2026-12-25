@@ -1,6 +1,7 @@
 package claudeadapter_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,7 +18,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	daemonv1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
+	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 )
 
 // The conversations garam names for two people's chats with one bot.
@@ -359,24 +363,53 @@ func TestAdapter_ForgettingAConversationRemovesItsRecordsAndWorktreeAndNoOthers(
 	assert.Equal(t, "before: ", said(t, again))
 }
 
-// The place moves a Bot to another account by starting its workspace on that account's login folder
+// switched is the account the daemon last had the Bot's workspaces go on with.
+type switched struct{ account string }
+
+func (s *switched) SwitchAccount(_ context.Context, _, id string) (int, error) {
+	s.account = id
+	return 1, nil
+}
+
+// The daemon moves a Bot to another account by starting its workspace on that account's login folder
 // (bot ADR 0109): the adapter is another process with the same home.
-func TestAdapter_AConversationGoesOnAfterTheAccountChanged(t *testing.T) {
-	root := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(root, "MEMORY.md"), []byte("- likes tea\n"), 0o600))
-	require.NoError(t, os.Mkdir(filepath.Join(root, "memory"), 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(root, "memory", "tea.md"), []byte("green\n"), 0o600))
-	t.Setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", t.TempDir())
-	chatRig(t, root).turn(oneChat, "one", "the word is plum")
-
-	t.Setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", t.TempDir())
-	second := chatRig(t, root).turn(oneChat, "two", askSaid)
-
-	assert.False(t, started(second))
-	assert.Equal(t, "before: the word is plum|", said(t, second))
-	for name, want := range map[string]string{"MEMORY.md": "- likes tea\n", "memory/tea.md": "green\n"} {
-		kept, err := os.ReadFile(filepath.Join(root, name))
-		require.NoError(t, err)
-		assert.Equal(t, want, string(kept), name)
+func TestAdapter_AConversationGoesOnAfterTheDaemonChangedTheAccount_ACCT10(t *testing.T) {
+	const harness = "claude-code"
+	dir, root := t.TempDir(), t.TempDir()
+	logins := filepath.Join(dir, "logins")
+	store := accounts.Open(time.Now).WithLogins(filepath.Join(dir, "accounts"), logins)
+	second, err := store.Create("Second")
+	require.NoError(t, err)
+	opts := daemon.Options{
+		StateDir: filepath.Join(dir, "state"), DeclarationsDir: filepath.Join(dir, "declarations"),
+		BindingsDir: filepath.Join(dir, "bindings"), Now: time.Now, Accounts: store, LoginOwners: []int{1000},
 	}
+	require.NoError(t, os.MkdirAll(opts.DeclarationsDir, 0o700))
+	require.NoError(t, os.MkdirAll(opts.BindingsDir, 0o700))
+	place, err := daemon.NewService(opts)
+	require.NoError(t, err)
+	workspaces := &switched{}
+	place.SetAccountSwitchers([]daemon.AccountSwitcher{workspaces})
+	_, _, err = place.PutObject(daemonv1.KindBot, "mira", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot",`+
+		`"metadata":{"name":"mira"},"spec":{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code"}}}`), daemon.Precondition{})
+	require.NoError(t, err)
+	// workspace is a workspace of the Bot's on the login folder of account.
+	workspace := func(account string) *rig {
+		t.Setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", filepath.Join(logins, account))
+		return chatRig(t, root)
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(root, "MEMORY.md"), []byte("- likes tea\n"), 0o600))
+
+	first, err := place.EngineAccount("mira")
+	require.NoError(t, err)
+	workspace(first.ID).turn(oneChat, "one", "the word is plum")
+	require.NoError(t, place.UseAccount(harness, second.ID))
+	require.Equal(t, second.ID, workspaces.account)
+	after := workspace(workspaces.account).turn(oneChat, "two", askSaid)
+
+	assert.False(t, started(after))
+	assert.Equal(t, "before: the word is plum|", said(t, after))
+	memory, err := os.ReadFile(filepath.Join(root, "MEMORY.md"))
+	require.NoError(t, err)
+	assert.Equal(t, "- likes tea\n", string(memory))
 }

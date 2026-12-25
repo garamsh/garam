@@ -108,6 +108,29 @@ test("a transcript's failure is in Korean", () => {
   ).toBeTruthy();
 });
 
+test("a spent balance is said for why a message failed", () => {
+  korean(
+    <Transcript
+      entries={[
+        {
+          id: "1",
+          sender: "me",
+          recipient: "b",
+          body: "hi",
+          task: "failed",
+          reason: "balanceEmpty",
+        } as never,
+      ]}
+      left="b"
+      names={(id) => (id === "b" ? "Ada" : "나")}
+    />,
+  );
+  expect(
+    screen.getByText("이 키의 잔액이 부족합니다. 충전한 뒤 다시 보내세요."),
+  ).toBeTruthy();
+  expect(screen.queryByText(/답하지 못했습니다/)).toBeNull();
+});
+
 test("a request for a grant is in Korean", () => {
   korean(
     <GrantAsk

@@ -399,3 +399,48 @@ func TestRest_DoublesARestOfNoNamedEndUpToADayUntilTheAccountAnswers(t *testing.
 	require.NoError(t, store.Rest(harness, account.ID, now.Add(3*time.Hour)))
 	assert.False(t, of().RestGuessed, "the engine named it")
 }
+
+func TestRest_StartsOverADayAfterTheLastRestOfNoNamedEndEnded(t *testing.T) {
+	now := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	store := Open(func() time.Time { return now }).WithLogins(filepath.Join(dir, "accounts"), filepath.Join(dir, "logins"))
+	account, err := store.Create("Second")
+	require.NoError(t, err)
+	const harness = "claude-code"
+	// met has the account meet a limit of no named end after wait, and answers how long it rests.
+	met := func(wait time.Duration) time.Duration {
+		now = now.Add(wait)
+		require.NoError(t, store.Rest(harness, account.ID, time.Time{}))
+		list, err := store.List(harness)
+		require.NoError(t, err)
+		i := slices.IndexFunc(list, func(a Account) bool { return a.ID == account.ID })
+		length := list[i].RestUntil.Sub(now)
+		return length
+	}
+
+	assert.Equal(t, time.Hour, met(0))
+	assert.Equal(t, 2*time.Hour, met(time.Hour+23*time.Hour), "within a day of its end")
+	assert.Equal(t, time.Hour, met(2*time.Hour+24*time.Hour+time.Minute))
+}
+
+func TestPick_TakesAPaidKeyOnlyWhereItIsAllowed(t *testing.T) {
+	key := []Account{{ID: "key", Kind: KindAPIKey, State: StateReady}}
+
+	assert.Empty(t, pick(key, false).ID)
+	assert.Equal(t, "key", pick(key, true).ID)
+}
+
+func TestOrdered_ALimitOfASubscriptionMovesNoBotToAPaidKey_ACCT11(t *testing.T) {
+	dir := t.TempDir()
+	store := Open(time.Now).WithLogins(filepath.Join(dir, "accounts"), filepath.Join(dir, "logins"))
+	require.NoError(t, store.SetAuto(true))
+	until := time.Now().Add(time.Hour)
+	list := []Account{
+		{ID: DefaultID, Kind: KindSubscription, State: StateResting, RestUntil: &until},
+		{ID: "key", Kind: KindAPIKey, State: StateReady},
+	}
+
+	got := pick(store.orderedLocked("claude-code", list, nil, ""), true)
+
+	assert.Empty(t, got.ID)
+}

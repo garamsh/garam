@@ -100,3 +100,22 @@ func TestClassify_ReadsTheEndOfALongTextAlone(t *testing.T) {
 	long := "You've hit your usage limit.\n" + string(make([]byte, 20<<10)) + "all fine"
 	assert.Equal(t, accounts.CauseNone, accounts.Classify("codex", long, noon).Cause)
 }
+
+func TestEmptyBalance_IsAnEnginesErrorAndNoFreeText(t *testing.T) {
+	for name, text := range map[string]string{
+		"claude-code":      "Credit balance is too low",
+		"its API's words":  `API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}`,
+		"a billing error":  `API Error: 400 {"type":"error","error":{"type":"billing_error"}}`,
+		"codex":            "■ Quota exceeded. Check your plan and billing details.",
+		"a provider's own": `{"error":{"type":"insufficient_quota","code":"insufficient_quota"}}`,
+	} {
+		assert.True(t, accounts.EmptyBalance(text), name)
+	}
+	for name, text := range map[string]string{
+		"a Bot that writes about it": "The customer said the credit balance is too low, so I added a note.",
+		"a usage limit":              "You've hit your usage limit.",
+		"a rate limit":               `{"error":{"type":"rate_limit_error"}}`,
+	} {
+		assert.False(t, accounts.EmptyBalance(text), name)
+	}
+}

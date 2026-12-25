@@ -874,7 +874,7 @@ ADRs:
   is denied, while the server still enforces every write. The
   permission check is built; the rest is unbuilt; its navigation, page
   model and hiding of a denied action are superseded in part by 0113;
-  server-side
+  server-side; superseded in part by 0425
 - [0104](./adr/0104-message-signing-keys-may-be-held-by-an-openbao-transit-provider-and-the-file-key-encryption-key-stays-the-default.md)
   — a deployment may hold its message signing keys in an OpenBao or
   Vault Transit key that signs each hand-out inside the claim's
@@ -3076,3 +3076,8 @@ ADRs:
   signed in on; an account's identifier is drawn,
   and a way to sign in is a row that leads to it; accounts of one
   address are not joined; supersedes 0041 in part; accepted, not built
+- [0425](./adr/0425-a-failure-of-the-whole-app-is-said-in-a-notice-and-one-of-a-field-or-a-screen-beside-it.md)
+  — a failure of the whole app is said in a notice at the bottom right,
+  which stays until closed where there is something to do; a failure of
+  a field or inside one screen is said beside it; no failure in both;
+  supersedes in part 0103; accepted

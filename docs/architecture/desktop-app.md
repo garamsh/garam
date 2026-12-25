@@ -1291,8 +1291,12 @@ update
   or has no focus. A change to take back stands before newer notices. A
   message is told only where the person has chat notifications on and its
   chat is not on the screen, out of the read that counts the unread beside
-  Chat, so up to 30 seconds after it was written. An error in a field
-  stays beside the field.
+  Chat, so up to 30 seconds after it was written; a newer message of the
+  same bot gives its notice the whole time again. A choice that cannot be
+  read is taken as last read, and before any read nothing is told. A
+  failure of an input field or inside one screen is said beside it, and no
+  failure in both places
+  ([ADR-0425](./adr/0425-a-failure-of-the-whole-app-is-said-in-a-notice-and-one-of-a-field-or-a-screen-beside-it.md)).
 - Settings › This PC › Advanced also shows what the PC's daemon says of
   itself (`PlaceService.Daemon`): its release and how each workspace
   provider stands, or why it says nothing (down, this account not

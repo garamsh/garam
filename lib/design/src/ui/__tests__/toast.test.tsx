@@ -278,3 +278,55 @@ it("is pressed without closing the dialog it stands over", () => {
   expect(run).toHaveBeenCalledOnce();
   expect(change).not.toHaveBeenCalled();
 });
+
+it("gives a new mark the whole time and has it read again", () => {
+  const close = vi.fn();
+  const view = (mark: string, newer: string[]) => (
+    <Toaster label="Notices" closeLabel="Close">
+      <Toast title={mark} mark={mark} duration={1000} close={close} />
+      {newer.map((title) => (
+        <Toast key={title} title={title} close={() => {}} />
+      ))}
+    </Toaster>
+  );
+  const { rerender } = render(view("first", []));
+  act(() => vi.advanceTimersByTime(900));
+  rerender(view("first", ["a", "b", "c"]));
+  rerender(view("first", []));
+  expect(screen.getByText("first").closest('[aria-live="off"]')).not.toBeNull();
+
+  rerender(view("second", []));
+  expect(screen.getByRole("status").textContent).toContain("second");
+  act(() => vi.advanceTimersByTime(900));
+  expect(close).not.toHaveBeenCalled();
+  act(() => vi.advanceTimersByTime(100));
+  expect(close).toHaveBeenCalledOnce();
+});
+
+it("passes the focus to a close button and keeps the focused one standing", () => {
+  const run = vi.fn();
+  function Some({ more }: { more: boolean }) {
+    const [gone, setGone] = useState(false);
+    return (
+      <Toaster label="Notices" closeLabel="Close">
+        {!gone && <Toast title="one" close={() => setGone(true)} />}
+        <Toast title="two" action={{ label: "Undo", run }} close={() => {}} />
+        {more &&
+          ["three", "four", "five"].map((title) => (
+            <Toast key={title} title={title} close={() => {}} />
+          ))}
+      </Toaster>
+    );
+  }
+  const { rerender } = render(<Some more={false} />);
+  const [first] = screen.getAllByRole("button", { name: "Close" });
+  act(() => first.focus());
+  fireEvent.keyDown(first, { key: "Escape" });
+  const next = screen.getByRole("button", { name: "Close" });
+  expect(document.activeElement).toBe(next);
+
+  rerender(<Some more />);
+
+  expect(screen.getByText("two")).toBeDefined();
+  expect(document.activeElement).toBe(next);
+});

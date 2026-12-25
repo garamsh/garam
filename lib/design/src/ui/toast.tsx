@@ -34,6 +34,8 @@ interface Stack {
   region: HTMLElement | null;
   closeLabel: string;
   join: (id: string, first: boolean) => () => void;
+  /** Says whether the focus is in a toast, which then keeps its place. */
+  keep: (id: string, focused: boolean) => void;
   /** The toasts that stand, each with its place from the top. */
   shown: ReadonlyMap<string, number>;
   came: CameFrom;
@@ -78,21 +80,29 @@ export function Toaster({
   const [region, setRegion] = useState<HTMLElement | null>(null);
   const [all, setAll] = useState<{ id: string; first: boolean }[]>([]);
   const came = useCameFrom();
+  const [kept, setKept] = useState<string>();
+  const keep = useCallback((id: string, focused: boolean) => {
+    setKept((kept) => (focused ? id : kept === id ? undefined : kept));
+  }, []);
   const most = useIsMobile() ? SHOWN_ON_A_PHONE : SHOWN;
   const join = useCallback((id: string, first: boolean) => {
     setAll((all) => [...all, { id, first }]);
     return () => setAll((all) => all.filter((one) => one.id !== id));
   }, []);
   const stack = useMemo(() => {
-    const firsts = all.filter((one) => one.first).slice(-most);
-    const room = most - firsts.length;
-    const rest = room ? all.filter((one) => !one.first).slice(-room) : [];
-    const stand = new Set([...firsts, ...rest]);
+    // The focused one, then those that stand first, then the newest.
+    const stand = new Set(all.filter((one) => one.id === kept));
+    for (const first of [true, false]) {
+      const room = most - stand.size;
+      if (!room) break;
+      const next = all.filter((one) => one.first === first && one.id !== kept);
+      for (const one of next.slice(-room)) stand.add(one);
+    }
     const shown = new Map(
       all.flatMap((one, at) => (stand.has(one) ? [[one.id, at] as const] : [])),
     );
-    return { region, closeLabel, join, shown, came };
-  }, [region, closeLabel, join, all, most, came]);
+    return { region, closeLabel, join, keep, shown, came };
+  }, [region, closeLabel, join, keep, all, kept, most, came]);
   return (
     <StackContext.Provider value={stack}>
       {children}
@@ -132,19 +142,25 @@ const windowAway = () =>
 
 // Counts duration down while nothing holds it: a pointer or the focus on
 // the toast, its waiting behind others, or a window the person is not
-// looking at.
+// looking at. A new mark gives it the whole duration again.
 function useLeaving(
   duration: number | undefined,
   held: boolean,
   close: () => void,
+  mark: string,
 ) {
   const left = useRef(duration);
+  const marked = useRef(mark);
   const closing = useRef(close);
   useEffect(() => {
     closing.current = close;
   }, [close]);
   const away = useSyncExternalStore(watchWindow, windowAway, () => false);
   useEffect(() => {
+    if (marked.current !== mark) {
+      marked.current = mark;
+      left.current = duration;
+    }
     if (left.current === undefined || held || away) return;
     const from = Date.now();
     const gone = setTimeout(() => closing.current(), left.current);
@@ -152,7 +168,7 @@ function useLeaving(
       clearTimeout(gone);
       left.current = Math.max(0, left.current! - (Date.now() - from));
     };
-  }, [held, away]);
+  }, [held, away, mark, duration]);
 }
 
 type Acts =
@@ -173,6 +189,11 @@ export type ToastProps = Acts & {
   alert?: boolean;
   /** How long it stays, in milliseconds. Without one it stays until closed. */
   duration?: number;
+  /**
+   * Which news it says now, where one toast says one after another: a
+   * change gives it its whole time again and has it read again.
+   */
+  mark?: string;
   /** Stands before newer ones: its chance is lost if it goes unseen. */
   first?: boolean;
   /** Names the close button where no Toaster does. */
@@ -193,21 +214,28 @@ export function Toast(props: ToastProps) {
   const place = stack?.shown.get(id);
   const shown = !stack || (!!stack.region && place !== undefined);
   const [held, setHeld] = useState(false);
-  useLeaving(props.duration, held || !shown, props.close);
+  const mark = props.mark ?? "";
+  useLeaving(props.duration, held || !shown, props.close, mark);
   // One that has stood before is not read again as it comes back.
-  const stood = useRef(false);
-  const [back, setBack] = useState(false);
-  useEffect(() => {
-    if (shown) stood.current = true;
-    else if (stood.current) setBack(true);
-  }, [shown]);
-  if (!stack) return <ToastCard {...props} hold={setHeld} />;
+  const [stood, setStood] = useState<{ mark: string; left: boolean }>();
+  if (shown && stood?.mark !== mark) setStood({ mark, left: false });
+  else if (!shown && stood?.mark === mark && !stood.left)
+    setStood({ mark, left: true });
+  const back = stood?.mark === mark && stood.left;
+  const keepIn = stack?.keep;
+  const keep = useCallback(
+    (focused: boolean) => keepIn?.(id, focused),
+    [keepIn, id],
+  );
+  if (!stack)
+    return <ToastCard {...props} hold={setHeld} keep={keep} />;
   if (!stack.region || !shown) return null;
   return createPortal(
     <ToastCard
       {...props}
       closeLabel={stack.closeLabel}
       hold={setHeld}
+      keep={keep}
       back={back}
       place={place}
       came={stack.came}
@@ -228,11 +256,13 @@ function ToastCard({
   close,
   closeLabel = "Close",
   hold,
+  keep,
   back,
   place,
   came,
 }: ToastProps & {
   hold: (held: boolean) => void;
+  keep: (focused: boolean) => void;
   back?: boolean;
   place?: number;
   came?: CameFrom;
@@ -244,16 +274,41 @@ function ToastCard({
     hold(held);
     return () => hold(false);
   }, [hold, held]);
+  useEffect(() => {
+    keep(focused);
+    return () => keep(false);
+  }, [keep, focused]);
   const own = useCameFrom();
   const { note, back: cameFrom } = came ?? own;
   const node = useRef<HTMLDivElement>(null);
-  // The focus of one that goes passes to another, or back where it was.
+  // Heard from the node itself: React hears nothing of the focus that
+  // moves while it takes a toast away.
+  useLayoutEffect(() => {
+    const card = node.current!;
+    const came = (event: FocusEvent) => {
+      setFocused(true);
+      const left = event.relatedTarget;
+      if (left instanceof HTMLElement && !left.closest('[data-slot="toast"]'))
+        note(left);
+    };
+    const went = (event: FocusEvent) => {
+      if (!card.contains(event.relatedTarget as Node | null)) setFocused(false);
+    };
+    card.addEventListener("focusin", came);
+    card.addEventListener("focusout", went);
+    return () => {
+      card.removeEventListener("focusin", came);
+      card.removeEventListener("focusout", went);
+    };
+  }, [note]);
+  // The focus of one that goes passes to another's close button, where
+  // a press takes nothing back, or back where it was.
   useLayoutEffect(() => {
     const card = node.current!;
     return () => {
       if (!card.contains(document.activeElement)) return;
       const others = card.parentElement!.querySelectorAll<HTMLElement>(
-        '[data-slot="toast"] button',
+        '[data-slot="toast-close"]',
       );
       const next = [...others].find((one) => !card.contains(one));
       (next ?? cameFrom())?.focus();
@@ -308,11 +363,12 @@ function ToastCard({
     <Button
       variant="ghost"
       size="icon-xs"
+      data-slot="toast-close"
       className="shrink-0 text-muted-foreground"
       aria-label={closeLabel}
       onClick={close}
     >
-      <XIcon aria-hidden />
+      <XIcon aria-hidden className="size-3.5" />
     </Button>
   );
   const words = (
@@ -354,16 +410,6 @@ function ToastCard({
       onKeyDown={escape}
       onPointerEnter={() => setOver(true)}
       onPointerLeave={() => !from.current && setOver(false)}
-      onFocus={(event) => {
-        setFocused(true);
-        const left = event.relatedTarget;
-        if (left instanceof HTMLElement && !left.closest('[data-slot="toast"]'))
-          note(left);
-      }}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget))
-          setFocused(false);
-      }}
       onPointerDown={(event) => {
         if (event.pointerType !== "touch") return;
         from.current = { x: event.clientX, y: event.clientY };

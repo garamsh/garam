@@ -122,3 +122,33 @@ test("tells nothing once it is gone", async () => {
 
   expect(screen.queryByRole("status")).toBeNull();
 });
+
+test("loses nothing to a read that lands before the choice", async () => {
+  const answers: ((kinds: { chats: boolean; faults: boolean }) => void)[] = [];
+  const { read } = mount(() => new Promise((resolve) => answers.push(resolve)));
+  await read(answered());
+  await read(answered(chat("mira", "1")));
+  await read(answered(chat("mira", "1")));
+  await act(async () => {
+    for (const answer of answers) answer({ chats: true, faults: true });
+  });
+
+  expect(screen.getByText("said 1")).toBeDefined();
+});
+
+test("goes by the last choice read, and tells nothing before one", async () => {
+  const notifications = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("no"))
+    .mockResolvedValueOnce({ chats: true, faults: true })
+    .mockRejectedValue(new Error("no"));
+  const { read } = mount(notifications);
+  await read(answered());
+  await read(answered(chat("mira", "1")));
+  expect(screen.queryByRole("status")).toBeNull();
+
+  await read(answered(chat("mira", "1")));
+  expect(screen.getByText("said 1")).toBeDefined();
+  await read(answered(chat("mira", "1"), chat("kit", "2")));
+  expect(screen.getByText("said 2")).toBeDefined();
+});

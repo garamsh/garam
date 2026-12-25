@@ -35,7 +35,7 @@ export function Notices({ notices }: { notices: Notice[] }) {
       alert={notice.tone === "problem"}
       icon={
         notice.tone === "problem" ? (
-          <CircleAlertIcon aria-hidden className="text-danger" />
+          <CircleAlertIcon aria-hidden />
         ) : (
           <InfoIcon aria-hidden />
         )

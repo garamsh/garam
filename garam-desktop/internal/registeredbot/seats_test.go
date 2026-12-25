@@ -68,6 +68,7 @@ type server struct {
 	// removed holds the bots taken out, and removeErr refuses it.
 	removed   []string
 	removeErr error
+	moveLost  error
 }
 
 func (s *server) Remove(_ context.Context, _, _, slug string) error {
@@ -97,7 +98,11 @@ func (s *server) Accept(_ context.Context, _, request string, _ registeredbot.Ac
 
 func (s *server) Move(_ context.Context, _, _, _, _ string, pc registeredbot.PC) (registeredbot.Seat, error) {
 	s.moved = append(s.moved, pc)
-	return s.answer, nil
+	if s.moveLost != nil {
+		// Applied, and the answer lost.
+		s.seats = []registeredbot.Seat{s.answer}
+	}
+	return s.answer, s.moveLost
 }
 
 // The routes of before are not read for a seat's bot.
@@ -623,6 +628,23 @@ func TestBring_MakesANewBotForASeatWhoseBotWasDeletedHere(t *testing.T) {
 	require.Len(t, h.made, 1)
 	assert.False(t, repository.all["r1"].Gone)
 	assert.Equal(t, "b1", repository.all["r1"].Bot, "the one made now, not the deleted one")
+}
+
+func TestSync_KeepsASeatWhoseMoveHereLostItsAnswer(t *testing.T) {
+	elsewhere := registeredbot.PC{ID: "pc-2", Name: "laptop"}
+	r := inSeat()
+	r.Bot, r.Gone, r.Paused = "old", true, registeredbot.PausedElsewhere
+	repository, h := keeping(r), &pc{}
+	s := &server{seats: []registeredbot.Seat{filled(&elsewhere)}, answer: filled(&thisPC),
+		moveLost: errors.New("the line dropped")}
+	service := seats(repository, s, h)
+	require.Error(t, service.Bring(t.Context(), "acme", "s1", registeredbot.Choice{Engine: "claude-code"}))
+
+	require.NoError(t, service.Sync(t.Context()))
+
+	assert.Empty(t, s.removed)
+	require.Len(t, h.made, 1)
+	assert.Equal(t, "b1", repository.all["r1"].Bot)
 }
 
 // holding notes the bots it stopped and started again, and fails to stop

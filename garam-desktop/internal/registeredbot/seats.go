@@ -456,6 +456,15 @@ func (s *service) Bring(ctx context.Context, org, id string, c Choice) error {
 			return err
 		}
 	}
+	// The deleted bot is let go of before the organization is told of this
+	// PC: a move that is applied and whose answer is lost leaves the seat
+	// here, and a Sync would give it up for that bot.
+	if ok && r.Gone {
+		r.Seat, r.Bot, r.Gone = id, "", false
+		if err := s.repository.Save(ctx, r); err != nil {
+			return err
+		}
+	}
 	if seat.PC == nil || seat.PC.ID != s.pc.ID {
 		from := ""
 		if seat.PC != nil {
@@ -465,14 +474,6 @@ func (s *service) Bring(ctx context.Context, org, id string, c Choice) error {
 			return errorx.Wrap(err, "bring the bot to this PC")
 		}
 		if err := sameSeat(seat, org, id); err != nil {
-			return err
-		}
-	}
-	if ok && r.Gone {
-		// The deleted bot is let go of, so that the choice makes a new one
-		// and the seat is not given up for it.
-		r.Seat, r.Bot, r.Gone = id, "", false
-		if err := s.repository.Save(ctx, r); err != nil {
 			return err
 		}
 	}

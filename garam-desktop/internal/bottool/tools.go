@@ -145,9 +145,9 @@ func isBoardTool(name string) bool {
 }
 
 // restrictedTools answers the tools a restricted bot is served: the
-// messaging tools, its organization's contacts and skills, the board's, the
-// Cowork's, the task tools, which reach its organization's Cowork, and
-// the one that names its work.
+// messaging tools, its organization's contacts and skills, the board's,
+// the Cowork's, the task tools, which reach its organization's Cowork,
+// and the one that names its work.
 func restrictedTools() []Tool {
 	list := slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool {
 		return !hubtool.Is(t.Name) && !tasktool.Is(t.Name) && t.Name != hubtool.NameWork

@@ -189,7 +189,6 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "team.add.choose": "고르기",
   "team.delete.title": "{name} 팀을 삭제할까요?",
   "team.back": "{name}(으)로 돌아가기",
-  "team.denied": "권한 없음",
   "team.owner": "주인 {name}",
   "team.peopleUnread": "사람을 읽지 못했어요.",
   "team.remove.body": "이 팀에서 받은 권한도 함께 없어져요.",

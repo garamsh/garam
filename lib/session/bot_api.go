@@ -123,12 +123,18 @@ func (s *Session) BotAPI(ctx context.Context, bot string, scope []string) (*plat
 		return nil, err
 	}
 	id, held := s.bots.holder(bot, scope)
-	token, err := s.botToken(ctx, bot, key, scope, held)
+	token, err := s.botToken(ctx, bot, "", key, scope, held)
 	if err != nil {
 		return nil, err
 	}
+	return s.boundAPI(key, token, func() { s.bots.forget(id, held) })
+}
+
+// boundAPI is a client whose every request presents token with a proof
+// of key, the key token is bound to. A 401 calls drop.
+func (s *Session) boundAPI(key *ecdsa.PrivateKey, token string, drop func()) (*platformsdk.ClientWithResponses, error) {
 	client, err := platformsdk.NewClientWithResponses(s.APIBase(),
-		platformsdk.WithHTTPClient(botDoer{next: s.HTTP, drop: func() { s.bots.forget(id, held) }}),
+		platformsdk.WithHTTPClient(botDoer{next: s.HTTP, drop: drop}),
 		platformsdk.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
 			signed, err := resourceProof(key, req.Method, req.URL.String(), token, s.Now())
 			if err != nil {
@@ -144,9 +150,12 @@ func (s *Session) BotAPI(ctx context.Context, bot string, scope []string) (*plat
 	return client, nil
 }
 
-// botToken answers the live token held for the bot and scope, asking
-// for one where it holds none or it lapses within botTokenLead.
-func (s *Session) botToken(ctx context.Context, bot string, key *ecdsa.PrivateKey, scope []string, held *heldBotToken) (string, error) {
+// botToken answers the live token held for the bot and scope, and for
+// its errand where one is named, asking for one where it holds none or
+// it lapses within botTokenLead.
+func (s *Session) botToken(
+	ctx context.Context, bot, errand string, key *ecdsa.PrivateKey, scope []string, held *heldBotToken,
+) (string, error) {
 	held.mu.Lock()
 	defer held.mu.Unlock()
 	if held.token != "" && s.Now().Add(botTokenLead).Before(held.expires) {
@@ -157,7 +166,7 @@ func (s *Session) botToken(ctx context.Context, bot string, key *ecdsa.PrivateKe
 		return "", errorx.Wrap(err, "the bot's proof key")
 	}
 	started, generation := s.Now(), s.bots.current()
-	got, err := s.ExchangeForBot(ctx, bot, jwk, s.APIBase(), scope)
+	got, err := s.exchangeForBot(ctx, bot, errand, jwk, s.APIBase(), scope)
 	if err != nil {
 		return "", err
 	}

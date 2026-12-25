@@ -10,6 +10,7 @@ import {
 } from "@garam/design/ui/dropdown-menu";
 import {
   CalendarIcon,
+  SquareCheckBigIcon,
   FilePlusIcon,
   HouseIcon,
   FileTextIcon,
@@ -64,7 +65,8 @@ import { message } from "./message";
 import { useNames } from "./names";
 import { type Participant, Kind } from "./hub";
 import { HubAvatar, LooksContext } from "./HubAvatar";
-import { MEMORY, NodeType, TRASH } from "./coworkCore";
+import { type CoworkNode, MEMORY, NodeType, TRASH } from "./coworkCore";
+import { useDue } from "./CoworkItem";
 import { administers, type Overview } from "./organization";
 import { FirstBot } from "./FirstBot";
 import { NewBotCard } from "./NewBotCard";
@@ -114,7 +116,7 @@ import { Store } from "./Store";
 import { StarsContext, useStoredStars } from "./stars";
 import { useStored } from "./stored";
 
-import { useLanguage, useT } from "./i18n";
+import { useFormat, useLanguage, useT } from "./i18n";
 import { LinkOpener } from "./linkOpener";
 import { moveStored } from "./stored";
 import { Toast, type Undoable } from "./Toast";
@@ -174,6 +176,8 @@ export function App({ core }: { core: Core }) {
 function Screens({ core }: { core: Core }) {
   const { refresh: refreshLanguage, forget: forgetLanguage } = useLanguage();
   const t = useT();
+  const format = useFormat();
+  const due = useDue();
   const botNames = useNames(core);
   const { listBots, participants } = core;
   // Absent until the first reads say which screen to open on.
@@ -683,9 +687,23 @@ function Screens({ core }: { core: Core }) {
     of: string;
     people: { id: string; name: string }[];
   }>();
+  // The person's own schedules and to-dos, which no screen lists.
+  const [mineFound, setMineFound] = useState<{
+    of: string;
+    schedule: CoworkNode[];
+    todos: CoworkNode[];
+  }>();
   useEffect(() => {
     if (!commandsOpen) return;
     let current = true;
+    const space = core.coworkSpace(coworkAt);
+    void Promise.all([
+      space.mySchedule().catch(() => []),
+      space.myTodos().catch(() => []),
+    ]).then(
+      ([schedule, todos]) =>
+        current && setMineFound({ of: coworkAt, schedule, todos }),
+    );
     void core
       .coworkSpace(coworkAt)
       .tree()
@@ -727,7 +745,36 @@ function Screens({ core }: { core: Core }) {
     pages: pagesFound?.of === coworkAt ? pagesFound.pages : [],
     people: peopleFound && peopleFound.of === orgId ? peopleFound.people : [],
   };
+  const mine = mineFound?.of === coworkAt ? mineFound : undefined;
+  const openMine = (id: string) => () => {
+    enter(coworkOf(coworkAt));
+    setOpening({ id });
+  };
   const commands: Command[] = [
+    ...(mine?.schedule ?? []).map((node): Command => ({
+      key: `schedule:${node.id}`,
+      label: node.name,
+      group: "schedule",
+      icon: <CalendarIcon />,
+      where: node.schedule
+        ? format.dateTime(node.schedule.start, {
+            month: "short",
+            day: "numeric",
+            weekday: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+        : undefined,
+      run: openMine(node.id),
+    })),
+    ...(mine?.todos ?? []).map((node): Command => ({
+      key: `todo:${node.id}`,
+      label: node.name,
+      group: "todos",
+      icon: <SquareCheckBigIcon />,
+      where: due(node.todo?.due) || undefined,
+      run: openMine(node.id),
+    })),
     ...found.pages.map((page): Command => ({
       key: `page:${page.id}`,
       label: page.name,

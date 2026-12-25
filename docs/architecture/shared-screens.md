@@ -24,12 +24,22 @@ console draw, and how one drawing serves both.
   the ⋯, a right click and a long press, shows at most two as buttons
   under a pointer and is not dragged
   ([ADR-0414](./adr/0414-the-inboxs-lists-are-one-drawing-in-both-apps-and-a-row-offers-one-menu-and-no-drag.md)).
+- **Cowork's home takes props, not a port**: the pages that changed
+  last, under the day they changed, which the platform lists for the web
+  with a bounded number of questions
+  ([ADR-0415](./adr/0415-cowork-opens-on-what-changed-last-drawn-once-and-the-server-lists-it-with-a-bounded-question.md)).
 - **A screen left holds where the person was.** What they chose, wrote
   and how far they scrolled is held by `hooks/use-held.ts`, by account,
   organization, screen and what on it, in memory alone. It is emptied as
   it is sent or thrown away, and all of it as the person signs out. No
   screen is kept up for it
   ([ADR-0404](./adr/0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)).
+- **What a bot is doing will be one drawing in both apps** (not built,
+  [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)):
+  the card of steps at the foot of a chat, the line above an answer, the
+  record and one step in the side panel, and the row that opens into
+  works in the chat list and in My bots. They are `lib/design`'s and
+  take works and steps as props; each app reads them where the chat is.
 - **What one app alone has is not merged**: conversations saved on the
   PC, the bots that run on this PC and the administration of an
   organization.

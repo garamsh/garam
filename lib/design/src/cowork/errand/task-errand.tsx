@@ -17,7 +17,7 @@ import type {
   ErrandPerson,
 } from "./model";
 import { ErrandQuestionCard } from "./question-card";
-import type { ErrandT } from "./words";
+import { type ErrandT, whyUnavailable } from "./words";
 import { ErrandWrote } from "./wrote";
 
 // A bot of the person's own as the app's server lists it.
@@ -28,6 +28,12 @@ export interface ErrandBot {
   pc?: string;
   status?: string;
   off?: boolean;
+  // Why it can do no task now, as the app says it to the person.
+  unable?: string;
+  // Its owner paused it, which `resume` ends.
+  paused?: boolean;
+  // Its machine is still finding out whether it can.
+  checking?: boolean;
   look?: AnsweredLook | null;
 }
 
@@ -53,6 +59,15 @@ export interface ErrandPort {
     draft: ErrandAnswerDraft,
   ) => Promise<unknown>;
   restart: (errand: string, run: number) => Promise<unknown>;
+  // Starts a bot of this machine's its owner paused, by the name the
+  // errand gives.
+  resume?: (name: string) => Promise<unknown>;
+  // Why the run ended without a word of the bot's, as the app says it to
+  // the person, where this machine knows.
+  stopped?: (errand: string, run: number) => Promise<string | undefined>;
+  // The person's own words the question of the bot asks to copy into the
+  // task, where this machine keeps them.
+  passage?: (bot: string, question: string) => Promise<string | undefined>;
 }
 
 // The move a bot made on an errand that is over: its note is the
@@ -64,6 +79,10 @@ export interface ErrandWriting {
   at: string;
   note?: string;
 }
+
+// How often the bots are read again while one is held back or looked at:
+// the person may have just done what it waits for.
+const LOOK_EVERY = 5000;
 
 // The engine that does a task given to a bot; the others take none yet.
 const ERRAND_ENGINE = "claude-code";
@@ -169,9 +188,24 @@ export function TaskErrand({
       () => setUnread(true),
     );
   }, [listBots]);
+  // Why a bot's errand waits is told by its PC, so it is read again as
+  // the errand moves.
+  const at = errand && `${errand.id} ${errand.state}`;
   useEffect(() => {
     if (may) read();
-  }, [may, read]);
+  }, [may, read, at]);
+
+  const given = held?.find((one) => one.id === errand?.bot.id);
+  const looking =
+    may &&
+    ((errand?.state === "waiting" && !!given?.unable) ||
+      !!given?.paused ||
+      !!held?.some((one) => one.checking));
+  useEffect(() => {
+    if (!looking) return;
+    const timer = setInterval(read, LOOK_EVERY);
+    return () => clearInterval(timer);
+  }, [looking, read]);
 
   const act = async (call: () => Promise<unknown>) => {
     if (sending.current) return false;
@@ -227,7 +261,9 @@ export function TaskErrand({
         ? { why: "off" }
         : engine !== ERRAND_ENGINE
           ? { why: "engine", engine: ENGINES[engine] ?? engine }
-          : undefined,
+          : one.unable
+            ? { why: "pc", said: one.unable }
+            : undefined,
     };
   };
   const last = picked();
@@ -262,6 +298,16 @@ export function TaskErrand({
   const answer = (draft: ErrandAnswerDraft) =>
     act(() => port.answer(errand!.id, asked!.id, draft));
   const release = () => void act(() => port.release());
+  // A paused bot is started first, and the task it had goes on.
+  const paused = theirs && !!given?.paused && !!port.resume;
+  const goOn = async () => {
+    if (paused) await port.resume!(errand!.bot.name);
+    if (errand!.state === "stopped")
+      await port.restart(errand!.id, errand!.run!);
+    read();
+  };
+  const endedRun =
+    theirs && errand?.state === "stopped" ? errand.run : undefined;
   return (
     <>
       {may &&
@@ -296,6 +342,18 @@ export function TaskErrand({
             mine={theirs}
             status={holder.status}
             answer={(draft) => void answer(draft)}
+            passage={
+              theirs &&
+              asked.kind === "copy" &&
+              port.passage && (
+                <Passage
+                  key={asked.id}
+                  bot={errand!.bot.id}
+                  question={asked.id}
+                  read={port.passage}
+                />
+              )
+            }
             chat={chat && openChat ? () => openChat(chat) : undefined}
             busy={busy}
             face={(_, size, look) => face(holder.face ?? holder.id, size, look)}
@@ -347,11 +405,28 @@ export function TaskErrand({
             }}
             mine={theirs}
             status={holder.status}
+            why={
+              errand.state === "waiting" || paused
+                ? theirs && whyUnavailable(holder, t)
+                : endedRun === undefined
+                  ? undefined
+                  : endedRun === 0
+                    ? t("errand.waitedOut")
+                    : port.stopped && (
+                        <Stopped
+                          key={`${errand.id} ${endedRun}`}
+                          errand={errand.id}
+                          run={endedRun}
+                          read={port.stopped}
+                        />
+                      )
+            }
             restart={
-              theirs && errand.run !== undefined
-                ? () => void act(() => port.restart(errand.id, errand.run!))
+              endedRun !== undefined || (errand.state === "waiting" && paused)
+                ? () => void act(goOn)
                 : undefined
             }
+            paused={paused}
             busy={busy}
             // The face is this PC's bot's, where it is one.
             face={(_, size, look) => face(holder.face ?? holder.id, size, look)}
@@ -366,6 +441,69 @@ export function TaskErrand({
       )}
     </>
   );
+}
+
+// The owner's own words the bot asks to copy, for the owner to see what
+// they are asked about. Nothing is drawn where they cannot be read: the
+// card says whose they are and how long.
+function Passage({
+  bot,
+  question,
+  read,
+}: {
+  bot: string;
+  question: string;
+  read: NonNullable<ErrandPort["passage"]>;
+}) {
+  const [text, setText] = useState<string>();
+  // Read once: the app may give another function at each render.
+  const reader = useRef(read);
+  useEffect(() => {
+    let gone = false;
+    reader.current(bot, question).then(
+      (words) => {
+        if (!gone) setText(words);
+      },
+      () => {},
+    );
+    return () => {
+      gone = true;
+    };
+  }, [bot, question]);
+  return (
+    text && (
+      <blockquote className="max-h-40 overflow-y-auto rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap">
+        {text}
+      </blockquote>
+    )
+  );
+}
+
+// Why a run ended, where this machine knows.
+function Stopped({
+  errand,
+  run,
+  read,
+}: {
+  errand: string;
+  run: number;
+  read: NonNullable<ErrandPort["stopped"]>;
+}) {
+  const [why, setWhy] = useState<string>();
+  const reader = useRef(read);
+  useEffect(() => {
+    let gone = false;
+    reader.current(errand, run).then(
+      (said) => {
+        if (!gone) setWhy(said);
+      },
+      () => {},
+    );
+    return () => {
+      gone = true;
+    };
+  }, [errand, run]);
+  return why;
 }
 
 // The box for the owner's own words to the bot.

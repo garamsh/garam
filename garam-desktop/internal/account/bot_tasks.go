@@ -207,6 +207,9 @@ func taskRefused(err error) error {
 			return worded{known, said}
 		}
 	}
+	if known := errandRefusals[r.code]; known != nil {
+		return known
+	}
 	return errorx.New(r.Kind(), hubtool.Quoted("the organization's Cowork", r.status, r.detail))
 }
 
@@ -329,14 +332,22 @@ func taskMoves(
 }
 
 func readTask(ctx context.Context, api *platformsdk.ClientWithResponses, org, id string) (tasktool.Task, error) {
+	t, err := getTask(ctx, api, org, id)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	return orgTask(t), nil
+}
+
+func getTask(ctx context.Context, api *platformsdk.ClientWithResponses, org, id string) (platformsdk.CoworkTask, error) {
 	resp, err := api.GetCoworkTaskWithResponse(ctx, org, id)
 	if err != nil {
-		return tasktool.Task{}, errorx.Wrap(err, "read the task", errorx.KindUnavailable)
+		return platformsdk.CoworkTask{}, errorx.Wrap(err, "read the task", errorx.KindUnavailable)
 	}
 	if resp.JSON200 == nil {
-		return tasktool.Task{}, taskRefusal(resp.HTTPResponse, resp.Body)
+		return platformsdk.CoworkTask{}, taskRefusal(resp.HTTPResponse, resp.Body)
 	}
-	return orgTask(*resp.JSON200), nil
+	return *resp.JSON200, nil
 }
 
 // giving answers the scope of a write that reaches to: a task given to
@@ -383,37 +394,44 @@ func (b botTasks) List(ctx context.Context, done bool) (tasktool.List, error) {
 	return out, nil
 }
 
-// Read implements tasktool.Tasks. The task is read before what happened
-// to it, so a move made between the two leaves the bot an over that is
-// refused.
+// Read implements tasktool.Tasks.
 func (b botTasks) Read(ctx context.Context, id string) (tasktool.Page, error) {
 	api, a, err := b.as(ctx, b.bot, actionDocumentRead)
 	if err != nil {
 		return tasktool.Page{}, err
 	}
-	org := a.Organization
-	t, err := readTask(ctx, api, org, id)
+	p, _, err := taskPage(ctx, api, a.Organization, id)
+	return p, err
+}
+
+// taskPage reads the task id with its page and what happened to it. The
+// task is read before what happened to it, so a move made between the
+// two leaves the bot an over that is refused.
+func taskPage(
+	ctx context.Context, api *platformsdk.ClientWithResponses, org, id string,
+) (tasktool.Page, platformsdk.CoworkTask, error) {
+	t, err := getTask(ctx, api, org, id)
 	if err != nil {
-		return tasktool.Page{}, err
+		return tasktool.Page{}, t, err
 	}
 	page, err := api.GetCoworkPageWithResponse(ctx, org, id)
 	if err != nil {
-		return tasktool.Page{}, errorx.Wrap(err, "read the task's page", errorx.KindUnavailable)
+		return tasktool.Page{}, t, errorx.Wrap(err, "read the task's page", errorx.KindUnavailable)
 	}
 	if page.JSON200 == nil {
-		return tasktool.Page{}, taskRefusal(page.HTTPResponse, page.Body)
+		return tasktool.Page{}, t, taskRefusal(page.HTTPResponse, page.Body)
 	}
 	moves, err := taskMoves(ctx, api, org, id, movesRead)
 	if err != nil {
-		return tasktool.Page{}, err
+		return tasktool.Page{}, t, err
 	}
 	questions, err := taskQuestions(ctx, api, org, id)
 	if err != nil {
-		return tasktool.Page{}, err
+		return tasktool.Page{}, t, err
 	}
 	editor := page.JSON200.Editor
 	out := tasktool.Page{
-		Task: t, Body: text(page.JSON200.Body), Questions: questions, More: moves.NextPageToken != nil,
+		Task: orgTask(t), Body: text(page.JSON200.Body), Questions: questions, More: moves.NextPageToken != nil,
 		Editor: tasktool.Person{ID: editor, Bot: strings.Contains(editor, "/bot/"), Standing: tasktool.StandingInOrg},
 	}
 	for _, m := range moves.Moves {
@@ -421,7 +439,7 @@ func (b botTasks) Read(ctx context.Context, id string) (tasktool.Page, error) {
 	}
 	// The platform answers the latest first.
 	slices.Reverse(out.Moves)
-	return out, nil
+	return out, t, nil
 }
 
 // Give implements tasktool.Tasks. The platform keeps no message of a
@@ -495,7 +513,13 @@ func (b botTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (ta
 	if err != nil {
 		return tasktool.Task{}, err
 	}
-	resp, err := api.MoveCoworkTaskWithResponse(ctx, a.Organization, id, platformsdk.CoworkTaskMoveDraft{
+	return moveTask(ctx, api, a.Organization, id, d)
+}
+
+func moveTask(
+	ctx context.Context, api *platformsdk.ClientWithResponses, org, id string, d tasktool.MoveDraft,
+) (tasktool.Task, error) {
+	resp, err := api.MoveCoworkTaskWithResponse(ctx, org, id, platformsdk.CoworkTaskMoveDraft{
 		Move: platformsdk.CoworkTaskMoveKind(d.Move), Over: d.Over, To: optional(d.To), Note: optional(d.Note), Ask: orgAsk(d.Ask),
 	})
 	if err != nil {

@@ -84,6 +84,10 @@ type Options struct {
 	// Environments answers, for each Bot run, where its messages' tasks' environments are read from
 	// (interface 9's ENV-3). Nil, or answering nil, a task is given none.
 	Environments func(BotRef) EnvironmentSource
+	// Stops are the messages the place stopped, where one says which.
+	Stops *Stops
+	// Credentials answers what the host presents to the place that assigned it the Bot.
+	Credentials func() []string
 	// Files answers, for each Bot run, where its messages' files are put in its workspace (interface
 	// 9's FILES-3). Nil, or answering nil, a task is given none.
 	Files func(BotRef) FileSource
@@ -207,6 +211,8 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 		if o.TaskHooks != nil {
 			config.Tasks, config.Drain = o.TaskHooks(ref)
 		}
+		config.Stops = o.Stops
+		config.Credentials = credentials(o, s.binding, token, space)
 		if o.Environments != nil {
 			config.Environments = o.Environments(ref)
 		}
@@ -279,6 +285,32 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 				o.Logger.Error("status not written", "error", err)
 			}
 		}
+	}
+}
+
+// credentials answers the credentials the host holds for the Bot now: its own, its place's, the
+// Bot's token and what it last wrote into the workspace.
+func credentials(o Options, binding []byte, token *TokenSource, space *Workspace) func() []string {
+	files := []string{o.CredentialFile, o.WorkspaceCredentialFile}
+	if o.BindingCredentialDir != "" && binding != nil {
+		if controller, err := parseControllerBinding(binding, o.BindingCredentialDir); err == nil {
+			files = append(files, controller.credentialFile)
+		}
+	}
+	return func() []string {
+		held := space.Secrets()
+		if token != nil {
+			held = append(held, token.Token())
+		}
+		if o.Credentials != nil {
+			held = append(held, o.Credentials()...)
+		}
+		for _, name := range files {
+			if name != "" {
+				held = append(held, readCredential(name)...)
+			}
+		}
+		return held
 	}
 }
 

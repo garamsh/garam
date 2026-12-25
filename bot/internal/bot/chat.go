@@ -300,6 +300,10 @@ func (c *ChatSource) Answer(ctx context.Context, m Message, outcome agent.Outcom
 		return nil
 	}
 	text := strings.TrimSpace(said)
+	if text == "" && m.stopped {
+		// The turn is left to the place that stopped it.
+		return nil
+	}
 	if text == "" {
 		text = "The task ended " + string(taskOutcome(outcome)) + " without an answer."
 	}

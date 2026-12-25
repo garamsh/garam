@@ -48,6 +48,7 @@ decides, in the present tense of the finished design.
 | App: window and hub core | the person's session | the person quits, or a new version has taken over |
 | Daemon and its host child | `garam-bot-daemon.service` | it is restarted, at every update |
 | Runner, one per bot | `garam-bot-runner@<id>.service`, slice `garam-bots.slice` | the bot stops, or it moves to a new version while idle |
+| Runner of a bot's browser, where it has one | the same unit and slice, an id of its own | the browser ends, or a new daemon meets one of an earlier browser with nothing in hand |
 | Egress keeper, over `sluice` | `garam-egress@<generation>.service` | the person quits the app, or a new generation has taken over |
 
 All are units of the person's own `systemd --user` manager, installed by
@@ -63,9 +64,16 @@ is still in the bot's inbox on disk, is given again.
 
 - the sandbox's process, started with the same bubblewrap arguments,
   Landlock and parent-death signal;
-- the bot's egress proxy and the rules it is held to;
-- the bot's tool sockets, which it relays to the daemon;
-- the pipes of the bot's browser, when it has a screen target.
+- the bot's egress proxy and the rules it is held to.
+
+A bot's browser, where it has a screen target, has a runner of its own:
+its sandbox is one of its own, beside the workspace's, and a bot whose
+workspace is a container has one too. That runner holds the browser's
+pipe and egress proxy, what the browser told of its open tabs, and a
+note of the daemon's, in memory alone: the tab in front, whether the
+person holds the screen, and which task they confirmed. A new daemon
+goes on from these with the same window and pages. The browser ends with
+the lease, as a workspace does.
 
 The daemon holds none of these. It asks the user manager to start the
 unit, connects to the runner's control socket and hands the workspace's
@@ -210,13 +218,23 @@ the task has ended (interface 12's STOP-10).
 | The model over a subscription | runner's proxy; not touched | not touched |
 | The model over an API key, and hosts with a secret | `sluice` under its keeper; not touched | not touched |
 | A token `sluice` asks the app for | not touched | the keeper holds the request until the new core connects |
-| A tool of the hub | the runner holds the call until the daemon has written the bot's tool token again | the daemon holds a call nobody has taken, for 60 seconds in a handover instead of 5 |
+| A tool of the hub, and the screen's | the proxy beside the engine holds the call until the daemon serves the bot's tool socket again | the daemon holds a call nobody has taken, for 60 seconds in a handover instead of 5 |
 | The adapter's own token | written again by the new host child | not touched |
 
 - **No call is lost in hand.** Before either is replaced it takes no new
   call and finishes those it has. A tool call ends within two minutes by
   its own deadline, so the wait is bounded; the window stays usable
   during it.
+- **A call that waits is made once.** The bot's tool sockets are the
+  daemon's. They stay in the bot's folder when it ends, and the next
+  daemon puts its own in their place. The adapter's proxy, which is in
+  the sandbox and outlives both, tries a call again for up to five
+  minutes, and only one of which the daemon had taken nothing: it sends
+  the call's body once the daemon has asked for it. The daemon asks once
+  it knows the task the bot has in hand, which the bot's new host tells.
+- **The next app takes the calls.** The app that ends says so
+  (interface 12's CALL-11), answers what it took and takes no more. A
+  daemon that starts waits as long for the app it served before.
 - **`sluice` changes only when its program does.** Its control API holds
   within one release, so a new release starts beside the old one with a
   folder of its own below the one that holds every generation, the

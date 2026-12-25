@@ -87,6 +87,9 @@ type running struct {
 	// frame is the last frame the person was given, and when: a frame is made once in FrameEvery.
 	frame   []byte
 	frameAt time.Time
+	// keeping is held while the target's note is written, and kept is the one it has.
+	keeping sync.Mutex
+	kept    []byte
 }
 
 func newRunning(t Target) *running {
@@ -140,6 +143,8 @@ func (m *Manager) Sweep(ctx context.Context) {
 	for _, info := range m.src.Targets(ctx) {
 		on[info.Kind] = m.permit(ctx, ConnectorOf(info.Kind))
 	}
+	// A hold whose lease ran out is no more in the note either.
+	defer m.Note(ctx)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for kind := range m.held {
@@ -151,7 +156,7 @@ func (m *Manager) Sweep(ctx context.Context) {
 		m.heldLocked(kind)
 	}
 	for kind, r := range m.running {
-		if !on[kind] {
+		if !on[kind] || m.outdatedLocked(ctx, kind, r) {
 			_ = r.target.Close()
 			delete(m.running, kind)
 		}
@@ -260,7 +265,11 @@ func (m *Manager) pickLocked(ctx context.Context, kind string) (*running, contex
 			continue
 		}
 		if call, cctx, ok := m.begin(ctx, r, kind); ok {
-			return r, cctx, func() { m.end(r, call); <-r.sem }, nil
+			return r, cctx, func() {
+				m.end(r, call)
+				m.keep(context.WithoutCancel(ctx), kind, r)
+				<-r.sem
+			}, nil
 		}
 		<-r.sem
 	}

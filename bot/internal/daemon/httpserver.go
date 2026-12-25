@@ -79,6 +79,7 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 		http.MethodDelete: h.toolOwner(owners, h.deleteToolList),
 	})
 	route(p+v1alpha1.ToolCallsPath, map[string]http.HandlerFunc{http.MethodGet: h.toolOwner(owners, h.takeToolCalls)})
+	route(p+v1alpha1.ToolHandoverPath, map[string]http.HandlerFunc{http.MethodPost: h.toolOwner(owners, h.handOverTools)})
 	route(p+v1alpha1.ToolCallsPath+"/{id}", map[string]http.HandlerFunc{http.MethodPut: h.toolOwner(owners, h.answerToolCall)})
 	route(p+"/workspaces", map[string]http.HandlerFunc{http.MethodGet: h.listWorkspaces})
 	route(p+"/workspaces/{name}", map[string]http.HandlerFunc{http.MethodGet: h.getWorkspace})

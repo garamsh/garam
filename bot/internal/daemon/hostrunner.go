@@ -85,6 +85,9 @@ type HostRunner interface {
 	// Run serves the child and runs the host child, starting it again where it ends, until ctx
 	// ends. It returns once the child has ended and the server is closed.
 	Run(ctx context.Context)
+	// FinishToolCalls takes no new call of a Bot's tools and returns once those in hand have ended, or ctx has. A
+	// Bot's next call waits in its workspace for the next daemon.
+	FinishToolCalls(ctx context.Context)
 }
 
 type hostRunner struct {
@@ -139,6 +142,12 @@ func NewHostRunner(svc Service, opts HostRunnerOptions) (HostRunner, error) {
 }
 
 func (r *hostRunner) file(name string) string { return filepath.Join(r.opts.Dir, name) }
+
+func (r *hostRunner) FinishToolCalls(ctx context.Context) {
+	if r.access != nil {
+		r.access.FinishToolCalls(ctx)
+	}
+}
 
 func (r *hostRunner) Run(ctx context.Context) {
 	// The server outlives ctx: a child that is stopping still reports to it.

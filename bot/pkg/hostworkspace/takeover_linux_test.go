@@ -29,14 +29,27 @@ import (
 )
 
 // testRunner is a runner on dir that no provider's end ends. Every address its proxy lets through sends back
-// what it is sent, and from SIGUSR1 on it speaks a protocol of a later version.
+// what it is sent, but publicName, where testSite is, and from SIGUSR1 on it speaks a protocol of a later version.
 func testRunner(dir string) int {
 	r := newRunner(slog.New(slog.DiscardHandler))
-	r.network = hostnet.Net{DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
-		here, there := net.Pipe()
-		go func() { _, _ = io.Copy(there, there) }()
-		return here, nil
-	}}
+	site := testSite()
+	r.network = hostnet.Net{
+		LookupIP: func(ctx context.Context, host string) ([]netip.Addr, error) {
+			if host == publicName {
+				return []netip.Addr{publicAddr}, nil
+			}
+			return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		},
+		DialAddr: func(ctx context.Context, addr netip.AddrPort) (net.Conn, error) {
+			if addr == netip.AddrPortFrom(publicAddr, 80) {
+				var d net.Dialer
+				return d.DialContext(ctx, "tcp", site)
+			}
+			here, there := net.Pipe()
+			go func() { _, _ = io.Copy(there, there) }()
+			return here, nil
+		},
+	}
 	later := make(chan os.Signal, 1)
 	signal.Notify(later, syscall.SIGUSR1)
 	go func() {

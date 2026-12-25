@@ -12,7 +12,7 @@ import (
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
-// The states of a step (STEPS-2). Since 0.39.0.
+// The states of a step (STEPS-2). Since 0.41.0.
 const (
 	StepRunning   = "running"
 	StepDone      = "done"
@@ -21,7 +21,7 @@ const (
 )
 
 // The sizes a step and a message's steps keep, the same at the host, the place and a client (STEPS-4).
-// Since 0.39.0.
+// Since 0.41.0.
 const (
 	// MaxStepOutput is the most bytes of a step's output, and MaxStepsOutput of the outputs of one
 	// message's steps.
@@ -43,7 +43,7 @@ const (
 )
 
 // StepContent is what is known of a step: a call of a message's task (STEPS-2). The words are those of
-// interface 2's ToolCall and ToolResult. Since 0.39.0.
+// interface 2's ToolCall and ToolResult. Since 0.41.0.
 type StepContent struct {
 	// ID names the step among the message's steps, and Parent the step of the subagent it is of.
 	ID     string `json:"id"`
@@ -66,7 +66,7 @@ type StepContent struct {
 	ExitCode  *int       `json:"exitCode,omitempty"`
 }
 
-// Step is a step as the place answers it, timed by the place's clock. Since 0.39.0.
+// Step is a step as the place answers it, timed by the place's clock. Since 0.41.0.
 type Step struct {
 	StepContent
 	StartedAt time.Time  `json:"startedAt"`
@@ -74,7 +74,7 @@ type Step struct {
 }
 
 // Steps answers a message's steps (STEPS-1): those that changed after the revision asked after, in the
-// order they started. Since 0.39.0.
+// order they started. Since 0.41.0.
 type Steps struct {
 	// Revision grows with each change of the message's steps, and is what a client asks after next.
 	Revision int64 `json:"revision"`

@@ -1144,6 +1144,11 @@ hub decides is how a bot reaches them:
   - The app's `MemoryAtGaram` and `DeleteMemoryAtGaram` read and delete
     what garam still keeps of the owner's bots, an organization they
     left included.
+  - Who keeps the organization's seats reads and changes them through
+    `SeatAdminService`, whose port is `organization.SeatDirectory` and
+    adapter `account.SeatAdmin`. It decides nothing: the platform's
+    refusal is the error. A team is added or removed by reading the
+    seat's teams and writing the list back.
   - **Not built:** the screens; a seat on an engine by API key.
 - A joined organization is shown a registered bot and no other: a
   registered bot is a second local bot made from a SOUL, and the

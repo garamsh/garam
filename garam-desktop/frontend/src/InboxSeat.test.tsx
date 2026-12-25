@@ -137,3 +137,34 @@ test("lists the other notifications where the seats could not be read", async ()
   expect(await screen.findByText(/no seats/)).toBeDefined();
   expect(screen.getByText("Nothing needs you.")).toBeDefined();
 });
+
+test("lists a request by what it asks, among what waits on the person", async () => {
+  const core = stubCore({
+    seats: async () => [seat({})],
+    conversations: async () => [
+      {
+        with: "painter",
+        unread: 0,
+        archived: false,
+        last: {
+          id: "m1",
+          sender: "painter",
+          body: "Done.",
+          sentAt: "2026-12-22T09:00:00Z",
+        },
+      },
+    ],
+    participants: async () => [
+      { id: "painter", name: "painter", kind: "bot", role: "", look: "" },
+    ],
+  } as unknown as Partial<Core>);
+  render(<Inbox core={core} seats={core} />);
+  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+  const asked = await screen.findByRole("button", {
+    name: /o1 asks you to take the .Support. seat/,
+  });
+  const answer = await screen.findByRole("button", { name: /Done\./ });
+  expect(
+    asked.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});

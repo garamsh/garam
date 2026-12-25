@@ -539,15 +539,15 @@ function InboxOf({
         ...(held.data ?? []).map((one) => ({ held: one })),
         ...(heldTasks.data ?? []).map((one) => ({ heldTask: one })),
         ...(heldComments.data ?? []).map((one) => ({ heldComment: one })),
+        ...(seatsRead.data ?? [])
+          .filter(seatWaits)
+          .map((one) => ({ seat: one })),
         // A bot's answer in Chat: the chat's last word is the bot's.
         ...(chats.data ?? [])
           .filter((one) => isBot(one.with) && one.last.sender === one.with)
           .map((one) => ({ answer: one })),
         ...(pageNotices.data?.notices ?? []).map((one) => ({ cowork: one })),
         ...heldMails.map((one) => ({ orgMail: one })),
-        ...(seatsRead.data ?? [])
-          .filter(seatWaits)
-          .map((one) => ({ seat: one })),
       ]
     : [];
   const reads = joinReads(
@@ -1060,7 +1060,16 @@ function InboxOf({
                     : "orgMail" in one
                       ? one.orgMail.subject
                       : "seat" in one
-                        ? one.seat.terms.name
+                        ? t(
+                            one.seat.state === "filled"
+                              ? "seat.request.changed"
+                              : "seat.request.subject",
+                            {
+                              organization:
+                                shownAs.sender ?? one.seat.organization,
+                              name: one.seat.terms.name,
+                            },
+                          )
                         : "cowork" in one
                           ? one.cowork.title || t("inbox.untitled")
                           : firstLine(one.answer.last.body)

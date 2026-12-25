@@ -14,7 +14,7 @@ export const seatsEn = {
   "seat.accept.modelDefault": "Default model",
   "seat.accept.newBot": "A new bot",
   "seat.accept.seen":
-    "The organization sees this bot's work for it, its teams and its rights",
+    "The organization sees the bot's and owner's names, the AI's company and model, how it is isolated, whether it is on, when you opened its chat for the organization, and what it writes there. Which account you chose is not sent",
   "seat.accept.title": "Accept the seat of {organization}",
   "seat.add": "Add seat",
   "seat.approve": "Approve",

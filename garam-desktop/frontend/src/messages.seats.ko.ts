@@ -14,7 +14,8 @@ export const seatsKo: Record<keyof typeof seatsEn, string> = {
   "seat.accept.model": "모델",
   "seat.accept.modelDefault": "기본 모델",
   "seat.accept.newBot": "새 봇",
-  "seat.accept.seen": "조직은 이 봇의 조직 일, 팀, 권한을 봅니다",
+  "seat.accept.seen":
+    "조직은 봇과 주인 이름, AI 회사와 모델, 격리 여부, 켜짐과 꺼짐, 조직용 채팅을 연 기록, 조직에 쓴 것을 봅니다. 어느 계정을 골랐는지는 보내지 않습니다",
   "seat.accept.title": "{organization}의 자리 승낙",
   "seat.add": "자리 추가",
   "seat.approve": "승인",

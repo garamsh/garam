@@ -111,6 +111,10 @@ var (
 	// ErrNoStop is a stop asked of a daemon that stops no message.
 	ErrNoStop = errorx.NewWithCode(errorx.KindFailedPrecondition, "message.stop_unsupported",
 		"the daemon is older than release 0.41.0 and stops no message: update the daemon", nil)
+	// ErrStopRefused is a stop the daemon does not take from this
+	// account.
+	ErrStopRefused = errorx.NewWithCode(errorx.KindPermissionDenied, "message.stop_refused",
+		"this account may not stop this bot's work: ask the bot's owner on this PC", nil)
 	// ErrEnded is a stop of a work that has ended.
 	ErrEnded = errorx.New(errorx.KindFailedPrecondition, "the work has ended")
 )
@@ -131,6 +135,15 @@ func (s *service) Works(ctx context.Context) ([]Work, error) {
 // ChatWorks implements Service.
 func (s *service) ChatWorks(ctx context.Context, bot string) ([]Work, error) {
 	return s.repository.ChatWorks(ctx, bot)
+}
+
+// WorkBot implements Service.
+func (s *service) WorkBot(ctx context.Context, id string) (string, error) {
+	task, err := s.repository.Task(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return task.Bot, nil
 }
 
 // WorkSteps implements Service. A daemon that cannot be asked leaves the
@@ -184,7 +197,8 @@ func (s *service) readSteps(ctx context.Context, task Task) error {
 
 // StopWork implements Service. It holds delivery to the bot, so that a
 // task that waits is not given while it is stopped. A stop the daemon
-// cannot be asked now is kept and sent once it can.
+// cannot be asked now is kept and sent once it can; one the daemon
+// refuses is not kept.
 func (s *service) StopWork(ctx context.Context, id string) error {
 	task, err := s.repository.Task(ctx, id)
 	if err != nil {
@@ -251,7 +265,7 @@ func (s *service) stopOwed(ctx context.Context, owed Task) error {
 	}
 	err = s.sendStop(ctx, still[i])
 	switch {
-	case errors.Is(err, ErrNoStop):
+	case errors.Is(err, ErrNoStop), errors.Is(err, ErrStopRefused):
 		return errors.Join(err, s.repository.AskStop(ctx, owed.Message.ID, false))
 	// A given task the daemon does not hold is failed by reading it.
 	case errors.Is(err, ErrGone):

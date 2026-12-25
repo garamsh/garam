@@ -33,6 +33,7 @@ import (
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/presence"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
@@ -172,4 +173,112 @@ func TestWork_NoWordOfAChatOrItsStepsReachesGaramOrTheLog(t *testing.T) {
 	assert.NotEmpty(t, parts.told.entries, "the opens were told")
 	assert.NotContains(t, strings.Join(parts.told.entries, "\n"), mark)
 	assert.NotContains(t, logged.String(), mark)
+}
+
+// mailHub is the hub's part of what carries mira's mail with its
+// organization, over the hub's messages as the app carries it.
+type mailHub struct {
+	registeredbot.Hub
+	messages     message.Service
+	participants participant.Service
+	received     string
+}
+
+func (h *mailHub) Correspondent(ctx context.Context, org string) (string, error) {
+	return "org:" + org, h.participants.EnsureCorrespondent(ctx, "org:"+org, org)
+}
+
+func (h *mailHub) Receive(ctx context.Context, bot, from, body, standing string) (message.Message, error) {
+	m, err := h.messages.Receive(ctx, bot, from, body, standing)
+	h.received = m.ID
+	return m, err
+}
+
+func (h *mailHub) Replies(ctx context.Context, from string) ([]message.Message, error) {
+	mail, err := h.messages.Inbox(ctx, from)
+	all := make([]message.Message, len(mail))
+	for i, m := range mail {
+		all[i] = m.Message
+	}
+	return all, err
+}
+
+// mailPlatform is the organization's part, which keeps the replies sent.
+type mailPlatform struct {
+	registeredbot.Platform
+	waiting []registeredbot.Mail
+	replied []string
+}
+
+func (p *mailPlatform) Mail(context.Context, string, string) ([]registeredbot.Mail, error) {
+	waiting := p.waiting
+	p.waiting = nil
+	return waiting, nil
+}
+
+func (*mailPlatform) Take(context.Context, string, string, string) error { return nil }
+
+func (p *mailPlatform) Reply(_ context.Context, _, _, _, body string) error {
+	p.replied = append(p.replied, body)
+	return nil
+}
+
+// mailRows are the rows of mira's registration and of its mail.
+type mailRows struct {
+	registeredbot.Repository
+	remotes map[string]string
+}
+
+func (*mailRows) List(context.Context) ([]registeredbot.Registration, error) {
+	return []registeredbot.Registration{{
+		ID: "r1", Organization: "acme", Slug: "reg-1", Bot: "mira", State: registeredbot.StateActive,
+	}}, nil
+}
+
+func (*mailRows) Delivered(context.Context, string, string) (bool, error) { return false, nil }
+
+func (r *mailRows) AddMail(_ context.Context, _, local, remote string, _ bool) error {
+	r.remotes[local] = remote
+	return nil
+}
+
+func (r *mailRows) Remote(_ context.Context, _, local string) (string, bool, error) {
+	remote, ok := r.remotes[local]
+	return remote, ok, nil
+}
+
+func (*mailRows) ReplyTold(context.Context, string, string) (bool, error) { return false, nil }
+
+func TestWork_AReplyToAnOrganizationsMailCarriesItsWordsAlone(t *testing.T) {
+	messages, participants, daemon, _ := workHub(t)
+	hub := &mailHub{messages: messages, participants: participants}
+	platform := &mailPlatform{waiting: []registeredbot.Mail{{ID: "remote-1", Person: "grn:root/iam/user/u2", Body: "How did it go?"}}}
+	carrier := registeredbot.NewService(&mailRows{remotes: map[string]string{}}, platform, hub,
+		noOrganizations{}, time.Now, registeredbot.PC{})
+	_, err := messages.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: mark + " asked",
+	})
+	require.NoError(t, err)
+	require.NoError(t, carrier.Deliver(t.Context()))
+	_, err = messages.Deliver(t.Context())
+	require.NoError(t, err)
+	conversation, err := messages.Conversation(t.Context(), participant.OwnerID, "mira")
+	require.NoError(t, err)
+	chat := conversation[0].ID
+	require.NoError(t, daemon.StartMessageTask("mira", mark+" task", chat))
+	require.NoError(t, daemon.ReportStep("mira", v1alpha1.StepContent{
+		ID: "one", Name: "Bash", Command: mark + " command", Output: mark + " output", State: v1alpha1.StepDone,
+	}))
+	// As the bot's send tool sends it, from the work it has in hand.
+	_, err = messages.Send(t.Context(), message.Draft{
+		Kind: message.KindMail, Sender: "mira", Recipient: "org:acme", Body: "It went well.",
+		RepliedTo: hub.received, Task: chat,
+	})
+	require.NoError(t, err)
+	require.NoError(t, daemon.FinishMessage("mira", chat, v1alpha1.OutcomeDone, mark+" answer"))
+	_, err = messages.Deliver(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, carrier.Deliver(t.Context()))
+
+	assert.Equal(t, []string{"It went well."}, platform.replied)
 }

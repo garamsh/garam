@@ -354,3 +354,34 @@ func TestDeleteChat_LeavesNoStepOfItsWorks(t *testing.T) {
 	_, err = h.kept.Task(t.Context(), m.ID)
 	assert.ErrorIs(t, err, message.ErrUnknown)
 }
+
+func TestStopWork_KeepsNoStopTheDaemonRefusesThisAccount(t *testing.T) {
+	// The hub is admitted to the daemon and is not its place owner.
+	h := newHubOf(t, os.Getuid()+1)
+	first := h.running(t, "one")
+	second := h.send(t, "two")
+
+	require.ErrorIs(t, h.StopWork(t.Context(), second.ID), message.ErrStopRefused)
+	assert.Equal(t, message.WorkWaiting, h.work(t, second.ID).State)
+
+	h.finish(t, first.ID, v1alpha1.OutcomeDone)
+	h.deliver(t)
+	_, given := h.inputs.Load(second.ID)
+	assert.True(t, given, "the messages behind go on")
+}
+
+func TestStopWork_WithdrawsAKeptStopTheDaemonThenRefuses(t *testing.T) {
+	h := newHubOf(t, os.Getuid()+1)
+	m := h.send(t, "one")
+	h.cut = true
+	require.NoError(t, h.StopWork(t.Context(), m.ID))
+	h.cut = false
+
+	_, err := h.Deliver(t.Context())
+	require.ErrorIs(t, err, message.ErrStopRefused)
+	h.deliver(t)
+
+	assert.NotEqual(t, message.WorkStopping, h.work(t, m.ID).State)
+	_, given := h.inputs.Load(m.ID)
+	assert.True(t, given, "the message is given")
+}

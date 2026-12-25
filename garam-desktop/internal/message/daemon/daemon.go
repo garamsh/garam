@@ -131,6 +131,11 @@ func (b *Bots) Stop(ctx context.Context, bot, id string) error {
 	if errors.Is(err, place.ErrUnsupported) {
 		return fmt.Errorf("%w: %w", message.ErrNoStop, err)
 	}
+	// A stop refused is never taken, unlike a daemon that cannot be
+	// asked now.
+	if errors.Is(err, place.ErrNotAdmitted) {
+		return fmt.Errorf("%w: %w", message.ErrStopRefused, err)
+	}
 	return translate(err)
 }
 

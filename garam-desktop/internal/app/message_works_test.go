@@ -26,6 +26,8 @@ func (workReads) WorkSteps(context.Context, string) ([]message.Step, error) { re
 
 func (workReads) StopWork(context.Context, string) error { return nil }
 
+func (workReads) WorkBot(context.Context, string) (string, error) { return "mira", nil }
+
 type oneBot struct{ participant.Service }
 
 func (oneBot) Resolve(_ context.Context, id string) (participant.Participant, error) {
@@ -54,7 +56,18 @@ func TestMessageService_ReadingTheWorksOfAnOpenChatIsNoOpenOfItsOwn(t *testing.T
 		_, err = screen.WorkSteps(t.Context(), "m1")
 		require.NoError(t, err)
 	}
-	require.NoError(t, screen.StopWork(t.Context(), "m1"))
-
 	assert.Equal(t, 1, access.count)
+
+	require.NoError(t, screen.StopWork(t.Context(), "m1"))
+	assert.Equal(t, 2, access.count, "a stop is in the record")
+}
+
+func TestMessageService_ReadsNoStepsOfAChatThatWasNotOpened(t *testing.T) {
+	access := &opens{}
+	screen := app.NewAccessedMessageService(workReads{}, app.Opens{Access: access, Participants: oneBot{}})
+
+	_, err := screen.WorkSteps(t.Context(), "m1")
+
+	require.ErrorIs(t, err, app.ErrChatNotOpened)
+	assert.Zero(t, access.count)
 }

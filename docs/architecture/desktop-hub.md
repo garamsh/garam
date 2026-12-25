@@ -760,13 +760,17 @@ once the registered bot's record carries the value (#2779;
     stopped and writes no message in the bot's name. A stop is kept until
     the daemon has answered it, and sent again while the daemon cannot be
     asked; the work is stopping until it ends, and one that waits is not
-    given meanwhile.
+    given meanwhile. A stop the daemon does not take from this account is
+    not kept: it answers an error, and the bot's later messages are given
+    as before.
   - A task that ends, for whatever reason, leaves no step running: one
     still running is kept as cancelled at the task's end.
   - The steps are for showing alone: where the daemon refuses them or
     cannot answer them, the task's result is kept all the same.
-  - The bot's record of opens holds the reading of the conversation; the
-    reads of its works and steps, and a stop from it, add none.
+  - A work's steps are read only after the bot's chat was opened, so the
+    bot's record of opens holds that reading; the reads of its works and
+    steps add none. Stopping a work of a bot registered with an
+    organization adds a line to the record.
   - No word of a chat, a step or an output is in what the PC sends garam
     or in the app's log.
   - A daemon older than interface 12's release 0.41.0 answers no steps

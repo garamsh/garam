@@ -78,9 +78,9 @@ export function ChatBots(org: string): $CancellablePromise<account$0.ChatBot[] |
 /**
  * ChatWorks answers the works of the owner's chat with bot. A bot on a
  * cluster has none here: the platform keeps them. A chat's works, their
- * steps and their stops are of an open conversation, whose reading is
- * what the bot's record holds: the screen reads them every few seconds,
- * and none of those reads is an open of its own.
+ * steps are of an open conversation, whose reading is what the bot's
+ * record holds: the screen reads them every few seconds, and none of
+ * those reads is an open of its own.
  */
 export function ChatWorks(bot: string): $CancellablePromise<message$0.Work[] | null> {
     return $Call.ByID(1706039758, bot);
@@ -317,7 +317,8 @@ export function SetChat(bot: string, change: message$0.ChatChange): $Cancellable
 }
 
 /**
- * StopWork stops the work of the message id, and no other of the bot's.
+ * StopWork stops the work of the message id, and no other of the bot's,
+ * which the bot's record holds.
  */
 export function StopWork(id: string): $CancellablePromise<void> {
     return $Call.ByID(4128414687, id);

@@ -1251,6 +1251,7 @@ function Screens({ core }: { core: Core }) {
                     <Teams
                       key={screenOrg.id}
                       core={core}
+                      account={person?.id}
                       org={screenOrg.id}
                       part={teamsPart}
                       show={chooseTeamsPart}

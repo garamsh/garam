@@ -14,6 +14,9 @@ type TeamDirectory interface {
 	TeamBots(ctx context.Context, org string) ([]TeamBot, error)
 	// Presence answers who of org has reported a status.
 	Presence(ctx context.Context, org string) ([]Presence, error)
+	// Abouts answers what each of ids, by GRN, says it does, for those
+	// that say it.
+	Abouts(ctx context.Context, org string, ids []string) (map[string]string, error)
 	// CreateTeam makes a team under the team whose GRN parent is, at
 	// the top where parent is empty.
 	CreateTeam(ctx context.Context, org, name, parent string) (Team, error)

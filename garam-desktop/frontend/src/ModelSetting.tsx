@@ -13,21 +13,25 @@ import type { Bot, BotSettings, Core, Engine } from "./place";
 // The owner of the place's own Bot, the one the app may write.
 const OWN = "cluster";
 
-// The model a bot runs, and the choice of another among those its
-// engine and model key let it use. An engine that offers none is left out, so is a bot
-// the app may not write when it names no model. A change restarts the
-// bot, so it is asked about first.
+// The model a bot runs, as its message box names it, and the choice of
+// another among those its engine and model key let it use. Where there
+// is no choice its name is said alone. A change restarts the bot, so it
+// is asked about first.
 export function ModelSetting({
   core,
   bot,
   now,
   changed,
+  said,
 }: {
-  core: Core;
+  core: Pick<Core, "readBot" | "engines" | "secrets" | "setModel">;
   bot: Bot;
   now: number;
   // The Bot was changed: the list is read again.
   changed: () => void;
+  // What the bot runs on in words, shown until its settings are read and
+  // where it names no model and offers none.
+  said?: string;
 }) {
   const t = useT();
   const { name } = bot;
@@ -41,7 +45,6 @@ export function ModelSetting({
   const [picked, setPicked] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const id = useId();
   const hint = useId();
 
   useEffect(() => {
@@ -92,46 +95,34 @@ export function ModelSetting({
   const hasChoice = writable && models.ids.length > 0;
   return (
     <>
-      {declared && (hasChoice || current !== "") && (
-        <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
-          {hasChoice ? (
-            <div className="flex flex-1 flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-40 flex-1 flex-col">
-                <label htmlFor={id} className="font-semibold">
-                  {t("model.label")}
-                </label>
-                <span id={hint} className="text-xs text-muted-foreground">
-                  {t("model.restarts")}
-                </span>
-              </div>
-              <ModelPicker
-                id={id}
-                aria-describedby={hint}
-                className="w-64"
-                models={models.ids}
-                value={current}
-                was={current}
-                unset={models.named ? undefined : own}
-                words={words}
-                onChange={(model) => {
-                  if (model === current) return;
-                  setFailure(undefined);
-                  setPicked(model);
-                }}
-              />
-            </div>
-          ) : (
-            <dl className="flex flex-1 justify-between gap-3">
-              <dt className="font-semibold">{t("model.label")}</dt>
-              <dd>{nameOf(current)}</dd>
-            </dl>
-          )}
-        </div>
-      )}
-      {unread && (
-        <p role="alert" className="text-xs text-danger">
-          {t("model.unreadable", { reason: unread })}
-        </p>
+      {hasChoice ? (
+        <>
+          <span id={hint} className="sr-only">
+            {t("model.restarts")}
+          </span>
+          <ModelPicker
+            quiet
+            aria-label={t("model.label")}
+            aria-describedby={hint}
+            models={models.ids}
+            value={current}
+            was={current}
+            unset={models.named ? undefined : own}
+            words={words}
+            onChange={(model) => {
+              if (model === current) return;
+              setFailure(undefined);
+              setPicked(model);
+            }}
+          />
+        </>
+      ) : (
+        <span
+          className="truncate"
+          title={unread && t("model.unreadable", { reason: unread })}
+        >
+          {current ? nameOf(current) : said}
+        </span>
       )}
       {picked !== undefined && (
         <AskDialog

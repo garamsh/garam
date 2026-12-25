@@ -1,7 +1,6 @@
 import { ArrowUpIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
-import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 
@@ -22,16 +21,17 @@ export function MessageBox({
   above?: ReactNode;
   // What stands at the foot's start, such as a button that adds files.
   start?: ReactNode;
-  // What is said beside the send button.
+  // What stands before the send button, such as the model that answers.
   note?: ReactNode;
 } & Omit<ComponentProps<"textarea">, "className" | "onKeyDown">) {
   return (
-    <div className="flex flex-col rounded-composer border bg-card py-2.5 pr-2.5 pl-3.5 shadow-xs focus-within:border-ring">
+    <div className="flex flex-col rounded-composer border border-input py-2.5 pr-3 pl-4 focus-within:border-ring">
       {above}
       <Textarea
         {...field}
         variant="bare"
-        className="max-h-40 min-h-10"
+        rows={1}
+        className="max-h-40 min-h-7 py-1 leading-5"
         onKeyDown={(event) => {
           if (
             event.key !== "Enter" ||
@@ -46,28 +46,24 @@ export function MessageBox({
           if (!send.disabled) event.currentTarget.form?.requestSubmit();
         }}
       />
-      <div className="flex items-center gap-2">
+      <div className="flex h-8.5 items-center gap-3 text-muted-foreground">
         {start}
-        {note && (
-          <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
-            {note}
-          </span>
-        )}
-        <Button
-          type="submit"
-          size="icon"
-          // The blue of the chosen design in both apps: an app may override
-          // what the primary colour is.
-          className={cn(
-            "bg-brand text-brand-foreground hover:bg-brand/90 max-md:size-11",
-            !note && "ml-auto",
+        <span className="ml-auto flex min-w-0 items-center gap-3">
+          {note && (
+            <span className="min-w-0 truncate text-caption">{note}</span>
           )}
-          aria-label={send.label}
-          title={send.title}
-          disabled={send.disabled}
-        >
-          <ArrowUpIcon aria-hidden />
-        </Button>
+          <Button
+            type="submit"
+            size="icon"
+            // The mock's send is the ink of the page, not its blue.
+            className="relative rounded-send bg-foreground text-background hover:bg-foreground/90 touch:after:absolute touch:after:-inset-1.5"
+            aria-label={send.label}
+            title={send.title}
+            disabled={send.disabled}
+          >
+            <ArrowUpIcon aria-hidden />
+          </Button>
+        </span>
       </div>
     </div>
   );

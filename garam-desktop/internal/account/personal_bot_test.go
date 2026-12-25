@@ -121,6 +121,7 @@ type recordHost struct {
 	// that carried none.
 	shown []*string
 	looks []map[string]string
+	ais   []map[string]string
 }
 
 func (h *recordHost) add(name, pc string) string {
@@ -170,10 +171,12 @@ func (h *recordHost) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Name, PC    string
 			DisplayName *string
 			Look        map[string]string
+			AI          map[string]string
 		}
 		_ = json.NewDecoder(r.Body).Decode(&said)
 		h.shown = append(h.shown, said.DisplayName)
 		h.looks = append(h.looks, said.Look)
+		h.ais = append(h.ais, said.AI)
 		bot, status := h.declare(said.Name, said.PC)
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(bot)
@@ -268,6 +271,23 @@ func TestDeclarePersonalBot_CarriesTheLookAndReadsItBack(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, held, 1)
 	assert.Equal(t, account.Look{Color: "teal", Head: "cap"}, held[0].Look)
+}
+
+func TestDeclarePersonalBot_CarriesWhatTheBotRunsOnAndReadsItBack(t *testing.T) {
+	host := &recordHost{}
+	bots := recordsOf(t, host)
+
+	_, err := bots.DeclarePersonalBot(t.Context(), "bot", account.Shown{AI: account.PersonalAI{Engine: "claude-code"}})
+	require.NoError(t, err)
+	_, err = bots.DeclarePersonalBot(t.Context(), "bot", account.Shown{})
+	require.NoError(t, err)
+	assert.Equal(t, []map[string]string{{"engine": "claude-code"}, nil}, host.ais, "a model that is not set is not sent")
+
+	host.bots[0]["ai"] = map[string]any{"engine": "claude-code", "model": "claude-opus-5-5"}
+	held, err := bots.PersonalBots(t.Context())
+	require.NoError(t, err)
+	require.Len(t, held, 1)
+	assert.Equal(t, account.PersonalAI{Engine: "claude-code", Model: "claude-opus-5-5"}, held[0].AI)
 }
 
 func TestDeclarePersonalBot_IsOneRecordForThisPCAndTakesOneThatNamesNone(t *testing.T) {

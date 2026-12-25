@@ -1520,7 +1520,7 @@ test("says in a bot's chat that Claude Code is not installed, how to install it,
 });
 
 test("says why an automation's message was not run on a login", async () => {
-  const why = /Not run: the bot runs on a login now/;
+  const why = /Stopped: the bot runs on a login now/;
   const conversation = async () => [
     entry({ task: TaskState.TaskFailed, reason: "automationOnLogin" }),
   ];

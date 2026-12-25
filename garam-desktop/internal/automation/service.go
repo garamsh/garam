@@ -31,6 +31,9 @@ type Engines interface {
 	// GivenKey says whether the owner gave bot a model key. Its engine
 	// runs on the key once the bot is started again.
 	GivenKey(ctx context.Context, bot string) (bool, error)
+	// KeyWorks says whether bot can run on the key it was given: it
+	// allows a model, and as far as the hub knows its value is there.
+	KeyWorks(ctx context.Context, bot string) (bool, error)
 }
 
 // Service is what the hub does with automations, the resource the page
@@ -151,13 +154,19 @@ func sameSchedule(a, b *Schedule) bool {
 // held because its bot does not run on an API key. A sign-in that
 // cannot be read holds it too, and a held one has no next firing.
 func (s *service) shown(ctx context.Context, r Resource) Resource {
-	r.Status.NextAt, r.Status.Held, r.Status.Unchecked, r.Status.Restart = nil, false, false, false
+	r.Status.NextAt, r.Status.Held, r.Status.Unchecked = nil, false, false
+	r.Status.Restart, r.Status.CheckKey = false, false
 	if r.Spec.On && r.Spec.Bot != "" {
 		runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot)
 		r.Status.Held, r.Status.Unchecked = err != nil || !runs, err != nil
 		if err == nil && !runs {
 			given, err := s.engines.GivenKey(ctx, r.Spec.Bot)
-			r.Status.Restart = err == nil && given
+			works := false
+			if err == nil && given {
+				works, err = s.engines.KeyWorks(ctx, r.Spec.Bot)
+			}
+			r.Status.Restart = err == nil && given && works
+			r.Status.CheckKey = err == nil && given && !works
 		}
 	}
 	if r.Spec.On && !r.Status.Held && r.Spec.Schedule != nil {

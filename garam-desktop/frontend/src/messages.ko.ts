@@ -111,8 +111,7 @@ export const ko: Record<Word, string> = {
   "aiAccounts.retry": "다시 시도",
   "aiAccounts.openRecords": "옮기지 못한 기록 폴더 열기",
   "aiAccounts.openRecordsFailed": "폴더를 열지 못했어요.",
-  "transcript.automationOnLogin":
-    "로그인으로 도는 봇이라 자동화를 실행하지 않았어요",
+  "transcript.automationOnLogin": "봇이 이제 로그인으로 돌아 자동화를 멈췄어요",
   "transcript.signInLost": "로그인이 끊겨 멈췄어요",
   "transcript.keysUnread": "아직 키를 읽지 못해 기다리고 있어요",
   "transcript.keyNotFound": "저장한 키를 찾지 못해 기다리고 있어요",

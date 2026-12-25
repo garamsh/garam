@@ -41,6 +41,9 @@ type Status struct {
 	// Restart says it is held until its bot is started again: the bot
 	// was given a model key, and its engine still runs on a login.
 	Restart bool `json:"restart"`
+	// CheckKey says it is held as the bot cannot run on the model key it
+	// was given: the key allows no model, or its value is gone.
+	CheckKey bool `json:"checkKey"`
 }
 
 // Resource is one automation: its spec, its status, and the instruction

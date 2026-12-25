@@ -56,8 +56,11 @@ type noDaemon struct{ participant.Bots }
 type engines struct {
 	apiKey map[string]bool
 	given  map[string]bool
+	broken bool
 	err    error
 }
+
+func (e *engines) KeyWorks(context.Context, string) (bool, error) { return !e.broken, nil }
 
 func (e *engines) GivenKey(_ context.Context, bot string) (bool, error) {
 	return e.given[bot], nil
@@ -629,8 +632,12 @@ func TestFireKeepsDueTheAutomationOfABotThatStartsOnItsKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Status.Held || !got.Status.Restart || got.Status.Unchecked {
-		t.Fatalf("held %v, restart %v, unchecked %v", got.Status.Held, got.Status.Restart, got.Status.Unchecked)
+	if !got.Status.Held || !got.Status.Restart || got.Status.Unchecked || got.Status.CheckKey {
+		t.Fatalf("the status is %+v", got.Status)
+	}
+	h.engines.broken = true
+	if got, err = h.Get(context.Background(), a.ID); err != nil || got.Status.Restart || !got.Status.CheckKey {
+		t.Fatalf("with a key it cannot run on the status is %+v, error %v", got.Status, err)
 	}
 
 	h.engines.apiKey["mira"] = true

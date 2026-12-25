@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/garamsh/garam/bot/api/egresssocket"
+
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -22,6 +24,9 @@ type engines struct {
 	participants participant.Service
 	keys         secret.Repository
 	grants       permission.Service
+	// gateway is the egress gateway's folder, whose lists say which keys
+	// it can put in; empty where the PC runs none.
+	gateway string
 }
 
 // modelKeys is the provider whose model key each engine that may run on
@@ -42,26 +47,63 @@ func (e engines) RunsUnattended(ctx context.Context, bot string) (bool, error) {
 
 // GivenKey implements message.Engines and automation.Engines.
 func (e engines) GivenKey(ctx context.Context, bot string) (bool, error) {
-	p, err := e.participants.Resolve(ctx, bot)
+	given, _, err := e.key(ctx, bot)
+	return given, err
+}
+
+// KeyWorks implements automation.Engines.
+func (e engines) KeyWorks(ctx context.Context, bot string) (bool, error) {
+	_, provider, err := e.key(ctx, bot)
+	if err != nil || provider == "" || e.gateway == "" {
+		return provider != "", err
+	}
+	listed, err := egresssocket.ReadModels(e.gateway, bot)
 	if err != nil {
 		return false, err
+	}
+	missing := false
+	for _, m := range listed {
+		if m.Provider != string(provider) {
+			continue
+		}
+		if m.Missing == "" {
+			return true, nil
+		}
+		missing = true
+	}
+	return !missing, nil
+}
+
+// key says whether bot was given a model key of its engine's provider,
+// and that provider where one of those keys allows a model.
+func (e engines) key(ctx context.Context, bot string) (given bool, allowed secret.Provider, err error) {
+	p, err := e.participants.Resolve(ctx, bot)
+	if err != nil {
+		return false, "", err
 	}
 	provider, ok := modelKeys[cmp.Or(p.Harness, engine.Default)]
 	if !ok {
-		return false, nil
+		return false, "", nil
 	}
 	kept, err := e.keys.List(ctx)
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
 	for _, k := range kept {
 		if k.Kind != secret.KindModel || k.Provider != provider {
 			continue
 		}
 		bots, err := e.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
-		if err != nil || slices.Contains(bots, bot) {
-			return err == nil, err
+		if err != nil {
+			return false, "", err
+		}
+		if !slices.Contains(bots, bot) {
+			continue
+		}
+		given = true
+		if len(k.AllowedModels) > 0 {
+			return true, provider, nil
 		}
 	}
-	return false, nil
+	return given, "", nil
 }

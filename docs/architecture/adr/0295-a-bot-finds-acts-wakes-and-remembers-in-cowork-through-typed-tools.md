@@ -148,4 +148,6 @@ rules are the same in both (ADR-0290 copies them).
   [ADR-0321](./0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)
   has since let no bot wake a bot, so on this PC a meeting wakes them
   only where the owner made it and changed it last. One a bot made or
-  changed last, or whose writer is not known, wakes nobody.
+  changed last, or whose writer is not known, wakes nobody. A meeting of
+  the owner's that a bot changed and the owner changed again counts as
+  the owner's.

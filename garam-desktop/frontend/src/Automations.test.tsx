@@ -57,6 +57,7 @@ const daily: Automation = {
     held: false,
     unchecked: false,
     restart: false,
+    checkKey: false,
   },
 };
 
@@ -75,6 +76,7 @@ function hubWith(first: Automation[], over: Partial<HubCore> = {}) {
       held: false,
       unchecked: false,
       restart: false,
+      checkKey: false,
     },
   });
   const core: HubCore = {
@@ -213,6 +215,13 @@ test("says in one line why a held automation does not run", async () => {
   render(<Automations core={hubWith([given])} />);
 
   expect(await screen.findByText(/Restart the bot to run this\./)).toBeTruthy();
+  expect(screen.queryByText(why)).toBeNull();
+  cleanup();
+
+  const broken = { ...held, status: { ...held.status, checkKey: true } };
+  render(<Automations core={hubWith([broken])} />);
+
+  expect(await screen.findByText(/Check the key’s value/)).toBeTruthy();
   expect(screen.queryByText(why)).toBeNull();
 });
 

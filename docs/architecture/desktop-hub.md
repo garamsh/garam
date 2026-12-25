@@ -239,7 +239,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   task is to begin: one whose bot came to run on a login by then is not
   run, and its chat says why, until the owner runs it again. A bot that
   was given a key and has not started on it, as just after the daemon
-  starts, keeps its automation due, and the row says to restart the bot.
+  starts, keeps its automation due, and the row says to restart the bot,
+  or to check the key where the bot cannot run on it. A task that waits
+  so holds up none of the owner's chats behind it.
   Any other held automation stays on, its due time passes, and its row
   says why it does not run, a sign-in that could not be read apart from
   one that is no API key, and shows no next firing. An automation starts

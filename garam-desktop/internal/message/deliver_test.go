@@ -69,6 +69,9 @@ type hub struct {
 	onKey, givenKey bool
 	// stops counts the stops asked of the daemon.
 	stops int
+	// begins has a task begin just before its stop reaches the daemon,
+	// which then has yet to end it.
+	begins bool
 }
 
 func (h *hub) RunsUnattended(context.Context, string) (bool, error) { return h.onKey, nil }
@@ -118,6 +121,9 @@ func (h *hub) Stop(ctx context.Context, bot, id string) error {
 		return message.ErrUnreachable
 	}
 	h.stops++
+	if h.begins {
+		return h.api.StartMessageTask(bot, "report", id)
+	}
 	err := daemon.New(place.New(nil)).Stop(ctx, bot, id)
 	if h.lostStops > 0 {
 		h.lostStops--
@@ -697,10 +703,27 @@ func TestDeliver_HoldsAnAutomationsTaskUntilTheBotStartsOnItsKey(t *testing.T) {
 	h := newHub(t)
 	h.onKey, h.givenKey = false, true
 	m := h.fire(t)
+	first := h.send(t, "one")
 	h.deliver(t)
 	assert.Equal(t, [2]string{string(message.TaskPending), ""}, h.whyOf(t, m.ID))
+	require.True(t, h.waiting(t, first.ID), "the owner's own words wait for no key")
+	require.NoError(t, h.api.FinishMessage("mira", first.ID, v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
 
 	h.onKey = true
 	h.deliver(t)
 	assert.True(t, h.waiting(t, m.ID))
+}
+
+func TestDeliver_SaysWhyAnAutomationsTaskThatBeganAsItWasStoppedEnded(t *testing.T) {
+	h := newHub(t)
+	m := h.fire(t)
+	h.deliver(t)
+	h.onKey, h.begins = false, true
+	h.deliver(t)
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeCancelled, ""))
+	h.deliver(t)
+
+	assert.Equal(t, notRun, h.whyOf(t, m.ID))
 }

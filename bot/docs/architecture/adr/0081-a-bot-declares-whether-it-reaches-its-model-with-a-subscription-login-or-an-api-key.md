@@ -24,7 +24,7 @@ Decided for garamsh/garam#2755, which ADR 0079 left open on 2026-12-12.
    - it does not declare `subscription`;
    - its workspace is of the provider whose logins and keys the place holds, and not of another such as the container one, where it signs in inside;
    - the list is read and has a usable key of the harness's model API for it. A list that cannot be read or has not come yet, and a key with no value or refused, say nothing;
-   - its workspace was last asked for with that key. A Bot given a key goes on with its login until its workspace is asked for again, as when its host or the daemon starts again. The daemon keeps this in memory alone, so after it starts a Bot is `subscription` until its workspace is asked for. Its host asks as it starts, before any message, so no Bot waits for a message to become `apiKey`.
+   - its workspace was last asked for with that key. A Bot given a key goes on with its login until its workspace is asked for again, as when its host or the daemon starts again. The daemon keeps this in memory alone, so after it starts a Bot is `subscription` until its workspace is asked for. Its host asks as it starts, before any message, and the Bot is then `apiKey` where that workspace is made anew on the key. One whose task still runs in the workspace of its login goes on with it, and stays `subscription` until that task has ended and its workspace was asked for again.
 
    So a Bot on a login is never reported `apiKey`. The rule that a subscription's Bot does not work by itself rests on that. A place that keeps no login for the harness answers `apiKey` as before and asks nothing of the keys.
 

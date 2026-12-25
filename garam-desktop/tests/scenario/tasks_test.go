@@ -3,6 +3,7 @@ package scenario_test
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
@@ -225,9 +227,12 @@ func TestTasks_AMeetingsStartIsNotTheOwnerAsking(t *testing.T) {
 
 // TestAutomations_ABotGivenItsEnginesKeySaysToStartItAgain holds that an
 // automation held for a bot on a login says to start the bot again only
-// once the bot was given a key its own engine runs on.
+// once the bot was given a key its own engine runs on, and to check a
+// key whose value is gone.
 func TestAutomations_ABotGivenItsEnginesKeySaysToStartItAgain(t *testing.T) {
-	s := beginWith(t, func(p *app.HubParts) { p.Values = &keyring{values: map[string]secret.Value{}} })
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+	s := beginWith(t, func(p *app.HubParts) { p.Values, p.EgressDir = &keyring{values: map[string]secret.Value{}}, dir })
 	ctx := t.Context()
 	mira, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "mira", SOUL: "You help."})
 	require.NoError(t, err)
@@ -249,6 +254,12 @@ func TestAutomations_ABotGivenItsEnginesKeySaysToStartItAgain(t *testing.T) {
 		a, err = s.hub.Automations.Get(ctx, a.ID)
 		require.NoError(t, err)
 		assert.Equal(t, restart, a.Status.Restart, provider)
+
+		require.NoError(t, egresssocket.WriteModels(dir, mira.ID, []egresssocket.Model{{Provider: string(provider), Missing: egresssocket.MissingValue}}))
+		a, err = s.hub.Automations.Get(ctx, a.ID)
+		require.NoError(t, err)
+		assert.False(t, a.Status.Restart, provider)
+		assert.Equal(t, restart, a.Status.CheckKey, "%s: its value is gone", provider)
 		require.NoError(t, s.hub.Secrets.TakeBack(ctx, key.ID, mira.ID))
 	}
 }

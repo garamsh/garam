@@ -229,7 +229,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			return err == nil && k.Kind == secret.KindModel, err
 		}))
 	applications := &Applications{}
-	runs := engines{Client: parts.Daemon, participants: participants, keys: secretRepository, grants: permissions}
+	runs := engines{Client: parts.Daemon, participants: participants, keys: secretRepository, grants: permissions, gateway: parts.EgressDir}
 	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon), parts.Now,
 		message.WithRegistrar(applications), message.WithEngines(runs))
 	platform2 := parts.Registered

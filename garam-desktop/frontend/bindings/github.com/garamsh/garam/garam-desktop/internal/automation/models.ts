@@ -148,4 +148,10 @@ export interface Status {
      * was given a model key, and its engine still runs on a login.
      */
     "restart": boolean;
+
+    /**
+     * CheckKey says it is held as the bot cannot run on the model key it
+     * was given: the key allows no model, or its value is gone.
+     */
+    "checkKey": boolean;
 }

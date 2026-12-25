@@ -68,6 +68,7 @@ const mail: Automation = {
     held: false,
     unchecked: false,
     restart: false,
+    checkKey: false,
   },
 };
 

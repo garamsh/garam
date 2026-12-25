@@ -139,6 +139,7 @@ test("lists only the bot's own automations", async () => {
       held: false,
       unchecked: false,
       restart: false,
+      checkKey: false,
     },
   });
   const core = {

@@ -75,13 +75,23 @@ type browserLabel struct {
 	Build string `json:"build"`
 }
 
+// runs is the version that a browser started now is run by, and that version's program where it is another than
+// this one (launched.runs).
+func (l *browserLauncher) runs() (of, program string) {
+	if before, dir := l.cfg.launched.runs(); before != "" && l.cfg.sandbox.runnerUnit != "" {
+		return before, filepath.Join(dir, "garam-bot")
+	}
+	return version, ""
+}
+
 // runners are the browsers' own runners, nil where a browser is the daemon's child and ends with it.
 func (l *browserLauncher) runners(sandbox *hostworkspace.Sandbox) *hostworkspace.BrowserRunners {
 	start := runnerStarter(l.cfg.sandbox.runnerUnit)
 	if start == nil {
 		return nil
 	}
-	return &hostworkspace.BrowserRunners{Sandbox: sandbox, Dir: l.cfg.sandbox.runnersDir, Start: start, Version: version}
+	of, _ := l.runs()
+	return &hostworkspace.BrowserRunners{Sandbox: sandbox, Dir: l.cfg.sandbox.runnersDir, Start: start, Version: of}
 }
 
 // heldTarget is a browser target whose browser runs on without the daemon.
@@ -109,7 +119,7 @@ func (t heldTarget) Leave() {
 // target is the browser held as a target, driven through pipe's client. The build stays until it ended.
 func (l *browserLauncher) target(held *hostworkspace.HeldBrowser, client *screen.Browser, build string) screen.Target {
 	return heldTarget{Browser: client, held: held, staysOn: func() bool { return staysOn(l.cfg.sandbox.daemonUnitFile) }, outdated: func() bool {
-		if held.Version() != version {
+		if of, _ := l.runs(); held.Version() != of {
 			return true
 		}
 		pin := l.pin.Load()
@@ -184,7 +194,8 @@ func (l *browserLauncher) Launch(ctx context.Context, bot, uid string, hosts []s
 			release()
 		}
 	}()
-	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{Bwrap: l.cfg.sandbox.bwrap, HelperArgs: []string{guestCommand}})
+	_, helper := l.runs()
+	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{Bwrap: l.cfg.sandbox.bwrap, Helper: helper, HelperArgs: []string{guestCommand}})
 	if err != nil {
 		return nil, err
 	}

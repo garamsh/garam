@@ -191,7 +191,9 @@ type accessServer struct {
 	// place is the daemon's own, where Run reports the provider.
 	place func(v1alpha1.Provider)
 	// keeps is Service.KeepsWorkspace of the daemon's own place, nil where Run stops no other's workspace.
-	keeps           func(name, uid string) bool
+	keeps func(name, uid string) bool
+	// own is the daemon's own place, nil where Run looks after no other's workspaces.
+	own             Service
 	providerTimeout time.Duration
 	// tools serves the Bots' controller-mode tools at sockets, and is nil where the daemon serves none.
 	tools *toolSockets
@@ -303,7 +305,7 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 		answerRefusal(w, refuse(http.StatusNotFound, access.CodeNotFound, "no such call"))
 	})
 	if own, ok := opts.Places.(hostWorkspaces); ok {
-		s.place, s.keeps = own.svc.SetProvider, own.svc.KeepsWorkspace
+		s.place, s.keeps, s.own = own.svc.SetProvider, own.svc.KeepsWorkspace, own.svc
 	}
 	s.handler = s.recovering(mux)
 	return s, nil

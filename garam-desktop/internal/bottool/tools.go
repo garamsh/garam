@@ -185,7 +185,7 @@ const LeftMemoryNote = "Some of your earlier memory is still kept by your organi
 func (s *service) call(ctx context.Context, c Call) Answer {
 	if c.Name == hubtool.NameWork {
 		// Either bot may name its work, whatever its standing.
-		return nameWork(c)
+		return s.nameWork(ctx, c)
 	}
 	limited, err := s.isRestricted(ctx, c.Bot)
 	if hubtool.IsMessage(c.Name) {
@@ -307,11 +307,14 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	return answered(value)
 }
 
-// nameWork answers a call of hubtool.NameWork. The hub keeps no name
-// yet: the call's arguments are checked, so the model learns of a name
-// that no place takes.
-func nameWork(c Call) Answer {
-	if _, err := hubtool.ReadWork(c.Arguments); err != nil {
+// nameWork answers a call of hubtool.NameWork, whose name the hub
+// keeps with the work of the task it came from.
+func (s *service) nameWork(ctx context.Context, c Call) Answer {
+	work, err := hubtool.ReadWork(c.Arguments)
+	if err != nil {
+		return failed(err.Error())
+	}
+	if err := s.messages.NameWork(ctx, c.Bot, c.Task, work.Name, work.Done, work.Total); err != nil {
 		return failed(err.Error())
 	}
 	return Answer{Text: "Noted."}

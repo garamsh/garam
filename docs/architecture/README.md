@@ -393,7 +393,8 @@ Responsibility documents:
 - [desktop-update.md](./desktop-update.md) — how an installed garam
   moves to a newer version while its bots go on working: each bot's
   runner, the versions on disk and their launcher, what is checked, and
-  how a version that does not start is undone; not yet built
+  how a version that does not start is undone; built but for the
+  download and the button
 - [screen-targets.md](./screen-targets.md) — how a bot works a
   browser, a phone or a desktop through the `screen` tools, who
   watches, takes over and stops it, and what each placement needs;

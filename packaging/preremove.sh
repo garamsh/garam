@@ -34,6 +34,9 @@ remove | 0)
 		done
 	fi
 	rm -f /usr/lib/garam/bwrap /usr/lib/garam/bwrap.new
+	# The versions before, which preinstall.sh kept, and whose they are.
+	rm -rf /usr/lib/garam-previous /var/lib/garam/passed
+	rmdir /var/lib/garam 2>/dev/null || true
 	if [ -d /run/systemd/system ]; then
 		for person in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'); do
 			user_systemctl "$person" stop garam-bot-daemon.service || true

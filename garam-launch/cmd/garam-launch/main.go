@@ -1,0 +1,128 @@
+// Command garam-launch is what the package installs as
+// /usr/bin/garam-desktop and /usr/bin/garam-bot (ADR-0395). It picks the
+// version to run, makes the person's data fit it, and becomes that
+// program. Under its own name it takes the verbs of its usage.
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/garamsh/garam/garam-launch/internal/launch"
+	"github.com/garamsh/garam/lib/versions"
+)
+
+func main() {
+	if err := run(filepath.Base(os.Args[0]), os.Args); err != nil {
+		fmt.Fprintln(os.Stderr, "garam-launch:", err)
+		os.Exit(1)
+	}
+}
+
+func run(name string, args []string) error {
+	places, own := places(os.Getenv, os.UserHomeDir)
+	l := launch.NewLauncher(places, launch.Linux{}, time.Now)
+	switch name {
+	case versions.App, versions.Daemon:
+		program, err := pick(l, name, args, places, own && os.Getuid() != 0)
+		if err != nil {
+			return err
+		}
+		return become(program, args)
+	}
+	return verb(l, args[1:])
+}
+
+// places are the installed ones of the person the environment names, and
+// whether it names one.
+func places(getenv func(string) string, home func() (string, error)) (launch.Places, bool) {
+	folder := func(name string, under ...string) string {
+		if dir := getenv(name); filepath.IsAbs(dir) {
+			return dir
+		}
+		dir, err := home()
+		if err != nil || !filepath.IsAbs(dir) {
+			return ""
+		}
+		return filepath.Join(append([]string{dir}, under...)...)
+	}
+	data, state := folder("XDG_DATA_HOME", ".local", "share"), folder("XDG_STATE_HOME", ".local", "state")
+	return launch.SystemPlaces(data, state), data != "" && state != ""
+}
+
+// pick answers what a start runs. A version is picked for the app, the
+// person's own daemon and its runners, each started as a person. Every
+// other command is the package's: those of pkexec are root's.
+func pick(l *launch.Launcher, name string, args []string, places launch.Places, own bool) (launch.Program, error) {
+	program := l.PackageProgram(name)
+	if !own {
+		return program, nil
+	}
+	var picked launch.Program
+	var err error
+	switch {
+	case name == versions.App:
+		picked, err = l.Start(launch.App)
+	case len(args) > 1 && args[1] == "daemon" && flag(args[2:], "state-dir") == places.DaemonData:
+		picked, err = l.Start(launch.Daemon)
+	case len(args) > 1 && args[1] == "workspace-runner":
+		// The daemon wrote it before it started the unit.
+		raw, _ := os.ReadFile(filepath.Join(flag(args[2:], "dir"), "version"))
+		picked, err = l.Runner(strings.TrimSpace(string(raw)))
+	default:
+		return program, nil
+	}
+	if err != nil && !errors.Is(err, launch.ErrData) {
+		// Whatever the launcher cannot read, the package's version runs.
+		fmt.Fprintf(os.Stderr, "garam-launch: the package's version runs: %v\n", err)
+		return program, nil
+	}
+	return picked, err
+}
+
+// flag answers the last value args give the flag name.
+func flag(args []string, name string) string {
+	value := ""
+	for i, arg := range args {
+		if given, ok := strings.CutPrefix(arg, "--"+name+"="); ok {
+			value = given
+		} else if arg == "--"+name && i+1 < len(args) {
+			value = args[i+1]
+		}
+	}
+	return value
+}
+
+// become replaces the launcher by the program. What was inherited goes
+// on to it unread, and nothing of the launcher's own does.
+func become(p launch.Program, args []string) error {
+	env := slices.DeleteFunc(os.Environ(), func(v string) bool { return strings.HasPrefix(v, launch.EnvPrefix) })
+	if err := syscall.Exec(p.Path, args, append(env, p.Env...)); err != nil { //nolint:gosec // the version picked
+		return fmt.Errorf("run %s: %w", p.Path, err)
+	}
+	return nil
+}
+
+const usage = `takes one of
+  settle                               write down a trial that passed, and tidy
+  turn-on garam-desktop|garam-bot <version>  run it from the next start on
+  prune-previous                       for the package: drop the versions it
+                                       replaced that nobody goes back to`
+
+func verb(l *launch.Launcher, args []string) error {
+	switch {
+	case len(args) == 1 && args[0] == "settle":
+		return l.Settle()
+	case len(args) == 1 && args[0] == "prune-previous":
+		return l.PrunePrevious()
+	case len(args) == 3 && args[0] == "turn-on" && (args[1] == versions.App || args[1] == versions.Daemon):
+		return l.TurnOn(launch.Part(args[1]), args[2])
+	}
+	return errors.New(usage)
+}

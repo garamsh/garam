@@ -13,6 +13,11 @@ purge | 0)
 	;;
 esac
 
+# rpm knows the files of the folder and not the folder.
+case "${1:-}" in
+remove | purge | 0) rmdir /usr/lib/garam 2>/dev/null || true ;;
+esac
+
 if [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
 fi

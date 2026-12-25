@@ -64,6 +64,12 @@ func (daemon) Read(context.Context, string, string) (message.Result, error) {
 
 func (daemon) Take(context.Context, string, string) error { return nil }
 
+func (daemon) Steps(context.Context, string, string, int64) (message.StepChanges, error) {
+	return message.StepChanges{}, nil
+}
+
+func (daemon) Stop(context.Context, string, string) error { return message.ErrGone }
+
 func (daemon) Forget(context.Context, string, []string) (string, error) { return "", message.ErrGone }
 
 // keyring is the Secret Service as a map. Absent answers as a computer

@@ -742,6 +742,39 @@ once the registered bot's record carries the value (#2779;
   before who wrote it on the first line, and may start an automation the
   owner made as any other mail may. The bot is told which team it is of,
   and writing back to it goes by garam, to the team.
+- **A bot's work** is what it does for one message of its chat, and
+  `internal/message` keeps it in `hub.db` with the chat
+  ([ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)).
+  - The hub serves `name_work` to every bot but an errand's, whatever an
+    automation allows, checks the name by `hubtool.ReadWork` and keeps it
+    on the work of the message the call comes from. The check goes by the
+    form of a secret: a token written in parts joined by hyphens is not
+    told from a word.
+  - The steps are read from the bot's daemon while somebody reads the
+    work, and once as its task ends, before the message is taken. A work
+    keeps at most 200 steps and 256 KiB of output, a step's output goes 7
+    days after it ended, and a chat's deletion takes its works with it.
+  - The lists show the works in hand, those waiting and those that ended
+    within the hour.
+  - Stopping one ends that conversation's work alone, records it as
+    stopped and writes no message in the bot's name. A stop is kept until
+    the daemon has answered it, and sent again while the daemon cannot be
+    asked; the work is stopping until it ends, and one that waits is not
+    given meanwhile. A stop the daemon does not take from this account is
+    not kept: it answers an error, and the bot's later messages are given
+    as before.
+  - A task that ends, for whatever reason, leaves no step running: one
+    still running is kept as cancelled at the task's end.
+  - The steps are for showing alone: where the daemon refuses them or
+    cannot answer them, the task's result is kept all the same.
+  - A work's steps are read only after the bot's chat was opened, so the
+    bot's record of opens holds that reading; the reads of its works and
+    steps add none. Stopping a work of a bot registered with an
+    organization adds a line to the record.
+  - No word of a chat, a step or an output is in what the PC sends garam
+    or in the app's log.
+  - A daemon older than interface 12's release 0.41.0 answers no steps
+    and stops no message.
 - **A personal bot does a task its owner is the assignee of**
   ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md),
   [ADR-0419](./adr/0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)).
@@ -1439,13 +1472,9 @@ signs.
 ## Decisions this rests on
 
 - [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
-  — the hub serves `name_work` to every bot but an errand's, whatever an
-  automation allows, checks the name by `hubtool.ReadWork` and keeps
-  nothing of the call. The check goes by the form of a secret: a token
-  written in parts joined by hyphens is not told from a word. Not built: the hub keeps each work's name, steps
-  and output in `hub.db` with the chat, the name on the work of the
-  message its call comes from, and sends garam the name alone, for the
-  bot's owner
+  — built in the hub: a work's name, steps, output and stop. Not built:
+  the screens that draw them, and garam being sent a work's name, for
+  the bot's owner
 - [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
   — not built: a personal bot does its owner's task in an organization,
   apart from the person's things

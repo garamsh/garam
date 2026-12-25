@@ -86,7 +86,7 @@ func (c *Client) orgPageList(ctx context.Context, org string, params platformsdk
 		}
 		out.Drawers = out.Drawers || knowsDrawers(*resp.JSON200)
 		for _, p := range resp.JSON200.Pages {
-			if p.Reserved != nil {
+			if hidden(p) {
 				continue
 			}
 			page, err := orgPage(p, len(out.Pages)+1)
@@ -104,6 +104,12 @@ func (c *Client) orgPageList(ctx context.Context, org string, params platformsdk
 
 func knowsDrawers(l platformsdk.CoworkPageList) bool {
 	return l.Drawers != nil && *l.Drawers
+}
+
+// hidden says p is a reserved page the screens do not show: every one
+// but the skills' page (ADR-0429), a value the app does not know too.
+func hidden(p platformsdk.CoworkPage) bool {
+	return p.Reserved != nil && *p.Reserved != platformsdk.CoworkPageReservedSkills
 }
 
 // treeBound is the most pages a server answers as one tree.
@@ -132,11 +138,11 @@ func (c *Client) orgPageTree(ctx context.Context, org string) (document.CoworkPa
 		return out, false, nil
 	}
 	out = document.CoworkPageList{Pages: []document.CoworkPage{}, Drawers: knowsDrawers(*resp.JSON200)}
-	// What is under a reserved page is left out with it: a parent comes
+	// What is under a hidden page is left out with it: a parent comes
 	// before its children.
 	reserved := map[string]bool{}
 	for _, p := range resp.JSON200.Pages {
-		if p.Reserved != nil || p.Parent != nil && reserved[*p.Parent] {
+		if hidden(p) || p.Parent != nil && reserved[*p.Parent] {
 			reserved[p.Id] = true
 			continue
 		}
@@ -196,7 +202,7 @@ func (c *Client) OrgSearchPages(ctx context.Context, org, under, query string) (
 	}
 	out := []document.CoworkPage{}
 	for _, p := range resp.JSON200.Pages {
-		if p.Reserved != nil {
+		if hidden(p) {
 			continue
 		}
 		page, err := orgPage(p, len(out)+1)

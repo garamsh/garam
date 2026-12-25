@@ -89,10 +89,11 @@ How garam-server stores, wakes and judges these is garam-server's
   time, so nothing is installed and no Pod is replaced. A seat's bot is
   given a version after its owner accepted it, and a personal bot none.
   `hub` serves `list_skills` and `read_skill`, from `bot/api/hubtool`,
-  and the instructions of a bot served them say to look. **Decided, not
-  built:** garam-server answers none of the routes, which the tools tell
-  apart from having no skill, and the desktop asks no owner to accept
-  one.
+  and the instructions of a bot served them say to look. The desktop
+  draws the organization's skills, a skill's page and the owner's
+  accepting. **Decided, not built:** garam-server answers none of the
+  routes, which the tools tell apart from having no skill, and the web
+  draws none of it.
 - **Decided, not built: a bot is online, working or offline**, by what
   runs it: a PC for its bots, a process for a cluster's. That tells a
   change and a sign of life, and without the sign the bot is offline

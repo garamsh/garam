@@ -97,7 +97,8 @@ export function useHeldCount(
 }
 
 // What waits of the organizations' seats (ADR-0394): the requests and
-// changed instructions for the person's bots, and the applications for
+// changed instructions for the person's bots, the skills their bots wait
+// to be accepted for (ADR-0429), and the applications for
 // the seats they keep in `orgs`, ids joined with spaces.
 export function useSeatCount(
   core: Core | undefined,
@@ -113,7 +114,10 @@ export function useSeatCount(
       readApplications(core!, account, orgs ? orgs.split(" ") : []),
     ]);
     const asked =
-      mine.status === "fulfilled" ? mine.value.filter(seatWaits).length : 0;
+      mine.status === "fulfilled"
+        ? mine.value.filter(seatWaits).length +
+          mine.value.filter((seat) => seat.skillsWaiting > 0).length
+        : 0;
     return asked + applied.list.length;
   }, [core, orgs, account]);
   return useMenuCount(core && read, shown, SEATS_CHANGED);

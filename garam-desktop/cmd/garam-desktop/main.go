@@ -253,6 +253,7 @@ func main() {
 			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
 			app.Bound(app.NewTeamService(app.AccountTeams{Client: signedIn})),
 			app.Bound(app.NewSeatAdminService(account.SeatAdmin{Client: signedIn})),
+			app.Bound(app.NewSkillAdminService(account.SkillAdmin{Client: signedIn})),
 			app.Bound(app.NewOrgMailService(signedIn)),
 			app.Bound(app.NewOrgKeyService(signedIn)),
 			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),

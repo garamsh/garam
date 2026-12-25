@@ -27,6 +27,9 @@ import {
 import { sendToDrawer } from "@garam/design/cowork/files/drawer-uploads";
 import { useUploads } from "@garam/design/cowork/files/upload";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
+import { SkillsProvider } from "@garam/design/skills/env";
+import { SkillPageLine } from "@garam/design/skills/page-line";
+import { SkillsStart } from "@garam/design/skills/start";
 import { forgetHeld, useHeldScroll } from "@garam/design/hooks/use-held";
 import { cn } from "@garam/design/lib/utils";
 import { MenuProvider } from "@garam/design/menu/env";
@@ -42,6 +45,7 @@ import {
   depthOf,
 } from "./coworkCore";
 import { Trash } from "./CoworkDesk";
+import { skillsPort, useSkills, useSkillsEnv } from "./skillsPort";
 import { HomePane } from "./CoworkHomePane";
 import { follows, type OfferViews, PageScreen } from "./CoworkPageScreen";
 import { kindIcon, TypePicker } from "./CoworkPicker";
@@ -400,6 +404,15 @@ function SpaceCowork({
   // Whether the space keeps drawers: nothing that makes one is drawn
   // until it is known to.
   const [drawers, setDrawers] = useState(false);
+  // An organization's skills, where its server has them.
+  const skills = useSkills(core.skills, owner, space);
+  const skillsEnv = useSkillsEnv();
+  const skillsCalls = useMemo(
+    () => core.skills && skillsPort(core.skills, owner),
+    [core, owner],
+  );
+  // The skills' row is open while the organization has made none.
+  const [starting, setStarting] = useState(false);
   // The + is open, at the drawer's default type or the one asked for.
   const [adding, setAdding] = useState<{ type?: NodeType }>();
   const [gone, setGone] = useState<Undoable>();
@@ -452,12 +465,17 @@ function SpaceCowork({
   // How the open page is left: it holds an edit that is not kept yet.
   const leaving = useRef<(go: () => void) => unknown>(undefined);
   const move = (to: Place) => {
-    const set = () => setPlace(to);
+    const set = () => {
+      setStarting(false);
+      setPlace(to);
+    };
     if (leaving.current) void leaving.current(set);
     else set();
   };
-  const show = (id: string | null) =>
+  const show = (id: string | null) => {
+    setStarting(false);
     setPlace(id ? { at: "page", id } : { at: "home" });
+  };
   // The comment the page is opened at.
   const [openAt, setOpenAt] = useState<{ page: string; comment: string }>();
   const go = (id: string | null, comment?: string) => {
@@ -669,6 +687,20 @@ function SpaceCowork({
   const plain = Object.fromEntries(
     withoutFiles(withoutTasks(Object.values(pages))).map((p) => [p.id, p]),
   );
+  // A skill's page: one under the skills' page, or one applied before,
+  // wherever it was moved since.
+  const skillOf = (id: string) => {
+    const parent = pages[id]?.parent;
+    return (
+      (!!parent && pages[parent]?.reserved === "skills") ||
+      !!skills.data?.items.some((one) => one.id === id)
+    );
+  };
+  const startSkills = () => {
+    const open = () => setStarting(true);
+    if (leaving.current) void leaving.current(open);
+    else open();
+  };
   // The node TypePicker makes a room, a schedule or a to-do in.
   const into = currentNode?.path ?? "";
 
@@ -771,228 +803,255 @@ function SpaceCowork({
 
   return (
     <CoworkProvider env={env}>
-      <InColumn>
-        <Listed
-          ref={treeScroll}
-          aria-label={inMenu ? undefined : title}
-          className={cn(
-            "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto",
-            // Out to the column's edges: a tree row under a menu's row
-            // starts where the menu's own rows do.
-            space === "" && "-ml-4",
-          )}
+      <SkillsProvider env={skillsEnv}>
+        <InColumn>
+          <Listed
+            ref={treeScroll}
+            aria-label={inMenu ? undefined : title}
+            className={cn(
+              "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto",
+              // Out to the column's edges: a tree row under a menu's row
+              // starts where the menu's own rows do.
+              space === "" && "-ml-4",
+            )}
+          >
+            {space === "" && pinned.length > 0 && (
+              <section aria-label={t("cowork.pinned")}>
+                <h2 className="px-2 text-xs text-muted-foreground">
+                  {t("cowork.pinned")}
+                </h2>
+                <ul>
+                  {pinned.map((p) => {
+                    const Icon = kindIcon(port.stored(p.id)?.kind);
+                    return (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          onClick={() => go(p.id)}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted"
+                        >
+                          <Icon aria-hidden className="size-4 shrink-0" />
+                          <span className="truncate">
+                            {p.title || t("cowork.untitled")}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+            {listed(
+              <PageTree
+                pages={plain}
+                current={starting ? null : current}
+                skills={
+                  skills.data && { current: starting, onOpen: startSkills }
+                }
+                roleOn={(p) => (port.stored(p.id)?.role as never) ?? null}
+                rules={{ owner: space === "" ? OWNER : "", orgDefault: "edit" }}
+                onOpen={go}
+                onNewPage={(parent) => void newPage(parent)}
+                iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
+                onMove={(to) => moveAndSay(to.id, to.parent, to.before)}
+                onTrash={(id) => void trashFromTree(id)}
+                onDrawer={
+                  drawers
+                    ? (id, on) =>
+                        port.setDrawer &&
+                        void write(port.setDrawer(id, on).catch(drawerRefused))
+                    : undefined
+                }
+                mayBeDrawer={mayBeDrawer}
+                onFiles={(id, files, folder) => {
+                  if (folder) setFailure(env.t("drawer.noFolders"));
+                  sendToDrawer(env, id, files);
+                }}
+              />,
+            )}
+          </Listed>
+        </InColumn>
+        <div
+          // A page opened at a comment scrolls to that instead.
+          ref={openAt ? undefined : pageScroll}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
-          {space === "" && pinned.length > 0 && (
-            <section aria-label={t("cowork.pinned")}>
-              <h2 className="px-2 text-xs text-muted-foreground">
-                {t("cowork.pinned")}
-              </h2>
-              <ul>
-                {pinned.map((p) => {
-                  const Icon = kindIcon(port.stored(p.id)?.kind);
-                  return (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        onClick={() => go(p.id)}
-                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted"
-                      >
-                        <Icon aria-hidden className="size-4 shrink-0" />
-                        <span className="truncate">
-                          {p.title || t("cowork.untitled")}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+          {notices?.damaged && (
+            <p role="alert" className="truncate px-6 pt-2 text-xs text-danger">
+              {t("cowork.damaged", { reason: notices.damaged })}
+            </p>
           )}
-          {listed(
-            <PageTree
-              pages={plain}
-              current={current}
-              roleOn={(p) => (port.stored(p.id)?.role as never) ?? null}
-              rules={{ owner: space === "" ? OWNER : "", orgDefault: "edit" }}
-              onOpen={go}
-              onNewPage={(parent) => void newPage(parent)}
-              iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
-              onMove={(to) => moveAndSay(to.id, to.parent, to.before)}
-              onTrash={(id) => void trashFromTree(id)}
-              onDrawer={
-                drawers
-                  ? (id, on) =>
-                      port.setDrawer &&
-                      void write(port.setDrawer(id, on).catch(drawerRefused))
-                  : undefined
-              }
-              mayBeDrawer={mayBeDrawer}
-              onFiles={(id, files, folder) => {
-                if (folder) setFailure(env.t("drawer.noFolders"));
-                sendToDrawer(env, id, files);
-              }}
-            />,
+          {(tree.failure ?? pins.failure) && (
+            <p role="alert" className="px-6 pt-2 text-xs text-danger">
+              {t("cowork.readFailed", {
+                reason: tree.failure ?? pins.failure ?? "",
+              })}
+            </p>
           )}
-        </Listed>
-      </InColumn>
-      <div
-        // A page opened at a comment scrolls to that instead.
-        ref={openAt ? undefined : pageScroll}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto"
-      >
-        {notices?.damaged && (
-          <p role="alert" className="truncate px-6 pt-2 text-xs text-danger">
-            {t("cowork.damaged", { reason: notices.damaged })}
-          </p>
-        )}
-        {(tree.failure ?? pins.failure) && (
-          <p role="alert" className="px-6 pt-2 text-xs text-danger">
-            {t("cowork.readFailed", {
-              reason: tree.failure ?? pins.failure ?? "",
-            })}
-          </p>
-        )}
-        {failure && (
-          <p role="alert" className="px-6 pt-2 text-xs text-danger">
-            {failure}
-          </p>
-        )}
-        {place.at === "page" ? (
-          <PageScreen
-            key={place.id}
-            cowork={cowork}
-            port={port}
-            id={place.id}
-            pages={pages}
-            owner={space === "" ? OWNER : ""}
-            people={people.data ?? []}
-            nodes={nodes}
-            pinned={(pins.data ?? []).includes(place.id)}
-            pin={(on) =>
-              void write(on ? cowork.pin(place.id) : cowork.unpin(place.id))
-            }
-            go={show}
-            guard={(leave) => (leaving.current = leave)}
-            changed={changed}
-            trashed={sayTrashed}
-            pickPage={openPalette}
-            find={(under) =>
-              openPalette(() => undefined, {
-                under: (query) => port.searchUnder!(under, query),
-              })
-            }
-            move={(id, parent) => moveAndSay(id, parent, null)}
-            offerViews={offerViews}
-            gone={() =>
-              setPlace((now) => (now === left ? { at: "home" } : now))
-            }
-            focusTitle={made === place.id}
-            titleFocused={() => setMade(undefined)}
-            extras={MADE.map(([type, word, also]) => ({
-              id: type,
-              label: t(word),
-              also,
-              icon: kindIcon(type),
-              group: "slash.links" as const,
-              run: () => setAdding({ type }),
-            }))}
-            shared={setSharing}
-            openAt={openAt?.page === place.id ? openAt : undefined}
-            unread={unread?.page === place.id ? unread : undefined}
-            canvasImages={canvasImages}
-          />
-        ) : place.at === "trash" ? (
-          <div className="px-9 py-8">
-            <Trash
-              cowork={cowork}
-              port={port}
-              changed={() => {
-                // What the toast would undo may be undone here.
-                setGone(undefined);
+          {failure && (
+            <p role="alert" className="px-6 pt-2 text-xs text-danger">
+              {failure}
+            </p>
+          )}
+          {starting && skills.data && skillsCalls ? (
+            <SkillsStart
+              port={skillsCalls}
+              org={space}
+              openPage={(id) => {
                 changed();
+                go(id);
               }}
             />
-          </div>
-        ) : (
-          <HomePane
-            title={space === "" ? title : t("cowork.home")}
-            pages={Object.values(plain)}
-            read={read}
-            kindOf={(id) => port.stored(id)?.kind}
-            people={people.data ?? []}
-            ours={space !== ""}
-            failed={!read && failure !== undefined}
-            again={changed}
-            create={() => void newPage(null)}
-            open={(id) => go(id)}
+          ) : place.at === "page" ? (
+            <PageScreen
+              key={place.id}
+              notice={
+                skills.data &&
+                skillsCalls &&
+                skillOf(place.id) &&
+                pages[place.id] ? (
+                  <SkillPageLine
+                    port={skillsCalls}
+                    org={space}
+                    id={place.id}
+                    pageVersion={pages[place.id].version ?? 0}
+                  />
+                ) : undefined
+              }
+              cowork={cowork}
+              port={port}
+              id={place.id}
+              pages={pages}
+              owner={space === "" ? OWNER : ""}
+              people={people.data ?? []}
+              nodes={nodes}
+              pinned={(pins.data ?? []).includes(place.id)}
+              pin={(on) =>
+                void write(on ? cowork.pin(place.id) : cowork.unpin(place.id))
+              }
+              go={show}
+              guard={(leave) => (leaving.current = leave)}
+              changed={changed}
+              trashed={sayTrashed}
+              pickPage={openPalette}
+              find={(under) =>
+                openPalette(() => undefined, {
+                  under: (query) => port.searchUnder!(under, query),
+                })
+              }
+              move={(id, parent) => moveAndSay(id, parent, null)}
+              offerViews={offerViews}
+              gone={() =>
+                setPlace((now) => (now === left ? { at: "home" } : now))
+              }
+              focusTitle={made === place.id}
+              titleFocused={() => setMade(undefined)}
+              extras={MADE.map(([type, word, also]) => ({
+                id: type,
+                label: t(word),
+                also,
+                icon: kindIcon(type),
+                group: "slash.links" as const,
+                run: () => setAdding({ type }),
+              }))}
+              shared={setSharing}
+              openAt={openAt?.page === place.id ? openAt : undefined}
+              unread={unread?.page === place.id ? unread : undefined}
+              canvasImages={canvasImages}
+            />
+          ) : place.at === "trash" ? (
+            <div className="px-9 py-8">
+              <Trash
+                cowork={cowork}
+                port={port}
+                changed={() => {
+                  // What the toast would undo may be undone here.
+                  setGone(undefined);
+                  changed();
+                }}
+              />
+            </div>
+          ) : (
+            <HomePane
+              title={space === "" ? title : t("cowork.home")}
+              pages={Object.values(plain)}
+              read={read}
+              kindOf={(id) => port.stored(id)?.kind}
+              people={people.data ?? []}
+              ours={space !== ""}
+              failed={!read && failure !== undefined}
+              again={changed}
+              create={() => void newPage(null)}
+              open={(id) => go(id)}
+            />
+          )}
+        </div>
+        <Palette
+          pages={plain}
+          open={!!palette}
+          picking
+          close={() => setPalette(undefined)}
+          go={go}
+          pick={(picked) => palette?.pick(picked)}
+          commands={[]}
+          under={palette?.under}
+          allow={palette?.allow}
+          top={palette?.top}
+        />
+        {adding && (
+          <TypePicker
+            into={currentNode?.name ?? title}
+            depth={depthOf(into) + 1}
+            defaultType={
+              currentNode?.drawer?.defaultType || NodeType.NodeChatRoom
+            }
+            chosen={adding.type}
+            create={async (type, name) => {
+              await write(
+                cowork
+                  .create({
+                    parent: into,
+                    name,
+                    type,
+                    body: null,
+                    properties: {},
+                    drawer: null,
+                    schedule: null,
+                    todo: null,
+                  })
+                  .then((made) => {
+                    setAdding(undefined);
+                    go(made.id);
+                  }),
+              );
+            }}
+            close={() => setAdding(undefined)}
           />
         )}
-      </div>
-      <Palette
-        pages={plain}
-        open={!!palette}
-        picking
-        close={() => setPalette(undefined)}
-        go={go}
-        pick={(picked) => palette?.pick(picked)}
-        commands={[]}
-        under={palette?.under}
-        allow={palette?.allow}
-        top={palette?.top}
-      />
-      {adding && (
-        <TypePicker
-          into={currentNode?.name ?? title}
-          depth={depthOf(into) + 1}
-          defaultType={
-            currentNode?.drawer?.defaultType || NodeType.NodeChatRoom
-          }
-          chosen={adding.type}
-          create={async (type, name) => {
-            await write(
-              cowork
-                .create({
-                  parent: into,
-                  name,
-                  type,
-                  body: null,
-                  properties: {},
-                  drawer: null,
-                  schedule: null,
-                  todo: null,
-                })
-                .then((made) => {
-                  setAdding(undefined);
-                  go(made.id);
-                }),
-            );
-          }}
-          close={() => setAdding(undefined)}
-        />
-      )}
-      {gone && (
-        <Toast
-          done={gone}
-          undo={(id) => {
-            setGone(undefined);
-            void write(port.restorePage(id).then(() => go(id)));
-          }}
-          dismiss={() => setGone(undefined)}
-        />
-      )}
-      {moved && (
-        <Toast
-          done={moved}
-          undo={
-            moved.back &&
-            (() => {
-              setMoved(undefined);
-              moved.back!();
-            })
-          }
-          dismiss={() => setMoved(undefined)}
-        />
-      )}
+        {gone && (
+          <Toast
+            done={gone}
+            undo={(id) => {
+              setGone(undefined);
+              void write(port.restorePage(id).then(() => go(id)));
+            }}
+            dismiss={() => setGone(undefined)}
+          />
+        )}
+        {moved && (
+          <Toast
+            done={moved}
+            undo={
+              moved.back &&
+              (() => {
+                setMoved(undefined);
+                moved.back!();
+              })
+            }
+            dismiss={() => setMoved(undefined)}
+          />
+        )}
+      </SkillsProvider>
     </CoworkProvider>
   );
 }

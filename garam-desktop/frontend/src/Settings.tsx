@@ -14,6 +14,8 @@ import {
   SECTION_WORDS,
   type SettingsKey,
 } from "@garam/design/settings/sections";
+import { SkillsProvider } from "@garam/design/skills/env";
+import { SkillsSettings } from "@garam/design/skills/screen";
 import { useHeldScroll } from "@garam/design/hooks/use-held";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -41,6 +43,7 @@ import { Permissions } from "./Permissions";
 import { type Core, ListingState } from "./place";
 import { Profile } from "./Profile";
 import { Secrets } from "./Secrets";
+import { skillsPort, useSkills, useSkillsEnv } from "./skillsPort";
 import { useRead } from "./useRead";
 import { WorkspaceDefault } from "./WorkspaceDefault";
 
@@ -60,18 +63,23 @@ const MINE_SCREENS: SettingsKey[] = [
 // The organization's screens for the person's role in it: none while the
 // role is being read, so the menu never loses one, and its products alone
 // for a member. A role that could not be read hides none, since the
-// organization refuses what the person may not do.
+// organization refuses what the person may not do. Skills is offered to
+// whom the organization says may apply them (ADR-0429), whatever their
+// role.
 export function organizationScreens(
   role: { role: string; failure?: string } | undefined,
+  mayApplySkills = false,
 ): SettingsKey[] {
   if (!role) return [];
-  if (!role.failure && !administers(role.role)) return ["products"];
+  const skills: SettingsKey[] = mayApplySkills ? ["skills"] : [];
+  if (!role.failure && !administers(role.role)) return ["products", ...skills];
   return [
     "general",
     "products",
     "members",
     "permissions",
     "access",
+    ...skills,
     "org-connectors",
   ];
 }
@@ -80,8 +88,11 @@ export function organizationScreens(
 export function settingsScreens(
   org: Joined | undefined,
   role: { role: string; failure?: string } | undefined,
+  mayApplySkills?: boolean,
 ) {
-  return org ? [...MINE_SCREENS, ...organizationScreens(role)] : MINE_SCREENS;
+  return org
+    ? [...MINE_SCREENS, ...organizationScreens(role, mayApplySkills)]
+    : MINE_SCREENS;
 }
 
 // Settings: its menu in the column and the chosen screen beside it.
@@ -97,6 +108,7 @@ export function Settings({
   retry,
   finding,
   setFinding,
+  openPage,
 }: {
   core: Core;
   section: SettingsSection;
@@ -123,13 +135,21 @@ export function Settings({
   retry: () => void;
   finding: boolean;
   setFinding: (finding: boolean) => void;
+  // Opens a page in the organization's Cowork.
+  openPage: (org: string, page: string) => void;
 }) {
   const t = useT();
   const env = useMemo(() => ({ t }), [t]);
-  const screens = settingsScreens(org, role);
+  const skills = useSkills(core.skills, account.person?.id, org?.id);
+  const screens = settingsScreens(org, role, skills.data?.mayApply);
   // A screen the organization chosen does not offer gives way.
-  // One of the organization's waits for the role rather than giving way.
-  const waiting = !!org && !role && asked !== "join" && ofOrganization(asked);
+  // One of the organization's waits for the role rather than giving way,
+  // and Skills for what the organization says of them.
+  const waiting =
+    !!org &&
+    asked !== "join" &&
+    ofOrganization(asked) &&
+    (!role || (asked === "skills" && skills.reading));
   const shown: SettingsSection =
     asked === "join" || waiting || screens.includes(asked)
       ? asked
@@ -222,7 +242,21 @@ export function Settings({
                   </SettingsButton>
                 </div>
               )}
-              {role || shown === "products" ? (
+              {shown === "skills" ? (
+                screens.includes(shown) && account.person ? (
+                  <OrgSkills
+                    key={org.id}
+                    core={core}
+                    account={account.person.id}
+                    org={org.id}
+                    openPage={openPage}
+                  />
+                ) : (
+                  <SettingsPage title={t(SECTION_WORDS.skills)}>
+                    <Rows label={t("shell.checking")} />
+                  </SettingsPage>
+                )
+              ) : role || shown === "products" ? (
                 <OrganizationPage
                   key={org.id}
                   core={core}
@@ -357,6 +391,37 @@ function MembersPage({
       }
       invitations={<OrgInvitations key={invited} core={core} org={org} />}
     />
+  );
+}
+
+function OrgSkills({
+  core,
+  account,
+  org,
+  openPage,
+}: {
+  core: Core;
+  account: string;
+  org: string;
+  openPage: (org: string, page: string) => void;
+}) {
+  const env = useSkillsEnv();
+  const port = useMemo(
+    () => core.skills && skillsPort(core.skills, account),
+    [core, account],
+  );
+  const [open, setOpen] = useState<string>();
+  if (!port) return null;
+  return (
+    <SkillsProvider env={env}>
+      <SkillsSettings
+        port={port}
+        org={org}
+        open={open}
+        show={setOpen}
+        openPage={(skill) => openPage(org, skill)}
+      />
+    </SkillsProvider>
   );
 }
 

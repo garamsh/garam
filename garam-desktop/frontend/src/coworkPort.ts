@@ -285,6 +285,8 @@ export function coworkPort(
         stored.kind === "page" &&
         !stored.parent &&
         stored.sheet?.drawer === true,
+      // The core reads no reserved page but the skills'.
+      ...(stored.reserved === "skills" && { reserved: "skills" as const }),
       ...(stored.file && { file: stored.file }),
       ...(stored.commentsState && { commentsState: stored.commentsState }),
       // Absent, the tree goes by the shares read of the page.

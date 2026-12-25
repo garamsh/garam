@@ -236,6 +236,9 @@ func seatOf(s platformsdk.MyBotSeat) (registeredbot.Seat, error) {
 	if s.RemovedAt != nil {
 		seat.RemovedAt = *s.RemovedAt
 	}
+	if s.SkillsWaiting != nil {
+		seat.SkillsWaiting = *s.SkillsWaiting
+	}
 	if seat.State == registeredbot.SeatFilled && seat.Slug == "" {
 		return registeredbot.Seat{}, errorx.New(errorx.KindUnavailable, "the API answered a filled seat with no bot")
 	}

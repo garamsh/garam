@@ -309,6 +309,12 @@ export interface CoworkPage {
      * File is set on a file page.
      */
     "file"?: CoworkPageFile | null;
+
+    /**
+     * Reserved is `skills` on the page an organization's skills are
+     * made under (ADR-0429); no other reserved page is read.
+     */
+    "reserved"?: string;
 }
 
 /**

@@ -728,6 +728,8 @@ function SpaceCowork({
     comments,
     files: keptFor(core, space, owner).files,
     people: [...named.values()],
+    // They are read whole or not at all, and the person is among them.
+    everyMember: space !== "" && (people.data ?? []).some((one) => one.you),
     teams: [],
     find: port,
     titleOf: (id) => pages[id]?.title,

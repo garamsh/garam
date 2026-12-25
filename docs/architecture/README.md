@@ -3111,3 +3111,9 @@ ADRs:
   most, and takes the same one once; a confined Bot reads it as material
   with the outputs the automation allows; amends 0320; accepted, not
   built
+- [0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)
+  — an organization's skill is one Cowork page; an administrator applies
+  a version of its text to every bot or to teams, and a later edit
+  reaches none until it is applied; bots read it through `hub` at each
+  call, a seat's bot only the version its owner accepted; text alone, no
+  files yet; adds to 0386 and 0394; accepted, not built

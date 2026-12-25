@@ -795,6 +795,12 @@ once the registered bot's record carries the value (#2779;
   - The workspace goes 7 days after the task is over for its owner, 90
     days after its last run, and at once with the bot. An answer that
     does not come deletes nothing.
+- **Decided, not built: a seat's bot reads its organization's skills
+  through the hub**
+  ([ADR-0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)).
+  The hub asks garam as the bot at each call and keeps no text. What an
+  administrator applied waits beside changed terms until the owner
+  accepts it here, and an errand's Bot is served neither tool.
 - **The core tells garam what its bots are doing** (ADR-0398 decisions
   5 and 6): one function reads each bot's state off the daemon
   (`internal/presence`), and `reportMyRunner` carries what changed, at

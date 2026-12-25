@@ -20,10 +20,10 @@ import { refuse, type Parsed } from "./parsed";
 
 /**
  * How long a username is, in characters. The schema states no number:
- * it states that the username becomes the account's GRN identifier
- * under the reserved `local-` prefix, and an identifier holds at most
- * 64 characters (`docs/architecture/grn-model.md` §identifier). Six of
- * them are spent before the username starts.
+ * the API holds a username to the length it had when an account's GRN
+ * identifier was `local-` and the username, and an identifier holds at
+ * most 64 characters (`docs/architecture/grn-model.md` §identifier).
+ * Six of them are spent before the username starts.
  */
 export const USERNAME_MAX_LENGTH = 58;
 

@@ -1,4 +1,6 @@
+import type { Said } from "@garam/design/chat/made";
 import { MessageBox } from "@garam/design/chat/message-box";
+import { PanelToggle } from "@garam/design/chat/panel";
 import { ChatQuote } from "@garam/design/chat/quote";
 import {
   CHAT_FACE,
@@ -24,6 +26,7 @@ import { activity } from "./activity";
 import type { ChatRow } from "./ChatList";
 import { ChatTasks, type ChatTasksProps, type MessageTasks } from "./ChatTasks";
 import { ChatWhose } from "./ChatWhose";
+import { bytesOf, download } from "./download";
 import { type Entry, type HubCore, type Participant, type Upload } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { useT } from "./i18n";
@@ -64,8 +67,9 @@ const AT_END = 16;
 
 // The chat between the owner and other, which is the one they have.
 // shown is a message to scroll to and mark, as a clicked notification
-// asks, a new object each click. profile opens or closes the other's
-// profile beside the chat, where other is a bot (ADR-0365).
+// asks, a new object each click. togglePanel opens or closes the panel
+// beside the chat, and profile does so at the bot's settings, where
+// other is a bot (ADR-0365).
 export function Conversation({
   core,
   other,
@@ -75,8 +79,11 @@ export function Conversation({
   setDraft,
   row = {},
   ai,
+  togglePanel,
+  panelOpen = false,
   profile,
   profiled = false,
+  panel,
   sent,
   unchosen = false,
   onWrote,
@@ -101,9 +108,15 @@ export function Conversation({
   // The model the other runs on, named in the message box, with the
   // choice of another where there is one.
   ai?: ReactNode;
+  togglePanel?: () => void;
+  // Opens the panel at the other's settings, and closes it again.
   profile?: () => void;
-  // The other's profile is open beside the chat.
+  // The panel shows those settings.
   profiled?: boolean;
+  // The panel is open beside the chat.
+  panelOpen?: boolean;
+  // Draws the panel, given what the other made in the chat.
+  panel?: (said: readonly Said[]) => ReactNode;
   // Nobody chose this chat, so showing it does not mark it read.
   unchosen?: boolean;
   // Told when the owner wrote here.
@@ -290,6 +303,16 @@ export function Conversation({
   const writer = (id: string) =>
     id === other.id ? other.name : t("conversation.you");
   const quoting = chosen?.chat === other.id ? chosen.entry : undefined;
+  const save = (id: string, index: number) => {
+    setSendFailure(undefined);
+    core.messageFile(id, index).then(
+      (got) => download(got.name, got.type, bytesOf(got.data ?? "")),
+      (error) =>
+        setSendFailure(
+          t("conversation.downloadFailed", { reason: message(error) }),
+        ),
+    );
+  };
   const reply = (id: string) => {
     const entry = entries?.find((one) => one.id === id);
     if (entry) setChosen({ chat: other.id, entry });
@@ -304,6 +327,7 @@ export function Conversation({
       entries={shownEntries}
       all={entries}
       reply={gone ? undefined : reply}
+      download={save}
       left={other.id}
       names={writer}
       marked={shown?.message}
@@ -336,189 +360,217 @@ export function Conversation({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className={`${chatHead} justify-between`}>
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <StatusFace
-            kind="bot"
-            status={row.status}
-            size={CHAT_FACE}
-            label={row.status ? t(`team.status.${row.status}`) : ""}
-          >
-            <HubAvatar id={other.id} size={CHAT_FACE} />
-          </StatusFace>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <h1 className="truncate text-name">
-              {profile ? (
-                <button
-                  type="button"
-                  onClick={profile}
-                  aria-expanded={profiled}
-                  title={t("conversation.profile")}
-                  className="-ml-1.5 flex max-w-full items-center gap-1 rounded-md px-1.5 font-name hover:bg-muted"
-                >
-                  <span className="truncate">{other.name}</span>
-                </button>
-              ) : (
-                <span className="font-name">{other.name}</span>
-              )}
-            </h1>
-            <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              <ChatWhose whose={row} />
-            </p>
+    <div className="relative flex min-h-0 min-w-0 flex-1">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className={`${chatHead} justify-between`}>
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <StatusFace
+              kind="bot"
+              status={row.status}
+              size={CHAT_FACE}
+              label={row.status ? t(`team.status.${row.status}`) : ""}
+            >
+              <HubAvatar id={other.id} size={CHAT_FACE} />
+            </StatusFace>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <h1 className="truncate text-name">
+                {profile ? (
+                  <button
+                    type="button"
+                    onClick={profile}
+                    aria-expanded={profiled}
+                    title={t("conversation.profile")}
+                    className="-ml-1.5 flex max-w-full items-center gap-1 rounded-md px-1.5 font-name hover:bg-muted"
+                  >
+                    <span className="truncate">{other.name}</span>
+                  </button>
+                ) : (
+                  <span className="font-name">{other.name}</span>
+                )}
+              </h1>
+              <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <ChatWhose whose={row} />
+              </p>
+            </div>
           </div>
-        </div>
-        <StarButton kind="chat" id={other.id} name={other.name} />
-      </header>
-      <div
-        className="min-h-0 flex-1 overflow-y-auto px-4"
-        onScroll={({ currentTarget: at }) => {
-          atEnd.current =
-            at.scrollHeight - at.scrollTop - at.clientHeight < AT_END;
-        }}
-      >
-        <div className={chatColumn}>
-          {readFailure && (
-            <p role="alert" className="text-xs text-danger">
-              {t("conversation.readFailed", { reason: readFailure })}
-            </p>
-          )}
-          {!entries && !readFailure && <MessagesLoading />}
-          {entries?.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t("conversation.empty")}
-            </p>
-          )}
-          {entries &&
-            (tasks ? (
-              <ChatTasks chat={tasks} other={other.id}>
-                {(of) => transcript(entries, of)}
-              </ChatTasks>
-            ) : (
-              transcript(entries)
-            ))}
-          {/* A bot on a cluster has no tasks here to draw from. */}
-          {cluster && waiting && !notice && (
-            <p role="status" className="text-xs text-muted-foreground">
-              {t("conversation.waiting", { name: other.name })}
-            </p>
-          )}
-          {signInWaiting &&
-            (old ? (
-              <UpdateNeeded />
-            ) : (
-              <SignInNeeded bot={other.id} elsewhere={elsewhere} />
-            ))}
-          <div ref={end} />
-        </div>
-      </div>
-      {!gone && (
-        <div className={chatFoot}>
-          <div className="flex w-full flex-col gap-2">
-            {notice}
-            {(sendFailure ?? unsent) && (
+          <div className="flex items-center gap-2">
+            {/* A phone stars a chat from its row's menu. */}
+            <StarButton
+              kind="chat"
+              id={other.id}
+              name={other.name}
+              className="max-md:hidden"
+            />
+            {togglePanel && (
+              <PanelToggle
+                label={t("chatPanel.title")}
+                open={panelOpen}
+                onClick={togglePanel}
+              />
+            )}
+          </div>
+        </header>
+        <div
+          className="min-h-0 flex-1 overflow-y-auto px-4"
+          onScroll={({ currentTarget: at }) => {
+            atEnd.current =
+              at.scrollHeight - at.scrollTop - at.clientHeight < AT_END;
+          }}
+        >
+          <div className={chatColumn}>
+            {readFailure && (
               <p role="alert" className="text-xs text-danger">
-                {sendFailure ?? unsent}
+                {t("conversation.readFailed", { reason: readFailure })}
               </p>
             )}
-            <form
-              ref={box}
-              onSubmit={(event) => {
-                event.preventDefault();
-                send();
-              }}
-            >
-              <MessageBox
-                autoFocus
-                aria-label={t("conversation.messageTo", { name: other.name })}
-                placeholder={t("conversation.messageTo", { name: other.name })}
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                send={{
-                  label: t("conversation.send"),
-                  title: t("conversation.send"),
-                  disabled: sending || !sendable,
-                }}
-                note={ai}
-                above={
-                  <>
-                    {quoting && (
-                      <ChatQuote
-                        author={writer(quoting.sender)}
-                        text={plainText(quoting.body)}
-                        className="mt-0.5 mb-2.5"
-                        remove={{
-                          label: t("conversation.unreply"),
-                          press: () => setChosen(undefined),
-                        }}
-                      />
-                    )}
-                    {files.length > 0 && (
-                      <ul
-                        aria-label={t("conversation.files")}
-                        className="flex flex-wrap gap-1.5 px-1"
-                      >
-                        {files.map((file, index) => (
-                          <li
-                            key={`${file.name}/${index}`}
-                            className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs"
-                          >
-                            <span className="max-w-40 truncate">
-                              {file.name}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={t("conversation.detach", {
-                                name: file.name,
-                              })}
-                              onClick={() =>
-                                setFiles((now) =>
-                                  now.filter((_, at) => at !== index),
-                                )
-                              }
-                              className="flex size-5 items-center justify-center rounded-sm hover:bg-background"
-                            >
-                              <XIcon aria-hidden className="size-3" />
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </>
-                }
-                start={
-                  attaches && (
-                    <>
-                      <input
-                        ref={picker}
-                        type="file"
-                        multiple
-                        hidden
-                        aria-label={t("conversation.attach")}
-                        onChange={(event) => {
-                          const chosen = [...(event.target.files ?? [])];
-                          event.target.value = "";
-                          setFiles((now) => [...now, ...chosen]);
-                        }}
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="-ml-1.25 max-md:size-11 max-md:-ml-3"
-                        aria-label={t("conversation.attach")}
-                        title={t("conversation.attach")}
-                        onClick={() => picker.current?.click()}
-                      >
-                        <PlusIcon aria-hidden className="size-4.5" />
-                      </Button>
-                    </>
-                  )
-                }
-              />
-            </form>
+            {!entries && !readFailure && <MessagesLoading />}
+            {entries?.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                {t("conversation.empty")}
+              </p>
+            )}
+            {entries &&
+              (tasks ? (
+                <ChatTasks chat={tasks} other={other.id}>
+                  {(of) => transcript(entries, of)}
+                </ChatTasks>
+              ) : (
+                transcript(entries)
+              ))}
+            {/* A bot on a cluster has no tasks here to draw from. */}
+            {cluster && waiting && !notice && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t("conversation.waiting", { name: other.name })}
+              </p>
+            )}
+            {signInWaiting &&
+              (old ? (
+                <UpdateNeeded />
+              ) : (
+                <SignInNeeded bot={other.id} elsewhere={elsewhere} />
+              ))}
+            <div ref={end} />
           </div>
         </div>
+        {!gone && (
+          <div className={chatFoot}>
+            <div className="flex w-full flex-col gap-2">
+              {notice}
+              {(sendFailure ?? unsent) && (
+                <p role="alert" className="text-xs text-danger">
+                  {sendFailure ?? unsent}
+                </p>
+              )}
+              <form
+                ref={box}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  send();
+                }}
+              >
+                <MessageBox
+                  autoFocus
+                  aria-label={t("conversation.messageTo", { name: other.name })}
+                  placeholder={t("conversation.messageTo", {
+                    name: other.name,
+                  })}
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  send={{
+                    label: t("conversation.send"),
+                    title: t("conversation.send"),
+                    disabled: sending || !sendable,
+                  }}
+                  note={ai}
+                  above={
+                    <>
+                      {quoting && (
+                        <ChatQuote
+                          author={writer(quoting.sender)}
+                          text={plainText(quoting.body)}
+                          className="mt-0.5 mb-2.5"
+                          remove={{
+                            label: t("conversation.unreply"),
+                            press: () => setChosen(undefined),
+                          }}
+                        />
+                      )}
+                      {files.length > 0 && (
+                        <ul
+                          aria-label={t("conversation.files")}
+                          className="flex flex-wrap gap-1.5 px-1"
+                        >
+                          {files.map((file, index) => (
+                            <li
+                              key={`${file.name}/${index}`}
+                              className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs"
+                            >
+                              <span className="max-w-40 truncate">
+                                {file.name}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label={t("conversation.detach", {
+                                  name: file.name,
+                                })}
+                                onClick={() =>
+                                  setFiles((now) =>
+                                    now.filter((_, at) => at !== index),
+                                  )
+                                }
+                                className="flex size-5 items-center justify-center rounded-sm hover:bg-background"
+                              >
+                                <XIcon aria-hidden className="size-3" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
+                  }
+                  start={
+                    attaches && (
+                      <>
+                        <input
+                          ref={picker}
+                          type="file"
+                          multiple
+                          hidden
+                          aria-label={t("conversation.attach")}
+                          onChange={(event) => {
+                            const chosen = [...(event.target.files ?? [])];
+                            event.target.value = "";
+                            setFiles((now) => [...now, ...chosen]);
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="-ml-1.25 max-md:size-11 max-md:-ml-3"
+                          aria-label={t("conversation.attach")}
+                          title={t("conversation.attach")}
+                          onClick={() => picker.current?.click()}
+                        >
+                          <PlusIcon aria-hidden className="size-4.5" />
+                        </Button>
+                      </>
+                    )
+                  }
+                />
+              </form>
+            </div>
+          </div>
+        )}
+      </div>
+      {panel?.(
+        (entries ?? []).map((entry) => ({
+          id: entry.id,
+          sender: entry.sender,
+          sentAt: entry.sentAt,
+          text: entry.body,
+          files: entry.files,
+        })),
       )}
     </div>
   );

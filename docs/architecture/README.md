@@ -3080,6 +3080,10 @@ ADRs:
   signed in on; an account's identifier is drawn,
   and a way to sign in is a row that leads to it; accounts of one
   address are not joined; supersedes 0041 in part; accepted, not built
+- [0422](./adr/0422-the-panel-beside-a-chat-says-what-the-bot-made-in-it-opens-its-pages-and-settings-in-the-same-place-and-keeps-the-width-it-was-dragged-to.md)
+  — the panel beside a chat says what the bot made in it, opens pages
+  and settings in the same place and keeps its dragged width; adds to
+  0365; accepted
 - [0423](./adr/0423-the-menu-column-is-as-wide-as-a-person-drags-it-and-a-screen-with-a-menu-of-its-own-takes-its-place.md)
   — the column is dragged from 240 to 480 pixels, 300 at first, and kept
   on the device; the organization's name opens the organizations and a

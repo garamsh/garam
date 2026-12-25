@@ -176,7 +176,9 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	limited, err := s.isRestricted(ctx, c.Bot)
 	if hubtool.IsMessage(c.Name) {
 		a := s.callHub(ctx, c, limited, err)
-		if limited {
+		// list_inbox answers as a cluster's does; a mail is acted on
+		// by what read_mail answers of it.
+		if limited && c.Name == hubtool.ReadMail {
 			return seatNoted(a)
 		}
 		return a

@@ -1109,10 +1109,20 @@ hub decides is how a bot reaches them:
     bot's identifier, and the PC that holds the bot says so. One still
     waiting for its bot is read by the routes of before, which answer
     until the seats' screens ship.
-  - **Not built:** the screens; a seat on an engine by API key; keeping
-    connectors and secrets from a seat's bot; moving chosen memory; the
-    inbox note of decision 17; applying from the bot's tool; the memory
-    tools answered on the PC.
+  - A bot that works, or worked, for an organization is given none of
+    the owner's connectors and secrets: `internal/permission/` refuses
+    the grant and denies the use, the owner's own press included. Model
+    keys pass, as they are the AI account the bot runs on. Each sync
+    takes back what such a bot held, with no call to garam, and keeps
+    what was taken on the registration until the owner has seen it.
+  - The owner copies chosen lines of their own bot's memory to the
+    seat's bot shown with it, and nothing goes the other way. The lines
+    are read again and sent in the owner's chat, since the daemon writes
+    no new line of a bot's memory.
+  - What a bot registered with an organization reads of others' mail and
+    tasks is noted as a request to act on only as its owner said.
+  - **Not built:** the screens; a seat on an engine by API key; the
+    memory tools answered on the PC.
 - A joined organization is shown a registered bot and no other: a
   registered bot is a second local bot made from a SOUL, and the
   owner's own bots are never shown
@@ -1122,10 +1132,10 @@ hub decides is how a bot reaches them:
   current, the choice; this PC's bots, chats and documents stay.
 - No organization's bot is hosted on this PC: an organization asks no
   member for a bot, and the owner applies to register their own ([ADR-0335](./adr/0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)).
-  An owner's bot may ask for that with the hub tool
-  `apply_to_register`, which keeps an owner ask showing the SOUL; the
-  application is sent through `RegisteredBotService.Request` only when
-  the owner chooses to send it.
+  An owner's bot may ask them to apply for a new seat with the hub tool
+  `apply_for_seat`, which keeps an owner ask showing the instructions;
+  the application is sent through `RegisteredBotService.ApplyForSeat`
+  only when the owner chooses to send it (ADR-0394 decision 5).
 - `internal/app/`'s `OrganizationService` binds the overview (current,
   joined, joinable while signed in), joining, choosing, ending a bot's registration and leaving. It reads the account
   through `AccountOrganizations`, over `internal/account/`, which the

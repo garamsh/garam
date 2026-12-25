@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 
 import { InboxLetter } from "../inbox/reading";
 import { Button } from "../ui/button";
+import { INK } from "./dialog";
 import { useEnv } from "./env";
 import type { SeatTerms } from "./model";
 import { Terms, TermsChange } from "./terms";
@@ -16,6 +17,7 @@ export function SeatRequest({
   before,
   accept,
   decline,
+  app,
 }: {
   organization: string;
   // Who asks and when, as the app says it.
@@ -27,6 +29,9 @@ export function SeatRequest({
   // the button pressed.
   accept?: (on: HTMLElement) => void;
   decline?: () => Promise<unknown>;
+  // Where an app that cannot accept leads instead: the address that
+  // opens one that can at this request, and where that app is had.
+  app?: { open: string; download: string };
 }) {
   const { t, why } = useEnv();
   const subject = t(before ? "seat.request.changed" : "seat.request.subject", {
@@ -35,6 +40,28 @@ export function SeatRequest({
   });
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
+  // A browser cannot tell whether the app opened.
+  const [opened, setOpened] = useState(false);
+  const declining = decline && (
+    <Button
+      variant="outline"
+      size="lg"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        setFailure(undefined);
+        decline().then(
+          () => setBusy(false),
+          (error: unknown) => {
+            setFailure(why(error));
+            setBusy(false);
+          },
+        );
+      }}
+    >
+      {t("seat.decline")}
+    </Button>
+  );
   return (
     <InboxLetter subject={subject} when={when}>
       <div className="flex flex-col gap-4">
@@ -48,40 +75,42 @@ export function SeatRequest({
             {t("seat.failed", { reason: failure })}
           </p>
         )}
-        {accept && decline ? (
-          <div className="flex gap-2">
+        {!accept && (
+          <p
+            className={`text-sm text-muted-foreground ${app ? "md:hidden" : ""}`}
+          >
+            {t("seat.request.onDesktop")}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {accept ? (
             <Button
               size="lg"
+              className={INK}
               disabled={busy}
               onClick={(event) => accept(event.currentTarget)}
             >
               {t("seat.accept.action")}
             </Button>
-            <Button
-              variant="outline"
-              size="lg"
-              disabled={busy}
-              onClick={() => {
-                setBusy(true);
-                setFailure(undefined);
-                decline().then(
-                  () => setBusy(false),
-                  (error: unknown) => {
-                    setFailure(why(error));
-                    setBusy(false);
-                  },
-                );
-              }}
+          ) : (
+            app && (
+              <Button asChild size="lg" className={`${INK} max-md:hidden`}>
+                <a href={app.open} onClick={() => setOpened(true)}>
+                  {t("seat.request.onApp")}
+                </a>
+              </Button>
+            )
+          )}
+          {declining}
+          {opened && app && (
+            <a
+              href={app.download}
+              className="text-sm underline underline-offset-4 max-md:hidden"
             >
-              {t("seat.decline")}
-            </Button>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-            <p>{t("seat.accept.codex")}</p>
-            <p>{t("seat.request.onDesktop")}</p>
-          </div>
-        )}
+              {t("seat.request.download")}
+            </a>
+          )}
+        </div>
       </div>
     </InboxLetter>
   );

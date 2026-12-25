@@ -368,6 +368,7 @@ function Approve(props: Of) {
           ? port.approve(org, request.id, request.version, rights)
           : Promise.reject(new Error(failure))
       }
+      refuse={() => port.refuse(org, request.id, request.version)}
       close={close}
     />
   );

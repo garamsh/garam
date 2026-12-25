@@ -15,13 +15,14 @@ import { Rows } from "../components/rows-loading";
 import { ScreenAction, ScreenHead } from "../components/screen-head";
 import { useHeld, useHeldScroll } from "../hooks/use-held";
 import { type Kind, KindChoice, ofKind } from "./kinds";
-import { useEnv, useT } from "./env";
+import { useEnv } from "./env";
 import type { Team, TeamsPort } from "./port";
 import { TeamDashboard } from "./dashboard";
 import { type TeamChange, TeamDialog } from "./dialog";
 import { TeamList } from "./list";
 import { TeamMember } from "./member";
 import { TeamPage } from "./page";
+import { VacantSeats } from "./seat-row";
 import { rollOf } from "./tree";
 import { type Teamwork, useTeams } from "./use-teams";
 
@@ -305,15 +306,17 @@ function Unassigned({
   work: Teamwork;
   show: (id: string, bot: boolean) => void;
 }) {
-  const t = useT();
+  const { t, seats } = useEnv();
   const [kind, setKind] = useState<Kind>("all");
+  const vacant = seats?.loose ?? [];
   const roll = rollOf(work.teams ?? [], work.members);
   const held = new Set(roll.state === "read" ? roll.members : []);
   const rest =
     roll.state === "read"
       ? [...work.people.values()].filter((one) => !held.has(one.id))
       : [];
-  if (roll.state === "read" && rest.length === 0) return null;
+  if (roll.state === "read" && rest.length === 0 && vacant.length === 0)
+    return null;
   return (
     <section aria-label={t("team.unassigned")} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -350,6 +353,9 @@ function Unassigned({
             />
           ))}
       </ul>
+      {seats && kind === "all" && (
+        <VacantSeats title={seats.vacant(vacant.length)} seats={vacant} />
+      )}
     </section>
   );
 }

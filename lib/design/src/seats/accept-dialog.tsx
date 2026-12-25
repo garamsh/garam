@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+
+import { Button } from "../ui/button";
 
 import { Field, Pick, SeatDialog } from "./dialog";
 import { useT } from "./env";
@@ -43,6 +45,8 @@ export function AcceptSeatDialog({
   const [bot, setBot] = useState("");
   const [account, setAccount] = useState(accounts[0]?.id ?? "");
   const [model, setModel] = useState("");
+  const [more, setMore] = useState(false);
+  const details = useId();
   const chosen = accounts.find((one) => one.id === account);
   return (
     <SeatDialog
@@ -72,6 +76,11 @@ export function AcceptSeatDialog({
           options={accounts}
         />
       </Field>
+      {chosen?.subscription && (
+        <p className="-mt-2.5 text-xs text-muted-foreground">
+          {t("seat.accept.codex")}
+        </p>
+      )}
       {chosen && chosen.models.length > 0 && (
         <Field label={t("seat.accept.model")}>
           <Pick
@@ -84,13 +93,33 @@ export function AcceptSeatDialog({
         </Field>
       )}
       <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-        <li>{t("seat.accept.apart")}</li>
         <li>{t("seat.accept.seen")}</li>
-        <li>{t("seat.accept.login")}</li>
         {/* What a deceived bot reaches with the login (decision 8). */}
         <li>{t("seat.accept.reach")}</li>
-        {chosen?.subscription && <li>{t("seat.accept.codex")}</li>}
       </ul>
+      <div className="flex flex-col items-start gap-1.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-2.5"
+          aria-expanded={more}
+          aria-controls={details}
+          onClick={() => setMore(!more)}
+        >
+          {t("seat.accept.more")}
+        </Button>
+        <ul
+          id={details}
+          hidden={!more}
+          className="flex flex-col [&[hidden]]:hidden gap-1.5 text-xs text-muted-foreground"
+        >
+          <li>{t("seat.accept.seenAll")}</li>
+          <li>{t("seat.accept.notSent")}</li>
+          <li>{t("seat.accept.apart")}</li>
+          <li>{t("seat.accept.login")}</li>
+        </ul>
+      </div>
       {developerMode && (
         <p role="alert" className="text-xs text-danger">
           {t("seat.accept.developer")}

@@ -8,8 +8,7 @@ import type { Choice, SeatTerms } from "./model";
 
 export interface SeatDraft {
   terms: SeatTerms & { instructions: string };
-  // The seat's introduction and teams, where the form asks for them.
-  about: string;
+  // The seat's teams, where the form asks for them.
   teams: string[];
 }
 
@@ -26,8 +25,7 @@ export function SeatDraftDialog({
   title: string;
   action: string;
   initial?: SeatTerms;
-  // Making a seat asks for its introduction and teams too, and says
-  // what the organization does not get back.
+  // Making a seat asks for its teams too.
   making?: { teams: Choice[]; team?: string };
   save: (draft: SeatDraft) => Promise<unknown>;
   close: (done: boolean) => void;
@@ -36,7 +34,6 @@ export function SeatDraftDialog({
   const [name, setName] = useState(initial?.name ?? "");
   const [job, setJob] = useState(initial?.job ?? "");
   const [instructions, setInstructions] = useState(initial?.instructions ?? "");
-  const [about, setAbout] = useState("");
   const [teams, setTeams] = useState<string[]>(
     making?.team ? [making.team] : [],
   );
@@ -52,7 +49,6 @@ export function SeatDraftDialog({
             job: job.trim(),
             instructions: instructions.trim(),
           },
-          about: about.trim(),
           teams,
         })
       }
@@ -75,16 +71,6 @@ export function SeatDraftDialog({
           className="font-normal"
         />
       </Field>
-      {making && (
-        <Field label={t("seat.draft.about")}>
-          <Input
-            value={about}
-            maxLength={200}
-            onChange={(event) => setAbout(event.target.value)}
-            className="font-normal"
-          />
-        </Field>
-      )}
       <Field label={t("seat.draft.instructions")}>
         <Textarea
           value={instructions}
@@ -95,9 +81,6 @@ export function SeatDraftDialog({
       </Field>
       {making && making.teams.length > 0 && (
         <TeamsField teams={making.teams} chosen={teams} choose={setTeams} />
-      )}
-      {making && (
-        <p className="text-xs text-muted-foreground">{t("seat.draft.keeps")}</p>
       )}
     </SeatDialog>
   );

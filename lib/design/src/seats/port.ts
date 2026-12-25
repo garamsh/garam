@@ -50,7 +50,6 @@ export interface SeatsPort {
     org: string,
     draft: {
       terms: SeatTerms & { instructions: string };
-      about: string;
       teams: string[];
     },
     // A seat that was made whose teams' rights were not all added

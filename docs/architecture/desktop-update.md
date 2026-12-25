@@ -5,16 +5,19 @@ its bots go on working: where versions are kept, who starts which, what
 keeps a bot running while the daemon is replaced, and how a version that
 does not start is undone.
 
-**Not built, but for one part.** What an installed garam does today is
+**Not built, but for two parts.** What an installed garam does today is
 [desktop-app.md](./desktop-app.md) §Packaging: the app says a newer
 version exists, a package manager installs it, and the package's
 postinstall restarts each person's daemon, which ends every bot's
 workspace. Built so far is a part of §A bot's runner and §What the
 runner keeps closed: a process for each workspace that holds its
 sandbox, egress proxy and log, with the lease, the narrower rule and the
-paths no workspace is shown. The daemon still starts it as its own
-child, so it ends with the daemon, and it saves no events and does not
-have `finish` yet. Each section below describes what
+paths no workspace is shown. Of §Taking runners over, the daemon starts
+each runner through the user manager where its flags name a unit, takes
+it over at its next start and moves a workspace once its bot is idle.
+The packages install no such unit yet, so an installed daemon still
+starts each runner as its own child, which ends with it. No runner saves
+events yet. Each section below describes what
 [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
 decides, in the present tense of the finished design.
 
@@ -90,7 +93,7 @@ has a holder:
 
 | What it gave | What gives it now |
 |---|---|
-| No process of a sandbox outlives its supervisor | The chain is the same with the runner at its top, and `KillMode=control-group` on the runner's unit ends what the chain would miss |
+| No process of a sandbox outlives its supervisor | The chain is the same with the runner at its top, and `KillMode=mixed` on the runner's unit ends what the chain would miss, once the runner itself has ended: told to stop, it first waits for its engine to have renewed its login |
 | No bot works where nobody can stop it or change its rules | The lease: the daemon holds one connection open to each runner. Two minutes after it closes with no daemon back, the runner saves what was not read and ends |
 | A stopped daemon leaves nothing open to the network | The runner's proxy ends with it, and no rule is widened without a daemon |
 
@@ -120,7 +123,12 @@ has a holder:
   host taken away, and open connections to it are closed. Everything
   else that changes a workspace waits until the bot is idle.
 - **Developer mode turned off ends every runner at once**, busy or not,
-  because a runner started under it has no sandbox.
+  because a runner started under it has no sandbox. A runner of a newer
+  protocol says so too, and is ended by a signal.
+- **A workspace whose bot is gone or stopped is stopped,** as where the
+  bot was deleted while no daemon ran. The daemon compares each
+  workspace's bot, by name and identity, with those it holds, at its
+  start and every minute.
 
 ## Taking runners over
 
@@ -129,9 +137,10 @@ it says it is ready.
 
 - **The protocol has a number.** A daemon speaks its own protocol and
   the one before it. Within one number, members are only added.
-- **Three calls never change with the number:** the version, the lease,
-  and `finish`, which has the runner take nothing new, save its
-  session's events and end once the task in hand has. Any daemon can
+- **Three calls never change with the number:** the version, which also
+  says whether the runner is of developer mode, the lease, and
+  `finish`, which has the runner take nothing new, save its session's
+  events and end once the task in hand has. Any daemon can
   therefore keep any runner alive and let it end.
 - **A runner runs the version its daemon names.** The daemon writes the
   version into the runner's folder before it starts the unit, and the
@@ -160,10 +169,11 @@ it says it is ready.
 - **There is never a second daemon.** Two would write one state folder,
   one set of message records and one socket.
 
-Four things the code does now would end a running task at a takeover,
-and each changes with it:
+Four things would end a running task at a takeover. The first is
+changed, and the code still does the other three, which change with the
+part that reads an answer on:
 
-- `Workspace.acquire` resolves a bot's hosts again, and a different
+- Acquiring a workspace resolves a bot's hosts again, and a different
   answer replaces the workspace. For a bot with a task in hand the
   daemon keeps the workspace and applies the difference later.
 - `Driver.open` deletes a session whose spec differs. A session with a

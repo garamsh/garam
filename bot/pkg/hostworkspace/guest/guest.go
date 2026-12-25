@@ -47,7 +47,11 @@ func Main(args []string, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage: sandbox-guest net [flags] -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...] | run [flags] -- <command>... | prepare | set-aside | records | copy-records")
 		return 2
 	}
-	var err error
+	err := unreadable()
+	if err != nil {
+		fmt.Fprintln(stderr, "sandbox-guest:", err)
+		return 1
+	}
 	switch args[0] {
 	case "net":
 		err = network(args[1:])

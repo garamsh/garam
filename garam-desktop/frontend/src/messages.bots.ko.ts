@@ -197,7 +197,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "place.installDaemon":
     "이 앱을 설치한 방법 그대로 더 새로운 {package} 패키지를 설치한 뒤, 서비스를 다시 시작해 주세요.",
   "place.installApp":
-    "이 앱을 설치한 방법 그대로 더 새로운 {package} 패키지를 설치한 뒤, garam을 다시 열어 주세요.",
+    "이 앱을 설치한 방법 그대로 더 새로운 {package} 패키지를 설치한 뒤, garam을 끄고 다시 열어 주세요.",
   "place.checking": "확인하는 중…",
   "place.checkAgain": "다시 확인",
   "place.details": "자세히",

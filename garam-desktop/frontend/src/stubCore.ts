@@ -65,6 +65,8 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   onRegistrationEnded: () => () => {},
   accessTrouble: async () => [],
   onOpenChat: () => () => {},
+  onLinkOpened: () => () => {},
+  takeLink: async () => null,
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},

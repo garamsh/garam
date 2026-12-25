@@ -316,8 +316,8 @@ export function PendingInvitations({
               key={one.id}
               leading={
                 <SettingsTile>
-<UserIcon />
-</SettingsTile>
+                  <UserIcon />
+                </SettingsTile>
               }
               title={one.title}
               detail={one.detail}

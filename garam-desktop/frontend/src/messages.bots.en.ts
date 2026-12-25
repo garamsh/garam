@@ -149,6 +149,10 @@ export const botsEn = {
   "botScreen.startWorkspace": "Start workspace again",
   "botScreen.workspaceAsked":
     "Asked garam to start the workspace again. It starts once its place reads that.",
+  "botState.failed": "Its workspace couldn’t be set up.",
+  "botState.pending": "Its workspace is being set up.",
+  "botState.disconnected": "The connection to its cluster is lost.",
+  "botState.notRunning": "Its workspace isn’t running yet.",
   "botScreen.gone": "This bot is no longer on this PC.",
   "botScreen.changeWaits": "A change to the bot waits for this task to end.",
   "botScreen.cancelChange": "Cancel the change",

@@ -70,6 +70,7 @@ function show(
         overview={overview}
         changed={changed}
         finding={false}
+        retry={() => {}}
         setFinding={() => {}}
         account={{
           signedIn: true,
@@ -178,7 +179,7 @@ test("leaves the membership only once confirmed, then this PC forgets it", async
   fireEvent.click(screen.getByRole("button", { name: "Leave Acme" }));
   fireEvent.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Leave the organization",
+      name: "Leave",
     }),
   );
 
@@ -198,7 +199,7 @@ test("tells the last owner what the platform refused and stays in the organizati
   fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
   fireEvent.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Leave the organization",
+      name: "Leave",
     }),
   );
 
@@ -215,7 +216,7 @@ test("leaves the membership once however often confirm is clicked", async () => 
   fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
   const confirm = within(await screen.findByRole("alertdialog")).getByRole(
     "button",
-    { name: "Leave the organization" },
+    { name: "Leave" },
   );
 
   fireEvent.click(confirm);
@@ -235,7 +236,7 @@ test("says it left but could not forget it here, and a retry only forgets", asyn
   fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
   fireEvent.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Leave the organization",
+      name: "Leave",
     }),
   );
 

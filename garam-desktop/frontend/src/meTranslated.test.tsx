@@ -93,6 +93,7 @@ test("the settings' menu is named in Korean", () => {
       show={() => {}}
       changed={() => {}}
       finding={false}
+      retry={() => {}}
       setFinding={() => {}}
       account={{
         signedIn: true,

@@ -12,7 +12,9 @@ import {
   SettingsList,
   SettingsRow,
   SettingsSection,
+  SettingsEmpty,
 } from "@garam/design/settings/frame";
+import { useUnsaved } from "@garam/design/settings/unsaved";
 import { useState } from "react";
 
 import type { Group, HubCore, Participant } from "./hub";
@@ -65,7 +67,7 @@ export function Groups({ core }: { core: HubCore }) {
         </div>
       )}
       {groups?.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("groups.none")}</p>
+        <SettingsEmpty>{t("groups.none")}</SettingsEmpty>
       )}
       {groups && groups.length > 0 && (
         <SettingsList label={t("groups.groups")}>
@@ -113,6 +115,7 @@ export function GroupForm({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const complete = name.trim() !== "" && lead !== "";
+  useUnsaved(name !== "" || lead !== "" || members.length > 0);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();

@@ -92,7 +92,7 @@ export function ProfileSettings({
       </SettingsGroup>
       {devices}
       <SettingsGroup>
-        <SettingsRow id="sign-out" title={t("prefs.signOut")}>
+        <SettingsRow id="sign-out" title={t("prefs.session")}>
           <SettingsButton onClick={account.signOut}>
             {t("prefs.signOut")}
           </SettingsButton>
@@ -100,7 +100,7 @@ export function ProfileSettings({
         {disconnect && (
           <SettingsRow
             id="disconnect"
-            title={t("prefs.disconnect")}
+            title={t("prefs.device")}
             detail={asking ? t("prefs.disconnectAsk") : undefined}
             wrap
           >
@@ -115,12 +115,16 @@ export function ProfileSettings({
                     setAsking(false);
                     disconnect();
                   }}
+                  aria-label={t("prefs.disconnect")}
                 >
                   {t("prefs.disconnectShort")}
                 </Button>
               </div>
             ) : (
-              <SettingsButton onClick={() => setAsking(true)}>
+              <SettingsButton
+                aria-label={t("prefs.disconnect")}
+                onClick={() => setAsking(true)}
+              >
                 {t("prefs.disconnectShort")}
               </SettingsButton>
             )}

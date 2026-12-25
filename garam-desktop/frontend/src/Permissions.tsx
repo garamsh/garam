@@ -1,15 +1,9 @@
-import {
-  SettingsFailure,
-  SettingsGroup,
-  SettingsPage,
-  SettingsRow,
-  SettingsSection,
-} from "@garam/design/settings/frame";
-import { Button } from "@garam/design/ui/button";
+import { PermissionSettings } from "@garam/design/settings/permissions";
 import { useCallback } from "react";
 
 import type { Check } from "./administration";
 import { useT } from "./i18n";
+import { InSettings } from "./InSettings";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
 import { useRead } from "./useRead";
@@ -65,68 +59,39 @@ export function Permissions({
     may.refresh();
   };
   return (
-    <SettingsPage
-      title={t("settings.permissions")}
-      action={
-        <Button variant="outline" size="sm" onClick={reload}>
-          {t("permissions.reload")}
-        </Button>
-      }
-    >
-      <SettingsSection title={t("permissions.mayTitle")}>
-        {may.failure && (
-          <SettingsFailure>
-            {t("permissions.mayFailed", { reason: may.failure })}
-          </SettingsFailure>
-        )}
-        {may.data && (
-          <SettingsGroup>
-            {may.data.map((one) => (
-              <SettingsRow
-                key={one.action}
-                title={
-                  LABELS.has(one.action)
-                    ? t(LABELS.get(one.action) as Word)
-                    : one.action
-                }
-              >
-                <span className="text-sm text-muted-foreground">
-                  {t(DECISIONS[one.decision] ?? "permissions.unknown")}
-                </span>
-              </SettingsRow>
-            ))}
-          </SettingsGroup>
-        )}
-      </SettingsSection>
-      <SettingsSection title={t("permissions.rulesTitle")}>
-        {rules.failure && (
-          <SettingsFailure>
-            {t("permissions.rulesFailed", { reason: rules.failure })}
-          </SettingsFailure>
-        )}
-        {rules.data?.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            {t("permissions.noRules")}
-          </p>
-        )}
-        {rules.data && rules.data.length > 0 && (
-          <SettingsGroup>
-            {rules.data.map((rule) => (
-              <SettingsRow
-                key={rule.id}
-                title={rule.name}
-                detail={`${t(KINDS[rule.kind] ?? "permissions.kindPermit")} · ${t("permissions.version", { version: String(rule.version) })}`}
-              >
-                <span className="text-sm text-muted-foreground">
-                  {rule.status === "active"
-                    ? t("permissions.active")
-                    : t("permissions.draft")}
-                </span>
-              </SettingsRow>
-            ))}
-          </SettingsGroup>
-        )}
-      </SettingsSection>
-    </SettingsPage>
+    <InSettings>
+      <PermissionSettings
+        may={may.data?.map((one) => ({
+          id: one.action,
+          name: LABELS.has(one.action)
+            ? t(LABELS.get(one.action) as Word)
+            : one.action,
+          value: t(DECISIONS[one.decision] ?? "permissions.unknown"),
+        }))}
+        mayFailure={
+          may.failure && t("permissions.mayFailed", { reason: may.failure })
+        }
+        rules={rules.data?.map((rule) => ({
+          id: rule.id,
+          name: rule.name,
+          detail: [
+            KINDS[rule.kind] && t(KINDS[rule.kind]),
+            t("permissions.version", { version: String(rule.version) }),
+          ]
+            .filter(Boolean)
+            .join(", "),
+          value: t(
+            rule.status === "active"
+              ? "permissions.active"
+              : "permissions.draft",
+          ),
+        }))}
+        rulesFailure={
+          rules.failure &&
+          t("permissions.rulesFailed", { reason: rules.failure })
+        }
+        reload={reload}
+      />
+    </InSettings>
   );
 }

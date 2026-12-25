@@ -58,8 +58,8 @@ export function OrganizationConnectors({
                 key={one.id}
                 leading={
                   <SettingsTile>
-<ServerIcon />
-</SettingsTile>
+                    <ServerIcon />
+                  </SettingsTile>
                 }
                 title={one.name}
                 detail={one.detail}
@@ -74,7 +74,9 @@ export function OrganizationConnectors({
                         one.connected ? "bg-ok" : "bg-muted-foreground",
                       )}
                     />
-                    {t(one.connected ? "prefs.connected" : "prefs.disconnected")}
+                    {t(
+                      one.connected ? "prefs.connected" : "prefs.disconnected",
+                    )}
                   </span>
                 )}
                 {one.menu}

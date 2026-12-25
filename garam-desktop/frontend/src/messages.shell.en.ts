@@ -6,6 +6,10 @@ export const shellEn = {
     "Can’t read your sign-in on this PC. garam keeps trying; if this stays, close the app and open it again.",
   "shell.readPersonFailed":
     "Can’t read your account from garam.sh. garam keeps trying; check this PC’s internet connection.",
+  "shell.switchOrgFailed": "Couldn’t switch organizations. Try again.",
+  "shell.leaveAsk": "Leave and discard what you wrote?",
+  "shell.leaveLoses": "What you haven’t saved is lost.",
+  "shell.leave": "Discard and leave",
   "shell.signOutFailed": "You’re still signed in. Try signing out again.",
   "shell.disconnectFailed":
     "This device is still connected. Check the internet connection and disconnect again.",

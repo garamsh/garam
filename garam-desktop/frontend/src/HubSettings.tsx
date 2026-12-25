@@ -5,6 +5,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@garam/design/settings/frame";
+import { useUnsaved } from "@garam/design/settings/unsaved";
 import { useCallback, useEffect, useState } from "react";
 
 import type { HubCore, Settings } from "./hub";
@@ -35,6 +36,8 @@ export function HubSettings({ core }: { core: HubCore }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const [unsaved, setUnsaved] = useState(false);
+  useUnsaved(unsaved);
 
   const read = useCallback(() => {
     setReadFailure(undefined);
@@ -47,6 +50,7 @@ export function HubSettings({ core }: { core: HubCore }) {
 
   const change = (over: Partial<Draft>) => {
     setSaved(false);
+    setUnsaved(true);
     setDraft((now) => now && { ...now, ...over });
   };
   // An empty field is no limit of zero.
@@ -65,7 +69,10 @@ export function HubSettings({ core }: { core: HubCore }) {
         wakes: Number(draft.wakes),
       })
       .then(
-        () => setSaved(true),
+        () => {
+          setSaved(true);
+          setUnsaved(false);
+        },
         (error) => setFailure(t("hub.saveFailed", { reason: message(error) })),
       )
       .finally(() => setSaving(false));

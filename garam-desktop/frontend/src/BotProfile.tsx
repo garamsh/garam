@@ -22,6 +22,7 @@ import { DeleteDialog } from "./DeleteDialog";
 import { Dot } from "./Dot";
 import type { ChatBot, HubCore } from "./hub";
 import { HubAvatar } from "./HubAvatar";
+import { ClusterState } from "./ClusterState";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
 import { useNames } from "./names";
@@ -299,6 +300,9 @@ export function BotProfile({
           </Button>
         )}
       </Top>
+      {bot.garam && (
+        <ClusterState core={core} org={bot.garam.org} id={bot.garam.id} />
+      )}
       {failure && (
         <p role="alert" className="px-5 pt-3 text-xs text-danger">
           {failure}
@@ -424,7 +428,7 @@ export function ClusterProfile({
   chat,
 }: {
   core: Pick<HubCore, "chatBotAvailability" | "checkTasks"> &
-    Pick<Core, "engines">;
+    Pick<Core, "engines" | "computers">;
   bot: ChatBot;
   close: () => void;
   chat?: () => void;
@@ -443,6 +447,12 @@ export function ClusterProfile({
         {chat && <ChatButton chat={chat} />}
         <CheckTasks core={core} to={bot.grn} />
       </Top>
+      <ClusterState
+        core={core}
+        // grn:<org>/iam/bot/<declaration id>
+        org={bot.grn.slice(4, bot.grn.indexOf("/"))}
+        id={bot.grn.slice(bot.grn.lastIndexOf("/") + 1)}
+      />
     </Panel>
   );
 }

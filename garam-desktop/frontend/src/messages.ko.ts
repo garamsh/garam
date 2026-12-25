@@ -187,8 +187,6 @@ export const ko: Record<Word, string> = {
     "데몬이 여전히 개발자 모드로 실행 중입니다. /etc/garam-bot/daemon.env 설정 파일이 해당 플래그를 지정하고 있습니다.",
   "advanced.developerNotRead":
     "다시 시작한 뒤 데몬이 답하지 않습니다. 잠시 후 다시 읽어 주십시오.",
-  "permissions.reload": "새로고침",
-  "permissions.mayTitle": "여기서 할 수 있는 일",
   "permissions.mayFailed": "할 수 있는 일을 확인하지 못했습니다: {reason}",
   "permissions.canUpdate": "조직 바꾸기",
   "permissions.canInvite": "사람 초대하기",
@@ -200,9 +198,7 @@ export const ko: Record<Word, string> = {
   "permissions.allow": "할 수 있음",
   "permissions.deny": "할 수 없음",
   "permissions.unknown": "할 때 정해짐",
-  "permissions.rulesTitle": "권한 규칙",
   "permissions.rulesFailed": "권한 규칙을 읽지 못했습니다: {reason}",
-  "permissions.noRules": "조직에 권한 규칙이 없습니다.",
   "permissions.kindPermit": "허용",
   "permissions.kindGuardrail": "가드레일",
   "permissions.kindRoleLink": "역할 연결",
@@ -212,8 +208,6 @@ export const ko: Record<Word, string> = {
   "computers.failed": "컴퓨터를 읽지 못했습니다: {reason}",
   "computers.noClusters":
     "아직 클러스터가 없습니다. garam.sh 조직의 커넥터에서 ‘봇 클러스터’로 등록하세요.",
-  "computers.controlled": "제어 주소 있음",
-  "computers.notControlled": "제어 주소 없음",
   "computers.registered": "{date}에 등록",
 
   "profile.signIn": "로그인",
@@ -233,13 +227,13 @@ export const ko: Record<Word, string> = {
   "here.leaveMembershipAsk": "{name}에서 탈퇴하시겠습니까?",
   "here.leaveMembershipLoses":
     "모든 PC에서 {name}에 접근할 수 없게 되고 그룹과 프로젝트에서도 빠집니다. 다시 들어오려면 초대를 받아야 합니다. 이 PC의 봇과 문서는 그대로 남습니다.",
-  "here.leaveMembershipConfirm": "조직에서 탈퇴",
+  "here.leaveMembershipConfirm": "탈퇴",
   "here.leaveMembershipFailed": "{name}에서 탈퇴하지 못했습니다: {reason}",
   "here.leftNotForgotten":
     "{name}에서 탈퇴했지만 이 PC에서 잊지 못했습니다: {reason}. ⋯ › “이 PC에서 제거”로 이 PC에서 잊으세요.",
+  "here.leaveShort": "탈퇴",
   "here.more": "{name} 더 보기",
-  "here.line": "이 조직에서 탈퇴",
-  "here.cancel": "취소",
+  "here.line": "탈퇴하면 모든 PC에서 접근할 수 없게 됩니다.",
   "here.leave": "제거",
 
   "join.createOnGaram": "garam.sh에서 만들기",

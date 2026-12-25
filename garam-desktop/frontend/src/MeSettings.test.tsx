@@ -53,7 +53,7 @@ test("the profile disconnects this device", () => {
     screen.getByRole("button", { name: "Disconnect this device" }),
   );
   expect(disconnect, "one click only asks").not.toHaveBeenCalled();
-  screen.getByText("Disconnect this device?");
+  screen.getByText("Deletes the session and the device key from the keychain.");
   fireEvent.click(
     screen.getByRole("button", { name: "Disconnect this device" }),
   );
@@ -78,7 +78,11 @@ test("the profile leaves the device connected when the person cancels", () => {
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
   expect(disconnect).not.toHaveBeenCalled();
-  expect(screen.queryByText("Disconnect this device?")).toBeNull();
+  expect(
+    screen.queryByText(
+      "Deletes the session and the device key from the keychain.",
+    ),
+  ).toBeNull();
 });
 
 test("the profile of a disconnected device says to sign in again, and says where garam was not reached", () => {

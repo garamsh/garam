@@ -38,6 +38,7 @@ const admin = (
       org={acme}
       role={{ role: "admin" }}
       finding={false}
+      retry={() => {}}
       setFinding={() => {}}
       account={{
         signedIn: true,
@@ -137,8 +138,8 @@ test("a refusal of the organization is shown and nothing is claimed done", async
 test("the access log lists each opening and the audit records, a page at a time", async () => {
   const auditRecords = vi.fn(async (_org: string, token = "") =>
     token
-      ? { records: [record(2, "doc.write")], next: "" }
-      : { records: [record(1, "doc.read")], next: "more" },
+      ? { records: [record(2, "iam:document.write")], next: "" }
+      : { records: [record(1, "iam:document.read")], next: "more" },
   );
   const core = stubCore({
     botAccess: async () => ({
@@ -157,19 +158,19 @@ test("the access log lists each opening and the audit records, a page at a time"
   });
   render(admin(core, "access"));
 
+  expect(await screen.findByText("Opened Painter’s inbox")).toBeDefined();
+  expect(screen.getByText("Opened Painter’s key")).toBeDefined();
+  expect(screen.getByText("The owner’s bot")).toBeDefined();
   expect(
-    await screen.findByText("The owner opened Painter’s Inbox"),
+    screen.getByText("Opened Painter"),
+    "an actor or target without a word goes unsaid",
   ).toBeDefined();
-  expect(
-    screen.getByText("The owner’s bot opened Painter’s key"),
-  ).toBeDefined();
-  expect(
-    screen.getByText("agent opened Painter’s calendar"),
-    "an actor or target without a word is shown as it came",
-  ).toBeDefined();
-  expect(await screen.findByText(/doc\.read/)).toBeDefined();
+  expect(screen.queryByText(/calendar|agent/)).toBeNull();
+  expect(await screen.findByText("Document: read")).toBeDefined();
+  expect(screen.getByText("Refused")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Show older records" }));
-  expect(await screen.findByText(/doc\.write/)).toBeDefined();
+  expect(await screen.findByText("Document: write")).toBeDefined();
+  expect(screen.queryByText(/iam:|grn:/)).toBeNull();
   expect(auditRecords).toHaveBeenLastCalledWith("o1", "more");
   expect(
     screen.queryByRole("button", { name: "Show older records" }),
@@ -221,18 +222,20 @@ test("an invitation is made with a role, its token shown once, and revoked while
   expect(
     within(list).getByText("Invitation to join as a member"),
   ).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Invite a member" }));
+  fireEvent.click(screen.getByRole("button", { name: "Invite" }));
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Role" }), {
     key: "Enter",
   });
   fireEvent.click(await screen.findByRole("option", { name: "Admin" }));
-  fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "Invite" }),
+  );
   expect(await screen.findByText("tok-123")).toBeDefined();
   expect(invite).toHaveBeenCalledWith("o1", "admin");
   expect(made).toHaveBeenCalledTimes(1);
   // The token is shown once: closing the dialog drops it.
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
-  fireEvent.click(screen.getByRole("button", { name: "Invite a member" }));
+  fireEvent.click(screen.getByRole("button", { name: "Invite" }));
   expect(screen.queryByText("tok-123")).toBeNull();
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
   // Cancelling is asked about first, and says which invitation it is.

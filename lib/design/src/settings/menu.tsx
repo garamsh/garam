@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { Rows } from "../components/rows-loading";
 import { MenuEntry, MenuGroup } from "../menu/entry";
 import type { MenuPlace } from "../menu/place";
 import {
@@ -27,11 +28,18 @@ export interface SettingsNav {
   // the last of its screens.
   screens: readonly SettingsKey[];
   current?: SettingsKey;
+  // Which of the organization's screens there are is still being read.
+  reading?: boolean;
   to: (key: SettingsKey) => MenuPlace;
 }
 
 // The rows of the settings' menu, in the menu entered (ADR-0423).
-export function SettingsEntries({ screens, current, to }: SettingsNav) {
+export function SettingsEntries({
+  screens,
+  current,
+  reading = false,
+  to,
+}: SettingsNav) {
   const { t } = useEnv();
   const group = (label: string, keys: readonly SettingsKey[]) => {
     const drawn = keys.filter((key) => screens.includes(key));
@@ -55,7 +63,15 @@ export function SettingsEntries({ screens, current, to }: SettingsNav) {
   return (
     <>
       {group(t("prefs.mine"), MINE)}
-      {group(t("prefs.organization"), ORGANIZATION)}
+      {reading ? (
+        <MenuGroup label={t("prefs.organization")}>
+          <div className="px-2">
+            <Rows label={t("prefs.reading")} rows={3} avatar={false} />
+          </div>
+        </MenuGroup>
+      ) : (
+        group(t("prefs.organization"), ORGANIZATION)
+      )}
     </>
   );
 }

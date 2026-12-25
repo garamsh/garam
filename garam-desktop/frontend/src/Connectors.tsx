@@ -5,9 +5,11 @@ import {
   SettingsRow,
   SettingsSection,
   SettingsTile,
+  SettingsEmpty,
 } from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
+import { useUnsaved } from "@garam/design/settings/unsaved";
 import { useCallback, useEffect, useState } from "react";
 
 import {
@@ -85,7 +87,7 @@ export function Connectors({ core }: { core: ConnectorsCore }) {
         />
       )}
       {all?.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("connectors.none")}</p>
+        <SettingsEmpty>{t("connectors.none")}</SettingsEmpty>
       )}
       {all?.map((connector) => (
         <ConnectorCard
@@ -389,6 +391,7 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [kept, setKept] = useState<string>();
+  useUnsaved(name !== "" || serverUrl !== "" || token !== "");
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();

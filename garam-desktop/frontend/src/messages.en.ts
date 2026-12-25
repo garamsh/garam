@@ -186,8 +186,6 @@ export const en = {
     "The daemon still runs in developer mode: its settings file in /etc/garam-bot/daemon.env gives the flag.",
   "advanced.developerNotRead":
     "The daemon didn’t answer after the restart. Read again in a moment.",
-  "permissions.reload": "Reload",
-  "permissions.mayTitle": "What you may do here",
   "permissions.mayFailed": "Couldn’t check what you may do: {reason}",
   "permissions.canUpdate": "Change the organization",
   "permissions.canInvite": "Invite people",
@@ -199,9 +197,7 @@ export const en = {
   "permissions.allow": "Allowed",
   "permissions.deny": "Not allowed",
   "permissions.unknown": "Decided when you do it",
-  "permissions.rulesTitle": "Permission rules",
   "permissions.rulesFailed": "Couldn’t read the permission rules: {reason}",
-  "permissions.noRules": "The organization has no permission rules.",
   "permissions.kindPermit": "Permit",
   "permissions.kindGuardrail": "Guardrail",
   "permissions.kindRoleLink": "Role link",
@@ -211,8 +207,6 @@ export const en = {
   "computers.failed": "Couldn’t read the computers: {reason}",
   "computers.noClusters":
     "No cluster yet. Register one under Bot clusters in the organization’s Connectors on garam.sh.",
-  "computers.controlled": "Control address set",
-  "computers.notControlled": "No control address",
   "computers.registered": "Registered {date}",
 
   "profile.signIn": "Sign in",
@@ -233,13 +227,13 @@ export const en = {
   "here.leaveMembershipAsk": "Leave {name}?",
   "here.leaveMembershipLoses":
     "You lose access to {name} on every PC and are out of its groups and projects. Someone there has to invite you again. This PC’s bots and documents stay.",
-  "here.leaveMembershipConfirm": "Leave the organization",
+  "here.leaveMembershipConfirm": "Leave",
   "here.leaveMembershipFailed": "Could not leave {name}: {reason}",
   "here.leftNotForgotten":
     "You left {name}, but this PC could not forget it: {reason}. Use ⋯ › “Remove from this PC” to forget it here.",
+  "here.leaveShort": "Leave",
   "here.more": "More for {name}",
-  "here.line": "Leave this organization",
-  "here.cancel": "Cancel",
+  "here.line": "Leaving ends your access on every PC.",
   "here.leave": "Remove",
 
   "join.createOnGaram": "Create on garam.sh",

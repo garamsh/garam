@@ -190,6 +190,18 @@ export function SettingsRow({
 }
 
 // What a read or a change failed with, beside the rows it is about.
+// What a section with nothing to list says, in the box its rows would
+// stand in.
+export function SettingsEmpty({ children }: { children: ReactNode }) {
+  return (
+    <p
+      className={cn(SETTINGS_BOX, "px-4.5 py-5 text-sm text-muted-foreground")}
+    >
+      {children}
+    </p>
+  );
+}
+
 export function SettingsFailure({ children }: { children: ReactNode }) {
   return (
     <p role="alert" className="text-xs text-danger">

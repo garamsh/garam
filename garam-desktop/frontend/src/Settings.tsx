@@ -1,18 +1,21 @@
 import { MenuProvider } from "@garam/design/menu/env";
-import { SettingsPage, useShownRow } from "@garam/design/settings/frame";
-import { GeneralSettings } from "@garam/design/settings/general";
+import { Rows } from "@garam/design/components/rows-loading";
 import {
-  type FindRow,
-  SettingsEntries,
-  SettingsFind,
-} from "@garam/design/settings/menu";
+  SettingsButton,
+  SettingsFailure,
+  SettingsPage,
+  useShownRow,
+} from "@garam/design/settings/frame";
+import { GeneralSettings } from "@garam/design/settings/general";
+import { SettingsEntries, SettingsFind } from "@garam/design/settings/menu";
+import { findRows } from "@garam/design/settings/rows";
 import {
   ofOrganization,
   SECTION_WORDS,
   type SettingsKey,
 } from "@garam/design/settings/sections";
 import { useHeldScroll } from "@garam/design/hooks/use-held";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Advanced } from "./Advanced";
 import type { Person } from "./account";
@@ -35,7 +38,7 @@ import { OrgHere } from "./OrgHere";
 import { InviteMember, OrgInvitations } from "./OrgInvitations";
 import { administers, type Joined, type Overview } from "./organization";
 import { Permissions } from "./Permissions";
-import type { Core } from "./place";
+import { type Core, ListingState } from "./place";
 import { Profile } from "./Profile";
 import { Secrets } from "./Secrets";
 import { useRead } from "./useRead";
@@ -54,13 +57,14 @@ const MINE_SCREENS: SettingsKey[] = [
   "computer",
 ];
 
-// The organization's screens for the person's role in it. A member sees
-// its products alone; a role that was not read hides none, since the
+// The organization's screens for the person's role in it: none while the
+// role is being read, so the menu never loses one, and its products alone
+// for a member. A role that could not be read hides none, since the
 // organization refuses what the person may not do.
 export function organizationScreens(
   role: { role: string; failure?: string } | undefined,
 ): SettingsKey[] {
-  if (!role) return ["products"];
+  if (!role) return [];
   if (!role.failure && !administers(role.role)) return ["products"];
   return [
     "general",
@@ -90,6 +94,7 @@ export function Settings({
   account,
   org,
   role,
+  retry,
   finding,
   setFinding,
 }: {
@@ -113,6 +118,8 @@ export function Settings({
   // in it once read.
   org?: Joined;
   role?: { role: string; failure?: string };
+  // Reads the role again.
+  retry: () => void;
   finding: boolean;
   setFinding: (finding: boolean) => void;
 }) {
@@ -120,8 +127,10 @@ export function Settings({
   const env = useMemo(() => ({ t }), [t]);
   const screens = settingsScreens(org, role);
   // A screen the organization chosen does not offer gives way.
+  // One of the organization's waits for the role rather than giving way.
+  const waiting = !!org && !role && asked !== "join" && ofOrganization(asked);
   const shown: SettingsSection =
-    asked === "join" || screens.includes(asked)
+    asked === "join" || waiting || screens.includes(asked)
       ? asked
       : org
         ? "products"
@@ -131,23 +140,35 @@ export function Settings({
   const [row, setRow] = useState<string>();
   const found = useCallback(() => setRow(undefined), []);
   const page = useShownRow(row, found);
-  const rows: FindRow[] = (
-    [
-      ["profile", "name", "profile.name"],
-      ["profile", "organizations", "profile.organizations"],
-      ["profile", "sign-out", "prefs.signOut"],
-      ["profile", "disconnect", "prefs.disconnect"],
-      ["notifications", "chats", "notifications.chats"],
-      ["notifications", "faults", "notifications.faults"],
-      ["look", "theme", "prefs.theme"],
-      ["look", "language", "prefs.language"],
-      ["computer", "updates", "advanced.updates"],
-      ["computer", "daemon", "advanced.daemon"],
-      ["computer", "developer", "advanced.developer"],
-      ["general", "organization-name", "prefs.organizationName"],
-      ["general", "address", "prefs.address"],
-    ] as const
-  ).map(([screen, row, word]) => ({ screen, row, label: t(word) }));
+  // Developer mode is a row only where the bot service answers.
+  const [developer, setDeveloper] = useState(false);
+  useEffect(() => {
+    if (!finding) return;
+    void core
+      .daemonStatus()
+      .then((s) => setDeveloper(s.state === ListingState.ListingRead));
+  }, [core, finding]);
+  const signedIn = account.signedIn !== false;
+  const rows = findRows(t, (one) => {
+    switch (one) {
+      // Only the web offers it.
+      case "errands":
+        return false;
+      case "name":
+      case "sign-out":
+      case "chats":
+      case "faults":
+        return signedIn;
+      case "organizations":
+        return !!account.person?.orgs?.length;
+      case "disconnect":
+        return signedIn && !!account.disconnect;
+      case "developer":
+        return developer;
+      default:
+        return true;
+    }
+  });
   return (
     <InSettings>
       <InColumn>
@@ -155,6 +176,7 @@ export function Settings({
           <SettingsEntries
             screens={screens}
             current={shown === "join" ? undefined : shown}
+            reading={!!org && !role}
             to={(key) => ({ onSelect: () => show(key) })}
           />
         </MenuProvider>
@@ -171,7 +193,7 @@ export function Settings({
       />
       <div
         ref={scrolled}
-        className="min-h-0 flex-1 overflow-y-auto px-4 pt-8 pb-10 md:px-10"
+        className="min-h-0 flex-1 overflow-y-auto px-4 pt-10 pb-10 md:px-10"
       >
         <div
           ref={page}
@@ -186,16 +208,32 @@ export function Settings({
               signIn={account.signIn}
             />
           ) : org && ofOrganization(shown) ? (
-            role ? (
-              <OrganizationPage
-                key={org.id}
-                core={core}
-                org={org}
-                role={role.role}
-                section={shown}
-                changed={changed}
-              />
-            ) : null
+            <>
+              {role?.failure && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <SettingsFailure>
+                    {t("admin.roleFailed", { reason: role.failure })}
+                  </SettingsFailure>
+                  <SettingsButton onClick={retry}>
+                    {t("prefs.retry")}
+                  </SettingsButton>
+                </div>
+              )}
+              {role || shown === "products" ? (
+                <OrganizationPage
+                  key={org.id}
+                  core={core}
+                  org={org}
+                  role={role?.role ?? ""}
+                  section={shown}
+                  changed={changed}
+                />
+              ) : (
+                <SettingsPage title={t(SECTION_WORDS[shown])}>
+                  <Rows label={t("shell.checking")} />
+                </SettingsPage>
+              )}
+            </>
           ) : (
             <Page core={core} section={shown} account={account} />
           )}

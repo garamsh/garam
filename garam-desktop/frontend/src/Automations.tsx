@@ -14,6 +14,7 @@ import {
   SettingsList,
   SettingsRow,
   SettingsSection,
+  SettingsEmpty,
 } from "@garam/design/settings/frame";
 import { useState } from "react";
 
@@ -117,9 +118,7 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
       }
     >
       {bot === undefined && bots?.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          {t("automations.needBot")}
-        </p>
+        <SettingsEmpty>{t("automations.needBot")}</SettingsEmpty>
       )}
       {failure && (
         <SettingsFailure>
@@ -128,7 +127,7 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
       )}
       {turnFailure && <SettingsFailure>{turnFailure}</SettingsFailure>}
       {all?.length === 0 && bots?.length !== 0 && (
-        <p className="text-sm text-muted-foreground">{t("automations.none")}</p>
+        <SettingsEmpty>{t("automations.none")}</SettingsEmpty>
       )}
       {all && all.length > 0 && (
         <SettingsList label={t("automations.title")}>

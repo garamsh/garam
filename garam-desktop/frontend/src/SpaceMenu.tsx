@@ -157,21 +157,23 @@ export function SpaceMenu({
             content: <div ref={setSlot} className="flex h-full flex-col" />,
           }
         }
+        // Inside the settings the menu is theirs, and holds no way in.
         settings={
-          <SettingsRow
-            label={t("shell.settings")}
-            attention={
-              signInNeeded
-                ? t("aiAccounts.settingsNeeded")
-                : waiting > 0
-                  ? t("store.waitingCount", { count: waiting })
-                  : undefined
-            }
-            aria-current={settingsCurrent || undefined}
-            onClick={() =>
-              settings(!signInNeeded && waiting > 0 ? "products" : undefined)
-            }
-          />
+          settingsCurrent ? undefined : (
+            <SettingsRow
+              label={t("shell.settings")}
+              attention={
+                signInNeeded
+                  ? t("aiAccounts.settingsNeeded")
+                  : waiting > 0
+                    ? t("store.waitingCount", { count: waiting })
+                    : undefined
+              }
+              onClick={() =>
+                settings(!signInNeeded && waiting > 0 ? "products" : undefined)
+              }
+            />
+          )
         }
       />
     </MenuProvider>

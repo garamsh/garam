@@ -73,4 +73,12 @@ export type Word =
   | "prefs.mayDo"
   | "prefs.rules"
   | "prefs.auditLog"
+  | "prefs.accessAbout"
+  | "prefs.device"
+  | "prefs.noAudit"
+  | "prefs.noOpenings"
+  | "prefs.noRules"
+  | "prefs.older"
+  | "prefs.reload"
+  | "prefs.session"
   | "prefs.you";

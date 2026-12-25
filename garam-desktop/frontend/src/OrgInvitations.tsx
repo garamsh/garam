@@ -19,7 +19,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@garam/design/ui/select";
-import { UserPlusIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import type { Invitation, Invited } from "./administration";
@@ -45,6 +44,21 @@ const ROLES: Record<string, Word> = {
 // The button that invites a person, and the dialog it opens: an
 // invitation is made with a role. Its token is a bearer secret, shown
 // once, when the invitation is made (ADR-0136).
+// A day by how far it is from today, on this PC's calendar.
+function day(t: ReturnType<typeof useT>, at: string) {
+  const start = (date: Date) =>
+    new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const days = Math.round(
+    (start(new Date(at)) - start(new Date())) / 86_400_000,
+  );
+  if (days === 0) return t("day.today");
+  if (days === -1) return t("day.yesterday");
+  if (days === 1) return t("day.tomorrow");
+  return days < 0
+    ? t("day.daysAgo", { count: -days })
+    : t("day.daysLater", { count: days });
+}
+
 export function InviteMember({
   core,
   org,
@@ -89,8 +103,7 @@ export function InviteMember({
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline">
-          <UserPlusIcon aria-hidden />
+        <Button variant="outline" className="h-9 px-3.5">
           {t("invitations.open")}
         </Button>
       </DialogTrigger>
@@ -101,7 +114,7 @@ export function InviteMember({
         data-holds-shortcuts=""
       >
         <DialogTitle className="text-xl font-bold">
-          {t("invitations.open")}
+          {t("invitations.title")}
         </DialogTitle>
         {problem && (
           <p role="alert" className="text-xs text-danger">
@@ -162,7 +175,7 @@ export function OrgInvitations({
   // Who invited is told by name, where they are still a member.
   const people = useRead(useCallback(() => core.members(org), [core, org]));
   const inviter = (grn: string) =>
-    people.data?.find((one) => one.id === grn)?.name || "—";
+    people.data?.find((one) => one.id === grn)?.name;
   const roleOf = (i: Invitation) => (ROLES[i.role] ? t(ROLES[i.role]) : i.role);
   const { data, failure, refresh } = useRead(
     useCallback(() => core.orgInvitations(org), [core, org]),
@@ -193,11 +206,14 @@ export function OrgInvitations({
         invitations={data?.map((i) => ({
           id: i.id,
           title: AS[i.role] ? t(AS[i.role]) : i.role,
-          detail: t("invitations.row", {
-            by: inviter(i.createdBy),
-            sent: date(i.createdAt),
-            expires: date(i.expiresAt),
-          }),
+          detail: t(
+            inviter(i.createdBy) ? "invitations.row" : "invitations.rowNoBy",
+            {
+              by: inviter(i.createdBy) ?? "",
+              sent: day(t, i.createdAt),
+              expires: day(t, i.expiresAt),
+            },
+          ),
           revokeLabel: t("invitations.revokeOf", {
             role: roleOf(i),
             sent: dateTime(i.createdAt),

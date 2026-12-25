@@ -60,9 +60,9 @@ test("Permissions lists the rules and what the person may do, asked of the organ
 
   const rules = await screen.findByRole("region", { name: "Permission rules" });
   expect(await within(rules).findByText("Admins")).toBeDefined();
-  expect(within(rules).getByText("Permit · version 3")).toBeDefined();
+  expect(within(rules).getByText("Permit, version 3")).toBeDefined();
   expect(within(rules).getByText("In force")).toBeDefined();
-  expect(within(rules).getByText("Guardrail · version 1")).toBeDefined();
+  expect(within(rules).getByText("Guardrail, version 1")).toBeDefined();
   expect(within(rules).getByText("Draft")).toBeDefined();
   const may = await screen.findByRole("region", {
     name: "What you may do here",
@@ -141,8 +141,7 @@ test("Computers lists the clusters with how they stand, and no bot", async () =>
     name: "Bot clusters",
   });
   expect(await within(clusters).findByText("Main")).toBeDefined();
-  expect(within(clusters).getByText(/^the main cluster · /)).toBeDefined();
-  expect(within(clusters).getByText("Control address set")).toBeDefined();
+  expect(within(clusters).getByText(/^the main cluster, /)).toBeDefined();
   // The bots are the Teams screen's.
   expect(screen.queryByText("Ada")).toBeNull();
   expect(computers).toHaveBeenCalledWith("o1");

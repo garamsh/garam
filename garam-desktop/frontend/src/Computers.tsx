@@ -1,5 +1,5 @@
 import { OrganizationConnectors } from "@garam/design/settings/clusters";
-import { Button } from "@garam/design/ui/button";
+import { SettingsButton } from "@garam/design/settings/frame";
 import { useCallback } from "react";
 
 import { useT } from "./i18n";
@@ -33,19 +33,14 @@ export function Computers({
             t("computers.registered", { date: day(one.createdAt) }),
           ]
             .filter(Boolean)
-            .join(" · "),
-          state: one.controlled
-            ? t("computers.controlled")
-            : t("computers.notControlled"),
+            .join(", "),
         }))}
         empty={t("computers.noClusters")}
         failure={
           failure ? t("computers.failed", { reason: failure }) : undefined
         }
         action={
-          <Button variant="outline" size="sm" onClick={refresh}>
-            {t("permissions.reload")}
-          </Button>
+          <SettingsButton onClick={refresh}>{t("prefs.reload")}</SettingsButton>
         }
       />
     </InSettings>

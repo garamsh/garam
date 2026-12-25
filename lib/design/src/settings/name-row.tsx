@@ -4,6 +4,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { useEnv } from "./env";
 import { SettingsButton, SettingsRow } from "./frame";
+import { useUnsaved } from "./unsaved";
 
 // A name, changed where it stands.
 export function NameRow({
@@ -25,6 +26,7 @@ export function NameRow({
   const [draft, setDraft] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
+  useUnsaved(draft !== undefined && draft !== name);
   const close = () => {
     setDraft(undefined);
     setFailure(undefined);
@@ -80,11 +82,7 @@ export function NameRow({
           <Button type="submit" disabled={saving || !draft.trim()}>
             {t("prefs.save")}
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={close}
-          >
+          <Button type="button" variant="ghost" onClick={close}>
             {t("prefs.cancel")}
           </Button>
         </form>

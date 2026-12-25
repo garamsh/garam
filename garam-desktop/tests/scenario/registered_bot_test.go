@@ -38,6 +38,9 @@ import (
 // it: what the handshake answered, the mail waiting, and what each call
 // was made with.
 type orgServer struct {
+	// The scenario holds no seat.
+	registeredbot.Platform
+
 	mu      sync.Mutex
 	state   registeredbot.State
 	soul    string
@@ -59,6 +62,8 @@ type orgServer struct {
 }
 
 var _ registeredbot.Platform = (*orgServer)(nil)
+
+func (o *orgServer) Seats(context.Context) ([]registeredbot.Seat, error) { return nil, nil }
 
 // Board is the platform's products as the bots act on them: each call
 // notes the organization the bot acted for

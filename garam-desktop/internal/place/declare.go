@@ -412,6 +412,14 @@ func (c *Client) SetModel(ctx context.Context, name, model string) error {
 		func(spec *declared.BotSpec) { spec.Agent.Model = model })
 }
 
+// SetAccounts has the Bot name run on accounts of its harness, by an
+// update after its current task as UpdateBot's.
+func (c *Client) SetAccounts(ctx context.Context, name string, accounts []string) error {
+	return c.editUnless(ctx, name, nil,
+		func(bot Described) bool { return slices.Equal(bot.object.Spec.Agent.Accounts, accounts) },
+		func(spec *declared.BotSpec) { spec.Agent.Accounts = accounts })
+}
+
 // edit changes the Bot name's object by change after its current task:
 // it refuses a Bot the app may not write, runs ready where it is given,
 // stops the Bot after the task, waits until the Bot has stopped, which

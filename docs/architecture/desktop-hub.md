@@ -1077,19 +1077,35 @@ hub decides is how a bot reaches them:
 - Joining reads the account's organizations at that moment and refuses
   one it does not list; it makes the joined one current. Joining one
   already joined takes its new name and keeps its settings.
-- **Decided, not built: a bot joins an organization by a seat**
+- **A bot joins an organization by a seat**
   ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)).
-  A request to fill one is in the Inbox with its instructions whole; the
-  owner accepts on one PC with an AI account, a model and a new bot or
-  one of their own, which works there in a workspace apart: its memory
-  kept on this PC, and none of the owner's memory, connectors or
-  secrets. A PC is signed in to an engine once, in a login folder all
-  its bots use, and each bot has an engine folder of its own, which is
-  built first and for a person's own bots too. Changed instructions
-  wait for the owner. A bot that leaves is stopped and stays on the PC
-  until its owner deletes it; no answer of a server deletes one, which
-  is put right before the rest. The PC tells garam which AI runs each
-  such bot. What is below on registering is how it is until then.
+  `internal/registeredbot/` follows `listMyBotSeats` for the
+  organizations this PC joined, before anything else of a sync. A list
+  that cannot be read, whole or in part, and a seat the list does not
+  hold change nothing; only `removed` cuts a bot off, and a later
+  `filled` connects the same bot again, stopped, with its memory.
+  - Accepting keeps the choice (account, model, bot, request) in
+    `seat_choices` before garam is answered, and makes the bot after. A
+    sync sends a kept choice again under its own request and no other.
+    The account is never sent to garam.
+  - A seat's bot is a new one made of the terms, with a workspace,
+    engine folder and memory of its own, on the Claude Code or Codex
+    login folder chosen. Connected to one of the owner's bots, it takes
+    that bot's face, engine and model and nothing else.
+  - The bot runs on the PC the seat names. Another PC makes none until
+    the owner brings it there, and a PC the seat moved away from keeps
+    its bot and carries nothing for it. A PC that runs bots with no
+    sandbox accepts no seat and stops a seat's bot.
+  - The bot is told a later version of its instructions only once its
+    owner accepted it.
+  - A registration made before seats is matched to its seat by the
+    bot's identifier, and the PC that holds the bot says so. One still
+    waiting for its bot is read by the routes of before, which answer
+    until the seats' screens ship.
+  - **Not built:** the screens; a seat on an engine by API key; keeping
+    connectors and secrets from a seat's bot; moving chosen memory; the
+    inbox note of decision 17; applying from the bot's tool; the memory
+    tools answered on the PC.
 - A joined organization is shown a registered bot and no other: a
   registered bot is a second local bot made from a SOUL, and the
   owner's own bots are never shown
@@ -1190,9 +1206,8 @@ hub decides is how a bot reaches them:
   Only an answer that says the registration ended does this: a read
   that answers `ended`, or a 410 whose body says
   `registration_state: "ended"`. Any other answer, a 404 included,
-  changes nothing. An ended registration is not read again, so the part
-  of the decision that connects a bot again on a later answer is not
-  built.
+  changes nothing. An ended registration is not read again by those
+  routes; a seat that answers the bot is in it connects it again.
   A registered bot is served the messaging, board and Cowork tools alone
   (`bottool.Restricted`, a required argument of `bottool.NewService`; its list holds those tools alone).
 - A registered bot uses its organization's app connections through
@@ -1349,8 +1364,8 @@ signs.
   — not built: what a bot may do to other bots is switches on its
   profile, a PC's kept in `hub.db`
 - [ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
-  — not built: a bot joins an organization by a seat both sides agree
-  to, and stays on the PC when it leaves
+  — a bot joins an organization by a seat both sides agree to, and
+  stays on the PC when it leaves
 - [ADR-0374](./adr/0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
   — the desktop calls garam as a registered bot with a delegated DPoP
   token for the one action each path needs and keeps no credential

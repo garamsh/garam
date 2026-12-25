@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -23,12 +24,19 @@ type launcher struct {
 	err    error
 	on     []string
 	again  []string
+	// brought are the versions it was told lie whole.
+	brought []string
 }
 
 func (l *launcher) State(context.Context) (versions.Report, error) { return l.report, l.err }
 func (l *launcher) TurnOn(_ context.Context, version string) error {
 	l.on = append(l.on, version)
 	return nil
+}
+
+func (l *launcher) Brought(_ context.Context, version string) error {
+	l.brought = append(l.brought, version)
+	return errors.New("the disk is full")
 }
 
 func (l *launcher) TryAgain(_ context.Context, version string) error {
@@ -89,7 +97,8 @@ func TestPrepareUpdate(t *testing.T) {
 		{name: "none below one that ran", part: versions.PartReport{Highest: "0.2.0", Refused: []string{"0.2.0"}}},
 		{name: "a newer system part", ends: map[string]error{"0.2.0": update.ErrSystemPart}, asked: []string{"0.2.0"}, want: app.PreparedUpdate{Version: "0.2.0", Package: app.PackageSystem}},
 		{name: "a key that expired", ends: map[string]error{"0.2.0": update.ErrKey}, asked: []string{"0.2.0"}, want: app.PreparedUpdate{Version: "0.2.0", Package: app.PackageKey}},
-		{name: "a home that runs nothing", ends: map[string]error{"0.2.0": update.ErrRuns}, asked: []string{"0.2.0"}, want: app.PreparedUpdate{Version: "0.2.0", Package: app.PackageRuns}},
+		{name: "a home that runs nothing", ends: map[string]error{"0.2.0": update.ErrBarred}, asked: []string{"0.2.0"}, want: app.PreparedUpdate{Version: "0.2.0", Package: app.PackageRuns}},
+		{name: "one that does not start here", ends: map[string]error{"0.2.0": update.ErrRuns}, asked: []string{"0.2.0"}, want: app.PreparedUpdate{Version: "0.2.0", Package: app.PackageStart}},
 		{name: "releases with nothing for an app", ends: map[string]error{"0.2.0": update.ErrNone, "0.1.2": update.ErrNone, "0.1.1": update.ErrNone}, asked: []string{"0.2.0", "0.1.2", "0.1.1"}, want: app.PreparedUpdate{Version: "0.2.0", Package: app.PackageNone}},
 		{name: "a storage that is down", ends: map[string]error{"0.2.0": down}, asked: []string{"0.2.0"}, err: down},
 	}
@@ -102,6 +111,11 @@ func TestPrepareUpdate(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 			assert.Equal(t, tt.asked, b.asked)
 			assert.Empty(t, l.on, "a press alone turns one on")
+			if got.Version != "" && got.Package == "" {
+				assert.Equal(t, []string{got.Version}, l.brought)
+			} else {
+				assert.Empty(t, l.brought, "the one before may be all there is")
+			}
 			if len(b.asked) > 0 {
 				assert.Equal(t, "/versions", b.pc.Folder)
 				assert.Equal(t, 3, b.pc.SystemPart)
@@ -127,6 +141,7 @@ func TestPrepareUpdate_BringsNothingWhereTheAppMayNot(t *testing.T) {
 			require.NoError(t, err)
 			assert.True(t, found.Available)
 			assert.False(t, found.InApp)
+			assert.Equal(t, l.err == nil, found.ViaSystem, "an administrator who turned it off has the system bring it")
 		})
 	}
 }
@@ -157,6 +172,29 @@ func TestPrepareUpdate_BringsNoVersionThatThePackageBrought(t *testing.T) {
 	got, err := service(t, l, b).PrepareUpdate(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, app.PreparedUpdate{}, got)
+}
+
+func TestPrepareUpdate_GoesByTheVersionThatRuns(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(releases)) }))
+	t.Cleanup(server.Close)
+	start := func(dir string, b *brings) *app.UpdateService {
+		return app.NewUpdateService("0.1.0", app.UpdateSources{Releases: server.URL}, nil, nil, app.InApp(allowed(versions.PartReport{}), b, dir))
+	}
+	dir := t.TempDir()
+	versionstest.Write(t, dir, versionstest.Manifest("0.1.0"), "", nil)
+	b := &brings{}
+	s := start(dir, b)
+	require.NoError(t, os.RemoveAll(dir))
+	versionstest.Write(t, dir, versionstest.Manifest("0.1.1"), "", nil)
+	_, err := s.PrepareUpdate(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "0.1.0", b.pc.Running.Version, "the package was upgraded while the app runs")
+
+	// One whose folder was replaced before it was read.
+	b = &brings{}
+	_, err = start(dir, b).PrepareUpdate(t.Context())
+	require.Error(t, err)
+	assert.Empty(t, b.asked)
 }
 
 func TestWentBackFrom(t *testing.T) {

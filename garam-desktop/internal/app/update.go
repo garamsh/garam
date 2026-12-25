@@ -90,8 +90,9 @@ type Update struct {
 	// DownloadURL is the page that offers the release and shows the key
 	// its packages are checked against.
 	DownloadURL string `json:"downloadUrl"`
-	// ViaSystem is true when this PC takes the app's updates from one of
-	// garam's package repositories, so the system update brings them.
+	// ViaSystem is true when the system update brings the app's: this PC
+	// takes them from one of garam's package repositories, or its
+	// administrator turned updates in the app off.
 	ViaSystem bool `json:"viaSystem"`
 	// InApp is true when this app can bring its own update
 	// (UpdateService.PrepareUpdate). It is false where no launcher started
@@ -128,6 +129,8 @@ const (
 	PackageKey PackageReason = "key"
 	// PackageRuns is a PC that runs no program from the person's folder.
 	PackageRuns PackageReason = "runs"
+	// PackageStart is a version that did not start as it was tried here.
+	PackageStart PackageReason = "start"
 )
 
 // UpdateService checks garam.sh for a release newer than the running
@@ -139,11 +142,14 @@ type UpdateService struct {
 	client  *http.Client
 	// viaSystem answers Update.ViaSystem.
 	viaSystem func() bool
-	// launcher and bringer bring a version, nil where the app cannot, and
-	// dir is the folder the app runs from.
+	// launcher and bringer bring a version, nil where the app cannot.
 	launcher launcherState
 	bringer  bringer
-	dir      string
+	// running is the version this app is of, read once as the app starts,
+	// since a package's upgrade puts another in its folder. unread is why
+	// it could not be read.
+	running versions.Manifest
+	unread  error
 	// preparing holds the service to one download.
 	preparing sync.Mutex
 }
@@ -153,6 +159,7 @@ type launcherState interface {
 	State(ctx context.Context) (versions.Report, error)
 	TurnOn(ctx context.Context, version string) error
 	TryAgain(ctx context.Context, version string) error
+	Brought(ctx context.Context, version string) error
 }
 
 // bringer puts a version on this PC (update.Updater).
@@ -163,9 +170,13 @@ type bringer interface {
 // UpdateOption sets one part of the service.
 type UpdateOption func(*UpdateService)
 
-// InApp has the app that runs from dir bring its own updates.
+// InApp has the app that runs from dir bring its own updates. It is to
+// be called as the app starts.
 func InApp(launcher launcherState, bringer bringer, dir string) UpdateOption {
-	return func(s *UpdateService) { s.launcher, s.bringer, s.dir = launcher, bringer, dir }
+	return func(s *UpdateService) {
+		s.launcher, s.bringer = launcher, bringer
+		s.running, s.unread = versions.ReadManifest(dir)
+	}
 }
 
 // NewUpdateService returns the service for an app of version current,
@@ -203,8 +214,9 @@ func (s *UpdateService) CheckUpdate(ctx context.Context) (Update, error) {
 		found.Latest = releases[0].raw
 		found.Available = releases[0].after(current)
 	}
-	found.ViaSystem = s.viaSystem()
-	if pc, _, err := s.pc(ctx); err == nil {
+	pc, _, err := s.pc(ctx)
+	found.ViaSystem = errors.Is(err, errTurnedOff) || s.viaSystem()
+	if err == nil {
 		found.InApp, found.CurrentDate = true, pc.Running.Date
 	} else if !errors.Is(err, errNotInApp) {
 		slog.WarnContext(ctx, "the app cannot bring its own update", "error", err)
@@ -263,20 +275,28 @@ func (s *UpdateService) releases(ctx context.Context, current version) ([]versio
 	return found, nil
 }
 
-var errNotInApp = errorx.New(errorx.KindFailedPrecondition, "this app does not bring its own updates")
+// Why the app brings none: no launcher started it, or, as errTurnedOff
+// says, the administrator turned updates in the app off.
+var (
+	errNotInApp  = errorx.New(errorx.KindFailedPrecondition, "this app does not bring its own updates")
+	errTurnedOff = errorx.Wrap(errNotInApp, "updates in the app are off on this PC")
+)
 
 // pc is this PC as an update has to fit it, and what the launcher says
 // of the app.
 func (s *UpdateService) pc(ctx context.Context) (update.PC, versions.Report, error) {
 	report, err := s.state(ctx)
 	if err == nil && !report.Allowed {
-		err = errNotInApp
+		err = errTurnedOff
 	}
 	if err != nil {
 		return update.PC{}, report, err
 	}
-	running, err := versions.ReadManifest(s.dir)
-	return update.PC{Folder: report.Folder, Running: running, SystemPart: report.SystemPart}, report, err
+	err = s.unread
+	if err == nil && s.running.Version != s.current {
+		err = errorx.New(errorx.KindFailedPrecondition, "the package was replaced as the app started")
+	}
+	return update.PC{Folder: report.Folder, Running: s.running, SystemPart: report.SystemPart}, report, err
 }
 
 // state is what the launcher says, or errNotInApp where none started
@@ -345,6 +365,9 @@ func (s *UpdateService) PrepareUpdate(ctx context.Context) (PreparedUpdate, erro
 		m, err := s.bringer.Bring(ctx, pc, v.raw)
 		switch {
 		case err == nil:
+			if err := s.launcher.Brought(ctx, m.Version); err != nil {
+				slog.WarnContext(ctx, "the downloads before this one stay", "error", err)
+			}
 			return PreparedUpdate{Version: m.Version, Date: m.Date, Urgent: m.Urgent, TurnedOn: report.App.On == m.Version}, nil
 		case errors.Is(err, update.ErrBetween):
 			continue
@@ -370,8 +393,10 @@ func packageReason(err error) PackageReason {
 		return PackageSystem
 	case errors.Is(err, update.ErrKey):
 		return PackageKey
-	case errors.Is(err, update.ErrRuns):
+	case errors.Is(err, update.ErrBarred):
 		return PackageRuns
+	case errors.Is(err, update.ErrRuns):
+		return PackageStart
 	}
 	return ""
 }

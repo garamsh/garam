@@ -801,6 +801,11 @@ export enum PackageReason {
      * PackageRuns is a PC that runs no program from the person's folder.
      */
     PackageRuns = "runs",
+
+    /**
+     * PackageStart is a version that did not start as it was tried here.
+     */
+    PackageStart = "start",
 };
 
 /**
@@ -1097,8 +1102,9 @@ export interface Update {
     "downloadUrl": string;
 
     /**
-     * ViaSystem is true when this PC takes the app's updates from one of
-     * garam's package repositories, so the system update brings them.
+     * ViaSystem is true when the system update brings the app's: this PC
+     * takes them from one of garam's package repositories, or its
+     * administrator turned updates in the app off.
      */
     "viaSystem": boolean;
 

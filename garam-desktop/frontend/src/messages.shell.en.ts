@@ -77,6 +77,7 @@ export const shellEn = {
     "This PC’s copy of garam’s signing key is too old to check this version.",
   "update.packageRuns":
     "This PC doesn’t let programs run from your home folder, so the app can’t update itself.",
+  "update.packageStart": "This version was tried on this PC and didn’t start.",
 
   "signIn.continueTitle": "Continue in your browser",
   "signIn.inBrowser":
@@ -151,6 +152,10 @@ export const shellEn = {
     "There isn’t enough free space on the disk. Make some room and try again.",
   "error.update.download":
     "The download didn’t finish. It goes on where it stopped the next time.",
+  "error.update.launcher":
+    "This PC couldn’t get ready to change versions. Try again later.",
+  "error.update.clock":
+    "This PC’s date is before the day the new version was signed. Check the PC’s clock.",
   "error.update.unreadable":
     "Couldn’t read the list of releases from garam.sh. Try again later.",
   "error.secret.no_keyring":

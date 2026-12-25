@@ -1,6 +1,7 @@
 package launch
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -27,6 +28,10 @@ import (
 // replacedName is the file in which the preinstall leaves the version it
 // added.
 const replacedName = ".replaced"
+
+// missingName is the file in which root keeps whose accounts were not
+// found as it last pruned.
+const missingName = ".missing"
 
 // previous reads the versions the package kept.
 func (l *Launcher) previous() []installed {
@@ -95,17 +100,19 @@ func (l *Launcher) markPassed(s *State, part Part) {
 	}
 }
 
-// mostMarks is how many names of the folder are read at a time. Each
-// person has two.
-const mostMarks = 10_000
+// Each person has two marks. mostMarks is how many names are read at a
+// time, and mostFolders how many folders are passed over on the way:
+// root empties no folder of another's, so one that holds something stays
+// and counts as no name.
+const mostMarks, mostFolders = 10_000, 1_000_000
 
 // passed reads the versions that passed for someone, and says whether
 // that is all of them. Of each person's part one mark counts, the last
 // one made, so that nobody has root keep more than two versions, and
-// none of an account that is gone. Every other name is taken away: a
+// none of an account that is gone (goneTwice). Every other name is taken away: a
 // folder with more than can be read holds less the next time.
-func (l *Launcher) passed() (named map[string]bool, all bool) {
-	names, all := readNames(l.places.Passed, mostMarks)
+func (l *Launcher) passed(pkg string) (named map[string]bool, all bool) {
+	names, all := readNames(l.places.Passed, mostMarks, mostFolders)
 	last := map[whose]passMark{}
 	for _, name := range names {
 		if m, ok := l.readPassMark(name); ok && (last[m.whose].name == "" || m.made.After(last[m.whose].made)) {
@@ -118,7 +125,7 @@ func (l *Launcher) passed() (named map[string]bool, all bool) {
 			owners = append(owners, of.owner)
 		}
 	}
-	gone := l.system.Gone(owners)
+	gone := l.goneTwice(pkg, owners)
 	named, counts := map[string]bool{}, map[string]bool{}
 	for of, m := range last {
 		if !gone[of.owner] {
@@ -133,19 +140,73 @@ func (l *Launcher) passed() (named map[string]bool, all bool) {
 	return named, all
 }
 
-// readNames reads at most a number of a folder's names, and says
-// whether those are all.
-func readNames(dir string, most int) ([]string, bool) {
+// missing are the accounts that were not found at a package's upgrade.
+type missing struct {
+	Package string `json:"package"`
+	UIDs    []int  `json:"uids"`
+}
+
+// goneTwice answers those of the uids that are no account's now and were
+// none's at the package before pkg. A server of accounts that does not
+// answer looks like one that knows nobody, so once is not enough.
+func (l *Launcher) goneTwice(pkg string, uids []int) map[int]bool {
+	path := filepath.Join(l.places.Previous, missingName)
+	var before missing
+	if raw, err := os.ReadFile(path); err == nil { //nolint:gosec // root's own file
+		_ = json.Unmarshal(raw, &before)
+	}
+	if before.Package == pkg {
+		return nil
+	}
+	now := missing{Package: pkg}
+	twice := map[int]bool{}
+	for uid := range l.system.Gone(uids) {
+		if slices.Contains(before.UIDs, uid) {
+			twice[uid] = true
+		}
+		now.UIDs = append(now.UIDs, uid)
+	}
+	err := os.Remove(path)
+	if len(now.UIDs) > 0 {
+		var raw []byte
+		if raw, err = json.Marshal(now); err == nil {
+			err = replace(path, raw)
+		}
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		fmt.Fprintf(os.Stderr, "garam-launch: whose accounts were not found is not kept: %v\n", err)
+	}
+	return twice
+}
+
+// readNames reads a folder's names that are no folders, at most a
+// number of them, and says whether those are all. It takes away each
+// folder that is empty.
+func readNames(dir string, most, mostFolders int) (names []string, all bool) {
 	f, err := os.Open(dir) //nolint:gosec // the launcher's own folder
 	if err != nil {
 		return nil, errors.Is(err, fs.ErrNotExist)
 	}
 	defer func() { _ = f.Close() }()
-	names, err := f.Readdirnames(most + 1)
-	if len(names) > most {
-		return names[:most], false
+	for folders := 0; folders <= mostFolders; {
+		const some = 1000
+		entries, err := f.ReadDir(some)
+		for _, e := range entries {
+			if e.IsDir() {
+				folders++
+				_ = os.Remove(filepath.Join(dir, e.Name()))
+				continue
+			}
+			if len(names) == most {
+				return names, false
+			}
+			names = append(names, e.Name())
+		}
+		if err != nil {
+			return names, errors.Is(err, io.EOF)
+		}
 	}
-	return names, err == nil || errors.Is(err, io.EOF)
+	return names, false
 }
 
 // PrunePrevious takes away the versions before that nobody needs. The
@@ -171,7 +232,7 @@ func (l *Launcher) PrunePrevious() error {
 		return err
 	}
 	replaced := strings.TrimSpace(string(raw))
-	named, whole := l.passed()
+	named, whole := l.passed(pkg.Version)
 	if !whole {
 		fmt.Fprintf(os.Stderr, "garam-launch: every version before is kept, since %s holds more than was read\n", l.places.Passed)
 	}

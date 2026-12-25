@@ -23,6 +23,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/versions"
 	"github.com/garamsh/garam/lib/versions/versionstest"
 )
@@ -261,6 +262,25 @@ func TestBring_RefusesAndLeavesWhatRunsAlone(t *testing.T) {
 	}
 }
 
+func TestBring_OnAPCWhoseClockIsBehind(t *testing.T) {
+	w := newWorld(t)
+	w.release("1.1.0", change{})
+	w.u.now = func() time.Time { return now.Add(-72 * time.Hour) }
+	err := w.bring("1.1.0")
+	require.ErrorIs(t, err, ErrClock)
+	assert.NotErrorIs(t, err, ErrKey)
+	code, _, _ := errorx.CodeOf(err)
+	assert.Equal(t, "update.clock", code)
+}
+
+func TestSay_TellsABarFromAnyOtherFailure(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{versions.App, versions.Daemon} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"), 0o600))
+	}
+	require.ErrorIs(t, runs(t.Context(), dir, "1.1.0"), ErrBarred)
+}
+
 func TestBring_OneThatPublishedNoneOrCannotBeReached(t *testing.T) {
 	w := newWorld(t)
 	require.ErrorIs(t, w.bring("1.1.0"), ErrNone)
@@ -282,7 +302,7 @@ func TestBring_GoesOnFromWhatADownloadCutShortLeft(t *testing.T) {
 	w.release("1.1.0", change{})
 	w.answer = w.cut(100)
 	require.ErrorIs(t, w.bring("1.1.0"), ErrDownload)
-	assert.Equal(t, []string{coming + "1.1.0"}, w.lies())
+	assert.Equal(t, []string{versions.Coming + "1.1.0"}, w.lies())
 	w.answer = nil
 	require.NoError(t, w.bring("1.1.0"))
 	assert.Equal(t, "/1.1.0/"+archive+" bytes=100-", w.asked[len(w.asked)-1])
@@ -340,7 +360,7 @@ func TestBring_EndsADownloadThatBringsNothingMore(t *testing.T) {
 		<-r.Context().Done()
 	}
 	require.ErrorIs(t, w.bring("1.1.0"), ErrDownload)
-	assert.Equal(t, []string{coming + "1.1.0"}, w.lies())
+	assert.Equal(t, []string{versions.Coming + "1.1.0"}, w.lies())
 }
 
 func TestBring_EndsARequestThatIsNotAnswered(t *testing.T) {
@@ -449,7 +469,7 @@ func TestBring_OnAMountOfItsOwn(t *testing.T) {
 	w.u.free = func(string) (uint64, error) { return 1 << 40, nil }
 	if os.Getenv("OPTIONS") == "noexec" {
 		w.release("1.1.0", change{})
-		require.ErrorIs(t, w.bring("1.1.0"), ErrRuns)
+		require.ErrorIs(t, w.bring("1.1.0"), ErrBarred)
 		return
 	}
 	// Its archive is small and its programs are not.

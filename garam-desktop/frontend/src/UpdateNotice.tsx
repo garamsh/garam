@@ -16,6 +16,7 @@ const why: Record<Exclude<PackageReason, PackageReason.$zero>, Word> = {
   [PackageReason.PackageSystem]: "update.packageSystem",
   [PackageReason.PackageKey]: "update.packageKey",
   [PackageReason.PackageRuns]: "update.packageRuns",
+  [PackageReason.PackageStart]: "update.packageStart",
 };
 
 export const packageWhy = (update: PreparedUpdate): Word | undefined =>
@@ -56,9 +57,8 @@ export function UpdateNotice({ core }: { core: Pick<Core, "openLink"> }) {
 
 function WentBackNotice({ back }: { back: WentBack }) {
   const t = useT();
-  const { tryAgain } = useUpdates();
-  const [dismissed, setDismissed] = useState(false);
-  if (dismissed) return null;
+  const { tryAgain, wentBackClosed, closeWentBack } = useUpdates();
+  if (wentBackClosed) return null;
   return (
     <Toast
       card
@@ -74,7 +74,7 @@ function WentBackNotice({ back }: { back: WentBack }) {
       action={
         back.again ? undefined : { label: t("update.tryAgain"), run: tryAgain }
       }
-      close={() => setDismissed(true)}
+      close={closeWentBack}
     />
   );
 }

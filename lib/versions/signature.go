@@ -24,6 +24,9 @@ var ErrSignature = errorx.New(errorx.KindPermissionDenied, "its update.json is n
 // ErrExpired is a manifest new to the PC whose key is good no more.
 var ErrExpired = errorx.New(errorx.KindFailedPrecondition, "the key that signed its update.json has expired or was replaced")
 
+// ErrClock is a manifest that was signed later than it is on this PC.
+var ErrClock = errorx.New(errorx.KindFailedPrecondition, "its update.json was signed later than this PC's date")
+
 // ReadKeys reads a file of armored public keys.
 func ReadKeys(path string) (openpgp.EntityList, error) {
 	f, err := os.Open(path) //nolint:gosec // the caller names the package's own
@@ -53,12 +56,20 @@ func CheckSigned(manifest, signatures []byte, keys openpgp.EntityList) error {
 // CheckNew holds a manifest that is new to this PC to keys as they are
 // now. The date of a signature is its signer's word, so whoever holds a
 // key that expired could date one back: such a one is ErrExpired.
+// One that would be good at a later time than now is ErrClock.
 func CheckNew(manifest, signatures []byte, keys openpgp.EntityList, now time.Time) error {
 	err := checkSigned(manifest, signatures, keys, func(*packet.Signature) time.Time { return now })
-	if err != nil && CheckSigned(manifest, signatures, keys) == nil {
-		return fmt.Errorf("%w: %w", ErrExpired, err)
+	if err == nil {
+		return nil
 	}
-	return err
+	var signed time.Time
+	if checkSigned(manifest, signatures, keys, func(s *packet.Signature) time.Time { signed = s.CreationTime; return signed }) != nil {
+		return err
+	}
+	if now.Before(signed) {
+		return fmt.Errorf("%w: %w", ErrClock, err)
+	}
+	return fmt.Errorf("%w: %w", ErrExpired, err)
 }
 
 func checkSigned(manifest, signatures []byte, keys openpgp.EntityList, at func(*packet.Signature) time.Time) error {

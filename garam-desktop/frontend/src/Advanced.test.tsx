@@ -320,6 +320,30 @@ it("keeps trying again in Settings once the notice is closed", async () => {
   await waitFor(() => expect(c.tryUpdateAgain).toHaveBeenCalledWith("0.1.1"));
 });
 
+it("tells once that a version did not start, and again where it fails again", async () => {
+  const c = core(async () => update({ available: false }));
+  c.wentBackFrom.mockResolvedValue("0.1.1");
+  both(c);
+  expect(await screen.findAllByText(failedHere)).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  cleanup();
+  both(c);
+  expect(await screen.findAllByText(failedHere)).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await screen.findByText(/The app opens as this version the next time/);
+  expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+  cleanup();
+  both(c);
+  expect(await screen.findAllByText(failedHere)).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  cleanup();
+  c.wentBackFrom.mockResolvedValue("0.1.2");
+  both(c);
+  expect(await screen.findAllByText(/Version 0.1.2 didn’t start/)).toHaveLength(
+    2,
+  );
+});
+
 it("does not offer the version that did not start as a new one", async () => {
   const c = core(async () => update({ viaSystem: true }));
   c.wentBackFrom.mockResolvedValue("0.1.1");

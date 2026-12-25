@@ -58,8 +58,30 @@ func TestPrunePrevious(t *testing.T) {
 		require.Equal(t, []string{"1.0.0", "1.1.0"}, names(t, p.places.Previous))
 		p.gone = map[int]bool{os.Getuid(): true}
 		p.install("1.3.0")
-		assert.Equal(t, []string{"1.2.0"}, names(t, p.places.Previous))
+		assert.Equal(t, []string{".missing", "1.0.0", "1.2.0"}, names(t, p.places.Previous), "a server of accounts may not have answered")
+		p.install("1.3.0")
+		assert.Contains(t, names(t, p.places.Previous), "1.0.0", "the same package again is no other")
+		p.gone = nil
+		p.install("1.4.0")
+		assert.Equal(t, []string{"1.0.0", "1.3.0"}, names(t, p.places.Previous))
+		p.gone = map[int]bool{os.Getuid(): true}
+		p.install("1.5.0")
+		assert.Contains(t, names(t, p.places.Previous), "1.0.0", "it was found between")
+		p.install("1.6.0")
+		assert.Equal(t, []string{".missing", "1.5.0"}, names(t, p.places.Previous))
 		assert.Empty(t, names(t, p.places.Passed))
+	})
+	t.Run("folders count as no name, and one that holds something stays", func(t *testing.T) {
+		p := newPC(t)
+		p.install("1.0.0")
+		p.install("1.1.0")
+		for i := range 10_005 {
+			require.NoError(t, os.Mkdir(filepath.Join(p.places.Passed, fmt.Sprintf("%d", i)), 0o700))
+		}
+		require.NoError(t, os.WriteFile(filepath.Join(p.places.Passed, "7", "of someone"), nil, 0o600))
+		p.install("1.2.0")
+		assert.Equal(t, []string{"1.1.0"}, names(t, p.places.Previous))
+		assert.Equal(t, []string{"7"}, names(t, p.places.Passed))
 	})
 	t.Run("where not every mark can be read every version stays, and less is there the next time", func(t *testing.T) {
 		p := newPC(t)

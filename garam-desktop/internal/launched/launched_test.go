@@ -1,6 +1,8 @@
 package launched_test
 
 import (
+	"bytes"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -117,14 +119,23 @@ func TestRun_AsksTheLauncherOfAnUpdate(t *testing.T) {
 	assert.Equal(t, versions.Report{Allowed: true, Folder: "/v", App: versions.PartReport{On: "1.1.0"}}, got)
 	answers("echo nothing")
 	_, err = r.State(t.Context())
-	require.Error(t, err)
+	require.ErrorIs(t, err, launched.ErrLauncher)
 
 	answers(`[ "$*" = "turn-on garam-desktop 1.1.0" ]`)
 	require.NoError(t, r.TurnOn(t.Context(), "1.1.0"))
 	answers(`[ "$*" = "try-again garam-desktop 1.1.0" ]`)
 	require.NoError(t, r.TryAgain(t.Context(), "1.1.0"))
 	answers("echo 'it was undone' >&2; exit 1")
-	require.ErrorContains(t, r.TurnOn(t.Context(), "1.1.0"), "it was undone")
+	var log bytes.Buffer
+	was := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(was) })
+	err = r.TurnOn(t.Context(), "1.1.0")
+	require.ErrorIs(t, err, launched.ErrLauncher)
+	assert.NotContains(t, err.Error(), "undone", "a person reads it")
+	assert.Contains(t, log.String(), "it was undone")
+	answers(`[ "$*" = "brought 1.1.0" ]`)
+	require.NoError(t, r.Brought(t.Context(), "1.1.0"))
 
 	_, err = launched.FromEnvironment().State(t.Context())
 	require.ErrorIs(t, err, launched.ErrNoLauncher)

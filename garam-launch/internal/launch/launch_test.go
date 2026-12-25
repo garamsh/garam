@@ -830,6 +830,75 @@ func TestTidy_KeepsWhatRunsAndWhatWaits(t *testing.T) {
 	assert.Equal(t, []string{".1.6.0.part", "1.2.0", "1.3.0", "1.4.0", "1.5.0"}, names(t, p.places.Versions))
 }
 
+func TestTidy_WhereTheAppAloneIsUpdated(t *testing.T) {
+	t.Run("the last two stay", func(t *testing.T) {
+		p := newPC(t)
+		p.install("1.0.0")
+		p.start(launch.Daemon).pass()
+		for _, v := range []string{"1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"} {
+			p.press(launch.App, v)
+			p.start(launch.App).pass()
+		}
+		p.start(launch.App)
+		assert.Equal(t, []string{"1.4.0", "1.5.0"}, names(t, p.places.Versions))
+	})
+	t.Run("the daemon's stays", func(t *testing.T) {
+		p := newPC(t)
+		p.install("1.0.0")
+		p.press(launch.Daemon, "1.1.0")
+		p.start(launch.Daemon)
+		for _, v := range []string{"1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"} {
+			p.press(launch.App, v)
+			p.start(launch.App).pass()
+		}
+		p.start(launch.App)
+		assert.Equal(t, []string{"1.1.0", "1.4.0", "1.5.0"}, names(t, p.places.Versions))
+	})
+	t.Run("the one a trial goes back to stays", func(t *testing.T) {
+		p := newPC(t)
+		p.install("1.0.0")
+		for _, v := range []string{"1.1.0", "1.2.0", "1.3.0"} {
+			p.press(launch.App, v)
+			p.start(launch.App).pass()
+		}
+		p.press(launch.App, "1.4.0")
+		p.start(launch.App)
+		assert.Equal(t, []string{"1.2.0", "1.3.0", "1.4.0"}, names(t, p.places.Versions))
+	})
+}
+
+func TestBrought_DropsTheDownloadsBeforeIt(t *testing.T) {
+	p := newPC(t)
+	p.install("1.0.0")
+	p.start(launch.App).pass()
+	for _, v := range []string{"1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"} {
+		p.unpack(v)
+		require.NoError(t, p.launcher().Brought(v))
+	}
+	assert.Equal(t, []string{"1.5.0"}, names(t, p.places.Versions))
+
+	// One that was pressed waits for the next start.
+	p.turnOn(launch.App, "1.5.0")
+	p.unpack("1.6.0")
+	require.NoError(t, p.launcher().Brought("1.6.0"))
+	p.unpack("1.7.0")
+	require.NoError(t, os.Remove(filepath.Join(p.places.Versions, "1.7.0", versions.Gateway)))
+	require.Error(t, p.launcher().Brought("1.7.0"), "one that is not whole takes the place of none")
+	assert.Equal(t, []string{"1.5.0", "1.6.0", "1.7.0"}, names(t, p.places.Versions))
+}
+
+func TestTidy_DropsWhatWasBegunOfAVersionThatRunsOrIsPast(t *testing.T) {
+	p := newPC(t)
+	p.install("1.1.0")
+	for _, v := range []string{"1.0.0", "1.1.0", "1.2.0"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(p.places.Versions, versions.Coming+v), 0o700))
+	}
+	p.start(launch.Daemon)
+	assert.Len(t, names(t, p.places.Versions), 3, "it is the app that downloads")
+	p.start(launch.App)
+	assert.Equal(t, []string{versions.Coming + "1.2.0"}, names(t, p.places.Versions))
+}
+
 func TestRunner_RunsTheVersionItsDaemonNames(t *testing.T) {
 	p := newPC(t)
 	p.install("1.0.0")

@@ -198,6 +198,10 @@ func TestCheckSigned(t *testing.T) {
 			assert.NoError(t, err)
 		})
 	}
+	early := versions.CheckNew(data, sign(key, made), openpgp.EntityList{key}, made.Add(-2*day))
+	require.ErrorIs(t, early, versions.ErrClock)
+	assert.NotErrorIs(t, early, versions.ErrExpired)
+	assert.ErrorIs(t, versions.CheckNew(data, sign(other, made), openpgp.EntityList{key}, made.Add(-2*day)), versions.ErrSignature, "the clock excuses no other key")
 	assert.ErrorIs(t, versions.CheckSigned([]byte("{ }"), sign(key, made), openpgp.EntityList{key}), versions.ErrSignature, "a changed byte")
 }
 

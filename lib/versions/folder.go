@@ -17,6 +17,10 @@ import (
 // ErrFolder is a folder that does not hold what its `update.json` lists.
 var ErrFolder = errorx.New(errorx.KindDataLoss, "the version's folder is not what its update.json lists")
 
+// Coming begins the name of the folder a version is downloaded into. No
+// version's name begins so.
+const Coming = ".new-"
+
 // maxManifest bounds what is read of an `update.json` or its signature.
 const maxManifest = 1 << 20
 

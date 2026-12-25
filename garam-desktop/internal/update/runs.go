@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -26,6 +27,9 @@ func runs(ctx context.Context, dir, version string) error {
 		said, err := say(ctx, filepath.Join(dir, name))
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if errors.Is(err, fs.ErrPermission) {
+			return fmt.Errorf("%w: %s: %w", ErrBarred, name, err)
 		}
 		if err != nil {
 			return fmt.Errorf("%w: %s: %w", ErrRuns, name, err)

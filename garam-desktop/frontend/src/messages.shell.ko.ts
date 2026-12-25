@@ -76,6 +76,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "이 PC에 있는 garam 서명 키가 오래되어 이 버전을 확인할 수 없습니다.",
   "update.packageRuns":
     "이 PC는 홈 폴더의 프로그램을 실행하지 못하게 되어 있어 앱이 직접 업데이트할 수 없습니다.",
+  "update.packageStart":
+    "이 버전을 이 PC에서 시험 삼아 켜 보았지만 시작되지 않았습니다.",
 
   "signIn.continueTitle": "브라우저에서 계속해 주세요",
   "signIn.inBrowser":
@@ -151,6 +153,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "디스크에 빈 자리가 모자랍니다. 자리를 만든 뒤 다시 시도해 주세요.",
   "error.update.download":
     "내려받기가 끝나지 않았습니다. 다음에 멈춘 곳부터 이어 받습니다.",
+  "error.update.launcher":
+    "이 PC에서 버전을 바꿀 준비를 하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+  "error.update.clock":
+    "이 PC의 날짜가 새 버전이 서명된 날짜보다 이릅니다. PC의 시계를 확인해 주세요.",
   "error.update.unreadable":
     "garam.sh에서 릴리스 목록을 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
   "error.secret.no_keyring":

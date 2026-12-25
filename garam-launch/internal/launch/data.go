@@ -325,7 +325,7 @@ func (l *Launcher) tidy(s *State, part Part) {
 	}
 	empty(filepath.Join(l.partDir(part), "runs"), func(name string) bool { return p.Run != nil && filepath.Base(p.Run.Marks) == name })
 	l.markPassed(s, part)
-	if err := l.brief(l.tidyVersions); err != nil {
+	if err := l.brief(func() error { return l.tidyVersions("") }); err != nil {
 		fmt.Fprintf(os.Stderr, "garam-launch: the versions are not tidied: %v\n", err)
 	}
 }
@@ -344,7 +344,10 @@ func empty(dir string, keep func(name string) bool) {
 // that half of one is taken for no version.
 const gone = ".gone-"
 
-func (l *Launcher) tidyVersions() error {
+// tidyVersions takes away the versions nobody needs. brought is one that
+// was just downloaded and checked, or "": the downloads below it that no
+// press turned on wait for none any more.
+func (l *Launcher) tidyVersions(brought string) error {
 	s := l.read()
 	if s.unread {
 		// What the other part needs is not known.
@@ -367,11 +370,14 @@ func (l *Launcher) tidyVersions() error {
 	for _, e := range entries {
 		v := e.Name()
 		path := filepath.Join(l.places.Versions, v)
-		if strings.HasPrefix(v, gone) {
+		// What was begun of a version up to the one that runs is finished
+		// by nobody.
+		begun, partly := strings.CutPrefix(v, versions.Coming)
+		if strings.HasPrefix(v, gone) || partly && s.App.Current != "" && versions.Compare(begun, s.App.Current) <= 0 {
 			_ = os.RemoveAll(path)
 			continue
 		}
-		if !versions.Valid(v) || needed[v] || !s.App.isPast(v) || !s.Daemon.isPast(v) {
+		if !versions.Valid(v) || needed[v] || !s.App.isPast(v) && !s.Daemon.isPast(v) && versions.Compare(v, brought) >= 0 {
 			continue
 		}
 		to := filepath.Join(l.places.Versions, gone+v)
@@ -383,8 +389,21 @@ func (l *Launcher) tidyVersions() error {
 }
 
 // isPast says whether the part is through with a version that it does
-// not need: one that ran, or one below what runs. A newer one is a
-// download that waits for the press.
+// not need: one that was turned on, or one below what runs. A newer one
+// is a download that waits for the press.
 func (p *PartState) isPast(v string) bool {
 	return slices.Contains(p.EverOn, v) || p.Current != "" && versions.Compare(v, p.Current) < 0
+}
+
+// Brought takes away the downloads below a version that lies whole on
+// this PC, where no press turned them on.
+func (l *Launcher) Brought(version string) error {
+	d, err := l.look()
+	if err != nil {
+		return err
+	}
+	if _, err := d.owned(version); err != nil {
+		return err
+	}
+	return l.brief(func() error { return l.tidyVersions(version) })
 }

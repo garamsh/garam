@@ -119,6 +119,8 @@ const usage = `takes one of
   settle                               write down a trial that passed, and tidy
   turn-on garam-desktop|garam-bot <version>  run it from the next start on
   try-again garam-desktop|garam-bot <version>  forget that it was undone
+  brought <version>                    drop the downloads before one that lies
+                                       whole, which no press turned on
   prune-previous                       for the package: drop the versions it
                                        replaced that nobody goes back to`
 
@@ -134,6 +136,8 @@ func verb(l *launch.Launcher, args []string, out io.Writer) error {
 		return l.Settle()
 	case len(args) == 1 && args[0] == "prune-previous":
 		return l.PrunePrevious()
+	case len(args) == 2 && args[0] == "brought":
+		return l.Brought(args[1])
 	case len(args) == 3 && args[0] == "turn-on" && (args[1] == versions.App || args[1] == versions.Daemon):
 		return l.TurnOn(launch.Part(args[1]), args[2])
 	case len(args) == 3 && args[0] == "try-again" && (args[1] == versions.App || args[1] == versions.Daemon):

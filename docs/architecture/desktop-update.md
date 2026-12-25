@@ -313,7 +313,11 @@ the task has ended (interface 12's STOP-10).
   process it becomes, by its number, when it started and the boot, and
   the cleaner takes no version one of them runs. No lock is held for a
   program's life: a descriptor a daemon inherits would reach its bots'
-  sandboxes.
+  sandboxes. Every other version that either part ran, or that is below
+  what either runs, goes at the next start, though the other part never
+  ran it: a press changes the app alone at first. A download that nobody
+  pressed goes once a later one lies there whole and checked, and what
+  was begun of one goes once that version or a later one runs.
 
 The launcher's state is `$XDG_DATA_HOME/garam/launcher/`, with the
 copies of data beside it. The app and the daemon have a file and a lock
@@ -447,7 +451,15 @@ urgent line are what a person sets in `packaging/release.json`.
 - **A home that runs no programs,** mounted `noexec` or refused by a
   policy such as fapolicyd's, is found by running the new version's
   self-check before the button is shown. There the app offers the
-  package's update instead and says why.
+  package's update instead and says why. It names the home only where
+  the system refused the permission. A check that ended in any other
+  way, as where a library is missing or it took too long, is said to
+  have not started and no more.
+- **A PC whose clock is behind** the signature's date is told to look at
+  its clock, and not that its key is too old. The next check tries
+  again.
+- **What the app compares with is the version it is,** read once as it
+  starts. A package's upgrade puts another in its folder while it runs.
 - **An urgent release** shows its line beside the button, and that is
   all it does. It turns itself on for nobody and ends no task: the owner
   presses, and a busy bot moves when its task has ended, as at any
@@ -607,15 +619,22 @@ goes back** to the version that last passed. A bad end is any of these:
 - **What does not count in that folder.** A name whose owner has no
   account any more keeps nothing; `getent` says so, since an account may
   come from elsewhere than `/etc/passwd`, and where it cannot say, the
-  name counts. Anyone can fill the folder, so root reads 10,000 names at
-  a time and takes away each that does not count. Where there were more
+  name counts. A server of accounts that does not answer can look like
+  one that knows nobody, so the name counts until its owner is not found
+  at a second package in a row. `/usr/lib/garam-previous/.missing` holds
+  who was not found at the last. Anyone can fill the folder, so root
+  reads 10,000 names at a time and takes away each that does not count.
+  A folder in it is no name: an empty one goes, and one that holds
+  something stays, since root deletes nothing inside another person's
+  folder. Past 1,000,000 of those the names are taken as not all read. Where there were more
   it takes no version away, since one of the names unread may be
   someone's, and the next upgrade meets fewer. A person's launcher
   remembers the name it left and does not list the folder.
 - **The refused version is not started or offered again**; a later one
   is. While the app runs in its place, a notice says so in one line with
   **Try again**, and Settings › This PC › Advanced keeps both once the
-  notice is closed. Trying again has the launcher forget that it was
+  notice is closed. A closed notice does not come back for that version,
+  unless it was tried again and failed again. Trying again has the launcher forget that it was
   undone. The next start picks it as if for the first time, on a trial
   and a copy of the data of its own.
 - **After the trial nothing goes back by itself.** A later release is

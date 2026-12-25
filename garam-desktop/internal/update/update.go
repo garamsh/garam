@@ -25,7 +25,7 @@ import (
 )
 
 // Why a version is not brought. ErrBetween and ErrNone leave an older
-// release to try. With the three after them the PC takes the package's
+// release to try. With the four after them the PC takes the package's
 // update.
 var (
 	// ErrBetween is a release that what runs may not be followed by.
@@ -36,10 +36,13 @@ var (
 	ErrSystemPart = errorx.New(errorx.KindFailedPrecondition, "it needs a newer system part")
 	// ErrKey is signed by a key that is good no more on this PC.
 	ErrKey = versions.ErrExpired
-	// ErrRuns is a version that this PC does not let run from the
-	// person's folder.
-	ErrRuns = errorx.New(errorx.KindFailedPrecondition, "it does not run on this PC")
+	// ErrRuns is a version that did not say what it is, and ErrBarred one
+	// that the PC let nobody run from the person's folder.
+	ErrRuns   = errorx.New(errorx.KindFailedPrecondition, "it does not run on this PC")
+	ErrBarred = errorx.New(errorx.KindFailedPrecondition, "this PC runs no program from the person's folder")
 
+	// ErrClock is a release that was signed later than this PC says it is.
+	ErrClock = errorx.WrapWithCode(versions.ErrClock, "update.clock", "the release was signed later than this PC's date", nil)
 	// ErrRefused is what no release of garam's looks like.
 	ErrRefused = errorx.NewWithCode(errorx.KindDataLoss, "update.refused", "the update is not what garam released", nil)
 	// ErrSpace is a disk with too little room.
@@ -75,10 +78,6 @@ func New(releases, keys string) *Updater {
 	// The archive takes what it takes, so only silence ends a download.
 	return &Updater{releases: releases, keys: keys, client: &http.Client{}, now: time.Now, free: free, stall: time.Minute}
 }
-
-// coming begins the folder a version is made in. No version's name
-// begins so, and the launcher passes it over.
-const coming = ".new-"
 
 // Bring has version lie whole in the PC's folder, and answers what its
 // update.json says. A version that is there already is checked again
@@ -133,6 +132,8 @@ func (u *Updater) manifest(ctx context.Context, version string, keys openpgp.Ent
 	switch err := versions.CheckNew(s.raw, s.signatures, keys, u.now()); {
 	case errors.Is(err, ErrKey):
 		return signed{}, err
+	case errors.Is(err, versions.ErrClock):
+		return signed{}, fmt.Errorf("%w: %w", ErrClock, err)
 	case err != nil:
 		return signed{}, fmt.Errorf("%w: %w", ErrRefused, err)
 	}
@@ -172,7 +173,7 @@ func (pc PC) takes(m versions.Manifest) error {
 // fetch downloads a version, unpacks it beside its place and moves it
 // there once it is whole.
 func (u *Updater) fetch(ctx context.Context, folder, dir string, s signed, keys openpgp.EntityList) error {
-	making := filepath.Join(folder, coming+s.Version)
+	making := filepath.Join(folder, versions.Coming+s.Version)
 	if err := forget(folder, making); err != nil {
 		return err
 	}
@@ -204,7 +205,7 @@ func forget(folder, keep string) error {
 		return err
 	}
 	for _, e := range entries {
-		if path := filepath.Join(folder, e.Name()); strings.HasPrefix(e.Name(), coming) && path != keep {
+		if path := filepath.Join(folder, e.Name()); strings.HasPrefix(e.Name(), versions.Coming) && path != keep {
 			if err := os.RemoveAll(path); err != nil {
 				return err
 			}

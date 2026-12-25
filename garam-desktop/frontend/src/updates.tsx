@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import type { HubCore, PreparedUpdate, Update } from "./hub";
+import { useT } from "./i18n";
 import { message } from "./message";
 import { useStored } from "./stored";
 
@@ -24,6 +25,7 @@ function useUpdateCheck(
   allowed: boolean,
   again = 0,
 ): Checked | undefined {
+  const t = useT();
   const [checked, setChecked] = useState<{ for: string; at: Checked }>();
   const key = `${allowed}:${again}`;
   useEffect(() => {
@@ -36,7 +38,7 @@ function useUpdateCheck(
         current &&
         setChecked({
           for: key,
-          at: { state: "failed", reason: message(error) },
+          at: { state: "failed", reason: message(error, t) },
         }),
     );
     return () => {
@@ -71,15 +73,31 @@ export type WentBack = {
   failed?: string;
 };
 
+type WentBackNow = {
+  // Undefined where no version failed.
+  wentBack: WentBack | undefined;
+  tryAgain: () => void;
+  // The person closed the notice of this version, in this run or before.
+  wentBackClosed: boolean;
+  closeWentBack: () => void;
+};
+
 // Asks the launcher once. It is no request to garam.sh, and so is made
 // whether or not the person lets the app look for updates.
-function useWentBack(core: UpdateCore): [WentBack | undefined, () => void] {
+function useWentBack(core: UpdateCore): WentBackNow {
+  const t = useT();
   const [back, setBack] = useState<WentBack>();
+  const [closed, setClosed] = useStored("went-back-closed", (stored) =>
+    typeof stored === "string" ? stored : "",
+  );
+  // The version whose notice is closed for this run alone: one that is
+  // tried again and fails again is told of anew.
+  const [hidden, setHidden] = useState<string>();
   useEffect(() => {
     let current = true;
     core.wentBackFrom().then(
       (from) => current && from && setBack({ from, again: false }),
-      (error) => console.error("the launcher does not answer", message(error)),
+      (error) => console.error("the launcher does not answer", error),
     );
     return () => {
       current = false;
@@ -88,12 +106,25 @@ function useWentBack(core: UpdateCore): [WentBack | undefined, () => void] {
   const tryAgain = () => {
     if (!back) return;
     core.tryUpdateAgain(back.from).then(
-      () => setBack({ from: back.from, again: true }),
+      () => {
+        setBack({ from: back.from, again: true });
+        if (closed === back.from) setHidden(back.from);
+        setClosed(() => "");
+      },
       (error) =>
-        setBack({ from: back.from, again: false, failed: message(error) }),
+        setBack({ from: back.from, again: false, failed: message(error, t) }),
     );
   };
-  return [back, tryAgain];
+  return {
+    wentBack: back,
+    tryAgain,
+    wentBackClosed: !!back && [closed, hidden].includes(back.from),
+    closeWentBack: () => {
+      if (!back) return;
+      setHidden(back.from);
+      if (!back.again) setClosed(() => back.from);
+    },
+  };
 }
 
 // Has the core bring the version a check found, once for each check. It
@@ -102,6 +133,7 @@ function usePreparedUpdate(
   core: UpdateCore,
   checked: Checked | undefined,
 ): [Prepared | undefined, (update: PreparedUpdate) => void] {
+  const t = useT();
   const [prepared, setPrepared] = useState<{ for: Update; at: Prepared }>();
   const found = checked?.state === "found" ? checked.update : undefined;
   const wanted = found?.available && found.inApp ? found : undefined;
@@ -113,7 +145,7 @@ function usePreparedUpdate(
     };
     core.prepareUpdate().then(
       (update) => ends({ state: "done", update }),
-      (error) => ends({ state: "failed", reason: message(error) }),
+      (error) => ends({ state: "failed", reason: message(error, t) }),
     );
     return () => {
       current = false;
@@ -141,10 +173,7 @@ type Updates = {
   turnOn: () => void;
   // Why turning it on failed.
   turnOnFailed: string | undefined;
-  // Undefined where no version failed.
-  wentBack: WentBack | undefined;
-  tryAgain: () => void;
-};
+} & WentBackNow;
 
 const UpdatesContext = createContext<Updates | undefined>(undefined);
 
@@ -156,18 +185,19 @@ export function UpdatesProvider({
   core: UpdateCore;
   children: ReactNode;
 }) {
+  const t = useT();
   const [checks, set] = useChecksForUpdates();
   const [again, setAgain] = useState(0);
   const checked = useUpdateCheck(core, checks, again);
   const [prepared, setPrepared] = usePreparedUpdate(core, checked);
-  const [wentBack, tryAgain] = useWentBack(core);
+  const wentBack = useWentBack(core);
   const [failed, setFailed] = useState<{ of: Prepared; reason: string }>();
   const turnOn = () => {
     if (prepared?.state !== "done") return;
     const { update } = prepared;
     core.turnOnUpdate(update.version).then(
       () => setPrepared({ ...update, turnedOn: true }),
-      (error) => setFailed({ of: prepared, reason: message(error) }),
+      (error) => setFailed({ of: prepared, reason: message(error, t) }),
     );
   };
   const value: Updates = {
@@ -178,8 +208,7 @@ export function UpdatesProvider({
     prepared,
     turnOn,
     turnOnFailed: failed?.of === prepared ? failed?.reason : undefined,
-    wentBack,
-    tryAgain,
+    ...wentBack,
   };
   return (
     <UpdatesContext.Provider value={value}>{children}</UpdatesContext.Provider>

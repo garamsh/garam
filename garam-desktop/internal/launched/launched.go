@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -133,14 +132,22 @@ func (r *Run) GoesOn() {
 // whatever installed it.
 var ErrNoLauncher = errorx.New(errorx.KindFailedPrecondition, "no launcher started this app")
 
+// ErrLauncher is a launcher that did not do what it was asked to. Why is
+// in the log.
+var ErrLauncher = errorx.NewWithCode(errorx.KindUnavailable, "update.launcher", "the launcher did not do it", nil)
+
 // State asks the launcher what an update of this app goes by.
 func (r *Run) State(ctx context.Context) (versions.Report, error) {
 	var report versions.Report
 	out, err := r.call(ctx, "state")
-	if err == nil {
-		err = errorx.Wrap(json.Unmarshal(out, &report), "read the launcher's state")
+	if err != nil {
+		return report, err
 	}
-	return report, err
+	if err := json.Unmarshal(out, &report); err != nil {
+		slog.ErrorContext(ctx, "the launcher's state cannot be read", "error", err)
+		return versions.Report{}, ErrLauncher
+	}
+	return report, nil
 }
 
 // TurnOn has the launcher run a version of the app from its next start
@@ -157,15 +164,30 @@ func (r *Run) TryAgain(ctx context.Context, version string) error {
 	return err
 }
 
+// Brought tells the launcher that a version lies whole on this PC, so
+// that it takes the downloads before it away.
+func (r *Run) Brought(ctx context.Context, version string) error {
+	_, err := r.call(ctx, "brought", version)
+	return err
+}
+
 func (r *Run) call(ctx context.Context, args ...string) ([]byte, error) {
 	if r.tool == "" {
 		return nil, ErrNoLauncher
 	}
 	out, err := exec.CommandContext(ctx, r.tool, args...).Output() //nolint:gosec // the launcher names itself
-	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) {
-		err = fmt.Errorf("%w: %s", err, strings.TrimSpace(string(exit.Stderr)))
+	if err == nil {
+		return out, nil
 	}
-	return out, errorx.Wrap(err, "ask the launcher to "+args[0])
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	said := ""
+	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) {
+		said = strings.TrimSpace(string(exit.Stderr))
+	}
+	slog.ErrorContext(ctx, "the launcher did not do what it was asked to", "asked", args, "error", err, "said", said)
+	return nil, ErrLauncher
 }
 
 // mark leaves the mark name, on the disk before it returns.

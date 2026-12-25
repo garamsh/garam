@@ -8251,7 +8251,9 @@ type OrgBotAccessList struct {
 
 // OrgDeletionApp defines model for OrgDeletionApp.
 type OrgDeletionApp struct {
-	Name string `json:"name"`
+	// BotsLeft The bots those organizations run through it on their own clusters. They stay there with their storage, and garam no longer reaches them.
+	BotsLeft int    `json:"botsLeft"`
+	Name     string `json:"name"`
 
 	// Organizations How many other organizations installed it.
 	Organizations int `json:"organizations"`
@@ -8267,12 +8269,18 @@ type OrgDeletionCluster struct {
 	Reachable bool `json:"reachable"`
 }
 
-// OrgDeletionCounts How many of each kind the deletion removes. Every one of these can be created again; what cannot is on `OrgDeletionPreview` itself.
+// OrgDeletionCounts How many of each kind the deletion removes. What it reaches outside the organization is on `OrgDeletionPreview` itself.
 //
 // A zero means the organization holds none of that kind. It never means the caller may not see them: no count here is filtered by what the caller could list, because the deletion is not filtered either — the cascade takes every row whatever the caller may read. A count narrowed to what one caller can see would under-report what the deletion destroys, which is the failure this operation exists to prevent. The one permission is on the operation itself.
 type OrgDeletionCounts struct {
 	// Bots Bots, each taking its operator assignment with it.
 	Bots int `json:"bots"`
+
+	// Documents Cowork pages and canvases, those in the trash and those the bots keep their memory in as well.
+	Documents int `json:"documents"`
+
+	// Files Files in Cowork, those in the trash as well.
+	Files int `json:"files"`
 
 	// Groups Groups, each taking its membership rows with it.
 	Groups int `json:"groups"`
@@ -8304,7 +8312,7 @@ type OrgDeletionPreview struct {
 	// Confirmation What `deleteOrg` takes to delete what this answered.
 	Confirmation string `json:"confirmation"`
 
-	// Counts How many of each kind the deletion removes. Every one of these can be created again; what cannot is on `OrgDeletionPreview` itself.
+	// Counts How many of each kind the deletion removes. What it reaches outside the organization is on `OrgDeletionPreview` itself.
 	//
 	// A zero means the organization holds none of that kind. It never means the caller may not see them: no count here is filtered by what the caller could list, because the deletion is not filtered either — the cascade takes every row whatever the caller may read. A count narrowed to what one caller can see would under-report what the deletion destroys, which is the failure this operation exists to prevent. The one permission is on the operation itself.
 	Counts OrgDeletionCounts `json:"counts"`
@@ -8317,11 +8325,14 @@ type OrgDeletionPreview struct {
 type OrgEvent struct {
 	At time.Time `json:"at"`
 
+	// BotsLeft Of an app no longer installed, the bots this organization ran through it on its own clusters. They stay there with their storage until the cluster's administrator removes them. Absent where there was none.
+	BotsLeft *int `json:"botsLeft,omitempty"`
+
 	// Detail The role a member came in with, the bot's name, the mail's subject, the app's name, or, for `bot_model_limit`, the route, the model and the limit, as `<route> <model> <limit>`.
 	Detail string `json:"detail"`
 	Id     string `json:"id"`
 
-	// Kind `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103). The three of an app say why one of another organization is no longer installed: its owner deleted it, made it private, or was deleted itself.
+	// Kind `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103). The three of an app say why one of another organization is no longer installed: its owner deleted it, made it private, or was deleted itself. The last is said once the owner is gone; until then the app reads as deleted.
 	Kind OrgEventKind `json:"kind"`
 
 	// Who The GRN of the principal it concerns; of an app, the organization that owned it.
@@ -8329,7 +8340,7 @@ type OrgEvent struct {
 	WhoName string `json:"whoName"`
 }
 
-// OrgEventKind `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103). The three of an app say why one of another organization is no longer installed: its owner deleted it, made it private, or was deleted itself.
+// OrgEventKind `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103). The three of an app say why one of another organization is no longer installed: its owner deleted it, made it private, or was deleted itself. The last is said once the owner is gone; until then the app reads as deleted.
 type OrgEventKind string
 
 // OrgEventList defines model for OrgEventList.
@@ -12384,6 +12395,8 @@ type ClientInterface interface {
 	// `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
 	//
 	// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+	//
+	// Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
 	//
 	// An order another organization or person placed with this one stays with who placed it, with its conversation and files.
 	//
@@ -18455,6 +18468,8 @@ func (c *Client) CreateOrg(ctx context.Context, body CreateOrgJSONRequestBody, r
 // `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
 //
 // The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+//
+// Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
 //
 // An order another organization or person placed with this one stays with who placed it, with its conversation and files.
 //
@@ -50193,6 +50208,8 @@ type ClientWithResponsesInterface interface {
 	// `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
 	//
 	// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+	//
+	// Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
 	//
 	// An order another organization or person placed with this one stays with who placed it, with its conversation and files.
 	//
@@ -86762,6 +86779,8 @@ func (c *ClientWithResponses) CreateOrgWithResponse(ctx context.Context, body Cr
 // `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
 //
 // The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+//
+// Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
 //
 // An order another organization or person placed with this one stays with who placed it, with its conversation and files.
 //

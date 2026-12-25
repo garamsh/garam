@@ -103,7 +103,8 @@ var (
 // emptyBalance is an engine saying that the key's balance is spent, in the shapes matcher's patterns
 // take. It is no usage limit: no time brings it back.
 var emptyBalance = regexp.MustCompile(line + `(?:your )?credit balance is too low|` + line + `quota exceeded\. check your plan and billing details|` +
-	jsonError + `insufficient_quota|billing_error)"|"message"\s*:\s*"your credit balance is too low`)
+	jsonError + `insufficient_quota|billing_error)"|` +
+	`(?is)"error"\s*:\s*\{[^{}]*"message"\s*:\s*"your credit balance is too low`)
 
 // EmptyBalance reports whether the end of a failed turn's text says that the key's balance is spent.
 func EmptyBalance(text string) bool {

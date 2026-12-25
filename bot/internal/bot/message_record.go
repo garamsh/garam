@@ -247,8 +247,8 @@ const (
 	toldFile = ".told"
 	// ranOnFile holds the engine account the Bot's last message ran on. The daemon alone writes it.
 	ranOnFile = ".ran-on"
-	// taskAccountFile holds the message in hand and the engine account its task started on. The daemon
-	// alone writes it.
+	// taskAccountFile holds the message in hand and the engine account and model its task started on. The
+	// daemon alone writes it.
 	taskAccountFile = ".task-account"
 )
 
@@ -502,23 +502,37 @@ func (r *MessageRecords) Returned(id string) error {
 	return r.note(ranOnFile, record.MovedTo+"\n"+record.MovedTo)
 }
 
-// TaskStarts records the engine account the task of the message id runs on, so that a later daemon knows it.
-func (r *MessageRecords) TaskStarts(id, account string) error {
-	return r.note(taskAccountFile, id+"\n"+account)
+// TaskStart is what a message's task started on.
+type TaskStart struct {
+	Account string
+	// Model is the one the task runs on, empty for the engine's own default. HasModel is unset where the
+	// record names none, as one written before it did.
+	Model    string
+	HasModel bool
 }
 
-// TaskAccount is the account TaskStarts recorded of the message id, and false where it holds none.
-func (r *MessageRecords) TaskAccount(id string) (string, bool, error) {
+// TaskStarts records the engine account and model the task of the message id runs on, so that a later daemon
+// knows them.
+func (r *MessageRecords) TaskStarts(id, account, model string) error {
+	return r.note(taskAccountFile, id+"\n"+account+"\n"+model)
+}
+
+// TaskStarted is what TaskStarts recorded of the message id, and false where it holds nothing of it.
+func (r *MessageRecords) TaskStarted(id string) (TaskStart, bool, error) {
 	data, err := os.ReadFile(filepath.Join(r.dir, taskAccountFile))
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", false, nil
+		return TaskStart{}, false, nil
 	}
 	if err != nil {
-		return "", false, fmt.Errorf("read what the task of the message %s runs on: %w", id, err)
+		return TaskStart{}, false, fmt.Errorf("read what the task of the message %s runs on: %w", id, err)
 	}
-	of, account, ok := strings.Cut(string(data), "\n")
+	of, rest, ok := strings.Cut(string(data), "\n")
+	if !ok || of != id {
+		return TaskStart{}, false, nil
+	}
+	account, model, named := strings.Cut(rest, "\n")
 
-	return account, ok && of == id, nil
+	return TaskStart{Account: account, Model: model, HasModel: named}, true, nil
 }
 
 // BroughtBack records that the person has the Bot run where it would with no usage limit reached, so that its

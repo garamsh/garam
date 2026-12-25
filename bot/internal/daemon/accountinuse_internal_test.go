@@ -396,3 +396,32 @@ func TestMessage_SaysWhyItFailedWhereTheEngineSaysTheBalanceIsSpent_MSG12(t *tes
 	assert.Equal(t, v1alpha1.ReasonBalanceEmpty, spent.Reason)
 	assert.Empty(t, other.Reason)
 }
+
+// A limit of one model doubles that model's rest, which a task done on it ends though the Bot names another by
+// then.
+func TestReportTask_ADoneTaskEndsTheDoublingOfTheModelItStartedOn(t *testing.T) {
+	s, _, _, now, _ := accountPlace(t)
+	putModel := func(model string) {
+		_, _, err := s.PutObject(v1alpha1.KindBot, "mira", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"mira"},`+
+			`"spec":{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code","model":"`+model+`"}}}`), Precondition{})
+		require.NoError(t, err)
+	}
+	// met has the account meet a limit of Opus of no named end, and answers how long opus rests.
+	met := func() time.Duration {
+		require.NoError(t, s.opts.Accounts.RestModel("claude-code", accounts.DefaultID, "opus", "claude-opus", time.Time{}))
+		list, err := s.opts.Accounts.List("claude-code")
+		require.NoError(t, err)
+		return list[0].For("claude-opus").RestUntil.Sub(*now)
+	}
+	require.Equal(t, time.Hour, met())
+	*now = now.Add(time.Hour + time.Minute)
+	putModel("claude-opus")
+	_, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+	startTask(t, s, "mira", "m1")
+
+	putModel("claude-sonnet")
+	require.NoError(t, s.ReportTask("instance-1", "mira", "t-m1", hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: "m1"}))
+
+	assert.Equal(t, time.Hour, met())
+}

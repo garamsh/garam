@@ -114,6 +114,7 @@ func TestEmptyBalance_IsAnEnginesErrorAndNoFreeText(t *testing.T) {
 	for name, text := range map[string]string{
 		"a Bot that writes about it": "The customer said the credit balance is too low, so I added a note.",
 		"a usage limit":              "You've hit your usage limit.",
+		"a Bot that quotes the JSON": `The log held "message":"Your credit balance is too low", so I looked further. API Error: 500 {"type":"error","error":{"type":"api_error","message":"Internal server error"}}`,
 		"a rate limit":               `{"error":{"type":"rate_limit_error"}}`,
 	} {
 		assert.False(t, accounts.EmptyBalance(text), name)

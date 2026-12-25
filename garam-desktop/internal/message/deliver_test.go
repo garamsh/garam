@@ -97,6 +97,14 @@ func (h *hub) Take(ctx context.Context, bot, id string) error {
 	return daemon.New(place.New(nil)).Take(ctx, bot, id)
 }
 
+func (h *hub) Steps(ctx context.Context, bot, id string, after int64) (message.StepChanges, error) {
+	return daemon.New(place.New(nil)).Steps(ctx, bot, id, after)
+}
+
+func (h *hub) Stop(ctx context.Context, bot, id string) error {
+	return daemon.New(place.New(nil)).Stop(ctx, bot, id)
+}
+
 // start opens the app over what an earlier start kept.
 func (h *hub) start(t *testing.T) {
 	t.Helper()

@@ -34,6 +34,7 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 	for _, task := range untaken {
 		failed = append(failed, waits(task, s.take(ctx, task)))
 	}
+	failed = append(failed, s.repository.DropOutputs(ctx, s.now().Add(-outputKept)))
 	return replies, errors.Join(failed...)
 }
 
@@ -119,11 +120,32 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 			return nil, err
 		}
 	}
+	if !result.NewsAt.IsZero() && !result.NewsAt.Equal(task.NewsAt) {
+		if err := s.repository.News(ctx, id, result.NewsAt); err != nil {
+			return nil, err
+		}
+	}
 	if !result.Ended {
 		if result.Reason == task.Reason {
 			return nil, nil
 		}
 		return nil, s.repository.Reason(ctx, id, result.Reason)
+	}
+	// The steps are read once more before the result is taken, which
+	// drops them at the daemon.
+	if err := s.readSteps(ctx, task); err != nil && !errors.Is(err, ErrGone) {
+		return nil, err
+	}
+	// A task that ended by itself before the stop reached it was not
+	// stopped.
+	stopped := task.StopAsked && result.Cancelled
+	if task.StopAsked && !stopped {
+		if err := s.repository.AskStop(ctx, id, false); err != nil {
+			return nil, err
+		}
+	}
+	if stopped {
+		result.Failed, result.Reason = false, ""
 	}
 	state := TaskDone
 	if result.Failed {
@@ -140,6 +162,9 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		}
 	}
 	// The result is kept before it is taken, so none is lost.
+	if err := s.repository.Ended(ctx, id, s.now()); err != nil {
+		return nil, err
+	}
 	kept, err := s.repository.Finish(ctx, id, state, result.Reason, reply)
 	if err != nil || !kept {
 		return nil, err
@@ -202,6 +227,9 @@ func whyFailed(reason string) string {
 // fail ends a task the daemon will not run, and answers its reason, so
 // that it is reported.
 func (s *service) fail(ctx context.Context, id string, reason error) error {
+	if err := s.repository.Ended(ctx, id, s.now()); err != nil {
+		return errors.Join(reason, err)
+	}
 	if _, err := s.repository.Finish(ctx, id, TaskFailed, "", nil); err != nil {
 		return errors.Join(reason, err)
 	}

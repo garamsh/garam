@@ -123,6 +123,35 @@ type Repository interface {
 	// Taken records that the daemon holds the task id no longer.
 	Taken(ctx context.Context, id string) error
 
+	// Task answers the task of the message id, or ErrUnknown.
+	Task(ctx context.Context, id string) (Task, error)
+	// NameWork keeps what the bot named the work of the task id.
+	NameWork(ctx context.Context, id, name string, done, total *int) error
+	// News keeps when the daemon last heard of the task id.
+	News(ctx context.Context, id string, at time.Time) error
+	// AskStop keeps whether the owner asked to stop the task id.
+	AskStop(ctx context.Context, id string, asked bool) error
+	// Ended keeps that the task id ended at at, and leaves an end it
+	// keeps already.
+	Ended(ctx context.Context, id string, at time.Time) error
+	// Revision answers the revision of the steps kept of the task id, 0
+	// for none.
+	Revision(ctx context.Context, id string) (int64, error)
+	// KeepSteps keeps the changed steps of the task id, within the sizes
+	// a work keeps (ADR-0417 decision 3).
+	KeepSteps(ctx context.Context, id string, changes StepChanges) error
+	// Steps answers the kept steps of the task id, in the order they
+	// started.
+	Steps(ctx context.Context, id string) ([]Step, error)
+	// DropOutputs drops the output of the steps that ended before before,
+	// and keeps its size.
+	DropOutputs(ctx context.Context, before time.Time) error
+	// Works answers every work that has not ended, and those that ended
+	// after since, in the order of their messages.
+	Works(ctx context.Context, since time.Time) ([]Work, error)
+	// ChatWorks answers the works of bot, in the order of their messages.
+	ChatWorks(ctx context.Context, bot string) ([]Work, error)
+
 	// Unnotified answers the chats sent to a person by another, replies
 	// and hand-offs among them, nobody was told of, in order.
 	Unnotified(ctx context.Context) ([]Message, error)

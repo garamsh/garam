@@ -29,6 +29,7 @@ func TestCall_NamesTheWorkOfAnyBotAndKeepsItAsNoStep(t *testing.T) {
 
 			assert.False(t, answer.Failed, answer.Text)
 			assert.Empty(t, checks.used)
+			assert.Equal(t, [][3]string{{"guest", "t1", "sorting"}}, checks.named)
 		})
 	}
 }

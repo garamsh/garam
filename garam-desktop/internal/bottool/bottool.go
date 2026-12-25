@@ -77,6 +77,7 @@ type Messages interface {
 	OwnersChat(ctx context.Context, bot, task string) (bool, error)
 	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
 	RecordToolUse(ctx context.Context, bot, task, tool string) error
+	NameWork(ctx context.Context, bot, task, name string, done, total *int) error
 }
 
 // Participants is who a bot can address. participant.Service is it.

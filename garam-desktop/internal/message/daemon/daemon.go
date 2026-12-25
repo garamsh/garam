@@ -63,14 +63,18 @@ func (b *Bots) Read(ctx context.Context, bot, id string) (message.Result, error)
 	// Both are open strings, so what is not known is neither ended nor
 	// done.
 	result := message.Result{
-		Ended:   m.State == v1alpha1.MessageDone,
-		Failed:  m.Outcome != v1alpha1.OutcomeDone,
-		Text:    m.Result,
-		Reason:  m.Reason,
-		MovedTo: m.MovedTo,
+		Ended:     m.State == v1alpha1.MessageDone,
+		Cancelled: m.Outcome == v1alpha1.OutcomeCancelled,
+		Failed:    m.Outcome != v1alpha1.OutcomeDone,
+		Text:      m.Result,
+		Reason:    m.Reason,
+		MovedTo:   m.MovedTo,
 	}
 	if m.StartedAt != nil {
 		result.Started = m.StartedAt.UTC()
+	}
+	if m.NewsAt != nil {
+		result.NewsAt = m.NewsAt.UTC()
 	}
 	return result, nil
 }
@@ -90,6 +94,44 @@ func (b *Bots) Take(ctx context.Context, bot, id string) error {
 func (b *Bots) Forget(ctx context.Context, bot string, ids []string) (string, error) {
 	kept, err := b.client.ForgetMessages(ctx, bot, ids)
 	return kept, translate(err)
+}
+
+// Steps implements message.Bots. A daemon that has no steps answers
+// none.
+func (b *Bots) Steps(ctx context.Context, bot, id string, after int64) (message.StepChanges, error) {
+	steps, err := b.client.MessageSteps(ctx, bot, id, after)
+	if errors.Is(err, place.ErrUnsupported) {
+		return message.StepChanges{Revision: after}, nil
+	}
+	if err != nil {
+		return message.StepChanges{}, translate(err)
+	}
+	changes := message.StepChanges{Revision: steps.Revision, Total: steps.Total}
+	for _, s := range steps.Steps {
+		step := message.Step{
+			ID: s.ID, Parent: s.Parent, Name: s.Name, Tool: s.Tool, Server: s.Server, Kind: string(s.Kind),
+			Label: s.Label, Title: s.Title, Subject: s.Subject, Command: s.Command, State: s.State,
+			Output: s.Output, ExitCode: s.ExitCode, StartedAt: s.StartedAt.UTC(),
+		}
+		if s.OutputCut != nil {
+			step.OutputCut = &message.Cut{Bytes: s.OutputCut.Bytes, At: s.OutputCut.At}
+		}
+		if s.EndedAt != nil {
+			ended := s.EndedAt.UTC()
+			step.EndedAt = &ended
+		}
+		changes.Steps = append(changes.Steps, step)
+	}
+	return changes, nil
+}
+
+// Stop implements message.Bots.
+func (b *Bots) Stop(ctx context.Context, bot, id string) error {
+	err := b.client.StopMessage(ctx, bot, id)
+	if errors.Is(err, place.ErrUnsupported) {
+		return fmt.Errorf("%w: %w", message.ErrNoStop, err)
+	}
+	return translate(err)
 }
 
 // translate names a client's error as the hub's.

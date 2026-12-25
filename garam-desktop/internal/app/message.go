@@ -349,6 +349,52 @@ func (s *MessageService) Waiting(ctx context.Context, bot string) ([]message.Ent
 	return s.messages.Waiting(ctx, bot)
 }
 
+// Works answers what every bot of this PC works on: the works that
+// wait, run or ended within the last hour, in the order of their
+// messages.
+func (s *MessageService) Works(ctx context.Context) ([]message.Work, error) {
+	return s.messages.Works(ctx)
+}
+
+// ChatWorks answers the works of the owner's chat with bot. A bot on a
+// cluster has none here: the platform keeps them.
+func (s *MessageService) ChatWorks(ctx context.Context, bot string) ([]message.Work, error) {
+	if _, ok := clusterBot(bot); ok {
+		return nil, nil
+	}
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return nil, err
+	}
+	return s.messages.ChatWorks(ctx, bot)
+}
+
+// WorkSteps answers the steps of the work of the message id. It is read
+// for an open conversation alone: while the work runs, the read has its
+// running output reported.
+func (s *MessageService) WorkSteps(ctx context.Context, id string) ([]message.Step, error) {
+	if err := s.openedWork(ctx, id); err != nil {
+		return nil, err
+	}
+	return s.messages.WorkSteps(ctx, id)
+}
+
+// StopWork stops the work of the message id, and no other of the bot's.
+func (s *MessageService) StopWork(ctx context.Context, id string) error {
+	if err := s.openedWork(ctx, id); err != nil {
+		return err
+	}
+	return s.messages.StopWork(ctx, id)
+}
+
+// openedWork is the owner's open of the chat the work of id is of.
+func (s *MessageService) openedWork(ctx context.Context, id string) error {
+	task, err := s.messages.WorkOf(ctx, id)
+	if err != nil {
+		return err
+	}
+	return s.opened(ctx, task.Bot, botaccess.TargetChat)
+}
+
 // Conversation answers the chat between the owner and the bot, the
 // latest page of it, oldest first, for a bot placed on a cluster.
 func (s *MessageService) Conversation(ctx context.Context, bot string) ([]message.Entry, error) {

@@ -249,6 +249,10 @@ type Task struct {
 	Reason string
 	// MovedTo is the Result's, as the hub last kept it.
 	MovedTo string
+	// StopAsked says the owner asked to stop it.
+	StopAsked bool
+	// NewsAt is the Result's, as the hub last kept it.
+	NewsAt time.Time
 }
 
 // Entry is one message of a conversation.
@@ -373,6 +377,11 @@ type Result struct {
 	// MovedTo is the name of the engine account the bot had gone on to by
 	// itself, first with this task, and empty where it had not.
 	MovedTo string
+	// Cancelled says the task ended stopped.
+	Cancelled bool
+	// NewsAt is when the daemon last heard of anything the task did, zero
+	// where it says none.
+	NewsAt time.Time
 }
 
 var (

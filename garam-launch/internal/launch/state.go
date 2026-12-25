@@ -60,6 +60,9 @@ type PartState struct {
 	Copies  []Copy   `json:"copies,omitempty"`
 	Restore *Restore `json:"restore,omitempty"`
 	Kept    []Kept   `json:"kept,omitempty"`
+	// Mark is the name of the file that tells the package which version
+	// passed (previous.go).
+	Mark string `json:"mark,omitempty"`
 }
 
 // Refusal is a version that was undone, and is not started again.

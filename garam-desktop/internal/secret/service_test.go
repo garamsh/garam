@@ -54,7 +54,7 @@ type daemon struct{}
 func (daemon) Fits(string) bool { return true }
 
 func (daemon) Carries(context.Context) error { return nil }
-func (daemon) Give(context.Context, string, string, string, []message.Upload) error {
+func (daemon) Give(context.Context, string, string, string, []message.Upload, bool) error {
 	return message.ErrGone
 }
 

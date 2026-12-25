@@ -171,6 +171,10 @@ export const settingsEn = {
   "automations.none": "No automations yet.",
   "automations.off": "Off",
   "automations.held": "Not run by itself: this bot does not run on an API key.",
+  "automations.restart":
+    "Not run yet: this bot has an API key but does not run on it. Restart the bot to run this.",
+  "automations.checkKey":
+    "Not run: this bot can’t use the API key it was given. Check the key’s value and the models it allows.",
   "automations.unchecked":
     "Not run by itself: could not check how this bot signs in.",
   "automations.lastFired": "Last fired",

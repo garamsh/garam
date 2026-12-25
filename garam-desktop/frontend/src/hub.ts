@@ -30,6 +30,8 @@ import type * as secret from "../bindings/github.com/garamsh/garam/garam-desktop
 export {
   type ConnectorAnswer,
   ConnectorState,
+  PackageReason,
+  type PreparedUpdate,
   type SecretAnswer,
   SecretState,
   type Update,
@@ -138,6 +140,12 @@ export const hubCore = {
   // Marks read a chat with a cluster's bot up to a message of it.
   readOrgChat: async (bot: string, upTo: string) => {
     await MessageService.ReadOrgChat(bot, upTo);
+  },
+  // Whether the bot of this PC is asked for what the owner might say
+  // next, and the choice of it (ADR-0424).
+  suggestions: async (bot: string) => await MessageService.Suggestions(bot),
+  setSuggestions: async (bot: string, on: boolean) => {
+    await MessageService.SetSuggestions(bot, on);
   },
   // Marks read what the bot chatted to the owner.
   markChatRead: async (bot: string) => {
@@ -341,6 +349,17 @@ export const hubCore = {
     await ParticipantService.CreateGroup(group),
   // Asks garam.sh whether a release newer than this app exists.
   checkUpdate: async () => await UpdateService.CheckUpdate(),
+  // Downloads and checks that release, for as long as it takes.
+  prepareUpdate: async () => await UpdateService.PrepareUpdate(),
+  // Answers the version that did not start here and that the one before
+  // runs in place of, or "".
+  wentBackFrom: async () => await UpdateService.WentBackFrom(),
+  // Has the next start of the app run that one once more.
+  tryUpdateAgain: async (version: string) =>
+    await UpdateService.TryAgain(version),
+  // Has the next start of the app run it.
+  turnOnUpdate: async (version: string) =>
+    await UpdateService.TurnOnUpdate(version),
 };
 
 export type HubCore = typeof hubCore;

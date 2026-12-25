@@ -279,6 +279,7 @@ func (s *accessServer) loginAccount(c caller, t target) (string, error) {
 		s.log.Warn("a Bot's model keys could not be read", "bot", c.name, "error", err)
 		return "", waiting("the bot's model keys cannot be read")
 	}
+	c.place.WorkspaceOnKey(c.name, key)
 	if key {
 		c.place.LeaveEngineAccount(c.name)
 		return "", nil

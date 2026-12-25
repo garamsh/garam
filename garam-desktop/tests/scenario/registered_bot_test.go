@@ -23,6 +23,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
@@ -421,6 +422,60 @@ func TestRegisteredBot_TheCarrierDeliversMailToItsInboxAsTheBotAndCarriesTheRepl
 	assert.Len(t, org.replies, 1)
 }
 
+// An automation starts on its schedule alone (ADR-0320 §Errata): mail a
+// registered bot receives, from inside its organization or outside it,
+// waits in its inbox and starts none.
+func TestRegisteredBot_MailStartsNoAutomationAndWaitsInItsInbox(t *testing.T) {
+	s, org, _, _ := beginRegistered(t)
+	ctx := t.Context()
+	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, err := s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	bot := list[0].Bot
+	// The place keeps no login for codex, so the bot runs on an API key
+	// and its automation is not held.
+	_, err = s.hub.Participants.SetEngine(ctx, bot, "codex")
+	require.NoError(t, err)
+	s.serve(t)
+	made, err := s.hub.Automations.Create(ctx, automation.Draft{
+		Spec: automation.Spec{
+			Bot: bot, Schedule: &automation.Schedule{Every: automation.EveryMinutes, Interval: 15}, On: true,
+			When: automation.Condition{Scope: automation.ScopeAnyone},
+		},
+		Instruction: "Check your inbox.",
+	})
+	require.NoError(t, err)
+
+	org.waiting = []registeredbot.Mail{
+		{ID: "m1", Person: "grn:/iam/user/bea", Body: "Status of the launch?", At: time.Now(), Standing: automation.StandingInOrg},
+		{ID: "m2", Person: "grn:/iam/user/cho", Body: "May I buy one?", At: time.Now(), Standing: automation.StandingOutOfOrg},
+	}
+	require.NoError(t, s.hub.Registered.Deliver(ctx))
+
+	s.idle(t, bot)
+	chats, err := s.hub.Messages.Conversation(ctx, participant.OwnerID, bot)
+	require.NoError(t, err)
+	assert.Empty(t, chats, "no message chats an instruction to the bot")
+	held, err := s.hub.Automations.Get(ctx, made.ID)
+	require.NoError(t, err)
+	assert.False(t, held.Status.Held)
+	assert.Nil(t, held.Status.LastFiredAt)
+	inbox, err := s.hub.Messages.Inbox(ctx, bot)
+	require.NoError(t, err)
+	assert.Len(t, inbox, 2, "both wait in the bot's inbox")
+
+	s.clock.advance(16 * time.Minute)
+	require.NoError(t, s.hub.Automations.Fire(ctx))
+	task := s.wake(t, bot)
+	assert.Contains(t, task.content, "Check your inbox.", "its schedule still starts it")
+	assert.NotContains(t, task.content, "Status of the launch?")
+	s.end(t, bot, task.id, "")
+}
+
 func TestRegisteredBot_ARunningBotTellsItsOrganizationItIsHereAsTheBot(t *testing.T) {
 	s, org, _, _ := beginRegistered(t)
 	ctx := t.Context()
@@ -701,9 +756,9 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndThe
 		bottool.WriteMeetingNotes, bottool.PostInRoom, bottool.Recall, bottool.ReadMemory,
 		bottool.Remember, bottool.ReviseMemory, bottool.Forget,
 		bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation, bottool.MarkNoticesRead,
-		hubtool.NameWork,
+		hubtool.NameWork, hubtool.ListSkills, hubtool.ReadSkill,
 	}, s.listed(t, bot), "the daemon advertises the registered bot the messaging tools, the board's, the Cowork's "+
-		"and the one that names its work")
+		"the one that names its work and the two that read its organization's skills")
 	assert.Contains(t, s.listed(t, helper.ID), bottool.ListDocuments, "and the personal bot all")
 	assert.NotContains(t, s.listed(t, helper.ID), bottool.ListProducts, "but none of the board's, which it is not registered for")
 	for name, arguments := range map[string]map[string]string{

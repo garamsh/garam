@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -38,6 +39,17 @@ func TestPlaces_AreThoseTheProgramsUse(t *testing.T) {
 	}
 }
 
+func TestVerb_StatePrintsWhatTheAppReads(t *testing.T) {
+	dir := t.TempDir()
+	places := launch.SystemPlaces(filepath.Join(dir, "share"), filepath.Join(dir, "state"))
+	places.Package = filepath.Join(dir, "lib")
+	versionstest.Write(t, places.Package, versionstest.Manifest("1.0.0"), "", nil)
+	var out bytes.Buffer
+	require.NoError(t, verb(launch.NewLauncher(places, launch.Linux{}, time.Now), []string{"state"}, &out))
+	assert.JSONEq(t, `{"allowed":true,"folder":"`+places.Versions+`","package":"1.0.0","systemPart":1,
+		"app":{"on":"","highest":"","refused":[],"undone":""},"daemon":{"on":"","highest":"","refused":[],"undone":""}}`, out.String())
+}
+
 func TestPick(t *testing.T) {
 	dir := t.TempDir()
 	places := launch.SystemPlaces(filepath.Join(dir, "share"), filepath.Join(dir, "state"))
@@ -57,6 +69,7 @@ func TestPick(t *testing.T) {
 	}{
 		{name: "the app", args: []string{"garam-desktop"}, own: true, picked: true},
 		{name: "the app as root", args: []string{"garam-desktop"}},
+		{name: "the app asked for its version", args: []string{"garam-desktop", "--version"}, own: true},
 		{name: "the unit's daemon", args: []string{"garam-bot", "daemon", "--state-dir=" + places.DaemonData}, own: true, picked: true},
 		{name: "the same in two arguments", args: []string{"garam-bot", "daemon", "--state-dir", places.DaemonData}, own: true, picked: true},
 		{name: "a daemon of another folder", args: []string{"garam-bot", "daemon", "--state-dir=/tmp/x"}, own: true},

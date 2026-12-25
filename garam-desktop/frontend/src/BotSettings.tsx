@@ -14,6 +14,7 @@ import { BotSwitch } from "./BotSwitch";
 import { BotScreenSetting } from "./BotScreenSetting";
 import { BotPermissions } from "./BotPermissions";
 import { EngineSetting } from "./EngineSetting";
+import { SuggestionSetting, suggests } from "./SuggestionSetting";
 import { useT } from "./i18n";
 import type { Bot, Core } from "./place";
 import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
@@ -62,6 +63,9 @@ export function BotSettings({
           changed={changed}
         />
         <AccountSetting key={`account-${name}`} core={core} bot={bot} />
+        {suggests(bot.harness) && (
+          <SuggestionSetting key={`suggest-${name}`} core={core} bot={name} />
+        )}
       </Section>
       <Section title={t("settings.workspace")}>
         <WorkspaceKindSetting

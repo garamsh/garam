@@ -3,9 +3,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { Advanced } from "./Advanced";
 import { App } from "./App";
 import { Conversation } from "./Conversation";
-import { type Participant, Kind } from "./hub";
+import { type Participant, Kind, PackageReason } from "./hub";
 import { LanguageProvider } from "./i18n";
 import { SignIn } from "./SignIn";
 import { stubCore } from "./stubCore";
@@ -83,10 +84,12 @@ test("the toast and the update notice are in Korean", async () => {
     ...stubCore(),
     checkUpdate: async () => ({
       current: "0.1.0",
+      currentDate: "0001-01-01T00:00:00Z",
       latest: "0.1.1",
       available: true,
       downloadUrl: "https://garam.sh/download",
       viaSystem: false,
+      inApp: false,
     }),
     openLink: vi.fn(),
   };
@@ -98,9 +101,64 @@ test("the toast and the update notice are in Korean", async () => {
     </Toaster>,
   );
   await screen.findByText("새 버전 0.1.1");
-  screen.getByText("설치하면 봇이 하던 일이 끊깁니다.");
+  screen.getByText("패키지를 내려받아 설치하세요. 봇이 하던 일은 이어집니다.");
   screen.getByRole("button", { name: "내려받기" });
   screen.getByRole("button", { name: "닫기" });
+});
+
+test("what an update failed on is said in Korean", async () => {
+  const failed = (code: string) => async () => {
+    throw new Error("english", { cause: { code } });
+  };
+  const update = {
+    current: "0.1.0",
+    latest: "0.1.1",
+    available: true,
+    downloadUrl: "https://garam.sh/download",
+    viaSystem: false,
+    inApp: true,
+    currentDate: "2026-11-02T00:00:00Z",
+  };
+  const shown = (over: Parameters<typeof stubCore>[0]) => {
+    const core = stubCore({ checkUpdate: async () => update, ...over });
+    return korean(
+      <Toaster label="알림" closeLabel="닫기">
+        <UpdatesProvider core={core}>
+          <UpdateNotice core={core} />
+          <Advanced core={core} />
+        </UpdatesProvider>
+      </Toaster>,
+    );
+  };
+  shown({ checkUpdate: failed("update.unreadable") });
+  await screen.findByText(/릴리스 목록을 읽지 못했습니다/);
+  cleanup();
+  shown({ prepareUpdate: failed("update.clock") });
+  await screen.findByText(/PC의 시계를 확인해 주세요/);
+  cleanup();
+  shown({
+    prepareUpdate: async () => ({
+      version: "0.1.1",
+      date: "2026-12-26T12:00:00Z",
+      urgent: "",
+      turnedOn: false,
+      package: PackageReason.$zero,
+    }),
+    turnOnUpdate: failed("update.launcher"),
+    wentBackFrom: async () => "0.1.0",
+    tryUpdateAgain: failed("update.space"),
+  });
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: "업데이트" }))[0]!,
+  );
+  expect(
+    await screen.findAllByText(/버전을 바꿀 준비를 하지 못했습니다/),
+  ).toHaveLength(2);
+  fireEvent.click(screen.getAllByRole("button", { name: "다시 시도" })[0]!);
+  expect(
+    await screen.findAllByText(/디스크에 빈 자리가 모자랍니다/),
+  ).toHaveLength(2);
+  expect(screen.queryByText(/english/)).toBeNull();
 });
 
 test("the window says what it could not read in Korean", async () => {

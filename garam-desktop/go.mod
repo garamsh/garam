@@ -3,6 +3,7 @@ module github.com/garamsh/garam/garam-desktop
 go 1.27.4
 
 require (
+	github.com/ProtonMail/go-crypto v1.3.0
 	github.com/dop251/goja v0.0.0-20261027145915-d535508610d2
 	github.com/garamsh/garam/bot/api v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/contacts v0.0.0-00010101000000-000000000000
@@ -11,6 +12,7 @@ require (
 	github.com/garamsh/garam/lib/grn v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/platform-sdk-go v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/session v0.0.0-00010101000000-000000000000
+	github.com/garamsh/garam/lib/versions v0.0.0-00010101000000-000000000000
 	github.com/garamsh/sluice/egressapi v0.1.0-dev.3
 	github.com/garamsh/sluice/sealed v0.1.0-dev.3
 	github.com/garamsh/sluice/tokenapi v0.1.0-dev.3
@@ -39,6 +41,7 @@ require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/cloudevents/sdk-go/v2 v2.16.2 // indirect
+	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/coder/websocket v1.8.14 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/dlclark/regexp2/v2 v2.11.0 // indirect
@@ -96,6 +99,8 @@ require (
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/term v0.49.0 // indirect
@@ -123,6 +128,7 @@ replace (
 	github.com/garamsh/garam/lib/grn => ../lib/grn
 	github.com/garamsh/garam/lib/platform-sdk-go => ../lib/platform-sdk-go
 	github.com/garamsh/garam/lib/session => ../lib/session
+	github.com/garamsh/garam/lib/versions => ../lib/versions
 )
 
 tool github.com/garamsh/sluice/cmd/sluice

@@ -58,7 +58,9 @@ connector's `garam-connector`, which no release builds any more
   changes nothing there, and a removal deletes the folder. A package
   from before the launcher leaves none.
 - `/var/lib/garam/passed/` is where each person's launcher says which
-  version passed for them, as the name of an empty file.
+  version passed for them, as the name of an empty file. The
+  postinstall takes away the names of accounts that are gone and all but
+  the last of each person's.
 
 ## What a release says of itself
 

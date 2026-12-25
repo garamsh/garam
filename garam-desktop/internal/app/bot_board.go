@@ -236,6 +236,29 @@ func (signedOutComments) Notices(context.Context, string, bool) ([]document.Task
 
 func (signedOutComments) ReadNotices(context.Context, string, []string) error { return errSignedOut }
 
+// skillsOf answers the skills the registered bots are given, else a
+// refusal that asks to sign in.
+func skillsOf(platform registeredbot.Platform, acting account.Acting) bottool.Skills {
+	if p, ok := platform.(interface {
+		Skills(account.Acting) bottool.Skills
+	}); ok {
+		return p.Skills(acting)
+	}
+	return signedOutSkills{}
+}
+
+// signedOutSkills is the bottool.Skills of a PC with no account: every
+// call says to sign in.
+type signedOutSkills struct{}
+
+func (signedOutSkills) List(context.Context, string) ([]hubtool.Skill, error) {
+	return nil, errSignedOut
+}
+
+func (signedOutSkills) Read(context.Context, string, string) (hubtool.SkillText, error) {
+	return hubtool.SkillText{}, errSignedOut
+}
+
 // contactsOf answers whom the registered bots can write to in their
 // organization, else a refusal that asks to sign in.
 func contactsOf(platform registeredbot.Platform, acting account.Acting) bottool.Contacts {

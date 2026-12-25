@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -39,7 +40,7 @@ func (b *Bots) Carries(ctx context.Context) error {
 }
 
 // Give implements message.Bots.
-func (b *Bots) Give(ctx context.Context, bot, id, content string, files []message.Upload) error {
+func (b *Bots) Give(ctx context.Context, bot, id, content string, files []message.Upload, suggest bool) error {
 	var carried []v1alpha1.MessageFile
 	if len(files) > 0 {
 		// A refused message ends its task: the daemon would drop the
@@ -51,7 +52,7 @@ func (b *Bots) Give(ctx context.Context, bot, id, content string, files []messag
 	for _, f := range files {
 		carried = append(carried, v1alpha1.MessageFile{Name: f.Name, Type: f.Type, Data: f.Data})
 	}
-	return translate(b.client.GiveMessage(ctx, bot, id, content, carried))
+	return translate(b.client.GiveMessage(ctx, bot, id, content, carried, suggest))
 }
 
 // Read implements message.Bots.
@@ -69,6 +70,11 @@ func (b *Bots) Read(ctx context.Context, bot, id string) (message.Result, error)
 		Text:      m.Result,
 		Reason:    m.Reason,
 		MovedTo:   m.MovedTo,
+	}
+	// Another program answers the socket too, so what may not be shown is
+	// dropped here as the daemon drops it (bot ADR 0118).
+	if agent.ShowableSuggestion(m.Suggestion) {
+		result.Suggestion = m.Suggestion
 	}
 	if m.StartedAt != nil {
 		result.Started = m.StartedAt.UTC()

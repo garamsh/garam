@@ -3,6 +3,7 @@ package place
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -21,6 +22,10 @@ const messagesSince = "0.5.0"
 // filesSince is the release that added a message's files (MSG-10,
 // VER-3).
 const filesSince = "0.12.0"
+
+// suggestSince is the release that added a message's suggestion (MSG-14,
+// VER-3).
+const suggestSince = "0.40.0"
 
 // maxBusyWaits is how many times a message is given again after the
 // daemon answered 503 or 429, and maxBusyWait the longest wait between
@@ -63,8 +68,10 @@ func newMessage(content string) ([]byte, error) {
 // as a variable, only as a stand-in the PC's egress gateway or the hub
 // puts the value in for (ADR-0324). A daemon before 0.12.0 would drop
 // files, so one is given a message with files not at all:
-// ErrUnsupported. No error names a file's bytes.
-func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, files []v1alpha1.MessageFile) error {
+// ErrUnsupported. No error names a file's bytes. suggest asks for what
+// the person might say next (MSG-14); a daemon before 0.40.0 is not
+// asked.
+func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, files []v1alpha1.MessageFile, suggest bool) error {
 	if len(files) > 0 {
 		if err := v1alpha1.CheckFiles(files); err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -73,7 +80,15 @@ func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, files
 			return err
 		}
 	}
-	body, err := json.Marshal(v1alpha1.NewMessage{Content: content, Files: files})
+	if suggest {
+		switch err := c.requires(ctx, suggestSince); {
+		case errors.Is(err, ErrUnsupported):
+			suggest = false
+		case err != nil:
+			return err
+		}
+	}
+	body, err := json.Marshal(v1alpha1.NewMessage{Content: content, Files: files, Suggest: suggest})
 	if err != nil {
 		return err
 	}

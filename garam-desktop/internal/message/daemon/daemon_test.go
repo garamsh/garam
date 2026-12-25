@@ -39,7 +39,7 @@ func TestGive_WaitsForADaemonOlderThanMessages(t *testing.T) {
 	t.Cleanup(func() { _ = server.Close() })
 	t.Setenv(v1alpha1.SocketEnv, socket)
 
-	err = daemon.New(place.New(nil)).Give(t.Context(), "mira", "m1", "hello", nil)
+	err = daemon.New(place.New(nil)).Give(t.Context(), "mira", "m1", "hello", nil, false)
 
 	assert.ErrorIs(t, err, message.ErrUnreachable)
 	assert.NotErrorIs(t, err, message.ErrGone)
@@ -50,6 +50,8 @@ func TestGive_WaitsForADaemonOlderThanMessages(t *testing.T) {
 type fakeDaemon struct {
 	mu     sync.Mutex
 	bodies []v1alpha1.NewMessage
+	// suggestion is what every message read back suggests.
+	suggestion string
 	// busyWith holds the Retry-After of each next PUT the daemon answers 503.
 	busyWith []string
 }
@@ -59,6 +61,13 @@ func (d *fakeDaemon) busy(retryAfter []string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.busyWith = retryAfter
+}
+
+// ends has each message read back suggest suggestion.
+func (d *fakeDaemon) ends(suggestion string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.suggestion = suggestion
 }
 
 func startDaemon(t *testing.T, release string) *fakeDaemon {
@@ -73,7 +82,10 @@ func startDaemon(t *testing.T, release string) *fakeDaemon {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /daemon/v1alpha1/objects/Bot/{name}/messages/{id}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":"` + r.PathValue("id") + `","state":"done","outcome":"failed","reason":"signInLost","movedTo":"team@example.com","givenAt":"2026-12-12T00:00:00Z"}`))
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		suggestion, _ := json.Marshal(d.suggestion)
+		_, _ = w.Write([]byte(`{"id":"` + r.PathValue("id") + `","state":"done","outcome":"failed","reason":"signInLost","movedTo":"team@example.com","givenAt":"2026-12-12T00:00:00Z","suggestion":` + string(suggestion) + `}`))
 	})
 	mux.HandleFunc("GET "+v1alpha1.VersionsPath, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"versions":[{"version":"` + v1alpha1.Version + `","specRelease":"` + release + `"}]}`))
@@ -129,7 +141,7 @@ func TestGive_GivesNoMessageAnEnvironment(t *testing.T) {
 	d := startDaemon(t, "0.7.0")
 	bots := daemon.New(place.New(nil))
 
-	require.NoError(t, bots.Give(t.Context(), "bob", "m1", "hello", nil))
+	require.NoError(t, bots.Give(t.Context(), "bob", "m1", "hello", nil, false))
 
 	given := d.given()
 	require.Len(t, given, 1)
@@ -141,7 +153,7 @@ func TestGive_GivesAMessageItsFilesWhereTheDaemonTakesThem(t *testing.T) {
 	bots := daemon.New(place.New(nil))
 	files := []message.Upload{{Name: "a.txt", Type: "text/plain", Data: []byte("alpha")}, {Name: "b.bin", Data: []byte{0, 1, 2}}}
 
-	require.NoError(t, bots.Give(t.Context(), "ann", "m1", "hello", files))
+	require.NoError(t, bots.Give(t.Context(), "ann", "m1", "hello", files, false))
 
 	given := d.given()
 	require.Len(t, given, 1)
@@ -155,14 +167,14 @@ func TestGive_RefusesAMessageWithFilesToADaemonBefore0120SoItsTaskEnds(t *testin
 	d := startDaemon(t, "0.11.0")
 	bots := daemon.New(place.New(nil))
 
-	err := bots.Give(t.Context(), "ann", "m1", "hello", []message.Upload{{Name: "a.txt", Data: []byte("alpha")}})
+	err := bots.Give(t.Context(), "ann", "m1", "hello", []message.Upload{{Name: "a.txt", Data: []byte("alpha")}}, false)
 	require.ErrorIs(t, err, message.ErrRefused, "a daemon that waits shows the person nothing")
 	assert.ErrorIs(t, err, message.ErrFilesUnsupported)
 	assert.Contains(t, err.Error(), "update the daemon")
 	assert.Empty(t, d.given())
 	assert.ErrorIs(t, bots.Carries(t.Context()), message.ErrFilesUnsupported)
 
-	require.NoError(t, bots.Give(t.Context(), "ann", "m2", "hello", nil), "control: a message with none is given")
+	require.NoError(t, bots.Give(t.Context(), "ann", "m2", "hello", nil, false), "control: a message with none is given")
 	assert.Len(t, d.given(), 1)
 }
 
@@ -173,7 +185,7 @@ func TestGive_GivesAgainAfterTheDaemonAnswersBusyWaitingAsLongAsItSaysUpToABound
 	bots := daemon.New(place.New(sleep))
 	d.busy([]string{"2", "99", ""})
 
-	require.NoError(t, bots.Give(t.Context(), "ann", "m1", "hello", nil))
+	require.NoError(t, bots.Give(t.Context(), "ann", "m1", "hello", nil, false))
 
 	assert.Equal(t, []time.Duration{2 * time.Second, 10 * time.Second, time.Second}, waits,
 		"as it says, no longer than the bound, and not none where it says nothing")
@@ -187,7 +199,7 @@ func TestGive_GivesUpWhereTheDaemonStaysBusy(t *testing.T) {
 	bots := daemon.New(place.New(sleep))
 	d.busy([]string{"1", "1", "1", "1", "1", "1"})
 
-	err := bots.Give(t.Context(), "ann", "m1", "hello", nil)
+	err := bots.Give(t.Context(), "ann", "m1", "hello", nil, false)
 
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, message.ErrRefused, "a busy daemon is tried again at the next pass")
@@ -199,10 +211,34 @@ func TestGive_RefusesFilesTheDaemonWouldRefuse(t *testing.T) {
 	d := startDaemon(t, "0.12.0")
 	bots := daemon.New(place.New(nil))
 
-	err := bots.Give(t.Context(), "ann", "m1", "hello", []message.Upload{{Name: "../x", Data: []byte("alpha")}})
+	err := bots.Give(t.Context(), "ann", "m1", "hello", []message.Upload{{Name: "../x", Data: []byte("alpha")}}, false)
 
 	require.ErrorIs(t, err, message.ErrRefused)
 	assert.Empty(t, d.given())
+}
+
+func TestGive_AsksForASuggestionOnlyOfADaemonThatHasOne(t *testing.T) {
+	for release, asked := range map[string]bool{"0.40.0": true, "0.39.0": false} {
+		d := startDaemon(t, release)
+
+		require.NoError(t, daemon.New(place.New(nil)).Give(t.Context(), "ann", "m1", "hello", nil, true))
+
+		given := d.given()
+		require.Len(t, given, 1)
+		assert.Equal(t, asked, given[0].Suggest, release)
+	}
+}
+
+func TestRead_DropsASuggestionThatMayNotBeShown(t *testing.T) {
+	for suggestion, want := range map[string]string{"run the tests": "run the tests", "run the tests\u200b": ""} {
+		d := startDaemon(t, "0.40.0")
+		d.ends(suggestion)
+
+		result, err := daemon.New(place.New(nil)).Read(t.Context(), "ann", "m1")
+
+		require.NoError(t, err)
+		assert.Equal(t, want, result.Suggestion, "%q", suggestion)
+	}
 }
 
 func TestSteps_OfADaemonOlderThanStepsAreNone(t *testing.T) {

@@ -1,6 +1,8 @@
 package launched_test
 
 import (
+	"bytes"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/launched"
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice/secretservicetest"
+	"github.com/garamsh/garam/lib/versions"
 )
 
 // start is a run the launcher started in dir, with a tool that writes
@@ -103,6 +106,39 @@ func TestRun_NoLauncherNoMarks(t *testing.T) {
 	r.Shown()
 	r.Ends()
 	r.GoesOn()
+}
+
+func TestRun_AsksTheLauncherOfAnUpdate(t *testing.T) {
+	r, dir, _ := start(t, nil)
+	answers := func(script string) {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "tool"), []byte("#!/bin/sh\n"+script), 0o700)) //nolint:gosec // a program
+	}
+	answers(`[ "$*" = state ] && echo '{"allowed":true,"folder":"/v","app":{"on":"1.1.0"},"later":1}'`)
+	got, err := r.State(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, versions.Report{Allowed: true, Folder: "/v", App: versions.PartReport{On: "1.1.0"}}, got)
+	answers("echo nothing")
+	_, err = r.State(t.Context())
+	require.ErrorIs(t, err, launched.ErrLauncher)
+
+	answers(`[ "$*" = "turn-on garam-desktop 1.1.0" ]`)
+	require.NoError(t, r.TurnOn(t.Context(), "1.1.0"))
+	answers(`[ "$*" = "try-again garam-desktop 1.1.0" ]`)
+	require.NoError(t, r.TryAgain(t.Context(), "1.1.0"))
+	answers("echo 'it was undone' >&2; exit 1")
+	var log bytes.Buffer
+	was := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(was) })
+	err = r.TurnOn(t.Context(), "1.1.0")
+	require.ErrorIs(t, err, launched.ErrLauncher)
+	assert.NotContains(t, err.Error(), "undone", "a person reads it")
+	assert.Contains(t, log.String(), "it was undone")
+	answers(`[ "$*" = "brought 1.1.0" ]`)
+	require.NoError(t, r.Brought(t.Context(), "1.1.0"))
+
+	_, err = launched.FromEnvironment().State(t.Context())
+	require.ErrorIs(t, err, launched.ErrNoLauncher)
 }
 
 func TestRun_TheEndIsMarkedWithItsTime(t *testing.T) {

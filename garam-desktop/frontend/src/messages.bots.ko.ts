@@ -286,6 +286,11 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botChat.sendFailed": "보내지 못했습니다: {reason}",
   "botChat.title": "{name}과의 채팅",
   "botScreen.pauseButton": "일시 중지",
+  "suggestions.label": "다음 말 제안",
+  "suggestions.hint":
+    "Claude Code 봇이 답하면 빈 입력창에 다음에 할 말을 흐리게 보여 주고, Tab으로 넣습니다. 엔진 사용량이 더 들 수 있습니다.",
+  "suggestions.readFailed": "설정을 읽지 못했습니다: {reason}",
+  "suggestions.saveFailed": "설정을 저장하지 못했습니다: {reason}",
   "screen.tab": "화면",
   "screen.settings": "브라우저",
   "screen.readFailed": "화면을 읽지 못했습니다: {reason}",

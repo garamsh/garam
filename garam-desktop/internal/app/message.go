@@ -357,13 +357,13 @@ func (s *MessageService) Works(ctx context.Context) ([]message.Work, error) {
 }
 
 // ChatWorks answers the works of the owner's chat with bot. A bot on a
-// cluster has none here: the platform keeps them.
+// cluster has none here: the platform keeps them. A chat's works, their
+// steps and their stops are of an open conversation, whose reading is
+// what the bot's record holds: the screen reads them every few seconds,
+// and none of those reads is an open of its own.
 func (s *MessageService) ChatWorks(ctx context.Context, bot string) ([]message.Work, error) {
 	if _, ok := clusterBot(bot); ok {
 		return nil, nil
-	}
-	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
-		return nil, err
 	}
 	return s.messages.ChatWorks(ctx, bot)
 }
@@ -372,27 +372,12 @@ func (s *MessageService) ChatWorks(ctx context.Context, bot string) ([]message.W
 // for an open conversation alone: while the work runs, the read has its
 // running output reported.
 func (s *MessageService) WorkSteps(ctx context.Context, id string) ([]message.Step, error) {
-	if err := s.openedWork(ctx, id); err != nil {
-		return nil, err
-	}
 	return s.messages.WorkSteps(ctx, id)
 }
 
 // StopWork stops the work of the message id, and no other of the bot's.
 func (s *MessageService) StopWork(ctx context.Context, id string) error {
-	if err := s.openedWork(ctx, id); err != nil {
-		return err
-	}
 	return s.messages.StopWork(ctx, id)
-}
-
-// openedWork is the owner's open of the chat the work of id is of.
-func (s *MessageService) openedWork(ctx context.Context, id string) error {
-	task, err := s.messages.WorkOf(ctx, id)
-	if err != nil {
-		return err
-	}
-	return s.opened(ctx, task.Bot, botaccess.TargetChat)
 }
 
 // Conversation answers the chat between the owner and the bot, the

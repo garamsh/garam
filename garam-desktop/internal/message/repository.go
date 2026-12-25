@@ -129,8 +129,14 @@ type Repository interface {
 	NameWork(ctx context.Context, id, name string, done, total *int) error
 	// News keeps when the daemon last heard of the task id.
 	News(ctx context.Context, id string, at time.Time) error
-	// AskStop keeps whether the owner asked to stop the task id.
+	// AskStop keeps whether the owner asked to stop the task id. One
+	// asked is owed to the daemon until StopSent.
 	AskStop(ctx context.Context, id string, asked bool) error
+	// StopSent keeps that the daemon heard the stop of the task id.
+	StopSent(ctx context.Context, id string) error
+	// StopsOwed answers the unended tasks whose stop the daemon has not
+	// heard, oldest first.
+	StopsOwed(ctx context.Context) ([]Task, error)
 	// Ended keeps that the task id ended at at, and leaves an end it
 	// keeps already.
 	Ended(ctx context.Context, id string, at time.Time) error

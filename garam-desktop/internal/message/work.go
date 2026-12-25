@@ -22,6 +22,8 @@ const (
 	WorkRunning WorkState = "running"
 	WorkDone    WorkState = "done"
 	WorkFailed  WorkState = "failed"
+	// WorkStopping is one the owner asked to stop that has not ended.
+	WorkStopping WorkState = "stopping"
 	// WorkStopped is one the owner stopped.
 	WorkStopped WorkState = "stopped"
 )
@@ -131,11 +133,6 @@ func (s *service) ChatWorks(ctx context.Context, bot string) ([]Work, error) {
 	return s.repository.ChatWorks(ctx, bot)
 }
 
-// WorkOf implements Service.
-func (s *service) WorkOf(ctx context.Context, id string) (Task, error) {
-	return s.repository.Task(ctx, id)
-}
-
 // WorkSteps implements Service. A daemon that cannot be asked leaves the
 // steps the hub holds.
 func (s *service) WorkSteps(ctx context.Context, id string) ([]Step, error) {
@@ -186,7 +183,8 @@ func (s *service) readSteps(ctx context.Context, task Task) error {
 }
 
 // StopWork implements Service. It holds delivery to the bot, so that a
-// task that waits is not given while it is stopped.
+// task that waits is not given while it is stopped. A stop the daemon
+// cannot be asked now is kept and sent once it can.
 func (s *service) StopWork(ctx context.Context, id string) error {
 	task, err := s.repository.Task(ctx, id)
 	if err != nil {
@@ -196,31 +194,68 @@ func (s *service) StopWork(ctx context.Context, id string) error {
 	if task, err = s.repository.Task(ctx, id); err != nil {
 		return err
 	}
-	switch task.State {
-	case TaskPending:
-		// The daemon may hold it all the same, where giving it was not
-		// recorded.
-		err := s.bots.Stop(ctx, task.Bot, id)
-		if err != nil && !errors.Is(err, ErrGone) && !errors.Is(err, ErrUnreachable) && !errors.Is(err, ErrNoStop) {
-			return err
-		}
-		if err := s.repository.AskStop(ctx, id, true); err != nil {
-			return err
-		}
-		if err := s.repository.Ended(ctx, id, s.now()); err != nil {
-			return err
-		}
-		_, err = s.repository.Finish(ctx, id, TaskDone, "", nil)
+	if task.State != TaskPending && task.State != TaskGiven {
+		return ErrEnded
+	}
+	// Recorded first: the task may end before the daemon has answered.
+	if err := s.repository.AskStop(ctx, id, true); err != nil {
 		return err
-	case TaskGiven:
-		// Recorded first: the task may end before the daemon has answered.
-		if err := s.repository.AskStop(ctx, id, true); err != nil {
-			return err
-		}
-		if err := s.bots.Stop(ctx, task.Bot, id); err != nil {
-			return errors.Join(err, s.repository.AskStop(ctx, id, false))
-		}
+	}
+	err = s.sendStop(ctx, task)
+	if err == nil || errors.Is(err, ErrUnreachable) {
 		return nil
 	}
-	return ErrEnded
+	return errors.Join(err, s.repository.AskStop(ctx, id, false))
+}
+
+// sendStop asks the daemon for the stop kept of task, which has not
+// ended. A task that waits and that the daemon does not hold, or whose
+// daemon stops none, ends here. One the daemon holds though giving it
+// was not recorded is read as a given one until it has ended.
+func (s *service) sendStop(ctx context.Context, task Task) error {
+	id := task.Message.ID
+	err := s.bots.Stop(ctx, task.Bot, id)
+	if task.State == TaskPending {
+		switch {
+		case errors.Is(err, ErrGone), errors.Is(err, ErrNoStop):
+			if err := s.repository.Ended(ctx, id, s.now()); err != nil {
+				return err
+			}
+			_, err = s.repository.Finish(ctx, id, TaskDone, "", nil)
+			return err
+		case err == nil:
+			err = s.repository.Given(ctx, id)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	return s.repository.StopSent(ctx, id)
+}
+
+// stopOwed sends the stop of a task that the daemon has not heard. A bot
+// held already is left to the next pass.
+func (s *service) stopOwed(ctx context.Context, owed Task) error {
+	mu := s.delivery(owed.Bot)
+	if !mu.TryLock() {
+		return nil
+	}
+	defer mu.Unlock()
+	still, err := s.repository.StopsOwed(ctx)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(still, func(t Task) bool { return t.Message.ID == owed.Message.ID })
+	if i < 0 {
+		return nil
+	}
+	err = s.sendStop(ctx, still[i])
+	switch {
+	case errors.Is(err, ErrNoStop):
+		return errors.Join(err, s.repository.AskStop(ctx, owed.Message.ID, false))
+	// A given task the daemon does not hold is failed by reading it.
+	case errors.Is(err, ErrGone):
+		return nil
+	}
+	return err
 }

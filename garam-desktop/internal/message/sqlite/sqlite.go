@@ -255,7 +255,10 @@ func (r *Repository) Finish(ctx context.Context, id string, state message.TaskSt
 		if err != nil {
 			return err
 		}
-		if ended, err = result.RowsAffected(); err != nil || ended == 0 || reply == nil {
+		if ended, err = result.RowsAffected(); err != nil || ended == 0 {
+			return err
+		}
+		if err := closeSteps(ctx, tx, id); err != nil || reply == nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, insert, values(*reply)...)

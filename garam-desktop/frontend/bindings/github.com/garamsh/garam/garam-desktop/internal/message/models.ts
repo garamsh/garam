@@ -650,6 +650,11 @@ export enum WorkState {
     WorkFailed = "failed",
 
     /**
+     * WorkStopping is one the owner asked to stop that has not ended.
+     */
+    WorkStopping = "stopping",
+
+    /**
      * WorkStopped is one the owner stopped.
      */
     WorkStopped = "stopped",

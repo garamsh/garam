@@ -757,7 +757,18 @@ once the registered bot's record carries the value (#2779;
   - The lists show the works in hand, those waiting and those that ended
     within the hour.
   - Stopping one ends that conversation's work alone, records it as
-    stopped and writes no message in the bot's name.
+    stopped and writes no message in the bot's name. A stop is kept until
+    the daemon has answered it, and sent again while the daemon cannot be
+    asked; the work is stopping until it ends, and one that waits is not
+    given meanwhile.
+  - A task that ends, for whatever reason, leaves no step running: one
+    still running is kept as cancelled at the task's end.
+  - The steps are for showing alone: where the daemon refuses them or
+    cannot answer them, the task's result is kept all the same.
+  - The bot's record of opens holds the reading of the conversation; the
+    reads of its works and steps, and a stop from it, add none.
+  - No word of a chat, a step or an output is in what the PC sends garam
+    or in the app's log.
   - A daemon older than interface 12's release 0.41.0 answers no steps
     and stops no message.
 - **A personal bot does a task its owner is the assignee of**

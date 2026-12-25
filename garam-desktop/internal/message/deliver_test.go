@@ -40,6 +40,10 @@ type hub struct {
 	path         string
 	// lost drops the answer of that many gives, which the daemon took.
 	lost int
+	// cut fails every stop before it reaches the daemon, and lostStops
+	// drops the answer of that many stops, which the daemon took.
+	cut       bool
+	lostStops int
 	// reason is why the daemon says every task waits or failed.
 	reason string
 	// movedTo is the account the daemon says every task moved to.
@@ -102,7 +106,15 @@ func (h *hub) Steps(ctx context.Context, bot, id string, after int64) (message.S
 }
 
 func (h *hub) Stop(ctx context.Context, bot, id string) error {
-	return daemon.New(place.New(nil)).Stop(ctx, bot, id)
+	if h.cut {
+		return message.ErrUnreachable
+	}
+	err := daemon.New(place.New(nil)).Stop(ctx, bot, id)
+	if h.lostStops > 0 {
+		h.lostStops--
+		return message.ErrUnreachable
+	}
+	return err
 }
 
 // start opens the app over what an earlier start kept.
@@ -127,8 +139,9 @@ func (h *hub) start(t *testing.T) {
 	}
 }
 
-// listen starts a reference daemon on a socket of its own.
-func listen(t *testing.T) (*reference.Server, string) {
+// listen starts a reference daemon on a socket of its own, whose place
+// owner is the user owner.
+func listen(t *testing.T, owner int) (*reference.Server, string) {
 	t.Helper()
 	// A socket's path is short.
 	dir, err := os.MkdirTemp("", "msg-")
@@ -141,7 +154,7 @@ func listen(t *testing.T) (*reference.Server, string) {
 	// the daemon reports orders after what the hub kept before it.
 	var ticks atomic.Int64
 	base := time.Now()
-	api := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}, Now: func() time.Time {
+	api := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{owner}, Now: func() time.Time {
 		return base.Add(time.Duration(ticks.Add(1)) * time.Second)
 	}})
 	server := &http.Server{Handler: api.Handler(), ConnContext: v1alpha1.ConnContext}
@@ -152,8 +165,14 @@ func listen(t *testing.T) (*reference.Server, string) {
 
 func newHub(t *testing.T) *hub {
 	t.Helper()
+	return newHubOf(t, os.Getuid())
+}
+
+// newHubOf is a hub at a daemon whose place owner is the user owner.
+func newHubOf(t *testing.T, owner int) *hub {
+	t.Helper()
 	h := &hub{path: filepath.Join(t.TempDir(), "hub.db")}
-	h.api, h.socket = listen(t)
+	h.api, h.socket = listen(t, owner)
 	t.Setenv(v1alpha1.SocketEnv, h.socket)
 	h.start(t)
 	return h
@@ -384,7 +403,7 @@ func TestDeliver_FailsATaskOfABotTheDaemonDoesNotHold(t *testing.T) {
 	h := newHub(t)
 	h.send(t, "one")
 	// Another daemon, which was never told of mira.
-	_, other := listen(t)
+	_, other := listen(t, os.Getuid())
 	t.Setenv(v1alpha1.SocketEnv, other)
 
 	_, err := h.Deliver(t.Context())

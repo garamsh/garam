@@ -36,7 +36,17 @@ func (r *Repository) News(ctx context.Context, id string, at time.Time) error {
 
 // AskStop implements message.Repository.
 func (r *Repository) AskStop(ctx context.Context, id string, asked bool) error {
-	return r.set(ctx, "record the stop", "UPDATE tasks SET stop = ? WHERE message = ?", asked, id)
+	return r.set(ctx, "record the stop", "UPDATE tasks SET stop = ?, stop_owed = ? WHERE message = ?", asked, asked, id)
+}
+
+// StopSent implements message.Repository.
+func (r *Repository) StopSent(ctx context.Context, id string) error {
+	return r.set(ctx, "record the sent stop", "UPDATE tasks SET stop_owed = 0 WHERE message = ?", id)
+}
+
+// StopsOwed implements message.Repository.
+func (r *Repository) StopsOwed(ctx context.Context) ([]message.Task, error) {
+	return r.tasks(ctx, "t.stop_owed = 1 AND t.state IN ('pending', 'given')")
 }
 
 // Ended implements message.Repository.
@@ -82,6 +92,11 @@ func (r *Repository) KeepSteps(ctx context.Context, id string, changes message.S
 				return err
 			}
 		}
+		// A read that began before the task ended may bring a step the
+		// daemon had not yet closed.
+		if err := closeSteps(ctx, tx, id); err != nil {
+			return err
+		}
 		return bound(ctx, tx, id)
 	})
 	if err != nil {
@@ -109,6 +124,19 @@ func keepStep(ctx context.Context, tx *sql.Tx, id string, step message.Step) err
 			"ON CONFLICT (message, step) DO UPDATE SET ended_at = excluded.ended_at, body = excluded.body, "+
 			"output = excluded.output, output_bytes = excluded.output_bytes",
 		id, step.ID, step.StartedAt.UnixMilli(), ended, string(body), output, bytes)
+	return err
+}
+
+// closeSteps closes as cancelled, at the task's end, the steps of an
+// ended task that had not ended. It changes nothing of a task that has
+// not ended.
+func closeSteps(ctx context.Context, tx *sql.Tx, id string) error {
+	_, err := tx.ExecContext(ctx,
+		"UPDATE work_steps SET ended_at = t.ended_at, body = json_set(work_steps.body, '$.state', 'cancelled', "+
+			"'$.endedAt', strftime('%Y-%m-%dT%H:%M:%fZ', t.ended_at / 1000.0, 'unixepoch')) "+
+			"FROM tasks t WHERE t.message = work_steps.message AND work_steps.message = ? "+
+			"AND work_steps.ended_at IS NULL AND t.state IN ('done', 'failed') AND t.ended_at IS NOT NULL",
+		id)
 	return err
 }
 
@@ -222,6 +250,8 @@ func workState(state message.TaskState, stop, started bool) message.WorkState {
 		return message.WorkStopped
 	case state == message.TaskDone:
 		return message.WorkDone
+	case stop:
+		return message.WorkStopping
 	case state == message.TaskGiven && started:
 		return message.WorkRunning
 	}

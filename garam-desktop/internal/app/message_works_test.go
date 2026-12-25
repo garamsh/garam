@@ -1,0 +1,60 @@
+package app_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+)
+
+// workReads is a hub of one chat whose works are read.
+type workReads struct{ message.Service }
+
+func (workReads) Conversation(context.Context, string, string) ([]message.Entry, error) {
+	return nil, nil
+}
+
+func (workReads) ChatWorks(context.Context, string) ([]message.Work, error) { return nil, nil }
+
+func (workReads) WorkSteps(context.Context, string) ([]message.Step, error) { return nil, nil }
+
+func (workReads) StopWork(context.Context, string) error { return nil }
+
+type oneBot struct{ participant.Service }
+
+func (oneBot) Resolve(_ context.Context, id string) (participant.Participant, error) {
+	return participant.Participant{ID: id, Kind: participant.KindBot}, nil
+}
+
+type opens struct {
+	botaccess.Service
+	count int
+}
+
+func (o *opens) Open(context.Context, botaccess.Request) (botaccess.Opened, error) {
+	o.count++
+	return botaccess.Opened{}, nil
+}
+
+func TestMessageService_ReadingTheWorksOfAnOpenChatIsNoOpenOfItsOwn(t *testing.T) {
+	access := &opens{}
+	screen := app.NewAccessedMessageService(workReads{}, app.Opens{Access: access, Participants: oneBot{}})
+	_, err := screen.Conversation(t.Context(), "mira")
+	require.NoError(t, err)
+
+	for range 3 {
+		_, err = screen.ChatWorks(t.Context(), "mira")
+		require.NoError(t, err)
+		_, err = screen.WorkSteps(t.Context(), "m1")
+		require.NoError(t, err)
+	}
+	require.NoError(t, screen.StopWork(t.Context(), "m1"))
+
+	assert.Equal(t, 1, access.count)
+}

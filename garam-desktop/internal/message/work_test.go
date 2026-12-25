@@ -1,6 +1,7 @@
 package message_test
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -153,6 +154,101 @@ func TestStopWork_RefusesAWorkThatEnded(t *testing.T) {
 	h.finish(t, m.ID, v1alpha1.OutcomeDone)
 
 	assert.ErrorIs(t, h.StopWork(t.Context(), m.ID), message.ErrEnded)
+}
+
+func TestDeliver_KeepsTheAnswerWhereTheDaemonRefusesTheSteps(t *testing.T) {
+	// The hub is admitted to the daemon and is not its place owner.
+	h := newHubOf(t, os.Getuid()+1)
+	m := h.running(t, "list")
+	h.report(t, "one", v1alpha1.StepDone, "a.txt")
+	assert.Empty(t, h.steps(t, m.ID))
+	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeDone, "listed"))
+
+	replies := h.deliver(t)
+
+	require.Len(t, replies, 1)
+	assert.Equal(t, "listed", replies[0].Body)
+	assert.Equal(t, message.WorkDone, h.work(t, m.ID).State)
+}
+
+func TestStopWork_SendsAStopOnceTheDaemonCanBeAskedToAWorkItHolds(t *testing.T) {
+	h := newHub(t)
+	// The daemon takes the message and its answer is lost.
+	h.lost = 1
+	m := h.send(t, "one")
+	h.deliver(t)
+	require.NoError(t, h.api.StartMessageTask("mira", "one", m.ID))
+	h.cut = true
+
+	require.NoError(t, h.StopWork(t.Context(), m.ID))
+	h.deliver(t)
+	assert.Equal(t, message.WorkStopping, h.work(t, m.ID).State)
+
+	h.cut = false
+	h.deliver(t)
+	assert.Equal(t, message.WorkStopping, h.work(t, m.ID).State, "it has not ended")
+	h.finish(t, m.ID, v1alpha1.OutcomeCancelled)
+	assert.Equal(t, message.WorkStopped, h.work(t, m.ID).State)
+}
+
+func TestStopWork_NeverGivesAWorkStoppedWhileTheDaemonCouldNotBeAsked(t *testing.T) {
+	h := newHub(t)
+	m := h.send(t, "one")
+	h.cut = true
+
+	require.NoError(t, h.StopWork(t.Context(), m.ID))
+	h.deliver(t)
+	assert.Equal(t, message.WorkStopping, h.work(t, m.ID).State)
+	h.cut = false
+	h.deliver(t)
+
+	assert.Equal(t, message.WorkStopped, h.work(t, m.ID).State)
+	_, given := h.inputs.Load(m.ID)
+	assert.False(t, given)
+}
+
+func TestStopWork_KeepsAsStoppedAWorkWhoseStopWasAnsweredToNobody(t *testing.T) {
+	h := newHub(t)
+	m := h.running(t, "one")
+	h.lostStops = 1
+
+	require.NoError(t, h.StopWork(t.Context(), m.ID))
+	h.finish(t, m.ID, v1alpha1.OutcomeCancelled)
+
+	assert.Equal(t, message.WorkStopped, h.work(t, m.ID).State)
+}
+
+func TestFinish_ClosesTheStepsStillRunningSoTheirOutputGoesInItsTime(t *testing.T) {
+	h := newHub(t)
+	m := h.running(t, "one")
+	started := time.Now().UTC().Truncate(time.Millisecond)
+	ended := started.Add(time.Second)
+	running := message.Step{ID: "run", State: "running", Output: "secret words", StartedAt: started}
+	require.NoError(t, h.kept.KeepSteps(t.Context(), m.ID,
+		message.StepChanges{Revision: 1, Total: 1, Steps: []message.Step{running}}))
+
+	require.NoError(t, h.kept.Ended(t.Context(), m.ID, ended))
+	_, err := h.kept.Finish(t.Context(), m.ID, message.TaskFailed, "", nil)
+	require.NoError(t, err)
+	// A read that began before the end brings a step it saw running.
+	running.ID = "late"
+	require.NoError(t, h.kept.KeepSteps(t.Context(), m.ID,
+		message.StepChanges{Revision: 2, Total: 2, Steps: []message.Step{running}}))
+
+	held, err := h.kept.Steps(t.Context(), m.ID)
+	require.NoError(t, err)
+	require.Len(t, held, 2)
+	for _, step := range held {
+		assert.Equal(t, "cancelled", step.State, step.ID)
+		require.NotNil(t, step.EndedAt, step.ID)
+		assert.True(t, step.EndedAt.Equal(ended), "%s ended at %s", step.ID, step.EndedAt)
+	}
+	require.NoError(t, h.kept.DropOutputs(t.Context(), ended.Add(time.Millisecond)))
+	held, err = h.kept.Steps(t.Context(), m.ID)
+	require.NoError(t, err)
+	for _, step := range held {
+		assert.Empty(t, step.Output, step.ID)
+	}
 }
 
 func TestDeliver_DropsAnOutputAWeekAfterItsStepEndedAndKeepsItsSize(t *testing.T) {

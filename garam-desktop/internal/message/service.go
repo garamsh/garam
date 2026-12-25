@@ -141,8 +141,6 @@ type Service interface {
 	Works(ctx context.Context) ([]Work, error)
 	// ChatWorks answers every work of the owner's chat with bot.
 	ChatWorks(ctx context.Context, bot string) ([]Work, error)
-	// WorkOf answers the task of the message id, or ErrUnknown.
-	WorkOf(ctx context.Context, id string) (Task, error)
 	// WorkSteps answers the steps of the work of the message id. While it
 	// runs, the daemon is read, which has it report a running step's
 	// output (ADR-0417 decision 9), so it is called for an open

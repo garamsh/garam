@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strings"
 
@@ -20,6 +21,19 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 	}
 	var replies []Message
 	var failed []error
+	owed, err := s.repository.StopsOwed(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, task := range owed {
+		failed = append(failed, waits(task, s.stopOwed(ctx, task)))
+	}
+	if len(owed) > 0 {
+		// A stop may have ended or given a task.
+		if heads, err = s.repository.Heads(ctx); err != nil {
+			return nil, err
+		}
+	}
 	for _, task := range heads {
 		reply, err := s.stepHeld(ctx, task.Bot)
 		if reply != nil {
@@ -72,6 +86,10 @@ func waits(task Task, err error) error {
 func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	id := task.Message.ID
 	if task.State == TaskPending {
+		// One whose stop the daemon has not heard is given to nobody.
+		if task.StopAsked {
+			return nil, nil
+		}
 		unread, err := s.repository.Unread(ctx, task.Bot)
 		if err != nil {
 			return nil, err
@@ -132,9 +150,10 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		return nil, s.repository.Reason(ctx, id, result.Reason)
 	}
 	// The steps are read once more before the result is taken, which
-	// drops them at the daemon.
+	// drops them at the daemon. They are only shown, so a failure to read
+	// them does not hold the result back.
 	if err := s.readSteps(ctx, task); err != nil && !errors.Is(err, ErrGone) {
-		return nil, err
+		slog.WarnContext(ctx, "the last steps of a work were not read", "message", id, "bot", task.Bot, "error", err)
 	}
 	// A task that ended by itself before the stop reached it was not
 	// stopped.

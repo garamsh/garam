@@ -124,6 +124,7 @@ func (s *Server) deleteMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	// The identifier stays, with no message under it: it is never given again (MSG-7).
 	s.messages[r.PathValue("name")][m.ID] = nil
+	s.forgetStepsLocked(r.PathValue("name"), m.ID)
 	delete(s.files[r.PathValue("name")], m.ID)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -146,6 +147,7 @@ func (s *Server) forgetMessages(w http.ResponseWriter, r *http.Request) {
 	for _, id := range request.IDs {
 		if _, held := s.messages[bot][id]; held {
 			s.messages[bot][id] = nil
+			s.forgetStepsLocked(bot, id)
 			delete(s.files[bot], id)
 		}
 	}

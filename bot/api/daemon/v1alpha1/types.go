@@ -413,6 +413,8 @@ type Message struct {
 	// MovedTo is the label of the engine account the Bot had gone on to by itself when the message's task
 	// ran (MSG-13). Since 0.35.0.
 	MovedTo string `json:"movedTo,omitempty"`
+	// NewsAt is when the place last heard of anything the message's task did (STEPS-5). Since 0.39.0.
+	NewsAt *time.Time `json:"newsAt,omitempty"`
 }
 
 // MaxForgotten is the most messages one request forgets (MSG-13). Since 0.32.0.

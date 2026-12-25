@@ -53,7 +53,7 @@ func (s *service) Assignment() (hosting.Assignment, <-chan struct{}) {
 		if o.kind != v1alpha1.KindBot || !s.assignedLocked(o.name) {
 			continue
 		}
-		assigned := hosting.AssignedBot{Bot: fileForm(o), Drain: s.stops[o.name] == stopPending, Resume: s.awaited[o.name], Wake: s.wakes[o.name]}
+		assigned := hosting.AssignedBot{Bot: fileForm(o), Drain: s.stops[o.name] == stopPending, Resume: s.awaited[o.name], Wake: s.wakes[o.name], StopMessages: s.stoppingLocked(o.name)}
 		if b, bound := s.bindings[o.owner]; bound {
 			b.Origin, b.Revision = "", ""
 			assigned.Binding = encoded(b)
@@ -117,12 +117,19 @@ func (s *service) ReportTask(instance, name, id string, body hosting.Task) error
 		a = &activity{ended: map[string]time.Time{}}
 		s.activity[name] = a
 	}
+	// The message of the task in hand, which a report of a task's end need not name.
+	inHand, handled := a.currentID, a.message()
 	if !a.take(id, body, s.clock()) {
 		return nil
+	}
+	if inHand != "" && a.currentID != inHand {
+		s.endStepsLocked(name, handled, func(of string) bool { return of == inHand })
 	}
 	if body.Outcome == "" {
 		s.taskStartedLocked(name, id)
 		s.messageStartedLocked(name, body.Message)
+		// A task that takes a message again leaves none of an earlier one's steps running.
+		s.endStepsLocked(name, body.Message, func(of string) bool { return of != id })
 		if s.stops[name] == stopPending && s.awaited[name] != body.Message {
 			// The host took it as the stop came.
 			s.awaited[name] = body.Message
@@ -141,6 +148,9 @@ func (s *service) ReportTask(instance, name, id string, body hosting.Task) error
 	}
 	if body.Outcome != "" {
 		delete(s.ranOn, name)
+		if id != inHand {
+			s.endStepsLocked(name, body.Message, func(of string) bool { return of == id })
+		}
 		if bot, ok := s.botLocked(name); ok && s.accountEngine(bot.Spec.Agent.Harness) && !a.busy() {
 			// The person may have chosen another account meanwhile (bot ADR 0114).
 			s.moveBotLocked(bot)
@@ -329,6 +339,7 @@ func (s *service) ageLocked() {
 			s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
 		}
 	}
+	s.sweepStepsLocked()
 }
 
 // clock is the time a task is recorded at.

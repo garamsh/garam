@@ -63,6 +63,8 @@ func (s *server) handler() http.Handler {
 		s.authenticated(s.item))
 	mux.HandleFunc("PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.TasksSegment+"{task}"+v1alpha1.UsageSuffix,
 		s.authenticated(s.usage))
+	mux.HandleFunc("PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.TasksSegment+"{task}"+v1alpha1.StepsSuffix,
+		s.authenticated(s.reportSteps))
 	mux.HandleFunc("GET "+v1alpha1.BotsPath+"{name}"+v1alpha1.MessagesSegment+"{message}"+v1alpha1.EnvironmentSuffix,
 		s.authenticated(s.environment))
 	mux.HandleFunc("PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.MessagesSegment+"{message}"+v1alpha1.FilesSuffix,

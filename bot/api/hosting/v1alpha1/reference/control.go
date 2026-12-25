@@ -57,7 +57,7 @@ func (p *place) control() http.Handler {
 var controlled = map[string]bool{
 	"host": true, "restart": true, "end": true, "assign": true, "unassign": true, "availability": true,
 	"clock": true, "limits": true, "activity": true, "stop-after-current": true, "start": true,
-	"give-message": true, "give-files": true,
+	"give-message": true, "give-files": true, "message-steps": true, "stop-message": true,
 }
 
 // InstanceAnswer is what host, restart and end print.
@@ -104,6 +104,7 @@ func (p *place) run(name string, args []string) (any, error) {
 		inst.activity, inst.draining = map[string]*activity{}, map[string]bool{}
 		inst.environments = map[string]map[string]map[string]string{}
 		inst.files, inst.noHome = map[string]map[string][]v1alpha1.MessageFile{}, map[string]bool{}
+		inst.steps, inst.stops = map[string]map[string]*messageSteps{}, map[string][]string{}
 		p.instances[inst.id] = inst
 		return InstanceAnswer{Instance: inst.id}, nil
 	case "restart", "end":
@@ -130,6 +131,19 @@ func (p *place) run(name string, args []string) (any, error) {
 		return p.giveMessage(args)
 	case "give-files":
 		return p.giveFiles(args)
+	case "message-steps", "stop-message":
+		if len(args) != 3 {
+			return nil, fmt.Errorf("%s takes INSTANCE NAME MESSAGE", name)
+		}
+		inst, err := p.host(name, args[:2])
+		if err != nil {
+			return nil, err
+		}
+		if name == "message-steps" {
+			return p.messageStepsAnswer(inst, args[1], args[2]), nil
+		}
+		inst.stopMessage(args[1], args[2])
+		return done{}, nil
 	case "unassign":
 		inst, err := p.host(name, args)
 		if err != nil {

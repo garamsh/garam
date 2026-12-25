@@ -257,3 +257,7 @@ This is the whole decision, garam-server's part included (garam#2510).
   client's session is opened from a sign-in, which may open many, so a
   change of a password is counted by the sign-in, ten in ten minutes,
   and by the account, 100 (garam-server ADR-0415).
+- **2026-12-26, decision 10.** It keeps the last 200 codes of the
+  deployment's day for known browsers and says nothing of its hour, which
+  ends for them in the same way. The bounds stand, and the last 60 of an
+  hour's 300 are for known browsers too.

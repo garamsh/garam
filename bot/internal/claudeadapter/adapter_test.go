@@ -394,10 +394,58 @@ func TestAdapter_ReportsToolCallsAndTheirResults(t *testing.T) {
 	}
 	assert.Equal(t, []v1alpha1.EventType{v1alpha1.EventToolCall, v1alpha1.EventToolCall, v1alpha1.EventToolResult, v1alpha1.EventToolResult, v1alpha1.EventMessage, v1alpha1.EventTaskDone}, types)
 	assert.Equal(t, &v1alpha1.ToolCall{ID: "toolu_1", Tool: "stub", Name: "echo", Input: json.RawMessage(`{"text":"hello"}`), Kind: v1alpha1.ToolKindOther, Server: true}, events[0].Call)
-	assert.Equal(t, &v1alpha1.ToolCall{ID: "toolu_2", Name: "Bash", Input: json.RawMessage(`{"command":"ls"}`)}, events[1].Call)
-	assert.Equal(t, &v1alpha1.ToolResult{ID: "toolu_1"}, events[2].Result)
-	assert.Equal(t, &v1alpha1.ToolResult{ID: "toolu_2", IsError: true}, events[3].Result)
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "toolu_2", Name: "Bash", Input: json.RawMessage(`{"command":"ls"}`), Kind: v1alpha1.ToolKindCommand, Subject: "ls"}, events[1].Call)
+	assert.Equal(t, &v1alpha1.ToolResult{ID: "toolu_1", Output: "echo"}, events[2].Result)
+	assert.Equal(t, &v1alpha1.ToolResult{ID: "toolu_2", IsError: true, Output: "no"}, events[3].Result)
 	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, events).Outcome)
+}
+
+// TestAdapter_NamesWhereTheHarnessSavesResults holds STEP-2 for Claude Code: a session names
+// projects/ of the configuration folder its harness is given, on each way it is given one.
+func TestAdapter_NamesWhereTheHarnessSavesResults(t *testing.T) {
+	resultDirs := func(r *rig) []string {
+		r.start("s")
+		status, body := r.do(http.MethodGet, "sessions/s", nil)
+		require.Equal(t, http.StatusOK, status, string(body))
+		var session v1alpha1.Session
+		require.NoError(t, json.Unmarshal(body, &session))
+
+		return session.ResultDirs
+	}
+
+	t.Run("through the gateway", func(t *testing.T) {
+		r := newRig(t)
+		var seen harnessSeen
+		dirs := resultDirs(r)
+		require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", "one", askEnv))), &seen))
+
+		var config string
+		for _, kv := range seen.Env {
+			if v, ok := strings.CutPrefix(kv, "CLAUDE_CONFIG_DIR="); ok {
+				config = v
+			}
+		}
+		require.NotEmpty(t, config)
+		assert.Equal(t, []string{filepath.Join(config, "projects")}, dirs)
+	})
+	t.Run("with the user's login and a configuration folder", func(t *testing.T) {
+		config := t.TempDir()
+		t.Setenv("HOME", t.TempDir())
+		t.Setenv("CLAUDE_CONFIG_DIR", config)
+		r := newRig(t)
+		r.spec.Model = v1alpha1.Model{UserLogin: true, Name: "a-model"}
+
+		assert.Equal(t, []string{filepath.Join(config, "projects")}, resultDirs(r))
+	})
+	t.Run("with the user's login in a home alone", func(t *testing.T) {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		t.Setenv("CLAUDE_CONFIG_DIR", "")
+		r := newRig(t)
+		r.spec.Model = v1alpha1.Model{UserLogin: true, Name: "a-model"}
+
+		assert.Equal(t, []string{filepath.Join(home, ".claude", "projects")}, resultDirs(r))
+	})
 }
 
 func TestAdapter_FailsATaskTheHarnessEndsWithAnError(t *testing.T) {

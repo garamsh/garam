@@ -8,7 +8,12 @@ import {
   UploadIcon,
   UsersIcon,
 } from "lucide-react";
-import { type ComponentType, type ReactNode, useState } from "react";
+import {
+  type ComponentType,
+  type ReactNode,
+  useState,
+  type CSSProperties,
+} from "react";
 
 import {
   DropdownMenu,
@@ -19,6 +24,7 @@ import { cn } from "../../lib/utils";
 import { droppedFiles } from "../files/drawer-uploads";
 import { useKeeps } from "../files/use-keeps";
 import { useUploads } from "../files/upload";
+import { useLongPress } from "../../hooks/use-long-press";
 import { reveal } from "../env/design";
 import { useDesign, useEnv, useT } from "../env/env";
 import { MenuEntries } from "../page/menu-entries";
@@ -109,6 +115,7 @@ export function PageTree({
   // The row whose menu is open, reached from the keyboard with the
   // menu key or Shift+F10.
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const press = useLongPress();
 
   const move = (id: string, parent: string | null, before: string | null) =>
     onMove({
@@ -208,6 +215,12 @@ export function PageTree({
       // A tree owns items and groups, so the list item says nothing.
       <li key={p.id} role="none">
         <div
+          {...press}
+          onPointerDown={(e) => {
+            // A finger held on a row asks for its menu, not for a drag.
+            e.currentTarget.draggable = e.pointerType !== "touch";
+            press.onPointerDown(e);
+          }}
           draggable
           onDragStart={(e) => {
             e.dataTransfer.effectAllowed = "move";
@@ -238,12 +251,12 @@ export function PageTree({
             setDragging(null);
             setDrop(null);
           }}
-          style={{ paddingLeft: 6 + depth * 14 }}
+          style={{ paddingLeft: 12 + (depth - 1) * 20 }}
           className={cn(
-            "group/item flex h-8 cursor-pointer items-center gap-1 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
+            "group/item relative flex h-8 cursor-pointer items-center gap-2.5 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
             current === p.id
               ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-              : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
+              : "text-sidebar-foreground hover:bg-sidebar-accent/60",
             dragging === p.id && "opacity-40",
             mark === "inside" && "bg-primary/10 ring-1 ring-primary/40",
             mark === "before" && "shadow-[0_-2px_0_0_var(--color-primary)]",
@@ -302,27 +315,37 @@ export function PageTree({
             e.preventDefault();
           }}
         >
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-hidden
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpen((o) => ({ ...o, [p.id]: !unfolded }));
-            }}
-            className={cn(
-              "flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
-              !kids.length && "invisible",
-            )}
-          >
-            <ChevronRightIcon
+          {/* A page with pages under it gives its icon's place to the
+              fold while it is pointed at, and always under a finger,
+              which points at nothing. */}
+          <span className="relative flex size-4 shrink-0">
+            <Icon
               className={cn(
-                "size-3.5 transition-transform duration-100",
-                unfolded && "rotate-90",
+                "size-4 text-muted-foreground",
+                kids.length > 0 &&
+                  "group-focus-within/item:invisible group-hover/item:invisible touch:invisible",
               )}
             />
-          </button>
-          <Icon className="size-4 shrink-0 text-muted-foreground" />
+            {kids.length > 0 && (
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpen((o) => ({ ...o, [p.id]: !unfolded }));
+                }}
+                className="absolute -inset-1 flex items-center justify-center rounded text-muted-foreground opacity-0 group-focus-within/item:opacity-100 group-hover/item:opacity-100 hover:bg-muted touch:-inset-3.5 touch:opacity-100"
+              >
+                <ChevronRightIcon
+                  className={cn(
+                    "size-4 transition-transform duration-100",
+                    unfolded && "rotate-90",
+                  )}
+                />
+              </button>
+            )}
+          </span>
           <span
             className={cn(
               "min-w-0 flex-1 truncate",
@@ -357,7 +380,9 @@ export function PageTree({
           {controls && (
             // They take no room until the row is pointed at or holds
             // the focus, so a name is cut no sooner than it must be.
-            <span className="-ml-1 hidden shrink-0 justify-end group-focus-within/item:flex group-hover/item:flex has-data-[state=open]:flex touch:flex">
+            // Under a finger they are not shown: holding the row opens
+            // the menu, which hangs from where its button lies.
+            <span className="-ml-1 hidden shrink-0 justify-end group-focus-within/item:flex group-hover/item:flex has-data-[state=open]:flex touch:pointer-events-none touch:absolute touch:right-1 touch:flex touch:opacity-0">
               {editable && (
                 <button
                   type="button"
@@ -382,6 +407,7 @@ export function PageTree({
                 onOpenChange={(on) => setMenuFor(on ? p.id : null)}
               >
                 <DropdownMenuTrigger
+                  data-more
                   tabIndex={-1}
                   aria-label={t("pageMenu")}
                   title={t("pageMenu")}
@@ -409,6 +435,18 @@ export function PageTree({
                 >
                   <MenuEntries
                     entries={[
+                      ...(editable
+                        ? [
+                            {
+                              id: "subpage",
+                              label: t("block.subpage"),
+                              run: () => {
+                                setOpen((o) => ({ ...o, [p.id]: true }));
+                                onNewPage(p.id);
+                              },
+                            },
+                          ]
+                        : []),
                       ...(editable
                         ? (
                             [
@@ -447,7 +485,16 @@ export function PageTree({
           )}
         </div>
         {unfolded && kids.length > 0 && (
-          <ul role="group">{kids.map((k) => row(k, depth + 1))}</ul>
+          <ul
+            role="group"
+            // A line under the icon of the page above, down its pages.
+            className="relative before:pointer-events-none before:absolute before:inset-y-0 before:left-(--line) before:w-px before:bg-border"
+            style={
+              { "--line": `${19.5 + (depth - 1) * 20}px` } as CSSProperties
+            }
+          >
+            {kids.map((k) => row(k, depth + 1))}
+          </ul>
         )}
       </li>
     );

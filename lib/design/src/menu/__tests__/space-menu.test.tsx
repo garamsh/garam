@@ -538,6 +538,20 @@ describe("the focus and the scroll as a menu is entered and left", () => {
     expect(row()).toHaveFocus();
   });
 
+  it("leaves the focus where Cowork was entered some other way", () => {
+    const view = render(menu());
+    // A row was pressed earlier, then something outside the menu.
+    fireEvent.click(screen.getByRole("button", { name: "menu.cowork" }));
+    fireEvent.pointerDown(document.body);
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    view.rerender(menu(entered));
+
+    expect(
+      screen.getByRole("button", { name: "shell.back" }),
+    ).not.toHaveFocus();
+  });
+
   it("returns to the settings' row where the settings were entered by it", () => {
     const view = render(menu(undefined, <SettingsRow label="Settings" />));
     fireEvent.click(screen.getByRole("link", { name: "menu.chat" }));

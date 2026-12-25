@@ -274,6 +274,7 @@ components:
         bot: { description: "The Bot in interface 1's file form, as a JSON object." }
         binding: { description: "The controller binding the Bot's owner names, in the schema of interface 12's BIND-1, present only for a Bot a controller declared." }
         drain: { type: boolean, description: "True while the bot is to take no new message and finish the one in hand. Absent otherwise." }
+        resume: { type: string, description: "The message of the task in hand while drain is true, which the bot takes again where another host or part took it before (DRAIN-3). Absent where there is none." }
         wake: { type: integer, format: int64, minimum: 1, description: "Grows each time the login the bot's workspace was last refused for has come back, so its host asks again at once (ASSIGN-4). Absent while none has. Since 0.8.0." }
     Report:
       type: object

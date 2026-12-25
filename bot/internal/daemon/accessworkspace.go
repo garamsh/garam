@@ -178,6 +178,10 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	if err != nil {
 		return providerError(err)
 	}
+	// The run before is over by now, and the host is answered of this one only after.
+	if err := s.keepTaskEnd(c, t); err != nil {
+		return err
+	}
 	return s.writeWorkspace(w, c, t, ws)
 }
 

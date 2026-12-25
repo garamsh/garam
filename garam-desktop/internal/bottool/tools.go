@@ -69,7 +69,13 @@ var tools = slices.Concat(served(hubtool.MessageTools()), served(hubtool.Contact
 	},
 	askOwnerTool,
 	applyTool,
-}, secretTools[:], documentTools[:], served(hubtool.CoworkTools()), served(hubtool.CommentTools()), served(tasktool.Tools()))
+}, secretTools[:], documentTools[:], served(hubtool.CoworkTools()), served(hubtool.CommentTools()), served(tasktool.Tools()), []Tool{workTool})
+
+// workTool is hubtool.NameWork as the hub serves it.
+var workTool = Tool{
+	Name: hubtool.NameWork, Description: hubtool.WorkTool().Description, Schema: hubtool.WorkTool().Schema,
+	Annotations: json.RawMessage(hubtool.WorkAnnotations),
+}
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
 	if refused, ok := s.unallowed(ctx, c); ok {
@@ -77,8 +83,9 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 	}
 	answer := s.call(ctx, c)
 	// Only a call that was made is a use: a refused or failed one is
-	// not shown. A use that cannot be kept leaves the answer as it is.
-	if c.Task != "" && !answer.Failed {
+	// not shown, and naming the work is no step of it. A use that cannot
+	// be kept leaves the answer as it is.
+	if c.Task != "" && !answer.Failed && c.Name != hubtool.NameWork {
 		if err := s.messages.RecordToolUse(ctx, c.Bot, c.Task, c.Name); err != nil {
 			slog.WarnContext(ctx, "the tool use was not kept", "bot", c.Bot, "task", c.Task, "tool", c.Name, "error", err)
 		}
@@ -90,7 +97,8 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 // task of an automation's firing and that automation does not allow
 // it. A tool it allows goes on to the checks every call has.
 func (s *service) unallowed(ctx context.Context, c Call) (Answer, bool) {
-	if s.automations == nil || c.Task == "" {
+	// Naming the work reaches nothing, so every automation's task may.
+	if s.automations == nil || c.Task == "" || c.Name == hubtool.NameWork {
 		return Answer{}, false
 	}
 	allowed, err := s.automations.Permits(ctx, c.Task, c.Name)
@@ -138,10 +146,11 @@ func isBoardTool(name string) bool {
 
 // restrictedTools answers the tools a restricted bot is served: the
 // messaging tools, its organization's contacts, the board's, the
-// Cowork's and the task tools, which reach its organization's Cowork.
+// Cowork's, the task tools, which reach its organization's Cowork, and
+// the one that names its work.
 func restrictedTools() []Tool {
 	list := slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool {
-		return !hubtool.Is(t.Name) && !tasktool.Is(t.Name)
+		return !hubtool.Is(t.Name) && !tasktool.Is(t.Name) && t.Name != hubtool.NameWork
 	})
 	return append(list, boardTools...)
 }
@@ -160,6 +169,10 @@ func (s *service) isRestricted(ctx context.Context, bot string) (bool, error) {
 }
 
 func (s *service) call(ctx context.Context, c Call) Answer {
+	if c.Name == hubtool.NameWork {
+		// Either bot may name its work, whatever its standing.
+		return nameWork(c)
+	}
 	limited, err := s.isRestricted(ctx, c.Bot)
 	if hubtool.IsMessage(c.Name) {
 		return s.callHub(ctx, c, limited, err)
@@ -261,6 +274,16 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		return Answer{Text: answered(value).Text}
 	}
 	return answered(value)
+}
+
+// nameWork answers a call of hubtool.NameWork. The hub keeps no name
+// yet: the call's arguments are checked, so the model learns of a name
+// that no place takes.
+func nameWork(c Call) Answer {
+	if _, err := hubtool.ReadWork(c.Arguments); err != nil {
+		return failed(err.Error())
+	}
+	return Answer{Text: "Noted."}
 }
 
 // errArguments is a call whose arguments its tool's schema does not

@@ -516,16 +516,22 @@ The download is in the background and says nothing until it is ready.
 Then the notice shows **Update** and nothing else changes until it is
 pressed.
 
-1. **Getting ready.** The version is recorded as turned on for the app,
-   so that the app's next start runs it whatever happens below. The app
-   takes no more tool calls (interface 12's CALL-11) and finishes those
-   in hand, for 30 seconds at most. A call that takes longer is made
-   again by the bot's engine or fails there, as at any end of the app.
-   The page writes what it holds, as at a close, and asks the person
-   where something cannot be kept. The window works on meanwhile.
-2. **It waits for what cannot be handed on:** a sign-in or an upload in
-   progress, a code or a secret that is typed. The notice says so and
-   offers **Later**, which leaves the version for the next start.
+1. **It waits for what cannot be handed on.** The page writes what it
+   holds, as at a close, and asks the person where something cannot be
+   kept. Then it waits for an open dialog, a sign-in or an upload in
+   progress, a code or a secret that is typed, and every write the page
+   asked of the core and has no answer to yet. Those are counted where
+   the page reaches the core, whichever screen asked. The notice says so
+   and offers **Later**, which leaves the version for the next start.
+   The bots' tool calls go on for as long as this takes.
+2. **Getting ready.** The version is recorded as turned on for the app,
+   so that the app's next start runs it whatever happens below. A
+   sign-in to garam that would be renewed soon is renewed now, while the
+   window works on. The app takes no more tool calls (interface 12's
+   CALL-11) and finishes those in hand, for 30 seconds at most. A call
+   that takes longer is made again by the bot's engine or fails there,
+   as at any end of the app. Where the person is busy again by then, the
+   app takes the calls again and is back at step 1.
 3. **The page is handed.** A still picture of it stays on the screen
    and the page ends, so that it writes nothing any more. The app closes
    the hub's database and starts the launcher. It gives its view over a
@@ -549,11 +555,17 @@ pressed.
    self-check of a version is answered before the name is looked at.
 5. **Where it does not show itself** within 20 seconds, or exits, the
    old process ends it and starts the launcher again with the version's
-   number in `GARAM_HANDOVER_UNDOES`. The launcher puts the data back
-   and starts the version before, on the same view over a pair of its
-   own. The old process does not go on with its own window: its database
-   is closed, and the launcher alone puts data back. Where that one does
-   not come up either, the old window says to open garam again.
+   number in `GARAM_HANDOVER_UNDOES`. The 20 seconds are the version's
+   alone: the launcher says `begins` over the pair as it becomes the
+   version, once the data is copied, which takes minutes for a large
+   database on a slow disk. A launcher that says nothing for 15 minutes
+   is ended too. The launcher puts the data back and starts the version
+   before, on the same view over a pair of its own. A version whose
+   launcher ended before its trial was written down is passed over at
+   this start alone, since it never ran. The old process does not go on
+   with its own window: its database is closed, and the launcher alone
+   puts data back. Where that one does not come up either, the old
+   window says to open garam again.
 6. **The daemon follows.** The new version records itself as turned on
    for the daemon and asks the user manager to restart one that runs,
    once no sign-in to an engine is in progress. An app that finds this
@@ -595,9 +607,12 @@ such a PC may take them from no repository.
 ## A version that does not start
 
 A version is **on trial** from its first start until it has run for ten
-minutes in all since its last bad end. The app and the daemon have a trial
-each. **At the second bad end with no good one between, the launcher
-goes back** to the version that last passed. A bad end is any of these:
+minutes in all since its last bad end. The app and the daemon have a
+trial each. **At the second bad end with no good one between, the
+launcher goes back** to the version that ran until then. That is the one
+that last passed, or one whose own trial the new one began over, which
+then goes on from where it was. One of those that was undone, or is not
+as it was signed, is passed over. A bad end is any of these:
 
 | Part | Before it is ready | After |
 |---|---|---|
@@ -642,7 +657,7 @@ goes back** to the version that last passed. A bad end is any of these:
   one bad end, since nothing tells it from a version that does not
   start.
 - **A package's version is on trial as well,** whoever installed it. The
-  launcher goes back to the version that last passed, in the person's
+  launcher goes back to the version that ran until then, in the person's
   folder or at `/usr/lib/garam-previous/<version>/`. Where neither has
   it any more it takes the one that passed before, and then the newest
   version on disk it has not refused. The package itself stays

@@ -165,7 +165,16 @@ func TestData_PastTwoVersionsOnTrial(t *testing.T) {
 	for range 2 {
 		p.start(launch.App).die()
 	}
-	assert.Equal(t, "1.0.0", p.start(launch.App).Version)
+	assert.Equal(t, "1.1.0", p.start(launch.App).Version)
+	assert.Equal(t, "as 1.1.0 left it, as 1.1.0 left it", p.read(launch.App))
+	assert.Empty(t, p.kept(launch.App))
+	for range 2 {
+		p.write(launch.App, "since")
+		p.alive = map[int]bool{}
+		p.start(launch.App).die()
+	}
+	r := p.start(launch.App)
+	assert.Equal(t, "1.0.0", r.Version)
 	assert.Equal(t, "as 1.0.0 left it, as 1.0.0 left it", p.read(launch.App))
 	assert.Len(t, p.kept(launch.App), 1, "what 1.1.0 wrote")
 }

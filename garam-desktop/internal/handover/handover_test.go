@@ -7,7 +7,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -26,11 +28,33 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// short is a limit that a launcher which copies much is over.
+const short = time.Second
+
+// begins is the launcher's word that it becomes the app.
+func begins() {
+	fd, err := strconv.Atoi(os.Getenv("GARAM_HANDOVER"))
+	if err == nil {
+		_, err = syscall.Write(fd, []byte(`{"begins":true}`+"\n"))
+	}
+	if err != nil {
+		panic(err)
+	}
+}
+
 // next is an app that was started to follow another. It writes to the
 // file of its name what it was given.
 func next(is string) {
 	found, undoes := os.Getenv("GARAM_HANDOVER"), os.Getenv("GARAM_HANDOVER_UNDOES")
 	var launched []string
+	switch is {
+	case "copies long":
+		time.Sleep(2 * short)
+		begins()
+		is = "shows"
+	case "hangs":
+		begins()
+	}
 	before := handover.FromEnvironment(func(args []string) { launched = append(launched, args...) })
 	kept := os.Getenv("GARAM_HANDOVER") + os.Getenv("GARAM_HANDOVER_UNDOES")
 	view := before.View(context.Background())
@@ -89,7 +113,7 @@ func TestStart_GivesTheViewAndEndsOnlyAfterTheNewOneIsShown(t *testing.T) {
 }
 
 func TestShown_EndsAnAppThatDoesNotShowItself(t *testing.T) {
-	for is, limit := range map[string]time.Duration{"ends": time.Minute, "hangs": 300 * time.Millisecond} {
+	for is, limit := range map[string]time.Duration{"ends": time.Minute, "hangs": short} {
 		t.Run(is, func(t *testing.T) {
 			t.Setenv("NEXT_APP", is)
 			began := time.Now()
@@ -109,6 +133,14 @@ func TestStart_ANewAppIsNotLeftWaitingForAPageThatGaveNoView(t *testing.T) {
 	n, err := handover.Start(os.Args[0], nil, "")
 	require.NoError(t, err)
 	require.NoError(t, n.Shown(20*time.Second))
+}
+
+func TestShown_TheCopyOfTheDataCountsForNothing(t *testing.T) {
+	t.Setenv("NEXT_APP", "copies long")
+	t.Setenv("NEXT_FILE", filepath.Join(t.TempDir(), "said"))
+	n, err := handover.Start(os.Args[0], nil, "")
+	require.NoError(t, err)
+	require.NoError(t, n.Shown(short))
 }
 
 func TestStart_WithNoLauncher(t *testing.T) {

@@ -41,6 +41,11 @@ const (
 	EnvUndoes = "GARAM_HANDOVER_UNDOES"
 )
 
+// Begins is what the launcher says over that pair as it becomes the
+// app: its copy of the data, which takes as long as the data is large,
+// counts for nothing in how long the version took to show itself.
+const Begins = `{"begins":true}` + "\n"
+
 // The marks of a run, files in its folder. Each reaches the disk before
 // the program goes on.
 const (

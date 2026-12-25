@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -98,4 +100,19 @@ func TestPick(t *testing.T) {
 		assert.Equal(t, filepath.Join(places.Package, "garam-desktop"), got.Path)
 		assert.Empty(t, got.Env)
 	})
+}
+
+func TestTellBefore_WritesOverThePairAndLeavesItOpen(t *testing.T) {
+	read, write, err := os.Pipe()
+	require.NoError(t, err)
+	defer func() { _ = read.Close() }()
+	tellBefore(strconv.Itoa(int(write.Fd())))
+	_, err = write.WriteString("and on")
+	require.NoError(t, err)
+	require.NoError(t, write.Close())
+	said, err := io.ReadAll(read)
+	require.NoError(t, err)
+	assert.Equal(t, `{"begins":true}`+"\nand on", string(said))
+	tellBefore("")
+	tellBefore("987654")
 }

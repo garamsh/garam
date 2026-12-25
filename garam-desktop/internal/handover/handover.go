@@ -29,8 +29,14 @@ const (
 	envUndoes = "GARAM_HANDOVER_UNDOES"
 )
 
-// Limit is how long a new version may take to show its page.
+// Limit is how long a new version may take to show its page, from when
+// the launcher has the data ready for it.
 const Limit = 20 * time.Second
+
+// readyLimit is how long the launcher may take to copy the data, or to
+// put a copy back. It is for one that hangs: a large database on a slow
+// disk takes minutes.
+const readyLimit = 15 * time.Minute
 
 // ErrNotShown is a new app that ended, or did not show its page in
 // time.
@@ -47,8 +53,10 @@ type said struct {
 	View View `json:"view,omitempty"`
 	// Launched is the command line of a launch that found the old app.
 	Launched []string `json:"launched,omitempty"`
-	// Shown is all the new app says.
-	Shown bool `json:"shown,omitempty"`
+	// Begins is what the launcher says as it becomes the new app
+	// (garam-launch's contract.go), and Shown all that the app says.
+	Begins bool `json:"begins,omitempty"`
+	Shown  bool `json:"shown,omitempty"`
 }
 
 // Next is the app that was started to follow this one.
@@ -106,9 +114,10 @@ func Start(launcher string, view View, undoes string) (*Next, error) {
 }
 
 // Shown waits until the new app shows its page. One that does not
-// within limit, or ends before, is ended here and is ErrNotShown.
+// within limit of its beginning, or ends before, is ended here and is
+// ErrNotShown.
 func (n *Next) Shown(limit time.Duration) error {
-	_ = n.conn.SetReadDeadline(time.Now().Add(limit))
+	_ = n.conn.SetReadDeadline(time.Now().Add(readyLimit))
 	read := json.NewDecoder(n.conn)
 	for {
 		var s said
@@ -120,6 +129,9 @@ func (n *Next) Shown(limit time.Duration) error {
 		}
 		if s.Shown {
 			return nil
+		}
+		if s.Begins {
+			_ = n.conn.SetReadDeadline(time.Now().Add(limit))
 		}
 	}
 }

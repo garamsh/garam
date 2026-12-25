@@ -495,6 +495,20 @@ func TestServiceShutdown_EndsTheLooksBeingSentAndSendsNoMore(t *testing.T) {
 	})
 }
 
+func TestServiceShutdown_WaitsForWhatStillReadsTheHub(t *testing.T) {
+	personal := personalServiceFor(personalOf(&identity{}))
+	personal.mu.Lock()
+	over := make(chan error, 1)
+	go func() { over <- personal.ServiceShutdown() }()
+	select {
+	case <-over:
+		t.Error("it did not wait")
+	case <-time.After(50 * time.Millisecond):
+	}
+	personal.mu.Unlock()
+	require.NoError(t, <-over)
+}
+
 func TestRetry_GivesTheTypedNameToABotDeclaredBefore(t *testing.T) {
 	i := &identity{held: map[string]string{"bot": "grn:root/iam/bot/bot"}}
 	personal := NewPersonalBotService(localPlace([]place.Bot{{Name: "bot"}}), hubNames{"bot": "검토 봇"}, registrationList{}, i, nil)

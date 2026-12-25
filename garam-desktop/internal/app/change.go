@@ -57,6 +57,9 @@ func (h *HandedView) Read(view handover.View) {
 type Change struct {
 	// TurnOn has the launcher run a version from the next start on.
 	TurnOn func(ctx context.Context, version string) error
+	// Settle waits for what LetGo would wait for with no window to show,
+	// such as a renewal of the sign-in.
+	Settle func(ctx context.Context)
 	// HandOver finishes the bots' tool calls in hand and takes no more,
 	// and TakeBack takes them again.
 	HandOver func(ctx context.Context, limit time.Duration) error
@@ -134,6 +137,7 @@ func (s *ChangeService) Prepare(ctx context.Context, version string) error {
 	if err := s.change.TurnOn(ctx, version); err != nil {
 		return err
 	}
+	s.change.Settle(ctx)
 	if err := s.change.HandOver(ctx, callsWait); err != nil {
 		// A call that is lost with it is made again by the bot, which an
 		// update does not wait for.

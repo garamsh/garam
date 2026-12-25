@@ -123,6 +123,15 @@ func (p *pc) unpack(version string, edits ...edit) string {
 	return dir
 }
 
+// damage has a version in the person's folder be other than was signed.
+func (p *pc) damage(version string) {
+	p.t.Helper()
+	path := filepath.Join(p.places.Versions, version, versions.Gateway)
+	require.NoError(p.t, os.Chmod(path, 0o700)) //nolint:gosec // the case
+	require.NoError(p.t, os.WriteFile(path, []byte("sluice of 9.9.9"), 0o600))
+	require.NoError(p.t, os.Chmod(path, 0o500)) //nolint:gosec // the case
+}
+
 func (p *pc) turnOn(part launch.Part, version string) {
 	p.t.Helper()
 	require.NoError(p.t, p.launcher().TurnOn(part, version))
@@ -217,10 +226,7 @@ func TestStart_Chooses(t *testing.T) {
 		{"a release over its candidate", func(p *pc) { p.press(launch.App, "1.2.0-rc.2"); p.install("1.2.0") }, "1.2.0"},
 		{"not one whose file changed", func(p *pc) {
 			p.press(launch.App, "1.1.0")
-			path := filepath.Join(p.places.Versions, "1.1.0", versions.Gateway)
-			require.NoError(p.t, os.Chmod(path, 0o700)) //nolint:gosec // the case
-			require.NoError(p.t, os.WriteFile(path, []byte("sluice of 9.9.9"), 0o600))
-			require.NoError(p.t, os.Chmod(path, 0o500)) //nolint:gosec // the case
+			p.damage("1.1.0")
 		}, "1.0.0"},
 		{"not one that is gone", func(p *pc) {
 			p.press(launch.App, "1.1.0")
@@ -529,7 +535,8 @@ func TestStart_GoesBackTo(t *testing.T) {
 			r.die()
 		}
 	}
-	t.Run("the one that last passed, over one that did not", func(t *testing.T) {
+	// second has 1.2.0 pressed while 1.1.0 is on trial, and fail.
+	second := func(t *testing.T) *pc {
 		p := newPC(t)
 		p.install("1.0.0")
 		p.start(launch.App).pass()
@@ -537,6 +544,25 @@ func TestStart_GoesBackTo(t *testing.T) {
 		p.start(launch.App).ready().quit(time.Minute)
 		p.press(launch.App, "1.2.0")
 		fail(p, "1.2.0")
+		return p
+	}
+	t.Run("the one that ran until then, whose trial goes on", func(t *testing.T) {
+		p := second(t)
+		r := p.start(launch.App)
+		assert.Equal(t, "1.1.0", r.Version)
+		assert.Equal(t, "540", r.env(launch.EnvTrial))
+		assert.NotEmpty(t, r.env(launch.EnvWasReady))
+		r.ready().quit(time.Second)
+		assert.Equal(t, "1.1.0", p.start(launch.App).Version, "and stays")
+	})
+	t.Run("the one that passed, where that one is undone too", func(t *testing.T) {
+		p := second(t)
+		fail(p, "1.1.0")
+		assert.Equal(t, "1.0.0", p.start(launch.App).Version)
+	})
+	t.Run("the one that passed, where that one is not as it was signed", func(t *testing.T) {
+		p := second(t)
+		p.damage("1.1.0")
 		assert.Equal(t, "1.0.0", p.start(launch.App).Version)
 	})
 	t.Run("the one that passed, over packages that were never started", func(t *testing.T) {
@@ -758,6 +784,11 @@ func TestStart_WhereNothingCanBeWritten(t *testing.T) {
 			p.start(launch.App).pass()
 			p.install("1.1.0")
 		}, "1.0.0"},
+		{"the one that passed, over one on trial", func(p *pc) {
+			p.start(launch.App).pass()
+			p.install("1.1.0")
+			p.start(launch.App).ready().quit(time.Minute)
+		}, "1.0.0"},
 		{"the one on trial, where no other reads its data", func(p *pc) {
 			p.start(launch.App).pass()
 			p.install("1.1.0", forms(5, 5))
@@ -865,6 +896,26 @@ func TestStart_TakesOverAtAPress(t *testing.T) {
 		report, err := p.launcher().Report()
 		require.NoError(t, err)
 		assert.Equal(t, "1.1.0", report.App.Undone)
+	})
+	t.Run("one whose launcher ended as it copied the data is not picked again", func(t *testing.T) {
+		p, old := press(t)
+		old.mark("ended", "60")
+		cut := errors.New("ended here")
+		p.after = func() { panic(cut) }
+		assert.PanicsWithValue(t, cut, func() {
+			l := p.launcher()
+			l.Follows(old.pid, "")
+			_, _ = l.Start(launch.App)
+		})
+		p.after = nil
+		assert.Nil(t, p.state().App.Trial, "nothing of it was written down")
+		again := p.hand(old, "1.1.0")
+		assert.Equal(t, "1.0.0", again.Version)
+		assert.Equal(t, "of 1.0.0, of 1.0.0", p.read(launch.App))
+		again.ready()
+		old.die()
+		again.quit(time.Minute)
+		assert.Equal(t, "1.1.0", p.start(launch.App).Version, "it never ran, and has its trial at the next start")
 	})
 	t.Run("only the one that is named", func(t *testing.T) {
 		p, old := press(t)

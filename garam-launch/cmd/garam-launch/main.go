@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -35,6 +36,9 @@ func run(name string, args []string) error {
 		program, err := pick(l, name, args, places, own && os.Getuid() != 0)
 		if err != nil {
 			return err
+		}
+		if name == versions.App {
+			tellBefore(os.Getenv(launch.EnvHandover))
 		}
 		return become(program, args)
 	}
@@ -105,6 +109,23 @@ func flag(args []string, name string) string {
 		}
 	}
 	return value
+}
+
+// tellBefore says to the app that started this launcher, whose end of
+// the pair is the descriptor fd names, that the version picked begins
+// now. The descriptor goes on to that version. One that is not told
+// goes by its longest wait.
+func tellBefore(fd string) {
+	if fd == "" {
+		return
+	}
+	n, err := strconv.Atoi(fd)
+	if err == nil {
+		_, err = syscall.Write(n, []byte(launch.Begins))
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "garam-launch: the app before is not told that the next begins: %v\n", err)
+	}
 }
 
 // become replaces the launcher by the program. What was inherited goes

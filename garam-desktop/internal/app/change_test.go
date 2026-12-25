@@ -54,6 +54,7 @@ func (c *changing) service() *app.ChangeService {
 			c.did = append(c.did, "turns on "+version)
 			return c.refuses
 		},
+		Settle: func(context.Context) { c.did = append(c.did, "settles") },
 		HandOver: func(context.Context, time.Duration) error {
 			c.did = append(c.did, "hands over")
 			return errors.New("no daemon")
@@ -83,7 +84,7 @@ func TestChangeService_APressEndsThisAppOnlyOnceTheNextIsShown(t *testing.T) {
 	require.NoError(t, s.Prepare(t.Context(), "1.2.0"), "a daemon that is away holds no update")
 	require.NoError(t, s.Change("1.2.0", `{"typed":"half a wo"}`))
 
-	assert.Equal(t, []string{"turns on 1.2.0", "hands over", "lets go", "ends", "starts, undoing ", "forwards", "waits", "quits"}, c.did)
+	assert.Equal(t, []string{"turns on 1.2.0", "settles", "hands over", "lets go", "ends", "starts, undoing ", "forwards", "waits", "quits"}, c.did)
 	assert.Equal(t, []app.HandedView{{Page: `{"typed":"half a wo"}`, Version: "1.2.0", Window: app.WindowView{X: 1, Y: 2, Width: 1000, Height: 700}}}, c.views)
 	assert.False(t, c.closing.Hold())
 	require.NoError(t, s.Change("1.2.0", ""))
@@ -117,7 +118,7 @@ func TestChangeService_AVersionThatIsNotTurnedOnChangesNothing(t *testing.T) {
 	s = c.service()
 	require.NoError(t, s.Prepare(t.Context(), "1.2.0"))
 	s.Stay()
-	assert.Equal(t, []string{"turns on 1.2.0", "hands over", "takes back"}, c.did)
+	assert.Equal(t, []string{"turns on 1.2.0", "settles", "hands over", "takes back"}, c.did)
 }
 
 func TestChangeService_ThePageTakesWhatItWasHandedOnce(t *testing.T) {

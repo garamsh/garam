@@ -104,8 +104,76 @@ test("it waits for what the person has in hand, and lets them stay", async () =>
   press();
   await screen.findByText("stands waiting");
   expect(c.changeVersion).not.toHaveBeenCalled();
+  // The bots work on for as long as it waits.
+  expect(c.prepareChange).not.toHaveBeenCalled();
   rerender(page(false));
   await waitFor(() => expect(c.changeVersion).toHaveBeenCalledOnce());
+  expect(c.prepareChange).toHaveBeenCalledOnce();
+});
+
+test("the bots go on where the person is busy again as they were stopped", async () => {
+  const c = core();
+  const said: string[] = [];
+  let ready = () => {};
+  vi.mocked(c.prepareChange).mockImplementation(() => {
+    said.push("prepare");
+    return new Promise((done) => (ready = done));
+  });
+  vi.mocked(c.stayOnVersion).mockImplementation(async () => {
+    said.push("take back");
+  });
+  vi.mocked(c.changeVersion).mockImplementation(() => {
+    said.push("change");
+    return new Promise(() => {});
+  });
+  const page = (busy: boolean) => (
+    <VersionChange core={c}>
+      <Page busy={busy} />
+    </VersionChange>
+  );
+  const { rerender } = render(page(false));
+  press();
+  await waitFor(() => expect(said).toEqual(["prepare"]));
+  rerender(page(true));
+  ready();
+  await screen.findByText("stands waiting");
+  await waitFor(() => expect(said).toEqual(["prepare", "take back"]));
+  rerender(page(false));
+  await waitFor(() => expect(said).toHaveLength(3));
+  ready();
+  await waitFor(() =>
+    expect(said).toEqual(["prepare", "take back", "prepare", "change"]),
+  );
+});
+
+test("staying while the bots are being stopped leaves them stopped by nothing", async () => {
+  const c = core();
+  const said: string[] = [];
+  let ready = () => {};
+  vi.mocked(c.prepareChange).mockImplementation(
+    () =>
+      new Promise((done) => {
+        ready = () => {
+          said.push("prepared");
+          done();
+        };
+      }),
+  );
+  vi.mocked(c.stayOnVersion).mockImplementation(async () => {
+    said.push("take back");
+  });
+  render(
+    <VersionChange core={c}>
+      <Page />
+    </VersionChange>,
+  );
+  press();
+  await waitFor(() => expect(c.prepareChange).toHaveBeenCalled());
+  fireEvent.click(screen.getByText("later"));
+  ready();
+  await waitFor(() => expect(said.at(-1)).toBe("take back"));
+  expect(said).toContain("prepared");
+  expect(c.changeVersion).not.toHaveBeenCalled();
 });
 
 test("staying with what cannot be kept changes nothing", async () => {

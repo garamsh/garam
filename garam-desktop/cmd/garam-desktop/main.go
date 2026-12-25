@@ -45,6 +45,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
+	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/versions"
 )
 
@@ -202,9 +203,18 @@ func main() {
 	change := app.NewChangeService(app.Change{
 		TurnOn: run.TurnOn, HandOver: hub.Tools.HandOver, TakeBack: hub.Tools.TakeBack,
 		Window: func() app.WindowView { return viewOf(window) },
+		Settle: func(ctx context.Context) {
+			if err := signedIn.Settle(ctx); err != nil && errorx.KindOf(err) != errorx.KindUnauthenticated {
+				slog.WarnContext(ctx, "the sign-in is not renewed before the change", "error", err)
+			}
+		},
 		LetGo: func() {
 			endWork()
 			parts.handOver(partsWait)
+			// It writes to the database until it ends.
+			if err := personalBots.ServiceShutdown(); err != nil {
+				slog.Error("what is told of the personal bots did not end", "error", err)
+			}
 			signedIn.Close()
 			if err := db.Close(); err != nil {
 				slog.Error("the hub's database is not closed", "error", err)

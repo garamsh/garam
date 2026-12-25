@@ -111,13 +111,29 @@ export function VersionChange({
     setChanging({ at: "preparing", version });
     let said = await settle();
     if (said === "stay") return stay();
-    await core.prepareChange(version);
+    let prepared = false;
+    // The bots work on while the page waits: prepareChange ends their
+    // calls, and is called again as the page is ready again.
+    const takeBack = async () => {
+      if (!prepared) return;
+      prepared = false;
+      await core.stayOnVersion();
+    };
     let given: Snapshot;
     for (;;) {
       if (!goes()) return;
       if (handsFull()) {
         setChanging({ at: "waiting", version });
+        await takeBack();
         await new Promise((next) => setTimeout(next, LOOK_MS));
+        continue;
+      }
+      if (!prepared) {
+        setChanging({ at: "preparing", version });
+        await core.prepareChange(version);
+        prepared = true;
+        // The person stayed meanwhile, which may have come first.
+        if (!going.current) await takeBack();
         continue;
       }
       // Nothing is typed between the two.
@@ -134,6 +150,7 @@ export function VersionChange({
         setStill(undefined);
         setChanging({ at: "preparing", version });
       });
+      await takeBack();
       said = await settle();
       if (said === "stay") return stay();
     }

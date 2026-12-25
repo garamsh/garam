@@ -99,9 +99,10 @@ func (p *PartState) choose(d *disk) (chosen installed, back *installed) {
 	return chosen, p.goBack(d, chosen.Version)
 }
 
-// goBack answers the version to go back to from except.
+// goBack answers the version to go back to from except: the one that
+// ran until now, on its trial or past it.
 func (p *PartState) goBack(d *disk, except string) *installed {
-	for v := range p.known(d) {
+	for v := range p.known(d, p.onTrial()...) {
 		if v.Version != except {
 			return &v
 		}
@@ -109,16 +110,17 @@ func (p *PartState) goBack(d *disk, except string) *installed {
 	return nil
 }
 
-// known are the versions on disk that this part can go back to: the one
-// that last passed, the one that passed before it, and then the newest
-// that ran or may run. One that was undone is none of them.
-func (p *PartState) known(d *disk) iter.Seq[installed] {
+// known are the versions on disk that this part can go back to: those
+// of first, the one that last passed, the one that passed before it,
+// and then the newest that ran or may run. One that was undone is none
+// of them.
+func (p *PartState) known(d *disk, first ...string) iter.Seq[installed] {
 	all := append(slices.Clone(p.EverOn), d.pkg.Version)
 	for _, one := range d.previous {
 		all = append(all, one.Version)
 	}
 	slices.SortFunc(all, func(a, b string) int { return versions.Compare(b, a) })
-	all = slices.Insert(all, 0, p.Passed, p.Before)
+	all = slices.Concat(first, []string{p.Passed, p.Before}, all)
 	return func(yield func(installed) bool) {
 		seen := map[string]bool{"": true}
 		for _, v := range all {

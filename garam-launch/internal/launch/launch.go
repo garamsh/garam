@@ -351,7 +351,7 @@ func (l *Launcher) try(s *State, part Part, chosen installed, back *installed) (
 			fmt.Fprintf(os.Stderr, "garam-launch: %s %s is not started, since the data was not copied: %v\n", part, chosen.Version, err)
 			return *back, l.fit(s, part, *back, nil)
 		}
-		p.Trial = &Trial{Version: chosen.Version}
+		p.Trial = &Trial{Version: chosen.Version, Over: p.Trial}
 	}
 	return chosen, nil
 }

@@ -27,6 +27,7 @@ import { workspaceCore } from "./workspaceKind";
 // core's and the daemon's Go types (make -C garam-desktop gen); these
 // are the page's names for them.
 import type { AccountSwitching } from "./accounts";
+import { countWrites, NOT_WRITES } from "./countWrites";
 
 export {
   AdmitOutcome,
@@ -130,7 +131,7 @@ const SCREEN_ENDED = "screen:ended";
 
 // What the page asks of the core. The page holds no socket and no
 // token: the core reaches the daemon.
-export const core = {
+const calls = {
   ...accountCore,
   ...hubCore,
   ...organizationCore,
@@ -381,7 +382,10 @@ export const core = {
   openLink: (url: string) => void Browser.OpenURL(url),
 };
 
-export type Core = Omit<typeof core, "accountSwitching"> & {
+export type Calls = typeof calls;
+export const core = countWrites(calls, NOT_WRITES);
+
+export type Core = Omit<typeof calls, "accountSwitching"> & {
   // Absent where the app moves no bot between accounts.
   accountSwitching?: AccountSwitching;
 };

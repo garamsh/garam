@@ -267,3 +267,33 @@ test("instructions are changed over the version that was read, by the account sh
 
   expect(changeSeatTerms).toHaveBeenCalledWith("u1", "o1", "s1", 4, next);
 });
+
+test("teams set short of a left team's rights are an error, and saved again with the same list", async () => {
+  const setSeatTeams = vi
+    .fn<Core["setSeatTeams"]>(async () => {})
+    .mockRejectedValueOnce(
+      Object.assign(new Error("rights left"), {
+        cause: { code: "organization.rights_left" },
+      }),
+    );
+  manage(
+    stubCore({
+      orgSeats: async () => [seat()],
+      setSeatTeams,
+      checkPermissions: answering("allow"),
+    }),
+  );
+
+  const form = await step("Change teams");
+  const save = within(form).getByRole("button", { name: "Change teams" });
+  await waitFor(() => expect(save).toHaveProperty("disabled", false));
+  fireEvent.click(save);
+  expect((await within(form).findByRole("alert")).textContent).toContain(
+    "Save the teams again",
+  );
+  fireEvent.click(save);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  expect(setSeatTeams).toHaveBeenCalledTimes(2);
+  expect(setSeatTeams.mock.calls[1]).toEqual(setSeatTeams.mock.calls[0]);
+});

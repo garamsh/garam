@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -188,4 +189,44 @@ func TestTeamBots_ListsTheOrganizationsAndTheRegisteredOnes(t *testing.T) {
 		{ID: "grn:acme/iam/bot/b"},
 		{ID: "grn:acme/iam/bot/r", Name: "Rae"},
 	}, bots)
+}
+
+func TestAbouts_AsksForSoManyAtOnceAndAnswersWhatIsSaid(t *testing.T) {
+	f := newFake()
+	var asked []int
+	status := http.StatusOK
+	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
+		if r.Method+" "+path != "GET /v1/orgs/acme/contacts/lookup" {
+			return false
+		}
+		ids := r.URL.Query()["id"]
+		asked = append(asked, len(ids))
+		entries := []any{}
+		for _, id := range ids {
+			contact := map[string]any{"id": id, "kind": "person", "teams": []any{}, "accepts": []any{}}
+			if id == "grn:root/iam/user/0" {
+				contact["about"] = "Sets the direction"
+			}
+			entries = append(entries, map[string]any{"id": id, "contact": contact})
+		}
+		return answer(w, status, map[string]any{"entries": entries})
+	}
+	c, _ := signedIn(t, f)
+	ids := make([]string, 51)
+	for i := range ids {
+		ids[i] = "grn:root/iam/user/" + strconv.Itoa(i)
+	}
+
+	abouts, err := c.Abouts(t.Context(), "acme", ids)
+
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"grn:root/iam/user/0": "Sets the direction"}, abouts)
+	assert.Equal(t, []int{50, 1}, asked)
+
+	// A garam of before contacts.
+	status = http.StatusNotFound
+	abouts, err = c.Abouts(t.Context(), "acme", ids[:1])
+
+	require.NoError(t, err)
+	assert.Empty(t, abouts)
 }

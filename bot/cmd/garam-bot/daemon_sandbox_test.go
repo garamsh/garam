@@ -339,3 +339,36 @@ func TestPersonsEngineFolders_AreHiddenBeforeAnEngineMakesThem(t *testing.T) {
 	require.NoError(t, stop())
 	assert.Regexp(t, `level=ERROR .*\.codex`, log.String(), "a daemon that shares its socket and names no folder")
 }
+
+// The paths are garam ADR-0395's, spelt out here so that one taken off the list is missed.
+func TestGaramFolders_AreShownToNoWorkspace(t *testing.T) {
+	home, data, state := t.TempDir(), t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("XDG_STATE_HOME", state)
+	kept := []string{
+		filepath.Join(data, "garam", "versions"), filepath.Join(data, "garam", "launcher"),
+		filepath.Join(state, "garam", "egress"),
+	}
+	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
+	runtime, err := os.MkdirTemp("", "gb")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(runtime) })
+	// A place whose gateway is elsewhere keeps the person's own from its workspaces too.
+	cfg.socketGroup, cfg.options.StateDir, cfg.sandbox.runtimeDir, cfg.egressGatewayDir = 1000, t.TempDir(), runtime, t.TempDir()
+	var log bytes.Buffer
+	cfg.options.Logger = slog.New(slog.NewTextHandler(&log, nil))
+	beside := filepath.Join(data, "beside")
+	cfg.sandbox.readOnly = append([]string{beside}, kept...)
+	needsHostSandbox(t, cfg)
+	_, stop, err := linkHostSandbox(cfg, "pc")
+	require.NoError(t, err)
+	require.NoError(t, stop())
+	for _, folder := range kept {
+		assert.Contains(t, log.String(), "path="+folder+" ")
+	}
+	assert.NotContains(t, log.String(), beside, "control: a folder beside them is shown")
+
+	t.Setenv("XDG_DATA_HOME", "")
+	assert.Contains(t, garamFolders(), filepath.Join(home, ".local", "share", "garam", "versions"))
+}

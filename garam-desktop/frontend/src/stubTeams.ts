@@ -5,6 +5,7 @@ export const stubTeams: TeamCore = {
   teams: async () => [],
   teamMembers: async () => [],
   teamBots: async () => [],
+  abouts: async () => ({}),
   presence: async () => [],
   createTeam: async (_org, name, parent) => ({
     id: name,

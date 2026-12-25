@@ -74,12 +74,12 @@ type screenLauncher struct {
 	hosts   atomic.Value // []string of the last start
 }
 
-func (l *screenLauncher) Clear(_ context.Context, bot string) error {
+func (l *screenLauncher) Clear(_ context.Context, bot, _ string) error {
 	l.cleared.Store(bot)
 	return nil
 }
 
-func (l *screenLauncher) Launch(_ context.Context, _ string, hosts []string) (screen.Target, error) {
+func (l *screenLauncher) Launch(_ context.Context, _, _ string, hosts []string) (screen.Target, error) {
 	l.hosts.Store(hosts)
 	return l.target, nil
 }

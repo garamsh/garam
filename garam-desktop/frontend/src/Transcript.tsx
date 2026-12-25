@@ -6,7 +6,6 @@ import type { ReactNode, Ref } from "react";
 import { accountLabel } from "./accounts";
 import type { MessageTasks } from "./ChatTasks";
 import type { Entry } from "./hub";
-import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import { Markdown } from "./Markdown";
 import type { Names } from "./names";
@@ -36,9 +35,8 @@ function awaits(entry: Entry) {
   return WAITS[entry.reason as keyof typeof WAITS];
 }
 
-// The messages of a chat in order: left's on the left under its face
-// and name, the other one's in a bubble on the right. Each day opens
-// with its date. The message marked, where there is one, stands out and
+// The messages of a chat of two in order: left's on the left, the other
+// one's in a bubble on the right. The message marked, where there is one, stands out and
 // takes markedRef.
 export function Transcript({
   entries,
@@ -54,6 +52,8 @@ export function Transcript({
   resent,
   signInWaiting,
   limitEnds,
+  told,
+  explained,
 }: {
   entries: Entry[];
   left: string;
@@ -76,6 +76,10 @@ export function Transcript({
   signInWaiting?: boolean;
   // When the usage limit the other waits for ends, where it does.
   limitEnds?: string;
+  // Why nothing is answered, and what to do about it, is said elsewhere.
+  told?: boolean;
+  // The messages that reason was said of, once it is gone.
+  explained?: ReadonlySet<string>;
 }) {
   const t = useT();
   const format = useFormat();
@@ -100,10 +104,10 @@ export function Transcript({
       mine: !theirs,
       name: names(entry.sender),
       said: t("transcript.said", { name: names(entry.sender) }),
-      face: theirs ? <HubAvatar id={left} size={32} /> : undefined,
       sentAt: entry.sentAt,
       time: format.time(entry.sentAt, { hour: "numeric", minute: "2-digit" }),
       dayKey: sent.toDateString(),
+      today: sent.toDateString() === today,
       day:
         sent.toDateString() === today
           ? t("transcript.today")
@@ -111,6 +115,7 @@ export function Transcript({
       body: <Markdown text={entry.body} />,
       current: entry.id === marked,
       above: above?.(entry),
+      menu: task?.menu,
       under: (
         <>
           {entry.files && entry.files.length > 0 && (
@@ -149,7 +154,7 @@ export function Transcript({
               })}
             </span>
           )}
-          {!held && !lost && mark && (
+          {!held && !lost && !told && mark && !explained?.has(entry.id) && (
             <span
               className={`text-xs ${mark === "failed" ? "text-danger" : "text-muted-foreground"}`}
             >
@@ -164,6 +169,7 @@ export function Transcript({
             queued, which would then be done twice. */}
           {!held &&
             !lost &&
+            !told &&
             mark &&
             mark !== "queued" &&
             again &&
@@ -179,17 +185,22 @@ export function Transcript({
               </Button>
             )}
           {task?.cards}
-          {task?.menu}
         </>
       ),
-      below: under && <div className="pl-10.5">{under}</div>,
+      below: under,
+      text: entry.body,
     };
   });
   return (
     <ChatTranscript
       label={t("transcript.title")}
       lines={lines}
+      copy={{
+        label: t("transcript.copy"),
+        write: (text) => navigator.clipboard.writeText(text),
+      }}
       currentRef={markedRef}
+      direct
     />
   );
 }

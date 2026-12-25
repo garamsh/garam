@@ -64,14 +64,11 @@ function Name({
   choose?: (id: string) => void;
 }) {
   const style =
-    "inline-flex items-center gap-2.5 rounded-md py-1 text-left align-middle font-medium sm:mr-2 sm:pr-2";
+    "inline-flex min-w-0 max-w-full items-center gap-2.5 rounded-md py-1 text-left align-middle font-medium sm:mr-2 sm:pr-2";
   const inside = (
     <>
       {row.avatar}
-      <span
-        title={row.name}
-        className="line-clamp-2 min-w-24 wrap-anywhere sm:max-w-72"
-      >
+      <span title={row.name} className="min-w-0 truncate">
         {row.name}
       </span>
       {row.mark}
@@ -111,12 +108,14 @@ function sorted(rows: Row[], sort?: Sort) {
   );
 }
 
-// The columns' widths where there is room; the name takes the rest.
+// The least each column takes where there is room, its padding not
+// counted; the name takes the rest. It is the heading that carries it:
+// a width on the cell gives way to the name's.
 const WIDTHS: Record<Column, string> = {
-  "bots.name": "",
-  "bots.state": "xl:w-45.5",
-  "bots.ai": "xl:w-45.5",
-  "bots.where": "xl:w-65.5",
+  "bots.name": "md:min-w-28",
+  "bots.state": "xl:min-w-39.5",
+  "bots.ai": "xl:min-w-39.5",
+  "bots.where": "xl:min-w-59.5",
 };
 
 // Which place's bots are listed; no value of a select may be empty, so
@@ -281,7 +280,7 @@ export function BotsTable({
                       ? "descending"
                       : "ascending"
                 }
-                className={`px-2 font-medium sm:px-3 ${WIDTHS[column]} ${column === "bots.name" ? "" : "max-md:hidden"}`}
+                className={`px-2 font-medium sm:px-3 ${column === "bots.name" ? "" : "max-md:hidden"} ${column === "bots.ai" && chosen ? "max-xl:hidden" : ""}`}
               >
                 <button
                   type="button"
@@ -291,7 +290,9 @@ export function BotsTable({
                       down: sort?.column === column && !sort.down,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-sm whitespace-nowrap hover:text-foreground"
+                  // Beside an open profile there is only the room the
+                  // names need.
+                  className={`inline-flex items-center gap-1.5 rounded-sm whitespace-nowrap hover:text-foreground ${column === "bots.name" || !chosen ? WIDTHS[column] : ""}`}
                 >
                   {t(column)}
                   {sort?.column !== column ? (
@@ -305,7 +306,7 @@ export function BotsTable({
               </th>
             ))}
             {/* The end of each row, where a row's own menu stands. */}
-            <th aria-hidden className="w-12 max-md:hidden" />
+            <th aria-hidden className="w-12 max-xl:hidden" />
           </tr>
         </thead>
         {shown.map((group) => (
@@ -340,14 +341,16 @@ export function BotsTable({
                   </td>
                 )}
                 <td
-                  className={`px-2 sm:px-3 max-md:min-w-0 max-md:px-0 ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
+                  className={`px-2 sm:px-3 md:w-full md:max-w-0 md:whitespace-nowrap max-md:min-w-0 max-md:px-0 ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
                 >
-                  <Name row={row} chosen={chosen} choose={choose} />
-                  {row.note && (
-                    <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 align-middle text-xs font-medium text-muted-foreground">
-                      {row.note}
-                    </span>
-                  )}
+                  <span className="flex min-w-0 items-center">
+                    <Name row={row} chosen={chosen} choose={choose} />
+                    {row.note && (
+                      <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground">
+                        {row.note}
+                      </span>
+                    )}
+                  </span>
                 </td>
                 <td
                   className={`px-2 sm:px-3 max-md:mt-2 max-md:px-0 ${selection ? "max-md:ml-19.5" : "max-md:ml-9.5"}`}
@@ -358,14 +361,22 @@ export function BotsTable({
                   </span>
                 </td>
                 {withAI && (
-                  <td className="px-2 text-muted-foreground max-md:hidden sm:px-3">
-                    {row.ai}
+                  // Beside an open profile there is room for it
+                  // only on a wide window; the profile says it.
+                  <td
+                    className={`px-2 text-muted-foreground max-md:hidden sm:px-3 ${chosen ? "max-xl:hidden" : ""}`}
+                  >
+                    <div title={row.ai} className="max-w-52 truncate">
+                      {row.ai}
+                    </div>
                   </td>
                 )}
                 <td className="px-2 sm:px-3 max-md:mt-2 max-md:ml-3 max-md:min-w-0 max-md:px-0">
-                  <div className="flex max-w-56">{row.place}</div>
+                  {/* Its own width, or the name column takes all
+                      but a letter of it. */}
+                  <div className="flex max-w-56 md:w-max">{row.place}</div>
                 </td>
-                <td aria-hidden className="max-md:hidden" />
+                <td aria-hidden className="max-xl:hidden" />
               </tr>
             ))}
           </tbody>

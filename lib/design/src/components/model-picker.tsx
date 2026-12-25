@@ -46,6 +46,8 @@ export function ModelPicker({
   id,
   disabled,
   className,
+  quiet = false,
+  "aria-label": label,
   "aria-describedby": describedBy,
   "aria-invalid": invalid,
 }: {
@@ -72,6 +74,12 @@ export function ModelPicker({
   id?: string;
   disabled?: boolean;
   className?: string;
+  /**
+   * The model's name alone in grey with no border, as a message box
+   * holds it.
+   */
+  quiet?: boolean;
+  "aria-label"?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: true;
 }) {
@@ -84,37 +92,55 @@ export function ModelPicker({
   };
 
   return (
-    <div className={cn("flex flex-col gap-1", className)}>
+    <div
+      className={cn(
+        "flex gap-1",
+        quiet ? "min-w-0 items-center gap-2" : "flex-col",
+        className,
+      )}
+    >
       {name && <input type="hidden" name={name} value={value} />}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             type="button"
-            variant="outline"
+            variant={quiet ? "ghost" : "outline"}
+            size={quiet ? "sm" : "default"}
             role="combobox"
+            aria-label={label}
             aria-expanded={open}
             aria-describedby={describedBy}
             aria-invalid={invalid}
             id={id}
             disabled={disabled}
-            className="w-full justify-between font-normal"
+            className={cn(
+              "font-normal",
+              quiet
+                ? "min-w-0 text-caption text-muted-foreground"
+                : "w-full justify-between",
+            )}
           >
             <span className="flex min-w-0 items-baseline gap-2">
               <span className="truncate">
                 {chosen?.name ?? unset ?? words.choose}
               </span>
-              {chosen?.company && (
+              {!quiet && chosen?.company && (
                 <span className="truncate text-muted-foreground">
                   {chosen.company}
                 </span>
               )}
             </span>
-            <ChevronsUpDown aria-hidden className="text-muted-foreground" />
+            {!quiet && (
+              <ChevronsUpDown aria-hidden className="text-muted-foreground" />
+            )}
           </Button>
         </PopoverTrigger>
         <PopoverContent
-          align="start"
-          className="w-(--radix-popover-trigger-width) min-w-64 p-0"
+          align={quiet ? "end" : "start"}
+          className={cn(
+            "min-w-64 p-0",
+            !quiet && "w-(--radix-popover-trigger-width)",
+          )}
         >
           <Command defaultValue={value}>
             <CommandInput

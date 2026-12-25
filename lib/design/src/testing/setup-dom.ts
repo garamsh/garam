@@ -3,6 +3,10 @@ import "@testing-library/jest-dom/vitest";
 import { configure } from "@testing-library/react";
 import { vi } from "vitest";
 
+// jsdom says its window never has the focus, under which a toast's time
+// stands still.
+document.hasFocus = () => true;
+
 // jsdom ships no `matchMedia`; the sidebar's breakpoint hook needs one.
 vi.stubGlobal("matchMedia", (query: string) => ({
   matches: false,

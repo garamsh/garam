@@ -266,7 +266,7 @@ func TestUpdateBot_ChangesOfOneBotRunOneAfterAnother(t *testing.T) {
 }
 
 func TestUpdateBot_DuringADeleteIsRefusedAndTheDeleteGoesOn(t *testing.T) {
-	daemon := serve(t)
+	daemon := serveOwned(t)
 	waiting, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	client := place.New(func(_ context.Context, _ time.Duration) error {
@@ -284,7 +284,7 @@ func TestUpdateBot_DuringADeleteIsRefusedAndTheDeleteGoesOn(t *testing.T) {
 	deleted := make(chan place.Deletion, 1)
 	deleteErr := make(chan error, 1)
 	go func() {
-		outcome, err := client.DeleteAfterTask(t.Context(), "mira")
+		outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 		deleted <- outcome
 		deleteErr <- err
 	}()
@@ -422,12 +422,12 @@ func TestDeclareHub_RefusesABotReadFromAFile(t *testing.T) {
 }
 
 func TestDeleteAfterTask_DeletesAnIdleBotAtOnce(t *testing.T) {
-	serve(t)
+	serveOwned(t)
 	client := place.New(nil)
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
 
-	outcome, err := client.DeleteAfterTask(t.Context(), "mira")
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, place.Deleted, outcome)
@@ -436,7 +436,7 @@ func TestDeleteAfterTask_DeletesAnIdleBotAtOnce(t *testing.T) {
 }
 
 func TestDeleteAfterTask_WaitsForTheTaskToEndAndNotLonger(t *testing.T) {
-	daemon := serve(t)
+	daemon := serveOwned(t)
 	var waits int
 	client := place.New(func(_ context.Context, _ time.Duration) error {
 		waits++
@@ -449,7 +449,7 @@ func TestDeleteAfterTask_WaitsForTheTaskToEndAndNotLonger(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
 
-	outcome, err := client.DeleteAfterTask(t.Context(), "mira")
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, place.Deleted, outcome)
@@ -459,7 +459,7 @@ func TestDeleteAfterTask_WaitsForTheTaskToEndAndNotLonger(t *testing.T) {
 }
 
 func TestDeleteAfterTask_IsUndoneByAStart(t *testing.T) {
-	daemon := serve(t)
+	daemon := serveOwned(t)
 	var client *place.Client
 	client = place.New(func(ctx context.Context, _ time.Duration) error {
 		_, err := client.Start(ctx, "mira")
@@ -469,7 +469,7 @@ func TestDeleteAfterTask_IsUndoneByAStart(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
 
-	outcome, err := client.DeleteAfterTask(t.Context(), "mira")
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, place.Undone, outcome)
@@ -480,13 +480,13 @@ func TestDeleteAfterTask_IsUndoneByAStart(t *testing.T) {
 }
 
 func TestDeleteAfterTask_LeavesTheBotPausedWhereTheAppQuitsFirst(t *testing.T) {
-	daemon := serve(t)
+	daemon := serveOwned(t)
 	client := place.New(func(context.Context, time.Duration) error { return context.Canceled })
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
 	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
 
-	_, err = client.DeleteAfterTask(t.Context(), "mira")
+	_, err = client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.ErrorIs(t, err, context.Canceled)
 	kept, err := client.Describe(t.Context(), "mira")
@@ -495,12 +495,12 @@ func TestDeleteAfterTask_LeavesTheBotPausedWhereTheAppQuitsFirst(t *testing.T) {
 }
 
 func TestDeleteAfterTask_RefusesABotReadFromAFile(t *testing.T) {
-	daemon := serve(t)
+	daemon := serveOwned(t)
 	addBot(t, daemon, "kai", "Engineer")
 	before, err := place.New(nil).Describe(t.Context(), "kai")
 	require.NoError(t, err)
 
-	_, err = place.New(nil).DeleteAfterTask(t.Context(), "kai")
+	_, err = place.New(nil).DeleteAfterTask(t.Context(), "kai", place.FolderRemoval{}, nil)
 
 	require.ErrorIs(t, err, place.ErrReadOnly)
 	after, err := place.New(nil).Describe(t.Context(), "kai")

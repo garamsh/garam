@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -18,17 +17,15 @@ import (
 // workspace itself.
 const stopMargin = 5 * time.Second
 
-// maxLog is the size past which a workspace's log is begun anew at its next start.
-const maxLog = 4 << 20
-
 // process is one run of a workspace's sandbox.
 type process struct {
-	pid    int
 	done   chan struct{}
 	err    error // why it ended, read after done
 	ready  atomic.Bool
 	ending atomic.Bool // a stop or a delete ended it
 	guest  *guestClient
+	// runner is the process that runs it, nil for one that did not start.
+	runner *runnerClient
 	// hurried is set once the run is to end whatever its engine does.
 	hurried atomic.Bool
 	// asked is when its end was first asked for, written once under the provider's lock (ends).
@@ -53,16 +50,22 @@ func (pr *process) alive() bool {
 	}
 }
 
-// kill ends the sandbox's outer process group; each stage dies with its parent, and the PID
-// namespace with its first process, so nothing of the workspace outlives it. A run that has ended is
-// not signalled: its number may be another's now, and one that never started has the number 0, which
-// names the provider's own group.
+// kill has the runner kill the sandbox, and kills the runner where it does not: the sandbox dies with it.
 func (pr *process) kill() {
 	pr.ending.Store(true)
 	if !pr.alive() {
 		return
 	}
-	_ = syscall.Kill(-pr.pid, syscall.SIGKILL)
+	ctx, cancel := context.WithTimeout(context.Background(), runnerAnswers)
+	defer cancel()
+	if err := pr.runner.kill(ctx); err == nil {
+		select {
+		case <-pr.done:
+			return
+		case <-ctx.Done():
+		}
+	}
+	pr.runner.process.kill()
 	<-pr.done
 }
 
@@ -109,7 +112,7 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 		return v1alpha1.Workspace{}, false, err
 	}
 	if replaced != nil {
-		if err := p.renewed(ctx, name, replaced); err != nil {
+		if err := p.renewed(ctx, replaced); err != nil {
 			return v1alpha1.Workspace{}, false, err
 		}
 		replaced.kill()
@@ -137,11 +140,11 @@ func lockIn(ctx context.Context, lock *sync.RWMutex) error {
 
 // retireLocked has the run end once its engine is not renewing its login, whether or not the caller that
 // asks for it stays, and in any case by kill. p.mu is held.
-func (p *Provider) retireLocked(name v1alpha1.Name, run *process) {
+func (p *Provider) retireLocked(run *process) {
 	run.ends()
 	run.retired.Do(func() {
 		go func() {
-			_ = p.renewed(context.Background(), name, run)
+			_ = p.renewed(context.Background(), run)
 			run.kill()
 		}()
 	})
@@ -171,7 +174,7 @@ func (p *Provider) record(name v1alpha1.Name, spec v1alpha1.Spec) (bool, *proces
 		}
 		proc := p.live[name]
 		if proc != nil {
-			p.retireLocked(name, proc)
+			p.retireLocked(proc)
 		}
 
 		return false, proc, nil
@@ -255,6 +258,10 @@ func (p *Provider) Start(ctx context.Context, name v1alpha1.Name) (v1alpha1.Work
 // folders are made ready: a workspace stopped, or moved to another account, meanwhile is not started
 // on what it was.
 func (p *Provider) run(name v1alpha1.Name, want bool) error {
+	// A move to the trash that was cut short is taken back before anything is made in its place.
+	if err := p.restore(name); err != nil {
+		return err
+	}
 	for {
 		spec, ok, err := p.toRun(name, want)
 		if err != nil || !ok {
@@ -309,43 +316,65 @@ func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (boo
 		return false, err
 	}
 	release, ready := p.layOut(name, spec)
-	started := false
-	defer func() {
-		if !started {
-			release()
-		}
-	}()
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	rec, err = p.cfg.load(name)
-	switch {
-	case err != nil:
-		return false, err
-	case p.closed:
-		return false, errors.New("the provider is closed")
-	case !rec.Running:
-		return true, nil
-	case !v1alpha1.SameSpec(rec.Spec, spec):
-		return false, nil
-	}
-	var proc *process
+	// The runner holds the login folder's lock itself once the workspace runs.
+	defer release()
+	var runner *runnerClient
 	if ready == nil {
-		proc, ready = p.launch(name, spec)
+		runner, ready = p.startRunner(name)
 	}
-	if ready != nil {
-		p.log.Error("the workspace's sandbox did not start", "workspace", name, "error", ready)
-		proc = &process{done: make(chan struct{}), err: ready}
-		close(proc.done)
-	} else {
-		started = true
-		go func() {
-			<-proc.done
-			release()
-		}()
+	proc, launch, on, err := p.admit(name, spec, runner, ready)
+	if proc == nil || proc.runner == nil {
+		if runner != nil {
+			runner.close()
+			runner.process.kill()
+		}
+		return on, err
 	}
-	p.live[name] = proc
+	p.begin(name, proc, launch)
 
 	return true, nil
+}
+
+// admit makes the run that runner is to start the workspace's, where its record is still of spec and it is
+// still to run: what stops the workspace from then on ends that run, started or not. With no runner, or with
+// nothing it can start, the run has failed for ready or for the launch's error, and holds no runner. It
+// answers what runOn does where there is no run.
+func (p *Provider) admit(name v1alpha1.Name, spec v1alpha1.Spec, runner *runnerClient, ready error) (*process, runnerLaunch, bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	rec, err := p.cfg.load(name)
+	switch {
+	case err != nil:
+		return nil, runnerLaunch{}, false, err
+	case p.closed:
+		return nil, runnerLaunch{}, false, errors.New("the provider is closed")
+	case !rec.Running:
+		return nil, runnerLaunch{}, true, nil
+	case !v1alpha1.SameSpec(rec.Spec, spec):
+		return nil, runnerLaunch{}, false, nil
+	}
+	var launch runnerLaunch
+	if ready == nil {
+		launch, ready = p.launch(name, spec)
+	}
+	proc := &process{done: make(chan struct{})}
+	p.live[name] = proc
+	if ready != nil {
+		p.failed(name, proc, ready)
+		return proc, runnerLaunch{}, true, nil
+	}
+	proc.runner, proc.guest = runner, newGuestClient(p.cfg.controlSocket(name))
+
+	return proc, launch, true, nil
+}
+
+// failed ends a run that did not start.
+func (p *Provider) failed(name v1alpha1.Name, proc *process, err error) {
+	if !proc.ending.Load() {
+		p.log.Error("the workspace's sandbox did not start", "workspace", name, "error", err)
+	}
+	proc.err = err
+	close(proc.done)
 }
 
 // Stop sets the workspace to stop and asks its helper to end every process it started, SIGTERM
@@ -388,26 +417,27 @@ func (p *Provider) stop(name v1alpha1.Name, grace time.Duration, renewed bool) (
 	}
 	if !asked {
 		go func() {
-			_ = p.renewed(context.Background(), name, proc)
+			_ = p.renewed(context.Background(), proc)
 			p.end(proc, grace)
 		}()
 	}
 	return ws, nil
 }
 
-// end stops a sandbox: the helper's stop, then the provider's kill past grace and the margin.
+// end stops a sandbox: the runner's stop, which kills it past grace and the margin, then the provider's own
+// kill past another.
 func (p *Provider) end(proc *process, grace time.Duration) {
 	ctx, cancel := context.WithTimeout(context.Background(), stopMargin)
-	err := proc.guest.stop(ctx, grace)
+	err := proc.runner.stop(ctx, grace)
 	cancel()
 	if err != nil {
-		p.log.Debug("the helper took no stop; ending the sandbox", "error", err)
+		p.log.Debug("the runner took no stop; ending the sandbox", "error", err)
 		proc.kill()
 		return
 	}
 	select {
 	case <-proc.done:
-	case <-time.After(grace + stopMargin):
+	case <-time.After(grace + 2*stopMargin):
 		proc.kill()
 	}
 }
@@ -425,11 +455,11 @@ func (p *Provider) Delete(ctx context.Context, name v1alpha1.Name) error {
 	p.mu.Lock()
 	proc := p.live[name]
 	if proc != nil {
-		p.retireLocked(name, proc)
+		p.retireLocked(proc)
 	}
 	p.mu.Unlock()
 	if proc != nil {
-		if err := p.renewed(ctx, name, proc); err != nil {
+		if err := p.renewed(ctx, proc); err != nil {
 			go func() {
 				defer start.Unlock()
 				<-proc.done

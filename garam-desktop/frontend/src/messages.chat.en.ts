@@ -66,6 +66,7 @@ export const chatEn = {
   "transcript.title": "Conversation",
   "transcript.files": "Files",
   "transcript.said": "{name} said",
+  "transcript.copy": "Copy",
   "transcript.actions": "Message actions",
   "transcript.failed": "{name} couldn’t answer this.",
   "transcript.noAnswer": "No answer came.",

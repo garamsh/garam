@@ -92,7 +92,7 @@ func TestBotForms_DeclareTheBotToGaramAsItIsMadeAndDeleteTheDeclarationWithIt(t 
 	garam := &garamBots{held: map[string]string{}}
 	var gone []string
 	service := app.NewPlaceService(place.New(nil), app.NewPersonalBotService(place.New(nil), noNames{}, noRegistrations{}, garam, nil,
-		func(bot string) { gone = append(gone, bot) }))
+		func(bot string) { gone = append(gone, bot) }), nil)
 	form := place.Settings{
 		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
@@ -103,7 +103,7 @@ func TestBotForms_DeclareTheBotToGaramAsItIsMadeAndDeleteTheDeclarationWithIt(t 
 	require.ErrorIs(t, service.CreateBot(t.Context(), "mira", form), place.ErrExists)
 	assert.Len(t, garam.held, 1, "a bot that was refused is declared no second time")
 
-	deleted, err := service.DeleteAfterTask(t.Context(), "mira")
+	deleted, err := service.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{})
 
 	require.NoError(t, err)
 	assert.True(t, deleted.Deleted)
@@ -132,7 +132,7 @@ func TestBotForms_ADeleteWhileSignedOutIsKeptAndANewBotOfTheNameGetsAGRNOfItsOwn
 	garam := &garamBots{held: map[string]string{}}
 	removals := app.OpenPersonalRemovals(filepath.Join(t.TempDir(), "removals.json"))
 	personal := app.NewPersonalBotService(place.New(nil), noNames{}, noRegistrations{}, garam, removals)
-	service := app.NewPlaceService(place.New(nil), personal)
+	service := app.NewPlaceService(place.New(nil), personal, nil)
 	form := place.Settings{
 		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
@@ -141,7 +141,7 @@ func TestBotForms_ADeleteWhileSignedOutIsKeptAndANewBotOfTheNameGetsAGRNOfItsOwn
 	first := garam.held["mira"]
 
 	garam.down = errorx.New(errorx.KindUnavailable, "garam.sh did not answer")
-	deleted, err := service.DeleteAfterTask(t.Context(), "mira")
+	deleted, err := service.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{})
 	require.NoError(t, err)
 	assert.True(t, deleted.Deleted, "the bot is deleted here whatever garam answers")
 	trouble, err := personal.Trouble(t.Context())

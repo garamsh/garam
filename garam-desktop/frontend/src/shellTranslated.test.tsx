@@ -1,3 +1,4 @@
+import { Toaster } from "@garam/design/ui/toast";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -90,14 +91,16 @@ test("the toast and the update notice are in Korean", async () => {
     openLink: vi.fn(),
   };
   korean(
-    <UpdatesProvider core={core}>
-      <UpdateNotice core={core} />
-    </UpdatesProvider>,
+    <Toaster label="알림" closeLabel="닫기">
+      <UpdatesProvider core={core}>
+        <UpdateNotice core={core} />
+      </UpdatesProvider>
+    </Toaster>,
   );
-  await screen.findByText("garam 0.1.1 버전이 나왔습니다.");
-  screen.getByText(/내려받기 페이지에 표시된 키 지문/);
+  await screen.findByText("새 버전 0.1.1");
+  screen.getByText("설치하면 봇이 하던 일이 끊깁니다.");
   screen.getByRole("button", { name: "내려받기" });
-  screen.getByRole("button", { name: "나중에" });
+  screen.getByRole("button", { name: "닫기" });
 });
 
 test("the window says what it could not read in Korean", async () => {

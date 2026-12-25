@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log/slog"
 	"os"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -39,11 +38,13 @@ type objectLister interface {
 
 // startBrowserPin starts the daily reading of the pin, which runs while some Bot declares an enabled
 // browser target, until ctx ends. It starts nothing where no pin address is set or the keys file is
-// missing, and refuses a keys file that is there and unreadable or holds no key. It answers the
-// manager that holds the build, nil where it started none.
-func startBrowserPin(ctx context.Context, cfg browserConfig, svc objectLister, logger *slog.Logger) (*browserpin.Manager, error) {
+// missing, and refuses a keys file that is there and unreadable or holds no key. The manager that
+// holds the build is given to launcher, which starts browsers from it and keeps a running browser's
+// build from being pruned.
+func startBrowserPin(ctx context.Context, launcher *browserLauncher, svc objectLister) error {
+	cfg, logger := launcher.cfg.browser, launcher.cfg.options.Logger
 	if cfg.pinURL == "" {
-		return nil, nil
+		return nil
 	}
 	armored, err := os.ReadFile(cfg.keysFile)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -52,21 +53,22 @@ func startBrowserPin(ctx context.Context, cfg browserConfig, svc objectLister, l
 		if logger != nil {
 			logger.Warn("no browser pin is read: the trusted keys file is missing", "file", cfg.keysFile)
 		}
-		return nil, nil
+		return nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read the pin's trusted keys: %w", err)
+		return fmt.Errorf("read the pin's trusted keys: %w", err)
 	}
 	keys, err := browserpin.Keys(armored)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	manager := browserpin.New(browserpin.Options{PinURL: cfg.pinURL, Dir: cfg.dir, Keys: keys, Logger: logger})
+	manager := browserpin.New(browserpin.Options{PinURL: cfg.pinURL, Dir: cfg.dir, Keys: keys, InUse: launcher.InUse, Logger: logger})
+	launcher.pin.Store(manager)
 	go manager.Run(ctx, func() bool {
 		entries, err := svc.Objects(v1alpha1.KindBot)
 		return err == nil && wantsBrowser(entries)
 	})
-	return manager, nil
+	return nil
 }
 
 // wantsBrowser is whether any of the Bots declares an enabled browser target.

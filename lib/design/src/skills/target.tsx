@@ -9,15 +9,27 @@ const MOST = 20;
 export const chosen = (target: SkillTarget | undefined): boolean =>
   !!target && (!!target.all || !!target.teams?.length || !!target.others);
 
-// Who gets a skill, in one line. A team that was deleted is not named.
-export function useTargetWords(teams: readonly Named[] | undefined) {
+// Who gets a skill, in one line. A team is called deleted only where the
+// teams were read and it is not among them: before that it has no name,
+// and `failed` says that they could not be read.
+export function useTargetWords(
+  teams: readonly Named[] | undefined,
+  failed: boolean,
+) {
   const { t } = useEnv();
   const name = (id: string) =>
     teams?.find((team) => team.id === id)?.name ?? t("skills.unknownTeam");
   const words = (target: SkillTarget | undefined) => {
     if (!target) return t("skills.unused");
     if (target.all) return t("skills.all");
-    const named = (target.teams ?? []).map(name);
+    const ids = target.teams ?? [];
+    const named =
+      teams || !ids.length
+        ? ids.map(name)
+        : failed
+          ? [t("skills.teams.unread")]
+          : [];
+    if (!teams && ids.length && !failed) return "";
     if (target.others) named.push(t("skills.otherTeams"));
     return named.join(", ") || t("skills.noTeam");
   };
@@ -29,10 +41,13 @@ export function TargetPicker({
   value,
   choose,
   teams,
+  failed,
 }: {
   value: SkillTarget | undefined;
   choose: (value: SkillTarget) => void;
-  teams: readonly Named[];
+  // Absent until they are read.
+  teams: readonly Named[] | undefined;
+  failed: boolean;
 }) {
   const { t } = useEnv();
   const picked = value?.teams ?? [];
@@ -58,7 +73,18 @@ export function TargetPicker({
       {radio(t("skills.who.teams"), !!value && !value.all, () =>
         choose({ teams: [] }),
       )}
-      {value && !value.all && (
+      {value && !value.all && !teams?.length && (
+        <p className="text-sm text-muted-foreground">
+          {t(
+            teams
+              ? "skills.teams.none"
+              : failed
+                ? "skills.teams.unread"
+                : "skills.teams.reading",
+          )}
+        </p>
+      )}
+      {value && !value.all && !!teams?.length && (
         <ul className="max-h-48 divide-y overflow-y-auto rounded-xl border bg-card">
           {teams.map((team) => {
             const on = picked.includes(team.id);

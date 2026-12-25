@@ -1,5 +1,5 @@
 import { BookOpenIcon, ChevronRightIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
 import {
@@ -35,20 +35,31 @@ function Changed() {
 
 function NewSkill({
   create,
+  made,
   close,
+  late,
 }: {
-  create: (title: string) => Promise<unknown>;
-  close: (done: boolean) => void;
+  create: (title: string) => Promise<{ id: string }>;
+  made: (skill: string) => void;
+  close: () => void;
+  late: () => void;
 }) {
   const { t } = useEnv();
   const [title, setTitle] = useState("");
+  const id = useRef("");
   return (
     <SkillDialog
       title={t("skills.new")}
       action={t("skills.create")}
       complete={title.trim() !== ""}
-      run={() => create(title.trim())}
-      close={close}
+      run={async () => {
+        id.current = (await create(title.trim())).id;
+      }}
+      close={(done) => {
+        close();
+        if (done) made(id.current);
+      }}
+      late={late}
     >
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {t("skills.new.name")}
@@ -80,7 +91,7 @@ export function SkillList({
   const read = useRead(load);
   const loadTeams = useCallback(() => port.teams(org), [port, org]);
   const teams = useRead(loadTeams);
-  const { words } = useTargetWords(teams.data);
+  const { words } = useTargetWords(teams.data, teams.failure !== undefined);
   const [making, setMaking] = useState(false);
   const flip = useSwitch(port, org, read.reload);
   const skills = read.data?.items;
@@ -118,7 +129,10 @@ export function SkillList({
             </>
           }
         >
-          <span className="max-w-60 truncate text-xs text-muted-foreground max-md:hidden">
+          <span
+            title={target}
+            className="max-w-60 truncate text-xs text-muted-foreground max-md:hidden"
+          >
             {target}
           </span>
           {/* Only an applied skill has a switch. */}
@@ -143,7 +157,6 @@ export function SkillList({
   return (
     <SettingsPage
       title={t("skills.title")}
-      count={skills?.length}
       action={
         may && (
           <SettingsButton onClick={() => setMaking(true)}>
@@ -183,11 +196,10 @@ export function SkillList({
       </div>
       {making && (
         <NewSkill
-          create={async (title) => {
-            const { id } = await port.create(org, title);
-            openPage(id);
-          }}
+          create={(title) => port.create(org, title)}
+          made={openPage}
           close={() => setMaking(false)}
+          late={read.reload}
         />
       )}
     </SettingsPage>

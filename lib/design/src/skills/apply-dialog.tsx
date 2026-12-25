@@ -1,6 +1,8 @@
 import { useCallback, useState } from "react";
 
+import { Rows } from "../components/rows-loading";
 import { lineDiff } from "../lib/line-diff";
+import { SettingsButton } from "../settings/frame";
 import { SkillDialog } from "./dialog";
 import { useEnv, useRead } from "./env";
 import type { Named, SkillDetail, SkillsPort, SkillTarget } from "./port";
@@ -59,6 +61,7 @@ export function ApplyDialog({
   skill,
   next,
   teams,
+  teamsFailed,
   reload,
   close,
 }: {
@@ -69,6 +72,7 @@ export function ApplyDialog({
   // The number the applied version gets.
   next: number;
   teams: readonly Named[] | undefined;
+  teamsFailed: boolean;
   // Reads the skill again.
   reload: () => void;
   close: (done: boolean) => void;
@@ -103,11 +107,20 @@ export function ApplyDialog({
         return t("skills.apply.moved");
       }}
       close={close}
+      late={reload}
     >
       {used.failure !== undefined && (
-        <p role="alert" className="text-xs text-danger">
-          {t("skills.failed", { reason: why(used.failure) })}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-xs text-danger">
+            {t("skills.failed", { reason: why(used.failure) })}
+          </p>
+          <SettingsButton onClick={used.reload}>
+            {t("skills.retry")}
+          </SettingsButton>
+        </div>
+      )}
+      {used.data === undefined && used.failure === undefined && (
+        <Rows label={t("skills.apply.reading")} rows={3} avatar={false} />
       )}
       {used.data !== undefined && (
         <>
@@ -134,7 +147,12 @@ export function ApplyDialog({
         </p>
       )}
       {first && (
-        <TargetPicker value={target} choose={setTarget} teams={teams ?? []} />
+        <TargetPicker
+          value={target}
+          choose={setTarget}
+          teams={teams}
+          failed={teamsFailed}
+        />
       )}
       <p className="text-sm text-muted-foreground">{t("skills.apply.told")}</p>
     </SkillDialog>

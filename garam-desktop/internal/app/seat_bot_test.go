@@ -43,7 +43,7 @@ func (e *engineSet) SetEngine(_ context.Context, bot, engine string) (participan
 
 func TestUpdateBot_KeepsWhatASeatGivesItsBot(t *testing.T) {
 	serveReference(t)
-	service := app.NewPlaceService(place.New(nil), nil, nil, app.WithSeats(seatedBots{"mira": true}))
+	service := app.NewPlaceService(place.New(nil), nil, nil, seatedBots{"mira": true})
 	form := place.Settings{
 		Definition:  place.Definition{Role: "Reviewer", Soul: "You review.", Harness: "claude-code"},
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},

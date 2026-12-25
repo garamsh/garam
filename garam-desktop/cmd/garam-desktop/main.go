@@ -78,7 +78,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	local.GuardStarts(hub.Registered.MayStart)
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	var window *application.WebviewWindow
@@ -172,8 +171,7 @@ func main() {
 		Services: []application.Service{
 			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
-			}, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent),
-				app.WithSeats(hub.Registered))),
+			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent))),
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),

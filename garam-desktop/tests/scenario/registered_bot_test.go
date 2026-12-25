@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -41,8 +42,9 @@ import (
 // it: what the handshake answered, the mail waiting, and what each call
 // was made with.
 type orgServer struct {
-	// The scenario holds no seat.
 	registeredbot.Platform
+	// seats is what the member is answered, none unless a story sets it.
+	seats []registeredbot.Seat
 
 	mu      sync.Mutex
 	state   registeredbot.State
@@ -66,7 +68,18 @@ type orgServer struct {
 
 var _ registeredbot.Platform = (*orgServer)(nil)
 
-func (o *orgServer) Seats(context.Context) ([]registeredbot.Seat, error) { return nil, nil }
+func (o *orgServer) Seats(context.Context) ([]registeredbot.Seat, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return slices.Clone(o.seats), nil
+}
+
+func (o *orgServer) Move(_ context.Context, _, _, _, _ string, pc registeredbot.PC) (registeredbot.Seat, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.seats[0].PC = &pc
+	return o.seats[0], nil
+}
 
 // The organization keeps none of the bot's memory.
 func (o *orgServer) MemoryPages(context.Context, string, string, string) ([]registeredbot.MemoryPage, error) {
@@ -959,4 +972,41 @@ func TestRegisteredBot_TheOwnersConnectorsAndSecretsAreTakenFromItAndTheOwnersBo
 	list, err = s.hub.Registered.List(ctx)
 	require.NoError(t, err)
 	assert.Len(t, list[0].Withheld, 1, "what was not on the screen is still to be told")
+}
+
+// developing is the daemon run with no sandbox where on says so.
+type developing struct {
+	app.SeatPlace
+	on *bool
+}
+
+func (d developing) Daemon(ctx context.Context) (place.DaemonStatus, error) {
+	status, err := d.SeatPlace.Daemon(ctx)
+	status.DeveloperModeKnown, status.DeveloperMode = true, *d.on
+	return status, err
+}
+
+func TestRegisteredBot_ASeatsBotIsNotStartedInDeveloperMode(t *testing.T) {
+	var daemon *place.Client
+	on := false
+	s, org, _, _ := beginRegistered(t, func(p *app.HubParts) {
+		daemon = p.Daemon
+		p.Seats = developing{SeatPlace: p.Daemon, on: &on}
+	})
+	ctx := t.Context()
+	org.seats = []registeredbot.Seat{{
+		Organization: "acme", ID: "s1", Slug: "bot-s1", State: registeredbot.SeatFilled,
+		Terms: registeredbot.Terms{Version: 1, Name: "Reviewer", Instructions: "You review."},
+	}}
+	require.NoError(t, s.hub.Registered.Bring(ctx, "acme", "s1", registeredbot.Choice{Engine: "claude-code"}))
+	views, err := s.hub.Registered.Seats(ctx)
+	require.NoError(t, err)
+	require.NotEmpty(t, views[0].Bot)
+
+	on = true
+	_, err = daemon.Start(ctx, views[0].Bot)
+	assert.ErrorIs(t, err, registeredbot.ErrDeveloperMode)
+	on = false
+	_, err = daemon.Start(ctx, views[0].Bot)
+	assert.NoError(t, err)
 }

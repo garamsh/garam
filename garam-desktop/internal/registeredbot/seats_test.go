@@ -119,6 +119,19 @@ type pc struct {
 	named              []string
 	// gone answers that the bot made under a key is no more.
 	gone bool
+	// old says the daemon is too old to say what it runs bots in.
+	old bool
+	// startedOwed holds the bots asked to be started again, which
+	// startErr answers.
+	startedOwed []string
+	startErr    error
+}
+
+func (p *pc) OldDaemon(context.Context) bool { return p.old }
+
+func (p *pc) StartOwed(_ context.Context, bot string) error {
+	p.startedOwed = append(p.startedOwed, bot)
+	return p.startErr
 }
 
 func (p *pc) CreateSeatBot(_ context.Context, b registeredbot.SeatBot) (string, error) {
@@ -407,6 +420,44 @@ func TestMayStart_RefusesASeatBotWhereThePCCannotVouchForItsSandbox(t *testing.T
 		})
 	}
 	assert.NoError(t, seats(keeping(inSeat()), &server{}, &pc{}).MayStart(t.Context(), "b1"))
+}
+
+func TestMayStart_SaysADaemonTooOldToAnswerIsToBeUpdated(t *testing.T) {
+	old := seats(keeping(inSeat()), &server{}, &pc{unknown: true, old: true})
+	silent := seats(keeping(inSeat()), &server{}, &pc{unknown: true})
+
+	assert.ErrorIs(t, old.MayStart(t.Context(), "b1"), registeredbot.ErrDaemonOld)
+	assert.ErrorIs(t, silent.MayStart(t.Context(), "b1"), registeredbot.ErrDeveloperMode)
+}
+
+func TestSync_StartsAgainAtTheNextSyncABotThatCouldNotBeStarted(t *testing.T) {
+	h := &pc{startErr: registeredbot.ErrDeveloperMode}
+	service := seats(keeping(inSeat()), &server{seats: []registeredbot.Seat{filled(&thisPC)}}, h)
+
+	require.ErrorIs(t, service.Sync(t.Context()), registeredbot.ErrDeveloperMode)
+	h.startErr = nil
+	require.NoError(t, service.Sync(t.Context()))
+
+	assert.Equal(t, []string{"b1", "b1"}, h.startedOwed)
+}
+
+func TestSeats_SaysABotIsToBeBroughtAgainWhereTheChoiceIsOfOtherInstructions(t *testing.T) {
+	for name, step := range map[string]struct {
+		version int
+		want    bool
+	}{"changed since": {2, true}, "the same": {1, false}} {
+		t.Run(name, func(t *testing.T) {
+			repository := keeping()
+			repository.choices["acme/s1"] = registeredbot.Kept{Organization: "acme", Seat: "s1", Version: step.version}
+			service := seats(repository, &server{seats: []registeredbot.Seat{filled(&thisPC)}}, &pc{})
+
+			views, err := service.Seats(t.Context())
+
+			require.NoError(t, err)
+			require.Len(t, views, 1)
+			assert.Equal(t, step.want, views[0].BringAgain)
+		})
+	}
 }
 
 func TestSync_MakesNoBotOfInstructionsTheOwnerDidNotRead(t *testing.T) {

@@ -19,7 +19,7 @@ export interface paths {
         put?: never;
         /**
          * Start the OAuth flow, landing on a console path or an authorization request afterwards.
-         * @description The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it. `ageConfirmed` is held beside it, and only the callback that would make a new account reads it.
+         * @description The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body, so a path that names an invitation is in no URL sent to the provider (ADR-0006), and nothing in this answer repeats it. A callback that makes no account for want of `ageConfirmed` gives it back in the address of the site's `/register`, as it is in the address of `/login`. `ageConfirmed` is held beside it, and only the callback that would make a new account reads it.
          */
         post: operations["loginWithReturnPath"];
         delete?: never;
@@ -122,7 +122,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with a username or an email address and a password.
-         * @description Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Verifications live at one time are bounded, so this answers 429 under load rather than hashing (ADR-0030's shape). An account whose erasing has begun is refused 409 `account_erasing`, once its password was right. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+         * @description Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Tries that fail are counted for a name and the client together, for the name alone more loosely, for the client and for the deployment, and past any bound this answers 429 rather than hashing. A name no account holds is counted as one that has one, so a 429 says nothing of it either. An account whose erasing has begun is refused 409 `account_erasing`, once its password was right. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
          */
         post: operations["loginPassword"];
         delete?: never;
@@ -165,8 +165,8 @@ export interface paths {
         /**
          * Make an account or replace its password with a mailed code, and sign in.
          * @description With `nickname` it makes the account of the address, and without one it replaces the password of the account there is; either sets the `garam_session` cookie (ADR-0421). Replacing the password ends every other sign-in of the account and every other code of its address, and is told to the address by mail.
-         *     A code is good once, until its `expiresAt` and for five tries. A wrong one, one that lapsed or is spent, another address and an unknown `flow` are one refusal, 401 `code_rejected`. With a right code, a `nickname` for an address that has an account is 409 `account_exists`, and none for an address that has no account is 409 `account_absent`: nothing has changed then and the code is still good, so a client asks the person and sends it again the other way. An account whose erasing has begun is 409 `account_erasing`.
-         *     What the request says by itself is refused before the code is looked at, which costs no try: an address or a password out of bounds is 400, and a `nickname` without `ageConfirmed` true is 400 `age_unconfirmed`. Passwords hashed at one time are bounded, so this answers 429 under load. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+         *     A code is good once, until its `expiresAt` and for five tries. A wrong one, one that lapsed or is spent, another address and an unknown `flow` are one refusal, 401 `code_rejected`. With a right code, a `nickname` for an address that has an account is 409 `account_exists`, and none for an address that has no account is 409 `account_absent`: nothing has changed then and the code is still good, so a client asks the person and sends it again the other way. With a right code and no other, an address whose account's erasing has begun is 409 `account_erasing`, with a `nickname` or without: nothing has changed and the code is not spent. A wrong code says nothing of the account.
+         *     What the request says by itself is refused before the code is looked at, which costs no try: an address or a password out of bounds is 400, so is an empty `nickname`, and a `nickname` without `ageConfirmed` true is 400 `age_unconfirmed`. Passwords hashed at one time are bounded, so this answers 429 under load. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
          */
         post: operations["verifyEmailCode"];
         delete?: never;
@@ -429,7 +429,7 @@ export interface paths {
         /**
          * Ask for the signed-in user's account to be deleted.
          * @description Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
-         *     Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then.
+         *     Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
          */
         put: operations["requestMyDeletion"];
         post?: never;
@@ -7411,7 +7411,7 @@ export interface components {
              * @description The new password, bounded and handled as at registration.
              */
             password: string;
-            /** @description The name of the account to make. Absent, the password of the account there is is replaced. */
+            /** @description The name of the account to make. Absent, the password of the account there is is replaced. An empty one is 400, and is not read as absent. */
             nickname?: string;
             ageConfirmed?: components["schemas"]["AgeConfirmed"];
         };
@@ -7421,7 +7421,7 @@ export interface components {
              * @description When the account is erased; absent where no deletion was asked for. One that is past with `handOver` not empty is held up by those organizations.
              */
             dueAt?: string;
-            /** @description The organizations the person is the one active owner of. The deletion waits until each is handed over or deleted. */
+            /** @description The organizations the person owns that have no active owner but them, whether they are active there themselves or are suspended because they asked for the deletion. The deletion waits until each is handed over or deleted. */
             handOver: components["schemas"]["OwnedOrganization"][];
             /** @description How many apps the person connected for an organization, which asking disconnects. */
             connections: number;

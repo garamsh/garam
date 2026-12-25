@@ -181,10 +181,14 @@ paths:
         `/api/oauth/authorize?` that the site's `/login` was sent to
         continue to (ADR-0340); either is at most 2048 bytes, with no
         backslash, no control character and no dot segment. Anything
-        else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent
-        with it by the callback that completes, and expires with it. It
-        travels in the form body so a path that names an invitation
-        reaches no URL (ADR-0006), and nothing in the answer repeats it.
+        else is dropped and the login lands on `/console`. It is held
+        server-side with the login's state, spent with it by the
+        callback that completes, and expires with it. It travels in the
+        form body, so a path that names an invitation is in no URL sent
+        to the provider (ADR-0006), and nothing in this answer repeats
+        it. A callback that makes no account for want of `ageConfirmed`
+        gives it back in the address of the site's `/register`, as it is
+        in the address of `/login`.
         `ageConfirmed` is held beside it, and only the callback that
         would make a new account reads it.
       security: []
@@ -396,9 +400,11 @@ paths:
         sets the `garam_session` cookie. A wrong password and a username
         no account holds are refused identically — same status, same
         body — because telling them apart publishes the account list
-        (ADR-0041). Verifications live at one time are bounded, so this
-        answers 429 under load rather than hashing (ADR-0030's shape).
-        An account whose erasing has begun is refused 409
+        (ADR-0041). Tries that fail are counted for a name and the client
+        together, for the name alone more loosely, for the client and
+        for the deployment, and past any bound this answers 429 rather
+        than hashing. A name no account holds is counted as one that has
+        one, so a 429 says nothing of it either. An account whose erasing has begun is refused 409
         `account_erasing`, once its password was right. A body that is
         not `application/json` is 415, and one another site's page sent,
         by its `Origin`, is 403; a client that sends no `Origin` is
@@ -502,13 +508,15 @@ paths:
         409 `account_exists`, and none for an address that has no
         account is 409 `account_absent`: nothing has changed then and
         the code is still good, so a client asks the person and sends it
-        again the other way. An account whose erasing has begun is 409
-        `account_erasing`.
+        again the other way. With a right code and no other, an address
+        whose account's erasing has begun is 409 `account_erasing`, with
+        a `nickname` or without: nothing has changed and the code is not
+        spent. A wrong code says nothing of the account.
 
         What the request says by itself is refused before the code is
         looked at, which costs no try: an address or a password out of
-        bounds is 400, and a `nickname` without `ageConfirmed` true is
-        400 `age_unconfirmed`. Passwords hashed at one time are bounded,
+        bounds is 400, so is an empty `nickname`, and a `nickname`
+        without `ageConfirmed` true is 400 `age_unconfirmed`. Passwords hashed at one time are bounded,
         so this answers 429 under load. A body that is not
         `application/json` is 415, and one another site's page sent, by
         its `Origin`, is 403; a client that sends no `Origin` is served.
@@ -1136,7 +1144,8 @@ paths:
         `getMyDeletion` refuses it. The one active owner of an
         organization is refused 409 `last_owner` with the
         `organizations`, whether or not anybody else is in them: they
-        are handed over or deleted first. Nothing has changed then.
+        are handed over or deleted first. Nothing has changed then. Once
+        erasing has begun it is refused 409 `account_erasing`.
       responses:
         '200':
           description: The account is cut off, with the session cookie cleared.
@@ -16911,9 +16920,11 @@ components:
             The new password, bounded and handled as at registration.
         nickname:
           type: string
+          minLength: 1
           description: >-
             The name of the account to make. Absent, the password of the
-            account there is is replaced.
+            account there is is replaced. An empty one is 400, and is
+            not read as absent.
         ageConfirmed:
           $ref: '#/components/schemas/AgeConfirmed'
     AccountDeletion:
@@ -16930,8 +16941,10 @@ components:
         handOver:
           type: array
           description: >-
-            The organizations the person is the one active owner of. The
-            deletion waits until each is handed over or deleted.
+            The organizations the person owns that have no active owner
+            but them, whether they are active there themselves or are
+            suspended because they asked for the deletion. The deletion
+            waits until each is handed over or deleted.
           items:
             $ref: '#/components/schemas/OwnedOrganization'
         connections:

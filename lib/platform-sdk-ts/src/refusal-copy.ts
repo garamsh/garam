@@ -34,6 +34,7 @@ export type RefusalAnswer = {
 export type RefusalOperation =
   | "acceptInvitation"
   | "registerPassword"
+  | "requestEmailCode"
   | "decideDeviceCode"
   | "revokeSession"
   | "placeOrder";
@@ -77,6 +78,27 @@ const BY_OPERATION: Record<
     "404 not_found": INVITATION_NOT_FOUND,
     "409 failed_precondition": INVITATION_SPENT,
     "409 already_exists": "That username is taken. Choose another one.",
+  },
+  requestEmailCode: {
+    "429 resource_exhausted":
+      "Too many codes were asked for. Wait a while and try again.",
+  },
+};
+
+/**
+ * What a reason reads as where the operation that asked needs other
+ * words than `BY_REASON`'s: mail that carries a code to sign up with is
+ * nobody's invitation.
+ */
+const REASON_BY_OPERATION: Partial<
+  Record<RefusalOperation, Record<string, string>>
+> = {
+  requestEmailCode: {
+    mail_failed: "The email couldn't be sent. Try again in a moment.",
+    mail_suppressed:
+      "garam cannot send mail to this address. Use another one, or contact garam.",
+    mail_unconfigured:
+      "This garam doesn't send email, so an account can't be made with an address here.",
   },
 };
 
@@ -192,6 +214,15 @@ export function refusalCopy(
 ): string {
   // Own keys only: a reason is server text, and `constructor` is a key
   // every object answers.
+  const own =
+    operation === undefined ? undefined : REASON_BY_OPERATION[operation];
+  if (
+    own !== undefined &&
+    answer.reason !== undefined &&
+    Object.hasOwn(own, answer.reason)
+  ) {
+    return own[answer.reason];
+  }
   const byReason =
     answer.reason !== undefined && Object.hasOwn(BY_REASON, answer.reason)
       ? BY_REASON[answer.reason]

@@ -106,6 +106,8 @@ type Workspace struct {
 	// answer was lost, carries.
 	adapter string
 	writing string
+	// issued are the session's tokens of the last write.
+	issued []string
 	// rewriteDue is a Rewrite the wait took and the next pass has not yet answered.
 	rewriteDue bool
 	answer     access.Workspace
@@ -484,6 +486,15 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 	if tokens == nil {
 		stand = renewEvery
 	}
+	w.mu.Lock()
+	w.issued = nil
+	if tokens != nil {
+		w.issued = []string{tokens.Model.Token}
+		for _, token := range tokens.Tools {
+			w.issued = append(w.issued, token.Token)
+		}
+	}
+	w.mu.Unlock()
 	if err := w.write(ctx, adapter, files); err != nil {
 		return 0, err
 	}
@@ -890,4 +901,11 @@ func (w *Workspace) clients() (*http.Client, *tls.Config, error) {
 		}
 	}
 	return w.client, w.tlsConfig, nil
+}
+
+// Secrets are the tokens the workspace holds or is being written.
+func (w *Workspace) Secrets() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return append([]string{w.adapter, w.writing}, w.issued...)
 }

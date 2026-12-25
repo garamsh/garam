@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -47,6 +48,7 @@ type member struct {
 	name  string
 	drain *Drain
 	wake  Wake
+	stops Stops
 
 	mu sync.Mutex
 	// latest is the availability to report, nil while the bot is not assigned.
@@ -60,13 +62,15 @@ type member struct {
 	noItems bool
 	// noUsage is noItems of the usage reports (USAGE-2).
 	noUsage bool
+	// steps is what is held of the task in hand's steps.
+	steps stepReports
 
 	availability chan struct{}
 	queued       chan struct{}
 }
 
-// taskReport is one report of a task, or, where item or usage is set, of an item of it or of what its
-// harness said of its account's usage limits.
+// taskReport is one report of a task, or, where item, usage or steps is set, of an item of it, of what
+// its harness said of its account's usage limits or of its steps.
 type taskReport struct {
 	id   string
 	task hosting.Task
@@ -74,6 +78,7 @@ type taskReport struct {
 	itemID string
 	item   *hosting.Item
 	usage  *hosting.Usage
+	steps  *hosting.StepsReport
 }
 
 // path is where the report is put.
@@ -83,6 +88,9 @@ func (t taskReport) path(bot string) string {
 	}
 	if t.usage != nil {
 		return taskPath(bot, t.id) + hosting.UsageSuffix
+	}
+	if t.steps != nil {
+		return taskPath(bot, t.id) + hosting.StepsSuffix
 	}
 	return taskPath(bot, t.id)
 }
@@ -94,6 +102,9 @@ func (t taskReport) body() any {
 	}
 	if t.usage != nil {
 		return t.usage
+	}
+	if t.steps != nil {
+		return t.steps
 	}
 	return t.task
 }
@@ -126,6 +137,7 @@ func (r *reports) close() {
 	for _, m := range r.members {
 		m.mu.Lock()
 		m.closing, m.latest = true, nil
+		m.steps.reset()
 		m.mu.Unlock()
 		signal(m.queued)
 	}
@@ -194,6 +206,7 @@ func (m *member) endLocked(outcome TaskOutcome, from []TaskLink) {
 		Summary: m.summary, Outcome: string(outcome), Links: links(from), Message: m.message,
 	}})
 	m.task = ""
+	m.steps.reset()
 }
 
 // TaskStarted queues the report of a task taken (TASK-2). A part started again that takes the message of the
@@ -354,7 +367,7 @@ func (r *reports) sendTasks(m *member) {
 		}
 		next := m.tasks[0]
 		m.mu.Unlock()
-		err := r.client.put(r.ctx, next.path(m.name), next.body())
+		watched, err := r.sendTask(m.name, next)
 		if r.ctx.Err() != nil {
 			return
 		}
@@ -364,22 +377,51 @@ func (r *reports) sendTasks(m *member) {
 			continue
 		}
 		var refused *hostingRefusal
-		unknown := (next.item != nil || next.usage != nil) && errors.As(err, &refused) && refused.status == http.StatusNotFound
+		unknown := (next.item != nil || next.usage != nil || next.steps != nil) && errors.As(err, &refused) && refused.status == http.StatusNotFound
 		if err != nil && !unknown {
 			r.options.Logger.Warn("task report refused; dropped", "bot", m.name, "task", next.id, "error", err)
 		}
 		retry.reset()
 		m.mu.Lock()
 		m.tasks = m.tasks[1:]
+		if err == nil && next.steps != nil && next.id == m.task {
+			m.steps.watched = watched
+			m.sendWaitingLocked()
+		}
 		switch {
 		case unknown && next.item != nil:
 			// A place of an earlier release takes no item: the rest queued are dropped too (ITEM-3).
 			m.noItems = true
 			m.tasks = slices.DeleteFunc(m.tasks, func(t taskReport) bool { return t.item != nil })
+		case unknown && next.steps != nil:
+			// A place of an earlier release takes no steps (STEPS-1).
+			m.steps.reset()
+			m.steps.off = true
+			m.tasks = slices.DeleteFunc(m.tasks, func(t taskReport) bool { return t.steps != nil })
 		case unknown:
 			m.noUsage = true
 			m.tasks = slices.DeleteFunc(m.tasks, func(t taskReport) bool { return t.usage != nil })
 		}
 		m.mu.Unlock()
 	}
+}
+
+// sendTask puts one report of a task, and answers whether somebody reads the steps of one of steps.
+func (r *reports) sendTask(bot string, report taskReport) (watched bool, err error) {
+	if report.steps == nil {
+		return false, r.client.put(r.ctx, report.path(bot), report.body())
+	}
+	encoded, err := json.Marshal(report.steps)
+	if err != nil {
+		return false, err
+	}
+	answer, err := r.client.call(r.ctx, http.MethodPut, report.path(bot), nil, encoded, hostingTimeout)
+	if err != nil {
+		return false, err
+	}
+	var said hosting.StepsAnswer
+	if err := json.Unmarshal(answer, &said); err != nil {
+		return false, errors.New("the hosting server answered no steps answer")
+	}
+	return said.Watched, nil
 }

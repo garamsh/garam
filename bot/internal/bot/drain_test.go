@@ -18,6 +18,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 )
 
@@ -91,6 +92,10 @@ func (r *taskReports) TaskEnded(outcome bot.TaskOutcome, _ []bot.TaskLink) {
 func (r *taskReports) Item(_, summary string, outcome bot.TaskOutcome, steps []string) {
 	r.add(strings.TrimSpace("item " + summary + " " + string(outcome) + " " + strings.Join(steps, ",")))
 }
+
+func (r *taskReports) Step(daemon.StepContent)   {}
+func (r *taskReports) Output(daemon.StepContent) {}
+func (r *taskReports) Heard()                    {}
 
 func (r *taskReports) Usage(said agent.Usage) {
 	raw, _ := json.Marshal(said)

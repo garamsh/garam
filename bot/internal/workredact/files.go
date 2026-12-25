@@ -27,11 +27,13 @@ var (
 	public = []string{"known_hosts", "known_hosts.old", "config", "authorized_keys"}
 	// environ is the file that says a process's environment.
 	environ = regexp.MustCompile(`(?:^|/)proc/[^/]+(?:/task/[^/]+)?/environ$`)
+	// oneOf is a pattern's bracket that holds one character, and so says that character.
+	oneOf = regexp.MustCompile(`\[([^\]\[!^\\-])\]`)
 )
 
 // secretFile says whether the file at p, or a file the pattern p matches, is one that holds secrets.
 func secretFile(p string) bool {
-	p = strings.ToLower(strings.ReplaceAll(p, `\`, "/"))
+	p = oneOf.ReplaceAllString(strings.ToLower(strings.ReplaceAll(p, `\`, "/")), "$1")
 	if environ.MatchString(p) {
 		return true
 	}
@@ -49,7 +51,9 @@ func secretFile(p string) bool {
 	switch {
 	case strings.Contains(folder, "/.ssh/") && !strings.HasSuffix(name, ".pub") && !slices.Contains(public, name):
 		return name != ".ssh"
-	case strings.Contains(folder, "/.aws/") && glob >= 0:
+	case name == ".ssh":
+		return true
+	case (strings.Contains(folder, "/.aws/") || strings.Contains(folder, "/.kube/")) && glob >= 0:
 		return true
 	// jq writes a member of each of a list as .items[].key.
 	case strings.Contains(name, "[]"):
@@ -58,7 +62,7 @@ func secretFile(p string) bool {
 	// A pattern names a secret file where what it says before its first sign does, or where it
 	// matches one and says enough of its name.
 	if glob >= 0 {
-		if glob >= 3 && slices.ContainsFunc(secretNames, func(secret string) bool {
+		if (glob >= 3 || glob == 2 && name[0] == '.') && slices.ContainsFunc(secretNames, func(secret string) bool {
 			matched, err := path.Match(name, secret)
 			return err == nil && matched
 		}) {

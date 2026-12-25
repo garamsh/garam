@@ -2,6 +2,7 @@ package workredact_test
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"math/rand/v2"
 	"net/url"
 	"strings"
@@ -110,6 +111,7 @@ func TestStream_HoweverTheTextIsCut(t *testing.T) {
 func FuzzStream(f *testing.F) {
 	f.Add(sample, uint64(1))
 	f.Add("a"+placed+"b\n-----BEGIN X-----\n", uint64(7))
+	f.Add("\x1b]8;;x\x07 %25 \\u0041 \x1b(B"+placed, uint64(3))
 	f.Fuzz(func(t *testing.T, text string, seed uint64) {
 		r := workredact.New([]string{placed})
 		random := rand.New(rand.NewPCG(seed, seed))
@@ -129,6 +131,7 @@ func TestReadsSecrets(t *testing.T) {
 		"certs/server.pem", "cat ~/.aws/credentials", "~/.docker/config.json", "docker --env-file=prod.env up",
 		"config/secrets.yaml", "cat .env*", "cat .env[a-z]", "cat {a,.env}", "git show HEAD:id_rsa",
 		"cat ~/.ssh/*", "cat ~/.aws/*", "cp id_rsa.bak x", "cat /proc/self/environ", "cat /proc/1234/environ",
+		"cat .e*", "cat [.]env", "cat ~/.kube/*", "tar c ~/.ssh",
 	} {
 		assert.True(t, workredact.ReadsSecrets(subject), subject)
 	}
@@ -143,21 +146,59 @@ func TestReadsSecrets(t *testing.T) {
 // A value the place knows is found however a tool writes it.
 func TestText_AValueWrittenAnotherWay(t *testing.T) {
 	value := "p@ss w/rd&" + "<91c2>+more"
-	r := workredact.New([]string{value})
+	other := "p/a&b" + "!c*d(e)"
+	korean := "비밀한-" + "값이다"
+	r := workredact.New([]string{value, other, korean})
+	inner, err := json.Marshal(map[string]string{"v": other + "\n" + korean})
+	require.NoError(t, err)
+	twice, err := json.Marshal(string(inner))
+	require.NoError(t, err)
 	for name, written := range map[string]string{
-		"JSON":                   `p@ss w/rd\u0026\u003c91c2\u003e+more`,
-		"a URL's query":          url.QueryEscape(value),
-		"a URL's path":           url.PathEscape(value),
-		"base64":                 base64.StdEncoding.EncodeToString([]byte(value)),
-		"base64 after a byte":    base64.StdEncoding.EncodeToString([]byte("a" + value)),
-		"base64 after two":       base64.URLEncoding.EncodeToString([]byte("ab" + value + "cd")),
-		"a colour through it":    value[:4] + "\x1b[01;31m\x1b[K" + value[4:] + "\x1b[m",
-		"a colour through a key": "ghp_\x1b[01;31m" + strings.Repeat("a1B2", 9) + "\x1b[0m",
+		"JSON":                `p@ss w/rd\u0026\u003c91c2\u003e+more`,
+		"a URL's query":       url.QueryEscape(value),
+		"a URL's path":        url.PathEscape(value),
+		"every sign escaped":  "p/a%26b%21c%2Ad%28e%29",
+		"small hex":           "p%2fa%26b!c*d(e)",
+		"an escaped slash":    `p\/a&b!c*d(e)`,
+		"JSON inside JSON":    string(twice),
+		"Korean escapes":      `\ube44\ubc00\ud55c-\uac12\uc774\ub2e4`,
+		"base64":              base64.StdEncoding.EncodeToString([]byte(value)),
+		"base64 after a byte": base64.StdEncoding.EncodeToString([]byte("a" + value)),
+		"base64 after two":    base64.URLEncoding.EncodeToString([]byte("ab" + value + "cd")),
 	} {
 		got := r.Text("out: " + written + " done")
 
 		assert.Contains(t, got, workredact.Mark, name)
-		assert.Less(t, len(got), len("out: "+workredact.Mark+" done")+12, "%s: %q", name, got)
+		for _, part := range []string{"91c2", "w/rd", "c%2Ad", "c*d", "ube44", "ub2e4", "값이다"} {
+			assert.NotContains(t, got, part, "%s: %q", name, got)
+		}
+	}
+}
+
+// Terminal codes are taken out of a text before anything is looked for, so none parts a secret or
+// carries one.
+func TestText_TerminalCodes(t *testing.T) {
+	known := "Tr0ub4" + "dor&3xyz"
+	r := workredact.New([]string{known})
+	token := "ghp_" + strings.Repeat("a1B2", 9)
+	for in, want := range map[string]string{
+		"a \x1b]8;;https://kim:hunter2@h/\x07link\x1b]8;;\x07 b":  "a link b",
+		"\x1b]0;" + known + "\x07ok":                              "ok",
+		"\x1bP" + known + "\x1b\\ok":                              "ok",
+		"Tr0ub4\x1b(B\x1b[mdor&3xyz":                              "[redacted]",
+		"Tr0ub4\x0f\bdor&3xyz":                                    "[redacted]",
+		"Tr0ub4\u009b1mdor&3xyz":                                  "[redacted]",
+		"Tr0ub4\x9b31mdor&3xyz":                                   "[redacted]",
+		"\x1b[01;31m\x1b[K" + token + "\x1b[m\x1b[K":              "[redacted]",
+		"ghp_\x1b[01;31m" + strings.Repeat("a1B2", 9) + "\x1b[0m": "[redacted]",
+		"\x1b[32m통과\x1b[0m\ttab":                                  "통과\ttab",
+		"\x1b]0;a title never closed\nDB_PASSWORD=swordfish":      "\nDB_PASSWORD=[redacted]",
+	} {
+		assert.Equal(t, want, r.Text(in), "%q", in)
+		for at := range len(in) {
+			s := r.Stream()
+			require.Equal(t, want, s.Write(in[:at])+s.Write(in[at:])+s.End(), "%q cut at %d", in, at)
+		}
 	}
 }
 
@@ -195,4 +236,15 @@ func TestText_AValueThatRepeatsTakesTimeInProportion(t *testing.T) {
 
 	assert.Equal(t, workredact.Mark, got)
 	assert.Less(t, time.Since(began), 2*time.Second)
+}
+
+func TestText_ALongLineOfEscapesTakesAMoment(t *testing.T) {
+	r := workredact.New([]string{placed})
+	for _, part := range []string{`\`, "%25", `\u0041`, "\x1b[1m", "\x1b]", "tokens: 5, "} {
+		began := time.Now()
+
+		r.Text(strings.Repeat(part, 256<<10/len(part)))
+
+		assert.Less(t, time.Since(began), 5*time.Second, part)
+	}
 }

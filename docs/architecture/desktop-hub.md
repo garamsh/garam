@@ -1337,7 +1337,8 @@ signs.
 - [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
   — the hub serves `name_work` to every bot but an errand's, whatever an
   automation allows, checks the name by `hubtool.ReadWork` and keeps
-  nothing of the call. Not built: the hub keeps each work's name, steps
+  nothing of the call. The check goes by the form of a secret: a token
+  written in parts joined by hyphens is not told from a word. Not built: the hub keeps each work's name, steps
   and output in `hub.db` with the chat, the name on the work of the
   message its call comes from, and sends garam the name alone, for the
   bot's owner

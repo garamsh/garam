@@ -67,6 +67,7 @@ func TestWorkName_FindsASecretThatIsParted(t *testing.T) {
 	for _, name := range []string{
 		"ghp_" + "a1B2a1B2a1\u200bB2a1B2a1B2a1B2a1B2a1B2", "AKIA\n" + "ABCDEFGHIJKLMNOP",
 		"deploy with AKIA " + "ABCDEFGH IJKLMNOP now", "token: swordfish", "password: correct horse battery",
+		"API key: hunter2", "secret key: hunter2", "curl -u kim:48213977",
 		"\u3164", "\u2800\u2800", "\ufe0f",
 	} {
 		got, ok := hubtool.WorkName(name)

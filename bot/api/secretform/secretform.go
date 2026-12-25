@@ -30,33 +30,55 @@ var forms = []*regexp.Regexp{
 	regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://([^/\s"'?#]+)@`),
 }
 
-// assigned matches a name about to be given a value: by = or : or =>, or a long flag by a space. The
-// value is read apart, and only after a name that says secret, so that no byte is read twice. The
-// groups are a flag's name, another name, and the sign after it.
-var assigned = regexp.MustCompile(`(?:(--[A-Za-z0-9-]+)(?:=|[ \t]+)|([\p{L}\p{N}_.-]+)\\?["']?[ \t]*(=>|:=|=|:)[ \t]*)`)
+// assigned matches a name about to be given a value: by a sign, or a long flag by a space. A name may
+// be a key's, written as words, and may close a subscript, as in environ["KEY"]=. The value is read
+// apart, and only after a name that says secret, so that no byte is read twice. The groups are a
+// flag's name, another name, and the sign after it.
+var assigned = regexp.MustCompile(`(?:(--[A-Za-z0-9-]+)(?:=|[ \t]+)|` +
+	`((?:(?i:api|secret|private|access|auth|signing|encryption|master|client|account|deploy)[ \t]+)+(?i:keys?)|[\p{L}\p{N}_.-]+)` +
+	`\\?["']?[ \t]*\]?[ \t]*(===|==|=>|:=|=|:|：)[ \t]*)`)
+
+// shortFlags are the passwords a command takes by a short flag: where tool is on the line, what
+// stands after flag is the password.
+var shortFlags = []struct{ tool, flag *regexp.Regexp }{
+	// mysql takes it written against -p, and asks for it where a space follows.
+	{regexp.MustCompile(`\b(?:mysql|mysqldump|mysqladmin|mysqlimport|mariadb|mariadb-dump|mariadb-admin)\b`), regexp.MustCompile(`[ \t]-p`)},
+	{regexp.MustCompile(`\bsshpass\b`), regexp.MustCompile(`[ \t]-p[ \t]*`)},
+	{regexp.MustCompile(`\bredis-cli\b`), regexp.MustCompile(`[ \t]-a[ \t]+`)},
+	{regexp.MustCompile(`-[a-z]*(?:store|key)pass\b`), regexp.MustCompile(`-[a-z]*(?:store|key)pass[ \t]+`)},
+}
 
 var (
-	// curlUser matches up to the password of curl's -u name:password.
-	curlUser = regexp.MustCompile(`(?:^|\s)(?:-u|-U|--user|--proxy-user)(?:[ \t]+|=)?(["']?)[^\s"':=]+:`)
-	// mysqlTool is a command whose -p takes the password written against it.
-	mysqlTool     = regexp.MustCompile(`\b(?:mysql|mysqldump|mysqladmin|mysqlimport|mariadb|mariadb-dump|mariadb-admin)\b`)
-	mysqlPassword = regexp.MustCompile(`[ \t]-p`)
-	digits        = regexp.MustCompile(`^[0-9]+$`)
+	// userFlag matches up to the password of -u name:password, as curl takes it.
+	userFlag = regexp.MustCompile(`(?:^|\s)(?:-[A-Za-z]*[uU]|--user|--proxy-user)(?:[ \t]+|=)?(?:(")[^":]*:|(')[^':]*:|[^\s"':=]+:)`)
+	curl     = regexp.MustCompile(`\bcurl\b`)
+	// element and pair are a name and its value as XML and a list of variables write them.
+	element = regexp.MustCompile(`<([A-Za-z][A-Za-z0-9_.:-]*)(?:[ \t][^<>]*)?>([^<]+)`)
+	pair    = regexp.MustCompile(`"(?:name|key)"[ \t]*:[ \t]*"([^"]*)"[ \t]*,[ \t]*"value"[ \t]*:[ \t]*"((?:[^"\\]|\\.)*)`)
+	// position is what follows a source file's name in a message about one of its lines.
+	position   = regexp.MustCompile(`^[0-9]+(?::|$)`)
+	sourceFile = regexp.MustCompile(`\.(?:c|cc|cpp|go|h|java|js|jsx|kt|md|py|rb|rs|swift|ts|tsx)$`)
+	// count is a value that is a number of things and nothing else.
+	count = regexp.MustCompile(`^[0-9]+(?:$|[ ,;)\]}"'\\])`)
+	// upperKey is a variable that is some key, as STRIPE_KEY.
+	upperKey = regexp.MustCompile(`^[A-Z0-9_]*[A-Z0-9]_KEYS?$`)
 )
 
 // The words of a name that say its value is a secret.
 var (
 	secretWords = []string{
 		"secret", "secrets", "token", "tokens", "password", "passwords", "passwd", "passwds", "pass",
-		"passes", "pwd", "pwds", "passphrase", "passphrases", "apikey", "apikeys", "secretkey",
-		"accesskey", "privatekey", "credential", "credentials", "cookie", "cookies", "authorization",
-		"비밀번호", "암호",
+		"passes", "passcode", "pw", "pwd", "pwds", "passphrase", "passphrases", "apikey", "apikeys",
+		"secretkey", "accesskey", "privatekey", "credential", "credentials", "cookie", "cookies",
+		"authorization", "비밀번호", "암호",
 	}
 	// secretEnds are what a word that runs two together ends with.
 	secretEnds = []string{
 		"password", "passwords", "passwd", "token", "tokens", "apikey", "apikeys", "secretkey",
 		"accesskey", "privatekey",
 	}
+	// countWords name a number of things as often as a secret.
+	countWords = []string{"tokens", "pass", "passes"}
 	// keyKinds are the words before "key" that make it a secret one; "key" alone is a map's or a
 	// table's as often as not.
 	keyKinds = []string{
@@ -65,7 +87,8 @@ var (
 	}
 )
 
-// words parts name as _ - . and capitals do, in lower case and without the digits that number them.
+// words parts name as spaces, _ - . and capitals do, in lower case and without the digits that number
+// them.
 func words(name string) []string {
 	var found []string
 	var word []rune
@@ -77,7 +100,7 @@ func words(name string) []string {
 	}
 	runes := []rune(name)
 	for i, r := range runes {
-		if r == '_' || r == '-' || r == '.' {
+		if strings.ContainsRune("_-. \t", r) {
 			part()
 			continue
 		}
@@ -97,17 +120,25 @@ func isUpper(r rune) bool { return r >= 'A' && r <= 'Z' }
 
 func isLower(r rune) bool { return r >= 'a' && r <= 'z' }
 
-// namesSecret says whether one of name's words is a secret's.
-func namesSecret(name string) bool {
+// secretWord answers the word of name that says its value is a secret.
+func secretWord(name string) (string, bool) {
 	parts := words(name)
 	for i, w := range parts {
 		if slices.Contains(secretWords, w) ||
 			slices.ContainsFunc(secretEnds, func(end string) bool { return strings.HasSuffix(w, end) }) ||
 			(w == "key" || w == "keys") && i > 0 && slices.Contains(keyKinds, parts[i-1]) {
-			return true
+			return w, true
 		}
 	}
-	return false
+	if upperKey.MatchString(name) {
+		return "key", true
+	}
+	return "", false
+}
+
+func namesSecret(name string) bool {
+	_, ok := secretWord(name)
+	return ok
 }
 
 // namesLine says whether name's value is the whole rest of its line however it is written, as a
@@ -139,22 +170,55 @@ func quoted(line string, at int) (from, to int, ok bool) {
 		}
 		return at + 2, len(line), true
 	case strings.HasPrefix(rest, `"`), strings.HasPrefix(rest, `'`):
-		for i := at + 1; i < len(line); i++ {
-			switch line[i] {
-			case '\\':
-				i++
-			case rest[0]:
-				return at + 1, i, true
-			}
-		}
-		return at + 1, len(line), true
+		return at + 1, closing(line, at), true
 	}
 	return 0, 0, false
+}
+
+// closing answers where the quote that opens at at is closed, or the line's end.
+func closing(line string, at int) int {
+	for i := at + 1; i < len(line); i++ {
+		switch line[i] {
+		case '\\':
+			i++
+		case line[at]:
+			return i
+		}
+	}
+	return len(line)
+}
+
+// joined answers where a value goes on to where more is written against its closing quote at at, as a
+// shell joins them: to the next space outside quotes. ok is false where nothing is.
+func joined(line string, at int) (end int, ok bool) {
+	i := at + 1
+	if i >= len(line) || line[at] != '"' && line[at] != '\'' || strings.IndexByte(" \t\r\n,;}])&|<>:", line[i]) >= 0 {
+		return 0, false
+	}
+	for i < len(line) && strings.IndexByte(" \t\r\n", line[i]) < 0 {
+		switch line[i] {
+		case '\\':
+			i += 2
+		case '"', '\'':
+			i = closing(line, i) + 1
+		default:
+			i++
+		}
+	}
+	return min(i, len(line)), true
 }
 
 // word answers where the run of line from at that holds no space ends.
 func word(line string, at int) int {
 	if end := strings.IndexAny(line[at:], " \t\r\n"); end >= 0 {
+		return at + end
+	}
+	return len(line)
+}
+
+// rest answers where the line that at is in ends.
+func rest(line string, at int) int {
+	if end := strings.IndexAny(line[at:], "\r\n"); end >= 0 {
 		return at + end
 	}
 	return len(line)
@@ -176,24 +240,40 @@ func named(line string) []assignment {
 			continue
 		}
 		var name, sign string
-		if at[2] >= 0 {
+		start := at[2]
+		if start >= 0 {
 			name = line[at[2]:at[3]]
 		} else {
+			start = at[4]
 			name, sign = line[at[4]:at[5]], line[at[6]:at[7]]
 		}
+		secret, ok := secretWord(name)
 		// "--- PASS: TestX" is how a test says it passed.
-		if !namesSecret(name) || name == "PASS" && sign == ":" {
+		if !ok || name == "PASS" && strings.HasSuffix(line[:start], "--- ") {
+			continue
+		}
+		colon := sign == ":" || sign == "："
+		if colon && sourceFile.MatchString(name) && position.MatchString(line[at[1]:]) {
+			continue
+		}
+		// A count is told from the value's head, so that one that is skipped costs no more.
+		head := at[1]
+		for head < len(line) && strings.IndexByte(`\"'`, line[head]) >= 0 {
+			head++
+		}
+		if slices.Contains(countWords, secret) && count.MatchString(line[head:]) {
 			continue
 		}
 		from, to, ok := quoted(line, at[1])
-		if !ok {
-			from = at[1]
-			switch {
-			case sign != "" && (sign == ":" || sign == "=>" || namesLine(name)):
-				to = len(strings.TrimRight(line, "\r\n"))
-			default:
-				to = word(line, from)
+		switch {
+		case ok:
+			if end, more := joined(line, to); more {
+				to = end
 			}
+		case colon || sign == "=>" || sign != "" && namesLine(name):
+			from, to = at[1], rest(line, at[1])
+		default:
+			from, to = at[1], word(line, at[1])
 		}
 		if from < to {
 			found = append(found, assignment{name, sign, Span{from, to}})
@@ -203,47 +283,68 @@ func named(line string) []assignment {
 	return found
 }
 
-// given answers the passwords line gives a command by a short flag.
+// given answers the passwords line gives a command by a short flag, and the values of names written
+// as XML and as a list of variables write them.
 func given(line string) []Span {
 	var found []Span
 	read := 0
-	for _, at := range curlUser.FindAllStringSubmatchIndex(line, -1) {
+	curled := curl.MatchString(line)
+	for _, at := range userFlag.FindAllStringSubmatchIndex(line, -1) {
 		if at[0] < read {
 			continue
 		}
 		from, to := at[1], word(line, at[1])
-		if quote := line[at[2]:at[3]]; quote != "" {
+		var quote string
+		for group := 2; group < len(at); group += 2 {
+			if at[group] >= 0 {
+				quote = line[at[group]:at[group+1]]
+			}
+		}
+		if quote != "" {
 			to = len(line)
 			if end := strings.Index(line[from:], quote); end >= 0 {
 				to = from + end
 			}
 		}
-		// -u 1000:1000 is a user and a group.
-		if from < to && !digits.MatchString(line[from:to]) {
+		// -u 1000:1000 is a user and a group, unless curl is given it.
+		user := line[strings.LastIndexAny(line[:from-1], " \t=uU")+1 : from-1]
+		ids := digits.MatchString(user) && digits.MatchString(line[from:to])
+		if from < to && (!ids || curled) {
 			found = append(found, Span{from, to})
 		}
 		read = to
 	}
-	tool := mysqlTool.FindStringIndex(line)
-	if tool == nil {
-		return found
-	}
-	read = tool[1]
-	for _, at := range mysqlPassword.FindAllStringIndex(line, -1) {
-		if at[0] < read {
+	for _, short := range shortFlags {
+		tool := short.tool.FindStringIndex(line)
+		if tool == nil {
 			continue
 		}
-		from, to, ok := quoted(line, at[1])
-		if !ok {
-			from, to = at[1], word(line, at[1])
+		read = 0
+		for _, at := range short.flag.FindAllStringIndex(line, -1) {
+			if at[0] < read {
+				continue
+			}
+			from, to, ok := quoted(line, at[1])
+			if !ok {
+				from, to = at[1], word(line, at[1])
+			}
+			if from < to {
+				found = append(found, Span{from, to})
+			}
+			read = max(to, at[1])
 		}
-		if from < to {
-			found = append(found, Span{from, to})
+	}
+	for _, form := range []*regexp.Regexp{element, pair} {
+		for _, at := range form.FindAllStringSubmatchIndex(line, -1) {
+			if namesSecret(line[at[2]:at[3]]) && at[4] < at[5] {
+				found = append(found, Span{at[4], at[5]})
+			}
 		}
-		read = max(to, at[1])
 	}
 	return found
 }
+
+var digits = regexp.MustCompile(`^[0-9]+$`)
 
 // Find answers what in line has the form of a secret, in no order, and spans that overlap. A key
 // block is told apart by [BlockBegins] and [BlockEnds], since it spans lines. It takes time that
@@ -276,26 +377,33 @@ func alone(line string) []Span {
 func HasForm(line string) bool { return len(alone(line)) > 0 }
 
 // HoldsInName is [Holds] for a short line a model names something with, where a heading such as "fix
-// token: refresh flow" gives a name no value: after a colon, plain words that are two or more are let
-// pass, except after a password's name.
+// token: refresh flow" gives a name no value. After a colon, plain words are let pass: two or more of
+// them, or one after a key's name, as in "API key: rotation". A password's, a secret's and a
+// credential's name lets none pass.
 func HoldsInName(line string) bool {
 	if _, block := BlockBegins(line); block || HasForm(line) || len(given(line)) > 0 {
 		return true
 	}
 	return slices.ContainsFunc(named(line), func(a assignment) bool {
-		return a.sign != ":" || namesPassword(a.name) || !phrase(line[a.Start:a.End])
+		word, _ := secretWord(a.name)
+		least := 2
+		if word == "key" || word == "keys" {
+			least = 1
+		}
+		return a.sign != ":" && a.sign != "：" || guarded(a.name) || !phrase(line[a.Start:a.End], least)
 	})
 }
 
-func namesPassword(name string) bool {
+func guarded(name string) bool {
 	return slices.ContainsFunc(words(name), func(w string) bool {
-		return strings.HasPrefix(w, "pass") || strings.HasPrefix(w, "pwd") || w == "암호" || w == "비밀번호" ||
+		return strings.HasPrefix(w, "pass") || strings.HasPrefix(w, "pw") || strings.HasPrefix(w, "secret") ||
+			strings.HasPrefix(w, "credential") || w == "암호" || w == "비밀번호" ||
 			strings.HasSuffix(w, "password") || strings.HasSuffix(w, "passwords") || strings.HasSuffix(w, "passwd")
 	})
 }
 
-// phrase says whether value is two or more words of letters alone, capitals only at their heads.
-func phrase(value string) bool {
+// phrase says whether value is least or more words of letters alone, capitals only at their heads.
+func phrase(value string, least int) bool {
 	fields := strings.Fields(value)
 	for _, field := range fields {
 		for i, r := range field {
@@ -304,7 +412,7 @@ func phrase(value string) bool {
 			}
 		}
 	}
-	return len(fields) > 1
+	return len(fields) >= least
 }
 
 var (

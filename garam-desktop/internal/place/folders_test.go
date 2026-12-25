@@ -106,6 +106,23 @@ func TestDeleteNow_LeavesTheFolders(t *testing.T) {
 	assert.Empty(t, daemon.asked, "nobody was asked about them")
 }
 
+func TestDeleteErrandBot_RemovesItsFoldersForGood(t *testing.T) {
+	daemon := serveKeeping(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	require.NoError(t, client.DeclareErrand(t.Context(), "errand-1", "mira", "a soul", "instructions"))
+
+	require.ErrorIs(t, client.DeleteErrandBot(t.Context(), "mira"), place.ErrOwnerConflict)
+	require.NoError(t, client.DeleteErrandBot(t.Context(), "errand-1"))
+
+	assert.Equal(t, []string{`/daemon/v1alpha1/objects/Bot/errand-1/folders/remove {"permanent":true,"conversations":true}`},
+		daemon.asked)
+	_, err = client.Describe(t.Context(), "errand-1")
+	require.ErrorIs(t, err, place.ErrNotFound)
+	require.NoError(t, client.DeleteErrandBot(t.Context(), "errand-1"), "one that is gone is removed")
+}
+
 func TestDeleteAfterTask_KeepsTheBotWhereTheMoveFails(t *testing.T) {
 	daemon := serveKeeping(t)
 	daemon.broken = true

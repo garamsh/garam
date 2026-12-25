@@ -129,7 +129,7 @@ func TestBotFolders_TheDeleteEndsTheChatAsItWasAsked(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			serveFolderDaemon(t, false, v1alpha1.ErrTrashUnavailable)
 			ended := &endedChats{}
-			service := app.WithChats(app.NewPlaceService(place.New(nil), nil, nil), ended)
+			service := app.NewPlaceService(place.New(nil), nil, nil, app.WithChats(ended))
 			require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
 				Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 				Environment: place.Environment{Files: "Bot", Size: place.StandardClass},

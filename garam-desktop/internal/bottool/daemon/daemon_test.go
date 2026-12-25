@@ -72,6 +72,9 @@ type hub struct {
 	// check is how often the server reads which connectors the bots are
 	// given, where it is set.
 	check time.Duration
+	// errands answers the calls of the bots that do errands, nil for
+	// none.
+	errands daemon.Errands
 }
 
 func newHub(t *testing.T, bots ...string) *hub {
@@ -130,10 +133,14 @@ func placeHub(t *testing.T, bots ...string) *hub {
 func (h *hub) run(t *testing.T, republish time.Duration) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
+	var opts []daemon.Option
+	if h.errands != nil {
+		opts = append(opts, daemon.WithErrands(h.errands))
+	}
 	tools := daemon.New(
 		bottool.NewService(h.messages, h.participants, h.documents, noBoard{}, bottool.Coworks{}, h.connectors, h.secrets, never),
 		h.participants,
-		place.New(nil), place.ClockSleep)
+		place.New(nil), place.ClockSleep, opts...)
 	if republish > 0 {
 		daemon.SetRepublish(tools, republish)
 	}

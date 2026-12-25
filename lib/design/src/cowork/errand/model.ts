@@ -90,7 +90,11 @@ export interface AssignBot {
   line?: string;
   // Absent where it is not told; no mark is drawn then.
   status?: ErrandBotStatus;
-  // Why it cannot be picked: it is switched off, or the engine it runs
-  // on takes no task yet. A bot whose PC is off can be picked.
-  unavailable?: { why: "off" } | { why: "engine"; engine: string };
+  // Why it cannot be picked: it is switched off, the engine it runs on
+  // takes no task yet, or what its PC says of it, as the app puts it.
+  // A bot whose PC is off can be picked.
+  unavailable?:
+    | { why: "off" }
+    | { why: "engine"; engine: string }
+    | { why: "pc"; said: string };
 }

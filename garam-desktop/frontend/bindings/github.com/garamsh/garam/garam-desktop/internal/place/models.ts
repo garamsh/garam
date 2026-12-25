@@ -81,6 +81,12 @@ export interface Bot {
     "fault": Fault;
 
     /**
+     * KeySpent says the Bot has no tokens of its model key left for the
+     * day, which the hub knows and the daemon does not.
+     */
+    "keySpent"?: boolean;
+
+    /**
      * Garam names the garam declaration a Bot garam applied comes from,
      * nil for the place's own Bot.
      */

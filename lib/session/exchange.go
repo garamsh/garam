@@ -60,6 +60,15 @@ func (e *ExchangeRefusal) Error() string {
 // key as its jwk header, and carries proofJWK as cnf.jwk
 // (garam-server ADR-0372). A session bound to no key is signed out.
 func (s *Session) ExchangeForBot(ctx context.Context, bot string, proofJWK json.RawMessage, audience string, scope []string) (BotToken, error) {
+	return s.exchangeForBot(ctx, bot, "", proofJWK, audience, scope)
+}
+
+// exchangeForBot is ExchangeForBot for one errand of the bot where
+// errand names it (garam-server ADR-0395): the token then opens that
+// errand's task alone.
+func (s *Session) exchangeForBot(
+	ctx context.Context, bot, errand string, proofJWK json.RawMessage, audience string, scope []string,
+) (BotToken, error) {
 	var public jose.JSONWebKey
 	if err := public.UnmarshalJSON(proofJWK); err != nil || !public.IsPublic() {
 		return BotToken{}, errorx.New(errorx.KindInvalidArgument, "the proof key is not a public JSON Web Key")
@@ -101,7 +110,7 @@ func (s *Session) ExchangeForBot(ctx context.Context, bot string, proofJWK json.
 		if err != nil {
 			return nil, err
 		}
-		return url.Values{
+		form := url.Values{
 			"grant_type":           {tokenExchangeGrant},
 			"subject_token":        {subject},
 			"subject_token_type":   {accessTokenType},
@@ -110,7 +119,11 @@ func (s *Session) ExchangeForBot(ctx context.Context, bot string, proofJWK json.
 			"requested_token_type": {jwtTokenType},
 			"audience":             {audience},
 			"scope":                {strings.Join(scope, " ")},
-		}, nil
+		}
+		if errand != "" {
+			form.Set("errand", errand)
+		}
+		return form, nil
 	}, key)
 	if err != nil {
 		return BotToken{}, err

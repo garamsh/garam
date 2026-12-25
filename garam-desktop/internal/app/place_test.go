@@ -1,6 +1,8 @@
 package app_test
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"os"
 	"os/user"
@@ -193,4 +195,56 @@ func TestDaemon_AnswersWhichSideOfAnUnsupportedReleaseIsBehind(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, app.ListingUnsupported, got.State)
 	assert.True(t, got.DaemonOlder)
+}
+
+// pauses keeps what it was told of the bots.
+type pauses struct{ told []string }
+
+func (p *pauses) Paused(bot string) { p.told = append(p.told, "paused "+bot) }
+func (p *pauses) Touch()            { p.told = append(p.told, "touch") }
+
+func TestPlaceService_TellsWhatGoesOnForABotThatItWasPausedOrStarted(t *testing.T) {
+	serveReference(t)
+	told := &pauses{}
+	service := app.NewPlaceService(place.New(nil), nil, nil, app.WithPauses(told))
+	require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
+		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
+		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
+	}))
+	told.told = nil
+	_, err := service.Stop(t.Context(), "mira", place.StopNow)
+	require.NoError(t, err)
+	require.NoError(t, service.Start(t.Context(), "mira"))
+	assert.Equal(t, []string{"paused mira", "touch"}, told.told)
+
+	_, err = service.Stop(t.Context(), "nobody", place.StopNow)
+	require.Error(t, err)
+	require.Error(t, service.Start(t.Context(), "nobody"))
+	assert.Len(t, told.told, 2, "nothing is told of what did not happen")
+}
+
+func TestBots_SaysWhichHaveNoTokensOfTheirKeyLeft(t *testing.T) {
+	serveReference(t)
+	var fails error
+	service := app.NewPlaceService(place.New(nil), nil, nil, app.WithSpent(func(context.Context) (map[string]bool, error) {
+		return map[string]bool{"mira": true}, fails
+	}))
+	for _, name := range []string{"mira", "noah"} {
+		require.NoError(t, service.CreateBot(t.Context(), name, place.Settings{
+			Definition:  place.Definition{Role: "Lead", Harness: "claude-code"},
+			Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
+		}))
+	}
+	spent := func() map[string]bool {
+		listing, err := service.Bots(t.Context())
+		require.NoError(t, err)
+		out := map[string]bool{}
+		for _, b := range listing.Bots {
+			out[b.Name] = b.KeySpent
+		}
+		return out
+	}
+	assert.Equal(t, map[string]bool{"mira": true, "noah": false}, spent())
+	fails = errors.New("the store is gone")
+	assert.Equal(t, map[string]bool{"mira": false, "noah": false}, spent(), "the bots are listed all the same")
 }

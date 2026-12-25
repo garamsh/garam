@@ -10,6 +10,10 @@
 // not keep another of the person's processes out of it. No workspace's sandbox binds the folder: a
 // Bot reaches its own two sockets through its sandbox's proxy alone, and no other Bot's, the control
 // socket or the token broker (package hostworkspace).
+//
+// The desktop may make a Bot's LLM socket a link to another Bot's: the gateway counts a model key's
+// limits by the socket a request comes to, so what the one uses is then held to the other's limits
+// (garam ADR-0419). Such a Bot has no proxy socket.
 package egresssocket
 
 import (

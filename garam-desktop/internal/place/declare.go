@@ -127,6 +127,8 @@ type Described struct {
 	// targets, each once, in the order the targets name them.
 	ScreenHosts []string `json:"-"`
 	object      declared.Bot
+	// confinedReason is ConfinedReason's.
+	confinedReason string
 }
 
 // Describe reads the Bot name whole, or answers ErrNotFound.
@@ -164,6 +166,8 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 		Accounts:    bot.Spec.Agent.Accounts,
 		ScreenHosts: screenHostsOf(bot),
 		object:      bot,
+
+		confinedReason: entry.ConfinedReason,
 	}, nil
 }
 
@@ -598,7 +602,37 @@ func (c *Client) DeleteAfterTask(ctx context.Context, name string, removal Folde
 // as one whose registration with an organization ended. Nobody was
 // asked about its folders, so they stay.
 func (c *Client) DeleteNow(ctx context.Context, name string) error {
-	switch outcome, err := c.deleteWhenStopped(ctx, name, StopNow, nil, nil); {
+	return c.deleteNow(ctx, name, nil)
+}
+
+// DeleteErrandBot is DeleteNow for the Bot of an errand, whose folders
+// and conversations are removed for good: they are no record of the
+// owner's, so none goes to the trash or stays to be listed. A daemon
+// that removes no folders keeps them. A Bot that does no errand is
+// ErrOwnerConflict.
+func (c *Client) DeleteErrandBot(ctx context.Context, name string) error {
+	bot, err := c.Describe(ctx, name)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bot.object.Annotations[annotationErrand] == "" {
+		return ErrOwnerConflict
+	}
+	removal := &FolderRemoval{Conversations: true, Permanent: true}
+	switch err := c.requires(ctx, foldersSince); {
+	case errors.Is(err, ErrUnsupported):
+		removal = nil
+	case err != nil:
+		return err
+	}
+	return c.deleteNow(ctx, name, removal)
+}
+
+func (c *Client) deleteNow(ctx context.Context, name string, removal *FolderRemoval) error {
+	switch outcome, err := c.deleteWhenStopped(ctx, name, StopNow, removal, nil); {
 	case errors.Is(err, ErrNotFound):
 		return nil
 	case err != nil:

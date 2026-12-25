@@ -16,7 +16,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "../../ui/sheet";
 import { Skeleton } from "../../ui/skeleton";
 import { ErrandFace, type ErrandFaceOf } from "./face";
 import type { AssignBot } from "./model";
-import type { ErrandT } from "./words";
+import { type ErrandT, whyUnavailable } from "./words";
 
 // The button that gives a task to one of the person's own bots
 // (ADR-0398), and its menu. Once the task is given, the button is that
@@ -66,11 +66,7 @@ export function AssignMenu({
     : [Popover, PopoverTrigger];
   const holder = bots.find((bot) => bot.id === given);
   const why = useId();
-  const reason = (bot: AssignBot) =>
-    bot.unavailable &&
-    (bot.unavailable.why === "off"
-      ? t("assign.off")
-      : t("assign.engine", { engine: bot.unavailable.engine }));
+  const reason = (bot: AssignBot) => whyUnavailable(bot, t);
   // Closed first: what is done may move the focus.
   const then = (done: () => void) => () => {
     setOpen(false);

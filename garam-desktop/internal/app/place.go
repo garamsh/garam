@@ -27,6 +27,31 @@ type PlaceService struct {
 	reveal   func(folder string) error
 	// chats ends the chat of a Bot that is deleted; nil ends none.
 	chats chatEnder
+	// pauses is told of a bot paused or started here, and spent answers
+	// the bots with no tokens of their model key left for the day.
+	pauses Pauses
+	spent  func(ctx context.Context) (map[string]bool, error)
+}
+
+// Pauses is what goes on for a bot beside its own work. errand.Service
+// is it.
+type Pauses interface {
+	// Paused ends what is done for bot.
+	Paused(bot string)
+	// Touch has what waits for a bot looked at again.
+	Touch()
+}
+
+// PlaceOption sets what NewPlaceService is not given positionally.
+type PlaceOption func(*PlaceService)
+
+// WithPauses tells pauses of the bots paused and started here.
+func WithPauses(pauses Pauses) PlaceOption { return func(s *PlaceService) { s.pauses = pauses } }
+
+// WithSpent has the list say which bots have no tokens of their model
+// key left for the day.
+func WithSpent(spent func(ctx context.Context) (map[string]bool, error)) PlaceOption {
+	return func(s *PlaceService) { s.spent = spent }
 }
 
 // chatEnder is what a delete does with the owner's chat with the Bot.
@@ -35,20 +60,20 @@ type chatEnder interface {
 	SetChat(ctx context.Context, bot string, change message.ChatChange) error
 }
 
-// WithChats has a delete through s end the Bot's chat with chats. It is a
-// function rather than a method so the page's bindings do not carry it.
-func WithChats(s *PlaceService, chats chatEnder) *PlaceService {
-	s.chats = chats
-	return s
-}
+// WithChats has a delete end the Bot's chat with chats.
+func WithChats(chats chatEnder) PlaceOption { return func(s *PlaceService) { s.chats = chats } }
 
 // NewPlaceService returns the service over client. reveal opens a folder
 // in the system's file manager. A bot it makes is
 // declared to garam as the person's own, and one it deletes is deleted
 // there, through personal, which is nil where this PC has no account.
 func NewPlaceService(client *place.Client, personal personalRecord,
-	reveal func(folder string) error) *PlaceService {
-	return &PlaceService{client: client, personal: personal, reveal: reveal}
+	reveal func(folder string) error, opts ...PlaceOption) *PlaceService {
+	s := &PlaceService{client: client, personal: personal, reveal: reveal}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // listWait is how long the daemon has to answer a list before its
@@ -88,6 +113,7 @@ func (s *PlaceService) Bots(ctx context.Context) (Listing, error) {
 	defer cancel()
 	bots, err := s.client.Bots(ctx)
 	if err == nil {
+		s.markSpent(ctx, bots)
 		return Listing{State: ListingRead, Bots: bots}, nil
 	}
 	listing := Listing{Bots: []place.Bot{}, Detail: err.Error()}
@@ -107,6 +133,20 @@ func (s *PlaceService) Bots(ctx context.Context) (Listing, error) {
 		return Listing{}, err
 	}
 	return listing, nil
+}
+
+func (s *PlaceService) markSpent(ctx context.Context, bots []place.Bot) {
+	if s.spent == nil {
+		return
+	}
+	spent, err := s.spent(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "what the bots used of their model keys was not read", "error", err)
+		return
+	}
+	for i := range bots {
+		bots[i].KeySpent = spent[bots[i].Name]
+	}
 }
 
 // DaemonStatus is the daemon's own account of itself, or why there is
@@ -166,12 +206,18 @@ func (s *PlaceService) Stop(ctx context.Context, name string, mode place.StopMod
 	if mode != place.StopNow && errors.Is(err, place.ErrUnsupported) {
 		return StopAnswer{AfterCurrentUnsupported: true}, nil
 	}
+	if err == nil && s.pauses != nil {
+		s.pauses.Paused(name)
+	}
 	return StopAnswer{}, err
 }
 
 // Start starts the Bot name, cancelling a pending stop.
 func (s *PlaceService) Start(ctx context.Context, name string) error {
 	_, err := s.client.Start(ctx, name)
+	if err == nil && s.pauses != nil {
+		s.pauses.Touch()
+	}
 	return err
 }
 

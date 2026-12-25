@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
+	"github.com/garamsh/garam/garam-desktop/internal/errand"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
@@ -54,12 +56,47 @@ var errNoCowork = errorx.New(errorx.KindUnimplemented, "this PC keeps no Cowork"
 type CoworkTaskService struct {
 	own  *document.TaskService
 	orgs OrgTasks
+	// errands runs the errands of this PC, whose ID is pc, nil where it
+	// runs none.
+	errands Errands
+	pc      string
+}
+
+// Errands is what the page asks of the errands this PC runs.
+// errand.Service is it.
+type Errands interface {
+	Unable(ctx context.Context, bot string) (errand.Reason, error)
+	Passage(ctx context.Context, org, page, bot, question string) (errand.Passage, bool, error)
+	Stopped(ctx context.Context, id string, run int) (errand.Reason, error)
+	Touch()
+}
+
+// CoworkTaskOption sets what NewCoworkTaskService is not given
+// positionally. It is no method: the page can call every one of those.
+type CoworkTaskOption func(*CoworkTaskService)
+
+// WithErrands has the bots of the PC pc say why they can do no errand,
+// and what waits for one taken at once.
+func WithErrands(errands Errands, pc string) CoworkTaskOption {
+	return func(s *CoworkTaskService) { s.errands, s.pc = errands, pc }
+}
+
+// waits has an errand that the page has just made wait taken now, where
+// it is this PC's, rather than at garam's next answer.
+func (s *CoworkTaskService) waits(err error) {
+	if err == nil && s.errands != nil {
+		s.errands.Touch()
+	}
 }
 
 // NewCoworkTaskService returns the service over both spaces' tasks. own
 // is nil on a PC that keeps no Cowork.
-func NewCoworkTaskService(own *document.TaskService, orgs OrgTasks) *CoworkTaskService {
-	return &CoworkTaskService{own: own, orgs: orgs}
+func NewCoworkTaskService(own *document.TaskService, orgs OrgTasks, opts ...CoworkTaskOption) *CoworkTaskService {
+	s := &CoworkTaskService{own: own, orgs: orgs}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // TaskInbox is the tasks that name the person, of every space, in the
@@ -187,7 +224,9 @@ func (s *CoworkTaskService) Resume(ctx context.Context, space, page string) erro
 
 // AssignErrand has a bot of the person's do an organization's task.
 func (s *CoworkTaskService) AssignErrand(ctx context.Context, space, page string, d document.TaskErrandDraft) (document.Task, error) {
-	return s.orgs.OrgAssignErrand(ctx, space, page, d)
+	t, err := s.orgs.OrgAssignErrand(ctx, space, page, d)
+	s.waits(err)
+	return t, err
 }
 
 // ReleaseErrand takes an organization's task back from the person's bot.
@@ -197,17 +236,61 @@ func (s *CoworkTaskService) ReleaseErrand(ctx context.Context, space, page strin
 
 // AnswerErrand keeps the person's answer to what their bot asked.
 func (s *CoworkTaskService) AnswerErrand(ctx context.Context, errand, question string, d document.ErrandAnswerDraft) (document.Task, error) {
-	return s.orgs.OrgAnswerErrand(ctx, errand, question, d)
+	t, err := s.orgs.OrgAnswerErrand(ctx, errand, question, d)
+	s.waits(err)
+	return t, err
 }
 
 // RestartErrand has the person's bot start again on a stopped errand.
 func (s *CoworkTaskService) RestartErrand(ctx context.Context, errand string, run int) (document.Task, error) {
-	return s.orgs.OrgRestartErrand(ctx, errand, run)
+	t, err := s.orgs.OrgRestartErrand(ctx, errand, run)
+	s.waits(err)
+	return t, err
 }
 
-// ErrandBots answers the person's personal bots, to give a task to.
+// ErrandBots answers the person's personal bots, to give a task to. One
+// of this PC says why it can do none now, where the PC's daemon tells.
 func (s *CoworkTaskService) ErrandBots(ctx context.Context) ([]document.ErrandBot, error) {
-	return s.orgs.ErrandBots(ctx)
+	bots, err := s.orgs.ErrandBots(ctx)
+	if err != nil || s.errands == nil {
+		return bots, err
+	}
+	for i, b := range bots {
+		if b.PCID != s.pc {
+			continue
+		}
+		reason, err := s.errands.Unable(ctx, b.Name)
+		if err != nil {
+			slog.WarnContext(ctx, "whether a bot can do an errand was not read", "error", err)
+			continue
+		}
+		bots[i].Unable = string(reason)
+	}
+	return bots, nil
+}
+
+// ErrandStopped answers why the errand's last run ended without a word
+// of its bot's, empty where this PC does not know it.
+func (s *CoworkTaskService) ErrandStopped(ctx context.Context, id string, run int) (string, error) {
+	if s.errands == nil {
+		return "", nil
+	}
+	reason, err := s.errands.Stopped(ctx, id, run)
+	return string(reason), err
+}
+
+// ErrandPassage answers what question asks the person to let the bot, a
+// GRN, write on the task at page: their own words, which this PC alone
+// keeps. It is nil where this PC does not know them.
+func (s *CoworkTaskService) ErrandPassage(ctx context.Context, space, page, bot, question string) (*errand.Passage, error) {
+	if s.errands == nil {
+		return nil, nil
+	}
+	p, found, err := s.errands.Passage(ctx, space, page, bot, question)
+	if err != nil || !found {
+		return nil, err
+	}
+	return &p, nil
 }
 
 // Answer answers a question. One that takes no answer any more is

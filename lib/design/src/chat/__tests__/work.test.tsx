@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { listedWorks, rowCount, type Work, type WorkStep } from "../work";
 import { WorkCard, WorkLine } from "../work-card";
-import { WorkRows } from "../work-rows";
+import { WorkRecord, WorkRows } from "../work-rows";
 import { WorkStepView } from "../work-step";
 import type { Say } from "../words";
 
@@ -217,6 +217,25 @@ describe("one step", () => {
   });
 });
 
+test("says a command step's time over its box", () => {
+  const { container } = render(
+    <WorkStepView
+      step={step("a", { kind: "command", command: "pnpm test" })}
+      say={say}
+    />,
+  );
+  expect(container.textContent).toContain("work.seconds 2");
+});
+
+test("draws a record's first 50 works and the rest once asked", () => {
+  const works = Array.from({ length: 52 }, (_, n) => work({ id: `w${n}` }));
+  render(<WorkRecord works={works} say={say} open={() => {}} />);
+  expect(screen.getAllByRole("listitem")).toHaveLength(50);
+  fireEvent.click(screen.getByRole("button", { name: "work.more" }));
+  expect(screen.getAllByRole("listitem")).toHaveLength(52);
+  expect(screen.queryByRole("button", { name: "work.more" })).toBeNull();
+});
+
 describe("a bot's works in a list", () => {
   const listed = (works: Work[]) => listedWorks(works, NOW);
 
@@ -229,6 +248,15 @@ describe("a bot's works in a list", () => {
     ]);
     expect(rows.map((one) => one.id)).toEqual(["run", "wait", "new"]);
     expect(rowCount(rows)).toBe(3);
+  });
+
+  test("stands the ended works under those that run and wait", () => {
+    const rows = listed([
+      work({ id: "new", state: "done", endedAt: ago(1) }),
+      work({ id: "run" }),
+      work({ id: "wait", state: "waiting" }),
+    ]);
+    expect(rows.map((one) => one.id)).toEqual(["run", "wait", "new"]);
   });
 
   test("has no number for one running and no other", () => {
@@ -259,4 +287,37 @@ describe("a bot's works in a list", () => {
     );
     expect(screen.getByRole("listitem").textContent).toBe("work.waiting");
   });
+});
+
+test("says there is no news once to a screen reader", () => {
+  render(<WorkCard work={work({ newsAt: ago(240) })} steps={[]} say={say} />);
+  const shown = screen.getByText("work.quiet 4");
+  expect(shown.getAttribute("aria-hidden")).toBe("true");
+});
+
+test("lists every step where asked to", () => {
+  const steps = ["a", "b", "c", "d", "e", "f"].map((id) => step(id));
+  render(<WorkCard work={work()} steps={steps} say={say} all />);
+  expect(screen.getByText("a.yaml")).toBeTruthy();
+  expect(screen.queryByText(/work\.earlier/)).toBeNull();
+});
+
+test("says of a work being stopped that it is stopping, in a row and in the record", () => {
+  render(
+    <>
+      <WorkRows
+        works={[work({ state: "waiting", stopping: true })]}
+        say={say}
+        time={(at) => at}
+      />
+      <WorkRecord
+        works={[work({ stopping: true })]}
+        say={say}
+        open={() => {}}
+      />
+    </>,
+  );
+  const [row, record] = screen.getAllByRole("listitem");
+  expect(row.textContent).toContain("work.stopping");
+  expect(record.textContent).toContain("work.stopping");
 });

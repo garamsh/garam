@@ -6,6 +6,10 @@ import {
   PanelHead,
   PanelPage,
 } from "@garam/design/chat/panel";
+import { stepText } from "@garam/design/chat/work";
+import { WorkCard } from "@garam/design/chat/work-card";
+import { WorkRecord } from "@garam/design/chat/work-rows";
+import { WorkStepView } from "@garam/design/chat/work-step";
 import { useEarlier, useMadeByBot } from "@garam/design/chat/use-panel-reads";
 import { Button } from "@garam/design/ui/button";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
@@ -19,14 +23,18 @@ import { RowsLoading } from "./Loading";
 import { Markdown } from "./Markdown";
 import { message } from "./message";
 import { sentWhen } from "./sentWhen";
+import type { ChatWorkRecord, ViewedWork } from "./useChatWork";
 import { useRead } from "./useRead";
 import { usePanelKeys } from "./usePanelKeys";
+import { useSay } from "./works";
 
 // What the panel of a chat shows: what it says of the chat, the bot's
 // settings, or a page the bot made.
 export type PanelView =
   | { view: "chat" }
   | { view: "bot" }
+  // One work of the bot's, or one step of it.
+  | { view: "work"; id: string; step?: string }
   | { view: "page"; id: string; name: string; at: string };
 
 // The panel beside a chat with a bot (ADR-0365). profile draws the
@@ -43,6 +51,7 @@ export function ChatPanel({
   cowork,
   space,
   openCowork,
+  record,
 }: {
   bot: { id: string; name: string };
   view: PanelView;
@@ -62,8 +71,11 @@ export function ChatPanel({
   // The space of the chat's pages: the person's own is "".
   space: string;
   openCowork?: (space: string, page: string) => void;
+  // The chat's works, and the one view names.
+  record?: ChatWorkRecord;
 }) {
   const t = useT();
+  const say = useSay();
   const format = useFormat();
   const back = {
     label: t("chatPanel.back"),
@@ -99,6 +111,29 @@ export function ChatPanel({
   if (view.view === "bot") {
     return (
       <PanelBack.Provider value={back}>{profile(close)}</PanelBack.Provider>
+    );
+  }
+  if (view.view === "work") {
+    return (
+      <Panel close={close} view={`${view.id}/${view.step ?? ""}`}>
+        <PanelBack.Provider
+          value={
+            view.step
+              ? {
+                  label: t("chatPanel.back"),
+                  back: () => show({ view: "work", id: view.id }),
+                }
+              : back
+          }
+        >
+          <WorkView
+            viewed={record?.viewed}
+            step={view.step}
+            open={(step) => show({ view: "work", id: view.id, step })}
+            close={close}
+          />
+        </PanelBack.Provider>
+      </Panel>
     );
   }
   const openFile =
@@ -164,6 +199,16 @@ export function ChatPanel({
               })
             }
             openFile={openFile}
+            record={
+              record &&
+              record.works.length > 0 && (
+                <WorkRecord
+                  works={record.works}
+                  say={say}
+                  open={(id) => show({ view: "work", id })}
+                />
+              )
+            }
             older={
               read.more && {
                 label: t(read.failed ? "chatPanel.again" : "chatPanel.earlier"),
@@ -179,6 +224,61 @@ export function ChatPanel({
         </>
       )}
     </Panel>
+  );
+}
+
+// One work of the chat in the panel: every step held of it, or one
+// step with its output.
+function WorkView({
+  viewed,
+  step,
+  open,
+  close,
+}: {
+  viewed?: ViewedWork;
+  step?: string;
+  open: (step: string) => void;
+  close: () => void;
+}) {
+  const t = useT();
+  const say = useSay();
+  const chosen = viewed?.steps?.find((one) => one.id === step);
+  return (
+    <>
+      <PanelHead
+        title={
+          chosen
+            ? stepText(chosen, say).title
+            : (viewed?.work.name ?? t("work.working"))
+        }
+        close={close}
+        closeLabel={t("chatPanel.close")}
+      />
+      {viewed?.failure && (
+        <p role="alert" className="px-5 pt-3 text-xs text-danger">
+          {t("conversation.readFailed", { reason: viewed.failure })}
+        </p>
+      )}
+      {chosen ? (
+        <WorkStepView step={chosen} say={say} />
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
+          {viewed?.steps ? (
+            <WorkCard
+              key={viewed.work.id}
+              work={viewed.work}
+              steps={viewed.steps}
+              total={viewed.total}
+              say={say}
+              open={open}
+              all
+            />
+          ) : (
+            !viewed?.failure && <RowsLoading rows={4} />
+          )}
+        </div>
+      )}
+    </>
   );
 }
 

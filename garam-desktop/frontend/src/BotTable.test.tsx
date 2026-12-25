@@ -112,7 +112,7 @@ test("Tab stops once on each row's name, Space picks and Enter opens", async () 
     "Runs on",
     "Choose all",
     "Name",
-    "Status",
+    "Doing",
     "AI",
     "Runs on",
     "Choose a",

@@ -50,6 +50,8 @@ export type Participant = participant.Participant;
 export type NewBot = participant.NewBot;
 export type Entry = message.Entry;
 export type Event = message.Event;
+export type HubWork = message.Work;
+export type HubStep = message.Step;
 export type FileInfo = message.FileInfo;
 // A file to attach to a chat message; data is the file's bytes as base64,
 // which is how the bindings carry bytes.
@@ -119,6 +121,17 @@ export const hubCore = {
   // The chat between two participants, which the owner only reads.
   conversationBetween: async (a: string, b: string) =>
     (await MessageService.ConversationBetween(a, b)) ?? [],
+  // What every bot of this PC works on: the works that wait, run or
+  // ended within the last hour.
+  works: async () => (await MessageService.Works()) ?? [],
+  // Every work of the owner's chat with the bot.
+  chatWorks: async (bot: string) => (await MessageService.ChatWorks(bot)) ?? [],
+  // The steps of the work of a message, for an open conversation alone.
+  workSteps: async (id: string) => (await MessageService.WorkSteps(id)) ?? [],
+  // Stops the work of a message, and no other of its bot's.
+  stopWork: async (id: string) => {
+    await MessageService.StopWork(id);
+  },
   // The messages whose tasks wait in the hub for the bot, oldest first.
   waiting: async (bot: string) => (await MessageService.Waiting(bot)) ?? [],
   // Every chat the participant takes part in, the latest first.

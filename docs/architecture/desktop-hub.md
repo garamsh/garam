@@ -776,7 +776,8 @@ once the registered bot's record carries the value (#2779;
     asked; the work is stopping until it ends, and one that waits is not
     given meanwhile. A stop the daemon does not take from this account is
     not kept: it answers an error, and the bot's later messages are given
-    as before.
+    as before. One refused after it was kept is withdrawn, and the app
+    says why while the work runs; why is not stored.
   - A task that ends, for whatever reason, leaves no step running: one
     still running is kept as cancelled at the task's end.
   - The steps are for showing alone: where the daemon refuses them or
@@ -788,7 +789,8 @@ once the registered bot's record carries the value (#2779;
   - No word of a chat, a step or an output is in what the PC sends garam
     or in the app's log.
   - A daemon older than interface 12's release 0.41.0 answers no steps
-    and stops no message.
+    and stops no message: a work of its that ended is not listed or said,
+    unless it was stopped.
 - **A personal bot does a task its owner is the assignee of**
   ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md),
   [ADR-0419](./adr/0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)).
@@ -1487,9 +1489,8 @@ signs.
 ## Decisions this rests on
 
 - [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
-  — built in the hub: a work's name, steps, output and stop. Not built:
-  the screens that draw them, and garam being sent a work's name, for
-  the bot's owner
+  — built: a work's name, steps, output and stop. Not built: garam being
+  sent a work's name, for the bot's owner
 - [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
   — not built: a personal bot does its owner's task in an organization,
   apart from the person's things

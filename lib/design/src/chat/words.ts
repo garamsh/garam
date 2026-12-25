@@ -19,6 +19,7 @@ export type Word =
   | "work.failed"
   | "work.hours"
   | "work.minutes"
+  | "work.more"
   | "work.omitted"
   | "work.output"
   | "work.outputAtEnd"
@@ -31,6 +32,7 @@ export type Word =
   | "work.stepCount"
   | "work.stepsOf"
   | "work.stopped"
+  | "work.stopping"
   | "work.waiting"
   | "work.working";
 

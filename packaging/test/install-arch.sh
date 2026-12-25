@@ -17,6 +17,7 @@ fail() {
 	echo "install test: $*" >&2
 	exit 1
 }
+. "$(dirname "$0")/previous.sh"
 
 mode() {
 	got=$(stat -c '%a %U:%G' "$1")
@@ -36,8 +37,11 @@ for file in \
 	"$desktop" \
 	/usr/share/icons/hicolor/scalable/apps/garam-desktop.svg \
 	/usr/bin/garam-bot \
-	/usr/lib/garam-bot/claude-adapter \
-	/usr/lib/garam-bot/acp-adapter \
+	/usr/lib/garam/claude-adapter \
+	/usr/lib/garam/acp-adapter \
+	/usr/lib/garam/garam-desktop \
+	/usr/lib/garam/garam-bot \
+	/usr/lib/garam/garam-launch \
 	/usr/lib/garam/sluice \
 	/usr/lib/garam/update.json \
 	/usr/share/garam/packages-key.asc \
@@ -59,6 +63,14 @@ grep -qx 'Exec=garam-desktop %u' "$desktop" || fail "the desktop entry runs anot
 grep -qx 'MimeType=x-scheme-handler/garam;' "$desktop" || fail "the desktop entry takes no garam address"
 grep -qx 'Name=garam' "$desktop" || fail "the desktop entry names another app"
 
+# What a person and the units start is the launcher, and the programs it
+# runs are one version's (ADR-0395).
+[ /usr/bin/garam-desktop -ef /usr/lib/garam/garam-desktop ] && fail "/usr/bin/garam-desktop is the app and not the launcher"
+[ "$(sha256sum </usr/bin/garam-desktop)" = "$(sha256sum </usr/bin/garam-bot)" ] || fail "the two commands are not one launcher"
+[ "$(readlink -f /usr/lib/garam/garam-launch)" = "$(readlink -f /usr/bin/garam-bot)" ] || fail "garam-launch is not the launcher"
+garam-bot --help | grep -q 'garam-bot \[command\]' || fail "/usr/bin/garam-bot does not become the package's garam-bot"
+/usr/lib/garam/garam-launch 2>&1 | grep -q 'settle' || fail "garam-launch does not take its own verbs"
+
 # No host connector (ADR-0331): no account, unit or setting of its own.
 ! getent passwd garam-connector >/dev/null || fail "the package made an account garam-connector"
 ! getent group garam-connector >/dev/null || fail "the package made a group garam-connector"
@@ -76,8 +88,8 @@ done
 ! grep -q '^RestrictSUIDSGID=' /usr/lib/systemd/user/garam-bot-daemon.service || fail "the unit restricts SUID and SGID files, which stops openat2"
 [ ! -e /usr/lib/systemd/system/garam-bot-daemon.service ] || fail "the package installs a system unit for the daemon"
 
-mode /usr/lib/garam-bot/claude-adapter "755 root:root"
-mode /usr/lib/garam-bot/acp-adapter "755 root:root"
+mode /usr/lib/garam/claude-adapter "755 root:root"
+mode /usr/lib/garam/acp-adapter "755 root:root"
 mode /usr/lib/garam/sluice "755 root:root"
 mode /usr/lib/garam/update.json "644 root:root"
 mode /usr/share/garam/packages-key.asc "644 root:root"
@@ -90,7 +102,7 @@ XDG_RUNTIME_DIR=$(mktemp -d) systemd-analyze --user verify "$daemon_unit" "$runn
 grep -q -- '--sandbox-runner-unit=garam-bot-runner@.service' "$daemon_unit" || fail "$daemon_unit runs the bots' workspaces itself"
 # A runner of another version is replaced once its bot is idle, by the version built into the program (ADR-0395).
 version=$(basename "$package" -x86_64.pkg.tar.zst)
-grep -q "${version#garam-}" /usr/bin/garam-bot || fail "/usr/bin/garam-bot does not know its version"
+grep -q "${version#garam-}" /usr/lib/garam/garam-bot || fail "the daemon does not know its version"
 grep -qx 'WantedBy=default.target' "$daemon_unit" || fail "$daemon_unit is not a user service"
 ! grep -Eq '^(User|Group|SupplementaryGroups|ProtectHome)=' "$daemon_unit" ||
 	fail "$daemon_unit names an account, a group or hides the home"
@@ -110,7 +122,16 @@ for conflict in garam-desktop garam-connector garam-bot-daemon; do
 	printf '%s\n' "$info" | grep -q "$conflict" || fail "$conflict is not a conflict"
 done
 
+# An upgrade keeps the version it replaces, for the launcher to go back
+# to, and the same version again is no upgrade.
+hook() { (. "$(echo /var/lib/pacman/local/garam-*/install)" && "$@"); }
+hook pre_upgrade 0:0.1.0-1 0:0.1.0-1
+[ ! -e /usr/lib/garam-previous ] || fail "the same version again was kept as the one before"
+upgrade() { hook pre_upgrade 0:0.1.1-1 0:0.1.0-1; }
+check_previous
+
 pacman -R --noconfirm garam
+[ ! -e /usr/lib/garam ] && [ ! -e /usr/lib/garam-previous ] && [ ! -e /var/lib/garam ] || fail "the removal left a version"
 for file in /usr/bin/garam-desktop /usr/bin/garam-bot; do
 	[ ! -e "$file" ] || fail "$file is left after the removal"
 done

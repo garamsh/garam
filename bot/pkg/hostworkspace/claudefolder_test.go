@@ -62,7 +62,7 @@ func TestSwitchAccount_MovesTheClaudeWorkspacesOfTheBotToTheNextFolderAndStopsTh
 
 func TestSandbox_AFolderThatIsGoneIsAnErrorAndNoBindIsSkipped(t *testing.T) {
 	p := aClaudePlace(t)
-	sb := p.sandbox("w", v1alpha1.Spec{Labels: map[string]string{LabelAccount: "missing"}}, p.layout("w", false))
+	sb := p.sandbox("w", v1alpha1.Spec{Labels: map[string]string{LabelAccount: "missing"}}, p.layout("w", false), p.release())
 	assert.Error(t, sb.err)
 }
 
@@ -88,16 +88,16 @@ func TestSandbox_RunsThePersonsOwnClaudeWhereTheSystemHoldsNone(t *testing.T) {
 	p.cfg.Engines = map[string]Engine{"codex": {Entrypoint: []string{"/acp-adapter", "codex"}}}
 	claude := v1alpha1.Spec{Labels: map[string]string{LabelAccount: DefaultAccount}}
 
-	sb := p.sandbox("w", claude, p.layout("w", false))
+	sb := p.sandbox("w", claude, p.layout("w", false), p.release())
 	require.NoError(t, sb.err)
 	assert.Subset(t, sb.binds, []string{"--ro-bind", file, file}, "the file the link names is in view, not the folder the link is in")
 	assert.NotContains(t, sb.binds, link)
 	assert.Equal(t, file, sb.environment()[claudeCommandVariable])
 
 	claude.Env = map[string]string{claudeCommandVariable: "/opt/claude"}
-	assert.Equal(t, "/opt/claude", p.sandbox("w", claude, p.layout("w", false)).environment()[claudeCommandVariable], "what the spec sets stays")
+	assert.Equal(t, "/opt/claude", p.sandbox("w", claude, p.layout("w", false), p.release()).environment()[claudeCommandVariable], "what the spec sets stays")
 
-	other := p.sandbox("w", v1alpha1.Spec{Labels: map[string]string{HarnessLabel: "codex"}}, p.layout("w", false))
+	other := p.sandbox("w", v1alpha1.Spec{Labels: map[string]string{HarnessLabel: "codex"}}, p.layout("w", false), p.release())
 	require.NoError(t, other.err)
 	assert.NotContains(t, other.binds, file, "another engine's workspace does not see it")
 	assert.NotContains(t, other.environment(), claudeCommandVariable)
@@ -108,10 +108,10 @@ func TestSandbox_RunsTheSystemsClaudeWhereItHoldsOne(t *testing.T) {
 	link, file := aClaudeCommand(t)
 	p.cfg.ClaudeCommand, p.commandPath = link, t.TempDir()
 	spec := v1alpha1.Spec{Labels: map[string]string{LabelAccount: DefaultAccount}}
-	require.Contains(t, p.sandbox("w", spec, p.layout("w", false)).environment(), claudeCommandVariable, "control: the person's own is named while the system holds none")
+	require.Contains(t, p.sandbox("w", spec, p.layout("w", false), p.release()).environment(), claudeCommandVariable, "control: the person's own is named while the system holds none")
 
 	require.NoError(t, os.WriteFile(filepath.Join(p.commandPath, "claude"), []byte("#!/bin/sh\n"), 0o700))
-	sb := p.sandbox("w", spec, p.layout("w", false))
+	sb := p.sandbox("w", spec, p.layout("w", false), p.release())
 	require.NoError(t, sb.err)
 	assert.NotContains(t, sb.binds, file)
 	assert.NotContains(t, sb.environment(), claudeCommandVariable)
@@ -124,12 +124,12 @@ func TestSandbox_APersonWithNoClaudeOfTheirOwnGetsNoBind(t *testing.T) {
 	spec := v1alpha1.Spec{Labels: map[string]string{LabelAccount: DefaultAccount}}
 	require.NoError(t, os.Remove(file))
 
-	sb := p.sandbox("w", spec, p.layout("w", false))
+	sb := p.sandbox("w", spec, p.layout("w", false), p.release())
 	require.NoError(t, sb.err, "a link to nothing is no claude, and the adapter reports the command it cannot find")
 	assert.NotContains(t, sb.environment(), claudeCommandVariable)
 
 	require.NoError(t, os.WriteFile(file, []byte("#!/bin/sh\n"), 0o600))
-	assert.ErrorContains(t, p.sandbox("w", spec, p.layout("w", false)).err, "not an executable file")
+	assert.ErrorContains(t, p.sandbox("w", spec, p.layout("w", false), p.release()).err, "not an executable file")
 }
 
 func errString(err error) string {

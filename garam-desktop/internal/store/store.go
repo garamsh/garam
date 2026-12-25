@@ -24,7 +24,16 @@ const (
 	fileMode = 0o600
 )
 
-// ErrNewerSchema is a database a later version of the app has written.
+// oldestReader is the oldest form whose version works on what this one
+// writes. The version of form 68 is the first that opens a database of
+// a later form. A migration that does more than add a table, an index,
+// or a column that a row may be written without, such as one that drops
+// a column or gives its values another meaning, raises this to its own
+// form. ADR-0395 has such a change made over two releases.
+const oldestReader = 68
+
+// ErrNewerSchema is a database a later version of the app has written
+// in a form that this one cannot work on.
 var ErrNewerSchema = errors.New("the hub's database was written by a newer app")
 
 // Path is where the database lies: under $XDG_DATA_HOME, or
@@ -90,10 +99,10 @@ func private(path string) error {
 
 // Form is the number of the form this version keeps the database in,
 // which is the user_version it leaves, and the oldest form whose version
-// still opens it: step refuses any database newer than its own.
-func Form() (writes, oldestReader int, err error) {
+// still opens it.
+func Form() (writes, oldest int, err error) {
 	files, err := fs.Glob(migrations, "migrations/*.sql")
-	return len(files), len(files), err
+	return len(files), oldestReader, err
 }
 
 // migrate applies, in the order of their names, the migrations after
@@ -131,9 +140,19 @@ func step(ctx context.Context, db *sql.DB, files []string) (bool, error) {
 	}
 	switch {
 	case version > len(files):
-		return false, ErrNewerSchema
-	case version == len(files):
+		readable, err := readableBy(ctx, tx, len(files))
+		if err != nil {
+			return false, err
+		}
+		if !readable {
+			return false, ErrNewerSchema
+		}
 		return true, nil
+	case version == len(files):
+		if err := recordOldest(ctx, tx); err != nil {
+			return false, err
+		}
+		return true, tx.Commit()
 	}
 	statements, err := migrations.ReadFile(files[version])
 	if err != nil {
@@ -146,5 +165,47 @@ func step(ctx context.Context, db *sql.DB, files []string) (bool, error) {
 	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", version+1)); err != nil {
 		return false, err
 	}
+	// With each, so that one cut off after it is not taken for a form it
+	// is no longer in.
+	if err := recordOldest(ctx, tx); err != nil {
+		return false, err
+	}
 	return false, tx.Commit()
+}
+
+// recordOldest keeps oldestReader in the database, for a version before
+// this one that opens it. The table is made here and not by a migration,
+// since it belongs to no form.
+func recordOldest(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS oldest_reader (form INTEGER NOT NULL) STRICT"); err != nil {
+		return fmt.Errorf("record the oldest form that reads the database: %w", err)
+	}
+	var recorded int
+	err := tx.QueryRowContext(ctx, "SELECT form FROM oldest_reader").Scan(&recorded)
+	if err == nil && recorded == oldestReader {
+		return nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM oldest_reader"); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO oldest_reader (form) VALUES (?)", oldestReader)
+	return err
+}
+
+// readableBy says whether a newer version recorded that one of the form
+// works on what it left.
+func readableBy(ctx context.Context, tx *sql.Tx, form int) (bool, error) {
+	var there int
+	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'oldest_reader'").Scan(&there); err != nil || there == 0 {
+		return false, err
+	}
+	var oldest int
+	err := tx.QueryRowContext(ctx, "SELECT form FROM oldest_reader").Scan(&oldest)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil && oldest <= form, err
 }

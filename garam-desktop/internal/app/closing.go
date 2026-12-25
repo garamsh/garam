@@ -18,6 +18,8 @@ const quitWait = 5 * time.Second
 type ClosingService struct {
 	ask  func(quiet bool)
 	quit func()
+	// run is told of the page's first sign and of the end.
+	run closingRun
 
 	mu sync.Mutex
 	// watching says the page listens; asked that it was asked to write,
@@ -29,8 +31,33 @@ type ClosingService struct {
 
 // NewClosingService asks the page with ask, quiet where it is not to ask
 // the person, and ends the app with quit.
-func NewClosingService(ask func(quiet bool), quit func()) *ClosingService {
-	return &ClosingService{ask: ask, quit: quit}
+func NewClosingService(ask func(quiet bool), quit func(), options ...ClosingOption) *ClosingService {
+	s := &ClosingService{ask: ask, quit: quit, run: noRun{}}
+	for _, o := range options {
+		o(s)
+	}
+	return s
+}
+
+// closingRun is what the launcher learns of the app from
+// (launched.Run).
+type closingRun interface {
+	Shown()
+	Ends()
+}
+
+type noRun struct{}
+
+func (noRun) Shown() {}
+func (noRun) Ends()  {}
+
+// ClosingOption sets one part of the service.
+type ClosingOption func(*ClosingService)
+
+// WithRun tells run that the page is shown, which its listening says,
+// and that the app was told to end.
+func WithRun(run closingRun) ClosingOption {
+	return func(s *ClosingService) { s.run = run }
 }
 
 // Hold answers an attempt to close: true where the app stays open for
@@ -39,13 +66,21 @@ func NewClosingService(ask func(quiet bool), quit func()) *ClosingService {
 //
 //wails:ignore
 func (s *ClosingService) Hold() bool {
+	if s.held() {
+		s.ask(false)
+		return true
+	}
+	s.run.Ends()
+	return false
+}
+
+func (s *ClosingService) held() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closing || s.signalled || !s.watching || s.asked && !s.heard {
 		return false
 	}
 	s.asked, s.heard = true, false
-	s.ask(false)
 	return true
 }
 
@@ -59,6 +94,7 @@ func (s *ClosingService) Signal() {
 	wait := s.watching && !s.signalled
 	s.signalled = true
 	s.mu.Unlock()
+	s.run.Ends()
 	if !wait {
 		s.quit()
 		return
@@ -70,8 +106,9 @@ func (s *ClosingService) Signal() {
 // Watch says the page listens for [AppClosing].
 func (s *ClosingService) Watch() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.watching, s.asked = true, false
+	s.mu.Unlock()
+	s.run.Shown()
 }
 
 // Heard says the page is writing what it holds.
@@ -93,5 +130,6 @@ func (s *ClosingService) Close() {
 	s.mu.Lock()
 	s.closing = true
 	s.mu.Unlock()
+	s.run.Ends()
 	s.quit()
 }

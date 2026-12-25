@@ -114,70 +114,22 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	if err != nil {
 		return fmt.Errorf("read the provider's capabilities: %w", err)
 	}
-	spec := workspace.Spec{
-		Image: image,
-		Resources: workspace.Resources{
-			CPU:         uint32(max(0, (t.spec.Resources.CPU.MilliValue()+999)/1000)), //nolint:gosec // a class's CPUs fit
-			MemoryBytes: bytesOf(t.spec.Resources.Memory),
-			DiskBytes:   bytesOf(t.spec.Resources.Disk),
-		},
-		Ports: []uint16{agent.Port},
-	}
-	if caps.Labels {
-		spec.Labels = map[string]string{labelBot: c.name, labelBotUID: c.bot.UID, labelAttachment: c.attachment}
-		// claude-code's workspaces keep the spec they had before the other harnesses, so a provider
-		// that picks its adapter by harness reads the label of the others alone.
-		if c.bot.Harness != "claude-code" {
-			spec.Labels[labelHarness] = c.bot.Harness
-		}
-		if c.bot.Confined {
-			spec.Labels[hostworkspace.LabelConfined] = "true"
-		}
-		account, err := s.loginAccount(c, t)
-		if err != nil {
+	spec, refused := s.specOf(c, t, image, caps)
+	differs := false
+	if refused == nil {
+		if differs, err = s.remakeHeld(ctx, t, &spec); err != nil {
 			return err
 		}
-		if account != "" {
-			spec.Labels[hostworkspace.LabelAccount] = account
-		}
-		if t.provider.Logins != nil {
-			if why := t.provider.Logins.Ready(t.name, c.name, c.bot.Harness, account); why != "" {
-				return waiting(why)
-			}
-		}
 	}
-	if s.tools != nil && caps.Sockets {
-		// Every workspace binds its directory, so an entry declared later is reached with no
-		// workspace made again: SOCK-1 binds the directory as it stands.
-		dir, err := s.tools.prepare(t.name)
-		if err != nil {
-			return err
-		}
-		spec.SocketDirs = []workspace.SocketDir{dir}
-	}
-	// A claude-code bot signs in to Claude Code inside its Machine, which reaches Anthropic through the
-	// provider's egress gateway with no secret of the daemon's bound to these hosts (bot ADR 0077).
-	spec.GatewayHosts = gatewayHostsOf(c.bot, caps)
-	if caps.Egress && c.bot.Egress {
-		// The Bot's declared hosts are resolved to the prefixes the place's rule allows and written
-		// as the workspace's egress (NET-1). A host that does not resolve waits: the daemon retries
-		// it, and the condition says so. A Bot whose every declared host is outside the place's rule
-		// acquires nothing: a workspace with no rule would have the whole place network, wider than
-		// the Bot declared.
-		rules, unresolved, err := c.place.EgressRules(c.name)
-		switch {
-		case err != nil:
-			return waiting("the daemon cannot resolve the bot's egress hosts: " + err.Error())
-		case len(unresolved) > 0:
-			return waiting("the daemon cannot resolve every host the bot declares: " + strings.Join(unresolved, ", "))
-		case len(rules) == 0:
-			return waiting("every host the bot declares is outside the place's network rule")
-		}
-		spec.Egress = rules
-	}
-	differs, err := s.remakeHeld(ctx, t, &spec)
+	kept, err := s.keepWorking(ctx, c, t, spec, refused)
 	if err != nil {
 		return err
+	}
+	if kept != nil {
+		return s.writeWorkspace(w, c, t, *kept)
+	}
+	if refused != nil {
+		return refused
 	}
 	ws, _, err := provider.Create(ctx, t.name, spec)
 	remade, egressMoved := false, false
@@ -227,6 +179,78 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 		return providerError(err)
 	}
 	return s.writeWorkspace(w, c, t, ws)
+}
+
+// specOf is the workspace the Bot now declares, or why it has none yet, with what was learned before that.
+func (s *accessServer) specOf(c caller, t target, image string, caps workspace.Capabilities) (workspace.Spec, error) {
+	spec := workspace.Spec{
+		Image: image,
+		Resources: workspace.Resources{
+			CPU:         uint32(max(0, (t.spec.Resources.CPU.MilliValue()+999)/1000)), //nolint:gosec // a class's CPUs fit
+			MemoryBytes: bytesOf(t.spec.Resources.Memory),
+			DiskBytes:   bytesOf(t.spec.Resources.Disk),
+		},
+		Ports: []uint16{agent.Port},
+	}
+	if caps.Labels {
+		spec.Labels = map[string]string{labelBot: c.name, labelBotUID: c.bot.UID, labelAttachment: c.attachment}
+		// claude-code's workspaces keep the spec they had before the other harnesses, so a provider
+		// that picks its adapter by harness reads the label of the others alone.
+		if c.bot.Harness != "claude-code" {
+			spec.Labels[labelHarness] = c.bot.Harness
+		}
+		if c.bot.Confined {
+			spec.Labels[hostworkspace.LabelConfined] = "true"
+		}
+		if _, ok := replacerOf(t.provider.Provider, t.name); ok {
+			for _, host := range c.bot.EgressHosts {
+				spec.Labels[hostLabel(host)] = "true"
+			}
+		}
+		account, err := s.loginAccount(c, t)
+		if err != nil {
+			return spec, err
+		}
+		if account != "" {
+			spec.Labels[hostworkspace.LabelAccount] = account
+		}
+		if t.provider.Logins != nil {
+			if why := t.provider.Logins.Ready(t.name, c.name, c.bot.Harness, account); why != "" {
+				return spec, waiting(why)
+			}
+		}
+	}
+	if s.tools != nil && caps.Sockets {
+		// Every workspace binds its directory, so an entry declared later is reached with no
+		// workspace made again: SOCK-1 binds the directory as it stands.
+		dir, err := s.tools.prepare(t.name)
+		if err != nil {
+			return spec, err
+		}
+		spec.SocketDirs = []workspace.SocketDir{dir}
+	}
+	// A claude-code bot signs in to Claude Code inside its Machine, which reaches Anthropic through the
+	// provider's egress gateway with no secret of the daemon's bound to these hosts (bot ADR 0077).
+	spec.GatewayHosts = gatewayHostsOf(c.bot, caps)
+	if caps.Egress && c.bot.Egress {
+		// The Bot's declared hosts are resolved to the prefixes the place's rule allows and written
+		// as the workspace's egress (NET-1). A host that does not resolve waits: the daemon retries
+		// it, and the condition says so. A Bot whose every declared host is outside the place's rule
+		// acquires nothing: a workspace with no rule would have the whole place network, wider than
+		// the Bot declared.
+		rules, unresolved, err := c.place.EgressRules(c.name)
+		switch {
+		case err != nil:
+			return spec, waiting("the daemon cannot resolve the bot's egress hosts: " + err.Error())
+		case len(unresolved) > 0:
+			return spec, waiting("the daemon cannot resolve every host the bot declares: " + strings.Join(unresolved, ", "))
+		case len(rules) == 0:
+			return spec, waiting("every host the bot declares is outside the place's network rule")
+		}
+		spec.Egress = rules
+	}
+
+	return spec, nil
 }
 
 // loginAccount is the engine account the Bot's workspace runs on (bot ADR 0070), empty for none. A Bot

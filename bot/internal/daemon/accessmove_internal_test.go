@@ -1,0 +1,282 @@
+package daemon
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/netip"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
+	"github.com/garamsh/garam/bot/internal/bot"
+	"github.com/garamsh/garam/bot/internal/botsession"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
+)
+
+// lastingProvider is a provider whose workspaces' tasks go on over the daemon's restart.
+type lastingProvider struct {
+	*workspacefake.Provider
+	mu       sync.Mutex
+	work     botsession.Work
+	outdated bool
+	narrowed [][]workspace.EgressRule
+	narrows  error
+	made     int
+}
+
+func (p *lastingProvider) Create(ctx context.Context, name workspace.Name, spec workspace.Spec) (workspace.Workspace, bool, error) {
+	p.mu.Lock()
+	p.made++
+	p.mu.Unlock()
+
+	return p.Provider.Create(ctx, name, spec)
+}
+
+func (p *lastingProvider) Replaces(ctx context.Context, name workspace.Name, spec workspace.Spec) (bool, error) {
+	held, err := p.Get(ctx, name)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.outdated || !workspace.SameSpec(held.Spec, spec), err
+}
+
+func (p *lastingProvider) Work(context.Context, workspace.Name) botsession.Work {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.work
+}
+
+func (p *lastingProvider) Narrow(_ context.Context, _ workspace.Name, rules []workspace.EgressRule) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.narrowed = append(p.narrowed, rules)
+
+	return p.narrows
+}
+
+func (p *lastingProvider) works(work botsession.Work) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.work = work
+}
+
+// lasting is a server whose Bot "ada", which declares egress to hosts, holds a workspace of a lastingProvider.
+type lasting struct {
+	*testing.T
+	s        *accessServer
+	place    *onePlace
+	svc      Service
+	provider *lastingProvider
+	resolve  func(string) ([]netip.Addr, error)
+	now      time.Time
+	acquire  func() int
+}
+
+func newLasting(t *testing.T, hosts ...string) *lasting {
+	t.Helper()
+	l := &lasting{T: t, resolve: resolveEgressHost, now: time.Now()}
+	l.s, l.place, _, _, l.svc = placeOwnedAccessWith(t, true,
+		func(host string) ([]netip.Addr, error) { return l.resolve(host) }, func() time.Time { return l.now })
+	l.s.now = func() time.Time { return l.now }
+	l.provider = &lastingProvider{Provider: workspacefake.New(workspace.Capabilities{Labels: true, PublicNetwork: true, Egress: true})}
+	l.s.providers["container"].Provider = routed{public: l.provider, isolated: l.s.providers["container"].Isolated}
+	putBotWithEgressHosts(t, l.svc, hosts...)
+	key := newKey(t)
+	l.acquire = func() int {
+		status, _ := acquire(t, l.s, l.place, key)
+		return status
+	}
+	require.Equal(t, http.StatusOK, l.acquire())
+	l.held()
+
+	return l
+}
+
+func (l *lasting) held() workspace.Workspace {
+	l.Helper()
+	all, err := l.provider.List(l.Context())
+	require.NoError(l, err)
+	require.Len(l, all, 1)
+
+	return all[0]
+}
+
+// begins has the host begin the message's task, and ends has it tell the end.
+func (l *lasting) begins(id string) error {
+	l.Helper()
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(l.svc.(*service).opts.StateDir), "ada"))
+	if err := records.Create(id, l.now); err != nil {
+		require.ErrorIs(l, err, bot.ErrMessageHeld)
+	}
+	_, err := l.svc.MessageEnvironment("ada", id)
+
+	return err
+}
+
+func (l *lasting) ends(id string) {
+	l.Helper()
+	require.NoError(l, bot.NewMessageRecords(filepath.Join(MessagesDir(l.svc.(*service).opts.StateDir), "ada")).Finish(id, agent.OutcomeCompleted, "", l.now))
+}
+
+func (l *lasting) look() {
+	l.s.mu.Lock()
+	due := map[workspace.Name]*move{}
+	for name, m := range l.s.moves {
+		due[name] = m
+	}
+	l.s.mu.Unlock()
+	for name, m := range due {
+		l.s.moveOnceIdle(l.Context(), name, m)
+	}
+}
+
+func TestAccessServer_ReplacesAWorkspaceOnlyOnceItsBotsTaskEnded(t *testing.T) {
+	l := newLasting(t, "example.com")
+	require.NoError(t, l.begins("first"))
+	l.provider.works(botsession.Working)
+	before := l.held()
+	l.resolve = func(string) ([]netip.Addr, error) { return []netip.Addr{netip.MustParseAddr("93.184.216.99")}, nil }
+	delete(l.svc.(*service).egress, "ada") // as after the daemon's restart
+
+	require.Equal(t, http.StatusOK, l.acquire())
+	assert.Equal(t, before.Spec, l.held().Spec, "its task runs on in the workspace it began in")
+	assert.Equal(t, 1, l.provider.made)
+	assert.Empty(t, l.provider.narrowed, "every host it reaches is declared still")
+	require.Error(t, l.begins("second"), "no other task begins there")
+	require.NoError(t, l.begins("first"), "the one in hand goes on")
+	l.look()
+	assert.Equal(t, workspace.PhaseRunning, l.held().Status.Phase)
+
+	l.provider.works(botsession.Idle)
+	l.look()
+	assert.Equal(t, workspace.PhaseRunning, l.held().Status.Phase, "its end is not read yet")
+
+	l.ends("first")
+	l.look()
+	assert.Equal(t, workspace.PhaseStopped, l.held().Status.Phase)
+	require.NoError(t, l.begins("second"))
+	require.Equal(t, http.StatusOK, l.acquire())
+	assert.Equal(t, workspace.PhaseRunning, l.held().Status.Phase)
+	assert.Equal(t, "93.184.216.99/32", l.held().Spec.Egress[0].Prefix.String())
+}
+
+func TestAccessServer_ReplacesAnIdleWorkspaceAtOnce(t *testing.T) {
+	for name, work := range map[string]botsession.Work{"no session": botsession.None, "an idle one": botsession.Idle} {
+		t.Run(name, func(t *testing.T) {
+			l := newLasting(t, "example.com")
+			l.provider.works(work)
+			putBotWithEgressHosts(t, l.svc, "other.example")
+			require.Equal(t, http.StatusOK, l.acquire())
+			assert.Equal(t, "93.184.216.35/32", l.held().Spec.Egress[0].Prefix.String())
+			assert.Empty(t, l.s.moves)
+			require.NoError(t, l.begins("first"))
+		})
+	}
+}
+
+func TestAccessServer_AWorkspaceOfAnotherVersionMovesOnceItsTaskEnded(t *testing.T) {
+	l := newLasting(t, "example.com")
+	l.provider.outdated = true
+	l.provider.works(botsession.Working)
+	require.Equal(t, http.StatusOK, l.acquire())
+	assert.Equal(t, 1, l.provider.made)
+	l.provider.works(botsession.Idle)
+	l.look()
+	assert.Equal(t, workspace.PhaseStopped, l.held().Status.Phase)
+}
+
+func TestAccessServer_AWorkspaceKeptReachesNoHostDeclaredNoMore(t *testing.T) {
+	l := newLasting(t, "example.com", "other.example")
+	l.provider.works(botsession.Working)
+	putBotWithEgressHosts(t, l.svc, "other.example")
+	require.Equal(t, http.StatusOK, l.acquire())
+	assert.Equal(t, 1, l.provider.made)
+	require.Len(t, l.provider.narrowed, 1)
+	assert.Equal(t, []workspace.EgressRule{{Prefix: netip.MustParsePrefix("93.184.216.35/32"), Protocol: workspace.ProtocolTCP}}, l.provider.narrowed[0])
+
+	// Where the addresses are not known, none is reached.
+	putBotWithEgressHosts(t, l.svc, "unknown.example")
+	require.Equal(t, http.StatusOK, l.acquire())
+	require.Len(t, l.provider.narrowed, 2)
+	assert.Empty(t, l.provider.narrowed[1])
+	l.provider.works(botsession.None)
+	l.look()
+	assert.Equal(t, workspace.PhaseStopped, l.held().Status.Phase)
+	assert.Equal(t, http.StatusServiceUnavailable, l.acquire())
+}
+
+func TestAccessServer_EndsAtOnceAWorkspaceThatMayNotGoOn(t *testing.T) {
+	t.Run("it cannot be narrowed", func(t *testing.T) {
+		l := newLasting(t, "example.com")
+		l.provider.works(botsession.Working)
+		l.provider.narrows = errors.New("gone")
+		putBotWithEgressHosts(t, l.svc, "other.example")
+		require.Equal(t, http.StatusOK, l.acquire())
+		assert.Equal(t, "93.184.216.35/32", l.held().Spec.Egress[0].Prefix.String())
+		assert.Empty(t, l.s.moves)
+	})
+	t.Run("it cannot be narrowed and nothing takes its place yet", func(t *testing.T) {
+		l := newLasting(t, "example.com")
+		l.provider.works(botsession.Working)
+		l.provider.narrows = errors.New("gone")
+		putBotWithEgressHosts(t, l.svc, "unknown.example")
+		assert.Equal(t, http.StatusServiceUnavailable, l.acquire())
+		assert.Equal(t, workspace.PhaseStopped, l.held().Status.Phase)
+	})
+}
+
+func TestMayGoOn(t *testing.T) {
+	of := func(labels ...string) workspace.Spec {
+		s := workspace.Spec{Labels: map[string]string{}}
+		for i := 0; i < len(labels); i += 2 {
+			s.Labels[labels[i]] = labels[i+1]
+		}
+		return s
+	}
+	confined := of(hostworkspace.LabelConfined, "true")
+	assert.True(t, mayGoOn(of(), of("other", "label")))
+	assert.False(t, mayGoOn(of(), confined))
+	assert.True(t, mayGoOn(confined, confined))
+	assert.True(t, mayGoOn(confined, of()))
+	assert.False(t, mayGoOn(of(), of(labelHarness, "codex")))
+}
+
+func TestAccessServer_ATaskWhoseEndNobodyReadsKeepsNoWorkspaceForever(t *testing.T) {
+	l := newLasting(t, "example.com")
+	require.NoError(t, l.begins("first"))
+	l.provider.outdated = true
+	l.provider.works(botsession.Idle)
+	require.Equal(t, http.StatusOK, l.acquire())
+	l.look()
+	l.now = l.now.Add(unreadWait - time.Second)
+	l.look()
+	assert.Equal(t, workspace.PhaseRunning, l.held().Status.Phase)
+	l.now = l.now.Add(time.Second)
+	l.look()
+	assert.Equal(t, workspace.PhaseStopped, l.held().Status.Phase)
+}
+
+func TestAccessServer_ForgetsTheMoveOfABotThatIsGone(t *testing.T) {
+	l := newLasting(t, "example.com")
+	l.provider.outdated = true
+	l.provider.works(botsession.Working)
+	require.Equal(t, http.StatusOK, l.acquire())
+	require.Len(t, l.s.moves, 1)
+	require.Error(t, l.begins("next"))
+	l.place.uid = "another"
+	for _, m := range l.s.moves {
+		m.uid = "another"
+	}
+	l.look()
+	assert.Empty(t, l.s.moves)
+	require.NoError(t, l.begins("next"))
+}

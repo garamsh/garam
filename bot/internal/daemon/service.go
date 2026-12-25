@@ -65,6 +65,10 @@ type Service interface {
 	TakeMessage(name, id string) error
 	// HoldTasks lets no message of the Bot name begin a task until release is called.
 	HoldTasks(name string) (release func())
+	// HoldNewTasks is HoldTasks but for the messages whose task began already, whose host may ask again.
+	HoldNewTasks(name string) (release func())
+	// TaskInHand reports whether a task of the Bot name began whose end its host has not told.
+	TaskInHand(name string) bool
 	// EndForgottenMessages ends the messages whose records are to be removed and answers the
 	// identifiers their tasks may have run under and whether the adapter may run one still (MSG-13).
 	EndForgottenMessages(name string, ids []string) (runs []string, mayRun bool, err error)
@@ -286,6 +290,8 @@ type service struct {
 	environments map[string]map[string]map[string]string
 	// holding counts, by Bot, the removals of records during which none of its messages begins a task.
 	holding map[string]int
+	// moving counts, by Bot, the workspaces to be made anew once the task in hand has ended.
+	moving map[string]int
 	// using is the engine account each Bot's workspace was last given (bot ADR 0070).
 	using map[string]string
 	// ranOn is the account of the Bot's task in hand, by Bot: the one the Bot used when the task
@@ -370,6 +376,7 @@ func NewService(opts Options) (Service, error) {
 		activity:      map[string]*activity{},
 		environments:  map[string]map[string]map[string]string{},
 		holding:       map[string]int{},
+		moving:        map[string]int{},
 		using:         map[string]string{},
 		ranOn:         map[string]taskAccount{},
 		held:          map[string]bool{},

@@ -101,6 +101,9 @@ func (s *service) MessageEnvironment(name, id string) (map[string]string, error)
 	if s.holding[name] > 0 {
 		return nil, fmt.Errorf("%w: %s begins no task while records of it are removed", ErrNotKept, name)
 	}
+	if s.moving[name] > 0 && record.StartedAt == nil {
+		return nil, fmt.Errorf("%w: %s begins no task before its workspace is made anew", ErrNotKept, name)
+	}
 	if err := records.Start(id, s.clock().UTC()); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
@@ -192,17 +195,31 @@ func (s *service) TakeMessage(name, id string) error {
 
 // HoldTasks lets no message of the Bot name begin a task until release is called: its host is told to
 // ask again.
-func (s *service) HoldTasks(name string) (release func()) {
+func (s *service) HoldTasks(name string) (release func()) { return s.hold(s.holding, name) }
+
+// HoldNewTasks is HoldTasks for the messages of no task yet: the host of one that began may ask again.
+func (s *service) HoldNewTasks(name string) (release func()) { return s.hold(s.moving, name) }
+
+func (s *service) hold(holds map[string]int, name string) (release func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.holding[name]++
+	holds[name]++
 	return func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if s.holding[name]--; s.holding[name] == 0 {
-			delete(s.holding, name)
+		if holds[name]--; holds[name] == 0 {
+			delete(holds, name)
 		}
 	}
+}
+
+// TaskInHand reports whether a task of the Bot name began whose end its host has not told: the host may be
+// another than the one that began it.
+func (s *service) TaskInHand(name string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.activity[name].busy() || bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), name)).Unfinished()
 }
 
 // EndForgottenMessages ends the messages of the Bot name whose records are to be removed, so that no

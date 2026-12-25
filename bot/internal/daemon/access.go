@@ -188,6 +188,8 @@ type accessServer struct {
 
 	mu        sync.Mutex
 	botLimits map[string]*rate.Limiter
+	// moves are the workspaces to be made anew once the task in hand has ended (keepWorking).
+	moves map[workspace.Name]*move
 	// seen is each instance and Bot a pin or a limit is held for, until it is gone.
 	seen map[seenCaller]bool
 }
@@ -262,7 +264,7 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 	s := &accessServer{
 		places: opts.Places, providers: map[string]*WorkspaceProvider{}, log: opts.Logger, now: opts.Now, auth: auth,
 		dials: newDials(opts.MaxDials, opts.Now), botLimits: map[string]*rate.Limiter{},
-		seen: map[seenCaller]bool{}, providerTimeout: providerTimeout,
+		seen: map[seenCaller]bool{}, providerTimeout: providerTimeout, moves: map[workspace.Name]*move{},
 	}
 	for _, p := range opts.Workspaces {
 		if p.Name == "" || s.providers[p.Name] != nil {

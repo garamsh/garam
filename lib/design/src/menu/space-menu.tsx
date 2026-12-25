@@ -23,6 +23,7 @@ import {
 } from "react";
 
 import { UnreadDot } from "../components/unread-dot";
+import { useLongPress } from "../hooks/use-long-press";
 import { openMore } from "../teams/context-menu";
 import { orgColor, orgInitial } from "../lib/org-color";
 import { cn } from "../lib/utils";
@@ -85,7 +86,9 @@ export interface MenuRow extends MenuPlace {
   // What the menu shown offers beside its row, and how many buttons it
   // is. A right click on the row opens the menu of the one marked
   // `data-more`.
-  action?: { content: React.ReactNode; buttons: 1 | 2 };
+  // `quiet` shows them on approach alone, and where nothing approaches
+  // a long press opens the menu.
+  action?: { content: React.ReactNode; buttons: 1 | 2; quiet?: boolean };
   // Drawn without showing, while where it leads is still being read.
   held?: boolean;
 }
@@ -214,18 +217,37 @@ export function SpaceMenu({
     </MenuGroup>
   );
 
-  // Entering a screen's own menu puts the focus on the way back. Coming
+  // Entering a screen's own menu by a row of this one puts the focus on
+  // the way back; entering it some other way leaves the focus. Coming
   // out puts it on the row it was entered by, or, entered some other
   // way, on the row of the screen come back to.
   const root = useRef<HTMLDivElement>(null);
   const by = useRef<string>(undefined);
+  // A row or a row's menu was pressed, and nothing outside the column
+  // has been since.
+  const asked = useRef(false);
+  useEffect(() => {
+    const away = (event: Event) => {
+      if (!root.current?.contains(event.target as Node)) asked.current = false;
+    };
+    const events = ["pointerdown", "keydown"];
+    for (const event of events) document.addEventListener(event, away, true);
+    return () => {
+      for (const event of events)
+        document.removeEventListener(event, away, true);
+    };
+  }, []);
   const entered = !!inside;
   const was = useRef(entered);
   useEffect(() => {
     if (was.current === entered) return;
     was.current = entered;
     const find = (to: string) => root.current?.querySelector<HTMLElement>(to);
-    if (entered) return find("[data-back]")?.focus();
+    if (entered) {
+      if (asked.current) find("[data-back]")?.focus();
+      asked.current = false;
+      return;
+    }
     const row = by.current;
     by.current = undefined;
     const at = document.activeElement;
@@ -271,9 +293,17 @@ export function SpaceMenu({
       ref={root}
       className="flex min-h-0 flex-1 flex-col"
       onClickCapture={(event) => {
-        const row = (event.target as Element).closest?.("[data-row]");
+        const target = event.target as Element;
+        // A row's menu is drawn outside the column, and its items are
+        // the column's still.
+        if (!inside && !event.currentTarget.contains(target))
+          asked.current = true;
+        const row = target.closest?.("[data-row]");
         const key = row?.getAttribute("data-row");
-        if (!inside && key) by.current = key;
+        if (!inside && key) {
+          by.current = key;
+          asked.current = true;
+        }
       }}
     >
       <div className="px-2 pt-2.5">
@@ -409,8 +439,10 @@ export function SpaceMenu({
           </>
         )}
       </nav>
-      {settings && <div className="px-2 pb-1.5">{settings}</div>}
-      <div className="border-t border-sidebar-border px-2 py-2">{account}</div>
+      {settings && <div className="px-2 pb-px">{settings}</div>}
+      <div className="border-t border-sidebar-border px-2 pt-1.5 pb-2 max-md:py-0.5">
+        {account}
+      </div>
     </div>
   );
 }
@@ -434,6 +466,8 @@ function Row({ row }: { row: MenuRow }) {
   const { t } = useEnv();
   const { list, action, count } = row;
   const out = !!list?.out;
+  const hold = useLongPress();
+  const press = action?.quiet ? hold : { onContextMenu: openMore };
   const here = !!(row.here ?? row.current);
   // The open list of chats marks the chat chosen, so its row's own mark
   // gives way to that one, and what folds it or starts a chat shows on
@@ -450,7 +484,7 @@ function Row({ row }: { row: MenuRow }) {
       : undefined;
   return (
     <li className={cn("group/row", row.held && "invisible")}>
-      <div className="relative" onContextMenu={openMore}>
+      <div className="relative" {...press}>
         <Place
           to={row}
           data-row={row.key}
@@ -527,6 +561,9 @@ function Row({ row }: { row: MenuRow }) {
               row.nests ? "right-7" : "right-1",
               quiet &&
                 "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 max-md:opacity-100 touch:opacity-100",
+              // Under a finger it opens by holding the row instead.
+              action.quiet &&
+                "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-[state=open]:opacity-100 touch:pointer-events-none touch:opacity-0!",
             )}
           >
             {action.content}

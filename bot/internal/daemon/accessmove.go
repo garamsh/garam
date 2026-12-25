@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/botsession"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
@@ -20,6 +21,28 @@ type replacer interface {
 	Replaces(ctx context.Context, name workspace.Name, spec workspace.Spec) (bool, error)
 	Work(ctx context.Context, name workspace.Name) botsession.Work
 	Narrow(ctx context.Context, name workspace.Name, rules []workspace.EgressRule) error
+	TaskEnd(name workspace.Name) ([]agent.Event, error)
+	DropTaskEnd(name workspace.Name) error
+}
+
+// keepTaskEnd keeps with the Bot's messages the end of a task that a workspace of before kept as it ended by
+// itself, so that the Bot's host reads it and the task does not run again.
+func (s *accessServer) keepTaskEnd(c caller, t target) error {
+	provider, ok := replacerOf(t.provider.Provider, t.name)
+	if !ok {
+		return nil
+	}
+	events, err := provider.TaskEnd(t.name)
+	if err != nil {
+		// It runs again.
+		s.log.Error("the end of a bot's task cannot be read", "bot", c.name, "workspace", t.name, "error", err)
+	} else if len(events) == 0 {
+		return nil
+	} else if err := c.place.KeepTaskEnd(c.name, events); err != nil {
+		return err
+	}
+
+	return provider.DropTaskEnd(t.name)
 }
 
 // replacerOf is the provider of the workspace name where it is a replacer.
@@ -69,12 +92,15 @@ func (s *accessServer) keepWorking(ctx context.Context, c caller, t target, spec
 		s.moved(t.name)
 		return nil, nil
 	}
+	// The host of before may have ended with its task in hand, which runs on until the host says so again.
+	works := provider.Work(ctx, t.name) == botsession.Working
 	if refused == nil {
 		replaces, err := provider.Replaces(ctx, t.name, spec)
 		if err != nil {
 			return nil, providerError(err)
 		}
 		if !replaces {
+			c.place.WorkspaceGoesOn(c.name, held.Spec.Labels[hostworkspace.LabelAccount], works)
 			s.moved(t.name)
 			return nil, nil
 		}
@@ -82,6 +108,7 @@ func (s *accessServer) keepWorking(ctx context.Context, c caller, t target, spec
 	if mayGoOn(held.Spec, spec) && inHand(ctx, provider, c.place, t.name, c.name) {
 		err := narrowed(ctx, provider, t.name, held.Spec, spec)
 		if err == nil {
+			c.place.WorkspaceGoesOn(c.name, held.Spec.Labels[hostworkspace.LabelAccount], works)
 			s.moveLater(c, t, refused)
 			return &held, nil
 		}

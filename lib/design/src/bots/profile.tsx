@@ -1,8 +1,7 @@
-import { MonitorIcon, ServerIcon, XIcon } from "lucide-react";
+import { MonitorIcon, ServerIcon } from "lucide-react";
 import type { ComponentProps, ReactNode, Ref } from "react";
 
-import { cn } from "../lib/utils";
-import { Button } from "../ui/button";
+import { PanelFrame, PanelHead } from "../chat/panel";
 import { useEnv } from "./env";
 
 // A PC, or a cluster of the organization.
@@ -39,63 +38,39 @@ export function PlaceTag({
   );
 }
 
-// The panel a bot's profile fills (ADR-0365): its bar with the way to
-// close it, over what the app says of the bot. Where the panel lies on
-// the screen, and what gives it focus and takes Escape, are the app's.
+// The panel a bot's profile fills (ADR-0365): the frame a chat's panel
+// has, its head over what the app says of the bot. What gives it focus
+// and takes Escape are the app's.
 export function ProfilePanel({
   name,
   close,
   bodyRef,
-  className,
-  headerClassName,
-  closeSize = "icon-sm",
-  closeClassName,
   children,
   ...aside
-}: Omit<ComponentProps<"aside">, "children"> & {
+}: Omit<ComponentProps<typeof PanelFrame>, "children" | "resizeLabel"> & {
   name: string;
   close: () => void;
   // The part that scrolls.
   bodyRef?: Ref<HTMLDivElement>;
-  headerClassName?: string;
-  closeSize?: "icon" | "icon-sm";
-  closeClassName?: string;
   children: ReactNode;
 }) {
   const { t } = useEnv();
   return (
-    <aside
+    <PanelFrame
       {...aside}
       tabIndex={-1}
       aria-label={t("botProfile.label", { name })}
-      className={cn(
-        "flex flex-col border-l bg-background outline-none",
-        className,
-      )}
+      resizeLabel={t("botProfile.resize")}
     >
-      <div
-        className={cn(
-          "flex h-12 shrink-0 items-center justify-between border-b pr-2 pl-5 text-sm font-semibold",
-          headerClassName,
-        )}
-      >
-        {t("botProfile.title")}
-        <Button
-          type="button"
-          variant="ghost"
-          size={closeSize}
-          className={closeClassName}
-          aria-label={t("botProfile.close")}
-          title={t("botProfile.close")}
-          onClick={close}
-        >
-          <XIcon aria-hidden />
-        </Button>
-      </div>
+      <PanelHead
+        title={t("botProfile.title")}
+        close={close}
+        closeLabel={t("botProfile.close")}
+      />
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto">
         {children}
       </div>
-    </aside>
+    </PanelFrame>
   );
 }
 

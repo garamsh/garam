@@ -102,6 +102,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (runnerLaunch,
 		Log:              hostText(filepath.Join(dir, "log")),
 		Placeholders:     sb.placeholders,
 		PlaceholdersFile: hostText(filepath.Join(dir, placeholdersFile)),
+		TaskEnd:          hostText(filepath.Join(dir, taskEndFile)),
 	}
 	if sb.login != "" {
 		launch.LoginLock = hostText(loginLock(sb.login))

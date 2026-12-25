@@ -94,16 +94,26 @@ has a holder:
 | What it gave | What gives it now |
 |---|---|
 | No process of a sandbox outlives its supervisor | The chain is the same with the runner at its top, and `KillMode=mixed` on the runner's unit ends what the chain would miss, once the runner itself has ended: told to stop, it first waits for its engine to have renewed its login |
-| No bot works where nobody can stop it or change its rules | The lease: the daemon holds one connection open to each runner. Two minutes after it closes with no daemon back, the runner saves what was not read and ends |
+| No bot works where nobody can stop it or change its rules | The lease: the daemon holds one connection open to each runner. Two minutes after it closes with no daemon back, the runner saves the end of a task that has one and ends |
 | A stopped daemon leaves nothing open to the network | The runner's proxy ends with it, and no rule is widened without a daemon |
 
 - **The two minutes** are longer than a failed start and its fallback
   and are the one interval in which a bot works with no daemon. It works
   under the rules last in force and is given no new task. The clock is
   the monotonic one, so a PC that slept does not end its bots on waking.
-- **What is saved** is the session's events, in the workspace's folder,
-  mode 0600, read by the next daemon before it gives the message again:
-  a task that finished meanwhile is not run twice.
+- **What is saved** is the end of the session's last task, where it has
+  one: what the bot said, at most 1 MiB, that it called a tool, and how
+  it ended. What a tool was called with or answered is left out. It is
+  in the workspace's folder, mode 0600, outside the sandbox. The next
+  daemon moves it to the message's record before the bot's host is
+  answered: a task that finished meanwhile is not run twice.
+- **A task that had not finished** after the two minutes is stopped, and
+  nothing of it is saved. It runs again from its start, also where it
+  had used a tool already, so what that tool did can be done twice.
+- **A message of a controller's** has no record at the daemon. The saved
+  end of its task is kept with the Bot's messages, until the controller
+  hands the message out again and is told of it, or a conversation of
+  the Bot is deleted.
 - **The unit carries the daemon's hardening**, line for line:
   `NoNewPrivileges`, the system call, address family and namespace
   filters. A check in `bot/` fails when the two units differ in them.
@@ -139,8 +149,8 @@ it says it is ready.
   the one before it. Within one number, members are only added.
 - **Three calls never change with the number:** the version, which also
   says whether the runner is of developer mode, the lease, and
-  `finish`, which has the runner take nothing new, save its session's
-  events and end once the task in hand has. Any daemon can
+  `finish`, which has the runner take nothing new, and once the task in
+  hand has ended save its end and end itself. Any daemon can
   therefore keep any runner alive and let it end.
 - **A runner runs the version its daemon names.** The daemon writes the
   version into the runner's folder before it starts the unit, and the
@@ -163,25 +173,33 @@ it says it is ready.
   the runner to finish. It starts no second runner for that bot, keeps
   its messages in the inbox and says which bot it waits for. The task
   goes on with its model and its network; a tool call that needs the
-  daemon is answered with an error the bot can read. The events the
-  runner saved are read where the older daemon knows their form, and
+  daemon is answered with an error the bot can read. The end the
+  runner saved is read where the older daemon knows its form, and
   otherwise the message is given again.
 - **There is never a second daemon.** Two would write one state folder,
   one set of message records and one socket.
 
-Four things would end a running task at a takeover. The first is
-changed, and the code still does the other three, which change with the
-part that reads an answer on:
+Four things would end a running task at a takeover, and none does:
 
 - Acquiring a workspace resolves a bot's hosts again, and a different
   answer replaces the workspace. For a bot with a task in hand the
   daemon keeps the workspace and applies the difference later.
-- `Driver.open` deletes a session whose spec differs. A session with a
-  running task is read to its end first.
-- `Driver.Run` reports the task in hand as cancelled when it ends. A
-  host child ended for a takeover reports nothing.
-- `Driver` holds the attempt of a task run again in memory. The message
-  record keeps it.
+- The host child of the next daemon meets a session of another spec. A
+  session with a running task is read to its end before it is deleted.
+- The host child ends. It reports nothing of the task in hand, whose end
+  the next one tells.
+- A task was run again on another account. The message's record holds
+  the attempt, so the next host reads on the run in hand.
+
+The account a bot runs on may change while its workspace runs on. The
+next daemon reads from the workspace which account that is, holds a
+limit its task meets against that one, and moves the bot to the account
+chosen since only once the task has ended.
+
+**A bot that was to stop after its task** still finishes it. The daemon
+keeps which message the stop waits for; after the restart the bot is
+shown as stopping, its host takes that message alone, and it stops once
+the task has ended (interface 12's STOP-10).
 
 ## What a bot is served while something is replaced
 

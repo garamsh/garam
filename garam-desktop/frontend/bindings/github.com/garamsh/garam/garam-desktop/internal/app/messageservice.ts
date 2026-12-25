@@ -22,6 +22,10 @@ import * as bottool$0 from "../bottool/models.js";
 // @ts-ignore: Unused imports
 import * as message$0 from "../message/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * AnswerOwnerAsk answers the ask with one of its choices.
  */
@@ -130,6 +134,16 @@ export function Conversations(participant: string): $CancellablePromise<message$
  */
 export function DeleteChat(bot: string): $CancellablePromise<message$0.Deletion> {
     return $Call.ByID(1440314451, bot);
+}
+
+/**
+ * EarlierChat answers a page of the owner's chat with bot older than
+ * what Conversation answers: the page pageToken reads, or, with none,
+ * the latest, whose Next reads the first earlier one. A bot of this PC
+ * has its whole chat in Conversation, so it has none.
+ */
+export function EarlierChat(bot: string, pageToken: string): $CancellablePromise<$models.ChatPage> {
+    return $Call.ByID(2550358900, bot, pageToken);
 }
 
 /**

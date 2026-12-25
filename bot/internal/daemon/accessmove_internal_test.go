@@ -3,6 +3,8 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/netip"
 	"os"
@@ -33,6 +35,21 @@ type lastingProvider struct {
 	narrowed [][]workspace.EgressRule
 	narrows  error
 	made     int
+	// taskEnd is the end of a task the workspace before kept, and unreadable why it cannot be read.
+	taskEnd    []agent.Event
+	unreadable error
+	// account is the engine account the workspace runs on.
+	account string
+}
+
+func (p *lastingProvider) Get(ctx context.Context, name workspace.Name) (workspace.Workspace, error) {
+	held, err := p.Provider.Get(ctx, name)
+	if err == nil && p.account != "" {
+		held.Spec.Labels = maps.Clone(held.Spec.Labels)
+		held.Spec.Labels[hostworkspace.LabelAccount] = p.account
+	}
+
+	return held, err
 }
 
 func (p *lastingProvider) Create(ctx context.Context, name workspace.Name, spec workspace.Spec) (workspace.Workspace, bool, error) {
@@ -44,7 +61,7 @@ func (p *lastingProvider) Create(ctx context.Context, name workspace.Name, spec 
 }
 
 func (p *lastingProvider) Replaces(ctx context.Context, name workspace.Name, spec workspace.Spec) (bool, error) {
-	held, err := p.Get(ctx, name)
+	held, err := p.Provider.Get(ctx, name)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
@@ -64,6 +81,21 @@ func (p *lastingProvider) Narrow(_ context.Context, _ workspace.Name, rules []wo
 	p.narrowed = append(p.narrowed, rules)
 
 	return p.narrows
+}
+
+func (p *lastingProvider) TaskEnd(workspace.Name) ([]agent.Event, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.taskEnd, p.unreadable
+}
+
+func (p *lastingProvider) DropTaskEnd(workspace.Name) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.taskEnd, p.unreadable = nil, nil
+
+	return nil
 }
 
 func (p *lastingProvider) works(work botsession.Work) {
@@ -285,6 +317,17 @@ func TestService_AStartThatCannotReadTheDeclarationsDropsNothing(t *testing.T) {
 	assert.False(t, next.KeepsWorkspace("ada", "another"))
 }
 
+// stopsAfter has the Bot stop after its task in hand, which is of message.
+func stopsAfter(message string) func(*lasting) {
+	return func(l *lasting) {
+		l.svc.SetHost(v1alpha1.HostRunning, "child-1", "")
+		require.NoError(l, l.svc.ReportTask("child-1", "ada", "t-1", hosting.Task{Summary: "Message", Message: message}))
+		entry, err := l.svc.StopAfterCurrent("ada")
+		require.NoError(l, err)
+		require.True(l, entry.Stopping)
+	}
+}
+
 func TestAccessServer_StopsTheWorkspaceOfABotThePlaceHoldsNoMore(t *testing.T) {
 	for name, c := range map[string]struct {
 		gone  func(l *lasting)
@@ -298,13 +341,8 @@ func TestAccessServer_StopsTheWorkspaceOfABotThePlaceHoldsNoMore(t *testing.T) {
 			_, err := l.svc.SetStopped("ada", true)
 			require.NoError(l, err)
 		}, phase: workspace.PhaseStopped},
-		"it was to stop after its task": {gone: func(l *lasting) {
-			l.svc.SetHost(v1alpha1.HostRunning, "child-1", "")
-			require.NoError(l, l.svc.ReportTask("child-1", "ada", "t-1", hosting.Task{Summary: "Message"}))
-			entry, err := l.svc.StopAfterCurrent("ada")
-			require.NoError(l, err)
-			require.True(l, entry.Stopping)
-		}, phase: workspace.PhaseStopped},
+		"it was to stop after its task, of no message": {gone: stopsAfter(""), phase: workspace.PhaseStopped},
+		"it is to stop after its task":                 {gone: stopsAfter("theirs"), phase: workspace.PhaseRunning},
 		"another has its name": {gone: func(l *lasting) {
 			require.NoError(l, l.svc.DeleteObject(v1alpha1.KindBot, "ada", "", Precondition{}))
 			putBotWithEgressHosts(l.T, l.svc, "example.com")
@@ -413,4 +451,35 @@ func TestAccessServer_ForgetsTheMoveOfABotThatIsGone(t *testing.T) {
 	l.look()
 	assert.Empty(t, l.s.moves)
 	require.NoError(t, l.begins("next"))
+}
+
+// goingOn notes what a place is told of the workspaces that go on.
+type goingOn struct {
+	Service
+	said []string
+}
+
+func (g *goingOn) WorkspaceGoesOn(name, account string, works bool) {
+	g.said = append(g.said, fmt.Sprint(name, " ", account, " ", works))
+}
+
+func TestAccessServer_TellsWhatTheWorkspaceItKeepsRunsOn(t *testing.T) {
+	for name, outdated := range map[string]bool{"the same": false, "one to be made anew": true} {
+		t.Run(name, func(t *testing.T) {
+			l := newLasting(t, "example.com")
+			place := &goingOn{Service: l.svc}
+			l.place.Service = place
+			l.provider.account, l.provider.outdated = "first", outdated
+			l.provider.works(botsession.Working)
+			require.Equal(t, http.StatusOK, l.acquire())
+			assert.Equal(t, []string{"ada first true"}, place.said)
+			l.provider.works(botsession.Idle)
+			require.Equal(t, http.StatusOK, l.acquire())
+			if outdated {
+				assert.Len(t, place.said, 1, "it was made anew")
+				return
+			}
+			assert.Equal(t, "ada first false", place.said[1])
+		})
+	}
 }

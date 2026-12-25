@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -413,6 +414,11 @@ func TestDriver_ARunThatLostItsLoginRunsAgainOnlyWhereItCalledNoTool(t *testing.
 			runUntilCleanup(t, driver)
 			working := func() bool { s, ok := p.session(); return ok && s.State == agent.SessionWorking }
 			require.Eventually(t, working, 5*time.Second, time.Millisecond)
+			require.Eventually(t, func() bool {
+				from, events := p.readFrom(), p.events()
+				said := slices.ContainsFunc(events, func(e agent.Event) bool { return e.Type == agent.EventMessage })
+				return said && len(from) > 0 && from[len(from)-1] == strconv.Itoa(len(events))
+			}, 5*time.Second, time.Millisecond, "what it says is read")
 			if c.acted != "" {
 				require.NoError(t, records.Acted(c.acted))
 			}

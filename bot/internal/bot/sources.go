@@ -15,8 +15,8 @@ import (
 // beside it: a Bot of a controller binding, whose mailbox is the primary and whose chat the second
 // (ADR 0105). Next asks both at once and answers the first message either gives; the other's call is
 // ended, and a message it answered all the same is kept and answered by the next Next, so neither
-// source is ever asked twice at once. A failure of the primary is the call's, as it is where the primary
-// is alone; a failure of the second is logged and its call made again after a back-off, so a chat that
+// source is ever asked twice at once. Resume asks both for one message alone. A failure of the primary is the
+// call's, as it is where the primary is alone; a failure of the second is logged and its call made again after a back-off, so a chat that
 // cannot be reached never holds up the mailbox.
 type beside struct {
 	primary, second MessageSource
@@ -24,8 +24,9 @@ type beside struct {
 	logger          *slog.Logger
 
 	mu sync.Mutex
-	// kept is a message a source answered after the other's was taken, by the source's index.
-	kept [2]*Message
+	// kept holds a message a source answered after the other's was taken, or in place of the one to resume, by
+	// the source's index.
+	kept [2]resumer
 	// from is the source of each message handed out and not yet done, by its identifier.
 	from map[string]MessageSource
 }
@@ -53,8 +54,7 @@ func (b *beside) Next(ctx context.Context) (Message, error) {
 	sources := [2]MessageSource{b.primary, b.second}
 	for i, source := range sources {
 		b.mu.Lock()
-		kept := b.kept[i]
-		b.kept[i] = nil
+		kept := b.kept[i].take()
 		b.mu.Unlock()
 		// One kept since before its conversation was deleted is dropped.
 		if checked, ok := source.(interface {
@@ -88,7 +88,7 @@ func (b *beside) Next(ctx context.Context) (Message, error) {
 			cancel()
 		case a.err == nil:
 			b.mu.Lock()
-			b.kept[a.index] = &a.m
+			b.kept[a.index] = resumer{kept: &a.m, at: time.Now()}
 			b.mu.Unlock()
 		case taken == nil && failed == nil && call.Err() == nil:
 			// Only the primary answers an error while the call stands: the second retries its own.
@@ -106,6 +106,35 @@ func (b *beside) Next(ctx context.Context) (Message, error) {
 	b.from[taken.m.ID] = sources[taken.index]
 	b.mu.Unlock()
 	return taken.m, nil
+}
+
+// Resume answers the message id alone, from whichever source gives it, and keeps what else they answer.
+func (b *beside) Resume(ctx context.Context, id string) (Message, error) {
+	sources := [2]MessageSource{b.primary, b.second}
+	asks := [2]func(context.Context) (Message, error){b.primary.Next, func(ctx context.Context) (Message, error) { return b.retrying(ctx, b.second) }}
+	call, cancel := context.WithCancel(ctx)
+	defer cancel()
+	answers := make(chan sourceAnswer, len(sources))
+	for i := range sources {
+		go func() {
+			// No other call uses it meanwhile: a source is asked by one caller at a time.
+			m, err := b.kept[i].next(call, asks[i], id)
+			answers <- sourceAnswer{index: i, m: m, err: err}
+		}()
+	}
+	first := <-answers
+	cancel()
+	if second := <-answers; first.err != nil && second.err == nil {
+		first = second
+	}
+	if first.err != nil {
+		return Message{}, first.err
+	}
+	b.mu.Lock()
+	b.from[first.m.ID] = sources[first.index]
+	b.mu.Unlock()
+
+	return first.m, nil
 }
 
 // retrying asks source for a message until it answers one or ctx ends, after a back-off from 1 second

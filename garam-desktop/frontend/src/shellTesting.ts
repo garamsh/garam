@@ -7,11 +7,23 @@ export function toStore(name = "Store") {
   fireEvent.click(screen.getByRole("option", { name }));
 }
 
-export const spaceMenu = () => screen.getByRole("navigation", { name: "Menu" });
+// Entered, Cowork's own menu takes the column under its name.
+export const spaceMenu = () =>
+  screen.queryByRole("navigation", { name: "Menu" }) ??
+  screen.getByRole("navigation", { name: "Cowork" });
+
+// Comes back to the column's menu, where a screen's own is entered.
+export function leaveMenu() {
+  const back = screen.queryByRole("button", { name: "Back" });
+  if (back?.hasAttribute("data-back")) fireEvent.click(back);
+}
 
 // Opens a menu from its row in the column; a row
 // already shown is left as it is, since a click on it folds its list.
 export function toMenu(name: string) {
+  const entered = !screen.queryByRole("navigation", { name: "Menu" });
+  if (entered && name === "Cowork") return;
+  leaveMenu();
   const row = within(spaceMenu())
     .getAllByRole("button", { name })
     .find((one) => one.hasAttribute("data-row"));

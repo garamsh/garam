@@ -13,6 +13,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"k8s.io/apimachinery/pkg/util/validation"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
@@ -73,6 +74,12 @@ type Service interface {
 	// TaskInHand reports whether the host said that the Bot name has a task in hand, or one of the messages
 	// begun has no end yet.
 	TaskInHand(name string, begun []string) bool
+	// WorkspaceGoesOn tells that the workspace the host of the Bot name is given ran before, on the engine
+	// account, empty for none, and whether it runs a task.
+	WorkspaceGoesOn(name, account string, works bool)
+	// KeepTaskEnd keeps the events of a task of the Bot name that ended with no host to read them, unless its
+	// message has its end already or its controller was told.
+	KeepTaskEnd(name string, events []agent.Event) error
 	// KeepsWorkspace reports whether a workspace of the Bot of the name and the identity uid may run on: the
 	// place holds the Bot and it is not stopped, or the place could not read which it holds.
 	KeepsWorkspace(name, uid string) bool
@@ -271,11 +278,15 @@ type service struct {
 	wake    chan struct{}
 	waiters int
 
-	host     v1alpha1.Host
-	objects  map[string]*object
-	stops    map[string]stop
-	reports  map[string]report
-	activity map[string]*activity
+	host    v1alpha1.Host
+	objects map[string]*object
+	stops   map[string]stop
+	// awaited is the message of the task in hand each pending stop waits for, which a restart goes on with
+	// (STOP-10), and startedAt when this start of the daemon began.
+	awaited   map[string]string
+	startedAt time.Time
+	reports   map[string]report
+	activity  map[string]*activity
 	// hostEnded is set while a host child that ran no longer does, and hostReason holds the
 	// termination reason it gave.
 	hostEnded  bool
@@ -320,6 +331,9 @@ type service struct {
 	ranOn map[string]taskAccount
 	// held are the Bots that were refused an account when their workspaces were last asked for.
 	held map[string]bool
+	// goesOn is since when each Bot is known to have a task that its workspace runs on and that no host has
+	// reported yet, as after a restart of the daemon.
+	goesOn map[string]time.Time
 	// loginWaiters are the Bots whose workspaces were last refused because of a login, and wakes how
 	// often each Bot's came back (interface 9's ASSIGN-4).
 	loginWaiters map[string]bool
@@ -393,6 +407,7 @@ func NewService(opts Options) (Service, error) {
 		log:           opts.Logger,
 		objects:       map[string]*object{},
 		stops:         map[string]stop{},
+		awaited:       map[string]string{},
 		reports:       map[string]report{},
 		activity:      map[string]*activity{},
 		environments:  map[string]map[string]map[string]string{},
@@ -401,6 +416,7 @@ func NewService(opts Options) (Service, error) {
 		moving:        map[string]int{},
 		using:         map[string]string{},
 		ranOn:         map[string]taskAccount{},
+		goesOn:        map[string]time.Time{},
 		held:          map[string]bool{},
 		loginWaiters:  map[string]bool{},
 		wakes:         map[string]int64{},
@@ -428,7 +444,7 @@ func NewService(opts Options) (Service, error) {
 // (WATCH-5), a new signing key (CRED-3), no registrations (REG-6) and no host child running. It then reads
 // what DMN-4 kept, under the directories' objects and bindings (OBJ-6, BIND-3).
 func (s *service) start() error {
-	s.boot = randomHex(8)
+	s.boot, s.startedAt = randomHex(8), s.opts.Now()
 	key, err := newSigningKey(s.opts.Now())
 	if err != nil {
 		return err
@@ -459,7 +475,7 @@ func (s *service) start() error {
 	dropped = s.restoreBindingsLocked(kept.Bindings) || dropped
 	dropped = s.scanDeclarationsLocked() || dropped
 	dropped = s.restoreObjectsLocked(kept.Objects) || dropped
-	dropped = s.restoreStoppedLocked(kept.Stopped) || dropped
+	dropped = s.restoreStoppedLocked(kept.Stopped, kept.Stopping) || dropped
 	dropped = s.restoreToolsLocked(kept.Tools) || dropped
 	if !s.unread {
 		if err := s.dropAbsentLocked(); err != nil {
@@ -505,6 +521,7 @@ func (s *service) Run(ctx context.Context) {
 			s.rotateKeysLocked()
 			s.purgeChangesLocked()
 			s.ageLocked()
+			s.completeStopsLocked()
 			s.ageLoginsLocked()
 			s.refreshAccountBotsLocked()
 			s.mu.Unlock()

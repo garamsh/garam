@@ -637,15 +637,23 @@ func drainMarked(t *testing.T) {
 	h := newHost(t)
 	h.assign(t, "mira")
 	h.assign(t, "zora")
-	require.Equal(t, http.StatusNoContent, h.task(t, "mira", "t-1", v1alpha1.Task{Summary: "review"}).status)
+	require.Equal(t, http.StatusNoContent, h.task(t, "mira", "t-1", v1alpha1.Task{Summary: "review", Message: "m-1"}).status)
 	before := h.current(t)
 	assert.Equal(t, map[string]bool{"mira": false, "zora": false}, drains(t, before), "control: nothing drains yet")
+	resumes := func(a v1alpha1.Assignment) (messages []string) {
+		for _, assigned := range a.Bots {
+			messages = append(messages, assigned.Resume)
+		}
+		return messages
+	}
+	assert.Equal(t, []string{"", ""}, resumes(before))
 	answers := h.held(t, before.Cursor, 50)
 	run(t, "stop-after-current", h.instance, "mira")
 	a := within(t, answers, 5*time.Second)
 	require.Equal(t, http.StatusOK, a.status, a.raw)
 	marked := assignmentOf(t, a.answered)
 	assert.Equal(t, map[string]bool{"mira": true, "zora": false}, drains(t, marked), "the stopping Bot alone drains, and stays")
+	assert.Equal(t, []string{"m-1", ""}, resumes(marked), "DRAIN-3: the message its stop waits for")
 	run(t, "start", h.instance, "mira")
 	cleared := h.current(t)
 	assert.NotEqual(t, marked.Cursor, cleared.Cursor)

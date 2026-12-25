@@ -36,6 +36,8 @@ type report struct {
 type activity struct {
 	// current is the identifier of the task in hand, empty where there is none.
 	current string
+	// message is the message the task in hand handles, empty where its host named none.
+	message string
 	tasks   daemon.Activity
 	// ended holds the identifiers of the tasks that ended, whose later reports change nothing.
 	ended map[string]bool
@@ -94,6 +96,15 @@ func (i *instance) activityOf(name string) *activity {
 	return a
 }
 
+// resumes is the message the pending stop of the bot name waits for, empty for none (DRAIN-3). The caller holds
+// mu.
+func (i *instance) resumes(name string) string {
+	if a := i.activity[name]; i.draining[name] && a != nil && a.current != "" {
+		return a.message
+	}
+	return ""
+}
+
 // take records one report of a task (TASK-4), and completes a pending stop where the bot is left with
 // no task in hand (DRAIN-2). The caller holds mu.
 func (i *instance) take(name, id string, t v1alpha1.Task, at time.Time) {
@@ -106,7 +117,7 @@ func (i *instance) take(name, id string, t v1alpha1.Task, at time.Time) {
 		a.finish(id, t.Summary, t.Outcome, t.Links, at)
 	case a.current != id:
 		a.cancel(at)
-		a.current, a.tasks.Current = id, &daemon.CurrentTask{Summary: t.Summary, StartedAt: at}
+		a.current, a.message, a.tasks.Current = id, t.Message, &daemon.CurrentTask{Summary: t.Summary, StartedAt: at}
 	}
 	if i.draining[name] && a.current == "" {
 		i.remove(name, at)
@@ -157,7 +168,7 @@ func (i *instance) assignment() v1alpha1.Assignment {
 	answer := v1alpha1.Assignment{Cursor: i.cursor(), Namespace: i.namespace, PC: i.pc, Bots: []v1alpha1.AssignedBot{}}
 	for _, name := range slices.Sorted(maps.Keys(i.bots)) {
 		a := i.bots[name]
-		answer.Bots = append(answer.Bots, v1alpha1.AssignedBot{Bot: a.bot, Binding: a.binding, Drain: i.draining[name]})
+		answer.Bots = append(answer.Bots, v1alpha1.AssignedBot{Bot: a.bot, Binding: a.binding, Drain: i.draining[name], Resume: i.resumes(name)})
 	}
 	return answer
 }

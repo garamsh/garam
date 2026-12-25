@@ -25,6 +25,9 @@ func (s *Server) FinishMessage(bot, id, outcome, result string) error {
 	}
 	done := s.opts.Now().UTC().Truncate(time.Second)
 	m.State, m.Outcome, m.Result, m.DoneAt = v1alpha1.MessageDone, outcome, result, &done
+	if s.stopping[bot] && s.awaited[bot] == id && s.activityLocked(bot).Current == nil {
+		s.completeStopLocked(bot)
+	}
 	return nil
 }
 

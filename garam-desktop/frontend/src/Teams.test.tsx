@@ -440,31 +440,23 @@ test("removes a member from the team that holds them, and moves a team", async (
   );
 });
 
-test("leaves what the account may not do where it is, and says why", async () => {
-  const deleteTeam = vi.fn(async () => {});
+test("offers nothing the account may not do", async () => {
   show(
     acme(
       [team("dev")],
       { dev: ["u/ann"] },
       {
-        deleteTeam,
         checkPermissions: async (_org, checks) =>
           checks.map((check) => ({ ...check, decision: "deny" })),
       },
     ),
   );
-  const make = await screen.findByRole("button", { name: "New team" });
-  await waitFor(() => expect(make.getAttribute("aria-disabled")).toBe("true"));
-  fireEvent.click(make);
-  expect(screen.queryByRole("dialog")).toBeNull();
-
+  await card("dev");
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "New team" })).toBeNull(),
+  );
   fireEvent.contextMenu(await card("dev"));
-  const gone = await screen.findByRole("menuitem", { name: /^Delete/ });
-  expect(gone.getAttribute("aria-disabled")).toBe("true");
-  expect(gone.textContent).toContain("No permission");
-  fireEvent.click(gone);
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(deleteTeam).not.toHaveBeenCalled();
+  expect(screen.queryByRole("menuitem")).toBeNull();
 });
 
 test("keeps what one batch of checks refused when another is not answered", async () => {
@@ -484,9 +476,10 @@ test("keeps what one batch of checks refused when another is not answered", asyn
       },
     ),
   );
-  const make = await screen.findByRole("button", { name: "New team" });
-  await waitFor(() => expect(make.getAttribute("aria-disabled")).toBe("true"));
-  expect(batches).toBe(2);
+  await waitFor(() => expect(batches).toBe(2));
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "New team" })).toBeNull(),
+  );
 });
 
 test("deletes a team once it is confirmed", async () => {

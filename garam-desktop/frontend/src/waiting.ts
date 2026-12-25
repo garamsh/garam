@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { readApplications, SEATS_CHANGED } from "./applications";
 import { type HubCore, OWNER } from "./hub";
+import { seatWaits } from "./InboxSeat";
 import { botChats } from "./orgChats";
 import { unreadOrg } from "./orgReads";
 import type { Core } from "./place";
@@ -63,20 +65,58 @@ export function useYoursCount(
   return useMenuCount(calls && read, shown);
 }
 
-// How many tasks and comments bots are held from giving or making,
-// which wait for the person's decision.
+// How many of the person's bots' questions, requests for more access and
+// held messages, tasks and comments wait for their decision.
 export function useHeldCount(
-  core: Pick<HubCore, "heldTasks" | "heldComments">,
+  core: Pick<
+    HubCore,
+    | "ownerAsks"
+    | "grantRequests"
+    | "heldMessages"
+    | "heldTasks"
+    | "heldComments"
+  >,
   shown: string | undefined,
 ) {
   const read = useCallback(async () => {
-    const all = await Promise.all([
+    // One that does not answer adds nothing and hides none of the rest.
+    const all = await Promise.allSettled([
+      answeredInTime(core.ownerAsks()),
+      answeredInTime(core.grantRequests()),
+      answeredInTime(core.heldMessages()),
       answeredInTime(core.heldTasks()),
       answeredInTime(core.heldComments()),
     ]);
-    return all[0].length + all[1].length;
+    return all.reduce(
+      (sum, one) =>
+        sum + (one.status === "fulfilled" ? (one.value?.length ?? 0) : 0),
+      0,
+    );
   }, [core]);
   return useMenuCount(read, shown);
+}
+
+// What waits of the organizations' seats (ADR-0394): the requests and
+// changed instructions for the person's bots, and the applications for
+// the seats they keep in `orgs`, ids joined with spaces.
+export function useSeatCount(
+  core: Core | undefined,
+  shown: string | undefined,
+  orgs = "",
+  account = "",
+) {
+  const read = useCallback(async () => {
+    // The seats of the person's bots failing to be read hides none of
+    // the applications.
+    const [[mine], applied] = await Promise.all([
+      Promise.allSettled([answeredInTime(core!.seats())]),
+      readApplications(core!, account, orgs ? orgs.split(" ") : []),
+    ]);
+    const asked =
+      mine.status === "fulfilled" ? mine.value.filter(seatWaits).length : 0;
+    return asked + applied.list.length;
+  }, [core, orgs, account]);
+  return useMenuCount(core && read, shown, SEATS_CHANGED);
 }
 
 // Sent as an open chat is read, so the mark beside Chat is read again.
@@ -188,8 +228,9 @@ export function useUnreadChats(
 function useMenuCount(
   read: (() => Promise<number>) | undefined,
   shown: string | undefined,
+  changed?: string,
 ) {
-  return useMenuRead(read, shown, 0);
+  return useMenuRead(read, shown, 0, changed);
 }
 
 // What a row of the menu is drawn from, none where it is not read. It is

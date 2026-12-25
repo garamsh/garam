@@ -1,7 +1,7 @@
 import { BOT_STATUS } from "@garam/design/lib/bot-status";
 import { useCallback } from "react";
 
-import { availabilityState, type PlacedState, TONE_DOT } from "./clusterState";
+import { availabilityState, type PlacedState, TONE_DOT } from "./placedState";
 import type { ChatBot, HubCore } from "./hub";
 import { useT } from "./i18n";
 import { useRead } from "./useRead";

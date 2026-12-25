@@ -9,6 +9,7 @@
     "./teams/*": "./src/teams/*",
     "./inbox/*": "./src/inbox/*",
     "./menu/*": "./src/menu/*",
+    "./settings/*": "./src/settings/*",
     "./seats/*": "./src/seats/*",
     "./bots/*": "./src/bots/*",
     "./chat/*": "./src/chat/*",

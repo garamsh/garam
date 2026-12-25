@@ -1,4 +1,10 @@
-import { useEffect, useId, useState } from "react";
+import {
+  SettingsFailure,
+  SettingsGroup,
+  SettingsRow,
+  SettingsSwitch,
+} from "@garam/design/settings/frame";
+import { useEffect, useState } from "react";
 
 import type { HubCore } from "./hub";
 import { useT } from "./i18n";
@@ -23,7 +29,6 @@ export function SuggestionSetting({
   const t = useT();
   const [on, setOn] = useState<boolean>();
   const [failure, setFailure] = useState<string>();
-  const hint = useId();
 
   useEffect(() => {
     core.suggestions(bot).then(setOn, (error: unknown) => {
@@ -42,24 +47,21 @@ export function SuggestionSetting({
 
   return (
     <div className="flex flex-col gap-1">
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={on ?? false}
-          disabled={on === undefined}
-          aria-describedby={hint}
-          onChange={(event) => choose(event.target.checked)}
-        />
-        {t("suggestions.label")}
-      </label>
-      <p id={hint} className="text-xs text-muted-foreground">
-        {t("suggestions.hint")}
-      </p>
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          {failure}
-        </p>
-      )}
+      <SettingsGroup>
+        <SettingsRow
+          title={t("suggestions.label")}
+          detail={t("suggestions.hint")}
+          wrap
+        >
+          <SettingsSwitch
+            label={t("suggestions.label")}
+            checked={on ?? false}
+            disabled={on === undefined}
+            onChange={choose}
+          />
+        </SettingsRow>
+      </SettingsGroup>
+      {failure && <SettingsFailure>{failure}</SettingsFailure>}
     </div>
   );
 }

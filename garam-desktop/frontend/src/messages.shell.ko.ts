@@ -6,6 +6,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "이 PC의 로그인 상태를 읽지 못하고 있습니다. 계속 다시 시도하며, 그대로면 앱을 닫았다 다시 여세요.",
   "shell.readPersonFailed":
     "garam.sh에서 계정을 읽지 못하고 있습니다. 계속 다시 시도하며, 이 PC의 인터넷 연결을 확인해 주세요.",
+  "shell.switchOrgFailed": "조직을 바꾸지 못했습니다. 다시 눌러 주세요.",
+  "shell.leaveAsk": "쓰던 내용을 버리고 이동할까요?",
+  "shell.leaveLoses": "저장하지 않은 내용은 사라집니다.",
+  "shell.leave": "버리고 이동",
   "shell.signOutFailed": "아직 로그인되어 있습니다. 다시 로그아웃해 주세요.",
   "shell.disconnectFailed":
     "이 기기가 아직 연결되어 있습니다. 인터넷 연결을 확인하고 다시 끊어 주세요.",

@@ -22,7 +22,7 @@ const members = async () =>
     { id: "u2", name: "Rowan", role: "member", you: false },
   ] as never;
 
-function home(over: Parameters<typeof stubCore>[0], admin = true) {
+function home(over: Parameters<typeof stubCore>[0]) {
   const did = {
     review: vi.fn(),
     openNode: vi.fn(),
@@ -32,7 +32,7 @@ function home(over: Parameters<typeof stubCore>[0], admin = true) {
     <OrgHome
       core={stubCore({ members, ...over })}
       org={acme}
-      admin={admin}
+      account="u1"
       {...did}
     />,
   );
@@ -82,34 +82,50 @@ test("lists the next to-do, the next meeting and the last page a bot changed, on
   expect(did.nothing).not.toHaveBeenCalled();
 });
 
-test("lists what needs an administrator, and stays while it does", async () => {
+const registrations = async () => [
+  registrationOf({
+    id: "r1",
+    name: "Reviewer",
+    bot: "reviewer",
+    state: RegistrationState.StateActive,
+  }),
+];
+const seat = (id: string, name: string, state: string) =>
+  ({
+    id,
+    name,
+    state,
+    request: { id: `q-${id}`, member: "Rowan", version: 1 },
+  }) as never;
+
+test("lists the applications the Inbox answers, and stays while it does", async () => {
   const did = home({
-    registrations: async () => [
-      registrationOf({
-        id: "r1",
-        name: "Reviewer",
-        bot: "reviewer",
-        state: RegistrationState.StateActive,
-      }),
+    registrations,
+    checkPermissions: async (_org, checks) =>
+      checks.map((check) => ({ ...check, decision: "allow" })),
+    orgSeats: async () => [
+      seat("s1", "Ops", "applied"),
+      seat("s2", "Old", "filled"),
     ],
-    orgRegistrations: async () =>
-      [
-        {
-          slug: "ops",
-          name: "Ops",
-          state: "requested",
-          owner: "",
-          ownerName: "Rowan",
-        },
-        { slug: "old", name: "Old", state: "active", owner: "", ownerName: "" },
-      ] as never,
   });
 
   const needs = await screen.findByRole("region", { name: "Needs you" });
-  expect(needs.textContent).toContain("Rowan asks to register Ops");
+  expect(needs.textContent).toContain("Rowan");
+  expect(needs.textContent).toContain("Ops");
   expect(needs.textContent).not.toContain("Old");
   expect(await screen.findByText("1 bots · 2 people")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Review" }));
   expect(did.review).toHaveBeenCalled();
   expect(did.nothing).not.toHaveBeenCalled();
+});
+
+test("offers no review where the person may answer nothing", async () => {
+  const did = home({
+    checkPermissions: async (_org, checks) =>
+      checks.map((check) => ({ ...check, decision: "deny" })),
+    orgSeats: async () => [seat("s1", "Ops", "applied")],
+  });
+
+  await vi.waitFor(() => expect(did.nothing).toHaveBeenCalled());
+  expect(screen.queryByRole("button", { name: "Review" })).toBeNull();
 });

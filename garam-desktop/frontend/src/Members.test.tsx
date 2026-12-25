@@ -11,7 +11,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Members } from "./Members";
 import type { Member } from "./organization";
-import type { Team, TeamBot } from "./teamCore";
+import type { Team } from "./teamCore";
 
 afterEach(() => {
   cleanup();
@@ -71,7 +71,6 @@ function show(
     removeMember: vi.fn(async () => {}),
     transferOwnership: vi.fn(async () => {}),
     teams: vi.fn(async (): Promise<Team[]> => []),
-    teamBots: vi.fn(async (): Promise<TeamBot[]> => []),
     teamMembers: vi.fn(async (): Promise<string[]> => []),
     addTeamMember: vi.fn(async () => {}),
     ...over,
@@ -80,14 +79,13 @@ function show(
   return core;
 }
 
-test("lists the people in a table with their roles and marks the account", async () => {
+test("lists the people with their roles and marks the account", async () => {
   show("owner");
 
-  const table = await screen.findByRole("table", { name: "Members" });
+  const list = await screen.findByRole("group", { name: "Members" });
 
-  // The header's row and one for each person.
-  expect(within(table).getAllByRole("row")).toHaveLength(4);
-  expect(within(table).getByText("You")).toBeDefined();
+  expect(names()).toEqual(["Sam", "Bo", "Cy"]);
+  expect(within(list).getByText("You")).toBeDefined();
   expect((await roleOf("Bo")).textContent).toBe("Member");
   // The account's own row offers nothing.
   expect(screen.queryByRole("button", { name: "Menu of Sam" })).toBeNull();
@@ -200,30 +198,32 @@ const dev: Team = {
   about: "",
   contact: "",
 };
-const scout: TeamBot = { id: "b-1", name: "Scout" };
 
 const names = () =>
-  screen
-    .getAllByRole("row")
-    .slice(1)
-    .map((row) => row.querySelector("[title]")?.textContent);
+  Array.from(
+    screen
+      .getByRole("group", { name: "Members" })
+      .querySelectorAll("[data-name]"),
+  ).map((one) => one.textContent);
 
-test("narrows the list by kind, team and role", async () => {
+test("narrows the list by name, team and role, and says each one's teams", async () => {
   show("owner", {
     teams: vi.fn(async () => [dev]),
-    teamBots: vi.fn(async () => [scout]),
-    teamMembers: vi.fn(async () => ["u-2", "b-1"]),
+    teamMembers: vi.fn(async () => ["u-2"]),
   });
-  const chip = (name: RegExp) => screen.findByRole("button", { name });
+  await screen.findByRole("group", { name: "Members" });
+  const find = screen.getByRole("searchbox", { name: "Find by name" });
 
-  fireEvent.click(await chip(/^Bots\s*1$/));
-  expect(names()).toEqual(["Scout"]);
-  fireEvent.click(await chip(/^People\s*3$/));
-  expect(names()).toEqual(["Sam", "Bo", "Cy"]);
-  fireEvent.click(await chip(/^All\s*4$/));
+  fireEvent.change(find, { target: { value: "b" } });
+  expect(names()).toEqual(["Bo"]);
+  fireEvent.change(find, { target: { value: "" } });
+
   await open(screen.findByRole("combobox", { name: "Team" }));
   fireEvent.click(await screen.findByRole("option", { name: "Dev" }));
-  await waitFor(() => expect(names()).toEqual(["Bo", "Scout"]));
+  await waitFor(() => expect(names()).toEqual(["Bo"]));
+  expect(
+    within(screen.getByRole("group", { name: "Members" })).getByText("Dev"),
+  ).toBeDefined();
   await open(screen.findByRole("combobox", { name: "Role" }));
   fireEvent.click(await screen.findByRole("option", { name: "Owner" }));
   expect(screen.getByText("No one matches.")).toBeTruthy();
@@ -252,7 +252,7 @@ test("offers to read again where the members were not read", async () => {
 
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
 
-  expect(await screen.findByRole("table", { name: "Members" })).toBeTruthy();
+  expect(await screen.findByRole("group", { name: "Members" })).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -264,7 +264,6 @@ test("a team removed while the screen was away filters nothing", async () => {
     removeMember: vi.fn(async () => {}),
     transferOwnership: vi.fn(async () => {}),
     teams: vi.fn(async () => teams),
-    teamBots: vi.fn(async (): Promise<TeamBot[]> => []),
     teamMembers: vi.fn(async () => ["u-2"]),
     addTeamMember: vi.fn(async () => {}),
   };

@@ -1,7 +1,17 @@
 import { engineModels, modelLabel } from "@garam/design/lib/models";
+import {
+  SETTINGS_BOX,
+  SettingsButton,
+  SettingsFailure,
+  SettingsList,
+  SettingsRow,
+  SettingsSection,
+  SettingsEmpty,
+} from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
+import { useUnsaved } from "@garam/design/settings/unsaved";
 import { useEffect, useState } from "react";
 
 import {
@@ -102,25 +112,22 @@ export function Secrets({
     .map((p) => names(p.id));
 
   return (
-    <section aria-label={t("secrets.title")} className="flex flex-col gap-3">
-      <div className="flex items-center gap-3 pt-2">
-        <h2 className="text-sm font-semibold">{t("secrets.title")}</h2>
-        {!adding && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            onClick={() => setAdding(true)}
-          >
+    <SettingsSection
+      id="secrets"
+      title={t("secrets.title")}
+      action={
+        !adding && (
+          <SettingsButton onClick={() => setAdding(true)}>
             {t("secrets.new")}
-          </Button>
-        )}
-      </div>
+          </SettingsButton>
+        )
+      }
+    >
       <p className="text-sm text-muted-foreground">{t("secrets.kept")}</p>
       {failure && (
-        <p role="alert" className="text-xs text-danger">
+        <SettingsFailure>
           {t("secrets.unreadable", { reason: failure })}
-        </p>
+        </SettingsFailure>
       )}
       {adding && (
         <NewSecretForm
@@ -133,7 +140,7 @@ export function Secrets({
         />
       )}
       {secrets?.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("secrets.none")}</p>
+        <SettingsEmpty>{t("secrets.none")}</SettingsEmpty>
       )}
       {secrets?.map((secret) => (
         <SecretCard
@@ -152,7 +159,7 @@ export function Secrets({
         kindOf={kindOf}
       />
       <OrganizationKeys read={core.orgKeys} />
-    </section>
+    </SettingsSection>
   );
 }
 
@@ -304,6 +311,7 @@ function NewSecretForm({
   const [tokens, setTokens] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
+  useUnsaved(name !== "" || value !== "");
   const complete =
     name.trim() !== "" &&
     value !== "" &&
@@ -475,6 +483,13 @@ function SecretCard({
     requests: string;
     tokens: string;
   }>();
+  useUnsaved(
+    (draft !== undefined && draft !== sites.join("\n")) ||
+      (!!options &&
+        (options.models !== allowed.join("\n") ||
+          options.requests !== String(secret.limits.requestsPerMinute || "") ||
+          options.tokens !== String(secret.limits.tokensPerDay || ""))),
+  );
 
   const step = (
     failed: Word,
@@ -563,222 +578,230 @@ function SecretCard({
   };
 
   return (
-    <article
-      aria-label={secret.name}
-      className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
-    >
-      <h2 className="text-sm font-semibold break-words">{secret.name}</h2>
-      <p className="flex gap-3 text-xs text-muted-foreground">
-        <span>{t(`secrets.kind.${secret.kind}` as Word)}</span>
-        {model && (
-          <span>{t(`secrets.provider.${secret.provider}` as Word)}</span>
-        )}
-      </p>
-      {secret.kind === SecretKind.KindOther && (
-        <p role="note" className="text-xs text-muted-foreground">
-          {t("secrets.noRoute")}
-        </p>
-      )}
-      {model && options === undefined && (
-        <>
-          {allowed.length > 0 && (
-            <ul
-              aria-label={t("secrets.allowedModels")}
-              className="flex flex-wrap gap-1"
-            >
-              {allowed.map((m) => (
-                <li
-                  key={m}
-                  className="rounded-md bg-muted px-1.5 py-0.5 text-xs break-all"
-                >
-                  {modelLabel(m).name}
-                </li>
-              ))}
-            </ul>
-          )}
-          {(secret.limits.requestsPerMinute > 0 ||
-            secret.limits.tokensPerDay > 0) && (
-            <ul
-              aria-label={t("secrets.limits")}
-              className="flex flex-wrap gap-x-3 text-xs text-muted-foreground"
-            >
-              {secret.limits.requestsPerMinute > 0 && (
-                <li>
-                  {t("secrets.requestsLimit", {
-                    count: secret.limits.requestsPerMinute,
-                  })}
-                </li>
-              )}
-              {secret.limits.tokensPerDay > 0 && (
-                <li>
-                  {t("secrets.tokensLimit", {
-                    count: secret.limits.tokensPerDay,
-                  })}
-                </li>
-              )}
-            </ul>
-          )}
-        </>
-      )}
-      {options !== undefined && (
-        <form onSubmit={saveOptions} aria-label={t("secrets.changeOptions")}>
-          <fieldset disabled={busy} className="flex flex-col gap-2">
-            <ModelOptions
-              provider={secret.provider}
-              models={options.models}
-              setModels={(models) => setOptions({ ...options, models })}
-              requests={options.requests}
-              setRequests={(requests) => setOptions({ ...options, requests })}
-              tokens={options.tokens}
-              setTokens={(tokens) => setOptions({ ...options, tokens })}
-            />
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={close}>
-                {t("secrets.cancel")}
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={
-                  !validLimit(options.requests) || !validLimit(options.tokens)
+    <article aria-label={secret.name} className={SETTINGS_BOX}>
+      <SettingsRow
+        title={<h3 className="break-words">{secret.name}</h3>}
+        detail={
+          <span className="flex gap-3">
+            <span>{t(`secrets.kind.${secret.kind}` as Word)}</span>
+            {model && (
+              <span>{t(`secrets.provider.${secret.provider}` as Word)}</span>
+            )}
+          </span>
+        }
+      >
+        {draft === undefined && options === undefined && !removing && (
+          <div className="flex gap-2">
+            {http && (
+              <SettingsButton onClick={() => setDraft(sites.join("\n"))}>
+                {t("secrets.editSites")}
+              </SettingsButton>
+            )}
+            {model && (
+              <SettingsButton
+                onClick={() =>
+                  setOptions({
+                    models: allowed.join("\n"),
+                    requests: String(secret.limits.requestsPerMinute || ""),
+                    tokens: String(secret.limits.tokensPerDay || ""),
+                  })
                 }
               >
-                {t("secrets.save")}
-              </Button>
-            </div>
-          </fieldset>
-        </form>
-      )}
-      {!http ? null : draft === undefined ? (
-        <ul aria-label={t("secrets.sites")} className="flex flex-wrap gap-1">
-          {sites.map((site) => (
-            <li
-              key={site}
-              className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs break-all"
-            >
-              {site}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <form onSubmit={save} aria-label={t("secrets.changeSites")}>
-          <fieldset disabled={busy} className="flex flex-col gap-2">
-            <SitesField value={draft} onChange={setDraft} />
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={close}>
-                {t("secrets.cancel")}
-              </Button>
-              <Button type="submit" size="sm" disabled={!sitesOf(draft).length}>
-                {t("secrets.save")}
-              </Button>
-            </div>
-          </fieldset>
-        </form>
-      )}
-      {uses.length > 0 && (
-        <ul aria-label={t("secrets.givenTo")} className="flex flex-col gap-1">
-          {uses.map((use) => (
-            <li key={use.bot} className="flex flex-col gap-1 text-sm">
-              <div className="flex items-center gap-2">
-                {names(use.bot)}
-                <PlaceLabel place={placeOf(secret.kind)} />
+                {t("secrets.editOptions")}
+              </SettingsButton>
+            )}
+            <SettingsButton onClick={() => setRemoving(true)}>
+              {t("secrets.remove")}
+            </SettingsButton>
+          </div>
+        )}
+      </SettingsRow>
+      {/* Gone where the secret has nothing but its row. */}
+      <div className="flex flex-col gap-3 px-4.5 py-3 empty:hidden">
+        {secret.kind === SecretKind.KindOther && (
+          <p role="note" className="text-xs text-muted-foreground">
+            {t("secrets.noRoute")}
+          </p>
+        )}
+        {model && options === undefined && (
+          <>
+            {allowed.length > 0 && (
+              <ul
+                aria-label={t("secrets.allowedModels")}
+                className="flex flex-wrap gap-1"
+              >
+                {allowed.map((m) => (
+                  <li
+                    key={m}
+                    className="rounded-md bg-muted px-1.5 py-0.5 text-xs break-all"
+                  >
+                    {modelLabel(m).name}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(secret.limits.requestsPerMinute > 0 ||
+              secret.limits.tokensPerDay > 0) && (
+              <ul
+                aria-label={t("secrets.limits")}
+                className="flex flex-wrap gap-x-3 text-xs text-muted-foreground"
+              >
+                {secret.limits.requestsPerMinute > 0 && (
+                  <li>
+                    {t("secrets.requestsLimit", {
+                      count: secret.limits.requestsPerMinute,
+                    })}
+                  </li>
+                )}
+                {secret.limits.tokensPerDay > 0 && (
+                  <li>
+                    {t("secrets.tokensLimit", {
+                      count: secret.limits.tokensPerDay,
+                    })}
+                  </li>
+                )}
+              </ul>
+            )}
+          </>
+        )}
+        {options !== undefined && (
+          <form onSubmit={saveOptions} aria-label={t("secrets.changeOptions")}>
+            <fieldset disabled={busy} className="flex flex-col gap-2">
+              <ModelOptions
+                provider={secret.provider}
+                models={options.models}
+                setModels={(models) => setOptions({ ...options, models })}
+                requests={options.requests}
+                setRequests={(requests) => setOptions({ ...options, requests })}
+                tokens={options.tokens}
+                setTokens={(tokens) => setOptions({ ...options, tokens })}
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={close}>
+                  {t("secrets.cancel")}
+                </Button>
                 <Button
-                  variant="ghost"
+                  type="submit"
                   size="sm"
-                  className="ml-auto"
-                  disabled={busy}
-                  aria-label={t("secrets.takeBackNamed", {
-                    name: secret.name,
-                    bot: names(use.bot),
-                  })}
-                  onClick={() => takeBack(use.bot)}
+                  disabled={
+                    !validLimit(options.requests) || !validLimit(options.tokens)
+                  }
                 >
-                  {t("secrets.takeBack")}
+                  {t("secrets.save")}
                 </Button>
               </div>
-              {model && (
-                <UsageList bot={names(use.bot)} usage={use.usage ?? []} />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {model && uses.some((use) => (use.usage ?? []).length > 0) && (
-        <p className="text-xs text-muted-foreground">
-          {t("secrets.usageNote")}
-        </p>
-      )}
-      {model && noKeyBots.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {t("secrets.modelKeyNote", { bots: noKeyBots.join(", ") })}
-        </p>
-      )}
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          {failure}
-        </p>
-      )}
-      {removing && (
-        <div
-          role="group"
-          aria-label={t("secrets.removeAsk", { name: secret.name })}
-          className="flex flex-col gap-2 rounded-lg border px-3 py-2"
-        >
-          <p className="text-sm">
-            {t("secrets.removeWarn", { name: secret.name })}
+            </fieldset>
+          </form>
+        )}
+        {!http ? null : draft === undefined ? (
+          <ul aria-label={t("secrets.sites")} className="flex flex-wrap gap-1">
+            {sites.map((site) => (
+              <li
+                key={site}
+                className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs break-all"
+              >
+                {site}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <form onSubmit={save} aria-label={t("secrets.changeSites")}>
+            <fieldset disabled={busy} className="flex flex-col gap-2">
+              <SitesField value={draft} onChange={setDraft} />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={close}>
+                  {t("secrets.cancel")}
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={!sitesOf(draft).length}
+                >
+                  {t("secrets.save")}
+                </Button>
+              </div>
+            </fieldset>
+          </form>
+        )}
+        {uses.length > 0 && (
+          <ul aria-label={t("secrets.givenTo")} className="flex flex-col gap-1">
+            {uses.map((use) => (
+              <li key={use.bot} className="flex flex-col gap-1 text-sm">
+                <div className="flex items-center gap-2">
+                  {names(use.bot)}
+                  <PlaceLabel place={placeOf(secret.kind)} />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto"
+                    disabled={busy}
+                    aria-label={t("secrets.takeBackNamed", {
+                      name: secret.name,
+                      bot: names(use.bot),
+                    })}
+                    onClick={() => takeBack(use.bot)}
+                  >
+                    {t("secrets.takeBack")}
+                  </Button>
+                </div>
+                {model && (
+                  <UsageList bot={names(use.bot)} usage={use.usage ?? []} />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {model && uses.some((use) => (use.usage ?? []).length > 0) && (
+          <p className="text-xs text-muted-foreground">
+            {t("secrets.usageNote")}
           </p>
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" disabled={busy} onClick={close}>
-              {t("secrets.keep")}
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={busy}
-              onClick={() =>
-                step(
-                  "secrets.removeFailed",
-                  () => core.removeSecret(secret.id),
-                  close,
-                )
-              }
-            >
-              {t("secrets.removeNamed", { name: secret.name })}
-            </Button>
+        )}
+        {model && noKeyBots.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {t("secrets.modelKeyNote", { bots: noKeyBots.join(", ") })}
+          </p>
+        )}
+        {failure && (
+          <p role="alert" className="text-xs text-danger">
+            {failure}
+          </p>
+        )}
+        {removing && (
+          <div
+            role="group"
+            aria-label={t("secrets.removeAsk", { name: secret.name })}
+            className="flex flex-col gap-2 rounded-lg border px-3 py-2"
+          >
+            <p className="text-sm">
+              {t("secrets.removeWarn", { name: secret.name })}
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={close}
+              >
+                {t("secrets.keep")}
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  step(
+                    "secrets.removeFailed",
+                    () => core.removeSecret(secret.id),
+                    close,
+                  )
+                }
+              >
+                {t("secrets.removeNamed", { name: secret.name })}
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
-      {draft === undefined && options === undefined && !removing && (
-        <div className="flex justify-end gap-2">
-          {http && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setDraft(sites.join("\n"))}
-            >
-              {t("secrets.editSites")}
-            </Button>
-          )}
-          {model && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setOptions({
-                  models: allowed.join("\n"),
-                  requests: String(secret.limits.requestsPerMinute || ""),
-                  tokens: String(secret.limits.tokensPerDay || ""),
-                })
-              }
-            >
-              {t("secrets.editOptions")}
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={() => setRemoving(true)}>
-            {t("secrets.remove")}
-          </Button>
-        </div>
-      )}
+        )}
+      </div>
     </article>
   );
 }
@@ -847,21 +870,18 @@ function ClaudeLogins({
   const t = useT();
   if (bots.length === 0) return null;
   return (
-    <section
-      aria-label={t("secrets.login")}
-      className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
-    >
-      <h2 className="text-sm font-semibold">{t("secrets.login")}</h2>
-      <p className="text-xs text-muted-foreground">{t("secrets.loginAbout")}</p>
-      <ul className="flex flex-col gap-1">
+    <SettingsSection title={t("secrets.login")}>
+      <p className="text-sm text-muted-foreground">{t("secrets.loginAbout")}</p>
+      <SettingsList label={t("secrets.login")}>
         {bots.map((bot) => (
-          <li key={bot.id} className="flex items-center gap-2 text-sm">
-            {bot.name}
-            <PlaceLabel place={loginPlaceOf(kindOf(bot.id))} />
+          <li key={bot.id}>
+            <SettingsRow title={bot.name}>
+              <PlaceLabel place={loginPlaceOf(kindOf(bot.id))} />
+            </SettingsRow>
           </li>
         ))}
-      </ul>
-    </section>
+      </SettingsList>
+    </SettingsSection>
   );
 }
 
@@ -882,16 +902,15 @@ function OrganizationKeys({ read }: { read: () => Promise<OrgKeys[]> }) {
   const { data: orgs } = usePolled(read);
   if (!orgs?.length) return null;
   return (
-    <section
-      aria-label={t("orgKeys.title")}
-      className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
-    >
-      <h2 className="text-sm font-semibold">{t("orgKeys.title")}</h2>
-      <p className="text-xs text-muted-foreground">{t("orgKeys.about")}</p>
+    <SettingsSection title={t("orgKeys.title")}>
+      <p className="text-sm text-muted-foreground">{t("orgKeys.about")}</p>
       {orgs.map((org) => {
         const keys = org.keys ?? [];
         return (
-          <div key={org.org} className="flex flex-col gap-1">
+          <div
+            key={org.org}
+            className="flex flex-col gap-1 rounded-xl border bg-card px-4.5 py-3"
+          >
             <h3 className="text-sm font-medium">{org.orgName || org.org}</h3>
             {org.failure ? (
               <p role="alert" className="text-xs text-danger">
@@ -931,6 +950,6 @@ function OrganizationKeys({ read }: { read: () => Promise<OrgKeys[]> }) {
           </div>
         );
       })}
-    </section>
+    </SettingsSection>
   );
 }

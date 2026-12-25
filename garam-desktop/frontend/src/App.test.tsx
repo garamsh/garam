@@ -24,7 +24,7 @@ import { toMenu, spaceMenu } from "./shellTesting";
 import { stubCowork } from "./stubCowork";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
-import { stubOrganization } from "./stubOrganization";
+import { organizationsOf, stubOrganization } from "./stubOrganization";
 import { stubRegisteredBots } from "./stubRegisteredBots";
 import { stubWorkspace } from "./workspaceKind";
 import {
@@ -403,7 +403,7 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
   expect(await screen.findByRole("list", { name: "Messages" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-  fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+  fireEvent.click(screen.getByRole("button", { name: "This computer" }));
   expect(
     await screen.findByLabelText("Messages a sender may send in an hour"),
   ).toBeDefined();
@@ -593,6 +593,60 @@ test("a locked keyring is said where the account is, with its unlock", async () 
     expect(screen.queryByRole("button", { name: "Unlock keyring" })).toBeNull(),
   );
   expect(unlockKeyring).toHaveBeenCalledOnce();
+});
+
+test("leaving a settings screen with text nothing has sent asks first", async () => {
+  render(<App core={coreOf(async () => [])} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Connectors" }));
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Advanced: add an MCP server by hand",
+    }),
+  );
+  const name = screen.getByLabelText("Name") as HTMLInputElement;
+  fireEvent.change(name, { target: { value: "Tickets" } });
+
+  fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+  const asked = await screen.findByRole("alertdialog");
+  fireEvent.click(within(asked).getByRole("button", { name: "Cancel" }));
+  expect(name.value).toBe("Tickets");
+
+  fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Discard and leave",
+    }),
+  );
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Notifications" }),
+  ).toBeDefined();
+});
+
+test("a role that could not be read says so and is read again", async () => {
+  const organizationRole = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("refused"))
+    .mockResolvedValue("admin");
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        ...organizationsOf([{ id: "o1", name: "Acme" }], "o1"),
+        organizationRole,
+      }}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+  fireEvent.click(await screen.findByRole("button", { name: "General" }));
+  expect(
+    await screen.findByText("Couldn’t read your role: refused"),
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() =>
+    expect(screen.queryByText("Couldn’t read your role: refused")).toBeNull(),
+  );
+  expect(screen.getByRole("button", { name: "General" })).toBeDefined();
 });
 
 test("a garam address opens the Inbox, launched with one or running", async () => {

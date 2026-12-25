@@ -10,7 +10,8 @@ export function toStore(name = "Store") {
 // Entered, Cowork's own menu takes the column under its name.
 export const spaceMenu = () =>
   screen.queryByRole("navigation", { name: "Menu" }) ??
-  screen.getByRole("navigation", { name: "Cowork" });
+  screen.queryByRole("navigation", { name: "Cowork" }) ??
+  screen.getByRole("navigation", { name: "Settings" });
 
 // Comes back to the column's menu, where a screen's own is entered.
 export function leaveMenu() {

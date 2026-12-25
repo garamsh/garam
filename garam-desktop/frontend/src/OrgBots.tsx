@@ -9,7 +9,7 @@ import { BotProfile, ClusterProfile, RegistrationProfile } from "./BotProfile";
 import { OfferForm, RegistrationCard, stateWord } from "./BotRegistration";
 import { type BotRow, BotTable } from "./BotTable";
 import { BotUsage } from "./BotUsage";
-import { availabilityState, type PlacedState, TONE_DOT } from "./clusterState";
+import { availabilityState, type PlacedState, TONE_DOT } from "./placedState";
 import { Dot } from "./Dot";
 import { EmptyPane } from "./EmptyPane";
 import { useFormat, useT } from "./i18n";

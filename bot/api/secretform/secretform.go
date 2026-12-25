@@ -1,7 +1,7 @@
 // Package secretform finds, in one line of text, what has the form of a secret: a key block, a token
-// with a known prefix, a JWT, an Authorization value, the user part of a URL, and the value of a
-// name that says secret, token, password or key (bot ADR 0117 decision 4). It knows no secret's
-// value, so what it finds is a matter of form alone.
+// with a known prefix, a JWT, a Bearer value, the user part of a URL, a password given to curl's -u
+// or mysql's -p, and the value of a name that says secret, token or password (bot ADR 0117 decision
+// 4). It knows no secret's value, so what it finds is a matter of form alone.
 package secretform
 
 import (
@@ -23,46 +23,223 @@ var forms = []*regexp.Regexp{
 		`dop_v1_[0-9a-f]{40,}|shp(?:at|ca|pa|ss)_[0-9a-fA-F]{30,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}))`),
 	// A JWT.
 	regexp.MustCompile(`eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*`),
-	// An Authorization value, with or without the header's name.
-	regexp.MustCompile(`(?i)\b(?:proxy-)?authorization\\?["']?\s*[:=]\s*\\?["']?((?:(?:bearer|basic|token|apikey)\s+)?[^\s"'\\,;]+)`),
+	// A Bearer value.
 	regexp.MustCompile(`(?i)\bbearer\s+([A-Za-z0-9._~+/=-]{16,})`),
 	// The user part of a URL.
 	regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://([^/\s"'?#]+)@`),
 }
 
-// assigned matches a name given a value: by = or : or =>, or a long flag by a space. The groups are
-// the name and, of the ways a value is written, the one that matched.
-var assigned = regexp.MustCompile(`(?:(--[A-Za-z0-9-]+)(?:=|\s+)|([\p{L}\p{N}_.-]+)\\?["']?\s*(?:=>|:=|=|:)\s*)` +
-	`(?:\\?"((?:[^"\\]|\\[^"])+)\\?"|'([^']+)'|([^\s"',;&]+))`)
+// assigned matches a name about to be given a value: by = or : or =>, or a long flag by a space. The
+// value is read apart, and only after a name that says secret, so that no byte is read twice. The
+// groups are a flag's name, another name, and the sign after it.
+var assigned = regexp.MustCompile(`(?:(--[A-Za-z0-9-]+)(?:=|[ \t]+)|([\p{L}\p{N}_.-]+)\\?["']?[ \t]*(=>|:=|=|:)[ \t]*)`)
 
-// secretWords are the words of a name that says its value is a secret.
-var secretWords = []string{
-	"secret", "secrets", "token", "password", "passwd", "pwd", "passphrase", "key", "apikey",
-	"secretkey", "accesskey", "privatekey", "credential", "credentials", "cookie", "비밀번호", "암호",
+var (
+	// curlUser matches up to the password of curl's -u name:password.
+	curlUser = regexp.MustCompile(`(?:^|\s)(?:-u|-U|--user|--proxy-user)(?:[ \t]+|=)?(["']?)[^\s"':=]+:`)
+	// mysqlTool is a command whose -p takes the password written against it.
+	mysqlTool     = regexp.MustCompile(`\b(?:mysql|mysqldump|mysqladmin|mysqlimport|mariadb|mariadb-dump|mariadb-admin)\b`)
+	mysqlPassword = regexp.MustCompile(`[ \t]-p`)
+	digits        = regexp.MustCompile(`^[0-9]+$`)
+)
+
+// The words of a name that say its value is a secret.
+var (
+	secretWords = []string{
+		"secret", "secrets", "token", "tokens", "password", "passwords", "passwd", "passwds", "pass",
+		"passes", "pwd", "pwds", "passphrase", "passphrases", "apikey", "apikeys", "secretkey",
+		"accesskey", "privatekey", "credential", "credentials", "cookie", "cookies", "authorization",
+		"비밀번호", "암호",
+	}
+	// secretEnds are what a word that runs two together ends with.
+	secretEnds = []string{
+		"password", "passwords", "passwd", "token", "tokens", "apikey", "apikeys", "secretkey",
+		"accesskey", "privatekey",
+	}
+	// keyKinds are the words before "key" that make it a secret one; "key" alone is a map's or a
+	// table's as often as not.
+	keyKinds = []string{
+		"api", "secret", "private", "access", "auth", "signing", "encryption", "master", "client",
+		"account", "deploy",
+	}
+)
+
+// words parts name as _ - . and capitals do, in lower case and without the digits that number them.
+func words(name string) []string {
+	var found []string
+	var word []rune
+	part := func() {
+		if w := strings.TrimRight(strings.ToLower(string(word)), "0123456789"); w != "" {
+			found = append(found, w)
+		}
+		word = word[:0]
+	}
+	runes := []rune(name)
+	for i, r := range runes {
+		if r == '_' || r == '-' || r == '.' {
+			part()
+			continue
+		}
+		// A capital begins a word after a small letter, and ends a run of capitals where a small
+		// letter follows it, as in APIToken.
+		if isUpper(r) && i > 0 && (isLower(runes[i-1]) ||
+			isUpper(runes[i-1]) && i+1 < len(runes) && isLower(runes[i+1])) {
+			part()
+		}
+		word = append(word, r)
+	}
+	part()
+	return found
 }
 
-// namesSecret says whether one of name's words, as _ - . and capitals part them, is a secret's.
+func isUpper(r rune) bool { return r >= 'A' && r <= 'Z' }
+
+func isLower(r rune) bool { return r >= 'a' && r <= 'z' }
+
+// namesSecret says whether one of name's words is a secret's.
 func namesSecret(name string) bool {
-	var words []string
-	var word strings.Builder
-	lower := false
-	for _, r := range name {
-		upper := r >= 'A' && r <= 'Z'
-		if r == '_' || r == '-' || r == '.' || upper && lower {
-			words = append(words, word.String())
-			word.Reset()
-		}
-		lower = r >= 'a' && r <= 'z'
-		if r != '_' && r != '-' && r != '.' {
-			word.WriteRune(r)
+	parts := words(name)
+	for i, w := range parts {
+		if slices.Contains(secretWords, w) ||
+			slices.ContainsFunc(secretEnds, func(end string) bool { return strings.HasSuffix(w, end) }) ||
+			(w == "key" || w == "keys") && i > 0 && slices.Contains(keyKinds, parts[i-1]) {
+			return true
 		}
 	}
-	words = append(words, word.String())
-	return slices.ContainsFunc(words, func(w string) bool { return slices.Contains(secretWords, strings.ToLower(w)) })
+	return false
+}
+
+// namesLine says whether name's value is the whole rest of its line however it is written, as a
+// header's is.
+func namesLine(name string) bool {
+	return slices.ContainsFunc(words(name), func(w string) bool {
+		return w == "authorization" || w == "cookie" || w == "cookies"
+	})
+}
+
+// quoted reads the value in quotes that begins at at, and answers where it begins and ends inside
+// them. Its escapes are part of it, and a quote that is not closed takes the rest of the line. A
+// quote written \" is that of a text inside a JSON string. ok is false where no quote is at at.
+func quoted(line string, at int) (from, to int, ok bool) {
+	rest := line[at:]
+	switch {
+	case strings.HasPrefix(rest, `\"`), strings.HasPrefix(rest, `\'`):
+		quote, slashes := rest[1], 0
+		for i := at + 2; i < len(line); i++ {
+			if line[i] == '\\' {
+				slashes++
+				continue
+			}
+			// The closing quote has one backslash of its own, after any pairs of the value's.
+			if line[i] == quote && slashes%4 == 1 {
+				return at + 2, i - 1, true
+			}
+			slashes = 0
+		}
+		return at + 2, len(line), true
+	case strings.HasPrefix(rest, `"`), strings.HasPrefix(rest, `'`):
+		for i := at + 1; i < len(line); i++ {
+			switch line[i] {
+			case '\\':
+				i++
+			case rest[0]:
+				return at + 1, i, true
+			}
+		}
+		return at + 1, len(line), true
+	}
+	return 0, 0, false
+}
+
+// word answers where the run of line from at that holds no space ends.
+func word(line string, at int) int {
+	if end := strings.IndexAny(line[at:], " \t\r\n"); end >= 0 {
+		return at + end
+	}
+	return len(line)
+}
+
+// named answers the values of line's names that say secret.
+func named(line string) []Span {
+	var found []Span
+	read := 0
+	for _, at := range assigned.FindAllStringSubmatchIndex(line, -1) {
+		if at[0] < read {
+			continue
+		}
+		var name, sign string
+		if at[2] >= 0 {
+			name = line[at[2]:at[3]]
+		} else {
+			name, sign = line[at[4]:at[5]], line[at[6]:at[7]]
+		}
+		// "--- PASS: TestX" is how a test says it passed.
+		if !namesSecret(name) || name == "PASS" && sign == ":" {
+			continue
+		}
+		from, to, ok := quoted(line, at[1])
+		if !ok {
+			from = at[1]
+			switch {
+			case sign != "" && (sign == ":" || sign == "=>" || namesLine(name)):
+				to = len(strings.TrimRight(line, "\r\n"))
+			default:
+				to = word(line, from)
+			}
+		}
+		if from < to {
+			found = append(found, Span{from, to})
+		}
+		read = max(to, at[1])
+	}
+	return found
+}
+
+// given answers the passwords line gives a command by a short flag.
+func given(line string) []Span {
+	var found []Span
+	read := 0
+	for _, at := range curlUser.FindAllStringSubmatchIndex(line, -1) {
+		if at[0] < read {
+			continue
+		}
+		from, to := at[1], word(line, at[1])
+		if quote := line[at[2]:at[3]]; quote != "" {
+			to = len(line)
+			if end := strings.Index(line[from:], quote); end >= 0 {
+				to = from + end
+			}
+		}
+		// -u 1000:1000 is a user and a group.
+		if from < to && !digits.MatchString(line[from:to]) {
+			found = append(found, Span{from, to})
+		}
+		read = to
+	}
+	tool := mysqlTool.FindStringIndex(line)
+	if tool == nil {
+		return found
+	}
+	read = tool[1]
+	for _, at := range mysqlPassword.FindAllStringIndex(line, -1) {
+		if at[0] < read {
+			continue
+		}
+		from, to, ok := quoted(line, at[1])
+		if !ok {
+			from, to = at[1], word(line, at[1])
+		}
+		if from < to {
+			found = append(found, Span{from, to})
+		}
+		read = max(to, at[1])
+	}
+	return found
 }
 
 // Find answers what in line has the form of a secret, in no order, and spans that overlap. A key
-// block is told apart by [BlockBegins] and [BlockEnds], since it spans lines.
+// block is told apart by [BlockBegins] and [BlockEnds], since it spans lines. It takes time that
+// grows with the line's length and no faster.
 func Find(line string) []Span {
 	var found []Span
 	for _, form := range forms {
@@ -74,26 +251,8 @@ func Find(line string) []Span {
 			}
 		}
 	}
-	// A name's value may itself hold a name given a value, so the search goes on inside it.
-	for from := 0; from < len(line); {
-		at := assigned.FindStringSubmatchIndex(line[from:])
-		if at == nil {
-			break
-		}
-		name := 2
-		if at[name] < 0 {
-			name = 4
-		}
-		if namesSecret(line[from+at[name] : from+at[name+1]]) {
-			for value := 6; value < len(at); value += 2 {
-				if at[value] >= 0 {
-					found = append(found, Span{from + at[value], from + at[value+1]})
-				}
-			}
-		}
-		from += at[name+1]
-	}
-	return found
+	found = append(found, named(line)...)
+	return append(found, given(line)...)
 }
 
 var (

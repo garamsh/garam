@@ -50,7 +50,11 @@ export function Commands({
   open,
   setOpen,
   cowork = false,
+  asks,
 }: {
+  // What the field says it looks for, where it was asked for less than
+  // everything.
+  asks?: string;
   // Whether Cowork is the menu shown: its pages are listed before a
   // word is typed, on lines the height of its tree's.
   cowork?: boolean;
@@ -121,7 +125,7 @@ export function Commands({
       run(found[at]);
     }
   };
-  const ask = t(cowork ? "commands.findInCowork" : "commands.find");
+  const ask = asks ?? t(cowork ? "commands.findInCowork" : "commands.find");
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent

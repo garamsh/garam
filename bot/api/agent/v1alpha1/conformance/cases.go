@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -461,6 +462,11 @@ func sessionRead(t *testing.T, s *Subject) {
 	r := s.call(t, http.MethodGet, "sessions/read", nil)
 	r.want(t, "GET", http.StatusOK, "")
 	r.decode(t, "GET", &got)
+	for _, dir := range got.ResultDirs {
+		if !path.IsAbs(dir) || path.Clean(dir) != dir {
+			t.Fatalf("the session's result directory %q is not an absolute, clean path (STEP-2)", dir)
+		}
+	}
 	if got.ID != "read" || got.Spec.Bot.Name != s.spec("read").Bot.Name || got.State != v1alpha1.SessionIdle {
 		t.Fatalf("session %+v, want read, its spec and idle", got)
 	}

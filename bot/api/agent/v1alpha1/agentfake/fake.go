@@ -534,7 +534,7 @@ func (s *session) answer() v1alpha1.Session {
 		state = v1alpha1.SessionWorking
 	}
 
-	return v1alpha1.Session{ID: s.id, Spec: s.spec, State: state, Task: s.running}
+	return v1alpha1.Session{ID: s.id, Spec: s.spec, State: state, Task: s.running, ResultDirs: []string{"/workspace/.results"}}
 }
 
 // decode reads the body into v, refusing a member v does not name, or answers 400 and reports

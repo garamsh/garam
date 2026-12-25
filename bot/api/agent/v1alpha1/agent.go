@@ -6,7 +6,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.16.0"
+const SpecRelease = "0.17.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -163,6 +163,9 @@ type Session struct {
 	State SessionState `json:"state"`
 	// Task is the running task's identifier, empty while idle.
 	Task string `json:"task,omitempty"`
+	// ResultDirs are the directories of the workspace where the harness saves what calls answered,
+	// absolute and clean, absent where the adapter knows none (STEP-2). Since 0.17.0.
+	ResultDirs []string `json:"resultDirs,omitempty"`
 }
 
 // TaskRequest is the body of POST .../sessions/{session}/tasks.

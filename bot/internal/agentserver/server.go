@@ -50,6 +50,12 @@ type Session interface {
 	Close()
 }
 
+// ResultSaver is a Session that knows where its harness saves what calls answered.
+type ResultSaver interface {
+	// ResultDirs are those directories, absolute and clean (STEP-2).
+	ResultDirs() []string
+}
+
 // Config is what a Server is made of besides its harness.
 type Config struct {
 	// Token returns the content of the file holding the adapter's bearer token. It is called for
@@ -422,7 +428,12 @@ func (s *session) answer() v1alpha1.Session {
 		state = v1alpha1.SessionWorking
 	}
 
-	return v1alpha1.Session{ID: s.id, Spec: s.spec, State: state, Task: s.running}
+	var results []string
+	if saving, ok := s.harness.(ResultSaver); ok {
+		results = saving.ResultDirs()
+	}
+
+	return v1alpha1.Session{ID: s.id, Spec: s.spec, State: state, Task: s.running, ResultDirs: results}
 }
 
 // decode reads the body into v, refusing a member v does not name, or answers 400 and reports

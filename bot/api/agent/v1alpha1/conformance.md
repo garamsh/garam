@@ -23,6 +23,7 @@ The tests of `README.md`'s requirements: what each one is, and how a new adapter
 | INFO-1 | `INFO-1/info names the harness and the release` |
 | SES-1 | `SES-1/a session is idempotent by identifier and one lives at a time`, `SES-1/a spec that breaks a rule is refused`, which gives a relative model key file, and `model.userLogin` with the egress gateway's members |
 | SES-2 | `SES-2/a session answers its spec and state` |
+| STEP-2 | `SES-2/a session answers its spec and state` refuses a `resultDirs` entry that is not an absolute, clean path. Where a harness saves results is its own, so each adapter's own tests hold which directory it names (`internal/claudeadapter`'s `TestAdapter_NamesWhereTheHarnessSavesResults`) |
 | SES-3 | `SES-3/delete is idempotent and frees the adapter` |
 | TASK-1 | `TASK-1/a task is idempotent by identifier and one runs at a time` |
 | TASK-2 | `TASK-2/a stopped task ends stopped` |

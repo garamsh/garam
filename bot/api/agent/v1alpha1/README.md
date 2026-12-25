@@ -81,6 +81,7 @@ The first two implementations the suite runs against are `agentfake` and the cla
   - `call.label` is the phrase the model wrote for the call, `call.title` the tool's own title, and `call.subject` what the call acts on.
   - `result.output` is what the call answered, the whole of it, and `result.exitCode` a command's exit code. An adapter MUST report neither where the harness gave none.
   - The event `toolUpdate` carries what became known of a call while it runs: `update.id`, the call's, with its `input` as it is now known, or the next piece of its `output`, or both. It MUST come after the call's `toolCall` and before its `toolResult`, names the call's task, and carries the call's `parent`. A caller of an earlier release skips it (VER-2).
+- **STEP-2.** Since 0.17.0. A harness may save what a call answered in a file the model reads later, such as a large result of a tool server. An adapter that knows where its harness does so MUST answer a session with `resultDirs`, the directories of the workspace those files lie under, each absolute and clean; a directory MAY hold more than results. An adapter that does not know answers none, and a caller that must not pass on a tool server's words then treats no call's output as free of them (bot ADR 0117 decision 10).
 
 ## Model and tools
 
@@ -179,6 +180,7 @@ A bot whose code must hold a value its owner gave it, such as an API key its own
   - **Release 0.14.0** adds the event `usage` (USE-1, bot ADR 0112). A caller of an earlier release skips it (VER-2).
   - **Release 0.15.0** adds the session's `confined`, an optional member of a request (CONF-1, bot ADR 0115). An adapter of an earlier release refuses it (WIRE-1).
   - **Release 0.16.0** adds a tool call's `kind`, `server`, `label`, `title` and `subject` and a result's `output` and `exitCode`, members of an answer, and the event `toolUpdate` (STEP-1, bot ADR 0117). A caller of an earlier release ignores the members (WIRE-1) and skips the event (VER-2).
+  - **Release 0.17.0** adds a session's `resultDirs`, a member of an answer (STEP-2, bot ADR 0117). A caller of an earlier release ignores it (WIRE-1).
 - **A new version is required** to remove or rename anything, make a member required, tighten a rule of `check.go`, or change what an operation means, its idempotency or the state it leaves after a failure. A new version is served at a new path, beside the earlier one while callers move.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, which `info` answers, and the `api/` module's tag moves with every release.
 - **VER-2.** A caller MUST skip an event type it does not know, and read a session state it does not know as `unknown`. This is what makes adding either a compatible release.

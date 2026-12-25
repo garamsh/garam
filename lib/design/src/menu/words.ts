@@ -16,5 +16,4 @@ export type Word =
   | "shell.organization"
   | "shell.resizeMenu"
   | "shell.search"
-  | "shell.settings"
   | "shell.switchOrg";

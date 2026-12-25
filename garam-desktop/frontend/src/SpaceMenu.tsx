@@ -151,6 +151,7 @@ export function SpaceMenu({
         account={account}
         settings={
           <SettingsRow
+            label={t("shell.settings")}
             attention={
               signInNeeded ? t("aiAccounts.settingsNeeded") : undefined
             }

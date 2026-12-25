@@ -94,21 +94,23 @@ const FOOT_ROW =
 // The row that opens the settings, above the person's name. An app
 // makes it what opens them: a button, or the trigger of its own menu.
 export function SettingsRow({
+  label,
   attention,
   className,
   ...props
 }: ComponentPropsWithRef<"button"> & {
+  // The app's word for them, so the row is drawn by its own menu too.
+  label: string;
   // What the mark says where the settings ask for the person.
   attention?: string;
 }) {
-  const { t } = useEnv();
   return (
     <button type="button" {...props} className={cn(FOOT_ROW, className)}>
       <SettingsIcon
         aria-hidden
         className="size-4 shrink-0 text-muted-foreground"
       />
-      <span className="flex-1 truncate">{t("shell.settings")}</span>
+      <span className="flex-1 truncate">{label}</span>
       {attention && <UnreadDot label={attention} />}
     </button>
   );

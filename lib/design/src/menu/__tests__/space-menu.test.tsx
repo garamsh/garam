@@ -338,10 +338,10 @@ describe("the organization's name", () => {
 
 describe("SettingsRow", () => {
   it("says what the settings ask for", () => {
-    show({ settings: <SettingsRow attention="sign in" /> });
+    show({ settings: <SettingsRow label="Settings" attention="sign in" /> });
 
     expect(
-      screen.getByRole("button", { name: /shell\.settings/ }),
+      screen.getByRole("button", { name: /Settings/ }),
     ).toHaveAccessibleName(/sign in/);
   });
 });

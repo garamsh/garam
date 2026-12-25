@@ -140,3 +140,12 @@ rules are the same in both (ADR-0290 copies them).
 - Wakes are too many (a bot woken by every assignment in a busy drawer)
   or too late (meetings missed while the PC was closed), so the wake
   needs a subscription or a queue the bot reads instead.
+
+## Errata
+
+- 2026-12-26 — decision 5 has a sweep on this PC wake a meeting's bots
+  by the owner's chat, whoever wrote the meeting.
+  [ADR-0321](./0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)
+  has since let no bot wake a bot, so on this PC a meeting wakes them
+  only where the owner made it and changed it last. One a bot made or
+  changed last, or whose writer is not known, wakes nobody.

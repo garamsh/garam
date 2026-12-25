@@ -30,6 +30,8 @@ type platformChat struct {
 	read  []string
 	// changed is what was named, archived or deleted.
 	changed []string
+	// suggestion is what the latest page suggests the person says next.
+	suggestion string
 }
 
 func (p *platformChat) SetChat(_ context.Context, org, with string, name *string, _ *bool) error {
@@ -81,15 +83,15 @@ func (p *platformChat) PostChat(
 
 func (p *platformChat) ChatMessages(
 	_ context.Context, _, _, pageToken string,
-) ([]account.ChatMessage, string, error) {
+) ([]account.ChatMessage, string, string, error) {
 	if pageToken != "" {
-		return p.earlier[pageToken], "", nil
+		return p.earlier[pageToken], "", "", nil
 	}
 	next := ""
 	if len(p.earlier) > 0 {
 		next = "older"
 	}
-	return p.said, next, nil
+	return p.said, next, p.suggestion, nil
 }
 
 // noHub fails a test that reaches the hub's messages.
@@ -225,4 +227,19 @@ func TestMessageService_ReadsAClusterBotsChatBackPastItsLatestPage(t *testing.T)
 	assert.Equal(t, "before", before.Messages[0].Body)
 	assert.Equal(t, clusterHelper, before.Messages[0].Sender)
 	assert.Empty(t, before.Next)
+}
+
+func TestMessageService_AClusterBotsLatestAnswerCarriesTheSuggestion(t *testing.T) {
+	chats := &platformChat{suggestion: "run the tests", said: []account.ChatMessage{
+		{ID: "m-1", Sender: "grn:root/iam/user/u-1", Recipient: clusterHelper, Body: "report"},
+		{ID: "m-2", Sender: clusterHelper, Recipient: "grn:root/iam/user/u-1", Body: "done"},
+	}}
+	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chats)
+
+	got, err := s.Conversation(t.Context(), clusterHelper)
+
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Empty(t, got[0].Suggestion)
+	assert.Equal(t, "run the tests", got[1].Suggestion)
 }

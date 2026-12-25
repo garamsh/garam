@@ -102,6 +102,8 @@ func (s *service) DeleteChat(ctx context.Context, with string) (Deletion, error)
 	if err := s.repository.DeleteMessages(ctx, ids); err != nil {
 		return Deletion{}, err
 	}
+	// A suggestion is drawn from the words, so it goes with them.
+	s.suggested.Delete(with)
 	return deleted, s.repository.ForgetChat(ctx, with)
 }
 

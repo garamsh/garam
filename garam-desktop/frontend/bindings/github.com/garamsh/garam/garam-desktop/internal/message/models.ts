@@ -182,6 +182,13 @@ export interface Entry {
      * it did not.
      */
     "movedTo"?: string;
+
+    /**
+     * Suggestion is what the owner might say after this message, the last
+     * of the chat, as the bot's engine suggests it (ADR-0424). No record
+     * holds it.
+     */
+    "suggestion"?: string;
 }
 
 /**

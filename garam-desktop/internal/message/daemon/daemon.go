@@ -39,7 +39,7 @@ func (b *Bots) Carries(ctx context.Context) error {
 }
 
 // Give implements message.Bots.
-func (b *Bots) Give(ctx context.Context, bot, id, content string, files []message.Upload) error {
+func (b *Bots) Give(ctx context.Context, bot, id, content string, files []message.Upload, suggest bool) error {
 	var carried []v1alpha1.MessageFile
 	if len(files) > 0 {
 		// A refused message ends its task: the daemon would drop the
@@ -51,7 +51,7 @@ func (b *Bots) Give(ctx context.Context, bot, id, content string, files []messag
 	for _, f := range files {
 		carried = append(carried, v1alpha1.MessageFile{Name: f.Name, Type: f.Type, Data: f.Data})
 	}
-	return translate(b.client.GiveMessage(ctx, bot, id, content, carried))
+	return translate(b.client.GiveMessage(ctx, bot, id, content, carried, suggest))
 }
 
 // Read implements message.Bots.
@@ -63,11 +63,12 @@ func (b *Bots) Read(ctx context.Context, bot, id string) (message.Result, error)
 	// Both are open strings, so what is not known is neither ended nor
 	// done.
 	result := message.Result{
-		Ended:   m.State == v1alpha1.MessageDone,
-		Failed:  m.Outcome != v1alpha1.OutcomeDone,
-		Text:    m.Result,
-		Reason:  m.Reason,
-		MovedTo: m.MovedTo,
+		Ended:      m.State == v1alpha1.MessageDone,
+		Failed:     m.Outcome != v1alpha1.OutcomeDone,
+		Text:       m.Result,
+		Reason:     m.Reason,
+		MovedTo:    m.MovedTo,
+		Suggestion: m.Suggestion,
 	}
 	if m.StartedAt != nil {
 		result.Started = m.StartedAt.UTC()

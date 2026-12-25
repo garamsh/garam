@@ -126,6 +126,15 @@ type Service interface {
 
 	// SetChat names or archives the owner's chat with a participant.
 	SetChat(ctx context.Context, with string, change ChatChange) error
+	// SetSuggestions has the bot asked, or not, for what the owner might
+	// say after its answers (ADR-0424).
+	SetSuggestions(ctx context.Context, bot string, on bool) error
+	// Suggestions reports whether the bot is asked; it is unless the owner
+	// turned it off.
+	Suggestions(ctx context.Context, bot string) (bool, error)
+	// Suggested answers what the owner might say after the message of the
+	// bot's chat, empty where nothing is held.
+	Suggested(bot, message string) string
 	// DeleteChat deletes the owner's chat with a participant: the words,
 	// their files and the engine's records. The bot and its memory stay.
 	DeleteChat(ctx context.Context, with string) (Deletion, error)
@@ -151,6 +160,10 @@ type service struct {
 	// done with it, so that a chat is not deleted while a task of it is
 	// being given: a bot's id to its *sync.Mutex.
 	delivering sync.Map
+	// suggested holds, for each bot, the suggestion after its last
+	// answer to the owner: a bot's id to its suggestion. It is kept in
+	// memory alone.
+	suggested sync.Map
 
 	repository   Repository
 	participants Participants

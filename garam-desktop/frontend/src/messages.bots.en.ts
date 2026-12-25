@@ -274,6 +274,11 @@ export const botsEn = {
   "botChat.sendFailed": "Couldn’t send: {reason}",
   "botChat.title": "Chat with {name}",
   "botScreen.pauseButton": "Pause",
+  "suggestions.label": "Suggest what to say next",
+  "suggestions.hint":
+    "When a Claude Code bot answers, the empty message box shows what you might say next; Tab puts it in. It can use more of the engine’s limit.",
+  "suggestions.readFailed": "Couldn’t read the setting: {reason}",
+  "suggestions.saveFailed": "Couldn’t save the setting: {reason}",
   "screen.tab": "Screen",
   "screen.settings": "Browser",
   "screen.readFailed": "Couldn’t read the screens: {reason}",

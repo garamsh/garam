@@ -46,9 +46,10 @@ type ClusterChat interface {
 	PostChat(ctx context.Context, org, to, body, repliedTo string) (account.ChatMessage, error)
 	// ChatMessages answers a page of the person's chat with the bot with
 	// in org, oldest first: the latest where pageToken is empty, and
-	// next, which reads the page before it, empty at the chat's start.
+	// next, which reads the page before it, empty at the chat's start;
+	// the latest has suggestion, what the person might say next.
 	ChatMessages(ctx context.Context, org, with, pageToken string) (
-		said []account.ChatMessage, next string, err error)
+		said []account.ChatMessage, next, suggestion string, err error)
 	// MyOrgChats reads the person's conversations in every
 	// organization, or in only alone; orgs are those read one at a
 	// time where the platform has no list of them all.
@@ -271,7 +272,7 @@ func (s *MessageService) SendAgain(ctx context.Context, bot, id string) (message
 	if s.cluster == nil {
 		return message.Message{}, organization.ErrSignedOut
 	}
-	said, _, err := s.cluster.ChatMessages(ctx, org, bot, "")
+	said, _, _, err := s.cluster.ChatMessages(ctx, org, bot, "")
 	if err != nil {
 		return message.Message{}, err
 	}
@@ -358,20 +359,46 @@ func (s *MessageService) Conversation(ctx context.Context, bot string) ([]messag
 	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
 		return nil, err
 	}
-	return s.messages.Conversation(ctx, participant.OwnerID, bot)
+	entries, err := s.messages.Conversation(ctx, participant.OwnerID, bot)
+	if err != nil || len(entries) == 0 {
+		return entries, err
+	}
+	last := &entries[len(entries)-1]
+	last.Suggestion = s.messages.Suggested(bot, last.ID)
+	return entries, nil
+}
+
+// SetSuggestions has the bot of this PC asked, or not, for what the
+// owner might say next (ADR-0424).
+func (s *MessageService) SetSuggestions(ctx context.Context, bot string, on bool) error {
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return err
+	}
+	return s.messages.SetSuggestions(ctx, bot, on)
+}
+
+// Suggestions reports whether the bot of this PC is asked for them.
+func (s *MessageService) Suggestions(ctx context.Context, bot string) (bool, error) {
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return false, err
+	}
+	return s.messages.Suggestions(ctx, bot)
 }
 
 func (s *MessageService) clusterConversation(ctx context.Context, org, bot string) ([]message.Entry, error) {
 	if s.cluster == nil {
 		return nil, organization.ErrSignedOut
 	}
-	said, _, err := s.cluster.ChatMessages(ctx, org, bot, "")
+	said, _, suggestion, err := s.cluster.ChatMessages(ctx, org, bot, "")
 	if err != nil {
 		return nil, err
 	}
 	entries := make([]message.Entry, 0, len(said))
 	for _, m := range said {
 		entries = append(entries, message.Entry{Message: clusterMessage(m, bot)})
+	}
+	if len(entries) > 0 {
+		entries[len(entries)-1].Suggestion = suggestion
 	}
 	return entries, nil
 }
@@ -395,7 +422,7 @@ func (s *MessageService) EarlierChat(ctx context.Context, bot, pageToken string)
 	if s.cluster == nil {
 		return ChatPage{}, organization.ErrSignedOut
 	}
-	said, next, err := s.cluster.ChatMessages(ctx, org, bot, pageToken)
+	said, next, _, err := s.cluster.ChatMessages(ctx, org, bot, pageToken)
 	if err != nil {
 		return ChatPage{}, err
 	}

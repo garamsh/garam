@@ -39,7 +39,7 @@ func TestGive_WaitsForADaemonOlderThanMessages(t *testing.T) {
 	t.Cleanup(func() { _ = server.Close() })
 	t.Setenv(v1alpha1.SocketEnv, socket)
 
-	err = daemon.New(place.New(nil)).Give(t.Context(), "mira", "m1", "hello", nil)
+	err = daemon.New(place.New(nil)).Give(t.Context(), "mira", "m1", "hello", nil, false)
 
 	assert.ErrorIs(t, err, message.ErrUnreachable)
 	assert.NotErrorIs(t, err, message.ErrGone)
@@ -129,7 +129,7 @@ func TestGive_GivesNoMessageAnEnvironment(t *testing.T) {
 	d := startDaemon(t, "0.7.0")
 	bots := daemon.New(place.New(nil))
 
-	require.NoError(t, bots.Give(t.Context(), "bob", "m1", "hello", nil))
+	require.NoError(t, bots.Give(t.Context(), "bob", "m1", "hello", nil, false))
 
 	given := d.given()
 	require.Len(t, given, 1)
@@ -141,7 +141,7 @@ func TestGive_GivesAMessageItsFilesWhereTheDaemonTakesThem(t *testing.T) {
 	bots := daemon.New(place.New(nil))
 	files := []message.Upload{{Name: "a.txt", Type: "text/plain", Data: []byte("alpha")}, {Name: "b.bin", Data: []byte{0, 1, 2}}}
 
-	require.NoError(t, bots.Give(t.Context(), "ann", "m1", "hello", files))
+	require.NoError(t, bots.Give(t.Context(), "ann", "m1", "hello", files, false))
 
 	given := d.given()
 	require.Len(t, given, 1)
@@ -155,14 +155,14 @@ func TestGive_RefusesAMessageWithFilesToADaemonBefore0120SoItsTaskEnds(t *testin
 	d := startDaemon(t, "0.11.0")
 	bots := daemon.New(place.New(nil))
 
-	err := bots.Give(t.Context(), "ann", "m1", "hello", []message.Upload{{Name: "a.txt", Data: []byte("alpha")}})
+	err := bots.Give(t.Context(), "ann", "m1", "hello", []message.Upload{{Name: "a.txt", Data: []byte("alpha")}}, false)
 	require.ErrorIs(t, err, message.ErrRefused, "a daemon that waits shows the person nothing")
 	assert.ErrorIs(t, err, message.ErrFilesUnsupported)
 	assert.Contains(t, err.Error(), "update the daemon")
 	assert.Empty(t, d.given())
 	assert.ErrorIs(t, bots.Carries(t.Context()), message.ErrFilesUnsupported)
 
-	require.NoError(t, bots.Give(t.Context(), "ann", "m2", "hello", nil), "control: a message with none is given")
+	require.NoError(t, bots.Give(t.Context(), "ann", "m2", "hello", nil, false), "control: a message with none is given")
 	assert.Len(t, d.given(), 1)
 }
 
@@ -173,7 +173,7 @@ func TestGive_GivesAgainAfterTheDaemonAnswersBusyWaitingAsLongAsItSaysUpToABound
 	bots := daemon.New(place.New(sleep))
 	d.busy([]string{"2", "99", ""})
 
-	require.NoError(t, bots.Give(t.Context(), "ann", "m1", "hello", nil))
+	require.NoError(t, bots.Give(t.Context(), "ann", "m1", "hello", nil, false))
 
 	assert.Equal(t, []time.Duration{2 * time.Second, 10 * time.Second, time.Second}, waits,
 		"as it says, no longer than the bound, and not none where it says nothing")
@@ -187,7 +187,7 @@ func TestGive_GivesUpWhereTheDaemonStaysBusy(t *testing.T) {
 	bots := daemon.New(place.New(sleep))
 	d.busy([]string{"1", "1", "1", "1", "1", "1"})
 
-	err := bots.Give(t.Context(), "ann", "m1", "hello", nil)
+	err := bots.Give(t.Context(), "ann", "m1", "hello", nil, false)
 
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, message.ErrRefused, "a busy daemon is tried again at the next pass")
@@ -199,8 +199,20 @@ func TestGive_RefusesFilesTheDaemonWouldRefuse(t *testing.T) {
 	d := startDaemon(t, "0.12.0")
 	bots := daemon.New(place.New(nil))
 
-	err := bots.Give(t.Context(), "ann", "m1", "hello", []message.Upload{{Name: "../x", Data: []byte("alpha")}})
+	err := bots.Give(t.Context(), "ann", "m1", "hello", []message.Upload{{Name: "../x", Data: []byte("alpha")}}, false)
 
 	require.ErrorIs(t, err, message.ErrRefused)
 	assert.Empty(t, d.given())
+}
+
+func TestGive_AsksForASuggestionOnlyOfADaemonThatHasOne(t *testing.T) {
+	for release, asked := range map[string]bool{"0.38.0": true, "0.37.0": false} {
+		d := startDaemon(t, release)
+
+		require.NoError(t, daemon.New(place.New(nil)).Give(t.Context(), "ann", "m1", "hello", nil, true))
+
+		given := d.given()
+		require.Len(t, given, 1)
+		assert.Equal(t, asked, given[0].Suggest, release)
+	}
 }

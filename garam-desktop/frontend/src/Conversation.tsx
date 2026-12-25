@@ -482,6 +482,8 @@ export function Conversation({
                     disabled: sending || !sendable,
                   }}
                   note={ai}
+                  suggestion={entries?.at(-1)?.suggestion}
+                  take={setDraft}
                   above={
                     <>
                       {quoting && (

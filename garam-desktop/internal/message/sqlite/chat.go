@@ -150,3 +150,25 @@ func (r *Repository) ForgetChat(ctx context.Context, with string) error {
 	}
 	return nil
 }
+
+// SetSuggestions implements message.Repository.
+func (r *Repository) SetSuggestions(ctx context.Context, bot string, on bool) error {
+	query := "INSERT INTO suggestions_off (bot) VALUES (?) ON CONFLICT (bot) DO NOTHING"
+	if on {
+		query = "DELETE FROM suggestions_off WHERE bot = ?"
+	}
+	if _, err := r.db.ExecContext(ctx, query, bot); err != nil {
+		return fmt.Errorf("keep whether the bot suggests: %w", err)
+	}
+	return nil
+}
+
+// Suggestions implements message.Repository.
+func (r *Repository) Suggestions(ctx context.Context, bot string) (bool, error) {
+	var off bool
+	if err := r.db.QueryRowContext(ctx,
+		"SELECT EXISTS (SELECT 1 FROM suggestions_off WHERE bot = ?)", bot).Scan(&off); err != nil {
+		return false, fmt.Errorf("read whether the bot suggests: %w", err)
+	}
+	return !off, nil
+}

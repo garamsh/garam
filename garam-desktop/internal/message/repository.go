@@ -46,6 +46,10 @@ type Repository interface {
 	ReadChat(ctx context.Context, recipient, sender string) error
 	// SetChat keeps what the owner changes of the chat with.
 	SetChat(ctx context.Context, with string, change ChatChange) error
+	// SetSuggestions keeps whether the bot is asked for suggestions.
+	SetSuggestions(ctx context.Context, bot string, on bool) error
+	// Suggestions reports whether the bot is asked for suggestions.
+	Suggestions(ctx context.Context, bot string) (bool, error)
 	// ChatMessages answers the messages of the chat between a and b, in
 	// order, held and refused ones among them.
 	ChatMessages(ctx context.Context, a, b string) ([]ChatMessage, error)

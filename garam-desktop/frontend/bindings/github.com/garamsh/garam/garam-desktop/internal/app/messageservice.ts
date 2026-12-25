@@ -306,6 +306,21 @@ export function SetChat(bot: string, change: message$0.ChatChange): $Cancellable
 }
 
 /**
+ * SetSuggestions has the bot of this PC asked, or not, for what the
+ * owner might say next (ADR-0424).
+ */
+export function SetSuggestions(bot: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3309793143, bot, on);
+}
+
+/**
+ * Suggestions reports whether the bot of this PC is asked for them.
+ */
+export function Suggestions(bot: string): $CancellablePromise<boolean> {
+    return $Call.ByID(1833550055, bot);
+}
+
+/**
  * Waiting answers the messages whose tasks wait in the hub for the bot,
  * oldest first.
  */

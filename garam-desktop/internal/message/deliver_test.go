@@ -44,6 +44,10 @@ type hub struct {
 	reason string
 	// movedTo is the account the daemon says every task moved to.
 	movedTo string
+	// suggestion is what the daemon says every ended task suggests, and
+	// asked is whether each task asked, by its identifier.
+	suggestion string
+	asked      sync.Map
 	// inputs is what each task was given, by its identifier.
 	inputs sync.Map
 	// unforgetting fails every forget, and keptBy is the engine that keeps a record.
@@ -65,10 +69,11 @@ type hub struct {
 
 // Give gives through the daemon, and answers as one whose answer was
 // lost on the way back while lost lasts.
-func (h *hub) Give(ctx context.Context, bot, id, content string, files []message.Upload) error {
-	err := daemon.New(place.New(nil)).Give(ctx, bot, id, content, files)
+func (h *hub) Give(ctx context.Context, bot, id, content string, files []message.Upload, suggest bool) error {
+	err := daemon.New(place.New(nil)).Give(ctx, bot, id, content, files, suggest)
 	h.inputs.Store(id, content)
 	h.carried.Store(id, files)
+	h.asked.Store(id, suggest)
 	if h.lost > 0 {
 		h.lost--
 		return message.ErrUnreachable
@@ -89,7 +94,7 @@ func (h *hub) Fits(content string) bool {
 
 func (h *hub) Read(ctx context.Context, bot, id string) (message.Result, error) {
 	result, err := daemon.New(place.New(nil)).Read(ctx, bot, id)
-	result.Reason, result.MovedTo = h.reason, h.movedTo
+	result.Reason, result.MovedTo, result.Suggestion = h.reason, h.movedTo, h.suggestion
 	return result, err
 }
 
@@ -579,4 +584,58 @@ func (h *hub) fail(t *testing.T, id string) {
 	h.deliver(t)
 	require.NoError(t, h.api.FinishMessage("mira", id, v1alpha1.OutcomeFailed, ""))
 	h.deliver(t)
+}
+
+func TestDeliver_AsksTheOwnersChatForASuggestionAndHoldsItInMemoryAlone(t *testing.T) {
+	h := newHub(t)
+	h.suggestion = "run the tests"
+	m := h.send(t, "one")
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeDone, "done"))
+	replies := h.deliver(t)
+	require.Len(t, replies, 1)
+
+	asked, _ := h.asked.Load(m.ID)
+	assert.Equal(t, true, asked)
+	assert.Equal(t, "run the tests", h.Suggested("mira", replies[0].ID))
+	assert.Empty(t, h.Suggested("mira", m.ID), "it follows the answer alone")
+
+	_, err := h.DeleteChat(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Empty(t, h.Suggested("mira", replies[0].ID), "it goes with the chat")
+
+	h.suggestion = "again"
+	n := h.send(t, "two")
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", n.ID, v1alpha1.OutcomeDone, "done"))
+	replies = h.deliver(t)
+	require.Equal(t, "again", h.Suggested("mira", replies[0].ID))
+	h.close()
+	h.start(t)
+	assert.Empty(t, h.Suggested("mira", replies[0].ID), "no record holds it")
+}
+
+func TestDeliver_AsksNoSuggestionOfABotTheOwnerStoppedItForNorOfWhatTheyDidNotWrite(t *testing.T) {
+	h := newHub(t)
+	asked := func(body string, own bool) any {
+		m, err := h.Send(t.Context(), message.Draft{
+			Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: body, Own: own,
+		})
+		require.NoError(t, err)
+		h.deliver(t)
+		require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeDone, "done"))
+		h.deliver(t)
+		got, _ := h.asked.Load(m.ID)
+		return got
+	}
+	assert.Equal(t, false, asked("an automation's", false))
+
+	require.NoError(t, h.SetSuggestions(t.Context(), "mira", false))
+	on, err := h.Suggestions(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.False(t, on)
+	assert.Equal(t, false, asked("turned off", true))
+
+	require.NoError(t, h.SetSuggestions(t.Context(), "mira", true))
+	assert.Equal(t, true, asked("control: turned on", true))
 }

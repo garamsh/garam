@@ -95,6 +95,7 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
     ...stubOrganization,
     ...stubCowork,
     ...stubRegisteredBots,
+    computers: async () => ({ clusters: [], bots: [] }),
     listBots: vi.fn(async () => ({
       state: ListingState.ListingRead,
       bots: [bot],

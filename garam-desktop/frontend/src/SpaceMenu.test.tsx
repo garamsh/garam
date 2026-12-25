@@ -37,7 +37,6 @@ async function show(over: {
         join={nothing}
         home={nothing}
         items={[]}
-        administers={false}
         open={false}
         fold={nothing}
         pick={nothing}

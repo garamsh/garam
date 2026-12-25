@@ -1,3 +1,4 @@
+import { SettingsRow } from "@garam/design/settings/frame";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -43,7 +44,7 @@ function whyNot(
   }
 }
 
-// Settings › This PC › Advanced › Daemon › Developer mode: whether the
+// Settings › This computer › Daemon › Developer mode: whether the
 // PC's daemon runs the host sandbox's workspaces with no sandbox, and a
 // switch that asks first, since it opens every file and address of the
 // daemon's account to each bot and restarts the daemon.
@@ -95,17 +96,30 @@ export function DeveloperMode({
   };
 
   return (
-    <div className="flex flex-col items-start gap-2">
-      <h3 className="text-sm font-semibold">{t("advanced.developer")}</h3>
-      {!known ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("advanced.developerUnknown")}
-        </p>
-      ) : (
-        <>
-          <p role="status" className="text-sm">
-            {t(on ? "advanced.developerOn" : "advanced.developerOff")}
-          </p>
+    <>
+      <SettingsRow
+        id="developer"
+        title={t("advanced.developer")}
+        detail={
+          <>
+            <p role="status">
+              {!known
+                ? t("advanced.developerUnknown")
+                : t(on ? "advanced.developerOn" : "advanced.developerOff")}
+            </p>
+            {working && !asking && (
+              <p role="status">{t("advanced.developerWorking")}</p>
+            )}
+            {failure && (
+              <p role="alert" className="text-danger">
+                {failure}
+              </p>
+            )}
+          </>
+        }
+        wrap
+      >
+        {known && (
           <Button
             variant="outline"
             disabled={working}
@@ -113,18 +127,8 @@ export function DeveloperMode({
           >
             {t(on ? "advanced.developerTurnOff" : "advanced.developerTurnOn")}
           </Button>
-        </>
-      )}
-      {working && !asking && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("advanced.developerWorking")}
-        </p>
-      )}
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          {failure}
-        </p>
-      )}
+        )}
+      </SettingsRow>
       {asking && (
         <AlertDialog
           open
@@ -159,6 +163,6 @@ export function DeveloperMode({
           </AlertDialogContent>
         </AlertDialog>
       )}
-    </div>
+    </>
   );
 }

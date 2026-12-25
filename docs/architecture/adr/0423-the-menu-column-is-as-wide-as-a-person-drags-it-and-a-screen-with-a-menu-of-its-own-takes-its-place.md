@@ -27,10 +27,11 @@ still around it, and left it little room.
    and nothing else.** Picking the organization already chosen opens its
    home.
 3. **The settings are a row of their own above the person's name.**
+   Inside the settings it is not drawn.
 4. **A screen with a menu of its own puts it in the column's place**:
    a line with the way back and its title, its own search, its own
-   content, with the organization above and the settings and the person
-   below. The way back returns to the screen it was entered from.
+   content, with the organization above and the person below, and the
+   settings' row between them on a screen that is not the settings'. The way back returns to the screen it was entered from.
    `lib/design/src/menu` holds the frame; what stands inside is the
    entered screen's.
 

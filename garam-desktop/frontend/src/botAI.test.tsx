@@ -214,15 +214,15 @@ test.each([
     );
 
     const setting = () =>
-      screen.queryByRole<HTMLInputElement>("checkbox", {
-        name: "Suggest what to say next",
-      });
+      screen.queryByRole("switch", { name: "Suggest what to say next" });
     if (!offered) {
       await screen.findAllByText("Cleo");
       expect(setting()).toBeNull();
       return;
     }
-    await waitFor(() => expect(setting()?.checked).toBe(true));
+    await waitFor(() =>
+      expect(setting()?.getAttribute("aria-checked")).toBe("true"),
+    );
     fireEvent.click(setting()!);
     expect(setSuggestions).toHaveBeenCalledWith("grn:acme/iam/bot/c", false);
   },

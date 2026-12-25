@@ -22,6 +22,7 @@
       "@garam/design/inbox/*": ["../../lib/design/src/inbox/*"],
       "@garam/design/teams/*": ["../../lib/design/src/teams/*"],
       "@garam/design/menu/*": ["../../lib/design/src/menu/*"],
+      "@garam/design/settings/*": ["../../lib/design/src/settings/*"],
       "@garam/design/seats/*": ["../../lib/design/src/seats/*"],
       "@garam/design/chat/*": ["../../lib/design/src/chat/*"]
     }

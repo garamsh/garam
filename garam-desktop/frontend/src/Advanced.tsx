@@ -1,4 +1,10 @@
-import { Button } from "@garam/design/ui/button";
+import {
+  SettingsButton,
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
+  SettingsSwitch,
+} from "@garam/design/settings/frame";
 
 import { DaemonSection } from "./DaemonSection";
 import { useFormat, useT } from "./i18n";
@@ -29,89 +35,103 @@ export function Advanced({
   const found = checked?.state === "found" ? checked.update : undefined;
   const fromPackage =
     !prepared || (prepared.state === "done" && !!packageWhy(prepared.update));
+  const status =
+    checked?.state === "checking"
+      ? t("advanced.checking")
+      : found && !found.current
+        ? t("advanced.devBuild")
+        : found?.current && !found.available
+          ? t("advanced.newest", { version: found.current })
+          : found?.available
+            ? t("advanced.available", {
+                latest: found.latest,
+                current: found.current,
+              })
+            : undefined;
   return (
-    <section className="flex flex-col gap-4 pt-2">
-      <h2 className="text-lg font-semibold">{t("advanced.updates")}</h2>
-      {wentBack && (
-        <>
-          <p className="max-w-prose text-sm">
-            {t("update.wentBack", { version: wentBack.from })}{" "}
-            {wentBack.again && t("update.turnedOn")}
-          </p>
-          {!wentBack.again && (
-            <Button onClick={tryAgain}>{t("update.tryAgain")}</Button>
-          )}
-          {wentBack.failed && (
-            <p role="alert" className="text-xs text-danger">
-              {t("update.failed", { reason: wentBack.failed })}
-            </p>
-          )}
-        </>
-      )}
-      <label className="flex items-center gap-2 text-sm font-medium">
-        <input
-          type="checkbox"
-          checked={checks}
-          onChange={(event) => setChecks(event.target.checked)}
-          className="size-4 accent-primary"
-        />
-        {t("advanced.checks")}
-      </label>
-      {checks && (
-        <div className="flex flex-col items-start gap-2" aria-live="polite">
-          {checked?.state === "checking" && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("advanced.checking")}
-            </p>
-          )}
-          {checked?.state === "failed" && (
-            <p role="alert" className="text-xs text-danger">
-              {t("advanced.checkFailed", { reason: checked.reason })}
-            </p>
-          )}
-          {found && !found.current && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("advanced.devBuild")}
-            </p>
-          )}
-          {found?.current && !found.available && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("advanced.newest", { version: found.current })}
-            </p>
-          )}
-          {found?.available && (
-            <>
-              <p role="status" className="text-sm font-medium">
-                {t("advanced.available", {
-                  latest: found.latest,
-                  current: found.current,
-                })}
-              </p>
-              <Brought />
-              {fromPackage && !found.viaSystem && (
-                <Button onClick={() => core.openLink(found.downloadUrl)}>
-                  {t("advanced.download")}
-                </Button>
+    <div className="flex flex-col gap-8">
+      <SettingsSection title={t("advanced.updates")}>
+        <SettingsGroup>
+          {wentBack && (
+            <SettingsRow
+              title={t("update.wentBack", { version: wentBack.from })}
+              detail={
+                (wentBack.again || wentBack.failed) && (
+                  <>
+                    {wentBack.again && <p>{t("update.turnedOn")}</p>}
+                    {wentBack.failed && (
+                      <p role="alert" className="text-danger">
+                        {t("update.failed", { reason: wentBack.failed })}
+                      </p>
+                    )}
+                  </>
+                )
+              }
+              wrap
+            >
+              {!wentBack.again && (
+                <SettingsButton onClick={tryAgain}>
+                  {t("update.tryAgain")}
+                </SettingsButton>
               )}
-              {fromPackage && (
-                <p className="max-w-prose text-xs text-muted-foreground">
-                  {t(found.viaSystem ? "update.system" : "update.verify")}
-                </p>
-              )}
-            </>
+            </SettingsRow>
           )}
-          <Button
-            variant="outline"
-            disabled={checked?.state === "checking"}
-            onClick={() => checkNow()}
-          >
-            {t("advanced.checkNow")}
-          </Button>
-        </div>
-      )}
+          <SettingsRow id="updates" title={t("advanced.checks")}>
+            <SettingsSwitch
+              label={t("advanced.checks")}
+              checked={checks}
+              onChange={setChecks}
+            />
+          </SettingsRow>
+          {checks && (
+            <SettingsRow
+              title={
+                <div aria-live="polite">
+                  {status && <p role="status">{status}</p>}
+                  {checked?.state === "failed" && (
+                    <p role="alert" className="text-xs text-danger">
+                      {t("advanced.checkFailed", { reason: checked.reason })}
+                    </p>
+                  )}
+                </div>
+              }
+              detail={
+                found?.available && (
+                  <div aria-live="polite" className="flex flex-col gap-1">
+                    <Brought />
+                    {fromPackage && (
+                      <p>
+                        {t(found.viaSystem ? "update.system" : "update.verify")}
+                      </p>
+                    )}
+                  </div>
+                )
+              }
+              wrap
+            >
+              <div className="flex gap-2">
+                {found?.available && fromPackage && !found.viaSystem && (
+                  <SettingsButton
+                    variant="default"
+                    onClick={() => core.openLink(found.downloadUrl)}
+                  >
+                    {t("advanced.download")}
+                  </SettingsButton>
+                )}
+                <SettingsButton
+                  disabled={checked?.state === "checking"}
+                  onClick={() => checkNow()}
+                >
+                  {t("advanced.checkNow")}
+                </SettingsButton>
+              </div>
+            </SettingsRow>
+          )}
+        </SettingsGroup>
+      </SettingsSection>
       <DaemonSection core={core} />
       <LeftFolders core={core} />
-    </section>
+    </div>
   );
 }
 
@@ -122,29 +142,23 @@ function Brought() {
   const ready = useReady();
   const { checked, prepared, turnOn, turnOnFailed } = useUpdates();
   if (!prepared || checked?.state !== "found") return null;
-  if (prepared.state === "preparing")
-    return (
-      <p className="text-sm text-muted-foreground">{t("update.preparing")}</p>
-    );
+  if (prepared.state === "preparing") return <p>{t("update.preparing")}</p>;
   if (prepared.state === "failed")
     return (
-      <p role="alert" className="text-xs text-danger">
+      <p role="alert" className="text-danger">
         {t("update.failed", { reason: prepared.reason })}
       </p>
     );
   const { update } = prepared;
   const reason = packageWhy(update);
-  if (reason) return <p className="max-w-prose text-sm">{t(reason)}</p>;
-  if (!update.version)
-    return (
-      <p className="text-sm text-muted-foreground">{t("update.undone")}</p>
-    );
+  if (reason) return <p>{t(reason)}</p>;
+  if (!update.version) return <p>{t("update.undone")}</p>;
   return (
     <>
-      <p className="max-w-prose text-sm">
+      <p>
         {t("update.ready", { version: update.version })} {ready(update)}
       </p>
-      <p className="text-xs text-muted-foreground">
+      <p>
         {t("update.currentSigned", {
           version: checked.update.current,
           date: format.date(checked.update.currentDate, {
@@ -153,10 +167,12 @@ function Brought() {
         })}
       </p>
       {!update.turnedOn && (
-        <Button onClick={turnOn}>{t("update.turnOn")}</Button>
+        <SettingsButton className="self-start" onClick={turnOn}>
+          {t("update.turnOn")}
+        </SettingsButton>
       )}
       {turnOnFailed && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="text-danger">
           {t("update.failed", { reason: turnOnFailed })}
         </p>
       )}

@@ -9,6 +9,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
+import { ConfirmDialog } from "@garam/design/settings/closing";
+import { hasUnsaved } from "@garam/design/settings/unsaved";
 import {
   CalendarIcon,
   SquareCheckBigIcon,
@@ -57,18 +59,12 @@ import type { OfferViews } from "./CoworkPageScreen";
 import { BotList } from "./BotList";
 import { BotProfile, ClusterProfile } from "./BotProfile";
 import { Inbox } from "./Inbox";
-import {
-  ADMIN_SECTIONS,
-  OrgAdmin,
-  SECTIONS as ADMIN_WORDS,
-  type AdminSection,
-} from "./OrgAdmin";
 import { OrgBots } from "./OrgBots";
 import { OrgHome } from "./OrgHome";
 import { OrgPeople } from "./OrgPeople";
 import { Teams, type TeamsPart } from "./Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
-import { RowsLoading } from "./Loading";
+import { InSettings } from "./InSettings";
 import { message } from "./message";
 import { useNames } from "./names";
 import { type Participant, Kind } from "./hub";
@@ -91,7 +87,6 @@ import {
   ServiceDown,
   Unsupported,
 } from "./PlaceState";
-import { OProducts } from "./OProducts";
 import {
   useHeldCount,
   useSeatCount,
@@ -99,11 +94,8 @@ import {
   useWaitingCount,
   useYoursCount,
 } from "./waiting";
-import {
-  SECTIONS as SETTINGS_WORDS,
-  Settings,
-  type SettingsSection,
-} from "./Settings";
+import { SECTION_WORDS } from "@garam/design/settings/sections";
+import { Settings, settingsScreens, type SettingsSection } from "./Settings";
 import { ScreenIndicator } from "./ScreenIndicator";
 import { Shell } from "./Shell";
 import {
@@ -221,7 +213,8 @@ function Screens({ core }: { core: Core }) {
   const [open, setOpen] = useState<string>();
   // The offer form of the organization's Bots is shown.
   const [offering, setOffering] = useState(false);
-  const [adminSection, setAdminSection] = useState<AdminSection>("overview");
+  // The search of Settings' lines is open.
+  const [settingsFinding, setSettingsFinding] = useState(false);
   // The part of the Teams screen shown.
   // Which of the dashboard and the list the person chose, kept on this
   // PC.
@@ -326,7 +319,9 @@ function Screens({ core }: { core: Core }) {
   );
   const orgId = org?.id;
   // The organization of the screens that are an organization's.
-  const screenOrg = orgs.find((one) => one.id === at) ?? org;
+  // Settings is of the chosen one.
+  const screenOrg =
+    view === "settings" ? org : (orgs.find((one) => one.id === at) ?? org);
   const screenOrgId = screenOrg?.id;
   const waiting = useWaitingCount(core, orgId);
   // The names of the organizations joined.
@@ -620,30 +615,38 @@ function Screens({ core }: { core: Core }) {
 
   // Leaving for another screen forgets what a click or the search had
   // opened.
-  const go = (to: View) => {
-    setSigningIn(false);
-    setOpenedChat(undefined);
-    setOpening(undefined);
-    setMember(undefined);
-    setView(to);
+  // What would leave a screen holding text nothing has sent, held until
+  // the person says to drop it.
+  const [leaving, setLeaving] = useState<() => void>();
+  const passing = useRef(false);
+  const leave = (act: () => void) => {
+    if (!passing.current && hasUnsaved()) setLeaving(() => act);
+    else act();
   };
+  const go = (to: View, then?: () => void) =>
+    leave(() => {
+      setSigningIn(false);
+      setOpenedChat(undefined);
+      setOpening(undefined);
+      setMember(undefined);
+      setView(to);
+      then?.();
+    });
   const newBot = () => go("new");
   // Opens the chat with a bot, the one place a bot is talked to
   // (ADR-0365).
-  const chatWith = (bot: string) => {
-    go("chat");
-    setOpenedChat({ participant: bot, message: "" });
-  };
+  const chatWith = (bot: string) =>
+    go("chat", () => setOpenedChat({ participant: bot, message: "" }));
   // A bot just made opens in its chat.
   const created = (bot: Participant) => {
     setHub((all) => [...(all ?? []), bot]);
     retry();
-    go("chat");
-    setOpenedChat({ participant: bot.id, message: "" });
+    chatWith(bot.id);
   };
   const showSection = (to: SettingsSection) => {
-    go("settings");
-    setSection(to);
+    // The screen already shown keeps what is being written on it.
+    if (shown === "settings" && !signingIn && to === section) return;
+    go("settings", () => setSection(to));
   };
 
   // The menu the screen shown is of; absent until the first reads say
@@ -678,37 +681,63 @@ function Screens({ core }: { core: Core }) {
       // The page the screen opens on.
       opening?: CoworkOpening;
     } = { drill: true },
-  ) => {
-    setFolded(!how.drill);
-    if (to.space !== YOU) setAt(to.space);
-    if (to.menu === "settings") showSection(how.section ?? "profile");
-    else go(to.menu);
-    if (how.opening) setOpening(how.opening);
+  ) =>
+    leave(() => {
+      // Asked once: what follows is the same move.
+      const asked = passing.current;
+      passing.current = true;
+      setFolded(!how.drill);
+      if (to.space !== YOU) setAt(to.space);
+      if (to.menu === "settings") showSection(how.section ?? "profile");
+      else go(to.menu);
+      if (how.opening) setOpening(how.opening);
+      passing.current = asked;
+    });
+  // Settings is of the chosen organization, so another one is chosen and
+  // read before its members open.
+  const manageMembers = async (id: string) => {
+    if (id !== org?.id) {
+      try {
+        await core.chooseOrganization(id);
+      } catch (error) {
+        setAccountFailure({
+          word: "shell.switchOrgFailed",
+          reason: message(error, t),
+        });
+        return;
+      }
+      await readOrganizations();
+    }
+    enter(screenOf("settings"), { drill: true, section: "members" });
   };
   const openAccounts = () =>
     enter(screenOf("settings"), { drill: true, section: "ai" });
   // Inside the chosen organization's Cowork the menu is Cowork's own
   // (ADR-0423), and its way back leads where it was entered from.
   const coworkMenu = active === "cowork" && !signingIn && screenOrgId === orgId;
-  const before = useRef<{
-    to: Target;
-    drill: boolean;
-    section: SettingsSection;
-  }>(undefined);
+  // Settings replaces the menu with its own in the same way.
+  const settingsMenu = shown === "settings" && !signingIn;
+  type Left = { to: Target; drill: boolean };
+  const beforeCowork = useRef<Left>(undefined);
+  const beforeSettings = useRef<Left>(undefined);
   // Another organization chosen forgets where Cowork was entered from,
-  // so the way back leads where a window just opened leads it.
+  // so its way back leads where a window just opened leads it.
   useEffect(() => {
-    before.current = undefined;
+    beforeCowork.current = undefined;
   }, [orgId]);
   useEffect(() => {
-    if (!active || active === "cowork" || signingIn) return;
+    if (!active || active === "settings" || signingIn) return;
     if (ofOrganization(active) && screenOrgId !== orgId) return;
-    before.current = { to: screenOf(active), drill: !folded, section };
+    const left = { to: screenOf(active), drill: !folded };
+    beforeSettings.current = left;
+    if (active !== "cowork") beforeCowork.current = left;
   });
-  const goBack = () => {
-    const last = before.current;
-    if (last) enter(last.to, { drill: last.drill, section: last.section });
-    else enter(screenOf("chat"));
+  const goBack = (last: Left | undefined) => {
+    // A screen of an organization no longer chosen gives way to the
+    // chosen one's chat.
+    if (last && (last.to.space === YOU || last.to.space === orgId))
+      enter(last.to, { drill: last.drill });
+    else enter(screenOf("chat", orgId));
   };
   // Which Cowork a page is in: an organization's, or the person's own
   // documents.
@@ -912,27 +941,14 @@ function Screens({ core }: { core: Core }) {
         setMember({ id: one.id });
       },
     })),
-    ...(Object.keys(SETTINGS_WORDS) as (keyof typeof SETTINGS_WORDS)[]).map(
+    ...settingsScreens(org, role?.org === orgId ? role : undefined).map(
       (to): Command => ({
         key: `settings:${to}`,
-        label: t(SETTINGS_WORDS[to]),
+        label: t(SECTION_WORDS[to]),
         group: "settings",
         icon: <SettingsIcon />,
         where: t("shell.settings"),
         run: () => enter(screenOf("settings"), { drill: true, section: to }),
-      }),
-    ),
-    ...(admin && screenOrgId === orgId ? ADMIN_SECTIONS : []).map(
-      (to): Command => ({
-        key: `admin:${to}`,
-        label: t(ADMIN_WORDS[to]),
-        group: "settings",
-        icon: <SettingsIcon />,
-        where: t("menu.admin"),
-        run: () => {
-          enter(screenOf("admin", orgId));
-          setAdminSection(to);
-        },
       }),
     ),
     ...menus.map((menu): Command => {
@@ -1016,7 +1032,6 @@ function Screens({ core }: { core: Core }) {
                     ((shown === "chat" ||
                       shown === "settings" ||
                       shown === "teams" ||
-                      (shown === "admin" && admin) ||
                       shown === "inbox" ||
                       shown === "cowork" ||
                       shown === "documents") &&
@@ -1030,7 +1045,6 @@ function Screens({ core }: { core: Core }) {
                   wide={
                     (shown === "home" ||
                       shown === "store" ||
-                      shown === "admin" ||
                       shown === "chat") &&
                     !signingIn
                   }
@@ -1038,9 +1052,9 @@ function Screens({ core }: { core: Core }) {
                   // keeps its list beside itself.
                   nests={
                     coworkMenu ||
+                    settingsMenu ||
                     (!!active &&
                       NESTS.has(active as MenuKey) &&
-                      (active !== "admin" || admin) &&
                       (!ofOrganization(active) || screenOrgId === orgId))
                   }
                   column={
@@ -1050,9 +1064,12 @@ function Screens({ core }: { core: Core }) {
                       // The screen shown stays; the organization's home
                       // opens from its name.
                       choose={(id) =>
-                        void core
-                          .chooseOrganization(id)
-                          .then(readOrganizations, readOrganizations)
+                        leave(
+                          () =>
+                            void core
+                              .chooseOrganization(id)
+                              .then(readOrganizations, readOrganizations),
+                        )
                       }
                       join={() =>
                         enter(screenOf("settings"), {
@@ -1070,16 +1087,9 @@ function Screens({ core }: { core: Core }) {
                           ? undefined
                           : active
                       }
-                      administers={admin && screenOrgId === orgId}
                       open={!folded}
                       fold={(out) => setFolded(!out)}
-                      pick={(menu) => {
-                        // The count beside Manage is of what waits on the
-                        // products' boards.
-                        if (menu === "admin" && waiting > 0)
-                          setAdminSection("products");
-                        enter(screenOf(menu, orgId));
-                      }}
+                      pick={(menu) => enter(screenOf(menu, orgId))}
                       waiting={org ? waiting : 0}
                       yours={yours + held + seatsAsking}
                       yoursPartial={yoursPartial}
@@ -1088,33 +1098,48 @@ function Screens({ core }: { core: Core }) {
                         setPagesOnly(false);
                         setCommandsOpen(true);
                       }}
-                      settings={() => enter(screenOf("settings"))}
-                      settingsCurrent={active === "settings"}
+                      settings={(section) =>
+                        enter(screenOf("settings"), { drill: true, section })
+                      }
+                      settingsCurrent={settingsMenu}
                       entered={
-                        coworkMenu
+                        settingsMenu
                           ? {
-                              title: wordOf("cowork"),
-                              back: { onSelect: goBack },
-                              action: (
-                                <Button
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label={t("cowork.ui.newPage")}
-                                  title={t("cowork.ui.newPage")}
-                                  onClick={() => askCowork("top")}
-                                >
-                                  <PlusIcon aria-hidden />
-                                </Button>
-                              ),
+                              title: t("prefs.title"),
+                              back: {
+                                onSelect: () => goBack(beforeSettings.current),
+                              },
                               find: {
-                                label: t("cowork.find"),
-                                run: () => {
-                                  setPagesOnly(true);
-                                  setCommandsOpen(true);
-                                },
+                                label: t("prefs.find"),
+                                run: () => setSettingsFinding(true),
                               },
                             }
-                          : undefined
+                          : coworkMenu
+                            ? {
+                                title: wordOf("cowork"),
+                                back: {
+                                  onSelect: () => goBack(beforeCowork.current),
+                                },
+                                action: (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={t("cowork.ui.newPage")}
+                                    title={t("cowork.ui.newPage")}
+                                    onClick={() => askCowork("top")}
+                                  >
+                                    <PlusIcon aria-hidden />
+                                  </Button>
+                                ),
+                                find: {
+                                  label: t("cowork.find"),
+                                  run: () => {
+                                    setPagesOnly(true);
+                                    setCommandsOpen(true);
+                                  },
+                                },
+                              }
+                            : undefined
                       }
                       coworkMore={
                         <DropdownMenu>
@@ -1266,6 +1291,22 @@ function Screens({ core }: { core: Core }) {
                     dismissUndo={() => setUndoFailure(undefined)}
                     keyringLocked={keyringLocked}
                   />
+                  {leaving && (
+                    <InSettings>
+                      <ConfirmDialog
+                        title={t("shell.leaveAsk")}
+                        description={t("shell.leaveLoses")}
+                        confirm={t("shell.leave")}
+                        onConfirm={() => {
+                          setLeaving(undefined);
+                          passing.current = true;
+                          leaving();
+                          passing.current = false;
+                        }}
+                        onClose={() => setLeaving(undefined)}
+                      />
+                    </InSettings>
+                  )}
                   {signingIn ? (
                     <SignIn
                       core={core}
@@ -1382,7 +1423,7 @@ function Screens({ core }: { core: Core }) {
                       key={screenOrg.id}
                       core={core}
                       org={screenOrg}
-                      admin={!!admin}
+                      account={person?.id ?? ""}
                       review={review}
                       openNode={(id) => {
                         enter(screenOf("cowork"));
@@ -1431,10 +1472,7 @@ function Screens({ core }: { core: Core }) {
                           org={screenOrg}
                           role={role?.org === screenOrg.id ? role.role : ""}
                           admin={!!admin}
-                          manage={() => {
-                            setAdminSection("members");
-                            enter(screenOf("admin"));
-                          }}
+                          manage={() => void manageMembers(screenOrg.id)}
                           changed={readOrganizations}
                           opened={member}
                           onOpened={forgetMember}
@@ -1442,47 +1480,6 @@ function Screens({ core }: { core: Core }) {
                         />
                       )}
                     </Teams>
-                  ) : shown === "admin" && screenOrg ? (
-                    // Which of the two is shown hangs on the role, so
-                    // neither is until it is read.
-                    role?.org !== screenOrg.id ? (
-                      <div className="p-6">
-                        <RowsLoading />
-                      </div>
-                    ) : role.failure ? (
-                      <div className="flex flex-col items-start gap-2 p-6">
-                        <p role="alert" className="text-xs text-danger">
-                          {t("admin.roleFailed", { reason: role.failure })}
-                        </p>
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            setRole(undefined);
-                            setRoleAsked((n) => n + 1);
-                          }}
-                        >
-                          {t("chat.tryAgain")}
-                        </Button>
-                      </div>
-                    ) : admin ? (
-                      <OrgAdmin
-                        key={screenOrg.id}
-                        core={core}
-                        org={screenOrg}
-                        role={role?.role ?? ""}
-                        section={adminSection}
-                        show={setAdminSection}
-                        orgBots={openOrgBots}
-                        changed={readOrganizations}
-                        review={review}
-                      />
-                    ) : (
-                      <OProducts
-                        key={screenOrg.id}
-                        core={core}
-                        org={screenOrg.id}
-                      />
-                    )
                   ) : shown === "store" ? (
                     <Store core={core} />
                   ) : shown === "settings" ? (
@@ -1490,6 +1487,14 @@ function Screens({ core }: { core: Core }) {
                       core={core}
                       section={section}
                       show={showSection}
+                      org={org}
+                      role={role?.org === orgId ? role : undefined}
+                      retry={() => {
+                        setRole(undefined);
+                        setRoleAsked((n) => n + 1);
+                      }}
+                      finding={settingsFinding}
+                      setFinding={setSettingsFinding}
                       overview={overview}
                       changed={readOrganizations}
                       account={{

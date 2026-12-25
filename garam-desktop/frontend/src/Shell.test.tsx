@@ -135,7 +135,7 @@ test("keeps the upper menu and the screen shown where another organization is ch
   // The screen is Acme's still, so Globex's Cowork row is not marked.
   const main = within(screen.getByRole("main"));
   expect(main.getByRole("navigation", { name: "Acme" })).toBeDefined();
-  expect(main.getByRole("heading", { level: 1, name: "Cowork" })).toBeDefined();
+  expect(main.getByRole("heading", { level: 1, name: "Recent" })).toBeDefined();
   expect(row("Cowork").getAttribute("aria-current")).toBeNull();
 });
 
@@ -528,7 +528,7 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
     ["Manage", "false"],
     ["Organization bots", "false"],
     ["Store", "false"],
-    ["HomeCowork", "false"],
+    ["RecentCowork", "false"],
     ["New pageCowork", "false"],
     ["New chat roomCowork", "false"],
     ["New scheduleCowork", "false"],
@@ -539,6 +539,26 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
   fireEvent.click(within(palette()).getByRole("option", { name: "Cowork" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(current()).toEqual(["Cowork"]);
+});
+
+test("Ctrl+K lists the person's schedules and to-dos by the group's name", async () => {
+  await show({
+    ...stubCore(),
+    coworkSpace: () =>
+      fakeCowork([
+        coworkNode("Ship", NodeType.NodeTodo),
+        coworkNode("Weekly sync", NodeType.NodeSchedule),
+      ]),
+  });
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog");
+  await act(async () => {});
+  typeIn("my to-dos");
+  expect(options().map(([name]) => name)).toEqual(["Ship"]);
+  typeIn("my schedule");
+  expect(options()).toHaveLength(1);
+  within(palette()).getByRole("option", { name: /^Weekly sync/ });
 });
 
 test("Ctrl+K finds a group's screens by the start of its name", async () => {
@@ -780,7 +800,10 @@ test("Cowork's row makes a page, and its menu goes home and to the trash", async
   const tree = () => within(spaceMenu()).findByRole("tree");
   await tree();
 
-  fireEvent.click(screen.getByRole("button", { name: "New page" }));
+  // The home behind the menu offers one too.
+  fireEvent.click(
+    within(spaceMenu()).getByRole("button", { name: "New page" }),
+  );
   await screen.findByRole("textbox", { name: "Title" });
 
   const choose = async (name: string) => {
@@ -790,8 +813,10 @@ test("Cowork's row makes a page, and its menu goes home and to the trash", async
     fireEvent.keyDown(more!, { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name }));
   };
-  await choose("Home");
-  expect(await screen.findByText("My schedule")).toBeDefined();
+  await choose("Recent");
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Recent" }),
+  ).toBeDefined();
   await choose("Trash");
   expect(await screen.findByText("The trash is empty")).toBeDefined();
 });

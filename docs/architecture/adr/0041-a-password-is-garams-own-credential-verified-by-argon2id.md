@@ -1,6 +1,9 @@
 # ADR 0041: A password is garam's own credential, verified by Argon2id and minted by an invitation
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0421](./0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)
+> (the identifier made from a username, and signing up with a username
+> where garam sends mail)
 > Date: 2026-08-25
 
 ## Contents

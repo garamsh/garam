@@ -384,6 +384,7 @@ function SpaceCowork({
   const [moved, setMoved] = useState<{
     name: string;
     says: string;
+    icon?: Undoable["icon"];
     back?: () => void;
   }>();
   // The page just made, whose title takes the focus.
@@ -558,6 +559,7 @@ function SpaceCowork({
           setGone(undefined);
           setMoved({
             name: id,
+            icon: "move",
             says: notice.text,
             back: notice.undo
               ? () => void write(port.movePage(id, from, after))
@@ -633,6 +635,7 @@ function SpaceCowork({
     setMoved(undefined);
     setGone({
       name: id,
+      icon: "trash",
       says: count
         ? count === 1
           ? t("cowork.movedToTrashWithOne", { name })

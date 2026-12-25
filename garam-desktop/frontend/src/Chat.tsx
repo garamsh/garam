@@ -56,6 +56,7 @@ import {
 import { PlaceStateContext } from "./PlaceState";
 import { atWork, limitEnds, stateOf } from "./state";
 import { answeredInTime } from "./tasks";
+import { showingChat } from "./shownChat";
 import { usePolled } from "./usePolled";
 
 // What the chat screen asks of the core besides the hub: which bots
@@ -138,6 +139,11 @@ export function Chat({
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
   const [open, setOpen] = useState<Participant>();
+  // A chat on the screen is not told of in a toast.
+  useEffect(() => {
+    showingChat(open?.id);
+    return () => showingChat(undefined);
+  }, [open?.id]);
   // The message of the open chat a click asked to show.
   const [shown, setShown] = useState<OpenedChat>();
   // The participant a click named whom the hub does not hold.

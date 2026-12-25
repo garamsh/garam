@@ -35,7 +35,7 @@ func TestStop_AnswersThatADaemonTooOldToWaitWasNotAsked(t *testing.T) {
 	t.Cleanup(func() { _ = server.Close() })
 	t.Setenv(v1alpha1.SocketEnv, socket)
 
-	answer, err := app.NewPlaceService(place.New(nil), nil).Stop(t.Context(), "mira", place.StopAfterCurrent)
+	answer, err := app.NewPlaceService(place.New(nil), nil, nil).Stop(t.Context(), "mira", place.StopAfterCurrent)
 
 	require.NoError(t, err)
 	assert.True(t, answer.AfterCurrentUnsupported)
@@ -63,7 +63,7 @@ func serveDaemon(t *testing.T, status int, body string) {
 
 func listing(t *testing.T) app.Listing {
 	t.Helper()
-	got, err := app.NewPlaceService(place.New(nil), nil).Bots(t.Context())
+	got, err := app.NewPlaceService(place.New(nil), nil, nil).Bots(t.Context())
 	require.NoError(t, err)
 	return got
 }
@@ -124,7 +124,7 @@ func serveReference(t *testing.T) *reference.Server {
 	socket := filepath.Join(dir, "api.sock")
 	listener, err := v1alpha1.Listen(socket, -1)
 	require.NoError(t, err)
-	daemon := reference.New(reference.Options{Admitted: []int{os.Getuid()}})
+	daemon := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}})
 	server := &http.Server{Handler: daemon.Handler(), ConnContext: v1alpha1.ConnContext}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
@@ -134,7 +134,7 @@ func serveReference(t *testing.T) *reference.Server {
 
 func TestBotForms_CreateChangeAndDeleteABotThroughTheService(t *testing.T) {
 	serveReference(t)
-	service := app.NewPlaceService(place.New(nil), nil)
+	service := app.NewPlaceService(place.New(nil), nil, nil)
 	form := place.Settings{
 		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
@@ -148,7 +148,7 @@ func TestBotForms_CreateChangeAndDeleteABotThroughTheService(t *testing.T) {
 	read, err := service.Settings(t.Context(), "mira")
 	require.NoError(t, err)
 	assert.Equal(t, "Engineer", read.Settings.Definition.Role)
-	deleted, err := service.DeleteAfterTask(t.Context(), "mira")
+	deleted, err := service.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{})
 
 	require.NoError(t, err)
 	assert.True(t, deleted.Deleted)
@@ -158,7 +158,7 @@ func TestBotForms_CreateChangeAndDeleteABotThroughTheService(t *testing.T) {
 func TestDaemon_AnswersTheDaemonsReleaseAndProviders(t *testing.T) {
 	serveReference(t)
 
-	got, err := app.NewPlaceService(place.New(nil), nil).Daemon(t.Context())
+	got, err := app.NewPlaceService(place.New(nil), nil, nil).Daemon(t.Context())
 
 	require.NoError(t, err)
 	assert.Equal(t, app.ListingRead, got.State)
@@ -170,7 +170,7 @@ func TestDaemon_AnswersTheDaemonsReleaseAndProviders(t *testing.T) {
 func TestDaemon_AnswersADaemonThatIsNotThereAsDown(t *testing.T) {
 	t.Setenv(v1alpha1.SocketEnv, filepath.Join(t.TempDir(), "none.sock"))
 
-	got, err := app.NewPlaceService(place.New(nil), nil).Daemon(t.Context())
+	got, err := app.NewPlaceService(place.New(nil), nil, nil).Daemon(t.Context())
 
 	require.NoError(t, err)
 	assert.Equal(t, app.ListingDown, got.State)
@@ -180,7 +180,7 @@ func TestDaemon_AnswersADaemonThatIsNotThereAsDown(t *testing.T) {
 func TestDaemon_NamesTheAccountTheDaemonDoesNotAdmit(t *testing.T) {
 	serveDaemon(t, http.StatusForbidden, `{"error":"forbidden_peer","message":"not admitted"}`)
 
-	got, err := app.NewPlaceService(place.New(nil), nil).Daemon(t.Context())
+	got, err := app.NewPlaceService(place.New(nil), nil, nil).Daemon(t.Context())
 
 	require.NoError(t, err)
 	assert.Equal(t, app.ListingNotAdmitted, got.State)
@@ -190,7 +190,7 @@ func TestDaemon_NamesTheAccountTheDaemonDoesNotAdmit(t *testing.T) {
 func TestDaemon_AnswersWhichSideOfAnUnsupportedReleaseIsBehind(t *testing.T) {
 	serveDaemon(t, http.StatusOK, `{"versions":[{"version":"v1alpha1","specRelease":"0.0.9"}]}`)
 
-	got, err := app.NewPlaceService(place.New(nil), nil).Daemon(t.Context())
+	got, err := app.NewPlaceService(place.New(nil), nil, nil).Daemon(t.Context())
 
 	require.NoError(t, err)
 	assert.Equal(t, app.ListingUnsupported, got.State)
@@ -206,7 +206,7 @@ func (p *pauses) Touch()            { p.told = append(p.told, "touch") }
 func TestPlaceService_TellsWhatGoesOnForABotThatItWasPausedOrStarted(t *testing.T) {
 	serveReference(t)
 	told := &pauses{}
-	service := app.NewPlaceService(place.New(nil), nil, app.WithPauses(told))
+	service := app.NewPlaceService(place.New(nil), nil, nil, app.WithPauses(told))
 	require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
 		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
@@ -226,7 +226,7 @@ func TestPlaceService_TellsWhatGoesOnForABotThatItWasPausedOrStarted(t *testing.
 func TestBots_SaysWhichHaveNoTokensOfTheirKeyLeft(t *testing.T) {
 	serveReference(t)
 	var fails error
-	service := app.NewPlaceService(place.New(nil), nil, app.WithSpent(func(context.Context) (map[string]bool, error) {
+	service := app.NewPlaceService(place.New(nil), nil, nil, app.WithSpent(func(context.Context) (map[string]bool, error) {
 		return map[string]bool{"mira": true}, fails
 	}))
 	for _, name := range []string{"mira", "noah"} {

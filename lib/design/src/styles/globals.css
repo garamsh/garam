@@ -147,6 +147,9 @@
   --radius-composer: 0.875rem;
   /* The send button of that box. */
   --radius-send: 0.5625rem;
+  /* A notice in the stack of toasts, and what lifts it off the page. */
+  --radius-toast: 0.875rem;
+  --shadow-toast: 0 12px 36px oklch(0 0 0 / 30%);
 }
 
 :root {

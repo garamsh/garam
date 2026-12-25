@@ -58,8 +58,9 @@ to open it there. It is a shell
 ([ADR-0362](./adr/0362-the-desktop-shell-is-one-column-holding-the-space-a-search-and-a-tree-menu-whose-shown-menu-folds-its-list-out-and-an-organization-opens-on-its-home.md),
 superseding the rail of
 [ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)):
-one column of 260 pixels beside one content column, which shows one
-screen at a time
+one column, 300 pixels until a person drags it
+([ADR-0423](./adr/0423-the-menu-column-is-as-wide-as-a-person-drags-it-and-a-screen-with-a-menu-of-its-own-takes-its-place.md)),
+beside one content column, which shows one screen at a time
 ([ADR-0404](./adr/0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)).
 
 The column is the menu the web console draws too
@@ -67,12 +68,12 @@ The column is the menu the web console draws too
 rows, the words and the screens' lists.
 
 The column holds, at its top, the chosen organization's mark and name,
-which open its home; a switch listing the organizations alone, the one
-chosen checked; and a + that offers joining or creating one. A person in
-no organization has that offer alone there. An organization's mark is
-tinted by its ID (`orgColor` in `lib/design`), the same wherever it is
-marked. Under them a search field opens the palette Ctrl+K opens; at the
-foot are the account menu, the Store and the gear for Settings. Between
+which open the organizations, the one chosen checked, and a new one;
+picking the chosen one opens its home. A person in no organization has
+the way to join or create one there. An organization's mark is tinted by
+its ID (`orgColor` in `lib/design`), the same wherever it is marked.
+Under them a search field opens the palette Ctrl+K opens; at the foot
+are the row of the settings and the account menu. Between
 them is the menu in two groups
 ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md), `menuOf`
 in `shellMenu.ts`): the person's own, Chat, Inbox, My bots and My
@@ -1272,14 +1273,35 @@ update
   (`internal/app.Version`). A release is told of releases only, a
   release candidate of any later one, and a build without a release
   version, such as a development build, asks nothing. It sends only
-  the request for the list. A new version shows a bar with Download
-  (`GARAM_DOWNLOAD_URL`, default `https://garam.sh/download`) and how to check the package against the
-  fingerprint shown there; Settings › This PC › Advanced turns the check
-  off, kept in the webview's storage, and runs it on request. The bar
-  and Advanced read the one check the app makes. On a PC whose package
+  the request for the list. A new version shows a notice with Download
+  (`GARAM_DOWNLOAD_URL`, default `https://garam.sh/download`) that says
+  installing it stops what the bots are doing. Settings › This PC ›
+  Advanced says the same version with how to check the package against
+  the fingerprint shown on that page, turns the check off, kept in the
+  webview's storage, and runs it on request. The notice and Advanced
+  read the one check the app makes. On a PC whose package
   manager names one of garam's repositories, the running program being
   the package's, both say to get the release through the system update
   and offer no download (ADR-0376).
+- What the app tells apart from a screen (a new version, a failure of
+  the whole app, a message a chat not on screen got, a change that can
+  be taken back) stands in one stack of notices, `Toaster` of the design
+  package: at the bottom right over whatever is there, at most three,
+  and one at the top of a narrow screen, so that nothing on the screen
+  moves for it. A failure, a new version and news told once (a
+  registration that ended, an organization that can see an inbox was
+  opened) stay until closed. A message and a change to take back leave by
+  themselves; their time stands still while a pointer or the focus is on
+  them, while they wait behind newer ones and while the window is hidden
+  or has no focus. A change to take back stands before newer notices. A
+  message is told only where the person has chat notifications on and its
+  chat is not on the screen, out of the read that counts the unread beside
+  Chat, so up to 30 seconds after it was written; a newer message of the
+  same bot gives its notice the whole time again. A choice that cannot be
+  read is taken as last read, and before any read nothing is told. A
+  failure of an input field or inside one screen is said beside it, and no
+  failure in both places
+  ([ADR-0425](./adr/0425-a-failure-of-the-whole-app-is-said-in-a-notice-and-one-of-a-field-or-a-screen-beside-it.md)).
 - Settings › This PC › Advanced also shows what the PC's daemon says of
   itself (`PlaceService.Daemon`): its release and how each workspace
   provider stands, or why it says nothing (down, this account not

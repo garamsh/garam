@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "../lib/utils"
+import { keepForToasts } from "./toast"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "./button"
@@ -52,6 +53,7 @@ function DialogContent({
   children,
   showCloseButton = true,
   overlayClassName,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
@@ -67,6 +69,10 @@ function DialogContent({
           className
         )}
         {...props}
+        onInteractOutside={(event) => {
+          onInteractOutside?.(event)
+          keepForToasts(event)
+        }}
       >
         {children}
         {showCloseButton && (

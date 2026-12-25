@@ -582,17 +582,100 @@ const (
 // deletes it once it has stopped. Starting the Bot meanwhile undoes it
 // and the Bot is kept. Where ctx ends first, which an app that quits
 // does, the Bot stays stopped and is not deleted. A daemon too old to
-// wait for the task is ErrUnsupported and the Bot is left alone.
-func (c *Client) DeleteAfterTask(ctx context.Context, name string) (Deletion, error) {
-	return c.deleteWhenStopped(ctx, name, StopAfterCurrent)
+// wait for the task, or to remove folders, is ErrUnsupported and the
+// Bot is left alone. The Bot's folders go as removal says before it is
+// deleted, so one whose folders stayed where they were is not deleted.
+//
+// Once it has stopped, its folders go, then chat is run, then the Bot is
+// deleted; a failure there is a StepError. chat may be nil.
+func (c *Client) DeleteAfterTask(ctx context.Context, name string, removal FolderRemoval,
+	chat func(context.Context) error) (Deletion, error) {
+	if err := c.requires(ctx, foldersSince); err != nil {
+		return "", err
+	}
+	return c.deleteWhenStopped(ctx, name, StopAfterCurrent, &removal, chat)
 }
 
 // DeleteNow stops the Bot name at once, ending its task, and deletes it.
 // A Bot the place no longer holds is deleted already. The owner's Bot
 // is never asked to this: it is for a Bot nobody may keep running, such
-// as one whose registration with an organization ended.
+// as one whose registration with an organization ended. Nobody was
+// asked about its folders, so they stay.
 func (c *Client) DeleteNow(ctx context.Context, name string) error {
-	switch outcome, err := c.deleteWhenStopped(ctx, name, StopNow); {
+	return c.deleteNow(ctx, name, nil)
+}
+
+// DeleteErrandBot is DeleteNow for the Bot of an errand, whose folders
+// and conversations are removed for good: they are no record of the
+// owner's, so none goes to the trash or stays to be listed. A daemon
+// that removes no folders keeps them. A Bot that does no errand is
+// ErrOwnerConflict.
+func (c *Client) DeleteErrandBot(ctx context.Context, name string) error {
+	bot, err := c.Describe(ctx, name)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bot.object.Annotations[annotationErrand] == "" {
+		return ErrOwnerConflict
+	}
+	removal, err := c.errandRemoval(ctx)
+	if err != nil {
+		return err
+	}
+	return c.deleteNow(ctx, name, removal)
+}
+
+// DeleteIdleErrandBot is DeleteErrandBot for a Bot that has idled since
+// before, which it looks at again as it deletes. One that has not, such
+// as one started since it was listed, is left, and never stopped.
+func (c *Client) DeleteIdleErrandBot(ctx context.Context, name string, before time.Time) error {
+	defer c.guard.deletes(name)()
+	end, err := c.guard.turn(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer end()
+	bot, err := c.Describe(ctx, name)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bot.object.Annotations[annotationErrand] == "" {
+		return ErrOwnerConflict
+	}
+	if bot.Stopping || !idleSince(bot.Stopped, bot.object.Annotations, before) {
+		return nil
+	}
+	removal, err := c.errandRemoval(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = c.deleteStopped(ctx, bot, removal, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+// errandRemoval is what goes of an errand's Bot's folders, nil where the
+// daemon removes none.
+func (c *Client) errandRemoval(ctx context.Context) (*FolderRemoval, error) {
+	switch err := c.requires(ctx, foldersSince); {
+	case errors.Is(err, ErrUnsupported):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	return &FolderRemoval{Conversations: true, Permanent: true}, nil
+}
+
+func (c *Client) deleteNow(ctx context.Context, name string, removal *FolderRemoval) error {
+	switch outcome, err := c.deleteWhenStopped(ctx, name, StopNow, removal, nil); {
 	case errors.Is(err, ErrNotFound):
 		return nil
 	case err != nil:
@@ -603,7 +686,8 @@ func (c *Client) DeleteNow(ctx context.Context, name string) error {
 	return nil
 }
 
-func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMode) (Deletion, error) {
+func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMode,
+	removal *FolderRemoval, chat func(context.Context) error) (Deletion, error) {
 	// A change of the Bot that runs now ends first; one asked after
 	// this is refused rather than starting the Bot again.
 	defer c.guard.deletes(name)()
@@ -634,7 +718,7 @@ func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMo
 		switch {
 		case bot.Stopping:
 		case bot.Stopped:
-			return c.deleteStopped(ctx, bot)
+			return c.deleteStopped(ctx, bot, removal, chat)
 		default:
 			return Undone, nil
 		}
@@ -644,9 +728,20 @@ func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMo
 	}
 }
 
-func (c *Client) deleteStopped(ctx context.Context, bot Described) (Deletion, error) {
+func (c *Client) deleteStopped(ctx context.Context, bot Described, removal *FolderRemoval,
+	chat func(context.Context) error) (Deletion, error) {
+	if removal != nil {
+		if err := c.removeBotFolders(ctx, bot.Name, *removal); err != nil {
+			return "", &StepError{Step: StepFolders, Err: err}
+		}
+	}
+	if chat != nil {
+		if err := chat(ctx); err != nil {
+			return "", &StepError{Step: StepChat, Err: err}
+		}
+	}
 	if err := c.Delete(ctx, bot.Owner, v1alpha1.KindBot, bot.Name); err != nil {
-		return "", err
+		return "", &StepError{Step: StepBot, Err: err}
 	}
 	return Deleted, nil
 }

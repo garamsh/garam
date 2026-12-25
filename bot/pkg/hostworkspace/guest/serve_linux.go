@@ -77,8 +77,10 @@ func serve(args []string) error {
 			return fmt.Errorf("serve: confine: %w", err)
 		}
 	}
-	listener, err := net.FileListener(os.NewFile(ListenFD, "listener"))
-	if err != nil {
+	// The listener is a copy: no program of the workspace inherits the one the helper was given.
+	inherited := os.NewFile(ListenFD, "listener")
+	listener, err := net.FileListener(inherited)
+	if err := errors.Join(err, inherited.Close()); err != nil {
 		return fmt.Errorf("serve: the inherited listener: %w", err)
 	}
 	g := &helper{cfg: cfg, stopped: make(chan struct{})}

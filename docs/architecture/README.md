@@ -874,7 +874,7 @@ ADRs:
   is denied, while the server still enforces every write. The
   permission check is built; the rest is unbuilt; its navigation, page
   model and hiding of a denied action are superseded in part by 0113;
-  server-side
+  server-side; superseded in part by 0425
 - [0104](./adr/0104-message-signing-keys-may-be-held-by-an-openbao-transit-provider-and-the-file-key-encryption-key-stays-the-default.md)
   — a deployment may hold its message signing keys in an OpenBao or
   Vault Transit key that signs each hand-out inside the claim's
@@ -3084,3 +3084,14 @@ ADRs:
   — the panel beside a chat says what the bot made in it, opens pages
   and settings in the same place and keeps its dragged width; adds to
   0365; accepted
+- [0423](./adr/0423-the-menu-column-is-as-wide-as-a-person-drags-it-and-a-screen-with-a-menu-of-its-own-takes-its-place.md)
+  — the column is dragged from 240 to 480 pixels, 300 at first, and kept
+  on the device; the organization's name opens the organizations and a
+  new one alone; the settings are a row above the person's name; a
+  screen with a menu of its own puts it in the column's place, with a way
+  back; supersedes in part 0362 and 0398; accepted
+- [0425](./adr/0425-a-failure-of-the-whole-app-is-said-in-a-notice-and-one-of-a-field-or-a-screen-beside-it.md)
+  — a failure of the whole app is said in a notice at the bottom right,
+  which stays until closed where there is something to do; a failure of
+  a field or inside one screen is said beside it; no failure in both;
+  supersedes in part 0103; accepted

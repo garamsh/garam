@@ -24,8 +24,12 @@ type process struct {
 	ready  atomic.Bool
 	ending atomic.Bool // a stop or a delete ended it
 	guest  *guestClient
-	// runner is the process that runs it, nil for one that did not start.
+	// runner is the process that runs it, nil for one that did not start, and made what it was made from.
 	runner *runnerClient
+	made   runnerMade
+	// finishing is set for a run whose runner speaks a newer protocol: it ends by itself once its Bot's task
+	// has, and until then nothing takes its place.
+	finishing bool
 	// hurried is set once the run is to end whatever its engine does.
 	hurried atomic.Bool
 	// asked is when its end was first asked for, written once under the provider's lock (ends).
@@ -107,6 +111,10 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 		return v1alpha1.Workspace{}, false, err
 	}
 	defer start.Unlock()
+	if p.finishes(name) {
+		ws, err := p.Get(ctx, name)
+		return ws, false, err
+	}
 	made, replaced, err := p.record(name, spec)
 	if err != nil {
 		return v1alpha1.Workspace{}, false, err
@@ -159,10 +167,16 @@ func (p *Provider) record(name v1alpha1.Name, spec v1alpha1.Spec) (bool, *proces
 	rec, err := p.cfg.load(name)
 	switch {
 	case err == nil && v1alpha1.SameSpec(rec.Spec, spec):
-		if proc := p.live[name]; proc != nil && rec.Running && proc.ending.Load() {
-			return false, proc, nil
+		proc := p.live[name]
+		switch {
+		case proc == nil || !rec.Running:
+			return false, nil, nil
+		case p.outdated(proc):
+			p.retireLocked(proc)
+		case !proc.ending.Load():
+			return false, nil, nil
 		}
-		return false, nil, nil
+		return false, proc, nil
 	case err == nil && !v1alpha1.SameData(rec.Spec, spec):
 		return false, nil, fmt.Errorf("%w: workspace %s holds another data volume: %s", v1alpha1.ErrConflict, name, v1alpha1.DataDifference(rec.Spec, spec))
 	case err == nil:
@@ -258,6 +272,10 @@ func (p *Provider) Start(ctx context.Context, name v1alpha1.Name) (v1alpha1.Work
 // folders are made ready: a workspace stopped, or moved to another account, meanwhile is not started
 // on what it was.
 func (p *Provider) run(name v1alpha1.Name, want bool) error {
+	// A move to the trash that was cut short is taken back before anything is made in its place.
+	if err := p.restore(name); err != nil {
+		return err
+	}
 	for {
 		spec, ok, err := p.toRun(name, want)
 		if err != nil || !ok {
@@ -311,12 +329,13 @@ func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (boo
 	if err != nil {
 		return false, err
 	}
-	release, ready := p.layOut(name, spec)
-	// The runner holds the login folder's lock itself once the workspace runs.
-	defer release()
-	var runner *runnerClient
+	// Its start ends a runner of before that nobody took over, whose sandbox has the folders until then.
+	runner, ready := p.startRunner(name)
 	if ready == nil {
-		runner, ready = p.startRunner(name)
+		var release func()
+		release, ready = p.layOut(name, spec)
+		// The runner holds the login folder's lock itself once the workspace runs.
+		defer release()
 	}
 	proc, launch, on, err := p.admit(name, spec, runner, ready)
 	if proc == nil || proc.runner == nil {
@@ -359,7 +378,7 @@ func (p *Provider) admit(name v1alpha1.Name, spec v1alpha1.Spec, runner *runnerC
 		p.failed(name, proc, ready)
 		return proc, runnerLaunch{}, true, nil
 	}
-	proc.runner, proc.guest = runner, newGuestClient(p.cfg.controlSocket(name))
+	proc.runner, proc.made, proc.guest = runner, launch.runnerMade, newGuestClient(p.cfg.controlSocket(name))
 
 	return proc, launch, true, nil
 }
@@ -448,6 +467,10 @@ func (p *Provider) Delete(ctx context.Context, name v1alpha1.Name) error {
 	if err := lockIn(ctx, start); err != nil {
 		return err
 	}
+	// A provider that comes after one that ended meanwhile finds that it is not to run.
+	if err := p.recordStopped(name); err != nil && !errors.Is(err, v1alpha1.ErrNotFound) {
+		p.log.Warn("a workspace that is deleted is not recorded as stopped", "workspace", name, "error", err)
+	}
 	p.mu.Lock()
 	proc := p.live[name]
 	if proc != nil {
@@ -490,6 +513,8 @@ func (p *Provider) workspaceLocked(name v1alpha1.Name, rec record) v1alpha1.Work
 	ws := v1alpha1.Workspace{Name: name, Spec: redacted(rec.Spec)}
 	proc := p.live[name]
 	switch {
+	case proc != nil && proc.finishing && proc.alive():
+		ws.Status = v1alpha1.Status{Phase: v1alpha1.PhasePending, Reason: "a newer version of garam-bot runs the task in hand, and this one takes over once it has ended"}
 	case rec.Running && proc == nil:
 		ws.Status = v1alpha1.Status{Phase: v1alpha1.PhasePending, Reason: "starting"}
 	case rec.Running && !proc.alive() && !proc.ending.Load():
@@ -505,28 +530,6 @@ func (p *Provider) workspaceLocked(name v1alpha1.Name, rec record) v1alpha1.Work
 	}
 
 	return ws
-}
-
-// resume starts every workspace recorded as running, as a provider made anew finds them. A place of
-// engine accounts' login folders starts none by itself: its caller first sees that the login is there
-// and is the account's, and starts each (bot ADR 0109), so each is recorded as stopped. So does one of
-// workspaces with no sandbox, whose caller first sees that the workspace's Bot requires none.
-func (p *Provider) resume() error {
-	names, err := p.cfg.names()
-	if err != nil {
-		return fmt.Errorf("hostworkspace: %w", err)
-	}
-	for _, name := range names {
-		start := func() error { return p.run(name, false) }
-		if p.cfg.Logins != "" || p.cfg.Unsandboxed {
-			start = func() error { return p.recordStopped(name) }
-		}
-		if err := start(); err != nil {
-			p.log.Warn("a workspace's record cannot be read", "workspace", name, "error", err)
-		}
-	}
-
-	return nil
 }
 
 // recordStopped records the workspace as one that is not to run.

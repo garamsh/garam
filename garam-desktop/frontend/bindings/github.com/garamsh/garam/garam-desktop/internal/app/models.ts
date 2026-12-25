@@ -319,6 +319,46 @@ export interface DeleteAnswer {
      * the current task, so the Bot was left as it was.
      */
     "afterCurrentUnsupported": boolean;
+
+    /**
+     * TrashUnavailable says the PC has no trash for the Bot's folders,
+     * so it was stopped and left, to be deleted for good if the person
+     * says so.
+     */
+    "trashUnavailable": boolean;
+
+    /**
+     * Left is the step that failed once the Bot had stopped, empty where
+     * none did; Mounted says why it was the folders.
+     */
+    "left": place$0.DeleteStep;
+    "mounted": boolean;
+
+    /**
+     * Kept is what stayed of its chat.
+     */
+    "kept": message$0.Deletion;
+}
+
+/**
+ * DeleteCheck is what stands against deleting a Bot, asked before
+ * anything of it is deleted.
+ */
+export interface DeleteCheck {
+    /**
+     * TooOld says the daemon cannot remove the Bot's folders.
+     */
+    "tooOld": boolean;
+
+    /**
+     * TrashUnavailable says the PC has no trash for them.
+     */
+    "trashUnavailable": boolean;
+
+    /**
+     * Mounted says something is mounted inside one of its folders.
+     */
+    "mounted": boolean;
 }
 
 /**
@@ -394,6 +434,22 @@ export enum IsolationState {
      */
     IsolationUnknown = "unknown",
 };
+
+/**
+ * LeftAnswer is what moving what is left of a bot came to.
+ */
+export interface LeftAnswer {
+    /**
+     * TrashUnavailable says the PC has no trash for the folders, which
+     * stay until the person says to remove them for good.
+     */
+    "trashUnavailable": boolean;
+
+    /**
+     * Mounted says something is mounted inside one of them, so none went.
+     */
+    "mounted": boolean;
+}
 
 /**
  * Listing is the place's Bots, or why there is no list of them.

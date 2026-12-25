@@ -104,6 +104,8 @@ func daemonCommand(cfg *daemonConfig) *cobra.Command {
 	flags.StringVar(&cfg.sandbox.bwrap, "sandbox-bwrap", "", "the bubblewrap program the host sandbox runs, such as /usr/lib/garam/bwrap, the copy the .deb's AppArmor profile is attached to (garam ADR 0361); empty, bwrap is looked up on PATH")
 	flags.StringSliceVar(&cfg.sandbox.readOnly, "sandbox-read-only", nil, "a host path each host sandbox workspace sees read-only at the same path beside the system's, such as the folder claude is installed in, repeated for each")
 	flags.StringVar(&cfg.sandbox.runtimeDir, "sandbox-runtime-dir", filepath.Join(paths.runtime, "sandbox"), "the folder of the host sandbox's sockets, the daemon's account's alone, short enough for a socket's path")
+	flags.StringVar(&cfg.sandbox.runnerUnit, "sandbox-runner-unit", "", "the template unit of the person's service manager, such as garam-bot-runner@.service, that runs \"garam-bot workspace-runner\" on the folder of --sandbox-runners-dir its instance names: each host sandbox workspace then outlives the daemon, which takes it over at its next start (garam ADR-0395); empty, each ends with the daemon")
+	flags.StringVar(&cfg.sandbox.runnersDir, "sandbox-runners-dir", "", "the folder of the host sandbox's runners, given with --sandbox-runner-unit: the daemon's account's alone, short enough for a socket's path, and none that ends with the daemon, as its runtime folder does")
 	flags.StringVar(&cfg.developerModeFile, "developer-mode-file", "", "a file whose presence starts the daemon in developer mode as --sandbox-developer-mode does, read once at the start; the package names the one `garam-bot developer-mode on` writes as root (ADR 0078)")
 	flags.BoolVar(&cfg.sandbox.developerMode, "sandbox-developer-mode", false, "developer mode: run the host sandbox's workspaces on the host with no sandbox, every file and address the daemon's account reaches open to them; off by default, and no declaration turns it on")
 	flags.BoolVar(&cfg.workspaceNetwork, "workspace-network", false, "give each workspace made from then on the public IPv4 internet, and no private, link-local or host address; off, a workspace has no network")
@@ -325,6 +327,12 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	if err != nil {
 		return fmt.Errorf("start the place: %w", err)
 	}
+	// Before the socket, through which a Bot could be made: only the Bots the place already holds
+	// take the browser folders named after theirs.
+	launcher := newBrowserLauncher(cfg)
+	if err := launcher.Adopt(svc.Identities()); err != nil {
+		return fmt.Errorf("take over the Bots' browser folders: %w", err)
+	}
 	if cfg.admitDir != "" {
 		if err := daemon.UnshareSocketDir(cfg.apiSocket, cfg.socketGroup >= 0); err != nil {
 			return err
@@ -370,7 +378,6 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	// The browser of a Bot's screen target runs in a sandbox of the host sandbox's own kind, so it is
 	// offered where that provider is linked; the pin's manager is given it once the pin is read.
 	var screens *daemon.ScreenHub
-	launcher := newBrowserLauncher(cfg)
 	if slices.ContainsFunc(workspaces, func(p daemon.WorkspaceProvider) bool { return p.Name == hostProvider }) {
 		screens = daemon.NewScreenHub(launcher, daemon.DefaultScreenRound)
 		defer screens.Close()
@@ -402,11 +409,9 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		<-hosted
 	}()
 	go svc.Run(ctx)
-	pin, err := startBrowserPin(ctx, cfg.browser, svc, cfg.options.Logger)
-	if err != nil {
+	if err := startBrowserPin(ctx, launcher, svc); err != nil {
 		return errors.Join(err, listener.Close())
 	}
-	launcher.pin.Store(pin)
 	admission := daemon.NewAdmission(daemon.AdmissionOptions{
 		Dir:         cfg.admitDir,
 		Static:      append([]int{os.Geteuid()}, cfg.admitUIDs...),
@@ -419,7 +424,8 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	go admission.Run(ctx)
 	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
 		daemon.WithMemory(daemon.NewMemory(svc, workspaces)),
-		daemon.WithRunRecords(daemon.NewRunRecords(svc, workspaces)), daemon.WithScreens(screens)))
+		daemon.WithRunRecords(daemon.NewRunRecords(svc, workspaces)), daemon.WithScreens(screens),
+		daemon.WithFolders(daemon.NewFolders(svc, workspaces, launcher, screens))))
 }
 
 // stopRenewals is how long a stop waits for a login that is being renewed, longer than any engine takes to

@@ -82,8 +82,26 @@ export function useHeldCount(
 // Sent as an open chat is read, so the mark beside Chat is read again.
 export const CHAT_READ = "garam:chat-read";
 
-// How many chat messages the owner has not read, in the chats the list
-// of them opens: with this PC's bots and with the bots on the clusters of
+export interface UnreadChat {
+  bot: string;
+  name: string;
+  message: string;
+  body: string;
+  unread: number;
+  // Whether the other one wrote the last message.
+  fromBot: boolean;
+  // Where it was read: an organization's id, or empty for this PC.
+  source: string;
+}
+
+export interface UnreadChats {
+  chats: UnreadChat[];
+  // Where this read answered whole.
+  sources: string[];
+}
+
+// The chats the owner has not read, and how many messages they are, in
+// the chats the list of them opens: with this PC's bots and with the bots on the clusters of
 // the organizations, whose ids orgs joins with spaces. An organization
 // that does not answer adds nothing.
 export function useUnreadChats(
@@ -96,7 +114,7 @@ export function useUnreadChats(
 ) {
   // The bots each organization last answered, counted by while it is
   // asked again, so one that does not answer holds no count back.
-  const offered = useRef(new Map<string, string[]>());
+  const offered = useRef(new Map<string, { grn: string; name: string }[]>());
   const read = useCallback(async () => {
     const ids = orgs ? orgs.split(" ") : [];
     const [here, there, participants, placed] = await Promise.all([
@@ -108,38 +126,82 @@ export function useUnreadChats(
       Promise.all(
         ids.map((org) => {
           const known = offered.current.get(org);
-          const asked = answeredInTime(core.chatBots(org)).then(
-            (bots) => bots.map((one) => one.grn),
+          const kept = answeredInTime(core.chatBots(org)).then(
+            (bots) => {
+              offered.current.set(org, bots);
+              return bots;
+            },
             () => offered.current.get(org) ?? [],
           );
-          const kept = asked.then((grns) => {
-            offered.current.set(org, grns);
-            return grns;
-          });
           return known ?? kept;
         }),
       ),
     ]);
-    const opens = new Set([
-      ...participants.filter((one) => one.kind === "bot").map((one) => one.id),
-      ...placed.flat(),
+    const names = new Map([
+      ...participants
+        .filter((one) => one.kind === "bot")
+        .map((one) => [one.id, one.name] as const),
+      ...placed.flat().map((one) => [one.grn, one.name] as const),
     ]);
-    return [...here, ...botChats(there)]
-      .filter((one) => opens.has(one.with) && !one.archived)
-      .reduce((sum, one) => sum + one.unread, 0);
+    const chats: UnreadChat[] = [
+      ...here.map((one) => ({
+        bot: one.with,
+        message: one.last.id,
+        body: one.last.body,
+        unread: one.unread,
+        fromBot: one.last.sender === one.with,
+        source: "",
+        archived: one.archived,
+      })),
+      ...botChats(there).map((one) => ({
+        bot: one.with,
+        message: one.lastId ?? "",
+        body: one.lastBody ?? "",
+        unread: one.unread,
+        fromBot: one.lastSender === one.with,
+        source: one.org,
+        archived: !!one.archived,
+      })),
+    ].flatMap(({ archived, ...one }) => {
+      const name = names.get(one.bot);
+      return name !== undefined && !archived && one.unread > 0
+        ? [{ ...one, name }]
+        : [];
+    });
+    const answered = (there?.orgs ?? [])
+      .filter((one) => !unreadOrg(one) && offered.current.has(one.org))
+      .map((one) => one.org);
+    return { chats, sources: ["", ...answered] };
   }, [core, orgs]);
-  return useMenuCount(read, shown, CHAT_READ);
+  const found = useMenuRead<UnreadChats | undefined>(
+    read,
+    shown,
+    undefined,
+    CHAT_READ,
+  );
+  return {
+    count: found?.chats.reduce((sum, one) => sum + one.unread, 0) ?? 0,
+    read: found,
+  };
 }
 
-// A count beside a row of the menu, zero where it is not read. It is
-// read again as `shown` changes, which is as the person leaves what
-// they answered, and at each event named changed.
 function useMenuCount(
   read: (() => Promise<number>) | undefined,
   shown: string | undefined,
+) {
+  return useMenuRead(read, shown, 0);
+}
+
+// What a row of the menu is drawn from, none where it is not read. It is
+// read again as `shown` changes, which is as the person leaves what
+// they answered, and at each event named changed.
+function useMenuRead<T>(
+  read: (() => Promise<T>) | undefined,
+  shown: string | undefined,
+  none: T,
   changed: string = TASK_CHANGED,
 ) {
-  const [count, setCount] = useState(0);
+  const [value, setValue] = useState(none);
   // Counted up to read at once.
   const [asked, setAsked] = useState(0);
   useEffect(() => {
@@ -154,8 +216,8 @@ function useMenuCount(
     const again = () => {
       read()
         .then(
-          (n) => current && setCount(n),
-          () => current && setCount(0),
+          (found) => current && setValue(() => found),
+          () => current && setValue(() => none),
         )
         .finally(() => {
           if (current) next = setTimeout(again, REFRESH_MS);
@@ -166,6 +228,6 @@ function useMenuCount(
       current = false;
       clearTimeout(next);
     };
-  }, [read, shown, asked]);
-  return count;
+  }, [read, shown, asked, none]);
+  return value;
 }

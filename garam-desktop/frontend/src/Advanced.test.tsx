@@ -1,3 +1,4 @@
+import { Toaster } from "@garam/design/ui/toast";
 import {
   act,
   cleanup,
@@ -34,7 +35,9 @@ type TestCore = ReturnType<typeof core>;
 
 // the app's one check, shared by the bar and Advanced
 const withCheck = (c: TestCore, ...children: ReactNode[]) => (
-  <UpdatesProvider core={c}>{children}</UpdatesProvider>
+  <Toaster label="Notifications" closeLabel="Dismiss">
+    <UpdatesProvider core={c}>{children}</UpdatesProvider>
+  </Toaster>
 );
 
 beforeEach(() => localStorage.clear());
@@ -103,17 +106,17 @@ it("asks nothing once the check is turned off, and keeps it off", async () => {
 it("shows a notice for a new version and lets the person put it off", async () => {
   const c = core(async () => update());
   render(withCheck(c, <UpdateNotice core={c} />));
-  expect(await screen.findByText("garam 0.1.1 is available.")).toBeDefined();
+  expect(await screen.findByText("New version 0.1.1")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Download" }));
   expect(c.openLink).toHaveBeenCalledWith("https://garam.sh/download");
-  fireEvent.click(screen.getByRole("button", { name: "Later" }));
-  expect(screen.queryByText("garam 0.1.1 is available.")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByText("New version 0.1.1")).toBeNull();
 });
 
 it("sends one request for the bar and Advanced together, and turning it off reaches both", async () => {
   const c = core(async () => update());
   render(withCheck(c, <UpdateNotice core={c} />, <Advanced core={c} />));
-  expect(await screen.findByText("garam 0.1.1 is available.")).toBeDefined();
+  expect(await screen.findByText("New version 0.1.1")).toBeDefined();
   expect(
     screen.getByText("garam 0.1.1 is available. You have 0.1.0."),
   ).toBeDefined();
@@ -121,7 +124,7 @@ it("sends one request for the bar and Advanced together, and turning it off reac
   fireEvent.click(
     screen.getByRole("checkbox", { name: "Check garam.sh for a new version" }),
   );
-  expect(screen.queryByText("garam 0.1.1 is available.")).toBeNull();
+  expect(screen.queryByText("New version 0.1.1")).toBeNull();
 });
 
 // The check has finished once its promise has settled and the screen has
@@ -153,7 +156,7 @@ it("says nothing when the check fails", async () => {
 it("says to take a repository's update through the system update and offers no download", async () => {
   const c = core(async () => update({ viaSystem: true }));
   render(withCheck(c, <UpdateNotice core={c} />, <Advanced core={c} />));
-  await screen.findByText("garam 0.1.1 is available.");
+  await screen.findByText("New version 0.1.1");
   expect(
     screen.getAllByText("Get it through your system update."),
   ).toHaveLength(2);

@@ -39,8 +39,11 @@ done
 for file in \
 	/usr/bin/garam-desktop \
 	/usr/bin/garam-bot \
-	/usr/lib/garam-bot/claude-adapter \
-	/usr/lib/garam-bot/acp-adapter \
+	/usr/lib/garam/claude-adapter \
+	/usr/lib/garam/acp-adapter \
+	/usr/lib/garam/garam-desktop \
+	/usr/lib/garam/garam-bot \
+	/usr/lib/garam/garam-launch \
 	/usr/lib/garam/sluice \
 	/usr/lib/garam/update.json \
 	/usr/share/garam/packages-key.asc \
@@ -54,6 +57,14 @@ do
 done
 grep -qx 'MimeType=x-scheme-handler/garam;' /usr/share/applications/garam-desktop.desktop ||
 	fail "the desktop entry takes no garam address"
+# What a person and the units start is the launcher, and the programs it
+# runs are one version's (ADR-0395).
+[ /usr/bin/garam-desktop -ef /usr/lib/garam/garam-desktop ] && fail "/usr/bin/garam-desktop is the app and not the launcher"
+cmp -s /usr/bin/garam-desktop /usr/bin/garam-bot || fail "the two commands are not one launcher"
+[ "$(readlink -f /usr/lib/garam/garam-launch)" = "$(readlink -f /usr/bin/garam-bot)" ] || fail "garam-launch is not the launcher"
+garam-bot --help | grep -q 'garam-bot \[command\]' || fail "/usr/bin/garam-bot does not become the package's garam-bot"
+/usr/lib/garam/garam-launch 2>&1 | grep -q 'settle' || fail "garam-launch does not take its own verbs"
+
 # No host connector (ADR-0331): no account, unit or setting of its own.
 ! getent passwd garam-connector >/dev/null || fail "the package made an account garam-connector"
 for file in /usr/bin/garam-connector /usr/lib/systemd/system/garam-connector.service \
@@ -67,8 +78,8 @@ done
 # Its filter makes openat2 fail, which the host sandbox needs (ADR-0360).
 ! grep -q '^RestrictSUIDSGID=' /usr/lib/systemd/user/garam-bot-daemon.service || fail "the unit restricts SUID and SGID files, which stops openat2"
 ! getent passwd garam-bot >/dev/null || fail "the package made an account garam-bot"
-mode /usr/lib/garam-bot/claude-adapter "755 root:root"
-mode /usr/lib/garam-bot/acp-adapter "755 root:root"
+mode /usr/lib/garam/claude-adapter "755 root:root"
+mode /usr/lib/garam/acp-adapter "755 root:root"
 mode /usr/lib/garam/sluice "755 root:root"
 mode /usr/lib/garam/update.json "644 root:root"
 mode /usr/share/garam/packages-key.asc "644 root:root"
@@ -79,8 +90,14 @@ rpm -q --recommends garam | grep -qx bubblewrap || fail "bubblewrap is not recom
 rpm -q --recommends garam | grep -qx google-noto-sans-cjk-fonts || fail "the CJK fonts are not recommended"
 rpm -q --recommends garam | grep -qx gstreamer1-plugin-libav || fail "the video decoders are not recommended"
 
+# An upgrade keeps the version it replaces, for the launcher to go back
+# to. rpm tells the script of the same version again as of an upgrade.
+rpm -U --replacepkgs "$bundle"
+[ -x /usr/lib/garam-previous/garam-bot ] || fail "the version replaced was not kept"
+
 # The bundle also installs where none of them is present.
 rpm -e garam
+[ ! -e /usr/lib/garam ] && [ ! -e /usr/lib/garam-previous ] || fail "the removal left a version"
 [ ! -e /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] && [ ! -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is still enabled after the removal"
 dnf install -y -q --setopt=install_weak_deps=False $DNF_NET "$bundle"
 rpm -q garam >/dev/null || fail "the fresh install did not take"

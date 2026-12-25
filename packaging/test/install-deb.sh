@@ -16,6 +16,11 @@ fail() {
 	exit 1
 }
 
+kept() {
+	for name in garam-desktop garam-bot claude-adapter acp-adapter sluice update.json; do
+		[ "/usr/lib/garam-previous/$name" -ef "/usr/lib/garam/$name" ] || fail "/usr/lib/garam-previous/$name is not the version replaced"
+	done
+}
 mode() {
 	got=$(stat -c '%a %U:%G' "$1")
 	[ "$got" = "$2" ] || fail "$1 is [$got], want [$2]"
@@ -41,8 +46,11 @@ done
 for file in \
 	/usr/bin/garam-desktop \
 	/usr/bin/garam-bot \
-	/usr/lib/garam-bot/claude-adapter \
-	/usr/lib/garam-bot/acp-adapter \
+	/usr/lib/garam/claude-adapter \
+	/usr/lib/garam/acp-adapter \
+	/usr/lib/garam/garam-desktop \
+	/usr/lib/garam/garam-bot \
+	/usr/lib/garam/garam-launch \
 	/usr/lib/garam/sluice \
 	/usr/lib/garam/update.json \
 	/usr/share/garam/packages-key.asc \
@@ -56,6 +64,14 @@ do
 done
 grep -qx 'MimeType=x-scheme-handler/garam;' /usr/share/applications/garam-desktop.desktop ||
 	fail "the desktop entry takes no garam address"
+# What a person and the units start is the launcher, and the programs it
+# runs are one version's (ADR-0395).
+[ /usr/bin/garam-desktop -ef /usr/lib/garam/garam-desktop ] && fail "/usr/bin/garam-desktop is the app and not the launcher"
+cmp -s /usr/bin/garam-desktop /usr/bin/garam-bot || fail "the two commands are not one launcher"
+[ "$(readlink -f /usr/lib/garam/garam-launch)" = "$(readlink -f /usr/bin/garam-bot)" ] || fail "garam-launch is not the launcher"
+garam-bot --help | grep -q 'garam-bot \[command\]' || fail "/usr/bin/garam-bot does not become the package's garam-bot"
+/usr/lib/garam/garam-launch 2>&1 | grep -q 'settle' || fail "garam-launch does not take its own verbs"
+
 # No host connector (ADR-0331): no account, unit or setting of its own.
 ! getent passwd garam-connector >/dev/null || fail "the package made an account garam-connector"
 for file in /usr/bin/garam-connector /usr/lib/systemd/system/garam-connector.service \
@@ -80,8 +96,8 @@ mode /etc/apparmor.d/garam-desktop "644 root:root"
 grep -q '^  userns,$' /etc/apparmor.d/garam-desktop || fail "the app's AppArmor profile does not allow userns"
 grep -q '^profile garam-desktop /usr/bin/garam-desktop flags=(unconfined) {$' /etc/apparmor.d/garam-desktop ||
 	fail "the app's AppArmor profile is not attached to the app, or confines it"
-mode /usr/lib/garam-bot/claude-adapter "755 root:root"
-mode /usr/lib/garam-bot/acp-adapter "755 root:root"
+mode /usr/lib/garam/claude-adapter "755 root:root"
+mode /usr/lib/garam/acp-adapter "755 root:root"
 mode /usr/lib/garam/sluice "755 root:root"
 mode /usr/lib/garam/update.json "644 root:root"
 mode /usr/share/garam/packages-key.asc "644 root:root"
@@ -92,8 +108,18 @@ dpkg-query -W -f '${Recommends}' garam | grep -qw bubblewrap || fail "bubblewrap
 dpkg-query -W -f '${Recommends}' garam | grep -qw fonts-noto-cjk || fail "the CJK fonts are not recommended"
 dpkg-query -W -f '${Recommends}' garam | grep -qw gstreamer1.0-libav || fail "the video decoders are not recommended"
 
+# An upgrade keeps the version it replaces, for the launcher to go back
+# to, and the same version again is no upgrade.
+/var/lib/dpkg/info/garam.preinst upgrade 0.1.0 0.1.0
+[ ! -e /usr/lib/garam-previous ] || fail "the same version again was kept as the one before"
+for _ in 1 2; do
+	/var/lib/dpkg/info/garam.preinst upgrade 0.1.0 0.1.1
+	kept
+done
+
 # The bundle also installs where none of them is present.
 dpkg -r garam
+[ ! -e /usr/lib/garam ] && [ ! -e /usr/lib/garam-previous ] || fail "the removal left a version"
 [ ! -e /usr/lib/garam/bwrap ] || fail "the removal left garam's copy of bubblewrap"
 [ ! -e /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] && [ ! -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is still enabled after the removal"
 apt-get install -y -q --no-install-recommends "$bundle"

@@ -16,6 +16,8 @@ user_systemctl() {
 }
 
 systemctl --global disable garam-bot-daemon.service 2>/dev/null || true
+# The version before, which preinstall.sh kept.
+rm -rf /usr/lib/garam-previous /usr/lib/garam-previous.new
 
 if [ -d /run/systemd/system ]; then
 	for person in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'); do

@@ -73,6 +73,10 @@ search:
 # The app and sluice, the egress gateway it runs (garam-bot ADR 0096
 # decision 5), are garam-desktop's own `package-build`.
 #
+# What the package installs as /usr/bin/garam-desktop and
+# /usr/bin/garam-bot is garam-launch, and the programs it runs are in
+# /usr/lib/garam, one version whole (ADR-0395).
+#
 # The daemon's files build from the in-tree module under bot/: cmd/garam-bot
 # and cmd/claude-adapter, the host sandbox's entrypoint, are built
 # there and its packaging/ is staged beside the binaries.
@@ -95,17 +99,18 @@ DESKTOP_OUT := garam-desktop/packaging/out
 package-files:
 	chmod -R u+w $(BUNDLE_OUT) 2>/dev/null || true
 	rm -rf $(BUNDLE_OUT)
-	mkdir -p $(BUNDLE_DIST) $(BUNDLE_FILES)/usr/bin $(BUNDLE_FILES)/usr/lib/garam-bot $(BUNDLE_FILES)/usr/lib/garam \
+	mkdir -p $(BUNDLE_DIST) $(BUNDLE_FILES)/usr/bin $(BUNDLE_FILES)/usr/lib/garam \
 		$(BUNDLE_FILES)/usr/share/applications \
 		$(BUNDLE_FILES)/usr/share/icons/hicolor/scalable/apps
 	@$(MAKE) --no-print-directory -C garam-desktop package-build
-	cp $(DESKTOP_OUT)/garam-desktop $(BUNDLE_FILES)/usr/bin/garam-desktop
+	@$(MAKE) --no-print-directory -C garam-launch package-build OUT=$(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-launch
+	cp $(DESKTOP_OUT)/garam-desktop $(BUNDLE_FILES)/usr/lib/garam/garam-desktop
 	cp $(DESKTOP_OUT)/sluice $(BUNDLE_FILES)/usr/lib/garam/sluice
 	cp garam-desktop/packaging/garam-desktop.desktop $(BUNDLE_FILES)/usr/share/applications/garam-desktop.desktop
 	cp garam-desktop/packaging/garam-desktop.svg $(BUNDLE_FILES)/usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
-	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w -X main.version=$(VERSION)' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-bot ./cmd/garam-bot
-	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam-bot/claude-adapter ./cmd/claude-adapter
-	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam-bot/acp-adapter ./cmd/acp-adapter
+	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w -X main.version=$(VERSION)' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam/garam-bot ./cmd/garam-bot
+	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam/claude-adapter ./cmd/claude-adapter
+	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam/acp-adapter ./cmd/acp-adapter
 	mkdir -p $(BUNDLE_DAEMON)
 	cp -r bot/packaging/. $(BUNDLE_DAEMON)/ && chmod -R u+w $(BUNDLE_DAEMON)
 
@@ -120,8 +125,7 @@ UPDATE_OUT := $(BUNDLE_OUT)/update
 
 update-files: package-files
 	mkdir -p $(UPDATE_OUT)/programs
-	cp $(BUNDLE_FILES)/usr/bin/garam-desktop $(BUNDLE_FILES)/usr/bin/garam-bot $(BUNDLE_FILES)/usr/lib/garam/sluice \
-		$(BUNDLE_FILES)/usr/lib/garam-bot/claude-adapter $(BUNDLE_FILES)/usr/lib/garam-bot/acp-adapter $(UPDATE_OUT)/programs/
+	cp $(BUNDLE_FILES)/usr/lib/garam/* $(UPDATE_OUT)/programs/
 	cd bot && go run ./cmd/release-facts >$(CURDIR)/$(UPDATE_OUT)/bot.json
 	cd garam-desktop && go run ./cmd/release-facts >$(CURDIR)/$(UPDATE_OUT)/app.json
 	node tooling/update-manifest.mjs facts $(UPDATE_OUT)/bot.json $(UPDATE_OUT)/app.json packaging/release.json >$(UPDATE_OUT)/facts.json

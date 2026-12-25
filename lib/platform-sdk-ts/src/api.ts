@@ -567,6 +567,8 @@ export interface paths {
          *
          *     The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
          *
+         *     Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
+         *
          *     An order another organization or person placed with this one stays with who placed it, with its conversation and files.
          */
         delete: operations["deleteOrg"];
@@ -7712,6 +7714,8 @@ export interface components {
             name: string;
             /** @description How many other organizations installed it. */
             organizations: number;
+            /** @description The bots those organizations run through it on their own clusters. They stay there with their storage, and garam no longer reaches them. */
+            botsLeft: number;
         };
         OrgDeletionCluster: {
             name: string;
@@ -7836,7 +7840,7 @@ export interface components {
             nickname?: string;
         };
         /**
-         * @description How many of each kind the deletion removes. Every one of these can be created again; what cannot is on `OrgDeletionPreview` itself.
+         * @description How many of each kind the deletion removes. What it reaches outside the organization is on `OrgDeletionPreview` itself.
          *
          *     A zero means the organization holds none of that kind. It never means the caller may not see them: no count here is filtered by what the caller could list, because the deletion is not filtered either — the cascade takes every row whatever the caller may read. A count narrowed to what one caller can see would under-report what the deletion destroys, which is the failure this operation exists to prevent. The one permission is on the operation itself.
          */
@@ -7855,6 +7859,10 @@ export interface components {
             bots: number;
             /** @description Registered operators, each taking its keys with it. */
             operators: number;
+            /** @description Cowork pages and canvases, those in the trash and those the bots keep their memory in as well. */
+            documents: number;
+            /** @description Files in Cowork, those in the trash as well. */
+            files: number;
         };
         InvitationCreate: {
             /**
@@ -9201,7 +9209,7 @@ export interface components {
         OrgEvent: {
             id: string;
             /**
-             * @description `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103). The three of an app say why one of another organization is no longer installed: its owner deleted it, made it private, or was deleted itself.
+             * @description `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103). The three of an app say why one of another organization is no longer installed: its owner deleted it, made it private, or was deleted itself. The last is said once the owner is gone; until then the app reads as deleted.
              * @enum {string}
              */
             kind: "member_joined" | "invitation_accepted" | "bot_registered" | "bot_ended" | "mail_sent" | "bot_model_limit" | "app_deleted" | "app_unpublished" | "app_owner_deleted";
@@ -9212,6 +9220,8 @@ export interface components {
             detail: string;
             /** Format: date-time */
             at: string;
+            /** @description Of an app no longer installed, the bots this organization ran through it on its own clusters. They stay there with their storage until the cluster's administrator removes them. Absent where there was none. */
+            botsLeft?: number;
         };
         OrgEventList: {
             events: components["schemas"]["OrgEvent"][];

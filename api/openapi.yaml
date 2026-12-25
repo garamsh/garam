@@ -1422,6 +1422,11 @@ paths:
         not waited for, and what it runs stays there.
 
 
+        Each app connection of the organization is revoked at its
+        provider. A provider that does not answer within some seconds
+        does not hold the deletion back.
+
+
         An order another organization or person placed with this one
         stays with who placed it, with its conversation and files.
       parameters:
@@ -17553,7 +17558,7 @@ components:
           description: What `deleteOrg` takes to delete what this answered.
     OrgDeletionApp:
       type: object
-      required: [name, organizations]
+      required: [name, organizations, botsLeft]
       properties:
         name:
           type: string
@@ -17561,6 +17566,13 @@ components:
           type: integer
           minimum: 1
           description: How many other organizations installed it.
+        botsLeft:
+          type: integer
+          minimum: 0
+          description: >-
+            The bots those organizations run through it on their own
+            clusters. They stay there with their storage, and garam no
+            longer reaches them.
     OrgDeletionCluster:
       type: object
       required: [name, bots, reachable]
@@ -17835,9 +17847,8 @@ components:
     OrgDeletionCounts:
       type: object
       description: >-
-        How many of each kind the deletion removes. Every one of these
-        can be created again; what cannot is on `OrgDeletionPreview`
-        itself.
+        How many of each kind the deletion removes. What it reaches
+        outside the organization is on `OrgDeletionPreview` itself.
 
 
         A zero means the organization holds none of that kind. It never
@@ -17856,6 +17867,8 @@ components:
         - policies
         - bots
         - operators
+        - documents
+        - files
       properties:
         groups:
           type: integer
@@ -17892,6 +17905,16 @@ components:
           minimum: 0
           description: >-
             Registered operators, each taking its keys with it.
+        documents:
+          type: integer
+          minimum: 0
+          description: >-
+            Cowork pages and canvases, those in the trash and those the
+            bots keep their memory in as well.
+        files:
+          type: integer
+          minimum: 0
+          description: Files in Cowork, those in the trash as well.
     InvitationCreate:
       type: object
       required: [role]
@@ -20424,7 +20447,8 @@ components:
             calls reached, as its cluster's egress gateway reported it
             (garam#3103). The three of an app say why one of another
             organization is no longer installed: its owner deleted it,
-            made it private, or was deleted itself.
+            made it private, or was deleted itself. The last is said
+            once the owner is gone; until then the app reads as deleted.
         who:
           type: string
           description: >-
@@ -20441,6 +20465,14 @@ components:
         at:
           type: string
           format: date-time
+        botsLeft:
+          type: integer
+          minimum: 1
+          description: >-
+            Of an app no longer installed, the bots this organization ran
+            through it on its own clusters. They stay there with their
+            storage until the cluster's administrator removes them.
+            Absent where there was none.
     OrgEventList:
       type: object
       required: [events]

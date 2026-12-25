@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"strings"
 	"sync"
 
@@ -52,7 +54,9 @@ func (l Lists) For(bot string) []Tool {
 	if l.limited[bot] {
 		return restrictedTools()
 	}
-	list := append([]Tool(nil), tools...)
+	// A skill is an organization's, which a bot of the owner's is in none
+	// of.
+	list := slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool { return hubtool.IsSkill(t.Name) })
 	for _, id := range l.given[bot] {
 		list = append(list, l.connectors[id]...)
 	}

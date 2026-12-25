@@ -52,7 +52,7 @@ const (
 	ReadOrder        = "read_order"
 )
 
-var tools = slices.Concat(served(hubtool.MessageTools()), served(hubtool.ContactTools()), []Tool{
+var tools = slices.Concat(served(hubtool.MessageTools()), served(hubtool.ContactTools()), served(hubtool.SkillTools()), []Tool{
 	{
 		Name: ListConnectors,
 		Description: "List the owner's connectors, the services the hub calls for you, and whether you are given each. " +
@@ -145,7 +145,7 @@ func isBoardTool(name string) bool {
 }
 
 // restrictedTools answers the tools a restricted bot is served: the
-// messaging tools, its organization's contacts, the board's, the
+// messaging tools, its organization's contacts and skills, the board's, the
 // Cowork's, the task tools, which reach its organization's Cowork, and
 // the one that names its work.
 func restrictedTools() []Tool {

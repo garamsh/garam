@@ -2,14 +2,18 @@ package bot
 
 import (
 	"encoding/json"
+	"fmt"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
 
 const stepSecret = "granted-secret-value-2b9e"
@@ -176,4 +180,56 @@ func TestSteps_ReportsNoStepWhileTheTasksSecretsAreNotKnown(t *testing.T) {
 	d.know(nil)
 	called(d, agent.ToolCall{ID: "c2", Name: "Bash"})
 	assert.Len(t, told.steps, 1, "the same call once they are known")
+}
+
+func TestSteps_PutsNoSecretOfAnyFieldInWhatReachesThePlace(t *testing.T) {
+	stand := startStandIn(t)
+	stand.answer = func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, hosting.StepsSuffix) {
+			_, _ = w.Write([]byte(`{"watched":false}`))
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+	member := newTestReports(t, stand.client(t, &fakeClock{at: time.Now()})).member("mira")
+	member.TaskStarted("from Ada", "turn-1")
+	d := &Driver{cfg: DriverConfig{Tasks: member}, run: "turn-1"}
+	d.know(map[string]string{"TOKEN": stepSecret})
+
+	said := "a " + stepSecret + " b"
+	for id, kind := range map[string]agent.ToolKind{"-command": agent.ToolKindCommand, "-unknown": agent.ToolKind(stepSecret)} {
+		d.trackStep(agent.Event{Task: d.run, Type: agent.EventToolCall, Parent: stepSecret, Call: &agent.ToolCall{
+			ID: stepSecret + id, Name: said, Tool: said, Label: said, Title: said, Subject: said,
+			Kind: kind, Agent: said, Server: true,
+		}})
+		piece(d, stepSecret+id, said+"\n")
+		answered(d, agent.ToolResult{ID: stepSecret + id, Output: said})
+	}
+
+	require.Eventually(t, func() bool {
+		var ended int
+		for _, r := range stand.requests() {
+			ended += strings.Count(r.body, `"state":"done"`)
+		}
+		return ended == 2
+	}, 5*time.Second, time.Millisecond)
+	for _, r := range stand.requests() {
+		assert.NotContains(t, r.path+r.query+r.body+fmt.Sprint(r.header), stepSecret)
+	}
+}
+
+func TestSteps_LeavesOutOfALineWhatDoesNotShowAndTheSecretItHid(t *testing.T) {
+	d, told := stepping()
+	hidden := stepSecret[:8] + "\u200b" + stepSecret[8:]
+	called(d, agent.ToolCall{
+		ID: "c1", Name: "Fetch", Kind: agent.ToolKindFetch,
+		Label: "a\u202eb\nc", Title: "look \u2764\ufe0f", Subject: "get " + hidden,
+	})
+
+	require.Len(t, told.steps, 1)
+	step := told.steps[0]
+	assert.Equal(t, "ab c", step.Label)
+	assert.Equal(t, "look \u2764", step.Title)
+	assert.Equal(t, "get [redacted]", step.Subject)
+	assert.NoError(t, daemon.CheckStep(step))
 }

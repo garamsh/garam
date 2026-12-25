@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
@@ -128,12 +129,12 @@ func (s *runSteps) begin(run string, call *agent.ToolCall, parent string) *openS
 	}
 	content := daemon.StepContent{
 		ID:     stepID(run, call.ID),
-		Name:   cutBytes(oneLine(r.Text(call.Name), daemon.MaxStepName), daemon.MaxStepName),
-		Tool:   cutBytes(oneLine(r.Text(call.Tool), daemon.MaxStepName), daemon.MaxStepName),
+		Name:   cutBytes(shownLine(r, call.Name, daemon.MaxStepName), daemon.MaxStepName),
+		Tool:   cutBytes(shownLine(r, call.Tool, daemon.MaxStepName), daemon.MaxStepName),
 		Server: call.Server,
 		Kind:   kind,
-		Label:  oneLine(r.Text(call.Label), daemon.MaxStepTitle),
-		Title:  oneLine(r.Text(call.Title), daemon.MaxStepTitle),
+		Label:  shownLine(r, call.Label, daemon.MaxStepTitle),
+		Title:  shownLine(r, call.Title, daemon.MaxStepTitle),
 		State:  daemon.StepRunning,
 	}
 	if parent != "" {
@@ -146,13 +147,29 @@ func (s *runSteps) begin(run string, call *agent.ToolCall, parent string) *openS
 	if kind == agent.ToolKindCommand {
 		content.Command = cutBytes(r.Text(subject), daemon.MaxStepCommand)
 	} else {
-		content.Subject = oneLine(r.Text(subject), daemon.MaxStepSubject)
+		content.Subject = shownLine(r, subject, daemon.MaxStepSubject)
 	}
 	return &openStep{
 		content: content,
 		// A command that came cut may name a file of secrets in what was left out.
 		secret: readsSecrets(call.Subject, call.Input) || kind == agent.ToolKindCommand && call.SubjectBytes > 0,
 	}
+}
+
+// shownLine is s as a step's line of at most most characters: its secrets out, and each character one
+// that shows.
+func shownLine(r *workredact.Redactor, s string, most int) string {
+	shown := strings.Map(func(c rune) rune {
+		switch {
+		case unicode.IsControl(c) || unicode.In(c, unicode.Zl, unicode.Zp):
+			return ' '
+		case !agent.Shows(c):
+			return -1
+		}
+		return c
+	}, r.Text(s))
+	// A character that does not show may have stood inside a secret, which shows once it is out.
+	return oneLine(r.Text(shown), most)
 }
 
 // end is step as result ends it.

@@ -141,7 +141,7 @@ func listen(t *testing.T) (*reference.Server, string) {
 	// the daemon reports orders after what the hub kept before it.
 	var ticks atomic.Int64
 	base := time.Now()
-	api := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Now: func() time.Time {
+	api := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}, Now: func() time.Time {
 		return base.Add(time.Duration(ticks.Add(1)) * time.Second)
 	}})
 	server := &http.Server{Handler: api.Handler(), ConnContext: v1alpha1.ConnContext}

@@ -76,6 +76,14 @@ export function ChatBots(org: string): $CancellablePromise<account$0.ChatBot[] |
 }
 
 /**
+ * ChatWorks answers the works of the owner's chat with bot. A bot on a
+ * cluster has none here: the platform keeps them.
+ */
+export function ChatWorks(bot: string): $CancellablePromise<message$0.Work[] | null> {
+    return $Call.ByID(1706039758, bot);
+}
+
+/**
  * ChatsOfOrg answers the owner's conversations in one organization
  * alone, which "Try again" on it reads.
  */
@@ -306,9 +314,34 @@ export function SetChat(bot: string, change: message$0.ChatChange): $Cancellable
 }
 
 /**
+ * StopWork stops the work of the message id, and no other of the bot's.
+ */
+export function StopWork(id: string): $CancellablePromise<void> {
+    return $Call.ByID(4128414687, id);
+}
+
+/**
  * Waiting answers the messages whose tasks wait in the hub for the bot,
  * oldest first.
  */
 export function Waiting(bot: string): $CancellablePromise<message$0.Entry[] | null> {
     return $Call.ByID(4079324449, bot);
+}
+
+/**
+ * WorkSteps answers the steps of the work of the message id. It is read
+ * for an open conversation alone: while the work runs, the read has its
+ * running output reported.
+ */
+export function WorkSteps(id: string): $CancellablePromise<message$0.Step[] | null> {
+    return $Call.ByID(4194387506, id);
+}
+
+/**
+ * Works answers what every bot of this PC works on: the works that
+ * wait, run or ended within the last hour, in the order of their
+ * messages.
+ */
+export function Works(): $CancellablePromise<message$0.Work[] | null> {
+    return $Call.ByID(1691777340);
 }

@@ -189,13 +189,13 @@ func (c *Client) message(ctx context.Context, method, bot, id string, body []byt
 
 // stepsSince is the release that added a message's steps and its stop
 // (STEPS-1, STEPS-4, VER-3).
-const stepsSince = "0.39.0"
+const stepsSince = "0.41.0"
 
 // MessageSteps answers the steps of the Bot bot's message id that
 // changed after the revision after, all of them where after is 0, and
 // holds for none (STEPS-1). The read keeps the message's task watched
 // for a while, so a running step's output is reported (STEPS-3). A
-// daemon before 0.39.0 has none: ErrUnsupported.
+// daemon before 0.41.0 has none: ErrUnsupported.
 func (c *Client) MessageSteps(ctx context.Context, bot, id string, after int64) (v1alpha1.Steps, error) {
 	var steps v1alpha1.Steps
 	if err := c.requires(ctx, stepsSince); err != nil {
@@ -218,7 +218,7 @@ func (c *Client) MessageSteps(ctx context.Context, bot, id string, after int64) 
 
 // StopMessage stops the Bot bot's message id: one that waits never
 // begins, and the task of one that runs is ended (STEPS-4). The Bot and
-// its other messages go on. A daemon before 0.39.0 stops none:
+// its other messages go on. A daemon before 0.41.0 stops none:
 // ErrUnsupported.
 func (c *Client) StopMessage(ctx context.Context, bot, id string) error {
 	if err := c.requires(ctx, stepsSince); err != nil {

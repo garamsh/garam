@@ -742,6 +742,24 @@ once the registered bot's record carries the value (#2779;
   before who wrote it on the first line, and may start an automation the
   owner made as any other mail may. The bot is told which team it is of,
   and writing back to it goes by garam, to the team.
+- **A bot's work** is what it does for one message of its chat, and
+  `internal/message` keeps it in `hub.db` with the chat
+  ([ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)).
+  - The hub serves `name_work` to every bot but an errand's, whatever an
+    automation allows, checks the name by `hubtool.ReadWork` and keeps it
+    on the work of the message the call comes from. The check goes by the
+    form of a secret: a token written in parts joined by hyphens is not
+    told from a word.
+  - The steps are read from the bot's daemon while somebody reads the
+    work, and once as its task ends, before the message is taken. A work
+    keeps at most 200 steps and 256 KiB of output, a step's output goes 7
+    days after it ended, and a chat's deletion takes its works with it.
+  - The lists show the works in hand, those waiting and those that ended
+    within the hour.
+  - Stopping one ends that conversation's work alone, records it as
+    stopped and writes no message in the bot's name.
+  - A daemon older than interface 12's release 0.41.0 answers no steps
+    and stops no message.
 - **A personal bot does a task its owner is the assignee of**
   ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md),
   [ADR-0419](./adr/0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)).
@@ -1373,13 +1391,9 @@ signs.
 ## Decisions this rests on
 
 - [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
-  — the hub serves `name_work` to every bot but an errand's, whatever an
-  automation allows, checks the name by `hubtool.ReadWork` and keeps
-  nothing of the call. The check goes by the form of a secret: a token
-  written in parts joined by hyphens is not told from a word. Not built: the hub keeps each work's name, steps
-  and output in `hub.db` with the chat, the name on the work of the
-  message its call comes from, and sends garam the name alone, for the
-  bot's owner
+  — built in the hub: a work's name, steps, output and stop. Not built:
+  the screens that draw them, and garam being sent a work's name, for
+  the bot's owner
 - [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
   — not built: a personal bot does its owner's task in an organization,
   apart from the person's things

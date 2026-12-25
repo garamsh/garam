@@ -108,7 +108,7 @@ const listedFor = time.Hour
 var (
 	// ErrNoStop is a stop asked of a daemon that stops no message.
 	ErrNoStop = errorx.NewWithCode(errorx.KindFailedPrecondition, "message.stop_unsupported",
-		"the daemon is older than release 0.39.0 and stops no message: update the daemon", nil)
+		"the daemon is older than release 0.41.0 and stops no message: update the daemon", nil)
 	// ErrEnded is a stop of a work that has ended.
 	ErrEnded = errorx.New(errorx.KindFailedPrecondition, "the work has ended")
 )

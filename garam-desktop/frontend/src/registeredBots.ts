@@ -41,6 +41,9 @@ export const registeredBotCore = {
     await RegisteredBotService.AcceptSeatTerms(org, seat, version),
   declineSeatTerms: async (org: string, seat: string, version: number) =>
     await RegisteredBotService.DeclineSeatTerms(org, seat, version),
+  // Has the seat's bot run on this PC instead of where it runs.
+  bringSeatBot: async (org: string, seat: string, choice: SeatChoice) =>
+    await RegisteredBotService.BringSeatBot(org, seat, choice),
   // Offers a bot to the organization by its name and SOUL; an
   // administrator accepts or refuses it.
   offerBot: async (

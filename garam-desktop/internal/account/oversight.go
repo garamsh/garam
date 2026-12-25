@@ -49,6 +49,9 @@ func (c *Client) OrgRegistration(ctx context.Context, org, slug string) (adminis
 	if err != nil {
 		return administration.Registration{}, errorx.Wrap(err, "read the registration", errorx.KindUnavailable)
 	}
+	if s := resp.StatusCode(); s == http.StatusNotFound || s == http.StatusGone {
+		return administration.Registration{}, administration.ErrNoRegistration
+	}
 	if resp.JSON200 == nil {
 		return administration.Registration{}, refusal(resp.HTTPResponse, resp.Body)
 	}

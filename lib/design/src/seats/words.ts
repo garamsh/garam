@@ -24,6 +24,7 @@ export type Word =
   | "seat.apply.seat"
   | "seat.apply.title"
   | "seat.approve"
+  | "seat.approve.older"
   | "seat.approve.title"
   | "seat.ask"
   | "seat.ask.title"

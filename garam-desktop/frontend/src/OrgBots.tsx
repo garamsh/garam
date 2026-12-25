@@ -14,8 +14,13 @@ import { Dot } from "./Dot";
 import { EmptyPane } from "./EmptyPane";
 import { useFormat, useT } from "./i18n";
 import { RowsLoading } from "./Loading";
+import { BringSeat, runsElsewhere } from "./SeatBring";
 import type { Bot, Core } from "./place";
-import { type Registration, RegistrationState } from "./registeredBots";
+import {
+  type Registration,
+  RegistrationState,
+  type SeatView,
+} from "./registeredBots";
 import { botStateWord, clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
 import { usePolled } from "./usePolled";
@@ -92,6 +97,12 @@ function Bots({
     );
   }, [core, org.id]);
   const placed = useRead(readPlaced);
+  const readSeats = useCallback(() => core.seats(), [core]);
+  const seats = usePolled(readSeats);
+  const elsewhere = (seats.data ?? []).filter(
+    (s) => s.organization === org.id && runsElsewhere(s),
+  );
+  const slugOf = (seat: SeatView) => seat.slug || `reg-${seat.id}`;
   const seatList = useSeatList();
   const [chosen, setChosen] = useHeld<string | undefined>(
     { org: org.id, screen: "bots", id: "open" },
@@ -114,6 +125,24 @@ function Bots({
   );
   // The bots registrations made: not the owner's to offer.
   const taken = (data ?? []).map((r) => r.bot).filter(Boolean);
+  // Those this PC lists neither a bot nor a registration of.
+  const away = elsewhere.filter(
+    (s) =>
+      !bots?.some((bot) => bot.name === s.bot) &&
+      !withoutBot.some((r) => r.slug === slugOf(s)),
+  );
+  const moveHere = (seat: SeatView | undefined) =>
+    seat && (
+      <BringSeat
+        core={core}
+        seat={seat}
+        kept={!!bots?.some((bot) => bot.name === seat.bot)}
+        moved={() => {
+          seats.refresh();
+          done();
+        }}
+      />
+    );
   const done = () => {
     refresh();
     botsChanged();
@@ -138,6 +167,14 @@ function Bots({
       word: t(stateWord(r.state)),
       dot: <Dot kind="notReady" />,
       ai: words(r.ai),
+    })),
+    ...away.map((s): BotRow => ({
+      id: `seat:${s.id}`,
+      name: (s.accepted ?? s.terms).name,
+      avatar: slugOf(s),
+      word: t("seat.away"),
+      dot: <Dot kind="notReady" />,
+      ai: "",
     })),
     ...(placed.data ?? []).map(({ bot, state }): BotRow => ({
       id: bot.grn,
@@ -188,6 +225,7 @@ function Bots({
           close={close}
           chat={() => chat(bot.name)}
         >
+          {moveHere(elsewhere.find((s) => s.bot === bot.name))}
           <h3 className="text-sm font-semibold">{org.name}</h3>
           {registration ? (
             <RegistrationCard
@@ -239,6 +277,7 @@ function Bots({
               {t("botScreen.gone")}
             </p>
           )}
+          {moveHere(elsewhere.find((s) => slugOf(s) === request.slug))}
           <RegistrationCard
             core={core}
             org={org}
@@ -246,6 +285,21 @@ function Bots({
             here={false}
             changed={done}
           />
+        </RegistrationProfile>
+      );
+    }
+    const seat = away.find((s) => `seat:${s.id}` === chosen);
+    if (seat) {
+      return (
+        <RegistrationProfile
+          key={seat.id}
+          name={(seat.accepted ?? seat.terms).name}
+          avatar={slugOf(seat)}
+          state={t("seat.away")}
+          ai=""
+          close={close}
+        >
+          {moveHere(seat)}
         </RegistrationProfile>
       );
     }

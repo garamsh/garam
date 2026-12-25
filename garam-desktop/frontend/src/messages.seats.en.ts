@@ -16,9 +16,17 @@ export const seatsEn = {
   "seat.accept.title": "Accept the seat of {organization}",
   "seat.add": "Add seat",
   "seat.approve": "Approve",
+  "seat.approve.older":
+    "This application is from an older version of the app. Rights can be given after the app is updated.",
   "seat.approve.title": "Approve {member}'s application",
   "seat.ask": "Ask",
   "seat.ask.title": "Ask for the {name} seat",
+  "seat.bring": "Move to this PC",
+  "seat.bring.title": "Move it to this PC?",
+  "seat.bring.action": "Move",
+  "seat.bring.line":
+    "The bot stops on its old PC, and what it remembered there does not come along.",
+  "seat.away": "On another PC",
   "seat.cancel": "Cancel",
   "seat.check": "Check again",
   "seat.confirm.choose": "Choose a member",

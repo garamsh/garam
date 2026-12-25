@@ -38,6 +38,7 @@ export const stubRegisteredBots: Pick<
   | "personalBotTrouble"
   | "seats"
   | "acceptSeat"
+  | "bringSeatBot"
   | "declineSeat"
   | "acceptSeatTerms"
   | "declineSeatTerms"
@@ -50,6 +51,7 @@ export const stubRegisteredBots: Pick<
   seenWithheld: async () => {},
   seats: async () => [],
   acceptSeat: async () => {},
+  bringSeatBot: async () => {},
   declineSeat: async () => {},
   acceptSeatTerms: async () => {},
   declineSeatTerms: async () => {},

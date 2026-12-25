@@ -132,7 +132,7 @@ export function SeatDialog({
                 disabled={busy}
                 onClick={() => take(refuse)}
               >
-                {t("seat.refuse")}
+                {t("seat.decline")}
               </Button>
             ) : (
               <Button

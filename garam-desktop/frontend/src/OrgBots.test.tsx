@@ -17,6 +17,7 @@ import { OrgBots } from "./OrgBots";
 import { WithheldKind } from "./registeredBots";
 import type { Bot, Core } from "./place";
 import { RegistrationState } from "./registeredBots";
+import type { SeatView } from "./registeredBots";
 import { stubCore } from "./stubCore";
 import { registrationOf } from "./stubRegisteredBots";
 
@@ -599,4 +600,72 @@ test("says what was taken from a bot and closes it for what was shown", async ()
   expect(within(profile).getByText("Secret API_KEY")).toBeTruthy();
   fireEvent.click(within(profile).getByRole("button", { name: "OK" }));
   await waitFor(() => expect(seenWithheld).toHaveBeenCalledWith("a", withheld));
+});
+
+const away = (over: Record<string, unknown> = {}) =>
+  ({
+    organization: "o1",
+    id: "s1",
+    slug: "reg-s1",
+    state: "filled",
+    terms: { version: 1, name: "Support", job: "" },
+    accepted: null,
+    pc: { id: "pc2", name: "desk" },
+    here: false,
+    bot: "",
+    ...over,
+  }) as unknown as SeatView;
+
+test("moves the bot of a seat that another PC runs to this PC after one question", async () => {
+  const bringSeatBot = vi.fn(async () => {});
+  const core = stubCore({
+    ...withBots(["mira"]),
+    seats: async () => [away({ bot: "mira" })],
+    bringSeatBot,
+  });
+  show(core, { bots: [own("mira")] });
+
+  const profile = await open("mira");
+  fireEvent.click(
+    await within(profile).findByRole("button", { name: "Move to this PC" }),
+  );
+  const window = await screen.findByRole("dialog");
+  expect(
+    within(window).getByText(
+      "The bot stops on its old PC, and what it remembered there does not come along.",
+    ),
+  ).toBeDefined();
+  expect(bringSeatBot).not.toHaveBeenCalled();
+  fireEvent.click(within(window).getByRole("button", { name: "Move" }));
+
+  await waitFor(() =>
+    expect(bringSeatBot).toHaveBeenCalledWith("o1", "s1", expect.anything()),
+  );
+});
+
+test("lists a seat's bot this PC holds none of, and says why a move of it failed", async () => {
+  const bringSeatBot = vi.fn(async () => {
+    throw new Error("the seat moved meanwhile");
+  });
+  const core = stubCore({
+    seats: async () => [away()],
+    listAccounts: (async () => ({
+      accounts: [{ id: "a1", label: "sam", state: "ready", kind: "key" }],
+    })) as never,
+    bringSeatBot,
+  });
+  show(core, { bots: [] });
+
+  const profile = await open("Support");
+  fireEvent.click(
+    within(profile).getByRole("button", { name: "Move to this PC" }),
+  );
+  const window = await screen.findByRole("dialog");
+  const move = within(window).getByRole("button", { name: "Move" });
+  await waitFor(() => expect(move.hasAttribute("disabled")).toBe(false));
+  fireEvent.click(move);
+
+  expect(
+    await within(window).findByText(/the seat moved meanwhile/),
+  ).toBeDefined();
 });

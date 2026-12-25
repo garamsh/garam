@@ -92,6 +92,10 @@ export interface SeatsPort {
     rights: string[],
   ) => Promise<unknown>;
   refuse: (org: string, request: string, version: number) => Promise<unknown>;
+  // Whether an application is one an app from before the seats made,
+  // whose approval gives no rights. It refuses where that cannot be
+  // told. Absent where the app knows of no such applications.
+  olderApp?: (org: string, seat: Seat) => Promise<boolean>;
   removeBot: (org: string, seat: string, bot: string) => Promise<unknown>;
   // A message to the bot in a seat, which has no chat.
   mail: (org: string, seat: string, body: string) => Promise<unknown>;

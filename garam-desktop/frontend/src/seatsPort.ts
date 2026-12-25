@@ -101,6 +101,7 @@ export function seatsPort(core: Core, account = ""): SeatsPort {
     },
     refuse: (org, request, version) =>
       core.refuseSeatApplication(account, org, request, version),
+    olderApp: (org, seat) => isOlder(core, org, seat.id, seat.request?.version),
     removeBot: (org, seat, bot) => core.removeSeatBot(account, org, seat, bot),
     mail: (org, seat, body) => core.mailSeat(account, org, seat, body),
     // An empty seat names no bot, which the core takes as none.
@@ -114,6 +115,26 @@ export function seatsPort(core: Core, account = ""): SeatsPort {
 // application is approved as that app knows it, while the organization
 // still answers that. Its registration is named for its seat
 // (garam-server ADR-0393).
+const slugOf = (seat: string) => `reg-${seat.slice(seat.lastIndexOf("/") + 1)}`;
+
+async function isOlder(
+  core: Core,
+  org: string,
+  seat: string,
+  version: number | undefined,
+) {
+  try {
+    const read = await answeredInTime(core.orgRegistration(org, slugOf(seat)));
+    // Terms changed by the seat since are approved by the seat alone.
+    return read.state === "requested" && read.soulVersion === version;
+  } catch (error) {
+    // No registration is a newer app's application.
+    const code = codeOf(error)?.code;
+    if (code === "organization.registration_none") return false;
+    throw error;
+  }
+}
+
 async function approveOlder(
   core: Core,
   account: string,
@@ -123,15 +144,8 @@ async function approveOlder(
 ) {
   const seats = await answeredInTime(core.orgSeats(account, org));
   const seat = seats.find((s) => s.request?.id === request);
-  if (!seat) return false;
-  const slug = `reg-${seat.id.slice(seat.id.lastIndexOf("/") + 1)}`;
-  const all = await answeredInTime(core.orgRegistrations(org));
-  if (!all?.some((r) => r.slug === slug && r.state === "requested"))
-    return false;
-  const read = await answeredInTime(core.orgRegistration(org, slug));
-  // Terms changed by the seat since are approved by the seat alone.
-  if (read.soulVersion !== version) return false;
-  await core.approveBot(org, slug, version);
+  if (!seat || !(await isOlder(core, org, seat.id, version))) return false;
+  await core.approveBot(org, slugOf(seat.id), version);
   return true;
 }
 

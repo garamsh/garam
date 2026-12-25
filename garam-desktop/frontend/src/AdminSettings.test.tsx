@@ -31,6 +31,7 @@ function show(
       show={() => {}}
       orgBots={() => {}}
       changed={() => {}}
+      review={() => {}}
     />,
   );
   return core;
@@ -184,6 +185,7 @@ test("Admin opens the sections an administrator manages", async () => {
       show={() => {}}
       orgBots={() => {}}
       changed={() => {}}
+      review={() => {}}
     />,
   );
 

@@ -1352,10 +1352,7 @@ function Screens({ core }: { core: Core }) {
                       core={core}
                       org={screenOrg}
                       admin={!!admin}
-                      review={() => {
-                        setAdminSection("requests");
-                        enter(screenOf("admin"));
-                      }}
+                      review={() => setView("inbox")}
                       openNode={(id) => {
                         enter(screenOf("cowork"));
                         setOpening({ id });
@@ -1446,6 +1443,7 @@ function Screens({ core }: { core: Core }) {
                         show={setAdminSection}
                         orgBots={openOrgBots}
                         changed={readOrganizations}
+                        review={() => setView("inbox")}
                       />
                     ) : (
                       <OProducts

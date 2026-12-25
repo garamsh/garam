@@ -1,19 +1,14 @@
-import {
-  AcceptSeatDialog,
-  type SeatAccount,
-} from "@garam/design/seats/accept-dialog";
+import { AcceptSeatDialog } from "@garam/design/seats/accept-dialog";
 import { type SeatsEnv, SeatsProvider } from "@garam/design/seats/env";
 import type { SeatTerms } from "@garam/design/seats/model";
 import { SeatRequest } from "@garam/design/seats/request";
-import { modelLabel } from "@garam/design/lib/models";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
-import { accountName, engineName } from "./accounts";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
 import type { Core } from "./place";
 import type { SeatView } from "./registeredBots";
-import { usePolled } from "./usePolled";
+import { useSeatAccounts } from "./useSeatAccounts";
 
 // What the Inbox asks of the core about the seats of the organizations.
 export type SeatCore = Pick<
@@ -27,9 +22,6 @@ export type SeatCore = Pick<
   | "engines"
   | "daemonStatus"
 >;
-
-// The engines a seat's bot runs on (ADR-0394 decision 8).
-const SEAT_ENGINES = ["claude-code", "codex"];
 
 // A seat that waits for the owner's answer: a request of the
 // organization's, or later instructions for the bot in it.
@@ -160,34 +152,7 @@ function Accept({
   close: (taken: boolean) => void;
 }) {
   const t = useT();
-  const read = useCallback(async () => {
-    const [engines, daemon, ...answers] = await Promise.all([
-      core.engines(),
-      core.daemonStatus(),
-      ...SEAT_ENGINES.map((harness) => core.listAccounts(harness)),
-    ]);
-    const accounts: SeatAccount[] = SEAT_ENGINES.flatMap((harness, at) =>
-      (answers[at].accounts ?? [])
-        .filter((one) => one.state !== "missing" && one.state !== "expired")
-        .map((one) => ({
-          id: `${harness}:${one.id}`,
-          name: `${engineName(harness)} ${accountName(one, t)}`,
-          subscription: harness === "codex" && one.kind === "subscription",
-          models: (
-            engines.find((engine) => engine.id === harness)?.models ?? []
-          ).map((model) => ({
-            id: model.id,
-            name: modelLabel(model.id).name,
-          })),
-        })),
-    );
-    return {
-      accounts,
-      developerMode:
-        daemon.status.developerModeKnown && daemon.status.developerMode,
-    };
-  }, [core, t]);
-  const { data, failure } = usePolled(read);
+  const { data, failure } = useSeatAccounts(core);
   if (!data) {
     return failure ? (
       <p role="alert" className="text-xs text-danger">

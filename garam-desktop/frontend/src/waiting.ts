@@ -106,11 +106,15 @@ export function useSeatCount(
   account = "",
 ) {
   const read = useCallback(async () => {
-    const [mine, applied] = await Promise.all([
-      answeredInTime(core!.seats()),
+    // The seats of the person's bots failing to be read hides none of
+    // the applications.
+    const [[mine], applied] = await Promise.all([
+      Promise.allSettled([answeredInTime(core!.seats())]),
       readApplications(core!, account, orgs ? orgs.split(" ") : []),
     ]);
-    return mine.filter(seatWaits).length + applied.list.length;
+    const asked =
+      mine.status === "fulfilled" ? mine.value.filter(seatWaits).length : 0;
+    return asked + applied.list.length;
   }, [core, orgs, account]);
   return useMenuCount(core && read, shown, SEATS_CHANGED);
 }

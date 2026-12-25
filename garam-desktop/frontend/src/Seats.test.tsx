@@ -296,12 +296,10 @@ test("an application of an older app is approved by its registration while the o
     seatsPort(
       stubCore({
         orgSeats: async () => [waiting],
-        orgRegistrations: async () =>
-          [{ slug: "reg-n1", state }] as Awaited<
-            ReturnType<Core["orgRegistrations"]>
-          >,
         orgRegistration: async () =>
-          ({ soulVersion }) as Awaited<ReturnType<Core["orgRegistration"]>>,
+          ({ state, soulVersion }) as Awaited<
+            ReturnType<Core["orgRegistration"]>
+          >,
         approveBot,
         approveSeatApplication,
       }),
@@ -318,6 +316,79 @@ test("an application of an older app is approved by its registration while the o
   await older("requested", 2).approve("o1", "r1", 2, ["x"]);
   expect(approveBot).toHaveBeenCalledTimes(1);
   expect(approveSeatApplication).toHaveBeenCalledTimes(3);
+});
+
+// Only an application that may be an older app's is held back by what
+// cannot be read.
+test("an application with no registration is a newer app's, and one whose registration cannot be read is not approved", async () => {
+  const approveSeatApplication = vi.fn<Core["approveSeatApplication"]>(
+    async () => {},
+  );
+  const waiting = {
+    id: "n1",
+    request: { id: "r1", version: 2 },
+  } as unknown as Seat;
+  const failing = (code: string) =>
+    seatsPort(
+      stubCore({
+        orgSeats: async () => [waiting],
+        orgRegistration: async () => {
+          throw Object.assign(new Error(code), { cause: { code } });
+        },
+        approveSeatApplication,
+      }),
+    );
+  const newer = failing("organization.registration_none");
+
+  expect(await newer.olderApp!("o1", waiting as never)).toBe(false);
+  await newer.approve("o1", "r1", 2, []);
+  expect(approveSeatApplication).toHaveBeenCalledTimes(1);
+
+  const unread = failing("server.unreachable");
+  await expect(unread.olderApp!("o1", waiting as never)).rejects.toThrow();
+  await expect(unread.approve("o1", "r1", 2, [])).rejects.toThrow();
+  expect(approveSeatApplication).toHaveBeenCalledTimes(1);
+});
+
+test("an older app's application is approved with one line and no rights", async () => {
+  const approveBot = vi.fn<Core["approveBot"]>();
+  const orgSeatRights = vi.fn<Core["orgSeatRights"]>(async () => []);
+  manage(
+    stubCore({
+      orgSeats: async () => [
+        seat({
+          state: "applied",
+          request: { id: "r1", member: "Mina", version: 3 },
+        }),
+      ],
+      orgSeatTerms: async () => ({
+        version: 3,
+        terms: { name: "Reception", job: "", instructions: "Answer." },
+      }),
+      orgRegistration: async () =>
+        ({ state: "requested", soulVersion: 3 }) as Awaited<
+          ReturnType<Core["orgRegistration"]>
+        >,
+      orgSeatRights,
+      approveBot,
+      checkPermissions: answering("allow"),
+    }),
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+  const window = await screen.findByRole("dialog");
+  expect(
+    await within(window).findByText(
+      "This application is from an older version of the app. Rights can be given after the app is updated.",
+    ),
+  ).toBeDefined();
+  expect(within(window).getByRole("button", { name: "Decline" })).toBeDefined();
+  expect(orgSeatRights).not.toHaveBeenCalled();
+  fireEvent.click(within(window).getByRole("button", { name: "Approve" }));
+
+  await waitFor(() =>
+    expect(approveBot).toHaveBeenCalledWith("o1", "reg-s1", 3),
+  );
 });
 
 test("instructions are changed over the version that was read, by the account shown", async () => {

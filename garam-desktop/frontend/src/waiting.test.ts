@@ -66,6 +66,20 @@ test("counts the applications for the seats a person keeps", async () => {
   await waitFor(() => expect(result.current).toBe(1));
 });
 
+test("keeps counting the applications while the person's seats cannot be read", async () => {
+  const applied = { state: "applied", request: { id: "r1" }, teams: [] };
+  const core = stubCore({
+    checkPermissions: (async (_org: string, checks: object[]) =>
+      checks.map((check) => ({ ...check, decision: "allow" }))) as never,
+    seats: async () => {
+      throw new Error("unread");
+    },
+    orgSeats: (async () => [applied]) as never,
+  });
+  const { result } = renderHook(() => useSeatCount(core, "inbox", "o1"));
+  await waitFor(() => expect(result.current).toBe(1));
+});
+
 test("counts the questions of the person's bots beside the menu", async () => {
   const core = stubCore({
     ownerAsks: async () => [{}, {}] as never,

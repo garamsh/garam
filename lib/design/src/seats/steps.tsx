@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "../ui/button";
 import { particles } from "../cowork/errand/josa";
@@ -371,6 +371,10 @@ function Approve(props: Of) {
     () => port.rights(org, seat.id),
     [port, org, seat.id],
   );
+  const older = useMemo(() => {
+    const ask = port.olderApp;
+    return ask && (() => ask(org, seat));
+  }, [port, org, seat]);
   const { data, failure } = useTerms(props);
   const request = seat.request!;
   // What is approved was read, so the window waits for the text.
@@ -381,6 +385,7 @@ function Approve(props: Of) {
       action={t("seat.approve")}
       terms={data}
       read={read}
+      older={older}
       confirm={({ rights }) =>
         data
           ? port.approve(org, request.id, request.version, rights)

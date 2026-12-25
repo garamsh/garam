@@ -141,15 +141,16 @@ Two flags name what an earlier daemon gave its Bots, from which the records and 
 
 `--sandbox-read-only` shows no Bot a path that is, holds or lies in an engine's own folder in the daemon's home (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), there or not yet, nor in the folder `CLAUDE_CONFIG_DIR` or `CODEX_HOME` names in the daemon's environment. One you set in `~/.bashrc` alone is not in the service's environment, so the daemon does not know that folder and cannot leave it out: do not name it to `--sandbox-read-only`. The daemon leaves such a path out for every Bot, since the flag names none, and logs it at each start as an error; the Bots go on without it, and a Bot that needs what is there fails at that alone until the flag names another folder. In developer mode the path stays, since a Bot there sees your folders anyway and could write in one the flag does not cover. One that is, holds or lies in a folder of the daemon's own is refused, and no Bot of the host sandbox runs until the flag is changed.
 
-**Stopping, restarting and updating.** Each Bot's workspace is a unit of its own, `garam-bot-runner@<id>.service`, so a Bot goes on working while the daemon restarts or is updated, and the next daemon takes it over. With no daemon back, each ends two minutes after the last one stopped. To stop every Bot at once, stop the daemon and then the slice:
+**Stopping, restarting and updating.** Each Bot's workspace is a unit of its own, `garam-bot-runner@<id>.service`, so a Bot goes on working while the daemon restarts or is updated, and the next daemon takes it over. With no daemon back, each ends two minutes after the last one stopped. To stop every Bot at once, stop the daemon and, once that command has returned, the slice: a daemon that still runs starts the Bots again.
 
 ```sh
-systemctl --user stop garam-bot-daemon.service garam-bots.slice
+systemctl --user stop garam-bot-daemon.service
+systemctl --user stop garam-bots.slice
 ```
 
 `systemctl --user status garam-bots.slice` lists the workspaces, and `journalctl --user -u 'garam-bot-runner@*'` holds what their runners logged.
 
-A stop of the daemon waits up to 55 seconds for an engine of its own that is renewing its login, and so does the stop of a workspace, and as long again before it ends the engine: one ended meanwhile would lose the login. Both units give a stop 150 seconds (`TimeoutStopSec=`), and systemd's signal goes to the daemon or the runner alone (`KillMode=mixed`). The daemon tells systemd when it is ready and then every 10 seconds that it still answers (`Type=notify`, `WatchdogSec=30`), and one that hangs is ended and started again. A unit of your own that runs the daemon needs `KillMode=mixed` and the 150 seconds. Without `--sandbox-runner-unit` and `--sandbox-runners-dir` each workspace is the daemon's child and ends with it.
+A stop of the daemon waits up to 55 seconds for an engine of its own that is renewing its login, and so does the stop of a workspace, and as long again before it ends the engine: one ended meanwhile would lose the login. Both units give a stop 150 seconds (`TimeoutStopSec=`), and systemd's signal goes to the daemon or the runner alone (`KillMode=mixed`). The daemon tells systemd when it is ready and then every 10 seconds that it still answers (`Type=notify`, `WatchdogSec=30`), and one that hangs is ended and started again. A start on a slow PC may take longer than the unit's 30 seconds: each step it finishes, a workspace taken over among them, gives it 30 more (`EXTEND_TIMEOUT_USEC=`). A program of a Bot's that the kernel ends for want of memory ends alone (`OOMPolicy=continue`). A unit of your own that runs the daemon needs `KillMode=mixed` and the 150 seconds. Without `--sandbox-runner-unit` and `--sandbox-runners-dir` each workspace is the daemon's child and ends with it.
 
 ## The browser target's pin
 

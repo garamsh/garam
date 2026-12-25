@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -210,6 +211,8 @@ func TestUnits_ARunnersHardeningIsTheDaemons(t *testing.T) {
 	assert.Equal(t, daemons, inService(t, "garam-bot-runner@.service", "Type", "Slice", "ExecStart", "Restart"))
 	assert.Contains(t, daemons, "NoNewPrivileges=yes")
 	assert.Contains(t, daemons, "KillMode=mixed", "a signal of systemd's to the sandbox would cut a login's renewal")
+	assert.Contains(t, daemons, "OOMPolicy=continue", "a build that takes too much memory would end the Bot's runner")
+	assert.Contains(t, inService(t, "garam-bot-daemon.service"), fmt.Sprintf("TimeoutStartSec=%.0f", startStep.Seconds()))
 }
 
 func TestStaysOn_NotWhereTheNextDaemonTakesNoWorkspaceOver(t *testing.T) {

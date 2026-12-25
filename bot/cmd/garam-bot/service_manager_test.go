@@ -110,7 +110,12 @@ func TestRunDaemon_TellsTheServiceManagerThatItIsReadyAndThatItStops(t *testing.
 	ctx, cancel := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() { ended <- runDaemon(ctx, cfg) }()
-	assert.Equal(t, "READY=1", word(t, words))
+	steps, next := 0, word(t, words)
+	for ; next == "EXTEND_TIMEOUT_USEC=30000000"; next = word(t, words) {
+		steps++
+	}
+	assert.Equal(t, 4, steps, "each step of the start that is finished gives it more time")
+	assert.Equal(t, "READY=1", next)
 	cancel()
 	assert.Equal(t, "STOPPING=1", word(t, words))
 	<-ended

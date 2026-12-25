@@ -82,9 +82,11 @@ variable.
 - **Stopping a bot** goes from the daemon to the runner to the helper:
   SIGTERM, the grace, SIGKILL. Where the runner does not answer, the
   daemon stops its unit, which ends every process in its control group.
-- **Stopping all bots by hand** is
-  `systemctl --user stop garam-bots.slice`. Stopping the daemon alone
-  ends them through the lease below.
+- **Stopping all bots by hand** is two commands, in this order:
+  `systemctl --user stop garam-bot-daemon.service`, then
+  `systemctl --user stop garam-bots.slice`. A daemon that runs starts
+  the bots of a stopped slice again. Stopping the daemon alone ends
+  them through the lease below.
 
 ## What the runner keeps closed
 

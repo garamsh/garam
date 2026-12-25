@@ -336,6 +336,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			ClaudeCommand:  sb.claudeCommand,
 			Unsandboxed:    sb.developerMode,
 			Logger:         cfg.options.Logger,
+			Progress:       cfg.progress,
 		})
 	}
 	provider, err := link(place, cfg.workspaceNetwork && !sb.developerMode)

@@ -58,6 +58,8 @@ type daemonConfig struct {
 	developerModeFile string
 	// The browser target's signed pin and where its build is kept (bot ADR 0106 decision 4).
 	browser browserConfig
+	// progress is told of each step of the start that is finished. No flag sets it (runDaemon).
+	progress func()
 }
 
 // loginHarness is the one harness whose workspaces get the user's login folder, which holds a
@@ -313,6 +315,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	manager := newServiceManager(cfg.options.Logger)
 	defer context.AfterFunc(ctx, func() { manager.tell("STOPPING=1") })()
 	cfg = loginFolders(personsOwn(cfg, os.Getuid()))
+	cfg.progress = manager.progress
 	on, err := developerModeFromFile(cfg.developerModeFile)
 	if err != nil {
 		return err
@@ -326,16 +329,19 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		return err
 	}
 	cfg.options = opts
+	cfg.progress()
 	svc, err := daemon.NewService(cfg.options)
 	if err != nil {
 		return fmt.Errorf("start the place: %w", err)
 	}
+	cfg.progress()
 	// Before the socket, through which a Bot could be made: only the Bots the place already holds
 	// take the browser folders named after theirs.
 	launcher := newBrowserLauncher(cfg)
 	if err := launcher.Adopt(svc.Identities()); err != nil {
 		return fmt.Errorf("take over the Bots' browser folders: %w", err)
 	}
+	cfg.progress()
 	if cfg.admitDir != "" {
 		if err := daemon.UnshareSocketDir(cfg.apiSocket, cfg.socketGroup >= 0); err != nil {
 			return err
@@ -355,6 +361,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
+	cfg.progress()
 	ctx, renewed := afterRenewals(ctx, workspaces, cfg.options.Logger)
 	defer func() {
 		renewed()

@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -219,6 +220,49 @@ func TestTakeOver_TheWorkspaceRunsOn(t *testing.T) {
 	require.NoError(t, err)
 	waitPhase(t, p, "one", v1alpha1.PhaseRunning)
 	assert.False(t, u.twice, "two runners of a workspace")
+}
+
+func TestNew_TellsOfEachWorkspaceItIsDoneWith(t *testing.T) {
+	cfg, u := outlivedConfig(t)
+	before := newTestProvider(t, cfg)
+	running(t, before, "one", v1alpha1.Spec{})
+	running(t, before, "two", v1alpha1.Spec{})
+	require.NoError(t, before.Close())
+	first := u.all()[0].cmd.Process
+	require.NoError(t, first.Signal(syscall.SIGSTOP))
+	t.Cleanup(func() { _ = first.Signal(syscall.SIGCONT) })
+
+	done, made := make(chan struct{}, 10), make(chan *Provider, 1)
+	cfg.Progress = func() { done <- struct{}{} }
+	go func() {
+		p, err := New(cfg)
+		assert.NoError(t, err)
+		made <- p
+	}()
+	select {
+	case <-done:
+	case <-time.After(runnerAnswers - time.Second):
+		t.Error("the workspace that is taken over is told of only with the one that stands still")
+	}
+	assert.Empty(t, made)
+	assert.Empty(t, done, "one that stands still is no progress")
+	require.NoError(t, first.Signal(syscall.SIGCONT))
+	p := <-made
+	require.NotNil(t, p)
+	t.Cleanup(func() { _ = p.Close() })
+	assert.Len(t, done, 1)
+}
+
+func TestNew_TellsOfEachWorkspaceItStarts(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	before := newTestProvider(t, cfg)
+	running(t, before, "one", v1alpha1.Spec{})
+	require.NoError(t, before.Close())
+	var steps atomic.Int32
+	cfg.Progress = func() { steps.Add(1) }
+	newTestProvider(t, cfg)
+	assert.EqualValues(t, 2, steps.Load(), "looked for a runner, and started")
 }
 
 func TestClose_LeavesNoWorkspaceToAProviderThatTakesNoneOver(t *testing.T) {

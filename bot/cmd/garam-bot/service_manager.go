@@ -36,6 +36,15 @@ func newServiceManager(log *slog.Logger) serviceManager {
 	return m
 }
 
+// startStep is how long the service manager gives a start from each step it finishes, the unit's TimeoutStartSec=.
+const startStep = 30 * time.Second
+
+// progress tells of one more step of the start that is finished, so that a slow start goes on and one that
+// hangs in a step is ended.
+func (m serviceManager) progress() {
+	m.tell("EXTEND_TIMEOUT_USEC=" + strconv.FormatInt(startStep.Microseconds(), 10))
+}
+
 // readyPoll is how often a daemon that starts is asked whether it answers.
 const readyPoll = 50 * time.Millisecond
 

@@ -2,4 +2,6 @@
 Description=The workspaces of garam's bots
 Documentation=https://github.com/garamsh/garam/blob/dev/bot/docs/operations/daemon-linux.md
 
-# Stopping it ends every Bot's work at once: `systemctl --user stop garam-bots.slice`.
+# Stopping it ends every Bot's work at once, once the daemon has stopped: one that runs starts them again.
+#   systemctl --user stop garam-bot-daemon.service
+#   systemctl --user stop garam-bots.slice

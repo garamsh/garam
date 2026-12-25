@@ -12,9 +12,11 @@ ExecStart=/usr/bin/garam-bot workspace-runner --dir %t/garam-bot-runners/%i
 Restart=no
 # It is told to end by a signal of its own: its sandbox goes on until the engine has renewed its login, which
 # would be lost otherwise, and the end of the Bot's task is kept. That takes up to 70 seconds. What is left
-# in the unit is killed then.
+# in the unit is killed then. A program of the Bot's that the kernel ends for want of memory, such as a
+# build, ends alone.
 KillMode=mixed
 TimeoutStopSec=150
+OOMPolicy=continue
 
 # The daemon's own, line for line, whose reasons are in its unit: `go test ./cmd/garam-bot` compares them.
 UMask=0077

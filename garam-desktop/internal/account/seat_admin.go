@@ -31,6 +31,13 @@ func (a SeatAdmin) Seats(ctx context.Context, org string) ([]organization.Seat, 
 	if err != nil {
 		return nil, err
 	}
+	me, err := api.MeWithResponse(ctx)
+	if err != nil {
+		return nil, errorx.Wrap(err, "read who is signed in", errorx.KindUnavailable)
+	}
+	if me.JSON200 == nil {
+		return nil, refusal(me.HTTPResponse, me.Body)
+	}
 	all := []organization.Seat{}
 	params := &platformsdk.ListBotSeatsParams{}
 	for range seatPages {
@@ -42,7 +49,7 @@ func (a SeatAdmin) Seats(ctx context.Context, org string) ([]organization.Seat, 
 			return nil, refusal(resp.HTTPResponse, resp.Body)
 		}
 		for _, s := range resp.JSON200.Seats {
-			seat, err := organizationSeat(s)
+			seat, err := organizationSeat(s, me.JSON200.Grn)
 			if err != nil {
 				return nil, err
 			}
@@ -57,7 +64,8 @@ func (a SeatAdmin) Seats(ctx context.Context, org string) ([]organization.Seat, 
 	return nil, errorx.New(errorx.KindUnavailable, "the list of seats does not end")
 }
 
-func organizationSeat(s platformsdk.BotSeat) (organization.Seat, error) {
+// organizationSeat is s as the account whose GRN me is reads it.
+func organizationSeat(s platformsdk.BotSeat, me string) (organization.Seat, error) {
 	id, err := identifier(s.Id)
 	if err != nil {
 		return organization.Seat{}, err
@@ -77,13 +85,14 @@ func organizationSeat(s platformsdk.BotSeat) (organization.Seat, error) {
 	if b := s.Bot; b != nil {
 		seat.Bot = &organization.SeatBot{
 			GRN: b.Grn, Name: b.Name, Owner: contactName(b.Owner), AcceptedVersion: b.AcceptedVersion,
+			Mine: b.Owner.Id == me,
 		}
 		if b.DeclinedVersion != nil {
 			seat.Bot.DeclinedVersion = *b.DeclinedVersion
 		}
 	}
 	if r := s.Request; r != nil {
-		seat.Request = &organization.SeatRequest{ID: r.Id, Member: contactName(r.Member), Version: r.Version}
+		seat.Request = &organization.SeatRequest{ID: r.Id, Member: contactName(r.Member), Version: r.Version, Mine: r.Member.Id == me}
 	}
 	if w := s.Waiting; w != nil {
 		seat.Waiting = &organization.SeatWaiting{Tasks: w.Tasks, Messages: w.Messages}
@@ -141,10 +150,10 @@ func (a SeatAdmin) SeatRights(ctx context.Context, org, seat string) ([]organiza
 }
 
 // CreateSeat implements organization.SeatDirectory.
-func (a SeatAdmin) CreateSeat(ctx context.Context, org string, d organization.SeatDraft) error {
+func (a SeatAdmin) CreateSeat(ctx context.Context, org string, d organization.SeatDraft) (organization.SeatMade, error) {
 	api, err := a.api(ctx)
 	if err != nil {
-		return err
+		return organization.SeatMade{}, err
 	}
 	body := platformsdk.BotSeatDraft{Terms: seatTerms(d.Terms), About: optional(d.About)}
 	if len(d.Teams) > 0 {
@@ -152,9 +161,34 @@ func (a SeatAdmin) CreateSeat(ctx context.Context, org string, d organization.Se
 	}
 	resp, err := api.CreateBotSeatWithResponse(ctx, org, body)
 	if err != nil {
-		return errorx.Wrap(err, "make the seat", errorx.KindUnavailable)
+		return organization.SeatMade{}, errorx.Wrap(err, "make the seat", errorx.KindUnavailable)
 	}
-	return done(resp.HTTPResponse, resp.Body)
+	if resp.JSON201 == nil {
+		return organization.SeatMade{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	// The seat is made from here on: an error would have the screen
+	// make another.
+	seat, err := identifier(resp.JSON201.Id)
+	if err == nil {
+		err = addTeamRights(ctx, api, org, seat, d.Teams)
+	}
+	return organization.SeatMade{TeamsFailed: len(d.Teams) > 0 && err != nil}, nil
+}
+
+// addTeamRights adds the rights of each of teams to what seat's bot may
+// be given. The API answers one that is listed already as it stands.
+func addTeamRights(ctx context.Context, api *platformsdk.ClientWithResponses, org, seat string, teams []string) error {
+	for _, team := range teams {
+		resp, err := api.AddBotSeatRightWithResponse(ctx, org, seat,
+			platformsdk.BotSeatRightDraft{Kind: platformsdk.BotSeatRightTeam, Resource: team})
+		if err != nil {
+			return errorx.Wrap(err, "add the team's rights", errorx.KindUnavailable)
+		}
+		if err := done(resp.HTTPResponse, resp.Body); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func seatTerms(t organization.SeatTerms) platformsdk.BotSeatTerms {
@@ -192,37 +226,62 @@ func (a SeatAdmin) ShowSeatInstructions(ctx context.Context, org, seat string, s
 	return a.patch(ctx, org, seat, platformsdk.BotSeatPatch{InstructionsShown: &shown})
 }
 
-// AddSeatTeam implements organization.SeatDirectory.
-func (a SeatAdmin) AddSeatTeam(ctx context.Context, org, seat, team string) error {
-	return a.changeTeams(ctx, org, seat, func(teams []string) []string {
-		if slices.Contains(teams, team) {
-			return teams
-		}
-		return append(teams, team)
-	})
-}
-
-// RemoveSeatTeam implements organization.SeatDirectory.
-func (a SeatAdmin) RemoveSeatTeam(ctx context.Context, org, seat, team string) error {
-	return a.changeTeams(ctx, org, seat, func(teams []string) []string {
-		return slices.DeleteFunc(teams, func(t string) bool { return t == team })
-	})
-}
-
-// changeTeams writes seat's teams as change makes them of the ones the
-// account reads now. The API takes the whole list, and keeps the seat
-// in the teams the account may not read (ADR-0394).
-func (a SeatAdmin) changeTeams(ctx context.Context, org, seat string, change func([]string) []string) error {
+// SetSeatTeams implements organization.SeatDirectory. The API takes
+// the whole list of teams, and keeps the seat in those the account may
+// not read (ADR-0394). The rights of a team left are taken off before
+// the teams are written, so a call that stopped is made whole by the
+// same call again.
+func (a SeatAdmin) SetSeatTeams(ctx context.Context, org, seat string, teams []string) error {
 	s, err := a.seat(ctx, org, seat)
 	if err != nil {
 		return err
 	}
-	teams := []string{}
-	for _, t := range s.Teams {
-		teams = append(teams, t.Id)
+	api, err := a.api(ctx)
+	if err != nil {
+		return err
 	}
-	teams = change(teams)
-	return a.patch(ctx, org, seat, platformsdk.BotSeatPatch{Teams: &teams})
+	var left []string
+	for _, t := range s.Teams {
+		if !slices.Contains(teams, t.Id) {
+			left = append(left, t.Id)
+		}
+	}
+	if err := removeTeamRights(ctx, api, org, seat, left); err != nil {
+		return err
+	}
+	if teams == nil {
+		teams = []string{}
+	}
+	if err := a.patch(ctx, org, seat, platformsdk.BotSeatPatch{Teams: &teams}); err != nil {
+		return err
+	}
+	return addTeamRights(ctx, api, org, seat, teams)
+}
+
+func removeTeamRights(ctx context.Context, api *platformsdk.ClientWithResponses, org, seat string, teams []string) error {
+	if len(teams) == 0 {
+		return nil
+	}
+	list, err := api.ListBotSeatRightsWithResponse(ctx, org, seat)
+	if err != nil {
+		return errorx.Wrap(err, "list the seat's rights", errorx.KindUnavailable)
+	}
+	if list.JSON200 == nil {
+		return refusal(list.HTTPResponse, list.Body)
+	}
+	for _, r := range list.JSON200.Rights {
+		if r.Kind != platformsdk.BotSeatRightTeam || !slices.Contains(teams, r.Resource) {
+			continue
+		}
+		resp, err := api.RemoveBotSeatRightWithResponse(ctx, org, seat, r.Id)
+		if err != nil {
+			return errorx.Wrap(err, "take the team's rights off", errorx.KindUnavailable)
+		}
+		if err := done(resp.HTTPResponse, resp.Body); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // AskForSeat implements organization.SeatDirectory.

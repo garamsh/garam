@@ -10,7 +10,9 @@ import (
 // screens of who keeps them read and change them. Each method passes
 // the platform's answer on, its refusal included. The members and teams
 // a seat takes are OrganizationService.Members and TeamService.Teams,
-// and what the account may do AdministrationService.Check.
+// what the account may do AdministrationService.Check, and a member's
+// own application RegisteredBotService.ApplyForSeat and
+// WithdrawSeatApplication.
 type SeatAdminService struct {
 	seats organization.SeatDirectory
 }
@@ -36,7 +38,7 @@ func (s *SeatAdminService) Rights(ctx context.Context, org, seat string) ([]orga
 }
 
 // Create makes a seat.
-func (s *SeatAdminService) Create(ctx context.Context, org string, draft organization.SeatDraft) error {
+func (s *SeatAdminService) Create(ctx context.Context, org string, draft organization.SeatDraft) (organization.SeatMade, error) {
 	return s.seats.CreateSeat(ctx, org, draft)
 }
 
@@ -51,14 +53,9 @@ func (s *SeatAdminService) SetShown(ctx context.Context, org, seat string, shown
 	return s.seats.ShowSeatInstructions(ctx, org, seat, shown)
 }
 
-// AddTeam puts a seat in the team whose GRN team is.
-func (s *SeatAdminService) AddTeam(ctx context.Context, org, seat, team string) error {
-	return s.seats.AddSeatTeam(ctx, org, seat, team)
-}
-
-// RemoveTeam takes a seat out of the team whose GRN team is.
-func (s *SeatAdminService) RemoveTeam(ctx context.Context, org, seat, team string) error {
-	return s.seats.RemoveSeatTeam(ctx, org, seat, team)
+// SetTeams puts a seat in the teams whose GRNs teams are.
+func (s *SeatAdminService) SetTeams(ctx context.Context, org, seat string, teams []string) error {
+	return s.seats.SetSeatTeams(ctx, org, seat, teams)
 }
 
 // Ask asks the member whose GRN member is to take a seat.

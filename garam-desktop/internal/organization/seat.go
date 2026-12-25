@@ -40,6 +40,8 @@ type SeatBot struct {
 	// DeclinedVersion is the later version the owner declined, 0 for
 	// none.
 	DeclinedVersion int `json:"declinedVersion,omitempty"`
+	// Mine says the signed-in account owns it.
+	Mine bool `json:"mine,omitempty"`
 }
 
 // SeatRequest is the live request or application of a seat.
@@ -48,6 +50,8 @@ type SeatRequest struct {
 	// Member names who is asked or applies.
 	Member  string `json:"member"`
 	Version int    `json:"version"`
+	// Mine says it names the signed-in account.
+	Mine bool `json:"mine,omitempty"`
 }
 
 // SeatWaiting is how much waits for the next bot of a seat.
@@ -74,6 +78,13 @@ type SeatDraft struct {
 	Teams []string `json:"teams"`
 }
 
+// SeatMade is how making a seat went beside the seat.
+type SeatMade struct {
+	// TeamsFailed says the seat was made and not every team's rights
+	// were added to what its bot may be given.
+	TeamsFailed bool `json:"teamsFailed"`
+}
+
 // SeatRight is one entry of what a seat's bot may be given.
 type SeatRight struct {
 	ID   string `json:"id"`
@@ -97,17 +108,19 @@ type SeatDirectory interface {
 	SeatTerms(ctx context.Context, org, seat string) (SeatTerms, error)
 	// SeatRights answers what seat's bot may be given.
 	SeatRights(ctx context.Context, org, seat string) ([]SeatRight, error)
-	// CreateSeat makes an open seat.
-	CreateSeat(ctx context.Context, org string, draft SeatDraft) error
+	// CreateSeat makes an open seat in the draft's teams, and adds each
+	// team's rights to what its bot may be given. An error says no seat
+	// was made.
+	CreateSeat(ctx context.Context, org string, draft SeatDraft) (SeatMade, error)
 	// ChangeSeatTerms writes the version after version, the one read.
 	ChangeSeatTerms(ctx context.Context, org, seat string, version int, terms SeatTerms) error
 	// ShowSeatInstructions says whether every member may read the
 	// instructions while seat is open.
 	ShowSeatInstructions(ctx context.Context, org, seat string, shown bool) error
-	// AddSeatTeam puts seat in team.
-	AddSeatTeam(ctx context.Context, org, seat, team string) error
-	// RemoveSeatTeam takes seat out of team.
-	RemoveSeatTeam(ctx context.Context, org, seat, team string) error
+	// SetSeatTeams puts seat in teams and in no other the account may
+	// read, and makes the teams' rights of what its bot may be given
+	// follow.
+	SetSeatTeams(ctx context.Context, org, seat string, teams []string) error
 	// AskForSeat asks member to take seat with the rights confirmed.
 	AskForSeat(ctx context.Context, org, seat, member string, version int, rights []string) error
 	// TakeBackSeatRequest ends a request of the organization's.

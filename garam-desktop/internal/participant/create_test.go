@@ -298,3 +298,28 @@ func TestRetire_RemovesTheBotAndKeepsTheParticipant(t *testing.T) {
 	assert.ErrorIs(t, s.Retire(t.Context(), participant.OwnerID), participant.ErrNotBot, "a person is none to retire")
 	assert.ErrorIs(t, s.Retire(t.Context(), "nobody"), participant.ErrUnknown)
 }
+
+func TestCreateBot_TakesTheIdentifierItIsGivenOrNone(t *testing.T) {
+	s := serviceOver(t, &bots{held: map[string]bool{}})
+
+	first, err := s.CreateBot(t.Context(), participant.NewBot{ID: "mira-k1", Name: "Mira"})
+	require.NoError(t, err)
+	_, err = s.CreateBot(t.Context(), participant.NewBot{ID: "mira-k1", Name: "Mira"})
+
+	assert.ErrorIs(t, err, participant.ErrTaken)
+	assert.Equal(t, "mira-k1", first.ID)
+}
+
+func TestRename_ChangesTheNameAloneAndOfABotAlone(t *testing.T) {
+	s := serviceOver(t, &bots{held: map[string]bool{}})
+	bot, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira"})
+	require.NoError(t, err)
+
+	require.NoError(t, s.Rename(t.Context(), bot.ID, " Reviewer "))
+	assert.ErrorIs(t, s.Rename(t.Context(), participant.OwnerID, "Reviewer"), participant.ErrNotBot)
+
+	all, err := s.List(t.Context())
+	require.NoError(t, err)
+	assert.Contains(t, all, participant.Participant{ID: bot.ID, Kind: participant.KindBot, Name: "Reviewer",
+		Role: bot.Role, Harness: bot.Harness})
+}

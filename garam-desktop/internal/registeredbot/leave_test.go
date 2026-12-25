@@ -71,7 +71,7 @@ func TestLeave_EndsEveryRegistrationWithTheOrganizationThroughTheEndedPath(t *te
 	h := &hub{}
 	// The platform is nil: this PC has left the organization, which is
 	// not asked.
-	service := registeredbot.NewService(repository, nil, h, nil, func() time.Time { return now })
+	service := registeredbot.NewService(repository, nil, h, noOrganizations{}, func() time.Time { return now }, registeredbot.PC{})
 
 	require.NoError(t, service.Leave(t.Context(), "acme"))
 
@@ -87,3 +87,5 @@ func TestLeave_EndsEveryRegistrationWithTheOrganizationThroughTheEndedPath(t *te
 	assert.Empty(t, h.removed, "leaving deletes no bot")
 	assert.ElementsMatch(t, []string{"acme/Ada", "acme/Waiting"}, h.ended, "the owner is told of each, and not again of the one that ended before")
 }
+
+func (h *hub) Given(context.Context, string) ([]registeredbot.Given, error) { return nil, nil }

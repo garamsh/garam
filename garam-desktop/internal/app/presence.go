@@ -87,7 +87,7 @@ func (r *presenceRoster) Members(ctx context.Context) ([]presence.Member, error)
 	}
 	members := []presence.Member{}
 	for _, reg := range all {
-		if reg.State == registeredbot.StateActive && reg.Bot != "" {
+		if reg.State == registeredbot.StateActive && reg.Bot != "" && reg.Paused == "" {
 			members = append(members, presence.Member{
 				Name: reg.Bot, GRN: account.RegisteredBotGRN(reg.Organization, reg.Slug), Registered: true,
 			})

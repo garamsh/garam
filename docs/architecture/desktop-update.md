@@ -8,16 +8,16 @@ does not start is undone.
 **Not built, but for two parts.** What an installed garam does today is
 [desktop-app.md](./desktop-app.md) §Packaging: the app says a newer
 version exists, a package manager installs it, and the package's
-postinstall restarts each person's daemon, which ends every bot's
-workspace. Built so far is a part of §A bot's runner and §What the
-runner keeps closed: a process for each workspace that holds its
-sandbox, egress proxy and log, with the lease, the narrower rule and the
-paths no workspace is shown. Of §Taking runners over, the daemon starts
-each runner through the user manager where its flags name a unit, takes
-it over at its next start and moves a workspace once its bot is idle.
-The packages install no such unit yet, so an installed daemon still
-starts each runner as its own child, which ends with it. No runner saves
-events yet. Each section below describes what
+postinstall restarts each person's daemon. Built so far is a part of
+§A bot's runner and §What the runner keeps closed: a process for each
+workspace that holds its sandbox, egress proxy and log, with the lease,
+the narrower rule and the paths no workspace is shown. Of §Taking
+runners over, the daemon starts each runner through the user manager,
+takes it over at its next start and moves a workspace once its bot is
+idle. The packages install the runners' unit and slice, so an update by
+the package manager ends no workspace, and the daemon's unit is of
+`Type=notify` with a watchdog. There is no launcher, no version beside
+the package's and no button. Each section below describes what
 [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
 decides, in the present tense of the finished design.
 
@@ -82,9 +82,11 @@ variable.
 - **Stopping a bot** goes from the daemon to the runner to the helper:
   SIGTERM, the grace, SIGKILL. Where the runner does not answer, the
   daemon stops its unit, which ends every process in its control group.
-- **Stopping all bots by hand** is
-  `systemctl --user stop garam-bots.slice`. Stopping the daemon alone
-  ends them through the lease below.
+- **Stopping all bots by hand** is two commands, in this order:
+  `systemctl --user stop garam-bot-daemon.service`, then
+  `systemctl --user stop garam-bots.slice`. A daemon that runs starts
+  the bots of a stopped slice again. Stopping the daemon alone ends
+  them through the lease below.
 
 ## What the runner keeps closed
 
@@ -430,8 +432,9 @@ that last passed. A bad end is any of these:
   data back, and goes on in its own window on the same view.
 - **The daemon** is a `Type=notify` unit, ready once it has taken the
   runners over and answers its socket. systemd starts it again after a
-  bad end, so going back takes no one's hand. The runners' lease
-  outlasts two failed starts and the pauses between them.
+  bad end, so going back takes no one's hand. Until it has answered on
+  its socket it says nothing, and after that every 10 seconds. The
+  runners' lease outlasts two failed starts and the pauses between them.
 - **After it confirmed, the app** is opened again by the person. The
   opening after the second bad end gets the version before.
 - **A PC that lost power** while a version was on trial counts as one
@@ -517,8 +520,16 @@ was cut off before it does anything else.
 - **An administrator turns in-app updates off** in
   `/etc/garam/update.conf`. The app then downloads nothing and says
   updates come with the system's.
-- **Removing the package** stops the units of everyone signed in. What
-  is left in a person's folder is started by nothing.
+- **Removing the package** stops the units of everyone signed in: the
+  daemon first, which would start a bot's unit again, and then
+  `garam-bots.slice`, which holds every bot's. What is left in a
+  person's folder is started by nothing.
+- **A package from before the runners put back** takes no runner over,
+  and would run each bot a second time beside one that goes on. The
+  daemon that is stopped for it reads its own installed unit file, sees
+  that the next daemon names no runner's unit, and ends every workspace
+  before it exits. Where no daemon ran meanwhile, the runners' two
+  minutes end them.
 - **AppArmor.** No profile names a path in a home, since any program of
   the person could put a file there and gain the user namespace. The
   launcher's profile stays on the process across its exec (§What the

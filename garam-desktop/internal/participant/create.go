@@ -95,8 +95,11 @@ func (s *service) create(ctx context.Context, bot NewBot) (Participant, error) {
 	if err := s.placeIn(ctx, &bot); err != nil {
 		return Participant{}, err
 	}
-	base := Slug(name, "bot")
-	for n := 1; n <= suffixes; n++ {
+	base, tries := Slug(name, "bot"), suffixes
+	if bot.ID != "" {
+		base, tries = bot.ID, 1
+	}
+	for n := 1; n <= tries; n++ {
 		p := Participant{
 			ID: Suffixed(base, n), Kind: KindBot, Name: name, Role: bot.Role, Harness: bot.Harness,
 			Look: bot.Look, WorkspaceKind: bot.WorkspaceKind,

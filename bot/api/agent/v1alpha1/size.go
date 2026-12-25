@@ -100,8 +100,13 @@ func cutOutput(output string, cut *Cut) (string, *Cut) {
 		return output, cut
 	}
 	begin, end := head(output, maxOutput/2), tail(output, maxOutput/2)
+	// An output the adapter already left a middle out of keeps the size it had before that.
+	size := len(output)
+	if cut != nil {
+		size = max(size, cut.Bytes)
+	}
 
-	return begin + end, &Cut{Bytes: len(output), At: len(begin)}
+	return begin + end, &Cut{Bytes: size, At: len(begin)}
 }
 
 func shorten(s string, most int) string {

@@ -6,6 +6,8 @@ set -eu
 
 package=$1
 unit=/usr/lib/systemd/user/garam-bot-daemon.service
+runner=/usr/lib/systemd/user/garam-bot-runner@.service
+slice=/usr/lib/systemd/user/garam-bots.slice
 policy=/usr/share/polkit-1/actions/sh.garam.bot.admit.policy
 
 fail() {
@@ -13,12 +15,14 @@ fail() {
 	exit 1
 }
 
-pacman -U --noconfirm "$package"
+pacman -U --noconfirm --assume-installed git "$package"
 
 for file in \
 	/usr/bin/garam-bot \
 	/usr/lib/garam-bot/claude-adapter \
 	"$unit" \
+	"$runner" \
+	"$slice" \
 	/usr/lib/tmpfiles.d/garam-bot.conf \
 	"$policy"
 do
@@ -36,7 +40,7 @@ for gone in daemon-start docker-group containers.conf; do
 done
 
 # A user manager reads the runtime directory of a logged-in account, which a container has none of.
-XDG_RUNTIME_DIR=$(mktemp -d) systemd-analyze --user verify "$unit" || fail "$unit does not verify"
+XDG_RUNTIME_DIR=$(mktemp -d) systemd-analyze --user verify "$unit" "$runner" "$slice" || fail "a unit does not verify"
 grep -qx 'WantedBy=default.target' "$unit" || fail "$unit is not a user service"
 ! grep -Eq '^(User|Group|SupplementaryGroups|ProtectHome)=' "$unit" || fail "$unit names an account, a group or hides the home"
 grep -q -- '--developer-mode-file=/etc/garam-bot/developer-mode' "$unit" || fail "$unit does not read the developer mode file"

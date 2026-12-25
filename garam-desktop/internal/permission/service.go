@@ -37,6 +37,7 @@ type service struct {
 	now           func() time.Time
 	organizations orgpolicy.Service
 	registrations Registrations
+	modelKey      func(ctx context.Context, secret string) (bool, error)
 }
 
 // Option changes what NewService makes.
@@ -66,6 +67,13 @@ func (s *service) Grant(ctx context.Context, g Grant) error {
 	g, err := s.resolve(ctx, g)
 	if err != nil {
 		return err
+	}
+	refused, err := s.withheld(ctx, g.Principal, g.Action, g.Resource)
+	if err != nil {
+		return err
+	}
+	if refused {
+		return ErrRegistered
 	}
 	return s.repository.AddGrant(ctx, g)
 }

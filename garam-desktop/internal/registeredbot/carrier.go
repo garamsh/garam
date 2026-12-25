@@ -18,7 +18,7 @@ func (s *service) Deliver(ctx context.Context) error {
 	}
 	var failed error
 	for _, r := range all {
-		if r.State != StateActive || r.Bot == "" {
+		if r.State != StateActive || r.Bot == "" || r.Paused != "" {
 			continue
 		}
 		if err := s.carry(ctx, r); err != nil {
@@ -36,7 +36,7 @@ func (s *service) Present(ctx context.Context) error {
 	}
 	var failed error
 	for _, r := range all {
-		if r.State != StateActive || r.Bot == "" {
+		if r.State != StateActive || r.Bot == "" || r.Paused != "" {
 			continue
 		}
 		if err := s.platform.Present(ctx, r.Organization, r.Slug, "online"); err != nil {

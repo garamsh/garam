@@ -69,6 +69,15 @@ contents:
     dst: /usr/lib/systemd/user/garam-bot-daemon.service
     file_info:
       mode: 0644
+  # Each Bot's workspace is a unit of its own, in one slice (ADR-0395).
+  - src: packaging/out/garam-bot/garam-bot-runner@.service
+    dst: /usr/lib/systemd/user/garam-bot-runner@.service
+    file_info:
+      mode: 0644
+  - src: packaging/out/garam-bot/garam-bots.slice
+    dst: /usr/lib/systemd/user/garam-bots.slice
+    file_info:
+      mode: 0644
   - src: packaging/out/garam-bot/daemon.env
     dst: /etc/garam-bot/daemon.env
     type: config|noreplace
@@ -162,6 +171,7 @@ overrides:
   deb:
     depends:
       - systemd
+      - git
       - ca-certificates
       - libgtk-4-1
       - libwebkitgtk-6.0-4
@@ -184,6 +194,7 @@ overrides:
   rpm:
     depends:
       - systemd
+      - git-core
       - ca-certificates
       - gtk4
       - webkitgtk6.0
@@ -206,6 +217,7 @@ overrides:
   archlinux:
     depends:
       - systemd
+      - git
       - ca-certificates
       - gtk4
       - webkitgtk-6.0

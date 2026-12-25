@@ -597,6 +597,16 @@ export interface MemoryLine {
 }
 
 /**
+ * MemoryPiece is one line of a memory file as the owner was shown it:
+ * the File, Number and Text of a MemoryView and its MemoryLine.
+ */
+export interface MemoryPiece {
+    "file": string;
+    "number": number;
+    "text": string;
+}
+
+/**
  * MemoryResult is what a change came to.
  */
 export interface MemoryResult {

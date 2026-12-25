@@ -317,7 +317,7 @@ func TestCreateBot_DeclaresTheNewBotWithTheNameThePersonTyped(t *testing.T) {
 	i := &identity{held: map[string]string{}}
 	personal := NewPersonalBotService(localPlace([]place.Bot{{Name: "bot"}}), hub, registrationList{}, i, nil)
 
-	made, err := NewParticipantService(hub, personal).CreateBot(t.Context(), participant.NewBot{Name: "검토 봇"})
+	made, err := NewParticipantService(hub, personal, nil).CreateBot(t.Context(), participant.NewBot{Name: "검토 봇"})
 
 	require.NoError(t, err)
 	assert.Equal(t, "bot", made.ID)
@@ -348,7 +348,7 @@ func TestSetLook_HasGaramHoldTheNewLookBesideTheName(t *testing.T) {
 	hub := participant.NewService(participantsqlite.New(db), daemonBots{})
 	i := &identity{held: map[string]string{}}
 	personal := NewPersonalBotService(localPlace([]place.Bot{{Name: "bot"}}), hub, registrationList{}, i, nil)
-	participants := NewParticipantService(hub, personal)
+	participants := NewParticipantService(hub, personal, nil)
 	_, err = participants.CreateBot(t.Context(), participant.NewBot{Name: "검토 봇"})
 	require.NoError(t, err)
 

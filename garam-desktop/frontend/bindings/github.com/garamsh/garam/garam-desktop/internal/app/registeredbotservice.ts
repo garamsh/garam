@@ -23,6 +23,21 @@ import * as registeredbot$0 from "../registeredbot/models.js";
 import * as $models from "./models.js";
 
 /**
+ * AcceptSeat fills the seat of the organization's request, read at
+ * version, on this PC.
+ */
+export function AcceptSeat(org: string, request: string, version: number, c: registeredbot$0.Choice): $CancellablePromise<void> {
+    return $Call.ByID(3056024833, org, request, version, c);
+}
+
+/**
+ * AcceptSeatTerms accepts a filled seat's later instructions.
+ */
+export function AcceptSeatTerms(org: string, seat: string, version: number): $CancellablePromise<void> {
+    return $Call.ByID(1647901608, org, seat, version);
+}
+
+/**
  * AccessRecord answers who opened the bot's mailbox or chat, the newest
  * first.
  */
@@ -37,6 +52,34 @@ export function AccessRecord(bot: string): $CancellablePromise<botaccess$0.Entry
  */
 export function AccessStatus(bot: string): $CancellablePromise<botaccess$0.Queue> {
     return $Call.ByID(3272314868, bot);
+}
+
+/**
+ * ApplyForSeat applies for an open seat, or for a new one.
+ */
+export function ApplyForSeat(org: string, a: registeredbot$0.Application): $CancellablePromise<void> {
+    return $Call.ByID(2921925450, org, a);
+}
+
+/**
+ * BringSeatBot has the bot of a filled seat run on this PC.
+ */
+export function BringSeatBot(org: string, seat: string, c: registeredbot$0.Choice): $CancellablePromise<void> {
+    return $Call.ByID(4010570670, org, seat, c);
+}
+
+/**
+ * DeclineSeat declines the organization's request.
+ */
+export function DeclineSeat(org: string, request: string, version: number): $CancellablePromise<void> {
+    return $Call.ByID(3713611583, org, request, version);
+}
+
+/**
+ * DeclineSeatTerms declines them.
+ */
+export function DeclineSeatTerms(org: string, seat: string, version: number): $CancellablePromise<void> {
+    return $Call.ByID(2597565794, org, seat, version);
 }
 
 /**
@@ -64,9 +107,38 @@ export function Refresh(): $CancellablePromise<void> {
 }
 
 /**
+ * RemoveFromSeat takes the bot out of its seat. It stays on this PC.
+ */
+export function RemoveFromSeat(org: string, seat: string): $CancellablePromise<void> {
+    return $Call.ByID(2683357441, org, seat);
+}
+
+/**
  * Request offers a bot to the organization by its SOUL. An
  * administrator reads it and accepts or refuses.
  */
 export function Request(org: string, o: $models.Offer): $CancellablePromise<registeredbot$0.Registration> {
     return $Call.ByID(1708093225, org, o);
+}
+
+/**
+ * Seats answers the seats that wait on the owner or hold their bot.
+ */
+export function Seats(): $CancellablePromise<registeredbot$0.SeatView[] | null> {
+    return $Call.ByID(849931406);
+}
+
+/**
+ * SeenWithheld forgets, of what was taken from the bot of the
+ * registration id, what the owner was shown.
+ */
+export function SeenWithheld(id: string, shown: registeredbot$0.Given[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2097058408, id, shown);
+}
+
+/**
+ * WithdrawSeatApplication takes an application back.
+ */
+export function WithdrawSeatApplication(org: string, request: string, version: number): $CancellablePromise<void> {
+    return $Call.ByID(3631687311, org, request, version);
 }

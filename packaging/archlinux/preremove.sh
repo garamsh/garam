@@ -20,5 +20,7 @@ systemctl --global disable garam-bot-daemon.service 2>/dev/null || true
 if [ -d /run/systemd/system ]; then
 	for person in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'); do
 		user_systemctl "$person" stop garam-bot-daemon.service || true
+		# Its bots' workspaces, which run on without it (ADR-0395).
+		user_systemctl "$person" stop garam-bots.slice || true
 	done
 fi

@@ -48,6 +48,12 @@ func (silentBots) Read(context.Context, string, string) (message.Result, error) 
 	return message.Result{}, message.ErrGone
 }
 func (silentBots) Take(context.Context, string, string) error { return nil }
+
+func (silentBots) Steps(context.Context, string, string, int64) (message.StepChanges, error) {
+	return message.StepChanges{}, nil
+}
+
+func (silentBots) Stop(context.Context, string, string) error { return message.ErrGone }
 func (silentBots) Forget(context.Context, string, []string) (string, error) {
 	return "", nil
 }

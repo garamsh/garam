@@ -112,6 +112,7 @@ func (r *Repository) DeleteMessages(ctx context.Context, ids []string) error {
 			"UPDATE messages SET replied_to = NULL WHERE replied_to IN (SELECT value FROM json_each(?))",
 			"DELETE FROM registered_bot_mail WHERE message IN (SELECT value FROM json_each(?))",
 			"DELETE FROM tool_uses WHERE task IN (SELECT value FROM json_each(?))",
+			"DELETE FROM work_steps WHERE message IN (SELECT value FROM json_each(?))",
 			"DELETE FROM tasks WHERE message IN (SELECT value FROM json_each(?))",
 			// message_files go with their message.
 			"DELETE FROM messages WHERE id IN (SELECT value FROM json_each(?))",

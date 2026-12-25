@@ -98,6 +98,15 @@ export interface Conversation {
 }
 
 /**
+ * Cut says an output was cut: its bytes before, and where the part left
+ * out stood.
+ */
+export interface Cut {
+    "bytes": number;
+    "at": number;
+}
+
+/**
  * Deletion says what a deleted chat left.
  */
 export interface Deletion {
@@ -504,6 +513,46 @@ export enum State {
 };
 
 /**
+ * Step is one step of a work, in the words of the bot's daemon.
+ */
+export interface Step {
+    "id": string;
+
+    /**
+     * Parent is the step of the subagent this one is of, empty for none.
+     */
+    "parent"?: string;
+    "name"?: string;
+    "tool"?: string;
+
+    /**
+     * Server says the tool is a tool server's.
+     */
+    "server"?: boolean;
+    "kind"?: string;
+    "label"?: string;
+    "title"?: string;
+    "subject"?: string;
+    "command"?: string;
+
+    /**
+     * State is running, done, failed or cancelled, and may be one this
+     * hub does not know.
+     */
+    "state": string;
+    "output"?: string;
+
+    /**
+     * OutputCut is the output's size before it was cut to its beginning
+     * and end; with no Output, one that is no longer kept.
+     */
+    "outputCut"?: Cut | null;
+    "exitCode"?: number | null;
+    "startedAt": string;
+    "endedAt"?: string | null;
+}
+
+/**
  * TaskState says how far a bot's task has come.
  */
 export enum TaskState {
@@ -546,3 +595,67 @@ export interface Upload {
      */
     "data": string | null;
 }
+
+/**
+ * Work is one work of a bot.
+ */
+export interface Work {
+    /**
+     * Message is the message the bot does it for.
+     */
+    "message": string;
+    "bot": string;
+
+    /**
+     * Name is what the bot named it, empty for none, and Done and Total
+     * how many of its parts are done of how many, where the bot said.
+     */
+    "name": string;
+    "done"?: number | null;
+    "total"?: number | null;
+    "state": WorkState;
+    "startedAt"?: string | null;
+    "endedAt"?: string | null;
+
+    /**
+     * NewsAt is when the bot's daemon last heard of anything the work
+     * did, none where it says none.
+     */
+    "newsAt"?: string | null;
+
+    /**
+     * Steps counts every step the work had, those no longer kept among
+     * them.
+     */
+    "steps": number;
+}
+
+/**
+ * WorkState says how a work stands.
+ */
+export enum WorkState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The states of a work.
+     *
+     * WorkWaiting has not begun: its bot is busy, or cannot run it yet.
+     */
+    WorkWaiting = "waiting",
+    WorkRunning = "running",
+    WorkDone = "done",
+    WorkFailed = "failed",
+
+    /**
+     * WorkStopping is one the owner asked to stop that has not ended.
+     */
+    WorkStopping = "stopping",
+
+    /**
+     * WorkStopped is one the owner stopped.
+     */
+    WorkStopped = "stopped",
+};

@@ -153,7 +153,12 @@ func (s *session) start() (err error) {
 			return err
 		}
 		s.tools[t.Name] = p
-		servers[t.Name] = map[string]string{"type": "http", "url": p.URL() + "/"}
+		server := map[string]any{"type": "http", "url": p.URL() + "/"}
+		if t.Socket != "" {
+			// In milliseconds. Without it Claude Code ends a call that has no answer after a minute.
+			server["timeout"] = harnessproxy.SocketCallLimit.Milliseconds()
+		}
+		servers[t.Name] = server
 	}
 	raw, err := json.Marshal(map[string]any{"mcpServers": servers})
 	if err != nil {
@@ -207,6 +212,9 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 // continues where resume is set, and returns how it ended. The harness's own notices of a task
 // that names a conversation are held in what it returns.
 func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, claudeID string, resume bool, emit func(v1alpha1.Event)) outcome {
+	// An earlier run of the task may have answered before it failed, as one of a conversation the harness
+	// cannot continue does. This one has no answer yet, so a stop of it is a stop.
+	agentserver.Settle(ctx, false)
 	var home agenthome.Task
 	var homeArgs []string
 	if s.spec.Home != nil {

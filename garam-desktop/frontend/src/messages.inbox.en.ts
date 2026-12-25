@@ -86,8 +86,8 @@ export const inboxEn = {
   "ask.title": "{name} asks you",
   "ask.register": "Send the application",
   "ask.apply":
-    "Apply to register {bot} with {organization} as {name}? An administrator there reads this SOUL, and nothing else of the bot, before accepting it.",
-  "ask.soul": "The SOUL the organization reads",
+    "Apply to {organization} for a seat named {name}, prepared from {bot}? An administrator there reads these instructions, and nothing else of the bot, before deciding.",
+  "ask.soul": "The instructions the organization reads",
   "ask.failed": "Couldn’t answer the ask: {reason}",
   "held.wants": "{sender} wants to message {recipient}",
   "held.allowAlways": "Always allow these two",

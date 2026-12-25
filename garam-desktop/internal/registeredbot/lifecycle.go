@@ -41,16 +41,16 @@ func (s *service) Sync(ctx context.Context) error {
 		return err
 	}
 	defer done()
+	failed := s.withhold(ctx)
 	all, err := s.repository.List(ctx)
 	if err != nil {
-		return err
+		return errors.Join(failed, err)
 	}
-	var failed error
+	failed = errors.Join(failed, s.keepSandboxed(ctx, all))
 	for _, r := range all {
 		if r.State == StateEnded {
-			// An end whose clean-up did not finish is finished again. An
-			// ended registration is never read again, so no later answer
-			// brings it back.
+			// An end whose clean-up did not finish is finished again. Only
+			// a seat that answers the bot is in it brings it back.
 			if !r.Disconnected {
 				if err := s.finish(ctx, r); err != nil {
 					failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("disconnect the bot %q", r.Name)))
@@ -60,13 +60,25 @@ func (s *service) Sync(ctx context.Context) error {
 					s.hub.Ended(ctx, r.Organization, r.Name)
 				}
 			}
+		}
+	}
+	claimed, err := s.syncSeats(ctx)
+	failed = errors.Join(failed, err)
+	if all, err = s.repository.List(ctx); err != nil {
+		return errors.Join(failed, err)
+	}
+	for _, r := range all {
+		// A registration a seat speaks for, or once did, is not read by
+		// the routes of before: a seat list that cannot be read leaves it
+		// as it is.
+		if r.State == StateEnded || r.Seat != "" || claimed[r.ID] {
 			continue
 		}
 		if err := s.sync(ctx, r); err != nil {
 			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("sync the registered bot %q", r.Name)))
 		}
 	}
-	return failed
+	return errors.Join(failed, s.bringMemories(ctx))
 }
 
 // sync follows what the organization says of r. Only an answer that
@@ -101,7 +113,7 @@ func (s *service) sync(ctx context.Context, r Registration) error {
 // runs on a member's PC, which does not change, so that is all there is
 // to tell. One that cannot be told does not keep the other back.
 func (s *service) tell(ctx context.Context, r Registration, remote Remote) error {
-	if r.Bot == "" || r.State != StateActive {
+	if r.Bot == "" || r.State != StateActive || r.Paused != "" {
 		return nil
 	}
 	isolated := s.isolate(ctx, &r)

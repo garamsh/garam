@@ -29,13 +29,13 @@ import (
 // finish keep their form whatever the number is.
 const RunnerProtocol = 1
 
-// oldestRunnerProtocol is the oldest number a provider still speaks: the one before RunnerProtocol, once
+// OldestRunnerProtocol is the oldest number a provider still speaks: the one before RunnerProtocol, once
 // there is one.
-const oldestRunnerProtocol = 1
+const OldestRunnerProtocol = 1
 
 // speaks reports whether this provider speaks the protocol, and can do more with its runner than have it finish.
 func speaks(protocol int) bool {
-	return oldestRunnerProtocol <= protocol && protocol <= RunnerProtocol
+	return OldestRunnerProtocol <= protocol && protocol <= RunnerProtocol
 }
 
 // The calls of a runner, HTTP on its control socket.
@@ -49,6 +49,9 @@ const (
 	runnerKillPath    = "/kill"    // POST
 	runnerEgressPath  = "/egress"  // PUT runnerEgressRules
 	runnerFinishPath  = "/finish"  // POST: the runner ends once its Bot has no task in hand
+	runnerBrowserPath = "/browser" // POST runnerBrowser, once, in place of the start
+	runnerPipePath    = "/pipe"    // POST: the connection is the browser's debugging pipe from the answer on
+	runnerNotePath    = "/note"    // PUT: what the state's Note is from then on
 )
 
 // The names in a runner's folder: the control socket, the version of the program to run, and what the
@@ -241,6 +244,22 @@ type runnerState struct {
 	// Workspace and what it was made from, empty before the start.
 	Workspace v1alpha1.Name `json:"workspace,omitempty"`
 	runnerMade
+	// Browser is what the runner runs in place of a workspace, nil for a workspace.
+	Browser *runnerBrowser `json:"browser,omitempty"`
+	// Note is what the browser's caller had it keep.
+	Note json.RawMessage `json:"note,omitempty"`
+}
+
+// runnerBrowser is a Bot's browser for a runner to run, which holds no workspace then.
+type runnerBrowser struct {
+	// Argv is the sandbox's command, and Egress the folder of its egress proxy, which reaches Hosts alone.
+	Argv   hostTexts `json:"argv"`
+	Egress hostText  `json:"egress"`
+	Hosts  []string  `json:"hosts"`
+	// Label is its caller's, who reads by it whose browser it is.
+	Label json.RawMessage `json:"label"`
+	// Version is the program's that the runner was asked to run.
+	Version string `json:"version"`
 }
 
 // runnerProcess is the process of a runner, as what started it or took it over holds it.
@@ -286,6 +305,33 @@ const leaseGrace = 10 * time.Second
 
 // runnerAnswers bounds a call that a runner answers at once.
 const runnerAnswers = 5 * time.Second
+
+// runnerStarts bounds the start of a runner, and of the sandbox it is given.
+const runnerStarts = 30 * time.Second
+
+func emptyRunnerDir(dir string) error {
+	if err := os.RemoveAll(dir); err != nil {
+		return err
+	}
+
+	return os.Mkdir(dir, 0o700)
+}
+
+// startUnit has start, a Config.StartRunner, start the runner on dir, of version, and takes its lease. One that
+// nobody reaches ends by itself, and before that another is started in its place.
+func startUnit(ctx context.Context, dir, version string, start func(context.Context, string) error) (*runnerClient, error) {
+	if err := emptyRunnerDir(dir); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(dir, runnerVersionName), []byte(version+"\n"), 0o600); err != nil {
+		return nil, err
+	}
+	if err := start(ctx, filepath.Base(dir)); err != nil {
+		return nil, fmt.Errorf("start the workspace's runner: %w", err)
+	}
+
+	return connectRunner(ctx, dir, runnerProcess{})
+}
 
 // connectRunner waits for the runner in dir to answer, checks that it speaks this protocol and takes its
 // lease. process is the runner's, not known where another than this process started it.
@@ -338,21 +384,32 @@ var errRunnerEnds = errors.New("the runner ends")
 
 // takeLease opens the connection that keeps the runner at socket going.
 func takeLease(ctx context.Context, socket string) (net.Conn, error) {
+	conn, _, err := openCall(ctx, socket, runnerLeasePath)
+	if err != nil {
+		return nil, fmt.Errorf("the runner's lease: %w", err)
+	}
+
+	return conn, nil
+}
+
+// openCall sends a request with no body whose connection stays open, and answers it with what reads it.
+func openCall(ctx context.Context, socket, path string) (net.Conn, *bufio.Reader, error) {
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "unix", socket)
 	if err != nil {
-		return nil, fmt.Errorf("the runner's lease: %w", err)
+		return nil, nil, err
 	}
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(deadline)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://runner"+runnerLeasePath, nil)
+	from := bufio.NewReader(conn)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://runner"+path, nil)
 	if err == nil {
 		err = req.Write(conn)
 	}
 	var res *http.Response
 	if err == nil {
-		res, err = http.ReadResponse(bufio.NewReader(conn), req) //nolint:bodyclose // the connection is held open
+		res, err = http.ReadResponse(from, req) //nolint:bodyclose // the connection is held open
 	}
 	switch {
 	case err != nil:
@@ -363,11 +420,11 @@ func takeLease(ctx context.Context, socket string) (net.Conn, error) {
 	}
 	if err != nil {
 		_ = conn.Close()
-		return nil, fmt.Errorf("the runner's lease: %w", err)
+		return nil, nil, err
 	}
 	_ = conn.SetDeadline(time.Time{})
 
-	return conn, nil
+	return conn, from, nil
 }
 
 // ask sends body, where it is not nil, and reads what the runner answers into answer.

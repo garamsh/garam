@@ -90,6 +90,9 @@ func (p Participant) GRN() grn.GRN {
 
 // NewBot is what a person gives to create a bot.
 type NewBot struct {
+	// ID is the identifier the bot is to hold, and empty takes the
+	// first free one made of Name. A held one is ErrTaken.
+	ID string `json:"-"`
 	// Name is the display name, which the identifier is made from.
 	Name string `json:"name"`
 	Role string `json:"role"`
@@ -115,6 +118,9 @@ type NewBot struct {
 	kind WorkspaceKind
 	// SessionFiles drops the bot's files with each task.
 	SessionFiles bool `json:"sessionFiles"`
+	// Sandboxed declares the bot as one that runs in no workspace
+	// without a sandbox.
+	Sandboxed bool `json:"-"`
 	// Look is how the page draws the bot.
 	Look string `json:"look"`
 }

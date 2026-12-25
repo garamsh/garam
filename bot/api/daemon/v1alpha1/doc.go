@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.39.0"
+const SpecRelease = "0.40.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -134,7 +134,7 @@ const (
 	MaxResult      = 1 << 20
 )
 
-// The bounds of the tools a client serves a Bot (TOOLS-1, CALL-3, CALL-5 to CALL-9).
+// The bounds of the tools a client serves a Bot (TOOLS-1, CALL-3, CALL-5 to CALL-9, CALL-11).
 const (
 	MaxTools = 128
 	// MaxInstructions is the most bytes of a list's instructions (TOOLS-6).
@@ -142,8 +142,10 @@ const (
 	MaxToolPayload   = 1 << 20
 	MaxOpenToolCalls = 16
 	ToolClaimWindow  = 5 * time.Second
-	ToolCallTimeout  = 2 * time.Minute
-	MaxToolCallsWait = 50
+	// ToolHandoverWindow is how long a call waits for the client that serves next (CALL-11).
+	ToolHandoverWindow = time.Minute
+	ToolCallTimeout    = 2 * time.Minute
+	MaxToolCallsWait   = 50
 )
 
 // The codes of a tool error the harness is answered (CALL-8). The enumeration is open (VER-5).
@@ -158,6 +160,9 @@ const (
 
 // ToolCallsPath is the path, below Prefix, a client polls for calls (CALL-3).
 const ToolCallsPath = "/toolcalls"
+
+// ToolHandoverPath is the path, below Prefix, a client says at that another serves the tools next (CALL-11).
+const ToolHandoverPath = ToolCallsPath + "/handover"
 
 // The modes of a stop (STOP-5).
 const (

@@ -9,11 +9,13 @@ import (
 	"errors"
 	"log/slog"
 	"os/user"
+	"slices"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -31,6 +33,8 @@ type PlaceService struct {
 	// the bots with no tokens of their model key left for the day.
 	pauses Pauses
 	spent  func(ctx context.Context) (map[string]bool, error)
+	// seats is nil where no bot fills a seat.
+	seats SeatBots
 }
 
 // Pauses is what goes on for a bot beside its own work. errand.Service
@@ -67,9 +71,10 @@ func WithChats(chats chatEnder) PlaceOption { return func(s *PlaceService) { s.c
 // in the system's file manager. A bot it makes is
 // declared to garam as the person's own, and one it deletes is deleted
 // there, through personal, which is nil where this PC has no account.
+// seats is nil where no bot fills a seat.
 func NewPlaceService(client *place.Client, personal personalRecord,
-	reveal func(folder string) error, opts ...PlaceOption) *PlaceService {
-	s := &PlaceService{client: client, personal: personal, reveal: reveal}
+	reveal func(folder string) error, seats SeatBots, opts ...PlaceOption) *PlaceService {
+	s := &PlaceService{client: client, personal: personal, reveal: reveal, seats: seats}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -249,8 +254,43 @@ func (s *PlaceService) CreateBot(ctx context.Context, name string, form place.Se
 	return nil
 }
 
+// SeatBots says which bots fill a seat of an organization.
+type SeatBots interface {
+	Seated(ctx context.Context, bot string) (bool, error)
+	// BotDeleted gives up the seat of a bot that was deleted.
+	BotDeleted(ctx context.Context, bot string) error
+}
+
+// seatKeeps refuses a form that changes what a seat's bot is told, or
+// puts it on an engine a seat's bot does not run on (ADR-0394 decisions
+// 8 and 10).
+func (s *PlaceService) seatKeeps(ctx context.Context, name string, form place.Settings) error {
+	if s.seats == nil {
+		return nil
+	}
+	seated, err := s.seats.Seated(ctx, name)
+	if err != nil || !seated {
+		return err
+	}
+	if !slices.Contains(seatEngines, form.Definition.Harness) {
+		return registeredbot.ErrSeatEngine
+	}
+	held, err := s.Settings(ctx, name)
+	if err != nil {
+		return err
+	}
+	was := held.Settings.Definition
+	if form.Definition.Soul != was.Soul || form.Definition.Instructions != was.Instructions {
+		return registeredbot.ErrSeatInstructions
+	}
+	return nil
+}
+
 // UpdateBot changes the Bot name to the form after its current task.
 func (s *PlaceService) UpdateBot(ctx context.Context, name string, form place.Settings) (StopAnswer, error) {
+	if err := s.seatKeeps(ctx, name, form); err != nil {
+		return StopAnswer{}, err
+	}
 	err := s.client.UpdateBot(ctx, name, form)
 	if errors.Is(err, place.ErrUnsupported) {
 		return StopAnswer{AfterCurrentUnsupported: true}, nil
@@ -350,6 +390,11 @@ func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string,
 	case errors.As(err, &step):
 		slog.WarnContext(ctx, "a bot was stopped and not deleted", "bot", name, "error", err)
 		return DeleteAnswer{Left: step.Step, Mounted: errors.Is(err, place.ErrFolderMounted), Kept: kept}, nil
+	}
+	if err == nil && outcome == place.Deleted && s.seats != nil {
+		if err := s.seats.BotDeleted(context.WithoutCancel(ctx), name); err != nil {
+			slog.WarnContext(ctx, "the deleted bot's seat was not given up", "bot", name, "error", err)
+		}
 	}
 	if err == nil && outcome == place.Deleted && personal {
 		s.personal.deleted(context.WithoutCancel(ctx), name)

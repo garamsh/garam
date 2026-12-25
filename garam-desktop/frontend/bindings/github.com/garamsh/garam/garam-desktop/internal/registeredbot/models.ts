@@ -24,6 +24,137 @@ export interface AI {
 }
 
 /**
+ * Application is a member's asking for a seat: an open one by its ID
+ * and the version read, or a new one by its terms.
+ */
+export interface Application {
+    "seat": string;
+    "version": number;
+    "name": string;
+    "job": string;
+
+    /**
+     * Instructions is what the new seat's bot would be told.
+     */
+    "instructions": string;
+}
+
+/**
+ * Choice is what the owner fills a seat with on this PC. garam is told
+ * the engine and the model, and never the account.
+ */
+export interface Choice {
+    /**
+     * Engine is the engine's catalog ID. Empty is the personal bot's,
+     * or the default.
+     */
+    "engine": string;
+
+    /**
+     * Model is one of the engine's, empty for the engine's own.
+     */
+    "model": string;
+
+    /**
+     * Account is the engine account of this PC, empty for the one in use.
+     */
+    "account": string;
+
+    /**
+     * WorkspaceKind is where the bot works, empty for the PC's default.
+     */
+    "workspaceKind": string;
+
+    /**
+     * Personal is the owner's bot the seat's bot is shown as one with,
+     * empty for a new one.
+     */
+    "personal": string;
+}
+
+/**
+ * Given is a connector or a secret of the owner's that a bot holds.
+ */
+export interface Given {
+    "kind": GivenKind;
+    "id": string;
+    "name": string;
+}
+
+/**
+ * GivenKind says what a Given is.
+ */
+export enum GivenKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The kinds of what the owner gives a bot.
+     */
+    GivenConnector = "connector",
+    GivenSecret = "secret",
+};
+
+/**
+ * LeftMemories is one read of them; Next reads on, empty at the end.
+ */
+export interface LeftMemories {
+    "pages": LeftMemory[] | null;
+    "next": string;
+
+    /**
+     * Unread says no bot reads these: this PC keeps its bots' memory.
+     */
+    "unread": boolean;
+}
+
+/**
+ * LeftMemory is a page garam still keeps of the memory of one of the
+ * owner's bots.
+ */
+export interface LeftMemory {
+    "id": string;
+    "organization": string;
+    "bot": string;
+    "path": string[] | null;
+    "title": string;
+    "body": string;
+    "changedAt": string;
+}
+
+/**
+ * PC is a PC of the member's, by its own word.
+ */
+export interface PC {
+    "id": string;
+    "name": string;
+}
+
+/**
+ * Paused is why this PC keeps a seat's bot and does not carry for it.
+ */
+export enum Paused {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The reasons a bot is paused.
+     *
+     * PausedElsewhere is a seat that names another PC of the owner's.
+     */
+    PausedElsewhere = "elsewhere",
+
+    /**
+     * PausedDeveloperMode is a PC that runs bots with no sandbox.
+     */
+    PausedDeveloperMode = "developer_mode",
+};
+
+/**
  * Registration is one of this PC's registered bots.
  */
 export interface Registration {
@@ -70,6 +201,153 @@ export interface Registration {
      * organization. The bot itself stays on this PC.
      */
     "disconnected": boolean;
+
+    /**
+     * Seat is the seat the bot fills or filled, empty for a registration
+     * the organization has not answered as a seat.
+     */
+    "seat": string;
+
+    /**
+     * Personal is the owner's bot this one is shown as one with.
+     */
+    "personal": string;
+
+    /**
+     * Paused is why this PC does not carry for the bot.
+     */
+    "paused": Paused;
+
+    /**
+     * Withheld is what of the owner's was taken from the bot, which they
+     * have not been shown to have seen.
+     */
+    "withheld": Given[] | null;
+}
+
+/**
+ * SeatRequest is one request of the organization's or one application
+ * of the member's. It is good once.
+ */
+export interface SeatRequest {
+    "id": string;
+
+    /**
+     * ByOrganization says the member's answer is waited for.
+     */
+    "byOrganization": boolean;
+    "version": number;
+    "at": string;
+}
+
+/**
+ * SeatState is where a seat stands with the signed-in member, as garam
+ * answers it (ADR-0394).
+ */
+export enum SeatState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The states of a seat as its member reads it.
+     *
+     * SeatAsked waits for the member's answer.
+     */
+    SeatAsked = "asked",
+
+    /**
+     * SeatApplied waits for the organization's.
+     */
+    SeatApplied = "applied",
+
+    /**
+     * SeatFilled holds the member's bot.
+     */
+    SeatFilled = "filled",
+
+    /**
+     * SeatRemoved says the member's bot was taken out.
+     */
+    SeatRemoved = "removed",
+};
+
+/**
+ * SeatView is a seat with what this PC holds of it.
+ */
+export interface SeatView {
+    "organization": string;
+
+    /**
+     * ID is what the organization's paths name the seat by.
+     */
+    "id": string;
+    "state": SeatState;
+
+    /**
+     * Terms is the last version.
+     */
+    "terms": Terms;
+
+    /**
+     * Accepted is the version the bot runs with, where that is not Terms.
+     */
+    "accepted": Terms | null;
+
+    /**
+     * Declined is the version the member declined for the bot, zero for
+     * none.
+     */
+    "declined": number;
+    "keeper": string;
+    "teams": string[] | null;
+
+    /**
+     * Request is the live one while asked or applied.
+     */
+    "request": SeatRequest | null;
+
+    /**
+     * Slug names the member's bot that is or was in the seat, empty for
+     * none.
+     */
+    "slug": string;
+
+    /**
+     * PC is where the bot runs, absent where no PC has said so.
+     */
+    "pc": PC | null;
+    "since": string;
+    "removedAt": string;
+
+    /**
+     * Bot is the bot of this PC that is or was in the seat, empty for
+     * none.
+     */
+    "bot": string;
+
+    /**
+     * Personal is the owner's bot shown as one with Bot, empty for none.
+     */
+    "personal": string;
+
+    /**
+     * Here says the seat names this PC.
+     */
+    "here": boolean;
+
+    /**
+     * Paused is why this PC does not carry for Bot, empty where it does.
+     */
+    "paused": Paused;
+
+    /**
+     * BringAgain says this PC is to make the seat's bot of a choice
+     * made for instructions that have changed since, so the owner brings
+     * the bot here again.
+     */
+    "bringAgain": boolean;
 }
 
 /**
@@ -88,3 +366,24 @@ export enum State {
     StateActive = "active",
     StateEnded = "ended",
 };
+
+/**
+ * Terms is one version of a seat's terms, which is what a seat's bot is
+ * told and what it is called.
+ */
+export interface Terms {
+    "version": number;
+    "name": string;
+
+    /**
+     * Job is what the seat is for. It gives no right.
+     */
+    "job": string;
+
+    /**
+     * Instructions is empty where Hidden.
+     */
+    "instructions": string;
+    "hidden": boolean;
+    "at": string;
+}

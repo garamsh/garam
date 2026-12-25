@@ -41,6 +41,12 @@ contents:
     dst: /usr/lib/garam/sluice
     file_info:
       mode: 0755
+  # What this version says of itself, the same bytes the release signs
+  # for the app's own update (ADR-0395).
+  - src: packaging/out/dist/update.json
+    dst: /usr/lib/garam/update.json
+    file_info:
+      mode: 0644
   # garam-bot's daemon, whose files `make package` takes from the pinned
   # module's packaging/ (ADR-0217 decision 4).
   - src: packaging/out/files/usr/bin/garam-bot

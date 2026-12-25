@@ -749,3 +749,21 @@ failure, which changes nothing.
   others are not told there, not even as a number. `waiting.tasks` stays
   the number of all of them, for a holder of `iam:bot.register` alone,
   as it is what their deletion of the seat gives back.
+- 2026-12-26 — decision 6 lists what the screen says the organization
+  sees, and garam also records the name of the PC a seat's bot runs on.
+  That name is answered to the seat's owner alone, in their own view of
+  their seats. No answer to another member carries it, so the list does
+  not name it.
+- 2026-12-26 — decision 9 has the desktop bring what garam held of a
+  bot's memory to the PC, and does not say what a tree that does not fit
+  the PC's becomes. The PC's holds one drawer under the bot's own: a top
+  page with pages under it becomes that drawer and all below it goes in
+  it, named by its path. A page with a file, values or a sheet, and one
+  changed both there and here, stay at garam, where its owner reads and
+  deletes them; the bot, whose memory is read on the PC, reads none of
+  them. A page the bot forgot on the PC before garam heard it was
+  brought over is not written again. garam lists 200 pages under one
+  page and no more, so a page that stays at garam keeps its place among
+  them, and the ordinary pages listed after the first 200 stay there
+  too. Nothing is brought to a bot its owner deleted, and a seat that
+  bot filled is given up.

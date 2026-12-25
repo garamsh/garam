@@ -185,6 +185,22 @@ func (r *Repository) SetHarness(ctx context.Context, id, harness string) error {
 	return nil
 }
 
+// SetName implements participant.Repository.
+func (r *Repository) SetName(ctx context.Context, id, name string) error {
+	result, err := r.db.ExecContext(ctx, "UPDATE participants SET name = ? WHERE id = ?", name, id)
+	if err != nil {
+		return fmt.Errorf("keep the name of %q: %w", id, err)
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("keep the name of %q: %w", id, err)
+	}
+	if changed == 0 {
+		return participant.ErrUnknown
+	}
+	return nil
+}
+
 // Remove implements participant.Repository.
 func (r *Repository) Remove(ctx context.Context, id string) error {
 	if _, err := r.db.ExecContext(ctx, "DELETE FROM participants WHERE id = ?", id); err != nil {

@@ -1,0 +1,59 @@
+package sqlite_test
+
+import (
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
+)
+
+func TestChoice_ComesBackAsItWasKept(t *testing.T) {
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	r := sqlite.New(db)
+	kept := registeredbot.Kept{
+		Choice:       registeredbot.Choice{Engine: "claude-code", Model: "sonnet", Account: "work", Personal: "mine"},
+		Organization: "acme", Seat: "s1", Request: "q1", Version: 2, Key: "ABCDEFGH",
+	}
+
+	require.NoError(t, r.Choose(t.Context(), kept))
+	got, ok, err := r.Choice(t.Context(), "acme", "s1")
+
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, kept, got)
+}
+
+func TestRegistration_KeepsThatItsBotIsGoneAndWhatOfItsMemoryMoved(t *testing.T) {
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	r := sqlite.New(db)
+	reg := registeredbot.Registration{ID: "r1", Organization: "acme", Slug: "s", Name: "Scout", State: registeredbot.StateActive}
+	require.NoError(t, r.Add(t.Context(), reg))
+	got, err := r.Get(t.Context(), "r1")
+	require.NoError(t, err)
+	require.False(t, got.Gone)
+
+	got.Gone = true
+	require.NoError(t, r.Save(t.Context(), got))
+	for _, version := range []int{1, 3} {
+		require.NoError(t, r.KeepMoved(t.Context(), "r1", registeredbot.MovedPage{ID: "p", Version: version}))
+	}
+
+	got, err = r.Get(t.Context(), "r1")
+	require.NoError(t, err)
+	assert.True(t, got.Gone)
+	moved, err := r.MovedMemory(t.Context(), "r1")
+	require.NoError(t, err)
+	assert.Equal(t, map[string]int{"p": 3}, moved)
+	other, err := r.MovedMemory(t.Context(), "r2")
+	require.NoError(t, err)
+	assert.Empty(t, other)
+}

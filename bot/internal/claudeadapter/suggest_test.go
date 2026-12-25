@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,4 +104,20 @@ func TestAdapter_AStopAfterTheAnswerLeavesItCompleted(t *testing.T) {
 	require.Equal(t, http.StatusAccepted, status)
 
 	require.Equal(t, v1alpha1.OutcomeCompleted, done(t, r.ended("s", "held")).Outcome)
+}
+
+func TestAdapter_AStopOfTheConversationStartedAnewIsAStop(t *testing.T) {
+	r := chatRig(t, t.TempDir())
+	r.turn(oneChat, "one", "the word is plum")
+	status, body := r.do(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{ID: "two", Conversation: oneChat, Input: []v1alpha1.Input{{Text: askTooLongHold}}, Suggest: true})
+	require.Equal(t, http.StatusAccepted, status, string(body))
+	require.Eventually(t, func() bool {
+		_, body := r.do(http.MethodGet, "sessions/s/events", nil)
+		return strings.Contains(string(body), "started anew")
+	}, time.Minute, 10*time.Millisecond)
+
+	status, _ = r.do(http.MethodPost, "sessions/s/tasks/two/stop", nil)
+	require.Equal(t, http.StatusAccepted, status)
+
+	require.Equal(t, v1alpha1.OutcomeStopped, done(t, r.ended("s", "two")).Outcome)
 }

@@ -71,7 +71,7 @@ func TestDeliver_KeepsWhoWroteEachMailAndTheTeamThatAnswers(t *testing.T) {
 		{ID: "m3", Person: "refunds", Team: team, Closed: true, Body: "The team is gone"},
 	}}
 	hub := &inbox{}
-	service := registeredbot.NewService(repository, platform, hub, nil, time.Now)
+	service := registeredbot.NewService(repository, platform, hub, noOrganizations{}, time.Now, registeredbot.PC{})
 
 	require.NoError(t, service.Deliver(t.Context()))
 
@@ -107,3 +107,11 @@ func TestDeliver_KeepsWhoWroteEachMailAndTheTeamThatAnswers(t *testing.T) {
 	_, err = service.Remote(t.Context(), "b2", "lk")
 	require.ErrorIs(t, err, registeredbot.ErrNotRegistered)
 }
+
+func (i *inbox) Given(context.Context, string) ([]registeredbot.Given, error) { return nil, nil }
+
+func (i *inbox) Hold(context.Context, string) (func(context.Context) error, error) {
+	return func(context.Context) error { return nil }, nil
+}
+
+func (i *inbox) KeepsMemory() bool { return false }

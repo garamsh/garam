@@ -116,6 +116,7 @@ func (m *Manager) Hold(ctx context.Context, kind string) error {
 		call.cancel()
 	}
 	m.mu.Unlock()
+	m.keep(ctx, kind, r)
 	select {
 	case r.sem <- struct{}{}:
 		<-r.sem
@@ -131,12 +132,19 @@ func (m *Manager) Release(ctx context.Context, kind string) error {
 	for _, i := range m.src.Targets(ctx) {
 		if i.Kind == kind {
 			m.mu.Lock()
-			defer m.mu.Unlock()
-			if !m.heldLocked(kind) {
+			held := m.heldLocked(kind)
+			if held {
+				// The page may have changed under the Bot's refs, so none of them is valid after.
+				m.releaseLocked(kind)
+			}
+			r := m.running[kind]
+			m.mu.Unlock()
+			if !held {
 				return ErrNotHeld
 			}
-			// The page may have changed under the Bot's refs, so none of them is valid after.
-			m.releaseLocked(kind)
+			if r != nil {
+				m.keep(ctx, kind, r)
+			}
 
 			return nil
 		}

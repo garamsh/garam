@@ -24,6 +24,9 @@ import (
 // unknown tool (interface 12's CALL-10).
 var ErrUnknownTool = errors.New("unknown tool")
 
+// ErrBusy is a bot of which as many requests wait as the place lets (Awaiting).
+var ErrBusy = errors.New("too many of the bot's requests wait")
+
 // UnknownToolCode is the JSON-RPC code MCP answers a call of an unknown tool with (CALL-10).
 const UnknownToolCode = jsonrpc.CodeInvalidParams
 
@@ -46,6 +49,13 @@ type Instructed interface {
 	// ControllerInstructions answers the instructions of bot's controller-mode entry tool, empty for none.
 	// It answers ErrUnknown as ControllerTools does.
 	ControllerInstructions(ctx context.Context, bot Bot, tool string) (string, error)
+}
+
+// Awaiting is a Sink that may learn of a bot's task later than the bot's first request.
+type Awaiting interface {
+	// AwaitTask returns once the sink knows of the task bot has in hand, or that it has none. It answers
+	// ErrBusy where too many of the bot's requests wait already, and ctx's error where that ends first.
+	AwaitTask(ctx context.Context, bot Bot) error
 }
 
 // ControllerConfig is what a Controller serves under.
@@ -203,6 +213,16 @@ func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) 
 		w.Header().Set(toolproxy.HeaderRetryAfter, strconv.Itoa(g.bots.retryAfter()))
 		writeError(w, http.StatusTooManyRequests, toolproxy.CodeTemporarilyUnavailable, "the bot's limit is reached")
 		return
+	}
+	if sink, ok := g.cfg.Sink.(Awaiting); ok {
+		// Its body is not read yet, so a caller that offered it alone has made no call.
+		if err := sink.AwaitTask(r.Context(), bot); errors.Is(err, ErrBusy) {
+			w.Header().Set(toolproxy.HeaderRetryAfter, "1")
+			writeError(w, http.StatusTooManyRequests, toolproxy.CodeTemporarilyUnavailable, "too many of the bot's requests wait")
+			return
+		} else if err != nil {
+			return // the caller is gone
+		}
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, toolproxy.MaxRequestBody)
 	server := g.server(bot, name, list, g.instructions(r.Context(), bot, name))

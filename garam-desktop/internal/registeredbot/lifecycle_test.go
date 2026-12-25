@@ -111,7 +111,7 @@ func accepted() *kept {
 func TestSync_KeepsTheBotAtOnceAndContainsItOnTheNextSyncWhereItCouldNotBe(t *testing.T) {
 	repository := accepted()
 	h := &steps{fail: map[string]bool{"contain": true}}
-	service := registeredbot.NewService(repository, organization{state: registeredbot.StateActive}, h, nil, time.Now)
+	service := registeredbot.NewService(repository, organization{state: registeredbot.StateActive}, h, noOrganizations{}, time.Now, registeredbot.PC{})
 
 	require.Error(t, service.Sync(t.Context()))
 	held := repository.all["r1"]
@@ -135,7 +135,7 @@ func TestSync_KeepsTheBotAtOnceAndContainsItOnTheNextSyncWhereItCouldNotBe(t *te
 func TestSync_RemovesABotItCouldNotKeep(t *testing.T) {
 	repository := &failing{kept: accepted(), saveFails: true}
 	h := &steps{}
-	service := registeredbot.NewService(repository, organization{state: registeredbot.StateActive}, h, nil, time.Now)
+	service := registeredbot.NewService(repository, organization{state: registeredbot.StateActive}, h, noOrganizations{}, time.Now, registeredbot.PC{})
 
 	require.Error(t, service.Sync(t.Context()))
 
@@ -150,7 +150,7 @@ func TestEnd_IsFinishedByTheNextSyncWhicheverStepFailedAndTheOwnerIsToldOnce(t *
 				"r1": {ID: "r1", Organization: "acme", Slug: "reg-1", Name: "Scout", State: registeredbot.StateActive, Bot: "b1"},
 			}}
 			h := &steps{fail: map[string]bool{step: true}}
-			service := registeredbot.NewService(repository, organization{state: registeredbot.StateActive}, h, nil, time.Now)
+			service := registeredbot.NewService(repository, organization{state: registeredbot.StateActive}, h, noOrganizations{}, time.Now, registeredbot.PC{})
 
 			require.Error(t, service.End(t.Context(), "r1"), "the clean-up could not finish")
 			assert.Equal(t, registeredbot.StateEnded, repository.all["r1"].State, "the bot has no standing meanwhile")
@@ -174,7 +174,7 @@ func TestSync_StopsAnEndedBotOnceHoweverOftenTheRestOfTheEndFails(t *testing.T) 
 		"r1": {ID: "r1", Organization: "acme", Slug: "reg-1", Name: "Scout", State: registeredbot.StateActive, Bot: "b1"},
 	}}
 	h := &steps{fail: map[string]bool{"release": true}}
-	service := registeredbot.NewService(repository, organization{state: registeredbot.StateEnded}, h, nil, time.Now)
+	service := registeredbot.NewService(repository, organization{state: registeredbot.StateEnded}, h, noOrganizations{}, time.Now, registeredbot.PC{})
 
 	for range 3 {
 		require.Error(t, service.Sync(t.Context()))
@@ -215,7 +215,7 @@ func TestLeave_BesideASyncThatReadTheRegistrationAsActiveStillEndsIt(t *testing.
 		case <-time.After(50 * time.Millisecond):
 		}
 	}}
-	service = registeredbot.NewService(repository, platform, h, nil, time.Now)
+	service = registeredbot.NewService(repository, platform, h, noOrganizations{}, time.Now, registeredbot.PC{})
 
 	require.NoError(t, service.Sync(t.Context()))
 	require.NoError(t, <-left)
@@ -269,7 +269,7 @@ func listen() *listening {
 func TestSync_AServerThatTakesNoAIIsToldOnceItDoes(t *testing.T) {
 	repository, org := active(), listen()
 	org.err = registeredbot.ErrUntold
-	service := registeredbot.NewService(repository, org, &running{steps: &steps{}, ai: opus}, nil, time.Now)
+	service := registeredbot.NewService(repository, org, &running{steps: &steps{}, ai: opus}, noOrganizations{}, time.Now, registeredbot.PC{})
 
 	require.NoError(t, service.Sync(t.Context()), "an older server is no failure of the bot's")
 	assert.Zero(t, repository.all["r1"].AI, "and nothing is kept as told")
@@ -284,7 +284,7 @@ func TestSync_AServerThatTakesNoAIIsToldOnceItDoes(t *testing.T) {
 func TestSync_AFailedTellingOfTheAIIsReportedAndRepeated(t *testing.T) {
 	repository, org := active(), listen()
 	org.err = errors.New("the server is away")
-	service := registeredbot.NewService(repository, org, &running{steps: &steps{}, ai: opus}, nil, time.Now)
+	service := registeredbot.NewService(repository, org, &running{steps: &steps{}, ai: opus}, noOrganizations{}, time.Now, registeredbot.PC{})
 
 	require.ErrorIs(t, service.Sync(t.Context()), org.err)
 	assert.Zero(t, repository.all["r1"].AI)
@@ -300,7 +300,7 @@ func TestSync_AnIsolationThatCannotBeToldDoesNotKeepTheAIBack(t *testing.T) {
 	r.Isolation = "on_this_pc"
 	repository.all["r1"] = r
 	org.isolation = errors.New("the server is away")
-	service := registeredbot.NewService(repository, org, &running{steps: &steps{}, ai: opus}, nil, time.Now)
+	service := registeredbot.NewService(repository, org, &running{steps: &steps{}, ai: opus}, noOrganizations{}, time.Now, registeredbot.PC{})
 
 	require.ErrorIs(t, service.Sync(t.Context()), org.isolation)
 
@@ -313,7 +313,7 @@ func TestSync_ABotWhoseAIThisPCDoesNotKnowIsNotToldOf(t *testing.T) {
 	r := repository.all["r1"]
 	r.AI = opus
 	repository.all["r1"] = r
-	service := registeredbot.NewService(repository, org, &running{steps: &steps{}}, nil, time.Now)
+	service := registeredbot.NewService(repository, org, &running{steps: &steps{}}, noOrganizations{}, time.Now, registeredbot.PC{})
 
 	require.NoError(t, service.Sync(t.Context()))
 
@@ -324,7 +324,7 @@ func TestSync_ABotThatIsNotOnThisPCIsKeptWithTheAIItsOrganizationAnswers(t *test
 	repository, org := active(), listen()
 	org.organization.ai, org.organization.told = opus, org.at
 	hub := &running{steps: &steps{}}
-	service := registeredbot.NewService(repository, org, hub, nil, time.Now)
+	service := registeredbot.NewService(repository, org, hub, noOrganizations{}, time.Now, registeredbot.PC{})
 
 	require.NoError(t, service.Sync(t.Context()))
 	assert.Equal(t, opus, repository.all["r1"].AI)
@@ -341,3 +341,16 @@ func TestSync_ABotThatIsNotOnThisPCIsKeptWithTheAIItsOrganizationAnswers(t *test
 	assert.Equal(t, hub.ai, repository.all["r1"].AI, "what this PC runs goes before the answer")
 	assert.Equal(t, []registeredbot.AI{hub.ai}, org.told)
 }
+
+// noOrganizations is a PC that joined none, which follows no seat.
+type noOrganizations struct{}
+
+func (noOrganizations) IDs(context.Context) ([]string, error) { return nil, nil }
+
+func (s *steps) Given(context.Context, string) ([]registeredbot.Given, error) { return nil, nil }
+
+func (s *steps) Hold(context.Context, string) (func(context.Context) error, error) {
+	return func(context.Context) error { return nil }, nil
+}
+
+func (s *steps) KeepsMemory() bool { return false }

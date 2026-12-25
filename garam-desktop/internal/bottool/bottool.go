@@ -107,6 +107,7 @@ type Documents interface {
 }
 
 type service struct {
+	leftMemory   func(bot string) bool
 	messages     Messages
 	participants Participants
 	documents    Documents
@@ -150,6 +151,12 @@ type Automations interface {
 
 // Option sets what NewService is given besides its parts.
 type Option func(*service)
+
+// WithLeftMemory has a bot's recall say that some of its memory is not
+// among what it lists, where left answers so.
+func WithLeftMemory(left func(bot string) bool) Option {
+	return func(s *service) { s.leftMemory = left }
+}
 
 // WithAutomations holds each task an automation's firing gives to the
 // tools that automation allows, before any other check (ADR-0320).

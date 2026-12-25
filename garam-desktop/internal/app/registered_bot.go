@@ -5,10 +5,13 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
@@ -41,6 +44,15 @@ type registeredHub struct {
 	// offered holds the automations a received message is offered to,
 	// made after the hub; nil offers it to none.
 	offered *receivedOffer
+	// memory is where the memory of bots is written on this PC; nil keeps
+	// none.
+	memory document.MemoryAdopter
+	// owners is what the owner gives bots, made after this hub.
+	owners *ownerGrants
+	// seats is the place a seat's bot is made in; nil makes none.
+	seats SeatPlace
+	// writing holds the bots whose instructions are being written.
+	writing *sync.Map
 }
 
 // receivedOffer is where a message a bot received is offered to the
@@ -49,7 +61,59 @@ type receivedOffer struct {
 	automations automation.Service
 }
 
+// ownerGrants is the connectors and secrets the owner gives bots.
+type ownerGrants struct {
+	connectors connectors.Service
+	secrets    secret.Service
+}
+
 var _ registeredbot.Hub = registeredHub{}
+
+// Given implements registeredbot.Hub.
+func (h registeredHub) Given(ctx context.Context, bot string) ([]registeredbot.Given, error) {
+	if h.owners == nil || h.owners.connectors == nil || h.owners.secrets == nil {
+		return nil, nil
+	}
+	connected, err := h.owners.connectors.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var given []registeredbot.Given
+	for _, c := range connected {
+		if slices.Contains(c.Bots, bot) {
+			given = append(given, registeredbot.Given{Kind: registeredbot.GivenConnector, ID: c.ID, Name: c.Name})
+		}
+	}
+	secrets, err := h.owners.secrets.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range secrets {
+		if k.Kind != secret.KindModel && slices.ContainsFunc(k.Uses, func(u secret.Use) bool { return u.Bot == bot }) {
+			given = append(given, registeredbot.Given{Kind: registeredbot.GivenSecret, ID: k.ID, Name: k.Name})
+		}
+	}
+	return given, nil
+}
+
+// TakeBack implements registeredbot.Hub. A bot the hub no longer knows
+// holds nothing it can use.
+func (h registeredHub) TakeBack(ctx context.Context, bot string, g registeredbot.Given) error {
+	if h.owners == nil {
+		return nil
+	}
+	var err error
+	switch g.Kind {
+	case registeredbot.GivenConnector:
+		err = h.owners.connectors.TakeBack(ctx, g.ID, bot)
+	case registeredbot.GivenSecret:
+		err = h.owners.secrets.TakeBack(ctx, g.ID, bot)
+	}
+	if errors.Is(err, participant.ErrUnknown) {
+		return nil
+	}
+	return err
+}
 
 // CreateBot implements registeredbot.Hub: a bot of its own, whose only
 // seed is the SOUL; it takes the PC's defaults for engine and workspace
@@ -289,6 +353,27 @@ func (signedOutPlatform) Reply(context.Context, string, string, string, string) 
 func (signedOutPlatform) Present(context.Context, string, string, string) error {
 	return errSignedOut
 }
+func (signedOutPlatform) Seats(context.Context) ([]registeredbot.Seat, error) {
+	return nil, errSignedOut
+}
+func (signedOutPlatform) Accept(context.Context, string, string, registeredbot.Acceptance) (registeredbot.Seat, error) {
+	return registeredbot.Seat{}, errSignedOut
+}
+func (signedOutPlatform) Decline(context.Context, string, string, int) error { return errSignedOut }
+func (signedOutPlatform) Apply(context.Context, string, registeredbot.Application) (registeredbot.Seat, error) {
+	return registeredbot.Seat{}, errSignedOut
+}
+func (signedOutPlatform) Withdraw(context.Context, string, string, int) error { return errSignedOut }
+func (signedOutPlatform) AcceptTerms(context.Context, string, string, int) (registeredbot.Seat, error) {
+	return registeredbot.Seat{}, errSignedOut
+}
+func (signedOutPlatform) DeclineTerms(context.Context, string, string, int) (registeredbot.Seat, error) {
+	return registeredbot.Seat{}, errSignedOut
+}
+func (signedOutPlatform) Move(context.Context, string, string, string, string, registeredbot.PC) (registeredbot.Seat, error) {
+	return registeredbot.Seat{}, errSignedOut
+}
+func (signedOutPlatform) Remove(context.Context, string, string, string) error { return errSignedOut }
 func (signedOutPlatform) Access(context.Context, string, string, botaccess.Entry) error {
 	return errSignedOut
 }
@@ -517,3 +602,64 @@ func (r registeredBots) Registered(ctx context.Context, bot string) (bool, error
 	_, _, found, err := r.registered.Standing(ctx, bot)
 	return found, err
 }
+
+// KeepsMemory implements registeredbot.Hub.
+func (h registeredHub) KeepsMemory() bool { return h.memory != nil }
+
+// KeepMemory implements registeredbot.Hub.
+func (h registeredHub) KeepMemory(ctx context.Context, bot string, p registeredbot.KeptPage) error {
+	// What is written for a bot that is gone is lost, so garam keeps it.
+	if h.seats != nil {
+		if _, err := h.seats.Describe(ctx, bot); errors.Is(err, place.ErrNotFound) {
+			return registeredbot.ErrBotGone
+		} else if err != nil {
+			return err
+		}
+	}
+	a := document.Adopted{ID: p.ID, Under: p.Under, Name: p.Name, Type: document.NodePage, Body: p.Body, Moved: p.Moved}
+	switch {
+	case p.Drawer:
+		a.Type = document.NodeDrawer
+	case p.Canvas && document.BodyOf(document.NodeCanvas, p.Body) == nil:
+		a.Type = document.NodeCanvas
+	}
+	err := h.memory.AdoptMemory(ctx, bot, a)
+	switch {
+	case errors.Is(err, document.ErrForgotten):
+		return registeredbot.ErrForgotten
+	case errors.Is(err, document.ErrMissing):
+		slog.WarnContext(ctx, "a page of memory brought over before is not on this PC, and stays at the organization",
+			"bot", bot, "page", p.ID)
+	case errorx.IsKind(err, errorx.KindInvalidArgument):
+		// The store read the page and will not take what it holds.
+		return errors.Join(registeredbot.ErrPageRefused, err)
+	}
+	return err
+}
+
+// MemoryAtGaram answers the pages of memory garam still keeps of the
+// owner's bots, those of an organization they left among them, from
+// page, empty for the first.
+func (s *RegisteredBotService) MemoryAtGaram(ctx context.Context, page string) (registeredbot.LeftMemories, error) {
+	return s.registered.Memories(ctx, page)
+}
+
+// DeleteMemoryAtGaram deletes one of those pages for good, with what is
+// under it.
+func (s *RegisteredBotService) DeleteMemoryAtGaram(ctx context.Context, id string) error {
+	return s.registered.DeleteMemory(ctx, id)
+}
+
+func (signedOutPlatform) MemoryPages(context.Context, string, string, string) ([]registeredbot.MemoryPage, error) {
+	return nil, errSignedOut
+}
+func (signedOutPlatform) MemoryPage(context.Context, string, string, string) (registeredbot.MemoryPage, error) {
+	return registeredbot.MemoryPage{}, errSignedOut
+}
+func (signedOutPlatform) ForgetMoved(context.Context, string, string, []registeredbot.MovedPage) ([]string, error) {
+	return nil, errSignedOut
+}
+func (signedOutPlatform) Memories(context.Context, string) (registeredbot.LeftMemories, error) {
+	return registeredbot.LeftMemories{}, errSignedOut
+}
+func (signedOutPlatform) DeleteMemory(context.Context, string) error { return errSignedOut }

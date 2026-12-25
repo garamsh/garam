@@ -2,6 +2,7 @@ package registeredbot_test
 
 import (
 	"context"
+	"maps"
 	"testing"
 	"time"
 
@@ -15,6 +16,22 @@ import (
 type kept struct {
 	registeredbot.Repository
 	all map[string]registeredbot.Registration
+	// moved holds the pages of memory kept as written.
+	moved map[string]int
+}
+
+func (k *kept) MovedMemory(context.Context, string) (map[string]int, error) {
+	out := map[string]int{}
+	maps.Copy(out, k.moved)
+	return out, nil
+}
+
+func (k *kept) KeepMoved(_ context.Context, _ string, m registeredbot.MovedPage) error {
+	if k.moved == nil {
+		k.moved = map[string]int{}
+	}
+	k.moved[m.ID] = m.Version
+	return nil
 }
 
 func (k *kept) List(context.Context) ([]registeredbot.Registration, error) {
@@ -71,7 +88,7 @@ func TestLeave_EndsEveryRegistrationWithTheOrganizationThroughTheEndedPath(t *te
 	h := &hub{}
 	// The platform is nil: this PC has left the organization, which is
 	// not asked.
-	service := registeredbot.NewService(repository, nil, h, nil, func() time.Time { return now })
+	service := registeredbot.NewService(repository, nil, h, noOrganizations{}, func() time.Time { return now }, registeredbot.PC{})
 
 	require.NoError(t, service.Leave(t.Context(), "acme"))
 
@@ -87,3 +104,11 @@ func TestLeave_EndsEveryRegistrationWithTheOrganizationThroughTheEndedPath(t *te
 	assert.Empty(t, h.removed, "leaving deletes no bot")
 	assert.ElementsMatch(t, []string{"acme/Ada", "acme/Waiting"}, h.ended, "the owner is told of each, and not again of the one that ended before")
 }
+
+func (h *hub) Given(context.Context, string) ([]registeredbot.Given, error) { return nil, nil }
+
+func (h *hub) Hold(context.Context, string) (func(context.Context) error, error) {
+	return func(context.Context) error { return nil }, nil
+}
+
+func (h *hub) KeepsMemory() bool { return false }

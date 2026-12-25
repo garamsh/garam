@@ -203,7 +203,7 @@ test("an application a bot asks to send is in Korean in the list and opened", as
               id: "a2",
               bot: "ada",
               question:
-                "Apply to register mira with acme as Painter? The organization reads this SOUL, and nothing else of the bot.",
+                "Apply to acme for a seat named Painter, prepared from mira? The organization reads these instructions, and nothing else of the bot.",
               choices: ["register", "leave"],
               state: "open",
               choice: "",
@@ -224,9 +224,9 @@ test("an application a bot asks to send is in Korean in the list and opened", as
   );
   fireEvent.click(await screen.findByRole("tab", { name: /알림/ }));
   const line = await screen.findByRole("button", {
-    name: /acme에 mira 봇을 등록 신청할까요\? 신청 이름: Painter/,
+    name: /acme에 자리를 신청할까요\? 자리 이름: Painter/,
   });
-  expect(line.textContent).not.toContain("Apply to register");
+  expect(line.textContent).not.toContain("Apply to acme");
   fireEvent.click(line);
 
   expect(screen.getByRole("button", { name: "신청 보내기" })).toBeTruthy();

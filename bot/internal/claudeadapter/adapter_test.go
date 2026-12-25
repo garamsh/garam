@@ -30,6 +30,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
 	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
 	"github.com/garamsh/garam/bot/internal/harnesscontext"
+	"github.com/garamsh/garam/bot/internal/harnessproxy"
 )
 
 func TestMain(m *testing.M) {
@@ -370,19 +371,25 @@ func TestAdapter_ConfiguresOnlyTheSessionsToolServers(t *testing.T) {
 	r := newRig(t)
 	second := httptest.NewServer(&claudetest.Server{})
 	t.Cleanup(second.Close)
-	r.spec.Tools = append(r.spec.Tools, v1alpha1.Tool{Name: "second", URL: second.URL, TokenFile: filepath.Join(r.files, "tool")})
+	r.spec.Tools = append(r.spec.Tools, v1alpha1.Tool{Name: "second", URL: second.URL, TokenFile: filepath.Join(r.files, "tool")},
+		v1alpha1.Tool{Name: "hub", Socket: filepath.Join(t.TempDir(), "hub"), TokenFile: filepath.Join(r.files, "tool")})
 	r.start("s")
 
 	var seen harnessSeen
 	require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", "one", askEnv))), &seen))
 
 	var cfg struct {
-		Servers map[string]struct{ Type, URL string } `json:"mcpServers"`
+		Servers map[string]struct {
+			Type, URL string
+			Timeout   int64
+		} `json:"mcpServers"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(seen.MCP), &cfg))
-	assert.Len(t, cfg.Servers, 2)
+	assert.Len(t, cfg.Servers, 3)
+	assert.Equal(t, harnessproxy.SocketCallLimit.Milliseconds(), cfg.Servers["hub"].Timeout, "a call there may wait for a daemon that restarts")
+	assert.Zero(t, cfg.Servers["second"].Timeout)
 	for name, s := range cfg.Servers {
-		assert.Contains(t, []string{"stub", "second"}, name)
+		assert.Contains(t, []string{"stub", "second", "hub"}, name)
 		assert.Equal(t, "http", s.Type)
 		assert.True(t, strings.HasPrefix(s.URL, "http://127.0.0.1:"), "%s is reached through a loopback proxy, got %s", name, s.URL)
 	}

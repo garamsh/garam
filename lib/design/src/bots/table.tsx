@@ -103,6 +103,10 @@ function Name({
   );
 }
 
+// Where the table is narrow, what a bot does takes what the other columns
+// leave and is cut to that, so a long name moves no column out of sight.
+const STATE_COLUMN = "md:max-xl:w-full md:max-xl:max-w-0";
+
 // How the list is laid out at this width.
 type Layout = {
   picking: boolean;
@@ -229,7 +233,9 @@ function WorkLineRow({
           <td />
         </>
       )}
-      <td className={`px-2 sm:px-2 lg:px-3 max-md:block ${gap}`}>
+      <td
+        className={`px-2 sm:px-2 lg:px-3 max-md:block ${STATE_COLUMN} ${gap}`}
+      >
         <div className="border-l pl-1 max-md:ml-6.5">
           {open ? (
             <button
@@ -283,8 +289,8 @@ function sorted(rows: Row[], sort?: Sort) {
 // counted; the name takes the rest. It is the heading that carries it:
 // a width on the cell gives way to the name's.
 const WIDTHS: Record<Column, string> = {
-  "bots.name": "md:min-w-28",
-  "bots.state": "xl:min-w-39.5",
+  "bots.name": "xl:min-w-28",
+  "bots.state": "md:min-w-20 xl:min-w-39.5",
   "bots.ai": "xl:min-w-39.5",
   "bots.where": "xl:min-w-59.5",
 };
@@ -542,9 +548,9 @@ export function BotsTable({
                       </td>
                     )}
                     <td
-                      className={`px-2 sm:px-2 lg:px-3 md:w-full md:max-w-0 md:whitespace-nowrap max-md:min-w-0 max-md:px-0 ${row.menu ? "max-md:pr-10" : ""} ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
+                      className={`px-2 sm:px-2 lg:px-3 md:w-full md:max-w-0 md:whitespace-nowrap md:max-xl:w-auto md:max-xl:max-w-none max-md:min-w-0 max-md:px-0 ${row.menu ? "max-md:pr-10" : ""} ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
                     >
-                      <span className="flex min-w-0 items-center">
+                      <span className="flex min-w-0 items-center md:max-xl:max-w-32">
                         <Name row={row} chosen={chosen} choose={choose} />
                         {row.note && (
                           <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground">
@@ -554,15 +560,11 @@ export function BotsTable({
                       </span>
                     </td>
                     <td
-                      className={`px-2 sm:px-2 lg:px-3 max-md:mt-2 max-md:px-0 ${selection ? "max-md:ml-19.5" : "max-md:ml-9.5"}`}
+                      className={`px-2 sm:px-2 lg:px-3 max-md:mt-2 max-md:px-0 ${STATE_COLUMN} ${selection ? "max-md:ml-19.5" : "max-md:ml-9.5"}`}
                     >
                       <span className="flex items-center gap-1.5 whitespace-nowrap">
                         {row.dot}
-                        {/* Cut where the columns have no room for it. */}
-                        <span
-                          title={row.word}
-                          className="min-w-0 truncate md:max-w-20 lg:max-w-none"
-                        >
+                        <span title={row.word} className="min-w-0 truncate">
                           {row.word}
                         </span>
                         {count}
@@ -572,7 +574,7 @@ export function BotsTable({
                       <td className="px-2 text-muted-foreground max-md:hidden sm:px-2 lg:px-3">
                         <div
                           title={row.ai}
-                          className="max-w-52 truncate md:max-w-20 lg:max-w-52"
+                          className="max-w-52 truncate md:max-xl:max-w-32"
                         >
                           {row.ai}
                         </div>

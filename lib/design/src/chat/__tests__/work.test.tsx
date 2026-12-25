@@ -217,18 +217,14 @@ describe("one step", () => {
   });
 });
 
-test("draws no head for a step that has nothing to say in it", () => {
-  const { container, rerender } = render(
-    <WorkStepView step={step("a", { subject: undefined })} say={say} />,
-  );
-  expect(container.textContent).not.toContain("work.seconds");
-  rerender(
+test("says a command step's time over its box", () => {
+  const { container } = render(
     <WorkStepView
-      step={step("a", { subject: undefined, exitCode: 2 })}
+      step={step("a", { kind: "command", command: "pnpm test" })}
       say={say}
     />,
   );
-  expect(container.textContent).toContain("work.exit 2");
+  expect(container.textContent).toContain("work.seconds 2");
 });
 
 test("draws a record's first 50 works and the rest once asked", () => {

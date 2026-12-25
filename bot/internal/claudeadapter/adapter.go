@@ -124,6 +124,10 @@ func (h *harness) Start(spec v1alpha1.SessionSpec) (agentserver.Session, error) 
 	return s, nil
 }
 
+// AloneCommand is the argument that has the adapter become the program that follows it, with its arguments,
+// and keep it from starting any other (package execonce).
+const AloneCommand = "alone"
+
 func (s *session) start() (err error) {
 	for _, d := range []string{"home", "config"} {
 		if err := os.Mkdir(filepath.Join(s.dir, d), 0o700); err != nil {
@@ -268,7 +272,15 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 	}
 	runs, release := loginrenewal.After(ctx)
 	defer release()
-	cmd := exec.CommandContext(runs, s.cfg.Command, args...)
+	command := s.cfg.Command
+	if s.spec.Confined {
+		self, err := os.Executable()
+		if err != nil {
+			return failed("the harness cannot be kept from other programs: " + err.Error())
+		}
+		command, args = self, append([]string{AloneCommand, s.cfg.Command}, args...)
+	}
+	cmd := exec.CommandContext(runs, command, args...)
 	cmd.Dir = dir
 	cmd.Env = s.harnessEnv(task.Environment)
 	cmd.Stdin = strings.NewReader(prompt(task))

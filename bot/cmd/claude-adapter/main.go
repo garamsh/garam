@@ -19,6 +19,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
+	"github.com/garamsh/garam/bot/internal/execonce"
 )
 
 func main() {
@@ -35,6 +36,9 @@ func run(ctx context.Context, log *slog.Logger) error {
 	command := os.Getenv("CLAUDE_COMMAND")
 	if command == "" {
 		command = "claude"
+	}
+	if len(os.Args) > 2 && os.Args[1] == claudeadapter.AloneCommand {
+		return execonce.Exec(os.Args[2], os.Args[2:], os.Environ())
 	}
 	if len(os.Args) > 1 {
 		if len(os.Args) != 3 || os.Args[1] != claudeadapter.ConfinementCommand {

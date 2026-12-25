@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io/fs"
 	"math/big"
 	"net"
@@ -29,10 +30,16 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
 	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
+	"github.com/garamsh/garam/bot/internal/execonce"
 	"github.com/garamsh/garam/bot/internal/harnesscontext"
 )
 
 func TestMain(m *testing.M) {
+	// A confined session's harness is started by the running program, as the adapter starts it.
+	if len(os.Args) > 2 && os.Args[1] == claudeadapter.AloneCommand {
+		_, _ = fmt.Fprintln(os.Stderr, execonce.Exec(os.Args[2], os.Args[2:], os.Environ()))
+		os.Exit(1)
+	}
 	if os.Getenv(fakeEnv) == "1" {
 		os.Exit(fakeClaude(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}

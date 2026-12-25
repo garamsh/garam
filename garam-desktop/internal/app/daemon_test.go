@@ -224,41 +224,36 @@ func TestSetDeveloperMode_SaysWhyItWasNotChanged(t *testing.T) {
 	}
 }
 
-// holds counts the seats' bots it was asked to stop and start again.
-type holds struct {
-	err              error
-	stopped, resumed int
+// sandboxes counts the times it was asked to keep the seats' bots in a
+// sandbox, which err refuses.
+type sandboxes struct {
+	err   error
+	asked int
 }
 
-func (h *holds) HoldSeats(context.Context) (func(context.Context), error) {
-	if h.err != nil {
-		return nil, h.err
-	}
-	h.stopped++
-	return func(context.Context) { h.resumed++ }, nil
+func (s *sandboxes) SandboxSeats(context.Context) error {
+	s.asked++
+	return s.err
 }
 
-func TestSetDeveloperMode_StopsTheSeatsBotsFirst(t *testing.T) {
+func TestSetDeveloperMode_KeepsTheSeatsBotsSandboxedFirst(t *testing.T) {
 	for name, c := range map[string]struct {
-		on               bool
-		hold, run        error
-		ran              bool
-		stopped, resumed int
+		on    bool
+		err   error
+		ran   bool
+		asked int
 	}{
-		"turned on":               {on: true, ran: true, stopped: 1},
-		"turned off":              {ran: true},
-		"one cannot be stopped":   {on: true, hold: errors.New("the daemon did not answer")},
-		"the person dismissed it": {on: true, run: exitCode(126), ran: true, stopped: 1, resumed: 1},
-		"the restart failed":      {on: true, run: exitCode(1), ran: true, stopped: 1},
+		"turned on":          {on: true, ran: true, asked: 1},
+		"turned off":         {ran: true},
+		"one cannot be kept": {on: true, err: errors.New("the daemon did not answer"), asked: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
-			runner, seats := &fakeRunner{err: c.run}, &holds{err: c.hold}
+			runner, seats := &fakeRunner{}, &sandboxes{err: c.err}
 
 			app.NewDaemonService(runner, app.DaemonFolders{}, seats).SetDeveloperMode(t.Context(), c.on)
 
 			assert.Equal(t, c.ran, runner.ran != nil)
-			assert.Equal(t, c.stopped, seats.stopped)
-			assert.Equal(t, c.resumed, seats.resumed)
+			assert.Equal(t, c.asked, seats.asked)
 		})
 	}
 }

@@ -125,10 +125,10 @@ has a holder:
 - **Developer mode turned off ends every runner at once**, busy or not,
   because a runner started under it has no sandbox. A runner of a newer
   protocol says so too, and is ended by a signal.
-- **A workspace whose bot is gone is stopped,** as where the bot was
-  deleted while no daemon ran. The daemon compares each workspace's bot,
-  by name and identity, with those it holds, at its start and every
-  minute.
+- **A workspace whose bot is gone or stopped is stopped,** as where the
+  bot was deleted while no daemon ran. The daemon compares each
+  workspace's bot, by name and identity, with those it holds, at its
+  start and every minute.
 
 ## Taking runners over
 

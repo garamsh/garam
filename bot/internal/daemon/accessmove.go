@@ -166,26 +166,32 @@ func (s *accessServer) moved(name workspace.Name) {
 // strayCheck is how often the workspaces of Bots the place holds no more are looked for.
 const strayCheck = time.Minute
 
-// stopStrays stops each workspace that outlives the daemon and whose Bot the place holds no more, or holds
-// another of the name of: its declaration went while no daemon ran, or as one ended. Its folder stays.
+// stopStrays stops each workspace that outlives the daemon and whose Bot is stopped, or is one the place holds
+// no more or holds another of the name of: the Bot was stopped or its declaration went while no daemon ran, or
+// as one ended. The workspace's folder stays.
 func (s *accessServer) stopStrays(ctx context.Context) {
-	if s.holds == nil {
+	if s.keeps == nil {
 		return
 	}
 	for providerName, linked := range s.providers {
-		held, err := linked.Provider.List(ctx)
+		call, cancel := context.WithTimeout(ctx, s.providerTimeout)
+		held, err := linked.Provider.List(call)
+		cancel()
 		if err != nil {
-			s.log.Error("a provider does not say which workspaces it has; one whose bot is gone may run on", "provider", providerName, "error", err)
+			s.log.Error("a provider does not say which workspaces it has; one whose bot is gone or stopped may run on", "provider", providerName, "error", err)
 			continue
 		}
 		for _, w := range held {
 			if _, ok := replacerOf(linked.Provider, w.Name); !ok || w.Status.Phase == workspace.PhaseStopped || w.Status.Phase == workspace.PhaseStopping ||
-				s.holds(w.Spec.Labels[labelBot], w.Spec.Labels[labelBotUID]) {
+				s.keeps(w.Spec.Labels[labelBot], w.Spec.Labels[labelBotUID]) {
 				continue
 			}
-			s.log.Warn("a workspace of a bot that is gone is stopped", "bot", w.Spec.Labels[labelBot], "workspace", w.Name)
-			if _, err := linked.Provider.Stop(ctx, w.Name, 0); err != nil && !errors.Is(err, workspace.ErrNotFound) {
-				s.log.Error("a workspace of a bot that is gone does not stop", "workspace", w.Name, "error", err)
+			s.log.Warn("a workspace whose bot is gone or stopped is stopped", "bot", w.Spec.Labels[labelBot], "workspace", w.Name)
+			call, cancel := context.WithTimeout(ctx, s.providerTimeout)
+			_, err := linked.Provider.Stop(call, w.Name, 0)
+			cancel()
+			if err != nil && !errors.Is(err, workspace.ErrNotFound) {
+				s.log.Error("a workspace whose bot is gone or stopped does not stop", "workspace", w.Name, "error", err)
 			}
 		}
 	}

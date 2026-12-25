@@ -73,8 +73,9 @@ type Service interface {
 	// TaskInHand reports whether the host said that the Bot name has a task in hand, or one of the messages
 	// begun has no end yet.
 	TaskInHand(name string, begun []string) bool
-	// HoldsBot reports whether the place holds a Bot of the name that has the identity uid.
-	HoldsBot(name, uid string) bool
+	// KeepsWorkspace reports whether a workspace of the Bot of the name and the identity uid may run on: the
+	// place holds the Bot and it is not stopped, or the place could not read which it holds.
+	KeepsWorkspace(name, uid string) bool
 	// EndForgottenMessages ends the messages whose records are to be removed and answers the
 	// identifiers their tasks may have run under and whether the adapter may run one still (MSG-13).
 	EndForgottenMessages(name string, ids []string) (runs []string, mayRun bool, err error)
@@ -277,6 +278,9 @@ type service struct {
 	// declares with another confinement than theirs, which the place does not hold.
 	botConfined map[string]bool
 	withheld    map[string]bool
+	// unread is set while the declarations directory could not be read at its last scan: a Bot that no object
+	// is of may be declared there, and nothing kept of it is dropped.
+	unread bool
 	// egress is each Bot's resolved egress, so its condition and acquire answer from one resolution.
 	egress map[string]egressEntry
 	// egressRemade names the Bots whose workspace was remade to change its egress, so its condition
@@ -444,17 +448,11 @@ func (s *service) start() error {
 	dropped = s.scanDeclarationsLocked() || dropped
 	dropped = s.restoreObjectsLocked(kept.Objects) || dropped
 	dropped = s.restoreStoppedLocked(kept.Stopped) || dropped
-	for name := range s.botUIDs {
-		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; !ok && !s.withheld[name] {
-			s.forgetUIDLocked(name)
-		}
-	}
 	dropped = s.restoreToolsLocked(kept.Tools) || dropped
-	if err := s.sweepMessagesLocked(); err != nil {
-		return err
-	}
-	if err := s.sweepAttachmentsLocked(); err != nil {
-		return err
+	if !s.unread {
+		if err := s.dropAbsentLocked(); err != nil {
+			return err
+		}
 	}
 	if kept.PlaceID == "" || dropped {
 		if err := s.saveLocked(); err != nil {
@@ -462,6 +460,20 @@ func (s *service) start() error {
 		}
 	}
 	return nil
+}
+
+// dropAbsentLocked drops what the daemon keeps of Bots the place holds no more. s.mu is held.
+func (s *service) dropAbsentLocked() error {
+	for name := range s.botUIDs {
+		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; !ok && !s.withheld[name] {
+			s.forgetUIDLocked(name)
+		}
+	}
+	if err := s.sweepMessagesLocked(); err != nil {
+		return err
+	}
+
+	return s.sweepAttachmentsLocked()
 }
 
 func (s *service) Run(ctx context.Context) {

@@ -153,10 +153,13 @@ func (s *service) SetProvider(provider v1alpha1.Provider) {
 	}
 }
 
-func (s *service) HoldsBot(name, uid string) bool {
+func (s *service) KeepsWorkspace(name, uid string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.stops[name] == stopDone {
+		return false
+	}
 	_, held := s.objects[v1alpha1.KindBot+"/"+name]
 
-	return held && s.botUIDs[name] == uid
+	return s.unread || held && s.botUIDs[name] == uid
 }

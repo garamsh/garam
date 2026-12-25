@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/netip"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -15,6 +16,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
 	"github.com/garamsh/garam/bot/internal/bot"
@@ -235,6 +237,54 @@ func TestAccessServer_EndsAtOnceAWorkspaceThatMayNotGoOn(t *testing.T) {
 	})
 }
 
+func TestService_AStartThatCannotReadTheDeclarationsDropsNothing(t *testing.T) {
+	dir := t.TempDir()
+	opts := Options{StateDir: filepath.Join(dir, "state"), DeclarationsDir: filepath.Join(dir, "declarations"), BindingsDir: filepath.Join(dir, "bindings")}
+	require.NoError(t, os.MkdirAll(opts.DeclarationsDir, 0o700))
+	for _, name := range []string{"ada", "bob"} {
+		require.NoError(t, os.WriteFile(filepath.Join(opts.DeclarationsDir, name+".json"),
+			[]byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"`+name+`"},"spec":{"persona":{"role":"Helper"},"agent":{"harness":"claude-code"}}}`), 0o600))
+	}
+	first, err := NewService(opts)
+	require.NoError(t, err)
+	ada, ok, err := first.AccessBot("ada")
+	require.NoError(t, err)
+	require.True(t, ok)
+	_, err = first.SetStopped("bob", true)
+	require.NoError(t, err)
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(opts.StateDir), "ada"))
+	require.NoError(t, records.Create("m", time.Now()))
+	require.NoError(t, records.Finish("m", agent.OutcomeCompleted, "said", time.Now()))
+
+	// A file in the folder's place cannot be read as one.
+	aside := opts.DeclarationsDir + ".aside"
+	require.NoError(t, os.Rename(opts.DeclarationsDir, aside))
+	require.NoError(t, os.WriteFile(opts.DeclarationsDir, nil, 0o600))
+	blind, err := NewService(opts)
+	require.NoError(t, err)
+	assert.True(t, blind.KeepsWorkspace("ada", ada.UID))
+	assert.False(t, blind.KeepsWorkspace("bob", "any"), "that it is stopped is kept elsewhere")
+	// What is kept is written again meanwhile.
+	_, _, err = blind.PutObject(v1alpha1.KindBot, "eve", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"eve"},"spec":{"persona":{"role":"Helper"},"agent":{"harness":"claude-code"}}}`), Precondition{})
+	require.NoError(t, err)
+	record, err := records.Get("m")
+	require.NoError(t, err)
+	assert.Equal(t, "said", record.Result)
+
+	require.NoError(t, os.Remove(opts.DeclarationsDir))
+	require.NoError(t, os.Rename(aside, opts.DeclarationsDir))
+	next, err := NewService(opts)
+	require.NoError(t, err)
+	again, ok, err := next.AccessBot("ada")
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Equal(t, ada.UID, again.UID)
+	_, ok, err = next.AccessBot("bob")
+	require.NoError(t, err)
+	assert.False(t, ok, "it is stopped still")
+	assert.False(t, next.KeepsWorkspace("ada", "another"))
+}
+
 func TestAccessServer_StopsTheWorkspaceOfABotThePlaceHoldsNoMore(t *testing.T) {
 	for name, c := range map[string]struct {
 		gone  func(l *lasting)
@@ -243,6 +293,17 @@ func TestAccessServer_StopsTheWorkspaceOfABotThePlaceHoldsNoMore(t *testing.T) {
 		"it is held": {gone: func(*lasting) {}, phase: workspace.PhaseRunning},
 		"its declaration went": {gone: func(l *lasting) {
 			require.NoError(l, l.svc.DeleteObject(v1alpha1.KindBot, "ada", "", Precondition{}))
+		}, phase: workspace.PhaseStopped},
+		"it is stopped": {gone: func(l *lasting) {
+			_, err := l.svc.SetStopped("ada", true)
+			require.NoError(l, err)
+		}, phase: workspace.PhaseStopped},
+		"it was to stop after its task": {gone: func(l *lasting) {
+			l.svc.SetHost(v1alpha1.HostRunning, "child-1", "")
+			require.NoError(l, l.svc.ReportTask("child-1", "ada", "t-1", hosting.Task{Summary: "Message"}))
+			entry, err := l.svc.StopAfterCurrent("ada")
+			require.NoError(l, err)
+			require.True(l, entry.Stopping)
 		}, phase: workspace.PhaseStopped},
 		"another has its name": {gone: func(l *lasting) {
 			require.NoError(l, l.svc.DeleteObject(v1alpha1.KindBot, "ada", "", Precondition{}))
@@ -260,7 +321,7 @@ func TestAccessServer_StopsTheWorkspaceOfABotThePlaceHoldsNoMore(t *testing.T) {
 			// The daemon that starts next reads what the one before kept.
 			next, err := NewService(l.svc.(*service).opts)
 			require.NoError(t, err)
-			l.s.holds = next.HoldsBot
+			l.s.keeps = next.KeepsWorkspace
 			ctx, end := context.WithCancel(t.Context())
 			ended := make(chan struct{})
 			go func() { defer close(ended); l.s.moveIdle(ctx) }()
@@ -269,6 +330,27 @@ func TestAccessServer_StopsTheWorkspaceOfABotThePlaceHoldsNoMore(t *testing.T) {
 			<-ended
 			assert.Equal(t, c.phase, l.held().Status.Phase)
 		})
+	}
+}
+
+// stalledProvider answers no List.
+type stalledProvider struct{ *lastingProvider }
+
+func (stalledProvider) List(ctx context.Context) ([]workspace.Workspace, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestAccessServer_AProviderThatDoesNotAnswerHoldsUpNoLookForStrays(t *testing.T) {
+	l := newLasting(t, "example.com")
+	l.s.keeps, l.s.providerTimeout = l.svc.KeepsWorkspace, 50*time.Millisecond
+	l.s.providers["container"].Provider = stalledProvider{l.provider}
+	done := make(chan struct{})
+	go func() { defer close(done); l.s.stopStrays(t.Context()) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("it waits for the provider")
 	}
 }
 

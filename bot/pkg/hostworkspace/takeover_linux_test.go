@@ -332,6 +332,10 @@ func TestTakeOver_EndsAnotherVersionsRunnerWhereDeveloperModeWasTurnedOnOrOff(t 
 	}
 }
 
+func TestTakeOver_LeavesARunnerToldToEndTheTimeOfARenewal(t *testing.T) {
+	assert.Greater(t, runnerEnds, renewalWait+leaseGrace+stopMargin)
+}
+
 func TestTakeOver_EndsAWorkspaceThatWasBeingDeleted(t *testing.T) {
 	cfg, u := outlivedConfig(t)
 	before := newTestProvider(t, cfg)

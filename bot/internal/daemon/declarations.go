@@ -55,7 +55,11 @@ func readDir(dir string, match func(name string) bool) (map[string][]byte, error
 			continue
 		}
 		path := filepath.Join(dir, name)
-		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		info, err := os.Stat(path)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
 		data, err := os.ReadFile(path)
@@ -79,6 +83,7 @@ func isBindingFile(name string) bool { return filepath.Ext(name) == ".json" }
 // place of an API's (OBJ-6). It reports whether it dropped what DMN-4 keeps. s.mu is held.
 func (s *service) scanDeclarationsLocked() bool {
 	files, err := readDir(s.opts.DeclarationsDir, isDeclarationFile)
+	s.unread = err != nil
 	if err != nil {
 		s.log.Error("read the declarations directory", "dir", s.opts.DeclarationsDir, "error", err)
 		return false

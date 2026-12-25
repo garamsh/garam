@@ -1109,6 +1109,7 @@ func (e CoworkMayErrand) Valid() bool {
 // Defines values for CoworkNodeReserved.
 const (
 	CoworkReservedMemory CoworkNodeReserved = "memory"
+	CoworkReservedSkills CoworkNodeReserved = "skills"
 	CoworkReservedTrash  CoworkNodeReserved = "trash"
 )
 
@@ -1116,6 +1117,8 @@ const (
 func (e CoworkNodeReserved) Valid() bool {
 	switch e {
 	case CoworkReservedMemory:
+		return true
+	case CoworkReservedSkills:
 		return true
 	case CoworkReservedTrash:
 		return true
@@ -4451,7 +4454,7 @@ type BotSkill struct {
 	Id   string `json:"id"`
 	Name string `json:"name"`
 
-	// Summary When to use it; empty where the page has no first paragraph.
+	// Summary When to use it, cut at its 200th character; empty where the page has no first paragraph.
 	Summary string `json:"summary"`
 }
 
@@ -5713,7 +5716,7 @@ type CoworkNode struct {
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Properties CoworkProperties `json:"properties"`
 
-	// Reserved Set on the two drawers garam keeps.
+	// Reserved Set on the drawers garam keeps.
 	Reserved *CoworkNodeReserved `json:"reserved,omitempty"`
 
 	// Schedule What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
@@ -5734,7 +5737,7 @@ type CoworkNode struct {
 	Version int            `json:"version"`
 }
 
-// CoworkNodeReserved Set on the two drawers garam keeps.
+// CoworkNodeReserved Set on the drawers garam keeps.
 type CoworkNodeReserved string
 
 // CoworkNodeChange defines model for CoworkNodeChange.
@@ -7383,7 +7386,7 @@ type ErrandTake struct {
 	Pc PCID `json:"pc"`
 }
 
-// Error An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path` and `resource` are garam's extension members.
+// Error An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path`, `resource` and `line` are garam's extension members.
 type Error struct {
 	// Detail What went wrong, in English, for a person to read. A client shows it and never branches on it: it may be reworded at any release. A 5xx reads `internal error`.
 	Detail *string `json:"detail,omitempty"`
@@ -8855,7 +8858,7 @@ type OrgSkill struct {
 	// Page `trash` is a page in the trash and `gone` one deleted for good. Neither takes anything from a bot.
 	Page OrgSkillPage `json:"page"`
 
-	// Summary The first paragraph, of the version in use, or of the page where the skill was never applied; empty where there is none.
+	// Summary The first paragraph, of the version in use, or of the page where the skill was never applied; empty where there is none. Cut at its 200th character.
 	Summary string `json:"summary"`
 
 	// Target Absent where the skill was never applied.
@@ -8922,8 +8925,10 @@ type OrgSkillDraft struct {
 	Name string `json:"name"`
 
 	// PageVersion The page's version this text is of.
-	PageVersion int    `json:"pageVersion"`
-	Summary     string `json:"summary"`
+	PageVersion int `json:"pageVersion"`
+
+	// Summary The first paragraph, cut at its 200th character.
+	Summary string `json:"summary"`
 }
 
 // OrgSkillList defines model for OrgSkillList.
@@ -8934,6 +8939,9 @@ type OrgSkillList struct {
 
 	// MayApply Whether the caller holds `iam:bot.configure` on the organization, which applying, changing and deleting a skill ask.
 	MayApply bool `json:"mayApply"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
 // OrgSkillTarget Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them. A body sends `all: true` or `teams`, and one that sends both or neither is 400.
@@ -8941,7 +8949,7 @@ type OrgSkillTarget struct {
 	// All Every bot of the organization.
 	All *bool `json:"all,omitempty"`
 
-	// Others `true` where there are teams the caller may not read, which a change the caller makes leaves as they are.
+	// Others `true` where there are teams the caller may not read, which a change the caller makes leaves as they are. A body's `others` is ignored.
 	Others *bool `json:"others,omitempty"`
 
 	// Teams The teams' GRNs. A body sends none only where teams the caller may not read stay, and is 400 where none would be left. An answer leaves out those the caller may not read and those deleted, so it may be empty.
@@ -10535,7 +10543,7 @@ type WithoutFiles = bool
 // WithoutTasks defines model for withoutTasks.
 type WithoutTasks = bool
 
-// ContractError An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path` and `resource` are garam's extension members.
+// ContractError An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path`, `resource` and `line` are garam's extension members.
 type ContractError = Error
 
 // AuthorizeParams defines parameters for Authorize.
@@ -11410,6 +11418,15 @@ type ListBotSeatTasksParams struct {
 
 // ListSendEventsParams defines parameters for ListSendEvents.
 type ListSendEventsParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListOrgSkillsParams defines parameters for ListOrgSkills.
+type ListOrgSkillsParams struct {
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
@@ -13347,7 +13364,7 @@ type ClientInterface interface {
 
 	// ListBotSkills List the skills the calling bot is given. Is a bot of the organization's.
 	//
-	// Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list.
+	// Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list. All are answered at once: they are at most 50.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bot-skills (the `ListBotSkills` operationId).
 	ListBotSkills(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17081,7 +17098,7 @@ type ClientInterface interface {
 
 	// ListSeatSkills List the skills that wait for the owner of a seat's bot. Requires being the bot's owner.
 	//
-	// Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed.
+	// Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed. All are answered at once: they are at most 50.
 	//
 	// Corresponds with GET /v1/orgs/{org}/seats/{seat}/skills (the `ListSeatSkills` operationId).
 	ListSeatSkills(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17186,10 +17203,12 @@ type ClientInterface interface {
 	//
 	// A caller who may not read a skill's page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`. A skill never applied is then not in the list.
 	//
+	// Ordered by when the page was made, the oldest first. `pageSize` is at most 100, and `home` and `mayApply` are answered on every page.
+	//
 	// A bot and an errand's token are 403.
 	//
 	// Corresponds with GET /v1/orgs/{org}/skills (the `ListOrgSkills` operationId).
-	ListOrgSkills(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListOrgSkills(ctx context.Context, org Org, params *ListOrgSkillsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateOrgSkillWithBody Make a skill's page. Requires `iam:document.write`; takes a person's session alone.
 	//
@@ -17229,9 +17248,11 @@ type ClientInterface interface {
 	//
 	// `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
 	//
-	// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+	// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
 	//
 	// Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+	//
+	// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -17242,9 +17263,11 @@ type ClientInterface interface {
 	//
 	// `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
 	//
-	// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+	// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
 	//
 	// Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+	//
+	// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -17255,7 +17278,11 @@ type ClientInterface interface {
 	//
 	// Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
 	//
-	// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. Past 50 skills switched on the answer is 409 `skill.too_many`.
+	// The first application switches the skill on, and a later one leaves `on` as it is.
+	//
+	// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+	//
+	// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -17266,7 +17293,11 @@ type ClientInterface interface {
 	//
 	// Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
 	//
-	// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. Past 50 skills switched on the answer is 409 `skill.too_many`.
+	// The first application switches the skill on, and a later one leaves `on` as it is.
+	//
+	// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+	//
+	// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -19976,7 +20007,7 @@ func (c *Client) ListBotRegistrations(ctx context.Context, org Org, reqEditors .
 
 // ListBotSkills List the skills the calling bot is given. Is a bot of the organization's.
 //
-// Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list.
+// Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list. All are answered at once: they are at most 50.
 //
 // Corresponds with GET /v1/orgs/{org}/bot-skills (the `ListBotSkills` operationId).
 func (c *Client) ListBotSkills(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -27956,7 +27987,7 @@ func (c *Client) RemoveBotSeatRight(ctx context.Context, org Org, seatSlug SeatS
 
 // ListSeatSkills List the skills that wait for the owner of a seat's bot. Requires being the bot's owner.
 //
-// Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed.
+// Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed. All are answered at once: they are at most 50.
 //
 // Corresponds with GET /v1/orgs/{org}/seats/{seat}/skills (the `ListSeatSkills` operationId).
 func (c *Client) ListSeatSkills(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -28171,11 +28202,13 @@ func (c *Client) ListSendEvents(ctx context.Context, org Org, params *ListSendEv
 //
 // A caller who may not read a skill's page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`. A skill never applied is then not in the list.
 //
+// Ordered by when the page was made, the oldest first. `pageSize` is at most 100, and `home` and `mayApply` are answered on every page.
+//
 // A bot and an errand's token are 403.
 //
 // Corresponds with GET /v1/orgs/{org}/skills (the `ListOrgSkills` operationId).
-func (c *Client) ListOrgSkills(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListOrgSkillsRequest(c.Server, org)
+func (c *Client) ListOrgSkills(ctx context.Context, org Org, params *ListOrgSkillsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListOrgSkillsRequest(c.Server, org, params)
 	if err != nil {
 		return nil, err
 	}
@@ -28264,9 +28297,11 @@ func (c *Client) GetOrgSkill(ctx context.Context, org Org, skillID SkillID, reqE
 //
 // `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
 //
-// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
 //
 // Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+//
+// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
 //
 // Takes any type of body and a specified content type.
 //
@@ -28287,9 +28322,11 @@ func (c *Client) ChangeOrgSkillWithBody(ctx context.Context, org Org, skillID Sk
 //
 // `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
 //
-// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
 //
 // Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+//
+// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -28310,7 +28347,11 @@ func (c *Client) ChangeOrgSkill(ctx context.Context, org Org, skillID SkillID, b
 //
 // Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
 //
-// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. Past 50 skills switched on the answer is 409 `skill.too_many`.
+// The first application switches the skill on, and a later one leaves `on` as it is.
+//
+// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+//
+// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -28331,7 +28372,11 @@ func (c *Client) ApplyOrgSkillWithBody(ctx context.Context, org Org, skillID Ski
 //
 // Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
 //
-// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. Past 50 skills switched on the answer is 409 `skill.too_many`.
+// The first application switches the skill on, and a later one leaves `on` as it is.
+//
+// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+//
+// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -50374,7 +50419,7 @@ func NewListSendEventsRequest(server string, org Org, params *ListSendEventsPara
 }
 
 // NewListOrgSkillsRequest constructs an http.Request for the ListOrgSkills method
-func NewListOrgSkillsRequest(server string, org Org) (*http.Request, error) {
+func NewListOrgSkillsRequest(server string, org Org, params *ListOrgSkillsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -50397,6 +50442,45 @@ func NewListOrgSkillsRequest(server string, org Org) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -52996,7 +53080,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListBotSkillsWithResponse List the skills the calling bot is given. Is a bot of the organization's.
 	//
-	// Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list.
+	// Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list. All are answered at once: they are at most 50.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -57108,7 +57192,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListSeatSkillsWithResponse List the skills that wait for the owner of a seat's bot. Requires being the bot's owner.
 	//
-	// Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed.
+	// Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed. All are answered at once: they are at most 50.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -57219,12 +57303,14 @@ type ClientWithResponsesInterface interface {
 	//
 	// A caller who may not read a skill's page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`. A skill never applied is then not in the list.
 	//
+	// Ordered by when the page was made, the oldest first. `pageSize` is at most 100, and `home` and `mayApply` are answered on every page.
+	//
 	// A bot and an errand's token are 403.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/skills (the `ListOrgSkills` operationId).
-	ListOrgSkillsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListOrgSkillsResponse, error)
+	ListOrgSkillsWithResponse(ctx context.Context, org Org, params *ListOrgSkillsParams, reqEditors ...RequestEditorFn) (*ListOrgSkillsResponse, error)
 
 	// CreateOrgSkillWithBodyWithResponse Make a skill's page. Requires `iam:document.write`; takes a person's session alone.
 	//
@@ -57268,9 +57354,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
 	//
-	// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+	// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
 	//
 	// Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+	//
+	// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -57281,9 +57369,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
 	//
-	// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+	// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
 	//
 	// Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+	//
+	// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -57294,7 +57384,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
 	//
-	// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. Past 50 skills switched on the answer is 409 `skill.too_many`.
+	// The first application switches the skill on, and a later one leaves `on` as it is.
+	//
+	// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+	//
+	// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -57305,7 +57399,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
 	//
-	// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. Past 50 skills switched on the answer is 409 `skill.too_many`.
+	// The first application switches the skill on, and a later one leaves `on` as it is.
+	//
+	// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+	//
+	// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -87549,6 +87647,8 @@ type ListOrgSkillsResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *OrgSkillList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
@@ -87562,6 +87662,11 @@ type ListOrgSkillsResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r ListOrgSkillsResponse) GetJSON200() *OrgSkillList {
 	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListOrgSkillsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
@@ -91672,7 +91777,7 @@ func (c *ClientWithResponses) ListBotRegistrationsWithResponse(ctx context.Conte
 
 // ListBotSkillsWithResponse List the skills the calling bot is given. Is a bot of the organization's.
 //
-// Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list.
+// Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list. All are answered at once: they are at most 50.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -98346,7 +98451,7 @@ func (c *ClientWithResponses) RemoveBotSeatRightWithResponse(ctx context.Context
 
 // ListSeatSkillsWithResponse List the skills that wait for the owner of a seat's bot. Requires being the bot's owner.
 //
-// Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed.
+// Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed. All are answered at once: they are at most 50.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -98523,13 +98628,15 @@ func (c *ClientWithResponses) ListSendEventsWithResponse(ctx context.Context, or
 //
 // A caller who may not read a skill's page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`. A skill never applied is then not in the list.
 //
+// Ordered by when the page was made, the oldest first. `pageSize` is at most 100, and `home` and `mayApply` are answered on every page.
+//
 // A bot and an errand's token are 403.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/skills (the `ListOrgSkills` operationId).
-func (c *ClientWithResponses) ListOrgSkillsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListOrgSkillsResponse, error) {
-	rsp, err := c.ListOrgSkills(ctx, org, reqEditors...)
+func (c *ClientWithResponses) ListOrgSkillsWithResponse(ctx context.Context, org Org, params *ListOrgSkillsParams, reqEditors ...RequestEditorFn) (*ListOrgSkillsResponse, error) {
+	rsp, err := c.ListOrgSkills(ctx, org, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -98602,9 +98709,11 @@ func (c *ClientWithResponses) GetOrgSkillWithResponse(ctx context.Context, org O
 //
 // `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
 //
-// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
 //
 // Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+//
+// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -98621,9 +98730,11 @@ func (c *ClientWithResponses) ChangeOrgSkillWithBodyWithResponse(ctx context.Con
 //
 // `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
 //
-// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+// A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
 //
 // Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+//
+// A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -98640,7 +98751,11 @@ func (c *ClientWithResponses) ChangeOrgSkillWithResponse(ctx context.Context, or
 //
 // Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
 //
-// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. Past 50 skills switched on the answer is 409 `skill.too_many`.
+// The first application switches the skill on, and a later one leaves `on` as it is.
+//
+// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+//
+// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -98657,7 +98772,11 @@ func (c *ClientWithResponses) ApplyOrgSkillWithBodyWithResponse(ctx context.Cont
 //
 // Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
 //
-// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. Past 50 skills switched on the answer is 409 `skill.too_many`.
+// The first application switches the skill on, and a later one leaves `on` as it is.
+//
+// The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+//
+// The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -123425,6 +123544,13 @@ func ParseListOrgSkillsResponse(rsp *http.Response) (*ListOrgSkillsResponse, err
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error

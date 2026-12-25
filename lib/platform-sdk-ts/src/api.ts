@@ -1262,6 +1262,8 @@ export interface paths {
          *
          *     A caller who may not read a skill's page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`. A skill never applied is then not in the list.
          *
+         *     Ordered by when the page was made, the oldest first. `pageSize` is at most 100, and `home` and `mayApply` are answered on every page.
+         *
          *     A bot and an errand's token are 403.
          */
         get: operations["listOrgSkills"];
@@ -1304,9 +1306,11 @@ export interface paths {
          * Switch a skill, choose who gets it or take up an earlier version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
          * @description `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
          *
-         *     A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+         *     A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
          *
          *     Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+         *
+         *     A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
          */
         patch: operations["changeOrgSkill"];
         trace?: never;
@@ -1324,7 +1328,11 @@ export interface paths {
          * Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
          * @description Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
          *
-         *     The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. Past 50 skills switched on the answer is 409 `skill.too_many`.
+         *     The first application switches the skill on, and a later one leaves `on` as it is.
+         *
+         *     The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+         *
+         *     The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
          */
         post: operations["applyOrgSkill"];
         delete?: never;
@@ -1362,7 +1370,7 @@ export interface paths {
         };
         /**
          * List the skills that wait for the owner of a seat's bot. Requires being the bot's owner.
-         * @description Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed.
+         * @description Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed. All are answered at once: they are at most 50.
          */
         get: operations["listSeatSkills"];
         put?: never;
@@ -1402,7 +1410,7 @@ export interface paths {
         };
         /**
          * List the skills the calling bot is given. Is a bot of the organization's.
-         * @description Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list.
+         * @description Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list. All are answered at once: they are at most 50.
          */
         get: operations["listBotSkills"];
         put?: never;
@@ -9215,6 +9223,8 @@ export interface components {
             /** @description Whether the caller holds `iam:bot.configure` on the organization, which applying, changing and deleting a skill ask. */
             mayApply: boolean;
             items: components["schemas"]["OrgSkill"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         /** @description A skill of an organization (ADR-0429). */
         OrgSkill: {
@@ -9222,7 +9232,7 @@ export interface components {
             id: string;
             /** @description The name of the version in use, or of the page as it is now where the skill was never applied. */
             name: string;
-            /** @description The first paragraph, of the version in use, or of the page where the skill was never applied; empty where there is none. */
+            /** @description The first paragraph, of the version in use, or of the page where the skill was never applied; empty where there is none. Cut at its 200th character. */
             summary: string;
             /**
              * @description `trash` is a page in the trash and `gone` one deleted for good. Neither takes anything from a bot.
@@ -9255,12 +9265,13 @@ export interface components {
             all?: boolean;
             /** @description The teams' GRNs. A body sends none only where teams the caller may not read stay, and is 400 where none would be left. An answer leaves out those the caller may not read and those deleted, so it may be empty. */
             teams?: string[];
-            /** @description `true` where there are teams the caller may not read, which a change the caller makes leaves as they are. */
+            /** @description `true` where there are teams the caller may not read, which a change the caller makes leaves as they are. A body's `others` is ignored. */
             readonly others?: boolean;
         };
         /** @description What the bots would be given if the page were applied now. */
         OrgSkillDraft: {
             name: string;
+            /** @description The first paragraph, cut at its 200th character. */
             summary: string;
             /** @description The bare text, character for character. */
             body: string;
@@ -9342,7 +9353,7 @@ export interface components {
         BotSkill: {
             id: string;
             name: string;
-            /** @description When to use it; empty where the page has no first paragraph. */
+            /** @description When to use it, cut at its 200th character; empty where the page has no first paragraph. */
             summary: string;
         };
         BotSkillText: {
@@ -10308,7 +10319,7 @@ export interface components {
              */
             registration_state?: "ended";
         };
-        /** @description An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path` and `resource` are garam's extension members. */
+        /** @description An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path`, `resource` and `line` are garam's extension members. */
         Error: {
             /** @description `about:blank`: the problem is the status itself, and `kind` and `reason` say which refusal it was. */
             type: string;
@@ -10978,10 +10989,10 @@ export interface components {
             name: string;
             type: components["schemas"]["CoworkNodeType"];
             /**
-             * @description Set on the two drawers garam keeps.
+             * @description Set on the drawers garam keeps.
              * @enum {string}
              */
-            reserved?: "trash" | "memory";
+            reserved?: "trash" | "memory" | "skills";
             /** @description Its markdown body, or a canvas; absent in a list. */
             body?: string;
             properties: components["schemas"]["CoworkProperties"];
@@ -14872,7 +14883,12 @@ export interface operations {
     };
     listOrgSkills: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -14891,6 +14907,7 @@ export interface operations {
                     "application/json": components["schemas"]["OrgSkillList"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

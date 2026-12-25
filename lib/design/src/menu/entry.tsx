@@ -34,7 +34,7 @@ export function MenuGroup({
     <>
       <p
         aria-hidden
-        className="px-3 pt-1 pb-1.5 text-xs text-muted-foreground select-none"
+        className="px-3 pt-1 pb-1.5 text-xs leading-snug text-muted-foreground select-none"
       >
         {label}
       </p>
@@ -50,8 +50,15 @@ export function MenuEntry({
   icon: Icon,
   label,
   current,
+  page,
   ...to
-}: MenuPlace & { icon: LucideIcon; label: string; current?: boolean }) {
+}: MenuPlace & {
+  icon: LucideIcon;
+  label: string;
+  current?: boolean;
+  // A page kept at hand, as tall as a row of the tree under it.
+  page?: boolean;
+}) {
   return (
     <li>
       <Place
@@ -61,6 +68,7 @@ export function MenuEntry({
         aria-current={current ? "page" : undefined}
         className={cn(
           "flex h-8.5 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:h-11",
+          page && "h-8",
           current &&
             "bg-sidebar-accent font-semibold text-sidebar-accent-foreground",
         )}

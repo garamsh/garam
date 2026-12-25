@@ -74,10 +74,12 @@ type Server struct {
 	wake    chan struct{}
 	waiters int
 
-	host          v1alpha1.Host
-	objects       map[string]*object
-	stopped       map[string]bool
-	stopping      map[string]bool
+	host     v1alpha1.Host
+	objects  map[string]*object
+	stopped  map[string]bool
+	stopping map[string]bool
+	// awaited is the message of the task each pending stop waits for, empty where it is of none (STOP-10).
+	awaited       map[string]string
 	activity      map[string]*v1alpha1.Activity
 	workspaces    map[string]v1alpha1.Workspace
 	bindings      map[string]v1alpha1.Binding
@@ -140,6 +142,7 @@ func New(opts Options) *Server {
 		objects:    map[string]*object{},
 		stopped:    map[string]bool{},
 		stopping:   map[string]bool{},
+		awaited:    map[string]string{},
 		workspaces: map[string]v1alpha1.Workspace{},
 		bindings:   map[string]v1alpha1.Binding{},
 		logins:     map[string]*login{},
@@ -176,7 +179,9 @@ func (s *Server) start() {
 		l.Session, l.code = nil, ""
 	}
 	for name := range s.stopping {
-		s.completeStopLocked(name)
+		if m := s.messages[name][s.awaited[name]]; m == nil || m.State != v1alpha1.MessageWaiting {
+			s.completeStopLocked(name)
+		}
 	}
 	s.host = v1alpha1.Host{State: v1alpha1.HostRunning, Instance: newUUID(), Since: s.opts.Now().UTC().Truncate(time.Second)}
 }
@@ -586,6 +591,7 @@ func (s *Server) deleteObject(w http.ResponseWriter, r *http.Request) {
 	if kind == v1alpha1.KindBot {
 		delete(s.stopped, name)
 		delete(s.stopping, name)
+		delete(s.awaited, name)
 		delete(s.messages, name)
 		delete(s.activity, name)
 		for key := range s.held {
@@ -629,7 +635,7 @@ func (s *Server) stopper(stop bool) http.HandlerFunc {
 		case s.stopped[name]:
 		case mode == v1alpha1.StopAfterCurrent && s.activityLocked(name).Current != nil:
 			if !s.stopping[name] {
-				s.stopping[name] = true
+				s.stopping[name], s.awaited[name] = true, s.tools.messages[name]
 				s.writeStatus(o)
 			}
 		default:
@@ -644,6 +650,7 @@ func (s *Server) stopper(stop bool) http.HandlerFunc {
 // completeStopLocked sets a Bot's stop flag and ends its pending stop. s.mu is held.
 func (s *Server) completeStopLocked(name string) {
 	delete(s.stopping, name)
+	delete(s.awaited, name)
 	s.stopped[name] = true
 	if o, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok {
 		s.writeStatus(o)

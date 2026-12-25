@@ -256,28 +256,32 @@ func (s *service) SetStopped(name string, stopped bool) (v1alpha1.Entry, error) 
 		to = stopDone
 	}
 	if s.stops[name] != to {
-		if err := s.setStopLocked(o, to); err != nil {
+		if err := s.setStopLocked(o, to, ""); err != nil {
 			return v1alpha1.Entry{}, err
 		}
 	}
 	return s.entry(o), nil
 }
 
-// setStopLocked moves a Bot's stop to to, none where zero, keeping it before anything acts on it. A
+// setStopLocked moves a Bot's stop to to, none where zero, keeping it before anything acts on it. A pending
+// one waits for the task of the message awaits, empty where it has none. A
 // Bot that stops has its task in hand cancelled (TASK-5), and one whose assignment changes is not yet
 // reported. s.mu is held.
-func (s *service) setStopLocked(o *object, to stop) error {
-	was := s.stops[o.name]
-	put := func(v stop) {
+func (s *service) setStopLocked(o *object, to stop, awaits string) error {
+	was, waited := s.stops[o.name], s.awaited[o.name]
+	put := func(v stop, message string) {
+		if s.awaited[o.name] = message; v != stopPending || message == "" {
+			delete(s.awaited, o.name)
+		}
 		if v == 0 {
 			delete(s.stops, o.name)
 			return
 		}
 		s.stops[o.name] = v
 	}
-	put(to)
+	put(to, awaits)
 	if err := s.saveLocked(); err != nil {
-		put(was)
+		put(was, waited)
 		return err
 	}
 	if to == stopDone || was == stopDone {

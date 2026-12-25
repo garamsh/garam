@@ -21,7 +21,6 @@ export const LOWER: readonly MenuKey[] = ["teams", "cowork", "admin"];
 export const NESTS: ReadonlySet<MenuKey> = new Set([
   "chat",
   "documents",
-  "cowork",
   "admin",
 ]);
 

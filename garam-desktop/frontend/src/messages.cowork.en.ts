@@ -1,6 +1,8 @@
 // The words of Cowork, in English. Merged into `en` in messages.en.ts.
 export const coworkEn = {
   "menu.cowork": "Cowork",
+  "cowork.find": "Find in Cowork",
+  "cowork.menuMore": "Cowork menu",
   "cowork.pinned": "Pinned",
   "cowork.pin": "Pin",
   "cowork.unpin": "Unpin",

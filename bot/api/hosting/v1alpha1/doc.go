@@ -18,7 +18,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.9.0"
+const SpecRelease = "0.10.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
@@ -157,6 +157,9 @@ type AssignedBot struct {
 	Binding json.RawMessage `json:"binding,omitempty"`
 	// Drain is true while the bot is to take no new message and finish the one in hand (DRAIN-1).
 	Drain bool `json:"drain,omitempty"`
+	// Resume is, while Drain is true, the message of the task in hand, which the bot takes again where
+	// another part or host took it before (DRAIN-3). Since 0.10.0.
+	Resume string `json:"resume,omitempty"`
 	// Wake grows each time the login the Bot's workspace was last refused for has come back, and is 0
 	// while none has (ASSIGN-4). Since 0.8.0.
 	Wake int64 `json:"wake,omitempty"`

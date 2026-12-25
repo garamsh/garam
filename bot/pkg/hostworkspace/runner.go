@@ -85,6 +85,9 @@ type runnerLaunch struct {
 	PlaceholdersFile hostText  `json:"placeholdersFile"`
 	// LoginLock is the file whose lock says that something runs on the login folder, empty for none.
 	LoginLock hostText `json:"loginLock,omitempty"`
+	// TaskEnd is where the runner keeps the end of its Bot's last task where it ends the sandbox by itself,
+	// for whoever runs the workspace next (Provider.TaskEnd).
+	TaskEnd hostText `json:"taskEnd,omitempty"`
 	// Egress is nil for a sandbox that sends nothing out.
 	Egress *runnerEgress `json:"egress,omitempty"`
 }

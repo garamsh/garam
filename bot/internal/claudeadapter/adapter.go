@@ -336,6 +336,19 @@ func (s *session) homeDir() string {
 	return filepath.Join(s.dir, "home")
 }
 
+// ResultDirs is where Claude Code saves a result too large to hand its model: under projects/ in its
+// configuration folder, in the tool-results folder of the conversation's session (bot ADR 0117
+// decision 10). The session's ID is the harness's to make, so the folder named is projects/ whole.
+// A folder that is not absolute is not known.
+func (s *session) ResultDirs() []string {
+	dir := filepath.Join(harnessFolder(s.harnessEnv(nil)), "projects")
+	if !filepath.IsAbs(dir) {
+		return nil
+	}
+
+	return []string{dir}
+}
+
 // harnessEnv is the harness's whole environment: the adapter's own is not passed on, so no
 // credential or model endpoint in it reaches the harness (MODEL-1). Through the gateway, the harness
 // has a home of the session's, the proxy's address and the placeholder. With the user's login, it has

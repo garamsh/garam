@@ -17,6 +17,7 @@ import (
 	"time"
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/botsession"
 )
 
 // The adapter client's bounds: at most two connections, below DIAL-3's four dials of an instance, each
@@ -135,13 +136,24 @@ func (r *adapterRefusal) Error() string {
 // the adapter answers 401: a token swapped in the workspace before its write was answered, or a write
 // whose answer was lost.
 func (c *adapterClient) call(ctx context.Context, method, path string, body []byte, answer any) (int, error) {
+	status, read, err := c.ask(ctx, method, path, body)
+	if err == nil && answer != nil {
+		if err := json.Unmarshal(read, answer); err != nil {
+			return 0, fmt.Errorf("decode the adapter's answer to %s %s: %w", method, shown(path), err)
+		}
+	}
+	return status, err
+}
+
+// ask is call without decoding the answer, which it cuts at botsession.MaxPage.
+func (c *adapterClient) ask(ctx context.Context, method, path string, body []byte) (int, []byte, error) {
 	written, writing := c.tokens()
 	status, read, err := c.do(ctx, method, path, body, written)
 	if status == http.StatusUnauthorized && writing != "" && writing != written {
 		status, read, err = c.do(ctx, method, path, body, writing)
 	}
 	if err != nil {
-		return status, err
+		return status, nil, err
 	}
 	if status < 200 || status >= 300 {
 		refused := &adapterRefusal{call: method + " " + shown(path), Status: status}
@@ -149,14 +161,9 @@ func (c *adapterClient) call(ctx context.Context, method, path string, body []by
 		if json.Unmarshal(read, &parsed) == nil {
 			refused.Code = parsed.Error
 		}
-		return status, refused
+		return status, nil, refused
 	}
-	if answer != nil {
-		if err := json.Unmarshal(read, answer); err != nil {
-			return 0, fmt.Errorf("decode the adapter's answer to %s %s: %w", method, shown(path), err)
-		}
-	}
-	return status, nil
+	return status, read, nil
 }
 
 // shown is path as an error names it: a conversation's name, which no log line carries, is left out.
@@ -196,7 +203,7 @@ func (c *adapterClient) do(ctx context.Context, method, path string, body []byte
 		return 0, nil, fmt.Errorf("%w: %w", errUnreached, err)
 	}
 	defer func() { _ = response.Body.Close() }()
-	read, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
+	read, err := io.ReadAll(io.LimitReader(response.Body, botsession.MaxPage))
 	if err != nil {
 		return 0, nil, fmt.Errorf("read the adapter's answer: %w", err)
 	}
@@ -206,24 +213,21 @@ func (c *adapterClient) do(ctx context.Context, method, path string, body []byte
 // events reads the session's events after after, holding up to wait seconds for one, and keeps the
 // types it knows (VER-2). It answers them and the number to read after next.
 func (c *adapterClient) events(ctx context.Context, session string, after uint64, wait int) ([]agent.Event, uint64, error) {
-	var page struct {
-		Events []json.RawMessage `json:"events"`
-		Next   uint64            `json:"next"`
-	}
 	path := "sessions/" + session + "/events?after=" + strconv.FormatUint(after, 10) + "&wait=" + strconv.Itoa(wait)
-	if _, err := c.call(ctx, http.MethodGet, path, nil, &page); err != nil {
+	_, answer, err := c.ask(ctx, http.MethodGet, path, nil)
+	if err != nil {
 		return nil, after, err
 	}
-	kept := make([]agent.Event, 0, len(page.Events))
-	for _, raw := range page.Events {
-		var event agent.Event
-		if err := json.Unmarshal(raw, &event); err != nil {
-			return nil, after, fmt.Errorf("decode an event: %w", err)
-		}
+	events, next, err := botsession.Page(answer)
+	if err != nil {
+		return nil, after, err
+	}
+	kept := make([]agent.Event, 0, len(events))
+	for _, event := range events {
 		switch event.Type {
 		case agent.EventMessage, agent.EventToolCall, agent.EventToolResult, agent.EventConversationStarted, agent.EventUsage, agent.EventTaskDone:
 			kept = append(kept, event)
 		}
 	}
-	return kept, page.Next, nil
+	return kept, next, nil
 }

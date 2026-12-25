@@ -6,7 +6,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.16.0"
+const SpecRelease = "0.17.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -163,6 +163,9 @@ type Session struct {
 	State SessionState `json:"state"`
 	// Task is the running task's identifier, empty while idle.
 	Task string `json:"task,omitempty"`
+	// ResultDirs are the directories of the workspace where the harness saves what calls answered,
+	// absolute and clean, absent where the adapter knows none (STEP-2). Since 0.17.0.
+	ResultDirs []string `json:"resultDirs,omitempty"`
 }
 
 // TaskRequest is the body of POST .../sessions/{session}/tasks.
@@ -241,9 +244,12 @@ type Event struct {
 	Task string    `json:"task"`
 	Type EventType `json:"type"`
 	// Text is an EventMessage's text.
-	Text   string      `json:"text,omitempty"`
-	Call   *ToolCall   `json:"call,omitempty"`
-	Result *ToolResult `json:"result,omitempty"`
+	Text string `json:"text,omitempty"`
+	// Continued is true for an EventMessage whose text goes on from the message event before it of
+	// the same task and parent, joined with nothing between (STEP-3). Since 0.17.0.
+	Continued bool        `json:"continued,omitempty"`
+	Call      *ToolCall   `json:"call,omitempty"`
+	Result    *ToolResult `json:"result,omitempty"`
 	// Update is an EventToolUpdate's. Since 0.16.0.
 	Update *ToolUpdate `json:"update,omitempty"`
 	// Outcome and Reason are an EventTaskDone's.
@@ -303,6 +309,10 @@ type ToolCall struct {
 	Label   string `json:"label,omitempty"`
 	Title   string `json:"title,omitempty"`
 	Subject string `json:"subject,omitempty"`
+	// InputBytes and SubjectBytes are the sizes Input and Subject had where each was cut (STEP-3).
+	// Since 0.17.0.
+	InputBytes   int `json:"inputBytes,omitempty"`
+	SubjectBytes int `json:"subjectBytes,omitempty"`
 }
 
 // ToolKind says what a call does (STEP-1). The enumeration is open: a caller reads a kind it does not
@@ -333,15 +343,20 @@ type ToolUpdate struct {
 	Input json.RawMessage `json:"input,omitempty"`
 	// Output is what the call wrote since the update before.
 	Output string `json:"output,omitempty"`
+	// InputBytes is the size Input had, and OutputCut what Output was cut from (STEP-3). Since
+	// 0.17.0.
+	InputBytes int  `json:"inputBytes,omitempty"`
+	OutputCut  *Cut `json:"outputCut,omitempty"`
 }
 
 // ToolResult is the result of the call ID.
 type ToolResult struct {
 	ID      string `json:"id"`
 	IsError bool   `json:"isError"`
-	// Output is what the call answered, the whole of it, empty where the adapter does not say
-	// (STEP-1). Since 0.16.0.
-	Output string `json:"output,omitempty"`
+	// Output is what the call answered, empty where the adapter does not say (STEP-1). Since 0.16.0.
+	// A long one keeps its beginning and its end, and OutputCut says so (STEP-3), since 0.17.0.
+	Output    string `json:"output,omitempty"`
+	OutputCut *Cut   `json:"outputCut,omitempty"`
 	// ExitCode is a command's exit code, absent where the harness gives none (STEP-1). Since 0.16.0.
 	ExitCode *int `json:"exitCode,omitempty"`
 }

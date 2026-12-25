@@ -44,6 +44,31 @@ export interface SkillDetail extends Skill {
   versions?: { version: number; appliedBy: string; appliedAt: string }[];
 }
 
+// A skill that waits for the owner of a seat's bot.
+export interface WaitingSkill {
+  skill: string;
+  // The version in use.
+  version: number;
+  name: string;
+  body: string;
+  // A GRN.
+  appliedBy: string;
+  appliedAt: string;
+  // What the bot is given now; absent where it is given none.
+  accepted?: { version: number; name: string; body: string };
+}
+
+export interface SeatSkillsPort {
+  waiting: (org: string, seat: string) => Promise<WaitingSkill[]>;
+  // One skill at the version that was shown.
+  accept: (
+    org: string,
+    seat: string,
+    of: { skill: string; version: number },
+  ) => Promise<unknown>;
+  members: (org: string) => Promise<Named[]>;
+}
+
 export interface Named {
   // A GRN.
   id: string;

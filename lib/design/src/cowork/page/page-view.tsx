@@ -156,8 +156,11 @@ export function PageView({
   shareNote,
   sharesUnread,
   comments: door,
+  notice,
 }: {
   page: Page;
+  // What the app says above the page's title.
+  notice?: ReactNode;
   // Every page the screen holds: the path above this one, its pages
   // below and the grants it goes by are read from them.
   pages: Pages;
@@ -597,7 +600,7 @@ export function PageView({
         openShare={shareable ? () => setSharing(true) : undefined}
         shareButton={shareButton}
         more={more}
-        canTrash={!readOnly}
+        canTrash={!readOnly && !page.reserved}
         trash={trash}
         onCloseMenu={(e) => {
           // Not back to the ⋯ of a page that is gone.
@@ -618,6 +621,7 @@ export function PageView({
           gathers ? "mx-0 pb-0" : "mx-auto flex-1 pb-40",
         )}
       >
+        {notice}
         {preview && (
           <p
             role="status"
@@ -639,8 +643,10 @@ export function PageView({
           <Editable
             plain
             ref={titleRef}
-            readOnly={readOnly}
-            html={preview ? preview.title : page.title}
+            readOnly={readOnly || !!page.reserved}
+            html={
+              page.reserved ? t("skills") : preview ? preview.title : page.title
+            }
             label={t("title")}
             placeholder={t(page.drawer ? "untitledDrawer" : "untitled")}
             onChange={actions.setTitle}

@@ -173,6 +173,10 @@ export interface Page {
   // rules: the sheet marks the page and it is at the top. No screen
   // works it out again.
   drawer?: boolean;
+  // The page garam keeps for the organization's skills (ADR-0429),
+  // which every screen calls by its own word. It is not renamed, moved
+  // or deleted.
+  reserved?: "skills";
   // The file a file page holds.
   file?: { type: string; size: number };
   // Shared with anybody but the viewer, where the app is told without

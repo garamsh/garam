@@ -88,13 +88,13 @@ export function PageHeader({
               onClick={() => go(a.id)}
               className="truncate rounded px-1 hover:bg-muted hover:text-foreground touch:min-h-11"
             >
-              {a.title || t("untitled")}
+              {a.reserved ? t("skills") : a.title || t("untitled")}
             </button>
             <span aria-hidden>/</span>
           </span>
         ))}
         <span className="min-w-12 truncate px-1 text-foreground/80">
-          {page.title || t("untitled")}
+          {page.reserved ? t("skills") : page.title || t("untitled")}
         </span>
       </nav>
       {here.length > 0 && (

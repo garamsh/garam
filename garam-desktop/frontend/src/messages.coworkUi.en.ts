@@ -131,6 +131,7 @@ export const coworkWordsEn: Record<Word, string> = {
   restore: "Restore",
   shareChanged: "Shared differently from the pages above",
   pageMenu: "Page menu",
+  skills: "Skills",
   moveUp: "Move up",
   moveDown: "Move down",
   moveIn: "Move inside the page above",

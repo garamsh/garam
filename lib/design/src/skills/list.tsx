@@ -12,15 +12,11 @@ import {
   SettingsSwitch,
   SettingsTile,
 } from "../settings/frame";
-import { Input } from "../ui/input";
-import { SkillDialog } from "./dialog";
 import { useEnv, useRead } from "./env";
+import { NewSkill } from "./new-skill";
 import type { Skill, SkillsPort } from "./port";
 import { useSwitch } from "./use-switch";
 import { useTargetWords } from "./target";
-
-// The name's longest.
-const MOST = 100;
 
 // The page changed since the version in use.
 function Changed() {
@@ -30,36 +26,6 @@ function Changed() {
       <span aria-hidden className="size-1.5 rounded-full bg-warn" />
       {t("skills.changed")}
     </span>
-  );
-}
-
-function NewSkill({
-  create,
-  close,
-}: {
-  create: (title: string) => Promise<unknown>;
-  close: (done: boolean) => void;
-}) {
-  const { t } = useEnv();
-  const [title, setTitle] = useState("");
-  return (
-    <SkillDialog
-      title={t("skills.new")}
-      action={t("skills.create")}
-      complete={title.trim() !== ""}
-      run={() => create(title.trim())}
-      close={close}
-    >
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
-        {t("skills.new.name")}
-        <Input
-          autoFocus
-          maxLength={MOST}
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-      </label>
-    </SkillDialog>
   );
 }
 

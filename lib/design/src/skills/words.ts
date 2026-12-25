@@ -50,4 +50,8 @@ export type Word =
   | "skills.apply.told"
   | "skills.apply.moved"
   | "skills.apply.action"
-  | "skills.failed";
+  | "skills.failed"
+  | "skills.toBots"
+  | "skills.inbox"
+  | "skills.accept"
+  | "skills.accept.about";

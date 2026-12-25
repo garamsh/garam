@@ -1,5 +1,6 @@
 import {
   ArchiveIcon,
+  BookOpenIcon,
   ChevronRightIcon,
   FileTextIcon,
   MoreHorizontalIcon,
@@ -75,6 +76,7 @@ export function PageTree({
   mayTrash,
   onFiles,
   iconOf = () => FileTextIcon,
+  skills,
 }: {
   pages: Pages;
   current: string | null;
@@ -104,6 +106,9 @@ export function PageTree({
   // The icon a row's kind has elsewhere in the app: a room, a file and a
   // canvas are pages of the tree too.
   iconOf?: (page: Page) => ComponentType<{ className?: string }>;
+  // Given where the server knows skills: the skills' row, drawn while
+  // the organization has no page for them yet.
+  skills?: { current: boolean; onOpen: () => void };
 }) {
   const { t } = useT();
   const { people, teams, files } = useEnv();
@@ -205,10 +210,13 @@ export function PageTree({
     const kids = childrenOf(pages, p.id);
     const unfolded = shownOpen(p);
     const mark = drop?.id === p.id ? drop.where : null;
+    // The skills' page stays where it is, under its own name.
+    const kept = p.reserved === "skills";
     const editable = canEdit(roleOn(p));
-    const trashable = !!onTrash && (mayTrash ? mayTrash(p) : editable);
+    const movable = editable && !kept;
+    const trashable = !kept && !!onTrash && (mayTrash ? mayTrash(p) : editable);
     const controls = editable || trashable;
-    const Icon = p.drawer ? ArchiveIcon : iconOf(p);
+    const Icon = kept ? BookOpenIcon : p.drawer ? ArchiveIcon : iconOf(p);
     const takesFiles = !!p.drawer && !!onFiles && editable && keeps;
     const into = p.drawer ? sendingInto(p.id) : null;
     return (
@@ -218,10 +226,10 @@ export function PageTree({
           {...press}
           onPointerDown={(e) => {
             // A finger held on a row asks for its menu, not for a drag.
-            e.currentTarget.draggable = e.pointerType !== "touch";
+            e.currentTarget.draggable = !kept && e.pointerType !== "touch";
             press.onPointerDown(e);
           }}
-          draggable
+          draggable={!kept}
           onDragStart={(e) => {
             e.dataTransfer.effectAllowed = "move";
             setDragging(p.id);
@@ -283,7 +291,7 @@ export function PageTree({
               if (!controls) return;
               setMenuFor(p.id);
             } else if (e.altKey && e.key.startsWith("Arrow")) {
-              if (!editable) return;
+              if (!movable) return;
               place(
                 p,
                 (
@@ -352,7 +360,9 @@ export function PageTree({
               !p.title && "text-muted-foreground",
             )}
           >
-            {p.title || t(p.drawer ? "untitledDrawer" : "untitled")}
+            {kept
+              ? t("skills")
+              : p.title || t(p.drawer ? "untitledDrawer" : "untitled")}
           </span>
           {into && (
             <span
@@ -447,7 +457,7 @@ export function PageTree({
                             },
                           ]
                         : []),
-                      ...(editable
+                      ...(movable
                         ? (
                             [
                               ["up", "moveUp", "Alt ↑"],
@@ -462,7 +472,7 @@ export function PageTree({
                             run: () => place(p, how),
                           }))
                         : []),
-                      ...(editable &&
+                      ...(movable &&
                       onDrawer &&
                       p.parent === null &&
                       (p.drawer || mayBeDrawer(p))
@@ -507,6 +517,39 @@ export function PageTree({
       className="animate-in duration-200 fade-in-0"
     >
       {tops.map((p) => row(p, 1))}
+      {skills && !Object.values(pages).some((p) => p.reserved === "skills") && (
+        <li role="none">
+          <div
+            role="treeitem"
+            data-tree-row="skills"
+            aria-level={1}
+            aria-selected={skills.current}
+            aria-current={skills.current ? "page" : undefined}
+            tabIndex={skills.current || !tops.length ? 0 : -1}
+            onClick={skills.onOpen}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") skills.onOpen();
+              else if (e.key === "ArrowUp") {
+                const rows = e.currentTarget
+                  .closest("[role=tree]")
+                  ?.querySelectorAll<HTMLElement>("[data-tree-row]");
+                rows?.[rows.length - 2]?.focus();
+              } else return;
+              e.preventDefault();
+            }}
+            style={{ paddingLeft: 12 }}
+            className={cn(
+              "flex h-8 cursor-pointer items-center gap-2.5 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
+              skills.current
+                ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                : "text-sidebar-foreground hover:bg-sidebar-accent/60",
+            )}
+          >
+            <BookOpenIcon className="size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate">{t("skills")}</span>
+          </div>
+        </li>
+      )}
     </ul>
   );
 }

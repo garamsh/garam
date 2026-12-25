@@ -567,3 +567,14 @@ describe("a page just made", () => {
     expect(screen.queryByRole("button", { name: "Minutes" })).toBeNull();
   });
 });
+
+it("keeps the skills' page's name and the page itself", async () => {
+  view({ at: { reserved: "skills" }, role: "manage" });
+  expect(screen.getByRole("textbox", { name: "title" })).toHaveAttribute(
+    "aria-readonly",
+    "true",
+  );
+  expect(screen.queryByText("Kickoff")).toBeNull();
+  const items = await openMore();
+  expect(items.map((i) => i.textContent).join()).not.toMatch(/trash/i);
+});

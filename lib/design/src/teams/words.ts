@@ -32,7 +32,6 @@ export type Word =
   | "team.delete.action"
   | "team.delete.body"
   | "team.delete.title"
-  | "team.denied"
   | "team.empty"
   | "team.find"
   | "team.findMember"

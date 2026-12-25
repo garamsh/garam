@@ -13,12 +13,12 @@ import { Fragment, useEffect, useRef, useState } from "react";
 
 import { useLongPress } from "../hooks/use-long-press";
 import { openMore } from "./context-menu";
-import { ActionButton } from "./denied";
 import { useEnv } from "./env";
 import type { TeamChange } from "./dialog";
 import { Faces } from "./faces";
 import { type Kind, KindChoice, ofKind } from "./kinds";
 import { TeamMember } from "./member";
+import { TeamSeatRow } from "./seat-row";
 import { TeamMenu } from "./menu";
 import type { Team } from "./port";
 import { rollOf } from "./tree";
@@ -52,7 +52,7 @@ export function TeamPage({
   // A message to this team was just sent.
   mailed: boolean;
 }) {
-  const { t, menu, giveTask: GiveTask } = useEnv();
+  const { t, menu, giveTask: GiveTask, seats } = useEnv();
   // The button a task is being written from.
   const [writing, setWriting] = useState<HTMLElement>();
   const [given, setGiven] = useState(false);
@@ -87,7 +87,12 @@ export function TeamPage({
     ...(team.contact && held.has(team.contact) ? [team.contact] : []),
     ...held.keys(),
   ];
-  const empty = roll.state === "read" && held.size === 0;
+  const waiting = seats?.of(team) ?? [];
+  const empty =
+    roll.state === "read" &&
+    held.size === 0 &&
+    waiting.length === 0 &&
+    seats?.failure === undefined;
   return (
     <div data-team-page className="flex grow flex-col gap-7 max-md:gap-5.5">
       {/* On a phone the way up is one bar, with the team's menu. */}
@@ -238,7 +243,22 @@ export function TeamPage({
             />
           )}
           {!empty && <KindChoice kind={kind} choose={setKind} />}
+          {seats?.add && (
+            <Button
+              variant="outline"
+              size="lg"
+              className="px-3.5 max-md:h-9"
+              onClick={() => seats.add?.run(team)}
+            >
+              {seats.add.label}
+            </Button>
+          )}
         </div>
+        {seats?.failure && (
+          <p role="alert" className="text-xs text-danger">
+            {seats.failure}
+          </p>
+        )}
         {roll.state !== "read" && (
           <p
             role={roll.state === "unread" ? "alert" : "status"}
@@ -267,6 +287,11 @@ export function TeamPage({
               ]}
             />
           ))}
+          {/* A seat is no person and no bot, so a choice of either or a
+              name looked for leaves it out. */}
+          {kind === "all" &&
+            wanted === "" &&
+            waiting.map((seat) => <TeamSeatRow key={seat.id} seat={seat} />)}
         </ul>
         {roll.state === "read" && held.size > 0 && rows.length === 0 && (
           <p className="text-sm text-muted-foreground">{t("team.noneFound")}</p>
@@ -274,14 +299,15 @@ export function TeamPage({
         {empty && (
           <div className="flex min-h-60 grow flex-col items-center justify-center gap-4">
             <p className="text-sm text-muted-foreground">{t("team.empty")}</p>
-            <ActionButton
-              variant="outline"
-              size="lg"
-              allowed={work.may("add", team)}
-              onClick={() => ask({ kind: "add", team })}
-            >
-              {t("team.add.action")}
-            </ActionButton>
+            {work.may("add", team) && (
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => ask({ kind: "add", team })}
+              >
+                {t("team.add.action")}
+              </Button>
+            )}
           </div>
         )}
       </section>

@@ -36,6 +36,8 @@ export function useTeamSeats(
   const to = seats?.find(
     (seat) => seat.id === write && seat.state === "filled",
   );
+  // Once the address names no seat, the same one may be named again.
+  if (write === undefined && written !== undefined) setWritten(undefined);
   if (to && written !== write) {
     setWritten(write);
     setStep({ kind: "mail", seat: to });

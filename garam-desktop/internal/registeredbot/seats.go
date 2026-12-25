@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -140,8 +141,8 @@ func (s *service) follow(ctx context.Context, seat Seat) (string, error) {
 }
 
 // askedBefore says r was asked for by the routes of before seats and
-// waits for its bot, with nothing chosen for the seat. Its acceptance is
-// read by those routes, which make the bot, until it has one.
+// waits for its bot, with nothing chosen for the seat. Its acceptance
+// is read by those routes, which make the bot, until it has one.
 func (s *service) askedBefore(ctx context.Context, seat Seat, r Registration) (bool, error) {
 	if r.Bot != "" || r.State != StateRequested || r.Seat != "" || seat.State == SeatRemoved ||
 		(seat.PC != nil && seat.PC.ID != s.pc.ID) {
@@ -152,8 +153,8 @@ func (s *service) askedBefore(ctx context.Context, seat Seat, r Registration) (b
 }
 
 // run has the bot of a filled seat run on the PC the seat names, and on
-// no other. Where the seat names none, the PC that holds the bot says it
-// does.
+// no other. Where the seat names none, the PC that holds the bot says
+// it does.
 func (s *service) run(ctx context.Context, seat Seat, r Registration, ok bool) (string, error) {
 	hasBot := ok && r.Bot != ""
 	if seat.PC == nil {
@@ -186,7 +187,7 @@ func (s *service) run(ctx context.Context, seat Seat, r Registration, ok bool) (
 		// A bot that was cut off and is in its seat after all is the
 		// same bot, with its memory, connected again. It is left as
 		// stopped as it is, for its owner to start.
-		r.State, r.EndedAt, r.Disconnected, r.Halted = StateRequested, s.ended(), false, false
+		r.State, r.EndedAt, r.Disconnected, r.Halted = StateRequested, time.Time{}, false, false
 		if err := s.repository.Save(ctx, r); err != nil {
 			return r.ID, err
 		}
@@ -248,7 +249,7 @@ func (s *service) make(ctx context.Context, seat Seat, r Registration, ok bool) 
 	r.SoulVersion, r.SOUL, r.WorkspaceKind = terms.Version, terms.Instructions, kept.WorkspaceKind
 	// An application made before seats was cut off or not yet accepted;
 	// its bot starts here as a new one does.
-	r.State, r.EndedAt, r.Disconnected, r.Halted, r.Paused = StateRequested, s.ended(), false, false, ""
+	r.State, r.EndedAt, r.Disconnected, r.Halted, r.Paused = StateRequested, time.Time{}, false, false, ""
 	if err := s.repository.Save(ctx, r); err != nil {
 		return r.ID, errors.Join(err, s.hub.Remove(ctx, bot))
 	}
@@ -271,7 +272,8 @@ func (s *service) resume(ctx context.Context, seat Seat) error {
 	return s.answer(ctx, kept)
 }
 
-// answer tells garam the request of kept is accepted, and makes the bot.
+// answer tells garam the request of kept is accepted, and makes the
+// bot.
 func (s *service) answer(ctx context.Context, kept Kept) error {
 	if on, known := s.hub.DeveloperMode(ctx); on || !known {
 		return ErrDeveloperMode

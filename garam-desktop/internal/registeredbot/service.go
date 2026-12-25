@@ -116,9 +116,6 @@ func NewService(
 	}
 }
 
-// ended is the time of an end that is none.
-func (s *service) ended() time.Time { return time.Time{} }
-
 func validOffer(o Offer) (Offer, error) {
 	o.Name, o.SOUL = strings.TrimSpace(o.Name), strings.TrimSpace(o.SOUL)
 	if o.Name == "" || o.SOUL == "" {

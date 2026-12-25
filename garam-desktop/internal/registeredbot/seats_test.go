@@ -126,8 +126,10 @@ type pc struct {
 	gone bool
 	// old says the daemon is too old to say what it runs bots in.
 	old bool
-	// sandboxed holds the bots made to require a sandbox.
-	sandboxed []string
+	// sandboxed holds the bots made to require a sandbox, and
+	// sandboxErr answers that.
+	sandboxed  []string
+	sandboxErr error
 	// startedOwed holds the bots asked to be started again, which
 	// startErr answers.
 	startedOwed []string
@@ -138,7 +140,7 @@ func (p *pc) OldDaemon(context.Context) bool { return p.old }
 
 func (p *pc) RequireSandbox(_ context.Context, bot string) error {
 	p.sandboxed = append(p.sandboxed, bot)
-	return nil
+	return p.sandboxErr
 }
 
 func (p *pc) StartOwed(_ context.Context, bot string) error {
@@ -689,4 +691,16 @@ func TestSync_KeepsASeatsBotSandboxedWhereGaramCannotBeRead(t *testing.T) {
 	require.Error(t, service.Sync(t.Context()))
 
 	assert.Equal(t, []string{"b1"}, h.sandboxed)
+}
+
+// A bot a change is under way for is asked again at the next sync, and
+// the rest of this one goes on. The developer-mode switch is refused.
+func TestSync_LeavesABusySeatBotToTheNextSync(t *testing.T) {
+	h := &pc{sandboxErr: registeredbot.ErrBotBusy}
+	service := seats(keeping(inSeat()), &server{seats: []registeredbot.Seat{filled(&thisPC)}}, h)
+
+	require.NoError(t, service.Sync(t.Context()))
+	assert.ErrorIs(t, service.SandboxSeats(t.Context()), registeredbot.ErrBotBusy)
+	assert.NoError(t, service.Remove(t.Context(), "acme", "s1"))
+	assert.Equal(t, []string{"b1", "b1"}, h.sandboxed)
 }

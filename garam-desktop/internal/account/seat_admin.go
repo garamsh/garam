@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/http"
 	"slices"
-	"sync"
 
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/lib/errorx"
@@ -272,15 +271,13 @@ func (a SeatAdmin) ChangeSeatTerms(ctx context.Context, account, org, seat strin
 	return done(resp.HTTPResponse, resp.Body)
 }
 
-// writeTeams writes a seat's teams, and says where the write may have
-// been made.
-func writeTeams(ctx context.Context, api *platformsdk.ClientWithResponses, org, seat string, teams []string) (maybe bool, err error) {
+// writeTeams writes a seat's teams.
+func writeTeams(ctx context.Context, api *platformsdk.ClientWithResponses, org, seat string, teams []string) error {
 	resp, err := api.ChangeBotSeatWithResponse(ctx, org, seat, platformsdk.BotSeatPatch{Teams: &teams})
 	if err != nil {
-		return true, errorx.Wrap(err, "change the seat", errorx.KindUnavailable)
+		return errorx.Wrap(err, "change the seat", errorx.KindUnavailable)
 	}
-	err = done(resp.HTTPResponse, resp.Body)
-	return err == nil || resp.HTTPResponse.StatusCode >= http.StatusInternalServerError, err
+	return done(resp.HTTPResponse, resp.Body)
 }
 
 // ShowSeatInstructions implements organization.SeatDirectory.
@@ -301,10 +298,12 @@ func (a SeatAdmin) ShowSeatInstructions(ctx context.Context, account, org, seat 
 // the whole list of teams, and keeps the seat in those the account may
 // not read (ADR-0394).
 //
-// The rights of a team left are taken off after the teams are written,
-// so a write the platform refuses takes nothing off. Until they are
-// off, what the bot may be given is what it was before. The teams left
-// are kept until then, for the same call again to finish.
+// The rights of the teams the seat is not in are taken off after the
+// teams are written, so a write the platform refuses takes nothing off.
+// A right still listed then would be given to a bot that takes the
+// seat, so failing to take one off is ErrRightsLeft. Which rights go is
+// read from the list itself: the same call finishes, after a restart
+// too.
 func (a SeatAdmin) SetSeatTeams(ctx context.Context, account, org, seat string, teams []string) error {
 	call, err := a.as(ctx, account)
 	if err != nil {
@@ -312,65 +311,22 @@ func (a SeatAdmin) SetSeatTeams(ctx context.Context, account, org, seat string, 
 	}
 	defer call.done()
 	ctx, api := call.ctx, call.api
-	s, err := readSeat(ctx, api, org, seat)
-	if err != nil {
-		return err
-	}
 	if teams == nil {
 		teams = []string{}
 	}
-	at := org + "/" + seat
-	left := a.Client.leaving.get(at)
-	for _, t := range s.Teams {
-		if !slices.Contains(left, t.Id) {
-			left = append(left, t.Id)
-		}
-	}
-	left = slices.DeleteFunc(left, func(t string) bool { return slices.Contains(teams, t) })
-	maybe, err := writeTeams(ctx, api, org, seat, teams)
-	if maybe {
-		a.Client.leaving.set(at, left)
-	}
-	if err != nil {
+	if err := writeTeams(ctx, api, org, seat, teams); err != nil {
 		return err
 	}
-	if err := removeTeamRights(ctx, api, org, seat, left); err != nil {
-		return err
+	if err := removeOtherTeamRights(ctx, api, org, seat, teams); err != nil {
+		return fmt.Errorf("%w: %w", organization.ErrRightsLeft, err)
 	}
-	a.Client.leaving.set(at, nil)
 	return addTeamRights(ctx, api, org, seat, teams)
 }
 
-// leaving is, per seat, the teams it left whose rights are not yet off
-// what its bot may be given. It lasts as long as the app.
-type leaving struct {
-	mu    sync.Mutex
-	seats map[string][]string
-}
-
-func (l *leaving) get(seat string) []string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return slices.Clone(l.seats[seat])
-}
-
-func (l *leaving) set(seat string, teams []string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if len(teams) == 0 {
-		delete(l.seats, seat)
-		return
-	}
-	if l.seats == nil {
-		l.seats = map[string][]string{}
-	}
-	l.seats[seat] = teams
-}
-
-func removeTeamRights(ctx context.Context, api *platformsdk.ClientWithResponses, org, seat string, teams []string) error {
-	if len(teams) == 0 {
-		return nil
-	}
+// removeOtherTeamRights takes off the rights of every team but teams. A
+// team with no name is one the account may not read, which the seat may
+// be in still, so its right stays.
+func removeOtherTeamRights(ctx context.Context, api *platformsdk.ClientWithResponses, org, seat string, teams []string) error {
 	list, err := api.ListBotSeatRightsWithResponse(ctx, org, seat)
 	if err != nil {
 		return errorx.Wrap(err, "list the seat's rights", errorx.KindUnavailable)
@@ -379,7 +335,7 @@ func removeTeamRights(ctx context.Context, api *platformsdk.ClientWithResponses,
 		return refusal(list.HTTPResponse, list.Body)
 	}
 	for _, r := range list.JSON200.Rights {
-		if r.Kind != platformsdk.BotSeatRightTeam || !slices.Contains(teams, r.Resource) {
+		if r.Kind != platformsdk.BotSeatRightTeam || text(r.Name) == "" || slices.Contains(teams, r.Resource) {
 			continue
 		}
 		resp, err := api.RemoveBotSeatRightWithResponse(ctx, org, seat, r.Id)

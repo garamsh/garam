@@ -135,6 +135,7 @@ func (s *service) declare(ctx context.Context, p Participant, bot NewBot) error 
 		Internet:     bot.Internet,
 		Size:         bot.Size,
 		SessionFiles: bot.SessionFiles,
+		Sandboxed:    bot.Sandboxed,
 		Kind:         bot.kind,
 	}
 	if err := s.repository.AddBot(ctx, p, d); err != nil {

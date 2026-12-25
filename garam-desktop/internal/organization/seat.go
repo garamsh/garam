@@ -16,6 +16,11 @@ var (
 	// longer the one signed in. Nothing was asked of garam.
 	ErrOtherAccount = errorx.NewWithCode(errorx.KindFailedPrecondition, "organization.other_account",
 		"another account is signed in now", nil)
+	// ErrRightsLeft is a change of a seat's teams that was made while the
+	// rights of a team it is not in are still listed, so a bot that takes
+	// the seat would be given them.
+	ErrRightsLeft = errorx.NewWithCode(errorx.KindAborted, "organization.rights_left",
+		"the teams are set, but rights of a team left are still listed", nil)
 )
 
 // SeatState is who a seat waits for, or that a bot is in it.
@@ -144,7 +149,8 @@ type SeatDirectory interface {
 	ShowSeatInstructions(ctx context.Context, account, org, seat string, shown bool) error
 	// SetSeatTeams puts seat in teams and in no other the account may
 	// read, and makes the teams' rights of what its bot may be given
-	// follow. One that stopped part way is finished by the same call.
+	// follow. ErrRightsLeft is a right of another team left listed,
+	// which the same call takes off.
 	SetSeatTeams(ctx context.Context, account, org, seat string, teams []string) error
 	// AskForSeat asks member to take seat with the rights confirmed.
 	AskForSeat(ctx context.Context, account, org, seat, member string, version int, rights []string) error

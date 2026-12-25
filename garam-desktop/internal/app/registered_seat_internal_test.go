@@ -147,6 +147,7 @@ type sandboxing struct {
 	participant.Service
 	err            error
 	asked, retired []string
+	made           []participant.NewBot
 }
 
 func (s *sandboxing) RequireSandbox(_ context.Context, name string) error {
@@ -155,6 +156,7 @@ func (s *sandboxing) RequireSandbox(_ context.Context, name string) error {
 }
 
 func (s *sandboxing) CreateBot(_ context.Context, b participant.NewBot) (participant.Participant, error) {
+	s.made = append(s.made, b)
 	return participant.Participant{ID: b.ID}, nil
 }
 
@@ -172,6 +174,8 @@ func TestCreateSeatBot_KeepsNoBotThatCannotBeMadeToRequireASandbox(t *testing.T)
 			_, err := registeredHub{participants: p, seats: p}.CreateSeatBot(t.Context(), b)
 
 			assert.Equal(t, []string{"reviewer-abcdefgh"}, p.asked)
+			require.Len(t, p.made, 1)
+			assert.True(t, p.made[0].Sandboxed, "made so, and not only asked after")
 			if refused == nil {
 				require.NoError(t, err)
 				assert.Empty(t, p.retired)
@@ -181,4 +185,12 @@ func TestCreateSeatBot_KeepsNoBotThatCannotBeMadeToRequireASandbox(t *testing.T)
 			assert.Equal(t, p.asked, p.retired)
 		})
 	}
+}
+
+func TestRequireSandbox_SaysABusyBotAndPassesOverAGoneOne(t *testing.T) {
+	b := &sandboxing{err: place.ErrBotBusy}
+	assert.ErrorIs(t, registeredHub{seats: b}.RequireSandbox(t.Context(), "b1"), registeredbot.ErrBotBusy)
+
+	b.err = place.ErrNotFound
+	assert.NoError(t, registeredHub{seats: b}.RequireSandbox(t.Context(), "b1"))
 }

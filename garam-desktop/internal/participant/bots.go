@@ -24,6 +24,8 @@ type Declaration struct {
 	Internet     []string `json:"internet"`
 	Size         string   `json:"size"`
 	SessionFiles bool     `json:"sessionFiles"`
+	// Sandboxed keeps the Bot out of a workspace with no sandbox.
+	Sandboxed bool `json:"sandboxed,omitempty"`
 	// Kind is where the Bot's work runs, which Size overrides where
 	// both are named. Empty is the host sandbox.
 	Kind WorkspaceKind `json:"kind,omitempty"`

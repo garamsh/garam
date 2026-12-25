@@ -516,7 +516,7 @@ ADRs:
   superseded by 0100
 - [0041](./adr/0041-a-password-is-garams-own-credential-verified-by-argon2id.md)
   — a password is garam's own credential, verified by Argon2id and
-  minted by an invitation; server-side
+  minted by an invitation; superseded in part by 0421; server-side
 - [0042](./adr/0042-a-chart-is-the-description-of-a-garam-deployment.md)
   — a chart at garam-server's `deploy/charts/garam/` describes the
   deployment, superseding ADR-0020; its "nothing publishes the chart"
@@ -3051,3 +3051,17 @@ ADRs:
   daemon judges before each run, and a bot that cannot says why in a
   line; its run's token opens the errand alone, and what it asked to
   copy stays on the PC; supersedes in part 0398 (decisions 12 and 14); accepted
+- [0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)
+  — a person deletes their account by one resource after signing in
+  again; it is cut off at once, can be kept for seven days by signing
+  in, and is then erased, what they wrote for an organization staying
+  under an identifier with no name; who is the one active owner of an
+  organization hands it over or deletes it first; accepted, not built
+- [0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)
+  — an email account is made, and a forgotten password replaced, by one
+  path of a mailed code and a new password that says to nobody but the
+  mailbox whether an account exists; codes and wrong passwords are
+  counted so that a stranger's do not shut out a browser its person
+  signed in on; an account's identifier is drawn,
+  and a way to sign in is a row that leads to it; accounts of one
+  address are not joined; supersedes 0041 in part; accepted, not built

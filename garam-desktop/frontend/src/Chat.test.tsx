@@ -2529,3 +2529,75 @@ test("quotes the message chosen to reply to, and sends it with the next one", as
     expect(screen.queryByRole("button", { name: "Do not reply" })).toBeNull(),
   );
 });
+
+test("draws a quote in plain words, and keeps it once its message is no longer read", async () => {
+  const send = vi.fn(async () => {});
+  let said = [asked("1", "**sales** `rose`")];
+  openPlaced({ send, conversation: async () => said });
+  fireEvent.click(await screen.findByRole("button", { name: "Reply" }));
+  expect(screen.getByText("sales rose")).toBeDefined();
+
+  said = [asked("9", "later", { repliedTo: "0" })];
+  await screen.findByText("later", {}, { timeout: 4_000 });
+  // What the server does not say is only that this is a reply.
+  expect(screen.getAllByText("Reply", { selector: "span" })).toHaveLength(1);
+  expect(screen.getByText("sales rose")).toBeDefined();
+  fireEvent.change(screen.getByLabelText(`Message to ${placed.name}`), {
+    target: { value: "why?" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  await waitFor(() =>
+    expect(send).toHaveBeenCalledWith(placed.grn, "why?", "1"),
+  );
+});
+
+test("another chat finds the open panel at its first view, and attached files download", async () => {
+  const messageFile = vi.fn(async () => ({
+    name: "rows.csv",
+    type: "text/csv",
+    data: btoa("a"),
+  }));
+  const saved: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push(this.download);
+  });
+  URL.createObjectURL = () => "blob:x";
+  URL.revokeObjectURL = () => {};
+  const bea = { ...ada, id: "bea", name: "Bea" };
+  const core = hubOf({
+    participants: async () => [ada, bea, owner],
+    messageFile,
+    conversation: async () => [
+      { ...asked("1", "report"), files: [{ name: "rows.csv" }] as never },
+    ],
+  });
+  const chatOf = (participant: string) => (
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => <p>settings of the bot</p>}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={core}
+      opened={{ participant, message: "" }}
+    />
+  );
+  const { rerender } = render(chatOf("ada"));
+
+  fireEvent.click(await screen.findByRole("button", { name: "rows.csv" }));
+  await waitFor(() => expect(saved).toEqual(["rows.csv"]));
+  expect(messageFile).toHaveBeenCalledWith("1", 0);
+
+  fireEvent.click(screen.getByRole("button", { name: "This chat" }));
+  fireEvent.click(screen.getByRole("button", { name: "Settings of Ada" }));
+  expect(screen.getByText("settings of the bot")).toBeDefined();
+  rerender(chatOf("bea"));
+
+  expect(
+    await screen.findByRole("button", { name: "Settings of Bea" }),
+  ).toBeDefined();
+  expect(screen.queryByText("settings of the bot")).toBeNull();
+});

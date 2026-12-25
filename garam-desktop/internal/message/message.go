@@ -63,8 +63,17 @@ type Quoted struct {
 	Sender string `json:"sender"`
 	Body   string `json:"body"`
 	// Again says the reply says this message's words again, and quotes
-	// nothing.
+	// what it quoted.
 	Again bool `json:"again"`
+	// Quoted is what the message said again quotes, nil where it quotes
+	// nothing.
+	Quoted *Said `json:"quoted,omitempty"`
+}
+
+// Said is who wrote a quoted message and how it starts.
+type Said struct {
+	Sender string `json:"sender"`
+	Body   string `json:"body"`
 }
 
 // Message is one thing a participant said to another.

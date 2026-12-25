@@ -9870,8 +9870,16 @@ export interface components {
             sender: string;
             /** @description Its first 200 characters. */
             body: string;
-            /** @description Whether the reply has the same sender and the same whole body as this message: it says it again, and quotes nothing (garam ADR-0418). */
+            /** @description Whether the reply has the same sender and the same whole body as this message: it says it again, and quotes what this message quotes (garam ADR-0418). */
             again: boolean;
+            quoted?: components["schemas"]["ChatSaid"];
+        };
+        /** @description The message that one said again quotes, through every earlier time it was said. Present where `again` is true and there is one. */
+        ChatSaid: {
+            /** @description The GRN of the member or bot who wrote it. */
+            sender: string;
+            /** @description Its first 200 characters. */
+            body: string;
         };
         ChatMessageList: {
             messages: components["schemas"]["ChatMessage"][];

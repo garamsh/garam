@@ -89,11 +89,14 @@ func (p *Provider) useLogin(ctx context.Context, harness, account string) (func(
 	return release, nil
 }
 
+// loginLock is the file that is locked for the login folder dir. An account's id holds no dot, so the name
+// is no account's.
+func loginLock(dir string) string { return dir + ".used" }
+
 // lockLogin locks the login folder dir for one that is alone on it, and unless alone is asked for,
 // where others are on it, beside them. It answers whether it is alone.
 func lockLogin(ctx context.Context, dir string, alone bool) (*os.File, bool, error) {
-	// An account's id holds no dot, so the name is no account's.
-	file, err := os.OpenFile(dir+".used", os.O_CREATE|os.O_RDWR, 0o600)
+	file, err := os.OpenFile(loginLock(dir), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, false, err
 	}
@@ -578,6 +581,9 @@ func (p *Provider) engineSandbox(c EngineCommand, dir, scratch string, signIn bo
 		program = p.entrypoint(spec)
 	}
 	s.argv = append(append([]string{}, program...), c.Args...)
+	if c.Adapter {
+		p.adapterMount(&s)
+	}
 	if c.Script != "" {
 		s.argv = append([]string{"/bin/sh", "-c", c.Script}, s.argv...)
 	}

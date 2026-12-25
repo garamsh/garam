@@ -141,9 +141,11 @@ describe("a reply's quote", () => {
     expect(start).toHaveBeenCalledWith("m1");
   });
 
-  test("is the message replied to, or gone, and none for a message said again", () => {
+  test("is the message replied to, followed through one said again", () => {
     const first = { sender: "me", body: "report" };
-    const find = (id: string) => (id === "1" ? first : undefined);
+    const asked = { sender: "me", body: "why?", repliedTo: "1" };
+    const find = (id: string) =>
+      id === "1" ? first : id === "2" ? asked : undefined;
     const mine = (body: string, repliedTo?: string) => ({
       sender: "me",
       body,
@@ -153,11 +155,15 @@ describe("a reply's quote", () => {
     expect(quoteOf(mine("why?"), find)).toBeUndefined();
     expect(quoteOf(mine("why?", "1"), find)).toBe(first);
     expect(quoteOf(mine("report", "1"), find)).toBeUndefined();
-    expect(quoteOf(mine("why?", "0"), find)).toBe("gone");
+    expect(quoteOf(mine("why?", "2"), find)).toBe(first);
+    expect(quoteOf(mine("why?", "0"), find)).toBe("unknown");
     const older = { sender: "bot", body: "sales", again: false };
     expect(quoteOf({ ...mine("why?", "0"), quoted: older }, find)).toBe(older);
+    const said = { sender: "bot", body: "sales rose" };
+    const again = { sender: "me", body: "x", again: true };
+    expect(quoteOf({ ...mine("x", "0"), quoted: again }, find)).toBeUndefined();
     expect(
-      quoteOf({ ...mine("x", "0"), quoted: { ...older, again: true } }, find),
-    ).toBeUndefined();
+      quoteOf({ ...mine("x", "0"), quoted: { ...again, quoted: said } }, find),
+    ).toBe(said);
   });
 });

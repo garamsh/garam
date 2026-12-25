@@ -12,6 +12,9 @@ import * as connectors$0 from "../connectors/models.js";
 import * as document$0 from "../document/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as message$0 from "../message/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as orgpolicy$0 from "../orgpolicy/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -128,6 +131,18 @@ export interface BotPermissions {
      * sender whatever it holds.
      */
     "limits": permission$0.Settings;
+}
+
+/**
+ * ChatPage is a page of a chat read back from its latest.
+ */
+export interface ChatPage {
+    "messages": message$0.Entry[] | null;
+
+    /**
+     * Next reads the page before this one, empty at the chat's start.
+     */
+    "next": string;
 }
 
 /**

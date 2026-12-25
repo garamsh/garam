@@ -4,9 +4,17 @@ import { splitReferences } from "../lib/references";
 // its words link and the files it attached.
 export type Made =
   | { kind: "page"; id: string; name: string; at: string }
-  | { kind: "file"; name: string; at: string };
+  // A file is the one at `index` of the message's.
+  | {
+      kind: "file";
+      name: string;
+      at: string;
+      message: string;
+      index: number;
+    };
 
 export interface Said {
+  id: string;
   sender: string;
   sentAt: string;
   text: string;
@@ -36,10 +44,12 @@ export function madeIn(messages: readonly Said[], maker: string): Made[] {
       });
     }
     message.files?.forEach((file, index) =>
-      add(`${at}/${index}`, {
+      add(`${message.id}/${index}`, {
         kind: "file",
         name: file.name,
         at: message.sentAt,
+        message: message.id,
+        index,
       }),
     );
   }

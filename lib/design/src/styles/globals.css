@@ -111,6 +111,9 @@
   /* What is read in a conversation or a task, a step over controls. */
   --text-read: 0.9375rem;
   --text-read--line-height: 1.65;
+  /* When a message was said, under it. */
+  --text-stamp: 0.78125rem;
+  --text-stamp--line-height: 1rem;
   /* The initial in an organization's 14px mark, drawn and not read. */
   --text-badge: 0.5625rem;
   --text-badge--line-height: 1;
@@ -119,6 +122,9 @@
   --font-weight-title: 650;
   --leading-copy: 1.6;
   --leading-read: 1.65;
+  /* A chat's lines, closer than a page's. */
+  --leading-chat: 1.6;
+  --leading-page: 1.75;
   --spacing-section: 6rem;
   --spacing-row: 2.25rem;
   --spacing-row-compact: 2rem;
@@ -139,6 +145,8 @@
   --radius-4xl: 1.5rem;
   /* A chat's message box and the bubble of one's own message. */
   --radius-composer: 0.875rem;
+  /* The send button of that box. */
+  --radius-send: 0.5625rem;
 }
 
 :root {

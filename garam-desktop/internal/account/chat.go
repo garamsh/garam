@@ -63,6 +63,15 @@ type ChatQuote struct {
 	Sender string
 	Body   string
 	Again  bool
+	// Quoted is what the message said again quotes, nil where it quotes
+	// nothing or the platform gives none.
+	Quoted *ChatSaid
+}
+
+// ChatSaid is who wrote a quoted message and how it starts.
+type ChatSaid struct {
+	Sender string
+	Body   string
 }
 
 func chatMessage(m platformsdk.ChatMessage) ChatMessage {
@@ -72,6 +81,9 @@ func chatMessage(m platformsdk.ChatMessage) ChatMessage {
 	}
 	if q := m.Quoted; q != nil {
 		out.Quoted = &ChatQuote{Sender: q.Sender, Body: q.Body, Again: q.Again}
+		if said := q.Quoted; said != nil {
+			out.Quoted.Quoted = &ChatSaid{Sender: said.Sender, Body: said.Body}
+		}
 	}
 	return out
 }
@@ -121,23 +133,32 @@ func (c *Client) PostChat(ctx context.Context, org, to, body, repliedTo string) 
 	return chatMessage(*resp.JSON201), nil
 }
 
-// ChatMessages answers the latest page of the signed-in person's chat
-// with the member or bot with in org, oldest first.
-func (c *Client) ChatMessages(ctx context.Context, org, with string) ([]ChatMessage, error) {
+// ChatMessages answers a page of the signed-in person's chat with the
+// member or bot with in org, oldest first: the latest where pageToken is
+// empty, and next, which reads the page before it, empty at the start of
+// the chat.
+func (c *Client) ChatMessages(ctx context.Context, org, with, pageToken string) (said []ChatMessage, next string, err error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	resp, err := api.ListChatMessagesWithResponse(ctx, org, &platformsdk.ListChatMessagesParams{With: with})
+	params := &platformsdk.ListChatMessagesParams{With: with}
+	if pageToken != "" {
+		params.PageToken = &pageToken
+	}
+	resp, err := api.ListChatMessagesWithResponse(ctx, org, params)
 	if err != nil {
-		return nil, errorx.Wrap(err, "read the chat", errorx.KindUnavailable)
+		return nil, "", errorx.Wrap(err, "read the chat", errorx.KindUnavailable)
 	}
 	if resp.JSON200 == nil {
-		return nil, refusal(resp.HTTPResponse, resp.Body)
+		return nil, "", refusal(resp.HTTPResponse, resp.Body)
 	}
-	messages := make([]ChatMessage, 0, len(resp.JSON200.Messages))
+	said = make([]ChatMessage, 0, len(resp.JSON200.Messages))
 	for _, m := range resp.JSON200.Messages {
-		messages = append(messages, chatMessage(m))
+		said = append(said, chatMessage(m))
 	}
-	return messages, nil
+	if token := resp.JSON200.NextPageToken; token != nil {
+		next = *token
+	}
+	return said, next, nil
 }

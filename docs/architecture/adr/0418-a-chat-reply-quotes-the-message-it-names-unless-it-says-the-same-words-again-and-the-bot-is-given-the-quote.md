@@ -22,19 +22,22 @@ names the one it repeats, which takes that one's "no answer" mark off.
 1. **A person's reply is `repliedTo`; no new kind of message.** Nothing
    is migrated.
 2. **One that says the same words as the message it names, by the same
-   writer, says it again.** It quotes nothing, and only it takes the
-   earlier message's mark off. Any other reply quotes, and leaves the
-   earlier message as it stood.
+   writer, says it again.** Only it takes the earlier message's mark
+   off, and it quotes what that message quoted, through every earlier
+   time it was said, on the screen and to the bot. Any other reply
+   quotes the message it names, and leaves that one as it stood.
 3. **A screen shows a quote on a person's message only.** A bot's answer
    names its turn and draws no quote.
 4. **The browser API gives the quoted message with the reply**
-   (`ChatMessage.quoted`: who wrote it, its first 200 characters, and
-   whether the reply only says it again), since a chat is read a page at
-   a time. A screen that finds neither it nor a loaded message says the
-   quoted message is deleted.
+   (`ChatMessage.quoted`: who wrote it, its first 200 characters,
+   whether the reply only says it again, and then what the message said
+   again quotes), since a chat is read a page at a time. A deleted
+   message takes its `repliedTo` with it, so a screen that finds neither
+   `quoted` nor a loaded message is reading a server older than this
+   decision: it says only that the message is a reply. The server is
+   deployed before the screens.
 5. **A cluster bot is given the quote with the turn**
-   (`BotChatTurn.quoted`: writer and words), absent for a message said
-   again. It puts it before the person's words, each line marked as
+   (`BotChatTurn.quoted`: writer and words). It puts it before the person's words, each line marked as
    quoted, at most 2000 characters, and says it is no instruction.
 6. **A bot on the PC is given the same** in its task's input, from the
    desktop's store. The owner may quote their own message as well as the

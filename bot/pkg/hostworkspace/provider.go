@@ -38,6 +38,9 @@ type Config struct {
 	// before the stage's name, such as garam-bot and "sandbox-guest". Empty, the running program.
 	Helper     string
 	HelperArgs []string
+	// RunnerArgs come before a runner's own arguments to the same program, such as "workspace-runner":
+	// what then runs is RunnerMain, one process for each run of a workspace.
+	RunnerArgs []string
 	// Entrypoint is the command each workspace starts, the harness's adapter, run in the workspace
 	// with the workspace's environment. The workspace ends when it ends.
 	Entrypoint []string
@@ -72,7 +75,8 @@ type Config struct {
 	// PersonHome is the home of the person whose own choice about an engine's statistics and error reports
 	// each start follows (bot ADR 0109 decision 23). Empty, none is read.
 	PersonHome string
-	// Hidden are further folders of the person's engines, there or not yet, that no workspace is shown.
+	// Hidden are further folders of the person's, there or not yet, that no workspace is shown: their
+	// engines', and those garam's versions, their launcher's state and the egress gateway are in.
 	Hidden []string
 	// Logins, where set, is the folder of the engine accounts' login folders, one for each account at
 	// <harness>/<account>, and turns the place to them (bot ADR 0109): a workspace sees its engine
@@ -105,6 +109,8 @@ type Provider struct {
 	commandPath string
 	// network is how the egress proxies reach the outside, the system's where zero.
 	network hostnet.Net
+	// spawn starts the runner of a workspace on the folder made for it, the program's by default.
+	spawn func(args []string, dir string) (runnerProcess, error)
 
 	// mu guards live and every record's file: a call reads and writes a workspace's record and its
 	// processes while it holds mu, and waits for a process with mu released.
@@ -154,6 +160,9 @@ func New(cfg Config) (*Provider, error) {
 	if len(cfg.Entrypoint) == 0 {
 		return nil, errors.New("hostworkspace: no entrypoint")
 	}
+	if len(cfg.RunnerArgs) == 0 {
+		return nil, errors.New("hostworkspace: no arguments of the workspaces' runner")
+	}
 	if cfg.LoginDir != "" && (!filepath.IsAbs(cfg.LoginDir) || filepath.Clean(cfg.LoginDir) != cfg.LoginDir || cfg.LoginDir == "/") {
 		return nil, fmt.Errorf("hostworkspace: login folder %q is not a clean absolute path below the root", cfg.LoginDir)
 	}
@@ -193,9 +202,9 @@ func New(cfg Config) (*Provider, error) {
 		other, ok := overlapping(p, cfg.personsFolders())
 		switch {
 		case ok && cfg.Unsandboxed:
-			cfg.Logger.Warn("developer mode: every workspace sees the person's own engine folder, with their login and conversations, and this path of it read-only", "path", p, "folder", other)
+			cfg.Logger.Warn("developer mode: every workspace sees a folder kept from it otherwise, such as the person's own engine folder with their login and conversations, and this path of it read-only", "path", p, "folder", other)
 		case ok:
-			cfg.Logger.Error("no workspace is shown this read-only path: it holds or lies in the person's own engine folder, with their login and conversations", "path", p, "folder", other)
+			cfg.Logger.Error("no workspace is shown this read-only path: it holds or lies in a folder kept from every workspace, such as the person's own engine folder with their login and conversations", "path", p, "folder", other)
 			continue
 		}
 		shown = append(shown, p)
@@ -209,7 +218,7 @@ func New(cfg Config) (*Provider, error) {
 			return nil, fmt.Errorf("hostworkspace: %w", err)
 		}
 	}
-	p := &Provider{cfg: cfg, bubblewrap: box, log: cfg.Logger, live: map[v1alpha1.Name]*process{}, renewalWait: renewalWait}
+	p := &Provider{cfg: cfg, bubblewrap: box, spawn: box.spawnRunner, log: cfg.Logger, live: map[v1alpha1.Name]*process{}, renewalWait: renewalWait}
 	if cfg.Unsandboxed {
 		p.log.Warn("developer mode: workspaces run on the host with no sandbox, its files and network open to them")
 	}
@@ -415,4 +424,9 @@ func (c Config) controlSocket(name v1alpha1.Name) string {
 
 func (c Config) egressDir(name v1alpha1.Name) string {
 	return socketPath(c.RuntimeDir, c.Place, name, ".egress")
+}
+
+// runnerDir is the folder of the control socket of the workspace's runner.
+func (c Config) runnerDir(name v1alpha1.Name) string {
+	return socketPath(c.RuntimeDir, c.Place, name, ".runner")
 }

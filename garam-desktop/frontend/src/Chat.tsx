@@ -145,6 +145,12 @@ export function Chat({
   const [missing, setMissing] = useState<string>();
   // What the panel beside the chat shows, while it is open.
   const [panel, setPanel] = useState<PanelView>();
+  // Another chat finds an open panel at its first view.
+  const [panelOf, setPanelOf] = useState(open?.id);
+  if (panelOf !== open?.id) {
+    setPanelOf(open?.id);
+    if (panel) setPanel({ view: "chat" });
+  }
   // The message being written to the open bot, held through the chat
   // being left and come back to.
   const [draft, setDraft] = useHeld(chatDraft(open?.id), "");
@@ -767,13 +773,19 @@ export function Chat({
           profiled={panel?.view === "bot"}
           panel={
             open.kind === "bot" && panel
-              ? (made) => (
+              ? (said) => (
                   <ChatPanel
                     bot={open}
                     view={panel}
                     show={setPanel}
                     close={() => setPanel(undefined)}
-                    made={made}
+                    said={said}
+                    earlier={
+                      onCluster.has(open.id)
+                        ? (token) => core.earlierChat(open.id, token)
+                        : undefined
+                    }
+                    file={core.messageFile}
                     cowork={cowork}
                     space={onCluster.get(open.id)?.organization ?? ""}
                     openCowork={openCowork}

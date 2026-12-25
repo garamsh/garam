@@ -28,6 +28,10 @@ export default defineConfig({
         test: {
           name: "dom",
           environment: "jsdom",
+          // Node 25+ defines its own global localStorage, undefined
+          // without a storage file, and it shadows jsdom's. The flag
+          // keeps Node's out.
+          execArgv: ["--no-experimental-webstorage"],
           setupFiles: ["./src/testing/setup-dom.ts"],
           include: ["src/**/*.test.tsx", ...domTs],
         },

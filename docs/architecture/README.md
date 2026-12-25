@@ -3076,6 +3076,12 @@ ADRs:
   signed in on; an account's identifier is drawn,
   and a way to sign in is a row that leads to it; accounts of one
   address are not joined; supersedes 0041 in part; accepted, not built
+- [0423](./adr/0423-the-menu-column-is-as-wide-as-a-person-drags-it-and-a-screen-with-a-menu-of-its-own-takes-its-place.md)
+  — the column is dragged from 240 to 480 pixels, 300 at first, and kept
+  on the device; the organization's name opens the organizations and a
+  new one alone; the settings are a row above the person's name; a
+  screen with a menu of its own puts it in the column's place, with a way
+  back; supersedes in part 0362 and 0398; accepted
 - [0425](./adr/0425-a-failure-of-the-whole-app-is-said-in-a-notice-and-one-of-a-field-or-a-screen-beside-it.md)
   — a failure of the whole app is said in a notice at the bottom right,
   which stays until closed where there is something to do; a failure of

@@ -272,7 +272,7 @@ test("links the words a title already says, and appends only others", async () =
 
 test("shows the bot's engine", async () => {
   await openBot(fake(busy));
-  await settings("Model");
+  await settings("Engine");
 
   expect(
     (await screen.findByRole<HTMLSelectElement>("combobox", { name: "Engine" }))
@@ -294,7 +294,7 @@ test("shows one engine row however often the profile is drawn", async () => {
     />
   );
   const { rerender } = render(drawn());
-  await settings("Model");
+  await settings("Engine");
   await screen.findByRole("combobox", { name: "Engine" });
 
   // Each drawing is let finish: a row reads its engine before it shows.

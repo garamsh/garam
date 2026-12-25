@@ -1,7 +1,13 @@
 import { MessageBox } from "@garam/design/chat/message-box";
+import {
+  CHAT_FACE,
+  chatColumn,
+  chatFoot,
+  chatHead,
+} from "@garam/design/chat/shape";
 import { StatusFace } from "@garam/design/components/status-mark";
 import { Button } from "@garam/design/ui/button";
-import { ChevronRightIcon, PaperclipIcon, XIcon } from "lucide-react";
+import { PlusIcon, XIcon } from "lucide-react";
 import { useHeldAct } from "@garam/design/hooks/use-held";
 import {
   type Dispatch,
@@ -90,8 +96,9 @@ export function Conversation({
   setDraft: Dispatch<SetStateAction<string>>;
   // How the other stands and whose it is, as its row in the list says.
   row?: ChatRow;
-  // The company and model the other runs on, in words.
-  ai?: string;
+  // The model the other runs on, named in the message box, with the
+  // choice of another where there is one.
+  ai?: ReactNode;
   profile?: () => void;
   // The other's profile is open beside the chat.
   profiled?: boolean;
@@ -218,6 +225,11 @@ export function Conversation({
     );
     return () => window.clearTimeout(timer);
   }, [next]);
+  // What the notice gives the reason of is not said again under each
+  // message; once it is gone, those keep their way to be sent again.
+  const [explained, setExplained] = useState<ReadonlySet<string>>(new Set());
+  if (notice && [...marks.keys()].some((id) => !explained.has(id)))
+    setExplained(new Set([...explained, ...marks.keys()]));
   // A chat takes words, files or both.
   const sendable = Boolean(draft.trim() || files.length);
   const send = () => {
@@ -277,6 +289,8 @@ export function Conversation({
       marks={marks}
       signInWaiting={signInWaiting}
       limitEnds={limitEnds}
+      told={!!notice}
+      explained={explained}
       again={gone ? undefined : sendAgain}
       resent={resent.ids}
       above={(entry) => {
@@ -300,17 +314,17 @@ export function Conversation({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-18 shrink-0 items-center justify-between gap-3 border-b px-8">
+      <header className={`${chatHead} justify-between`}>
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <StatusFace
             kind="bot"
             status={row.status}
-            size={40}
+            size={CHAT_FACE}
             label={row.status ? t(`team.status.${row.status}`) : ""}
           >
-            <HubAvatar id={other.id} size={40} />
+            <HubAvatar id={other.id} size={CHAT_FACE} />
           </StatusFace>
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h1 className="truncate text-name">
               {profile ? (
                 <button
@@ -321,10 +335,6 @@ export function Conversation({
                   className="-ml-1.5 flex max-w-full items-center gap-1 rounded-md px-1.5 font-name hover:bg-muted"
                 >
                   <span className="truncate">{other.name}</span>
-                  <ChevronRightIcon
-                    aria-hidden
-                    className="size-3.75 shrink-0 text-muted-foreground"
-                  />
                 </button>
               ) : (
                 <span className="font-name">{other.name}</span>
@@ -338,13 +348,13 @@ export function Conversation({
         <StarButton kind="chat" id={other.id} name={other.name} />
       </header>
       <div
-        className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-2"
+        className="min-h-0 flex-1 overflow-y-auto px-4"
         onScroll={({ currentTarget: at }) => {
           atEnd.current =
             at.scrollHeight - at.scrollTop - at.clientHeight < AT_END;
         }}
       >
-        <div className="mx-auto flex max-w-190 flex-col gap-4.5">
+        <div className={chatColumn}>
           {readFailure && (
             <p role="alert" className="text-xs text-danger">
               {t("conversation.readFailed", { reason: readFailure })}
@@ -380,8 +390,8 @@ export function Conversation({
         </div>
       </div>
       {!gone && (
-        <div className="px-6 pt-2 pb-5">
-          <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
+        <div className={chatFoot}>
+          <div className="flex w-full flex-col gap-2">
             {notice}
             {(sendFailure ?? unsent) && (
               <p role="alert" className="text-xs text-danger">
@@ -456,11 +466,12 @@ export function Conversation({
                         type="button"
                         variant="ghost"
                         size="icon-sm"
+                        className="-ml-1.25 max-md:size-11 max-md:-ml-3"
                         aria-label={t("conversation.attach")}
                         title={t("conversation.attach")}
                         onClick={() => picker.current?.click()}
                       >
-                        <PaperclipIcon aria-hidden />
+                        <PlusIcon aria-hidden className="size-4.5" />
                       </Button>
                     </>
                   )

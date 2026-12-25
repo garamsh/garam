@@ -2159,6 +2159,7 @@ export interface paths {
          *     A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
          *     A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
          *     It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
+         *     It sets `ai` in the same way, or removes it (ADR-0416). A garam of before does not read it and answers none.
          */
         post: operations["declarePersonalBot"];
         delete?: never;
@@ -8487,6 +8488,20 @@ export interface components {
             pc?: components["schemas"]["PCID"];
             displayName?: components["schemas"]["BotDisplayName"];
             look?: components["schemas"]["BotLook"];
+            ai?: components["schemas"]["PersonalBotAI"];
+        };
+        /** @description Which engine a personal bot runs on and, where one is set, which model, as the PC that runs it declared it (ADR-0416). It is told to the owner alone, to be shown: garam cannot check it, and nothing is decided by it. */
+        PersonalBotAI: {
+            /**
+             * @description The engine's identifier, as a bot's declaration names its harness.
+             * @example claude-code
+             */
+            engine: string;
+            /**
+             * @description The model, as the engine names it. Omitted where the engine chooses.
+             * @example claude-opus-5-5
+             */
+            model?: string;
         };
         /** @description What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it. */
         BotDisplayName: string;
@@ -8507,6 +8522,7 @@ export interface components {
             name: string;
             displayName?: components["schemas"]["BotDisplayName"];
             look?: components["schemas"]["BotLook"];
+            ai?: components["schemas"]["PersonalBotAI"];
             pc?: components["schemas"]["PCID"];
             /** @description The `device_name` the session that last declared the bot with this `pc` signed in with (ADR-0400), told to the bot's owner alone. It is a label to show: which PC a bot is of is `pc`'s to say. Absent where the session gave no name or the record has no `pc`, and a screen then shows none. */
             pcName?: string;

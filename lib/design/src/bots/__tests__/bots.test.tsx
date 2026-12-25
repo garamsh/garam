@@ -68,7 +68,7 @@ describe("BotsTable", () => {
   });
 });
 
-test("a narrow screen leaves the AI to the profile and gives a name two lines", () => {
+test("a narrow screen leaves the AI to the profile, and a long name ends in an ellipsis", () => {
   render(
     <BotsProvider env={env}>
       <BotsTable groups={[{ rows: [row("loa", { ai: "one" })] }]} />
@@ -80,7 +80,24 @@ test("a narrow screen leaves the AI to the profile and gives a name two lines", 
   ]) {
     expect(cell.classList).toContain("max-md:hidden");
   }
-  expect(screen.getByTitle("loa").classList).toContain("line-clamp-2");
+  expect(screen.getByTitle("loa").classList).toContain("truncate");
+});
+
+test("the AI gives its room to an open profile on all but a wide window", () => {
+  render(
+    <BotsProvider env={env}>
+      <BotsTable
+        groups={[{ rows: [row("loa", { ai: "one" })] }]}
+        chosen="loa"
+        choose={() => {}}
+      />
+    </BotsProvider>,
+  );
+  for (const cell of [
+    screen.getByRole("columnheader", { name: "bots.ai" }),
+    screen.getByRole("cell", { name: "one" }),
+  ])
+    expect(cell.className).toContain("max-xl:hidden");
 });
 
 test("a row is no button where the app opens no profile from it", () => {

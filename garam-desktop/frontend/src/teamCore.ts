@@ -14,6 +14,8 @@ export const teamCore = {
     (await TeamService.Members(org, team)) ?? [],
   teamBots: async (org: string) => (await TeamService.Bots(org)) ?? [],
   presence: async (org: string) => (await TeamService.Presence(org)) ?? [],
+  abouts: async (org: string, ids: string[]) =>
+    (await TeamService.Abouts(org, ids)) ?? {},
   createTeam: async (org: string, name: string, parent: string) =>
     await TeamService.Create(org, name, parent),
   renameTeam: async (org: string, team: string, name: string) => {

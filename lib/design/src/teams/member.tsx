@@ -27,6 +27,17 @@ export function TeamMember({
 }) {
   const t = useT();
   const role = person.role && ROLES[person.role];
+  // What they say they do, and who they are where they say nothing.
+  const says =
+    person.about ||
+    (person.bot
+      ? [
+          t("orgPeople.bot"),
+          person.owner && t("team.owner", { name: person.owner }),
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : role && t(role));
   return (
     <li
       onContextMenu={openMore}
@@ -55,14 +66,7 @@ export function TeamMember({
           <span
             className={`truncate text-xs text-muted-foreground ${person.doing ? "max-md:hidden" : ""}`}
           >
-            {person.bot
-              ? [
-                  t("orgPeople.bot"),
-                  person.owner && t("team.owner", { name: person.owner }),
-                ]
-                  .filter(Boolean)
-                  .join(", ")
-              : role && t(role)}
+            {says}
           </span>
         </div>
       </div>

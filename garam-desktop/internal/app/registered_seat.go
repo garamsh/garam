@@ -23,7 +23,7 @@ type SeatPlace interface {
 	SetAccounts(ctx context.Context, name string, accounts []string) error
 	Daemon(ctx context.Context) (place.DaemonStatus, error)
 	StartOwed(ctx context.Context, name string) error
-	Start(ctx context.Context, name string) (place.Bot, error)
+	RequireSandbox(ctx context.Context, name string) error
 }
 
 var _ SeatPlace = (*place.Client)(nil)
@@ -45,29 +45,16 @@ func seatPC(id string) registeredbot.PC {
 	return registeredbot.PC{ID: id, Name: name}
 }
 
-// Hold implements registeredbot.Hub. A bot the daemon holds no more, or
-// that is stopped already, is left as it is.
-func (h registeredHub) Hold(ctx context.Context, bot string) (func(context.Context) error, error) {
-	left := func(context.Context) error { return nil }
+// RequireSandbox implements registeredbot.Hub. A bot the daemon holds no
+// more runs nowhere.
+func (h registeredHub) RequireSandbox(ctx context.Context, bot string) error {
 	if h.seats == nil {
-		return left, nil
+		return nil
 	}
-	held, err := h.seats.Describe(ctx, bot)
-	switch {
-	case errors.Is(err, place.ErrNotFound):
-		return left, nil
-	case err != nil:
-		return nil, err
-	case held.Stopped:
-		return left, nil
-	}
-	if err := h.Halt(ctx, bot); err != nil {
-		return nil, err
-	}
-	return func(ctx context.Context) error {
-		_, err := h.seats.Start(ctx, bot)
+	if err := h.seats.RequireSandbox(ctx, bot); !errors.Is(err, place.ErrNotFound) {
 		return err
-	}, nil
+	}
+	return nil
 }
 
 // DeveloperMode implements registeredbot.Hub. A daemon that cannot be
@@ -94,7 +81,7 @@ func (h registeredHub) OldDaemon(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, listWait)
 	defer cancel()
 	daemon, err := h.seats.Daemon(ctx)
-	return err == nil && !daemon.DeveloperModeKnown
+	return err == nil && !daemon.KeepsSandboxed
 }
 
 // StartOwed implements registeredbot.Hub.
@@ -197,17 +184,26 @@ func (h registeredHub) CreateSeatBot(ctx context.Context, b registeredbot.SeatBo
 	if err != nil {
 		return "", err
 	}
-	if b.Account == "" || h.seats == nil {
+	if h.seats == nil {
 		return bot.ID, nil
 	}
-	if err := h.seats.SetAccounts(ctx, bot.ID, []string{b.Account}); err != nil {
-		// A bot on another account than the chosen one is not kept.
+	err = h.seats.RequireSandbox(ctx, bot.ID)
+	if err != nil {
+		err = errorx.Wrap(err, "keep the bot in a sandbox")
+	} else if b.Account != "" {
+		if err = h.seats.SetAccounts(ctx, bot.ID, []string{b.Account}); err != nil {
+			err = errorx.Wrap(err, "put the bot on the chosen account")
+		}
+	}
+	if err != nil {
+		// A bot that may run with no sandbox, or on another account than
+		// the chosen one, is not kept.
 		if gone := h.participants.Retire(ctx, bot.ID); gone != nil {
 			slog.WarnContext(ctx, "a bot made for a seat could not be removed", "bot", bot.ID, "error", gone)
 		} else {
 			err = errors.Join(err, registeredbot.ErrBotGone)
 		}
-		return "", errorx.Wrap(err, "put the bot on the chosen account")
+		return "", err
 	}
 	return bot.ID, nil
 }

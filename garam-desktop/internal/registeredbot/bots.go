@@ -41,8 +41,9 @@ type Hub interface {
 	// StartOwed starts bot where a change of it stopped it and could not
 	// start it again.
 	StartOwed(ctx context.Context, bot string) error
-	// Hold stops bot at once where it runs, and resume starts it again.
-	Hold(ctx context.Context, bot string) (resume func(context.Context) error, err error)
+	// RequireSandbox has the daemon run bot in no workspace without a
+	// sandbox. A bot it holds no more is left.
+	RequireSandbox(ctx context.Context, bot string) error
 	// Rename has bot called name on this PC.
 	Rename(ctx context.Context, bot, name string) error
 	// SetSOUL has bot be told soul, after its current task.

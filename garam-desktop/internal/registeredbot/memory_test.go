@@ -29,10 +29,16 @@ type remembering struct {
 	// that says what was brought over.
 	listed  int
 	batches []int
+	// down fails every list after reads of them.
+	down  error
+	reads int
 }
 
 func (r *remembering) MemoryPages(_ context.Context, _, _, parent string) ([]registeredbot.MemoryPage, error) {
 	r.listed++
+	if r.down != nil && r.listed > r.reads {
+		return nil, r.down
+	}
 	var out []registeredbot.MemoryPage
 	for _, id := range r.under[parent] {
 		if len(out) == 200 {
@@ -394,6 +400,26 @@ func TestLeftAtGaram_SaysWhereSomeOfABotsMemoryWasNotBrought(t *testing.T) {
 			read, err := service.Memories(t.Context(), "")
 			require.NoError(t, err)
 			assert.True(t, read.Unread)
+		})
+	}
+}
+
+func TestLeftAtGaram_SaysNothingOfMemoryItNeverListed(t *testing.T) {
+	for name, c := range map[string]struct {
+		reads int
+		left  bool
+	}{
+		"garam unreachable":             {reads: 0},
+		"unreachable under a page read": {reads: 1, left: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			platform := memory()
+			platform.down, platform.reads = errors.New("no route"), c.reads
+			service, _ := bringer(t, platform)
+
+			require.Error(t, service.Sync(t.Context()))
+
+			assert.Equal(t, c.left, service.LeftAtGaram("b1"))
 		})
 	}
 }

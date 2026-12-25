@@ -32,6 +32,8 @@ func (p seatPlace) Describe(_ context.Context, name string) (place.Described, er
 	return place.Described{}, nil
 }
 
+func (p seatPlace) RequireSandbox(context.Context, string) error { return nil }
+
 // madeAlready is a hub that holds every identifier asked for.
 type madeAlready struct {
 	participant.Service
@@ -138,43 +140,45 @@ func TestKeepMemory_SaysAPageIsRefusedOnlyForWhatItHolds(t *testing.T) {
 
 // running is a place whose bots run or are stopped, and notes those it
 // stops and starts.
-type running struct {
+// sandboxing notes the bots made to require a sandbox, which refuses
+// with err, and the ones retired.
+type sandboxing struct {
 	seatPlace
-	EgressPlace
-	stopped         bool
-	halted, started []string
+	participant.Service
+	err            error
+	asked, retired []string
 }
 
-func (r *running) Describe(context.Context, string) (place.Described, error) {
-	return place.Described{Stopped: r.stopped}, nil
+func (s *sandboxing) RequireSandbox(_ context.Context, name string) error {
+	s.asked = append(s.asked, name)
+	return s.err
 }
 
-func (r *running) Halt(_ context.Context, name string) error {
-	r.halted = append(r.halted, name)
+func (s *sandboxing) CreateBot(_ context.Context, b participant.NewBot) (participant.Participant, error) {
+	return participant.Participant{ID: b.ID}, nil
+}
+
+func (s *sandboxing) Retire(_ context.Context, id string) error {
+	s.retired = append(s.retired, id)
 	return nil
 }
 
-func (r *running) Start(_ context.Context, name string) (place.Bot, error) {
-	r.started = append(r.started, name)
-	return place.Bot{}, nil
-}
-
-func TestHold_StopsOnlyABotThatRunsAndStartsThatOneAgain(t *testing.T) {
-	for name, stopped := range map[string]bool{"running": false, "stopped": true} {
+func TestCreateSeatBot_KeepsNoBotThatCannotBeMadeToRequireASandbox(t *testing.T) {
+	b := registeredbot.SeatBot{Name: "Reviewer", Key: "ABCDEFGHIJ"}
+	for name, refused := range map[string]error{"kept": nil, "refused": errors.New("no")} {
 		t.Run(name, func(t *testing.T) {
-			p := &running{stopped: stopped}
+			p := &sandboxing{err: refused}
 
-			resume, err := registeredHub{seats: p, egress: p}.Hold(t.Context(), "b1")
-			require.NoError(t, err)
-			require.NoError(t, resume(t.Context()))
+			_, err := registeredHub{participants: p, seats: p}.CreateSeatBot(t.Context(), b)
 
-			if stopped {
-				assert.Empty(t, p.halted)
-				assert.Empty(t, p.started)
+			assert.Equal(t, []string{"reviewer-abcdefgh"}, p.asked)
+			if refused == nil {
+				require.NoError(t, err)
+				assert.Empty(t, p.retired)
 				return
 			}
-			assert.Equal(t, []string{"b1"}, p.halted)
-			assert.Equal(t, []string{"b1"}, p.started)
+			require.Error(t, err)
+			assert.Equal(t, p.asked, p.retired)
 		})
 	}
 }

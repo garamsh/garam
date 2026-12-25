@@ -71,6 +71,8 @@ type runner struct {
 	protocol int
 	// run is the sandbox, nil before the start.
 	run *sandboxRun
+	// browser is the browser it runs in place of one.
+	browser *heldPipe
 	// holders are the connections on the lease, none since lostAt where it is 0, and lost tells expired once
 	// there was none for lease. ending is set once the runner ends whoever comes.
 	holders int
@@ -155,8 +157,12 @@ func (r *runner) end(why string, still func() bool) bool {
 	}
 	r.mu.Lock()
 	r.ending = still()
-	ending, run := r.ending, r.run
+	ending, run, browser := r.ending, r.run, r.browser
 	r.mu.Unlock()
+	if ending && browser != nil {
+		r.log.Info("the browser ends", "reason", why)
+		_ = browser.browser.Close()
+	}
 	if ending && run != nil {
 		r.log.Warn("the workspace ends", "workspace", run.launch.Workspace, "reason", why)
 		run.keepTaskEnd()
@@ -216,14 +222,30 @@ func (r *runner) routes() http.Handler {
 	mux.HandleFunc("POST "+runnerStartPath, r.start)
 	mux.HandleFunc("GET "+runnerStatePath, func(w http.ResponseWriter, _ *http.Request) {
 		r.mu.Lock()
-		run := r.run
+		run, browser := r.run, r.browser
 		r.mu.Unlock()
-		if run == nil {
+		switch {
+		case run != nil:
+			writeJSON(w, run.state())
+		case browser != nil:
+			writeJSON(w, browser.state())
+		default:
 			writeJSON(w, runnerState{})
+		}
+	})
+	mux.HandleFunc("POST "+runnerBrowserPath, r.startBrowser)
+	mux.HandleFunc("POST "+runnerPipePath, r.ofBrowser(func(w http.ResponseWriter, _ *http.Request, browser *heldPipe) {
+		if conn := takenOver(w); conn != nil {
+			browser.attach(conn)
+		}
+	}))
+	mux.HandleFunc("PUT "+runnerNotePath, r.ofBrowser(func(w http.ResponseWriter, req *http.Request, browser *heldPipe) {
+		if err := browser.keep(http.MaxBytesReader(w, req.Body, maxNote)); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		writeJSON(w, run.state())
-	})
+		w.WriteHeader(http.StatusNoContent)
+	}))
 	mux.HandleFunc("GET "+runnerWaitPath, r.ofRun(func(w http.ResponseWriter, req *http.Request, run *sandboxRun) {
 		select {
 		case <-run.done:
@@ -323,16 +345,26 @@ func (r *runner) hold(w http.ResponseWriter, _ *http.Request) {
 			r.lost.Reset(r.lease)
 		}
 	}()
+	if conn := takenOver(w); conn != nil {
+		defer conn.Close()
+		_, _ = io.Copy(io.Discard, conn)
+	}
+}
+
+// takenOver is the connection of a request that was answered, whose caller sends nothing on it before the
+// answer. It is nil where it cannot be had.
+func takenOver(w http.ResponseWriter) net.Conn {
 	conn, _, err := http.NewResponseController(w).Hijack()
 	if err != nil {
 		http.Error(w, "the connection cannot be taken over", http.StatusInternalServerError)
-		return
+		return nil
 	}
-	defer conn.Close()
 	if _, err := io.WriteString(conn, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"); err != nil {
-		return
+		_ = conn.Close()
+		return nil
 	}
-	_, _ = io.Copy(io.Discard, conn)
+
+	return conn
 }
 
 func (r *runner) start(w http.ResponseWriter, req *http.Request) {
@@ -343,8 +375,8 @@ func (r *runner) start(w http.ResponseWriter, req *http.Request) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.run != nil || r.ending {
-		http.Error(w, "the runner has a workspace, or ends", http.StatusConflict)
+	if r.run != nil || r.browser != nil || r.ending {
+		http.Error(w, "the runner has a sandbox, or ends", http.StatusConflict)
 		return
 	}
 	run, err := startSandbox(launch, r.log.With("workspace", launch.Workspace), r.network)

@@ -192,19 +192,19 @@ func UserDaemonFolders() DaemonFolders {
 type DaemonService struct {
 	runner  Runner
 	folders DaemonFolders
-	seats   SeatHolder
+	seats   SeatSandboxer
 }
 
-// SeatHolder stops the seats' bots that run, and answers what starts
-// them again.
-type SeatHolder interface {
-	HoldSeats(ctx context.Context) (func(context.Context), error)
+// SeatSandboxer keeps the seats' bots in a sandbox when the PC is made
+// to run bots with none.
+type SeatSandboxer interface {
+	SandboxSeats(ctx context.Context) error
 }
 
 // NewDaemonService returns the service over runner, which keeps the
-// daemon's state in folders, and stops the bots of seats before the
-// daemon runs bots with no sandbox.
-func NewDaemonService(runner Runner, folders DaemonFolders, seats SeatHolder) *DaemonService {
+// daemon's state in folders, and has the bots of seats require a sandbox
+// before developer mode is turned on.
+func NewDaemonService(runner Runner, folders DaemonFolders, seats SeatSandboxer) *DaemonService {
 	return &DaemonService{runner: runner, folders: folders, seats: seats}
 }
 
@@ -336,19 +336,17 @@ func (s *DaemonService) Admit(ctx context.Context) DaemonAdmit {
 // person for their password. The daemon's own command writes the file
 // its start script reads and restarts the unit, under a polkit action
 // bound to it alone (garam-bot ADR 0078); a restart ends the processes
-// of the host sandbox's workspaces, which start again. A bot of a seat
-// is never run with no sandbox (ADR-0394), so each is stopped first,
-// which the daemon keeps over the restart, and nothing is changed where
-// one cannot be.
+// of the host sandbox's workspaces. A bot of a seat is never run with no
+// sandbox (ADR-0394): the daemon holds back one whose declaration requires
+// a sandbox, so each is made to require one first, and nothing is changed
+// where one cannot be.
 func (s *DaemonService) SetDeveloperMode(ctx context.Context, on bool) DaemonDeveloperMode {
 	state := "off"
 	if on {
 		state = "on"
 	}
-	resume := func(context.Context) {}
 	if on && s.seats != nil {
-		var err error
-		if resume, err = s.seats.HoldSeats(ctx); err != nil {
+		if err := s.seats.SandboxSeats(ctx); err != nil {
 			return DaemonDeveloperMode{Outcome: DeveloperFailed, Detail: err.Error()}
 		}
 	}
@@ -358,10 +356,8 @@ func (s *DaemonService) SetDeveloperMode(ctx context.Context, on bool) DaemonDev
 	case askRan:
 		return DaemonDeveloperMode{Outcome: DeveloperChanged}
 	case askNoPkexec:
-		resume(ctx)
 		return DaemonDeveloperMode{Outcome: DeveloperNoPkexec}
 	case askRefused:
-		resume(ctx)
 		return DaemonDeveloperMode{Outcome: DeveloperRefused}
 	default:
 		return DaemonDeveloperMode{Outcome: DeveloperFailed, Detail: detail}

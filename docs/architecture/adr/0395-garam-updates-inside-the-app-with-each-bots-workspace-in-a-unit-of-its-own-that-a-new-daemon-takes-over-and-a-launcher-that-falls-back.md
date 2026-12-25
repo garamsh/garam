@@ -162,6 +162,8 @@ the window's own change was not tried.
   the package's version alone.
 - Two versions take some 260 MB in each person's folder.
 - Stopping the daemon's unit by hand stops the bots two minutes later.
+- Putting back a package from before this design ends the bots' tasks,
+  since its daemon would start each bot again beside the one at work.
 - The AppImage of the app alone is not updated this way: it carries no
   daemon.
 

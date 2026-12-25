@@ -12,6 +12,8 @@ The packages are built from a checkout of this repository and installed on a mac
 | `/usr/lib/garam-bot/claude-adapter` | The `claude-code` adapter each host sandbox workspace starts |
 | `/usr/lib/garam-bot/acp-adapter` | The adapter of the `codex`, `opencode` and `antigravity` harnesses, started with the harness's name |
 | `/usr/lib/systemd/user/garam-bot-daemon.service` | The user unit, `garam-bot-daemon.service`, each person's own |
+| `/usr/lib/systemd/user/garam-bot-runner@.service` | The user unit of one Bot's workspace, which the daemon starts and stops |
+| `/usr/lib/systemd/user/garam-bots.slice` | The slice that holds every Bot's workspace |
 | `/etc/garam-bot/daemon.env` | The daemon's flags, for every person; `~/.config/garam-bot/daemon.env`, read after it, is a person's own |
 | `/etc/garam-bot/declarations/workspaceclass-standard.yaml` | The WorkspaceClass `standard`, provider `host-sandbox`, the class the app's forms give a Bot |
 | `/etc/garam-bot/declarations/workspaceclass-container.yaml` | The WorkspaceClass `container`, provider `container` |
@@ -139,7 +141,15 @@ Two flags name what an earlier daemon gave its Bots, from which the records and 
 
 `--sandbox-read-only` shows no Bot a path that is, holds or lies in an engine's own folder in the daemon's home (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), there or not yet, nor in the folder `CLAUDE_CONFIG_DIR` or `CODEX_HOME` names in the daemon's environment. One you set in `~/.bashrc` alone is not in the service's environment, so the daemon does not know that folder and cannot leave it out: do not name it to `--sandbox-read-only`. The daemon leaves such a path out for every Bot, since the flag names none, and logs it at each start as an error; the Bots go on without it, and a Bot that needs what is there fails at that alone until the flag names another folder. In developer mode the path stays, since a Bot there sees your folders anyway and could write in one the flag does not cover. One that is, holds or lies in a folder of the daemon's own is refused, and no Bot of the host sandbox runs until the flag is changed.
 
-A stop, and so a restart or an update, waits up to 55 seconds for an engine that is renewing its login before it ends the Bots, and as long again before it ends their engines: an engine ended meanwhile would lose the login. The unit gives a stop 150 seconds (`TimeoutStopSec=`), and systemd's signal goes to the daemon alone (`KillMode=mixed`). A unit of your own that runs the daemon needs both.
+**Stopping, restarting and updating.** Each Bot's workspace is a unit of its own, `garam-bot-runner@<id>.service`, so a Bot goes on working while the daemon restarts or is updated, and the next daemon takes it over. With no daemon back, each ends two minutes after the last one stopped. To stop every Bot at once, stop the daemon and then the slice:
+
+```sh
+systemctl --user stop garam-bot-daemon.service garam-bots.slice
+```
+
+`systemctl --user status garam-bots.slice` lists the workspaces, and `journalctl --user -u 'garam-bot-runner@*'` holds what their runners logged.
+
+A stop of the daemon waits up to 55 seconds for an engine of its own that is renewing its login, and so does the stop of a workspace, and as long again before it ends the engine: one ended meanwhile would lose the login. Both units give a stop 150 seconds (`TimeoutStopSec=`), and systemd's signal goes to the daemon or the runner alone (`KillMode=mixed`). The daemon tells systemd when it is ready and then every 10 seconds that it still answers (`Type=notify`, `WatchdogSec=30`), and one that hangs is ended and started again. A unit of your own that runs the daemon needs `KillMode=mixed` and the 150 seconds. Without `--sandbox-runner-unit` and `--sandbox-runners-dir` each workspace is the daemon's child and ends with it.
 
 ## The browser target's pin
 
@@ -175,7 +185,7 @@ sudo dnf remove garam-bot-daemon       # Fedora
 sudo pacman -R garam-bot-daemon        # Arch
 ```
 
-Removal stops the daemon of each person signed in. A purge of the Debian package, and the removal of the rpm or the Arch package, also forget who a system daemon admitted. Each person's state folder, login folder and `systemctl --user enable` link, and the workspaces' containers and volumes, stay. To remove a person's state, as them: `rm -rf ~/.local/state/garam-bot`.
+Removal stops the daemon and every Bot of each person signed in. A purge of the Debian package, and the removal of the rpm or the Arch package, also forget who a system daemon admitted. Each person's state folder, login folder and `systemctl --user enable` link, and the workspaces' containers and volumes, stay. To remove a person's state, as them: `rm -rf ~/.local/state/garam-bot`.
 
 An earlier release's system account and state stay too. To remove them, once moved or not wanted:
 

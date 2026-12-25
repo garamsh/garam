@@ -82,8 +82,13 @@ for it. A first install enables it for every account with
 `systemctl --global enable` (ADR-0359), so it starts at each person's
 next login and nobody runs a command; it does not start it in a session
 already open. An upgrade leaves the setting as an administrator left it
-and restarts the daemon of each person signed in. A removal disables it
-for every account and stops it, so an install after a removal enables it
+and restarts the daemon of each person signed in, while the bots go on
+working: each bot's workspace is a unit of its own
+(`garam-bot-runner@.service`, in `garam-bots.slice`), which the new
+daemon takes over (ADR-0395). The upgrade from a release without that
+unit ends the bots' tasks once, and so does a downgrade to one. A
+removal disables the daemon for every account and stops it and every
+bot, so an install after a removal enables it
 again, though dpkg reports that install as an upgrade. A person who does not want it runs
 `systemctl --user mask garam-bot-daemon.service`.
 

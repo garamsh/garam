@@ -269,7 +269,6 @@ export const settingsEn = {
   "claude.notInstalled": "Claude Code isn’t installed on this PC.",
   "claude.installRun":
     "Run this in a terminal to install it, then check again.",
-  "claude.installCurl": "If curl is missing, install curl first.",
   "claude.installGuide": "Installation guide",
   "claude.checkAgain": "Check again",
   "botSignIn.title": "Sign in to Claude for {bot}",

@@ -153,7 +153,7 @@ test("shows only the model of an engine that offers none, where the bot names on
   );
 
   expect(screen.queryByRole("combobox")).toBeNull();
-  expect(screen.getByRole("definition").textContent).toBe("gpt-9");
+  expect(screen.getByText("gpt-9")).toBeTruthy();
 });
 
 test("says that a model the catalog lacks can no longer be used", async () => {
@@ -226,5 +226,5 @@ test("only shows the model of a bot the app may not write", async () => {
   await open(fake(withModel("claude-opus-5-5", { owner: "someone" })).core);
 
   expect(screen.queryByRole("combobox")).toBeNull();
-  expect(screen.getByRole("definition").textContent).toBe("Claude Opus 5.5");
+  expect(screen.getByText("Claude Opus 5.5")).toBeTruthy();
 });

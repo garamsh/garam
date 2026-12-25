@@ -1,5 +1,6 @@
 import { type Kept, useTellKept } from "./KeptNotices";
 import { useStars } from "./stars";
+import { usePanelKeys } from "./usePanelKeys";
 import {
   PlaceTag as Tag,
   ProfilePanel,
@@ -74,58 +75,12 @@ function Panel({
   children: ReactNode;
 }) {
   const scrolled = useHeldScroll({ org: "", screen: "botProfile", id: name });
-  const panel = useRef<HTMLElement>(null);
-  // Focus moves into the panel as it opens, and back to what opened it
-  // as it closes, where the panel held it.
-  useEffect(() => {
-    const at = panel.current!;
-    const opener =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    at.focus();
-    return () => {
-      const now = document.activeElement;
-      if (
-        opener?.isConnected &&
-        (!now || now === document.body || at.contains(now))
-      ) {
-        opener.focus();
-      }
-    };
-  }, []);
+  const keys = usePanelKeys(close);
   return (
     // Where the window is too narrow for both, the panel lies over what
     // it was opened from.
     <BotWords>
-      <ProfilePanel
-        ref={panel}
-        name={name}
-        close={close}
-        bodyRef={scrolled}
-        onKeyDown={(event) => {
-          // An Escape that cancels an input method's composition is the
-          // input method's; one in a field or in a dialog the panel opened
-          // is theirs.
-          if (
-            event.key !== "Escape" ||
-            event.nativeEvent.isComposing ||
-            event.keyCode === 229
-          ) {
-            return;
-          }
-          const target = event.target as HTMLElement;
-          if (
-            !event.currentTarget.contains(target) ||
-            target.closest("input, textarea, select, [contenteditable]")
-          ) {
-            return;
-          }
-          event.preventDefault();
-          close();
-        }}
-        className="w-[360px] shrink-0 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:shadow-lg max-md:fixed max-md:left-0 max-md:w-full max-md:border-l-0"
-      >
+      <ProfilePanel {...keys} name={name} close={close} bodyRef={scrolled}>
         {children}
       </ProfilePanel>
     </BotWords>

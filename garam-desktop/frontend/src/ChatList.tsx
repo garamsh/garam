@@ -17,6 +17,7 @@ import { useRef, useState } from "react";
 import { CHAT_NAME, type ChatManage } from "./chatManage";
 import { ChatWhose, type Whose } from "./ChatWhose";
 import { StarMark, useFavorites } from "./favorites";
+import { useStars } from "./stars";
 import type { Participant } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { InColumn } from "./ListColumn";
@@ -77,6 +78,7 @@ export function ChatList({
 }) {
   const t = useT();
   const format = useFormat();
+  const starring = useStars();
   const [stars] = useFavorites("chat", everyone);
   const favorites = stars.filter(
     (one) => !archived.some((other) => other.id === one.id),
@@ -179,6 +181,14 @@ export function ChatList({
               remove: t("chat.delete"),
             }}
             archived={archive}
+            star={{
+              on: starring.starred("chat", one.id),
+              label: t(
+                starring.starred("chat", one.id) ? "star.unstar" : "star.star",
+              ),
+              toggle: () =>
+                starring.toggle({ kind: "chat", id: one.id, name: one.name }),
+            }}
             selection={
               picked && {
                 picked: picked.has(one.id),

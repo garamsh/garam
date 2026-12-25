@@ -103,6 +103,7 @@ export const shellEn = {
   "star.starred": "Starred",
   "star.others": "Others",
   "star.star": "Star",
+  "star.unstar": "Remove star",
   "markdown.copyCode": "Copy code",
 
   "error.message.body_invalid":

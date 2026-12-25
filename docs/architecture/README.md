@@ -3039,3 +3039,7 @@ ADRs:
   — a person's reply quotes the message it names unless it says the
   same words again; the browser API and a cluster bot's turn carry the
   quote; adds to 0274 and 0413; accepted
+- [0422](./adr/0422-the-panel-beside-a-chat-says-what-the-bot-made-in-it-opens-its-pages-and-settings-in-the-same-place-and-keeps-the-width-it-was-dragged-to.md)
+  — the panel beside a chat says what the bot made in it, opens pages
+  and settings in the same place and keeps its dragged width; adds to
+  0365; accepted

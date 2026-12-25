@@ -222,6 +222,7 @@ export const botsEn = {
   "botProfile.title": "Profile",
   "botProfile.label": "Profile of {name}",
   "botProfile.close": "Close",
+  "botProfile.resize": "Panel width",
   "botProfile.chat": "Chat",
   "checkTasks.button": "Check tasks now",
   "checkTasks.sent": "Asked. The answer comes in the chat.",

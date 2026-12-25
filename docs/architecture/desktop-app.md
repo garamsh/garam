@@ -203,7 +203,11 @@ chat with. There is
 one chat for each bot (the default thread), and the page offers no
 topics to open, rename or close. A conversation has a header with the
 status and where the bot runs, and the bot's name as a button that opens
-its profile beside the chat (ADR-0365). A bot's message carries its
+its profile beside the chat (ADR-0365). A button there opens the chat's
+panel: the pages and files the bot made in the chat, read from its
+messages, and the way to that profile, each opening in the panel's place
+at the width its edge was dragged to (ADR-0422).
+A bot's message carries its
 face, name and time, the owner's its time under the bubble, and each day
 opens with its date. What the bot did for a message is drawn with it: a
 line under it while it is in hand, and a folded line above the answer
@@ -1340,6 +1344,8 @@ account's places and bots are is the platform's.
   — updating inside the app, not built
 - [ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
   — the `.deb`'s AppArmor profile of the app
+- [ADR-0422](./adr/0422-the-panel-beside-a-chat-says-what-the-bot-made-in-it-opens-its-pages-and-settings-in-the-same-place-and-keeps-the-width-it-was-dragged-to.md)
+  — the panel beside a chat, what it lists and the width it keeps
 - [ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)
   — a bot talked to in Chat alone, Bots as one table of every bot of
   the space with where each runs, the chosen bots started or paused

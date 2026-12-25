@@ -2,6 +2,7 @@
 // from its own messages files.
 export type Word =
   | "botProfile.close"
+  | "botProfile.resize"
   | "botProfile.label"
   | "botProfile.title"
   | "bots.ai"

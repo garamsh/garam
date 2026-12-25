@@ -102,6 +102,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "star.starred": "별표 표시됨",
   "star.others": "그 밖",
   "star.star": "별표",
+  "star.unstar": "별표 빼기",
   "markdown.copyCode": "코드 복사",
 
   "error.message.body_invalid":

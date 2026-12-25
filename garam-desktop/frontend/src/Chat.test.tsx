@@ -325,6 +325,35 @@ test("the bot's name opens its profile beside the chat, which quotes into the bo
   ).toBeNull();
 });
 
+test("the head's panel button opens what was made in the chat, and the settings in its place", async () => {
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      profile={profileOf}
+      core={hubOf({})}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  const toggle = screen.getByRole("button", { name: "This chat" });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(toggle);
+
+  const panel = screen.getByRole("complementary", { name: "This chat" });
+  fireEvent.click(
+    within(panel).getByRole("button", { name: "Settings of Ada" }),
+  );
+  expect(
+    screen.getByRole("complementary", { name: "Profile ada" }),
+  ).toBeDefined();
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+
+  fireEvent.click(toggle);
+  expect(screen.queryByRole("complementary")).toBeNull();
+});
+
 test("sends the draft as a chat, with no other way, and names the AI it runs on", async () => {
   const send = vi.fn(async () => {});
   const sendMail = vi.fn(async () => {});

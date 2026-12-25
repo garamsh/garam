@@ -34,6 +34,10 @@ type MessageService struct {
 // organizations placed on a cluster, kept by the platform (ADR-0303).
 // *account.Client is one.
 type ClusterChat interface {
+	// Suggestions reports whether the person has the bot with's answers
+	// come with a suggestion, and SetSuggestions keeps it.
+	Suggestions(ctx context.Context, org, with string) (bool, error)
+	SetSuggestions(ctx context.Context, org, with string, on bool) error
 	// SetChat names or archives the person's chat with the bot with.
 	SetChat(ctx context.Context, org, with string, name *string, archived *bool) error
 	// DeleteChat deletes that chat.
@@ -368,17 +372,30 @@ func (s *MessageService) Conversation(ctx context.Context, bot string) ([]messag
 	return entries, nil
 }
 
-// SetSuggestions has the bot of this PC asked, or not, for what the
-// owner might say next (ADR-0424).
+// SetSuggestions has the bot asked, or not, for what the owner might say
+// next (ADR-0424). A bot of this PC is named by its name and a cluster's
+// by its GRN, whose setting garam keeps.
 func (s *MessageService) SetSuggestions(ctx context.Context, bot string, on bool) error {
+	if org, ok := clusterBot(bot); ok {
+		if s.cluster == nil {
+			return organization.ErrSignedOut
+		}
+		return s.cluster.SetSuggestions(ctx, org, bot, on)
+	}
 	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
 		return err
 	}
 	return s.messages.SetSuggestions(ctx, bot, on)
 }
 
-// Suggestions reports whether the bot of this PC is asked for them.
+// Suggestions reports whether the bot is asked for them.
 func (s *MessageService) Suggestions(ctx context.Context, bot string) (bool, error) {
+	if org, ok := clusterBot(bot); ok {
+		if s.cluster == nil {
+			return false, organization.ErrSignedOut
+		}
+		return s.cluster.Suggestions(ctx, org, bot)
+	}
 	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
 		return false, err
 	}

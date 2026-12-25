@@ -4,8 +4,15 @@ import type { HubCore } from "./hub";
 import { useT } from "./i18n";
 import { message } from "./message";
 
-// Whether the bot's answers come with what the owner might say next,
-// kept by this PC and on unless turned off (ADR-0424).
+// Whether a bot on the engine says what the owner might say next: of
+// the engines only Claude Code does (bot ADR 0118).
+export function suggests(engine: string | undefined): boolean {
+  return engine === "claude-code";
+}
+
+// Whether the bot's answers come with what the owner might say next, on
+// unless turned off (ADR-0424). This PC keeps it of its own bots and
+// garam of a cluster's.
 export function SuggestionSetting({
   core,
   bot,

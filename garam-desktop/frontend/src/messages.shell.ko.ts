@@ -96,6 +96,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "conversation.detach": "{name} 빼기",
   "conversation.you": "나",
   "conversation.messageTo": "{name}에게 메시지",
+  "conversation.takeSuggestion": "Tab을 누르면 입력칸에 들어갑니다.",
   "conversation.send": "보내기",
   "star.favorites": "즐겨찾기",
   "star.starred": "별표 표시됨",

@@ -32,6 +32,20 @@ type platformChat struct {
 	changed []string
 	// suggestion is what the latest page suggests the person says next.
 	suggestion string
+	// unsuggested holds the bots the person turned suggestions off for.
+	unsuggested map[string]bool
+}
+
+func (p *platformChat) Suggestions(_ context.Context, org, with string) (bool, error) {
+	return !p.unsuggested[org+" "+with], nil
+}
+
+func (p *platformChat) SetSuggestions(_ context.Context, org, with string, on bool) error {
+	if p.unsuggested == nil {
+		p.unsuggested = map[string]bool{}
+	}
+	p.unsuggested[org+" "+with] = !on
+	return nil
 }
 
 func (p *platformChat) SetChat(_ context.Context, org, with string, name *string, _ *bool) error {
@@ -242,4 +256,16 @@ func TestMessageService_AClusterBotsLatestAnswerCarriesTheSuggestion(t *testing.
 	require.Len(t, got, 2)
 	assert.Empty(t, got[0].Suggestion)
 	assert.Equal(t, "run the tests", got[1].Suggestion)
+}
+
+func TestMessageService_KeepsAClusterBotsSuggestionSettingOnThePlatform(t *testing.T) {
+	chats := &platformChat{}
+	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chats)
+
+	require.NoError(t, s.SetSuggestions(t.Context(), clusterHelper, false))
+	on, err := s.Suggestions(t.Context(), clusterHelper)
+
+	require.NoError(t, err)
+	assert.False(t, on)
+	assert.Equal(t, map[string]bool{"acme " + clusterHelper: true}, chats.unsuggested)
 }

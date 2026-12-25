@@ -97,6 +97,7 @@ export const shellEn = {
   "conversation.detach": "Leave out {name}",
   "conversation.you": "You",
   "conversation.messageTo": "Message to {name}",
+  "conversation.takeSuggestion": "Press Tab to put it in.",
   "conversation.send": "Send",
   "star.favorites": "Favorites",
   "star.starred": "Starred",

@@ -306,15 +306,16 @@ export function SetChat(bot: string, change: message$0.ChatChange): $Cancellable
 }
 
 /**
- * SetSuggestions has the bot of this PC asked, or not, for what the
- * owner might say next (ADR-0424).
+ * SetSuggestions has the bot asked, or not, for what the owner might say
+ * next (ADR-0424). A bot of this PC is named by its name and a cluster's
+ * by its GRN, whose setting garam keeps.
  */
 export function SetSuggestions(bot: string, on: boolean): $CancellablePromise<void> {
     return $Call.ByID(3309793143, bot, on);
 }
 
 /**
- * Suggestions reports whether the bot of this PC is asked for them.
+ * Suggestions reports whether the bot is asked for them.
  */
 export function Suggestions(bot: string): $CancellablePromise<boolean> {
     return $Call.ByID(1833550055, bot);

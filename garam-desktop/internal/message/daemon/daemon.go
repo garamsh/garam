@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -63,12 +64,16 @@ func (b *Bots) Read(ctx context.Context, bot, id string) (message.Result, error)
 	// Both are open strings, so what is not known is neither ended nor
 	// done.
 	result := message.Result{
-		Ended:      m.State == v1alpha1.MessageDone,
-		Failed:     m.Outcome != v1alpha1.OutcomeDone,
-		Text:       m.Result,
-		Reason:     m.Reason,
-		MovedTo:    m.MovedTo,
-		Suggestion: m.Suggestion,
+		Ended:   m.State == v1alpha1.MessageDone,
+		Failed:  m.Outcome != v1alpha1.OutcomeDone,
+		Text:    m.Result,
+		Reason:  m.Reason,
+		MovedTo: m.MovedTo,
+	}
+	// Another program answers the socket too, so what may not be shown is
+	// dropped here as the daemon drops it (bot ADR 0118).
+	if agent.ShowableSuggestion(m.Suggestion) {
+		result.Suggestion = m.Suggestion
 	}
 	if m.StartedAt != nil {
 		result.Started = m.StartedAt.UTC()

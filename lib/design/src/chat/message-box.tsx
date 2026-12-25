@@ -1,8 +1,17 @@
 import { ArrowUpIcon } from "lucide-react";
-import { type ComponentProps, type ReactNode, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
+
+// A touch held this long, in milliseconds, is a long press.
+const LONG_PRESS = 500;
 
 /**
  * The box a message is written in, inside the app's own form. Enter
@@ -10,8 +19,8 @@ import { Textarea } from "../ui/textarea";
  * method's composition, as in Korean, is neither.
  *
  * A suggestion stands faintly in the box while it is empty. Tab, or a
- * touch of the box, hands it to take and sends nothing; once anything
- * is written it does not come back (ADR-0424).
+ * short touch of a box already touched open, hands it to take and sends
+ * nothing; once anything is written it does not come back (ADR-0424).
  */
 export function MessageBox({
   send,
@@ -29,29 +38,60 @@ export function MessageBox({
   start?: ReactNode;
   // What stands before the send button, such as the model that answers.
   note?: ReactNode;
-  // What the person might say next, and what puts it in the box.
-  suggestion?: string;
+  // What the person might say next after the message of, how a screen
+  // reader is told to take it, and what puts it in the box.
+  suggestion?: { of: string; text: string; hint: string };
   take?: (suggestion: string) => void;
 } & Omit<
   ComponentProps<"textarea">,
   "className" | "onKeyDown" | "onPointerUp"
 >) {
-  // The suggestion that writing took away.
+  // The message whose suggestion writing took away.
   const [spent, setSpent] = useState<string>();
-  if (field.value && suggestion && spent !== suggestion) setSpent(suggestion);
-  const offered = !field.value && suggestion !== spent ? suggestion : undefined;
+  if (field.value && suggestion && spent !== suggestion.of)
+    setSpent(suggestion.of);
+  const offered =
+    !field.value && suggestion && suggestion.of !== spent
+      ? suggestion
+      : undefined;
+  // A phone's first touch opens the keyboard and a long one selects, so
+  // neither takes. The focus alone does not tell the box was opened: a
+  // box focused by the page shows no keyboard.
+  const touched = useRef(false);
+  const press = useRef<{ open: boolean; at: number }>(undefined);
+  const hint = useId();
   return (
     <div className="flex flex-col rounded-composer border border-input py-2.5 pr-3 pl-4 focus-within:border-ring">
       {above}
       <Textarea
         {...field}
-        placeholder={offered || field.placeholder}
+        placeholder={offered?.text || field.placeholder}
+        aria-describedby={
+          [field["aria-describedby"], offered && hint]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
         variant="bare"
         rows={1}
         className="max-h-40 min-h-7 py-1 leading-5"
+        onPointerDown={(event) => {
+          press.current = {
+            open:
+              touched.current && document.activeElement === event.currentTarget,
+            at: event.timeStamp,
+          };
+        }}
         onPointerUp={(event) => {
           // A phone has no Tab key.
-          if (offered && event.pointerType === "touch") take?.(offered);
+          if (event.pointerType !== "touch") return;
+          touched.current = true;
+          const from = press.current;
+          if (offered && from?.open && event.timeStamp - from.at < LONG_PRESS)
+            take?.(offered.text);
+        }}
+        onBlur={(event) => {
+          touched.current = false;
+          field.onBlur?.(event);
         }}
         onKeyDown={(event) => {
           if (
@@ -64,7 +104,7 @@ export function MessageBox({
             !event.nativeEvent.isComposing
           ) {
             event.preventDefault();
-            take?.(offered);
+            take?.(offered.text);
             return;
           }
           if (
@@ -80,6 +120,11 @@ export function MessageBox({
           if (!send.disabled) event.currentTarget.form?.requestSubmit();
         }}
       />
+      {offered && (
+        <span id={hint} className="sr-only">
+          {offered.text}. {offered.hint}
+        </span>
+      )}
       <div className="flex h-8.5 items-center gap-3 text-muted-foreground">
         {start}
         <span className="ml-auto flex min-w-0 items-center gap-3">

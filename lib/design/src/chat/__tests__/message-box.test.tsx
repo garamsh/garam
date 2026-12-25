@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  createEvent as events,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { MessageBox } from "../message-box";
@@ -52,14 +58,14 @@ describe("the message box", () => {
 
 function offer(value: string) {
   const take = vi.fn();
-  const box = (now: string) => (
+  const box = (now: string, of = "m1") => (
     <MessageBox
       aria-label="Message"
       placeholder="Message Scout"
       value={now}
       onChange={() => {}}
       send={{ label: "Send", title: "Send", disabled: true }}
-      suggestion="run the tests"
+      suggestion={{ of, text: "run the tests", hint: "Press Tab to put it in" }}
       take={take}
     />
   );
@@ -67,7 +73,7 @@ function offer(value: string) {
   return {
     take,
     box: screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" }),
-    write: (now: string) => rerender(box(now)),
+    write: (now: string, of?: string) => rerender(box(now, of)),
   };
 }
 
@@ -98,11 +104,51 @@ describe("a suggestion in the message box", () => {
     expect(take).not.toHaveBeenCalled();
   });
 
-  test("is taken by a touch and not by a click of the mouse", () => {
+  test("comes back after another message with the same words", () => {
+    const { box, write } = offer("");
+    write("a");
+    write("", "m2");
+    expect(box.placeholder).toBe("run the tests");
+  });
+
+  test("tells a screen reader the words and how to take them", () => {
+    const { box, write } = offer("");
+    const told = () =>
+      document.getElementById(box.getAttribute("aria-describedby") ?? "");
+    expect(told()?.textContent).toBe("run the tests. Press Tab to put it in");
+    write("a");
+    expect(box.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  // A tap: down and up with the pointer, after held milliseconds.
+  function tap(box: HTMLElement, pointerType = "touch", held = 0) {
+    const at = (ms: number, type: "pointerDown" | "pointerUp") => {
+      const event = events[type](box, { pointerType });
+      Object.defineProperty(event, "timeStamp", { value: ms });
+      fireEvent(box, event);
+    };
+    at(1000, "pointerDown");
+    box.focus();
+    at(1000 + held, "pointerUp");
+  }
+
+  test("is taken by a touch of a box touched open, and not the first", () => {
     const { take, box } = offer("");
-    fireEvent.pointerUp(box, { pointerType: "mouse" });
+    // As a page does that focuses the box by itself.
+    box.focus();
+    tap(box);
     expect(take).not.toHaveBeenCalled();
-    fireEvent.pointerUp(box, { pointerType: "touch" });
+    tap(box);
     expect(take).toHaveBeenCalledWith("run the tests");
+  });
+
+  test("is left by a long press, a click and a box since left", () => {
+    const { take, box } = offer("");
+    tap(box);
+    tap(box, "touch", 800);
+    tap(box, "mouse");
+    box.blur();
+    tap(box);
+    expect(take).not.toHaveBeenCalled();
   });
 });

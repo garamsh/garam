@@ -639,3 +639,48 @@ func TestDeliver_AsksNoSuggestionOfABotTheOwnerStoppedItForNorOfWhatTheyDidNotWr
 	require.NoError(t, h.SetSuggestions(t.Context(), "mira", true))
 	assert.Equal(t, true, asked("control: turned on", true))
 }
+
+func TestDeliver_HoldsNoSuggestionTurnedOffSinceTheTaskWasGiven(t *testing.T) {
+	for name, test := range map[string]struct {
+		suggestion string
+		// between runs after the task was given and before it ends.
+		between func(t *testing.T, h *hub)
+		want    string
+	}{
+		"one still asked for": {"run the tests", nil, "run the tests"},
+		"one turned off since": {"run the tests", func(t *testing.T, h *hub) {
+			require.NoError(t, h.SetSuggestions(t.Context(), "mira", false))
+		}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			h.suggestion = test.suggestion
+			m := h.send(t, "one")
+			h.deliver(t)
+			if test.between != nil {
+				test.between(t, h)
+			}
+			require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeDone, "done"))
+			replies := h.deliver(t)
+			require.Len(t, replies, 1)
+
+			assert.Equal(t, test.want, h.Suggested("mira", replies[0].ID))
+		})
+	}
+}
+
+// A deleted Bot's chat is archived where its conversations are kept.
+func TestDeliver_DropsTheSuggestionOfAChatThatIsArchived(t *testing.T) {
+	h := newHub(t)
+	h.suggestion = "run the tests"
+	m := h.send(t, "one")
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeDone, "done"))
+	replies := h.deliver(t)
+	require.Equal(t, "run the tests", h.Suggested("mira", replies[0].ID))
+
+	archived := true
+	require.NoError(t, h.SetChat(t.Context(), "mira", message.ChatChange{Archived: &archived}))
+
+	assert.Empty(t, h.Suggested("mira", replies[0].ID))
+}

@@ -50,6 +50,8 @@ func TestGive_WaitsForADaemonOlderThanMessages(t *testing.T) {
 type fakeDaemon struct {
 	mu     sync.Mutex
 	bodies []v1alpha1.NewMessage
+	// suggestion is what every message read back suggests.
+	suggestion string
 	// busyWith holds the Retry-After of each next PUT the daemon answers 503.
 	busyWith []string
 }
@@ -59,6 +61,13 @@ func (d *fakeDaemon) busy(retryAfter []string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.busyWith = retryAfter
+}
+
+// ends has each message read back suggest suggestion.
+func (d *fakeDaemon) ends(suggestion string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.suggestion = suggestion
 }
 
 func startDaemon(t *testing.T, release string) *fakeDaemon {
@@ -73,7 +82,10 @@ func startDaemon(t *testing.T, release string) *fakeDaemon {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /daemon/v1alpha1/objects/Bot/{name}/messages/{id}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":"` + r.PathValue("id") + `","state":"done","outcome":"failed","reason":"signInLost","movedTo":"team@example.com","givenAt":"2026-12-12T00:00:00Z"}`))
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		suggestion, _ := json.Marshal(d.suggestion)
+		_, _ = w.Write([]byte(`{"id":"` + r.PathValue("id") + `","state":"done","outcome":"failed","reason":"signInLost","movedTo":"team@example.com","givenAt":"2026-12-12T00:00:00Z","suggestion":` + string(suggestion) + `}`))
 	})
 	mux.HandleFunc("GET "+v1alpha1.VersionsPath, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"versions":[{"version":"` + v1alpha1.Version + `","specRelease":"` + release + `"}]}`))
@@ -214,5 +226,17 @@ func TestGive_AsksForASuggestionOnlyOfADaemonThatHasOne(t *testing.T) {
 		given := d.given()
 		require.Len(t, given, 1)
 		assert.Equal(t, asked, given[0].Suggest, release)
+	}
+}
+
+func TestRead_DropsASuggestionThatMayNotBeShown(t *testing.T) {
+	for suggestion, want := range map[string]string{"run the tests": "run the tests", "run the tests\u200b": ""} {
+		d := startDaemon(t, "0.39.0")
+		d.ends(suggestion)
+
+		result, err := daemon.New(place.New(nil)).Read(t.Context(), "ann", "m1")
+
+		require.NoError(t, err)
+		assert.Equal(t, want, result.Suggestion, "%q", suggestion)
 	}
 }

@@ -3895,7 +3895,7 @@ export interface paths {
         head?: never;
         /**
          * Name or archive one of the caller's chats, or stop its suggestions. Requires `iam:chat.read`.
-         * @description The caller's own name for the chat with `with`, whether it is archived, and whether its answers come with a suggestion; nobody else is shown any of them (ADR-0413, ADR-0424). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+         * @description The caller's own name for the chat with `with`, whether it is archived, and whether its answers come with a suggestion; nobody else is shown any of them (ADR-0413, ADR-0424). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404, except for a request that sets only `suggest` of a Bot: that is kept before the chat holds a message, and stays when the chat is deleted.
          */
         patch: operations["setChatSettings"];
         trace?: never;

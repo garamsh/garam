@@ -148,8 +148,10 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	if err != nil || !kept {
 		return nil, err
 	}
-	if reply != nil && reply.Recipient == participant.OwnerID && reply.Kind == KindChat && result.Suggestion != "" {
-		s.suggested.Store(task.Bot, suggestion{after: reply.ID, text: result.Suggestion})
+	if reply != nil && reply.Recipient == participant.OwnerID && reply.Kind == KindChat {
+		if err := s.holdSuggestion(ctx, task.Bot, reply.ID, result.Suggestion); err != nil {
+			return nil, err
+		}
 	}
 	return reply, nil
 }

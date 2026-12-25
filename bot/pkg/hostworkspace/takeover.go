@@ -43,6 +43,7 @@ func (p *Provider) resume() error {
 	for i, name := range names {
 		taken.Go(func() {
 			run := p.takeOver(name)
+			p.cfg.Progress()
 			switch {
 			case run == nil || !run.alive():
 				fresh[i] = true
@@ -61,6 +62,7 @@ func (p *Provider) resume() error {
 	for i, name := range names {
 		if fresh[i] {
 			start(name)
+			p.cfg.Progress()
 		}
 	}
 

@@ -7,21 +7,33 @@ Documentation=https://github.com/garamsh/garam/blob/dev/bot/docs/operations/daem
 # The desktop app enables and starts it with `systemctl --user enable --now`; nothing starts it for
 # every person who signs in.
 [Service]
+# Ready once it has taken over the workspaces that ran on and answers its socket, and from then on it says
+# so every 10 seconds. One that hangs is ended and started again. A slow start has 30 seconds more from each
+# step it finishes, a workspace taken over among them (EXTEND_TIMEOUT_USEC=).
+Type=notify
+TimeoutStartSec=30
+WatchdogSec=30
 # Set empty so that a line daemon.env leaves commented is no warning. The person's own daemon.env,
 # under $XDG_CONFIG_HOME, comes after the computer's and may set either line.
 Environment=DAEMON_WORKSPACE_FLAGS= DAEMON_SANDBOX_FLAGS= DAEMON_EXTRA_FLAGS=
 EnvironmentFile=-/etc/garam-bot/daemon.env
 EnvironmentFile=-%E/garam-bot/daemon.env
 # The socket admits this account's uid alone (T-3, T-4): no --socket-group and no --admit-dir.
+# Each Bot's workspace is a unit of its own (garam ADR-0395), so what it needs of the daemon's is beside
+# the daemon's RuntimeDirectory=, which systemd removes at every restart.
 # Developer mode is the file only root writes, through `garam-bot developer-mode` (ADR 0078).
-ExecStart=/usr/bin/garam-bot daemon --declarations-dir=/etc/garam-bot/declarations --bindings-dir=/etc/garam-bot/bindings --developer-mode-file=/etc/garam-bot/developer-mode --state-dir=%S/garam-bot --api-socket=%t/garam-bot/api.sock $DAEMON_WORKSPACE_FLAGS $DAEMON_SANDBOX_FLAGS $DAEMON_EXTRA_FLAGS
+ExecStart=/usr/bin/garam-bot daemon --declarations-dir=/etc/garam-bot/declarations --bindings-dir=/etc/garam-bot/bindings --developer-mode-file=/etc/garam-bot/developer-mode --state-dir=%S/garam-bot --api-socket=%t/garam-bot/api.sock --sandbox-runner-unit=garam-bot-runner@.service --sandbox-runners-dir=%t/garam-bot-runners --tool-socket-dir=%t/garam-bot-tools --daemon-unit-file=/usr/lib/systemd/user/garam-bot-daemon.service $DAEMON_WORKSPACE_FLAGS $DAEMON_SANDBOX_FLAGS $DAEMON_EXTRA_FLAGS
 Restart=on-failure
 RestartSec=5
-# A stop first waits for an engine that is renewing its login, which would be lost with it: up to 40
-# seconds before the Bots are ended and as long after. The signal is the daemon's alone, which ends the
-# engines itself.
+# The Bots' workspaces go on for two minutes after a stop, for the next daemon to take over; once this unit has
+# stopped, `systemctl --user stop garam-bots.slice` ends them. A stop first waits for an engine of the daemon's own that is
+# renewing its login, which would be lost with it: up to 55 seconds, and as long again before the engines
+# end. The signal is the daemon's alone, which ends them itself.
 KillMode=mixed
 TimeoutStopSec=150
+# The kernel's end of one program that took too much memory, a Bot's build or an engine, ends that program
+# alone, and not with it the unit.
+OOMPolicy=continue
 
 # $XDG_STATE_HOME/garam-bot and $XDG_RUNTIME_DIR/garam-bot, the person's alone.
 StateDirectory=garam-bot

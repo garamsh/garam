@@ -156,7 +156,7 @@ func (p *Provider) Renewed(ctx context.Context) {
 	if p.renewals.wait(ctx, func(*renewal) bool { return true }) != nil {
 		return
 	}
-	if p.cfg.StartRunner != nil {
+	if p.staysOn() {
 		return
 	}
 	p.mu.Lock()

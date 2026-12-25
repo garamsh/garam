@@ -9,7 +9,8 @@ import (
 
 // terminal takes out of a text that comes in pieces what a terminal takes as an order: its escape
 // sequences with the text inside them, and its control characters but the tab and the line's ends. A
-// line's end closes a sequence, so that one left open hides no more than its line.
+// NUL and a sequence that moves the cursor part what stands on their two sides, so a space is left of
+// each. A line's end closes a sequence, so that one left open hides no more than its line.
 type terminal struct {
 	state terminalState
 	// partial is the start of a character that the last piece ended in.
@@ -46,8 +47,12 @@ func (t *terminal) write(piece string) string {
 				r = rune(b)
 			}
 		}
-		if t.takes(r) {
+		parts := r == 0 || t.state == sequence && strings.ContainsRune("ABCDEFGHfd`", r)
+		switch {
+		case t.takes(r):
 			out.WriteString(text[i : i+size])
+		case parts:
+			out.WriteByte(' ')
 		}
 		i += size
 	}

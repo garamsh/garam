@@ -193,6 +193,12 @@ func TestText_TerminalCodes(t *testing.T) {
 		"ghp_\x1b[01;31m" + strings.Repeat("a1B2", 9) + "\x1b[0m": "[redacted]",
 		"\x1b[32m통과\x1b[0m\ttab":                                  "통과\ttab",
 		"\x1b]0;a title never closed\nDB_PASSWORD=swordfish":      "\nDB_PASSWORD=[redacted]",
+		"Token\x1b[20G" + token:                                   "Token [redacted]",
+		"Token\x1b[5C" + token:                                    "Token [redacted]",
+		"Token\x1b[2;1H" + token:                                  "Token [redacted]",
+		"A=x\x00" + token:                                         "A=x [redacted]",
+		"HOME=/root\x00STRIPE_KEY=hunter2\x00A=1":                 "HOME=/root STRIPE_KEY=[redacted] A=1",
+		"LANG=C\x00PW=hunter2":                                    "LANG=C PW=[redacted]",
 	} {
 		assert.Equal(t, want, r.Text(in), "%q", in)
 		for at := range len(in) {
@@ -240,7 +246,7 @@ func TestText_AValueThatRepeatsTakesTimeInProportion(t *testing.T) {
 
 func TestText_ALongLineOfEscapesTakesAMoment(t *testing.T) {
 	r := workredact.New([]string{placed})
-	for _, part := range []string{`\`, "%25", `\u0041`, "\x1b[1m", "\x1b]", "tokens: 5, "} {
+	for _, part := range []string{`\`, "%25", `\u0041`, "\x1b[1m", "\x1b]", "tokens: 5, ", "\x00", "\x1b[C"} {
 		began := time.Now()
 
 		r.Text(strings.Repeat(part, 256<<10/len(part)))

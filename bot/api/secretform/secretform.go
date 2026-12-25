@@ -59,7 +59,7 @@ var (
 	position   = regexp.MustCompile(`^[0-9]+(?::|$)`)
 	sourceFile = regexp.MustCompile(`\.(?:c|cc|cpp|go|h|java|js|jsx|kt|md|py|rb|rs|swift|ts|tsx)$`)
 	// count is a value that is a number of things and nothing else.
-	count = regexp.MustCompile(`^[0-9]+(?:$|[ ,;)\]}"'\\])`)
+	count = regexp.MustCompile(`^[0-9]+["'\\]*[,;)\]}]*[ \t\r\n]*$`)
 	// upperKey is a variable that is some key, as STRIPE_KEY.
 	upperKey = regexp.MustCompile(`^[A-Z0-9_]*[A-Z0-9]_KEYS?$`)
 )
@@ -261,7 +261,8 @@ func named(line string) []assignment {
 		for head < len(line) && strings.IndexByte(`\"'`, line[head]) >= 0 {
 			head++
 		}
-		if slices.Contains(countWords, secret) && count.MatchString(line[head:]) {
+		// Only "name: number" with nothing after it is a count.
+		if colon && slices.Contains(countWords, secret) && count.MatchString(line[head:]) {
 			continue
 		}
 		from, to, ok := quoted(line, at[1])

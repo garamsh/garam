@@ -1,3 +1,4 @@
+import { useHanded } from "@garam/design/hooks/use-handed";
 import { ModelPicker } from "@garam/design/components/model-picker";
 import { BOT_CHARACTERS } from "@garam/design/lib/bot-look";
 import { Button } from "@garam/design/ui/button";
@@ -42,31 +43,33 @@ export function NewBotCard({
   openAccounts: () => void;
   cancel?: () => void;
 }) {
-  const [name, setName] = useState(draft.name);
-  const [purpose, setPurpose] = useState(draft.purpose);
-  const [note, setNote] = useState(draft.note);
+  const [name, setName] = useHanded("newBot.name", draft.name);
+  const [purpose, setPurpose] = useHanded("newBot.purpose", draft.purpose);
+  const [note, setNote] = useHanded("newBot.note", draft.note);
   // A look drawn at random; the bot's screen changes it.
-  const [look] = useState(
+  const [look] = useHanded(
+    "newBot.look",
     () =>
       BOT_CHARACTERS[Math.floor(Math.random() * BOT_CHARACTERS.length)]!.look,
   );
-  const [more, setMore] = useState(false);
-  const [sites, setSites] = useState("");
-  const [keepsFiles, setKeepsFiles] = useState(true);
+  const [more, setMore] = useHanded("newBot.more", false);
+  const [sites, setSites] = useHanded("newBot.sites", "");
+  const [keepsFiles, setKeepsFiles] = useHanded("newBot.keepsFiles", true);
   const [engines, setEngines] = useState<Engine[]>([]);
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useHanded<string>("newBot.picked");
   // The model chosen; empty is the engine's own.
-  const [model, setModel] = useState("");
+  const [model, setModel] = useHanded("newBot.model", "");
   // The model its tasks run on; empty is the bot's own.
-  const [workerModel, setWorkerModel] = useState("");
+  const [workerModel, setWorkerModel] = useHanded("newBot.workerModel", "");
   const t = useT();
   const place = useContext(PlaceStateContext);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   // Where a new bot works by default; a bot that works apart from the PC
   // signs in to Claude there, after it is made.
-  const [workspace, setWorkspace] = useState<WorkspaceKind>();
+  const [workspace, setWorkspace] =
+    useHanded<WorkspaceKind>("newBot.workspace");
   // The bot just made, whose workspace is signed in before the card ends.
-  const [made, setMade] = useState<Participant>();
+  const [made, setMade] = useHanded<Participant>("newBot.made");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   // The fields name their form rather than sit in it: the Claude

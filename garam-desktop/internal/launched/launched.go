@@ -64,6 +64,9 @@ func FromEnvironment() *Run {
 	return r
 }
 
+// Tool is the launcher, and "" where none started this app.
+func (r *Run) Tool() string { return r.tool }
+
 // Joins says that another app runs, whose data this one leaves alone. It
 // hands over to that one and ends.
 func (r *Run) Joins() bool { return r.joins }
@@ -161,6 +164,18 @@ func (r *Run) TurnOn(ctx context.Context, version string) error {
 // undone, so that the app's next start picks it as before.
 func (r *Run) TryAgain(ctx context.Context, version string) error {
 	_, err := r.call(ctx, "try-again", versions.App, version)
+	return err
+}
+
+// TurnOnDaemon is TurnOn for the daemon.
+func (r *Run) TurnOnDaemon(ctx context.Context, version string) error {
+	_, err := r.call(ctx, "turn-on", versions.Daemon, version)
+	return err
+}
+
+// TryDaemonAgain is TryAgain for the daemon.
+func (r *Run) TryDaemonAgain(ctx context.Context, version string) error {
+	_, err := r.call(ctx, "try-again", versions.Daemon, version)
 	return err
 }
 

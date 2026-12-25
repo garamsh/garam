@@ -6,6 +6,7 @@ import * as AdministrationService from "./administrationservice.js";
 import * as AutomationService from "./automationservice.js";
 import * as BotPermissionService from "./botpermissionservice.js";
 import * as BotStatusService from "./botstatusservice.js";
+import * as ChangeService from "./changeservice.js";
 import * as ClosingService from "./closingservice.js";
 import * as ConnectorService from "./connectorservice.js";
 import * as CoworkCommentService from "./coworkcommentservice.js";
@@ -50,6 +51,7 @@ export {
     AutomationService,
     BotPermissionService,
     BotStatusService,
+    ChangeService,
     ClosingService,
     ConnectorService,
     CoworkCommentService,
@@ -119,6 +121,7 @@ export type {
     DeleteAnswer,
     DeleteCheck,
     Disconnected,
+    Handed,
     LeftAnswer,
     Listing,
     LoginAnswer,

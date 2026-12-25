@@ -1,3 +1,4 @@
+import { useBusyHands } from "@garam/design/hooks/use-handed";
 import { engineModels, modelLabel } from "@garam/design/lib/models";
 import {
   SETTINGS_BOX,
@@ -309,6 +310,8 @@ function NewSecretForm({
   const [models, setModels] = useState("");
   const [requests, setRequests] = useState("");
   const [tokens, setTokens] = useState("");
+  // A secret is given to no other window.
+  useBusyHands(!!(name || value));
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   useUnsaved(name !== "" || value !== "");
@@ -469,6 +472,7 @@ function SecretCard({
   const t = useT();
   // The field's text while the sites are being changed.
   const [draft, setDraft] = useState<string>();
+  useBusyHands(draft !== undefined);
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();

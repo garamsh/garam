@@ -26,6 +26,13 @@ export function CheckUpdate(): $CancellablePromise<$models.Update> {
 }
 
 /**
+ * DaemonWentBackFrom is WentBackFrom of the daemon.
+ */
+export function DaemonWentBackFrom(): $CancellablePromise<string> {
+    return $Call.ByID(612212677);
+}
+
+/**
  * PrepareUpdate brings the newest release this app may be followed by
  * to this PC, and answers once it lies there whole and has run. Where
  * the newest needs one between first, that one is brought. It turns
@@ -44,11 +51,11 @@ export function TryAgain(version: string): $CancellablePromise<void> {
 }
 
 /**
- * TurnOnUpdate has the next start of the app run a version that
- * PrepareUpdate brought. It is what a person's press calls.
+ * TryDaemonAgain has the daemon run that version once more, now. It is
+ * what a person's press calls.
  */
-export function TurnOnUpdate(version: string): $CancellablePromise<void> {
-    return $Call.ByID(3076102355, version);
+export function TryDaemonAgain(version: string): $CancellablePromise<void> {
+    return $Call.ByID(456465619, version);
 }
 
 /**

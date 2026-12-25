@@ -18,21 +18,16 @@ import (
 	"github.com/garamsh/garam/lib/versions/versionstest"
 )
 
-// launcher answers what a launcher says, and notes what is turned on.
+// launcher answers what a launcher says, and notes what it is told.
 type launcher struct {
 	report versions.Report
 	err    error
-	on     []string
 	again  []string
 	// brought are the versions it was told lie whole.
 	brought []string
 }
 
 func (l *launcher) State(context.Context) (versions.Report, error) { return l.report, l.err }
-func (l *launcher) TurnOn(_ context.Context, version string) error {
-	l.on = append(l.on, version)
-	return nil
-}
 
 func (l *launcher) Brought(_ context.Context, version string) error {
 	l.brought = append(l.brought, version)
@@ -66,13 +61,13 @@ const releases = `{"releases":[
  {"version":"0.1.1","files":[{"product":"garam"}]}
 ]}`
 
-func service(t *testing.T, l *launcher, b *brings) *app.UpdateService {
+func service(t *testing.T, l *launcher, b *brings, more ...app.UpdateOption) *app.UpdateService {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(releases)) }))
 	t.Cleanup(server.Close)
 	dir := t.TempDir()
 	versionstest.Write(t, dir, versionstest.Manifest("0.1.0"), "", nil)
-	return app.NewUpdateService("0.1.0", app.UpdateSources{Releases: server.URL}, nil, nil, app.InApp(l, b, dir))
+	return app.NewUpdateService("0.1.0", app.UpdateSources{Releases: server.URL}, nil, nil, append(more, app.InApp(l, b, dir))...)
 }
 
 func allowed(part versions.PartReport) *launcher {
@@ -110,7 +105,6 @@ func TestPrepareUpdate(t *testing.T) {
 			require.ErrorIs(t, err, tt.err)
 			assert.Equal(t, tt.want, got)
 			assert.Equal(t, tt.asked, b.asked)
-			assert.Empty(t, l.on, "a press alone turns one on")
 			if got.Version != "" && got.Package == "" {
 				assert.Equal(t, []string{got.Version}, l.brought)
 			} else {
@@ -141,7 +135,8 @@ func TestPrepareUpdate_BringsNothingWhereTheAppMayNot(t *testing.T) {
 			require.NoError(t, err)
 			assert.True(t, found.Available)
 			assert.False(t, found.InApp)
-			assert.Equal(t, l.err == nil, found.ViaSystem, "an administrator who turned it off has the system bring it")
+			assert.Equal(t, l.err == nil, found.Managed)
+			assert.False(t, found.ViaSystem, "this PC may have no repository to take it from")
 		})
 	}
 }
@@ -212,10 +207,4 @@ func TestWentBackFrom(t *testing.T) {
 	from, err = service(t, &launcher{err: launched.ErrNoLauncher}, &brings{}).WentBackFrom(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, from)
-}
-
-func TestTurnOnUpdate(t *testing.T) {
-	l := allowed(versions.PartReport{})
-	require.NoError(t, service(t, l, &brings{}).TurnOnUpdate(t.Context(), "0.2.0"))
-	assert.Equal(t, []string{"0.2.0"}, l.on)
 }

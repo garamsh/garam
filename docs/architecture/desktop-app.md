@@ -1306,12 +1306,14 @@ update
   administrator turned that off. `UpdateService.PrepareUpdate` downloads
   and checks it and lays it in the person's folder, with nothing on the
   screen but a line in Advanced. Then the notice offers **Update** with
-  the date it was signed, and a press has the app's next start run it
-  (`TurnOnUpdate`). Where the version needs a newer system part, is
-  signed by a key this PC knows as good no more, or cannot run from the
-  person's folder, both places say why and offer the package. Where a
-  version did not start and the one before runs in its place, a notice
-  says so and tries it again on request (`WentBackFrom`, `TryAgain`).
+  the date it was signed, and a press changes the running app for it on
+  the same view (`ChangeService`, `internal/handover`). A version that
+  could not be brought is told of once, with why. Where the version
+  needs a newer system part, is signed by a key this PC knows as good no
+  more, or cannot run from the person's folder, both places say why and
+  offer the package. Where a version did not start and the one before
+  runs in its place, a notice says so and tries it again on request
+  (`WentBackFrom`, `TryAgain`).
 - What the app tells apart from a screen (a new version, a failure of
   the whole app, a message a chat not on screen got, a change that can
   be taken back) stands in one stack of notices, `Toaster` of the design
@@ -1362,9 +1364,9 @@ developer-mode on|off` under a polkit action of its own, which asks
   time and that it was asked to end (`internal/launched`), and on a
   version's first start begins its deliveries, automations, shares and
   repairs only once the page is shown.
-- **Not built:** changing to a new version without opening the app
-  again, and the daemon's part of an update in the app.
-  [desktop-update.md](./desktop-update.md) holds the design
+- The daemon follows the app's version (`DaemonUpdate`), after a press
+  and at each start of the app.
+  [desktop-update.md](./desktop-update.md) §The button holds the design
   ([ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
 - The `garam` package's updates come from the repositories of ADR-0376.
   The separate `garam-desktop` AppImage's come from its update

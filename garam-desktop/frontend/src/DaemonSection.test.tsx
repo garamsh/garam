@@ -24,6 +24,7 @@ const answer = (over: Partial<DaemonStatus> = {}): DaemonStatus => ({
     kind: "pc",
     developerModeKnown: true,
     developerMode: false,
+    behind: [],
     providers: [
       { name: "host-sandbox", ready: true },
       {
@@ -41,6 +42,9 @@ const answer = (over: Partial<DaemonStatus> = {}): DaemonStatus => ({
 
 const core = (status: () => Promise<DaemonStatus>) => ({
   daemonStatus: vi.fn(status),
+  participants: vi.fn(async () => [
+    { id: "jin", kind: "bot", name: "Jin" } as never,
+  ]),
   startService: vi.fn(async () => ({
     outcome: StartOutcome.Started,
     detail: "",
@@ -49,6 +53,22 @@ const core = (status: () => Promise<DaemonStatus>) => ({
     outcome: DeveloperOutcome.DeveloperChanged,
     detail: "",
   })),
+});
+
+it("names the bots that still work on the version before", async () => {
+  const status = answer();
+  status.status.behind = ["jin"];
+  const { unmount } = render(<DaemonSection core={core(async () => status)} />);
+  expect(
+    await screen.findByText(
+      "Still working on the version before: Jin. Once the new version has proved to run, each moves after the task it is on.",
+    ),
+  ).toBeDefined();
+  unmount();
+
+  render(<DaemonSection core={core(async () => answer())} />);
+  await screen.findByText("Version 0.1.0");
+  expect(screen.queryByText(/Still working/)).toBeNull();
 });
 
 it("shows the daemon's release and how each provider stands", async () => {

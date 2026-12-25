@@ -140,6 +140,11 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 			return nil, err
 		}
 	}
+	if result.Restarted && !task.Restarted {
+		if err := s.repository.Restarted(ctx, id); err != nil {
+			return nil, err
+		}
+	}
 	if !result.NewsAt.IsZero() && !result.NewsAt.Equal(task.NewsAt) {
 		if err := s.repository.News(ctx, id, result.NewsAt); err != nil {
 			return nil, err

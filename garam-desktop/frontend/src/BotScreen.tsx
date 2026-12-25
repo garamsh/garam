@@ -1,3 +1,4 @@
+import { useBusyHands } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -71,6 +72,7 @@ function Target({
   // What is typed is a password: the field shows none of it.
   const [hidden, setHidden] = useState(false);
   const [text, setText] = useState("");
+  useBusyHands(text !== "");
   const stop = useRef<() => void>(undefined);
 
   const unwatch = useCallback(() => {

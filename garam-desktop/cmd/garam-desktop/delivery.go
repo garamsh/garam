@@ -70,6 +70,10 @@ func (d *delivery) ServiceShutdown() error {
 	return nil
 }
 
+// HandOver is the end where another app follows, which goes on telling
+// garam of this PC's bots.
+func (d *delivery) HandOver() { d.running.Wait() }
+
 // carry reads where each registration stands, binds each registered
 // bot's app connections, carries each registered bot's mail with the
 // bot's delegated token and tells the organizations of the opens they

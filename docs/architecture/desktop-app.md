@@ -322,7 +322,9 @@ page and its ⋯ goes to the home or the trash; a page's command menu
 the page; a bot's memory, its memory index and its `.memory/<bot>`
 pages, is read in that bot's settings
 ([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)).
-The screen opens on the person's schedule and to-dos (every one
+The screen opens on the pages that changed last
+([ADR-0415](./adr/0415-cowork-opens-on-what-changed-last-drawn-once-and-the-server-lists-it-with-a-bounded-question.md)). The palette lists the
+person's schedule and to-dos (every one
 of the personal space, and in an organization the ones they attend, are
 assigned or answer for,
 [ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)).

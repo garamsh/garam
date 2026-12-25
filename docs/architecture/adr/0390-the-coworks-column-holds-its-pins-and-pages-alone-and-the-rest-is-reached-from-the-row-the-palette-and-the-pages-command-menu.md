@@ -1,6 +1,9 @@
 # ADR 0390: The Cowork's column holds its pins and pages alone, and the rest is reached from its row, the palette and a page's command menu
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0415](./0415-cowork-opens-on-what-changed-last-drawn-once-and-the-server-lists-it-with-a-bounded-question.md)
+> (decision 1, and the home of schedules and to-dos in decision 2; the
+> rest stands)
 > Date: 2026-12-22
 
 Supersedes, in part,

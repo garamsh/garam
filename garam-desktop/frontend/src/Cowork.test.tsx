@@ -138,11 +138,13 @@ test("offers no copy of a file's page, whose copy would hold no file", async () 
   expect(duplicate()).not.toBeNull();
 });
 
-test("opens on the space's agenda, its column holding the pages alone", async () => {
+test("opens on the pages changed last, its column holding the pages alone", async () => {
   show(sample());
 
-  expect(await screen.findByText("My schedule")).toBeTruthy();
-  expect(screen.getByText("My to-dos")).toBeTruthy();
+  const main = await screen.findByRole("heading", { level: 1, name: "You" });
+  expect(main).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "Earlier" })).toBeTruthy();
+  expect(screen.queryByText("My schedule")).toBeNull();
   expect(await row("Readme")).toBeTruthy();
   const column = within(screen.getByRole("navigation", { name: "You" }));
   expect(column.queryByRole("button", { name: "New page" })).toBeNull();
@@ -410,8 +412,7 @@ test("the Cowork is in Korean", async () => {
     </LanguageProvider>,
   );
 
-  expect(await screen.findByText("내 일정")).toBeTruthy();
-  expect(screen.getByText("내 할 일")).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "이전" })).toBeTruthy();
 });
 
 test("a canvas, as a document drawn on this PC became, is drawn and not shown as text", async () => {
@@ -468,38 +469,6 @@ const agendaSample = () =>
       },
     }),
   ]);
-
-test("the home lists the person's schedules and to-dos with their fields", async () => {
-  show(agendaSample());
-
-  const todos = within(
-    (await screen.findByRole("heading", { name: "My to-dos" })).closest(
-      "section",
-    )!,
-  );
-  const rows = todos.getAllByRole("button");
-  expect(rows[0].textContent).toContain("Review");
-  expect(rows[0].textContent).toContain("Waiting");
-  expect(rows[1].textContent).toContain("Ship");
-  expect(rows[1].textContent).toContain("You");
-  const schedule = within(
-    screen.getByRole("heading", { name: "My schedule" }).closest("section")!,
-  );
-  expect(schedule.getByText("Weekly sync")).toBeTruthy();
-  expect(schedule.getByText("Work")).toBeTruthy();
-});
-
-test("lists a to-do with no due date with no empty column before its name", async () => {
-  show(fakeCowork([coworkNode("Plan", NodeType.NodeTodo)]));
-
-  const todos = within(
-    (await screen.findByRole("heading", { name: "My to-dos" })).closest(
-      "section",
-    )!,
-  );
-  const row = todos.getByRole("button", { name: /Plan/ });
-  expect(row.firstElementChild?.textContent).toBe("Plan");
-});
 
 test("a to-do given to a bot keeps the bot accountable, shows its runs and is marked done", async () => {
   const space = agendaSample();

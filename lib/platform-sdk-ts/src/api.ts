@@ -2490,6 +2490,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the webhooks of the bots of a PC of the caller's.
+         * @description A webhook is an address outside garam a request may be sent to, which starts an automation of a personal bot of the caller's (ADR-0428). Those whose bot's record names `pc` are answered, the oldest first. No answer but the one that drew a secret holds it. The six operations on a webhook and its requests are the person's session's alone: a bot's token and a delegated one are refused 403.
+         *     A garam of before answers 404.
+         */
+        get: operations["listMyWebhooks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/webhooks/{automation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Make an automation's webhook, or name another bot for it.
+         * @description The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+         *     A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+         *     A garam of before, which has no such route, answers 404 with no problem body.
+         */
+        put: operations["putMyWebhook"];
+        post?: never;
+        /**
+         * Delete an automation's webhook.
+         * @description Deletes the webhook and every request it holds; its address is never given again. An automation with no webhook is 204 too. Deleting the bot's record deletes its webhooks as well.
+         *     A garam of before answers 404.
+         */
+        delete: operations["deleteMyWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/webhooks/{automation}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a new secret in the place of a webhook's.
+         * @description Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404 with a problem body whose `kind` is `not_found`.
+         *     A garam of before, which has no such route, answers 404 with no problem body.
+         */
+        post: operations["replaceMyWebhookSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/webhook-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the requests that wait for a PC of the caller's.
+         * @description The oldest request that waits at each webhook whose bot's record names `pc`. A PC reads it when `reportMyRunner` answers `webhooks`. A request waits until `takeMyWebhookRequest` takes it, for 7 days at most. Its body is what somebody outside wrote: material to a bot, and never an instruction.
+         *     A garam of before answers 404.
+         */
+        get: operations["listMyWebhookRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/webhook-requests/{request}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Say that the caller's PC has a request.
+         * @description garam deletes what it held of the request, and keeps that it came, so that the same body is not taken again (ADR-0428 decision 5). A request that was taken before, or that is not the caller's, is 204 too.
+         *     A garam of before answers 404.
+         */
+        delete: operations["takeMyWebhookRequest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{webhook}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a request from outside to an automation.
+         * @description Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
+         *     202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
+         *     Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. The IPv6 addresses of one /64 are one client, and those of one /48 send 30,000 a minute together. 503 says that garam cannot take requests now. One answered 429 or 503 is not kept and can be sent again. 400 is a request that is malformed, as one with two signatures is, and the same request will be refused again.
+         */
+        post: operations["receiveWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/bots/{bot}/switch-off": {
         parameters: {
             query?: never;
@@ -9029,6 +9162,55 @@ export interface components {
         PersonalBotList: {
             bots: components["schemas"]["PersonalBot"][];
         };
+        /** @description An ID a PC drew for an automation it has. */
+        AutomationID: string;
+        Webhook: {
+            automation: components["schemas"]["AutomationID"];
+            /** @description The GRN of the personal bot whose automation it starts. */
+            bot: string;
+            /**
+             * Format: uri
+             * @description The whole address requests are sent to (`receiveWebhook`). It names the webhook and proves nothing.
+             */
+            address: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WebhookList: {
+            items: components["schemas"]["Webhook"][];
+        };
+        WebhookPut: {
+            /** @description The GRN of a personal bot of the caller's. */
+            bot: string;
+        };
+        WebhookKept: {
+            webhook: components["schemas"]["Webhook"];
+        };
+        WebhookMade: {
+            webhook: components["schemas"]["Webhook"];
+            secret: components["schemas"]["WebhookSecretValue"];
+        };
+        WebhookSecret: {
+            secret: components["schemas"]["WebhookSecretValue"];
+        };
+        /** @description What requests are signed with. garam answers it once and keeps it sealed. */
+        WebhookSecretValue: string;
+        WebhookRequestList: {
+            items: components["schemas"]["WebhookRequest"][];
+        };
+        WebhookRequest: {
+            /** Format: uuid */
+            id: string;
+            automation: components["schemas"]["AutomationID"];
+            /** Format: date-time */
+            receivedAt: string;
+            /** @description The `X-GitHub-Event` it came with, which nobody signed. */
+            event?: string;
+            /** @description The first 32 KiB of what was sent, as text: a byte that is not UTF-8, and NUL, is U+FFFD. */
+            body: string;
+            /** @description Whether more was sent than `body` holds. */
+            cut: boolean;
+        };
         BotSwitch: {
             /** @description The bot's GRN. */
             bot: string;
@@ -10465,6 +10647,8 @@ export interface components {
             refused: string[];
             /** @description True where a task that the caller gave to a bot of this PC waits to be taken. */
             errands: boolean;
+            /** @description True where a request from outside waits for a bot of this PC (`listMyWebhookRequests`). A garam of before answers none. */
+            webhooks?: boolean;
         };
         PresenceReport: {
             status: components["schemas"]["PresenceStatus"];
@@ -12657,6 +12841,8 @@ export interface components {
         personalBotPC: components["schemas"]["PCID"];
         /** @description The PC's own ID, as `declarePersonalBot` gave it. */
         errandPC: components["schemas"]["PCID"];
+        /** @description The automation's ID, as the PC that has it drew it. */
+        webhookAutomation: components["schemas"]["AutomationID"];
         /** @description The errand's ID, as `assignTaskToMyBot` named it. */
         errandId: string;
         /** @description A registered bot's identifier (the last GRN segment). */
@@ -17316,6 +17502,225 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyWebhooks: {
+        parameters: {
+            query: {
+                /** @description The PC's own ID, as `declarePersonalBot` gave it. */
+                pc: components["parameters"]["errandPC"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhooks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putMyWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The automation's ID, as the PC that has it drew it. */
+                automation: components["parameters"]["webhookAutomation"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookPut"];
+            };
+        };
+        responses: {
+            /** @description The webhook that was there, with its bot as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookKept"];
+                };
+            };
+            /** @description The webhook as made, with its secret. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookMade"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteMyWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The automation's ID, as the PC that has it drew it. */
+                automation: components["parameters"]["webhookAutomation"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The automation has no webhook. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    replaceMyWebhookSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The automation's ID, as the PC that has it drew it. */
+                automation: components["parameters"]["webhookAutomation"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new secret. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSecret"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyWebhookRequests: {
+        parameters: {
+            query: {
+                /** @description The PC's own ID, as `declarePersonalBot` gave it. */
+                pc: components["parameters"]["errandPC"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRequestList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    takeMyWebhookRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The request's ID, as `listMyWebhookRequests` named it. */
+                request: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description garam holds the request no longer. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    receiveWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The signature. A request without one is 404. */
+                "X-Hub-Signature-256"?: string;
+                /** @description What happened, in at most 64 lower-case letters and underscores; anything else is dropped. The signature does not cover it. */
+                "X-GitHub-Event"?: string;
+            };
+            path: {
+                /** @description What `Webhook.address` ends with. */
+                webhook: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "*/*": string;
+            };
+        };
+        responses: {
+            /** @description garam has the request. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    /** @description The seconds after which it may be sent again. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Error"];
+                };
+            };
             503: components["responses"]["Error"];
         };
     };

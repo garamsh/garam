@@ -27,6 +27,13 @@ exclude:
   followChatWork: a server-sent event stream the apps draw, not an answer a command prints
   reportMyWorkNames: a PC's word for the works its bots named, which only the app that runs them knows
   reportMyRunner: a PC's word for the bots it runs, which only the app that runs them knows
+  listMyWebhooks: the webhooks of a PC's automations, by the ID the app drew for it (ADR-0428)
+  putMyWebhook: an automation is a file of the app, which names it by the ID it drew (ADR-0428)
+  deleteMyWebhook: the app deletes a webhook with the automation it is of (ADR-0428)
+  replaceMyWebhookSecret: the app shows a new secret beside the automation it is of (ADR-0428)
+  listMyWebhookRequests: the requests a PC is to give its bots, which only the app does (ADR-0428)
+  takeMyWebhookRequest: a PC's word for a request it has, which only the app that fetched it knows (ADR-0428)
+  receiveWebhook: a service outside sends it, signed with a webhook's secret (ADR-0428)
   listMyErrands: the errands a PC is to run, by the ID the app drew for it (ADR-0398)
   getMyErrand: what a PC deletes an errand's workspace by (ADR-0398)
   takeMyErrand: the app begins a run with a key it holds in memory (ADR-0398)

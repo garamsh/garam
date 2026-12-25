@@ -334,3 +334,55 @@ describe("a message asked for from elsewhere", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
+
+describe("a seat made short of its teams' rights", () => {
+  it("is told and listed though the window was closed on the way", async () => {
+    let answer = () => {};
+    const seats = vi.fn(() => Promise.resolve([SEAT]));
+    show({
+      ...port([SEAT]),
+      seats,
+      create: () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ teamsFailed: true });
+        }),
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "seat.add" }));
+    await user.type(
+      await screen.findByRole("textbox", { name: "seat.draft.name" }),
+      "Desk",
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "seat.draft.instructions" }),
+      "Help.",
+    );
+    await user.click(screen.getByRole("button", { name: "seat.add" }));
+    await user.click(screen.getByRole("button", { name: "seat.cancel" }));
+    answer();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "seat.teams.failed Desk",
+    );
+    await vi.waitFor(() => expect(seats).toHaveBeenCalledTimes(3));
+  });
+
+  it("says of a filled seat that the bot's teams stay", async () => {
+    show(
+      port([
+        {
+          ...SEAT,
+          state: "filled",
+          bot: { grn: "b1", name: "Jin", owner: "Sam", acceptedVersion: 3 },
+        },
+      ]),
+    );
+    const user = userEvent.setup();
+
+    await user.click(await more());
+    await user.click(screen.getByRole("menuitem", { name: "seat.teams" }));
+
+    expect(screen.getByText("seat.teams.botStays")).toBeInTheDocument();
+  });
+});

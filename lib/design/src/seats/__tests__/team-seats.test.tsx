@@ -56,7 +56,9 @@ describe("useTeamSeats", () => {
     const given = port(false);
     const { result } = renderHook(() => useTeamSeats(env, given, "acme"));
     await waitFor(() => expect(result.current.seats.of(team)).toHaveLength(1));
-    expect(result.current.seats.add).toBeUndefined();
+    await waitFor(() =>
+      expect(result.current.seats.add?.label).toBe("seat.apply.seat"),
+    );
     expect(result.current.seats.of(team)[0].actions).toHaveLength(2);
   });
 

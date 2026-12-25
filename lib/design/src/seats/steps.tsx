@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "../ui/button";
 import {
@@ -71,14 +71,26 @@ export function SeatStep({
   org,
   step,
   close,
+  teamsFailed,
 }: {
   port: SeatsPort;
   org: string;
   step: SeatStepOf;
   close: (done: boolean) => void;
+  // A seat was made and its teams' rights were not all added. It may
+  // be told after the window was closed.
+  teamsFailed: (name: string) => void;
 }) {
   if (step.kind === "create")
-    return <Create port={port} org={org} team={step.team} close={close} />;
+    return (
+      <Create
+        port={port}
+        org={org}
+        team={step.team}
+        close={close}
+        teamsFailed={teamsFailed}
+      />
+    );
   if (step.kind === "applyNew")
     return <ApplyNew port={port} org={org} close={close} />;
   const Of = {
@@ -110,29 +122,14 @@ function Create({
   org,
   team,
   close,
-}: Omit<Of, "seat"> & { team?: string }) {
+  teamsFailed,
+}: Omit<Of, "seat"> & {
+  team?: string;
+  teamsFailed: (name: string) => void;
+}) {
   const t = useT();
   const read = useCallback(() => port.teams(org), [port, org]);
   const { data, failure } = useOnce<Choice[]>(read);
-  // Set where the seat was made and its teams' rights were not.
-  const short = useRef<string>(undefined);
-  const [said, setSaid] = useState<string>();
-  if (said !== undefined)
-    return (
-      <Dialog open onOpenChange={(open) => !open && close(true)}>
-        <DialogContent className="gap-4 p-6 sm:max-w-lg">
-          <DialogTitle className="text-xl font-bold break-words">
-            {said}
-          </DialogTitle>
-          <DialogDescription role="alert" className="text-sm text-foreground">
-            {t("seat.teams.failed", { name: said })}
-          </DialogDescription>
-          <div className="flex justify-end">
-            <Button onClick={() => close(true)}>{t("seat.teams.ok")}</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-    );
   // The form starts with the team it was opened from, so it waits for
   // the teams; ones that cannot be read leave the choice out.
   if (!data && !failure) return null;
@@ -142,16 +139,38 @@ function Create({
       action={t("seat.add")}
       making={{ teams: data ?? [], team }}
       save={(draft) =>
-        port.create(org, draft).then(({ teamsFailed }) => {
-          if (teamsFailed) short.current = draft.terms.name;
+        port.create(org, draft).then((made) => {
+          if (made.teamsFailed) teamsFailed(draft.terms.name);
         })
       }
-      close={(done) =>
-        done && short.current !== undefined
-          ? setSaid(short.current)
-          : close(done)
-      }
+      close={close}
     />
+  );
+}
+
+// What a screen says where a seat was made short of its teams' rights.
+export function TeamsFailed({
+  name,
+  close,
+}: {
+  name: string;
+  close: () => void;
+}) {
+  const t = useT();
+  return (
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent className="gap-4 p-6 sm:max-w-lg">
+        <DialogTitle className="text-xl font-bold break-words">
+          {name}
+        </DialogTitle>
+        <DialogDescription role="alert" className="text-sm text-foreground">
+          {t("seat.teams.failed", { name })}
+        </DialogDescription>
+        <div className="flex justify-end">
+          <Button onClick={close}>{t("seat.teams.ok")}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -284,6 +303,12 @@ function Teams({ port, org, seat, close }: Of) {
       close={close}
     >
       {data && <TeamsField teams={data} chosen={teams} choose={setTeams} />}
+      {/* The seat moves and the bot does not (decision 11). */}
+      {seat.state === "filled" && (
+        <p className="text-xs text-muted-foreground">
+          {t("seat.teams.botStays")}
+        </p>
+      )}
       <Unread failure={failure} />
     </SeatDialog>
   );

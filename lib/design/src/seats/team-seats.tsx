@@ -4,7 +4,7 @@ import type { TeamsEnv } from "../teams/env";
 import { type SeatsEnv, SeatsProvider } from "./env";
 import type { Seat, SeatsPort } from "./port";
 import { LABEL, standing, stepsOf } from "./screen";
-import { SeatStep, type SeatStepOf } from "./steps";
+import { SeatStep, type SeatStepOf, TeamsFailed } from "./steps";
 
 // The seats no bot is in, for the Teams screen: what `TeamsEnv.seats`
 // holds, and the dialog of the step pressed, which the app draws beside
@@ -12,7 +12,9 @@ import { SeatStep, type SeatStepOf } from "./steps";
 // `env`, `port` and `org` stay the same across draws.
 export function useTeamSeats(env: SeatsEnv, port: SeatsPort, org: string) {
   const [seats, setSeats] = useState<Seat[]>([]);
-  const [mayKeep, setMayKeep] = useState(false);
+  // Unknown until answered, so neither side's action flashes by.
+  const [mayKeep, setMayKeep] = useState<boolean>();
+  const [short, setShort] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const [step, setStep] = useState<SeatStepOf>();
   const read = useCallback(
@@ -45,32 +47,46 @@ export function useTeamSeats(env: SeatsEnv, port: SeatsPort, org: string) {
             id: seat.id,
             name: seat.name,
             says: standing(env.t, seat),
-            actions: stepsOf(seat, mayKeep).map((kind) => ({
+            actions: stepsOf(seat, mayKeep === true).map((kind) => ({
               label: env.t(LABEL[kind]),
               destructive: kind === "delete",
               run: () => setStep({ kind, seat }),
             })),
           })),
-      add: mayKeep
-        ? {
-            label: env.t("seat.add"),
-            run: (team) => setStep({ kind: "create", team: team.grn }),
-          }
-        : undefined,
+      // A member applies where a keeper adds. An application names no
+      // team.
+      add:
+        mayKeep === undefined
+          ? undefined
+          : {
+              label: env.t(mayKeep ? "seat.add" : "seat.apply.seat"),
+              run: (team) =>
+                setStep(
+                  mayKeep
+                    ? { kind: "create", team: team.grn }
+                    : { kind: "applyNew" },
+                ),
+            },
     }),
     [env, seats, mayKeep, failure],
   );
-  const dialog = step && (
+  const dialog = (step || short !== undefined) && (
     <SeatsProvider env={env}>
-      <SeatStep
-        port={port}
-        org={org}
-        step={step}
-        close={() => {
-          setStep((now) => (now === step ? undefined : now));
-          void read();
-        }}
-      />
+      {step && (
+        <SeatStep
+          port={port}
+          org={org}
+          step={step}
+          close={() => {
+            setStep((now) => (now === step ? undefined : now));
+            void read();
+          }}
+          teamsFailed={setShort}
+        />
+      )}
+      {short !== undefined && (
+        <TeamsFailed name={short} close={() => setShort(undefined)} />
+      )}
     </SeatsProvider>
   );
   return { seats: teams, dialog };

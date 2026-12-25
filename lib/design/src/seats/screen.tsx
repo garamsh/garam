@@ -12,7 +12,7 @@ import {
 } from "../ui/dropdown-menu";
 import { type SeatsEnv, useEnv } from "./env";
 import type { Seat, SeatsPort } from "./port";
-import { SeatStep, type SeatStepOf } from "./steps";
+import { SeatStep, type SeatStepOf, TeamsFailed } from "./steps";
 import type { Word } from "./words";
 
 // The organization's seats: what each is, who is in it, and the steps
@@ -38,6 +38,7 @@ export function SeatsScreen({
   const [failure, setFailure] = useState<string>();
   const [step, setStep] = useState<SeatStepOf>();
   const [written, setWritten] = useState<string>();
+  const [short, setShort] = useState<string>();
   const to = seats?.find(
     (seat) => seat.id === write && seat.state === "filled",
   );
@@ -113,7 +114,11 @@ export function SeatsScreen({
             setStep((now) => (now === step ? undefined : now));
             void read();
           }}
+          teamsFailed={setShort}
         />
+      )}
+      {short !== undefined && (
+        <TeamsFailed name={short} close={() => setShort(undefined)} />
       )}
     </section>
   );

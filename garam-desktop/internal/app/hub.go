@@ -221,8 +221,13 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}
 	decisions := orgpolicy.NewService(platform, registrations, orgpolicysqlite.New(db), parts.Now,
 		orgpolicy.WithMaxAge(parts.DecisionMaxAge))
+	secretRepository := secretsqlite.New(db)
 	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now,
-		permission.WithOrganizations(decisions), permission.WithRegistrations(registrations))
+		permission.WithOrganizations(decisions), permission.WithRegistrations(registrations),
+		permission.WithModelKeys(func(ctx context.Context, id string) (bool, error) {
+			k, err := secretRepository.Get(ctx, id)
+			return err == nil && k.Kind == secret.KindModel, err
+		}))
 	applications := &Applications{}
 	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon), parts.Now,
 		message.WithRegistrar(applications))
@@ -233,8 +238,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	orgHub := registeredHub{
 		participants: participants, organizations: organizations, messages: messages,
 		isolation: parts.Isolation, ended: parts.NotifyEnded, egress: parts.Egress,
-		offered: &receivedOffer{},
-		seats:   parts.Seats, writing: &sync.Map{},
+		offered: &receivedOffer{}, owners: &ownerGrants{},
+		seats: parts.Seats, writing: &sync.Map{},
 	}
 	pc, err := store.PC(ctx, db)
 	if err != nil {
@@ -275,7 +280,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		gatewayOpts = append(gatewayOpts, secret.WithGateway(gateway))
 	}
 	workspaces := errandsqlite.New(db)
-	secrets := secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
+	secrets := secret.NewService(secretRepository, parts.Values, permissions, messages, parts.Sites,
 		append(gatewayOpts,
 			// A bot's copy in the egress gateway follows the permission check,
 			// its organization's decision included (ADR-0296, bot ADR 0096).
@@ -294,6 +299,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		return Hub{}, err
 	}
 	orgHub.offered.automations = automations
+	orgHub.owners.connectors, orgHub.owners.secrets = connected, secrets
 	var local localBots
 	if parts.Daemon != nil {
 		local = parts.Daemon

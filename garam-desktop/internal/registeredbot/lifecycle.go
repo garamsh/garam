@@ -41,11 +41,12 @@ func (s *service) Sync(ctx context.Context) error {
 		return err
 	}
 	defer done()
+	failed := s.withhold(ctx)
 	all, err := s.repository.List(ctx)
 	if err != nil {
-		return err
+		return errors.Join(failed, err)
 	}
-	failed := s.haltUnsandboxed(ctx, all)
+	failed = errors.Join(failed, s.haltUnsandboxed(ctx, all))
 	for _, r := range all {
 		if r.State == StateEnded {
 			// An end whose clean-up did not finish is finished again. Only

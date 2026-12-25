@@ -107,3 +107,5 @@ func TestDeliver_KeepsWhoWroteEachMailAndTheTeamThatAnswers(t *testing.T) {
 	_, err = service.Remote(t.Context(), "b2", "lk")
 	require.ErrorIs(t, err, registeredbot.ErrNotRegistered)
 }
+
+func (i *inbox) Given(context.Context, string) ([]registeredbot.Given, error) { return nil, nil }

@@ -186,3 +186,5 @@ func TestSync_ReadsWhichAITheOrganizationWasToldOf(t *testing.T) {
 type noOrganizations struct{}
 
 func (noOrganizations) IDs(context.Context) ([]string, error) { return nil, nil }
+
+func (h *touched) Given(context.Context, string) ([]registeredbot.Given, error) { return nil, nil }

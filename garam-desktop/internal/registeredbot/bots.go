@@ -39,6 +39,11 @@ type Hub interface {
 	Rename(ctx context.Context, bot, name string) error
 	// SetSOUL has bot be told soul, after its current task.
 	SetSOUL(ctx context.Context, bot, soul string) error
+	// Given answers the owner's connectors and secrets that bot holds,
+	// its model keys aside.
+	Given(ctx context.Context, bot string) ([]Given, error)
+	// TakeBack takes g from bot.
+	TakeBack(ctx context.Context, bot string, g Given) error
 	// Tag shows bot to organization as one of its registered bots.
 	Tag(ctx context.Context, organization, bot string) error
 	// Contain has the bot declare no egress until its organization's

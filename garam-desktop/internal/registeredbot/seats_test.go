@@ -434,3 +434,41 @@ func TestSync_MakesTheBotOfOneChoiceUnderOneKeyUntilItIsGone(t *testing.T) {
 	assert.Equal(t, h.made[0].Key, h.made[2].Key)
 	assert.NotEqual(t, h.made[0].Key, h.made[3].Key)
 }
+
+// holds is a pc whose bot holds what the owner gave it until taken back.
+type holds struct {
+	pc
+	given    []registeredbot.Given
+	takeBack error
+}
+
+func (h *holds) Given(context.Context, string) ([]registeredbot.Given, error) {
+	return slices.Clone(h.given), nil
+}
+
+func (h *holds) TakeBack(_ context.Context, _ string, g registeredbot.Given) error {
+	if h.takeBack == nil {
+		h.given = slices.DeleteFunc(h.given, func(other registeredbot.Given) bool { return other == g })
+	}
+	return h.takeBack
+}
+
+func TestSync_TakesTheOwnersConnectorsFromABotAndKeepsTellingThemUntilSeen(t *testing.T) {
+	mail := registeredbot.Given{Kind: registeredbot.GivenConnector, ID: "c1", Name: "GitHub"}
+	repository := keeping(inSeat())
+	h := &holds{given: []registeredbot.Given{mail}, takeBack: errors.New("the gateway is away")}
+	service := registeredbot.NewService(repository, &server{err: errors.New("signed out")}, h, joinedAcme{},
+		time.Now, thisPC)
+
+	require.Error(t, service.Sync(t.Context()))
+	assert.Equal(t, []registeredbot.Given{mail}, repository.all["r1"].Withheld, "recorded before it is taken")
+
+	h.takeBack = nil
+	require.Error(t, service.Sync(t.Context()), "the seats still cannot be read")
+	assert.Empty(t, h.given)
+	require.Error(t, service.Sync(t.Context()))
+	assert.Equal(t, []registeredbot.Given{mail}, repository.all["r1"].Withheld)
+
+	require.NoError(t, service.SeenWithheld(t.Context(), "r1"))
+	assert.Empty(t, repository.all["r1"].Withheld)
+}

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -9,7 +10,14 @@ import {
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu";
 import { type MenuEnv, MenuProvider } from "../env";
-import { type MenuOrg, type MenuRow, SpaceMenu } from "../space-menu";
+import { MENU_WIDTH, MenuColumn } from "../column";
+import {
+  type MenuInside,
+  type MenuOrg,
+  type MenuRow,
+  SettingsRow,
+  SpaceMenu,
+} from "../space-menu";
 
 const env: MenuEnv = {
   t: (word, values) => [word, ...Object.values(values ?? {})].join(" "),
@@ -23,24 +31,28 @@ function show({
   organization = [],
   org = acme,
   orgs = [acme],
+  inside,
+  settings,
 }: {
   mine?: MenuRow[];
   organization?: MenuRow[];
   org?: typeof acme | null;
   orgs?: MenuOrg[];
+  inside?: MenuInside;
+  settings?: ReactNode;
 } = {}) {
   return render(
     <MenuProvider env={env}>
       <SpaceMenu
         org={org ?? undefined}
         orgs={orgs}
-        home={{ href: "/acme" }}
         join={{}}
         search={() => {}}
         mine={mine}
         organization={organization}
         account={null}
-        settings={null}
+        settings={settings}
+        inside={inside}
       />
     </MenuProvider>,
   );
@@ -156,7 +168,8 @@ describe("SpaceMenu", () => {
       );
       const items = screen.getAllByRole("menuitem");
 
-      expect(items).toHaveLength(count);
+      // The organizations, and the one that makes another.
+      expect(items).toHaveLength(count + 1);
       expect(items.filter((item) => item.ariaCurrent === "true")).toEqual([
         items[0],
       ]);
@@ -242,13 +255,12 @@ describe("SpaceMenu rows", () => {
     expect(document.querySelector("span[aria-label]")).toBeNull();
   });
 
-  it("marks a row and the home link while their screen is on the way", () => {
+  it("marks a row while its screen is on the way", () => {
     show({ mine: [chat] });
 
-    for (const name of ["menu.chat", "shell.home Acme"])
-      expect(screen.getByRole("link", { name })).toHaveClass(
-        "has-data-[pending=true]:bg-sidebar-accent",
-      );
+    expect(screen.getByRole("link", { name: "menu.chat" })).toHaveClass(
+      "has-data-[pending=true]:bg-sidebar-accent",
+    );
   });
 
   it("lays the arrow over a folded row's end, where its mark gives way", () => {
@@ -275,5 +287,114 @@ describe("SpaceMenu rows", () => {
     expect(part(/menu\.inbox/, ".tabular-nums")).not.toHaveClass(
       "group-hover/row:opacity-0",
     );
+  });
+});
+
+describe("the menu of a screen entered", () => {
+  it("takes the place of the groups and leads back", () => {
+    const find = vi.fn();
+    show({
+      inside: {
+        title: "Cowork",
+        back: { href: "/chat/kim" },
+        find: { label: "find here", run: find },
+        content: <p>pages</p>,
+      },
+    });
+
+    expect(screen.getByRole("link", { name: "shell.back" })).toHaveAttribute(
+      "href",
+      "/chat/kim",
+    );
+    expect(screen.getByText("pages")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "menu.chat" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "find here" }));
+    expect(find).toHaveBeenCalled();
+  });
+
+  it("has no search where the screen gives none", () => {
+    show({
+      inside: { title: "Settings", back: {}, content: null },
+    });
+
+    expect(screen.queryByRole("button", { name: "shell.search" })).toBeNull();
+  });
+});
+
+describe("the organization's name", () => {
+  it("offers the organizations and a new one, and nothing else", async () => {
+    const user = userEvent.setup();
+    show({ orgs: [acme, { id: "other", name: "Other" }] });
+
+    await user.click(
+      screen.getByRole("button", { name: "shell.switchOrg Acme" }),
+    );
+
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["AAcme", "OOther", "shell.newOrg"]);
+  });
+});
+
+describe("SettingsRow", () => {
+  it("says what the settings ask for", () => {
+    show({ settings: <SettingsRow attention="sign in" /> });
+
+    expect(
+      screen.getByRole("button", { name: /shell\.settings/ }),
+    ).toHaveAccessibleName(/sign in/);
+  });
+});
+
+describe("MenuColumn", () => {
+  function column() {
+    const view = render(
+      <MenuProvider env={env}>
+        <MenuColumn>menu</MenuColumn>
+      </MenuProvider>,
+    );
+    return { view, edge: screen.getByRole("separator") };
+  }
+  const width = (edge: HTMLElement) =>
+    Number(edge.getAttribute("aria-valuenow"));
+
+  it("is moved by the arrows, kept, and put back by two presses", () => {
+    window.localStorage.clear();
+    const first = column();
+    expect(width(first.edge)).toBe(MENU_WIDTH.start);
+
+    fireEvent.keyDown(first.edge, { key: "ArrowRight" });
+    expect(width(first.edge)).toBe(MENU_WIDTH.start + MENU_WIDTH.step);
+    first.view.unmount();
+
+    const again = column();
+    expect(width(again.edge)).toBe(MENU_WIDTH.start + MENU_WIDTH.step);
+    fireEvent.doubleClick(again.edge);
+    expect(width(again.edge)).toBe(MENU_WIDTH.start);
+  });
+
+  it("stops at its narrowest and widest", () => {
+    window.localStorage.clear();
+    const { edge } = column();
+
+    fireEvent.keyDown(edge, { key: "Home" });
+    fireEvent.keyDown(edge, { key: "ArrowLeft" });
+    expect(width(edge)).toBe(MENU_WIDTH.least);
+    fireEvent.keyDown(edge, { key: "End" });
+    fireEvent.keyDown(edge, { key: "ArrowRight" });
+    expect(width(edge)).toBe(MENU_WIDTH.most);
+    fireEvent.keyDown(edge, { key: "Enter" });
+  });
+
+  it("follows a drag", () => {
+    window.localStorage.clear();
+    const { edge } = column();
+
+    fireEvent.pointerDown(edge, { button: 0, clientX: 300 });
+    fireEvent(edge, new MouseEvent("pointermove", { clientX: 340 }));
+    fireEvent(edge, new MouseEvent("pointerup", { clientX: 340 }));
+
+    expect(width(edge)).toBe(MENU_WIDTH.start + 40);
+    fireEvent.keyDown(edge, { key: "Enter" });
   });
 });

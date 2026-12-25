@@ -47,7 +47,7 @@ export async function toPeople(name: string) {
 // Chooses an organization from the column's top.
 export function toOrg(name: string) {
   fireEvent.keyDown(
-    screen.getByRole("button", { name: "Switch organization" }),
+    screen.getByRole("button", { name: /switch organization$/ }),
     { key: "Enter" },
   );
   fireEvent.click(screen.getByRole("menuitem", { name }));

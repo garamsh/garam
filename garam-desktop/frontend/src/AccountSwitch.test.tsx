@@ -156,7 +156,7 @@ test("signing out asks about an organization's unsaved writing, keeps the person
     startSignIn: async () => ({ url: "" }),
   });
   render(<App core={core} />);
-  await screen.findByRole("button", { name: "Acme home" });
+  await screen.findByRole("button", { name: "Acme, switch organization" });
   toMenu("Cowork");
   await openReadme();
   await write("A's words");

@@ -366,7 +366,7 @@ test("pauses a registered bot from its organization's Teams, and the shell undoe
   const stop = core.stop;
   const start = core.start;
   render(<App core={core} />);
-  await screen.findByRole("button", { name: "Acme home" });
+  await screen.findByRole("button", { name: "Acme, switch organization" });
   toMenu("Teams");
   await toTeamsList("Bots");
   fireEvent.click(

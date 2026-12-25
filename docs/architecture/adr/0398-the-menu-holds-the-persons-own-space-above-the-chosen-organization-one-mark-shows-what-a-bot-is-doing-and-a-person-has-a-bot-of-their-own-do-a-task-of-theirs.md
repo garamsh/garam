@@ -10,7 +10,9 @@
 > [ADR-0404](./0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md);
 > "never in words" of decision 6 superseded by
 > [ADR-0417](./0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
-> for the bot's owner alone
+> for the bot's owner alone;
+> the settings as a gear beside the account superseded in part by
+> [ADR-0423](./0423-the-menu-column-is-as-wide-as-a-person-drags-it-and-a-screen-with-a-menu-of-its-own-takes-its-place.md)
 > Date: 2026-12-23
 
 The owner's decisions of 2026-12-23 (sauce), drafted before the code:

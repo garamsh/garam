@@ -90,18 +90,21 @@ test.each([
   );
   if (!joined.length) {
     expect(
-      screen.queryByRole("button", { name: "Switch organization" }),
+      screen.queryByRole("button", { name: /switch organization$/ }),
     ).toBeNull();
     return;
   }
   fireEvent.keyDown(
-    screen.getByRole("button", { name: "Switch organization" }),
+    screen.getByRole("button", { name: /switch organization$/ }),
     { key: "Enter" },
   );
   // Organizations alone: the person's own space is no entry of it.
   expect(
     (await screen.findAllByRole("menuitem")).map((one) => one.textContent),
-  ).toEqual(joined.map((one) => `${orgInitial(one.name)}${one.name}`));
+  ).toEqual([
+    ...joined.map((one) => `${orgInitial(one.name)}${one.name}`),
+    "New organization",
+  ]);
 });
 
 test("tints an organization's mark the same at the top", async () => {
@@ -109,7 +112,7 @@ test("tints an organization's mark the same at the top", async () => {
   toMenu("Teams");
 
   const tint = orgColor("o1").split(" ")[0]!;
-  const top = screen.getByRole("button", { name: "Acme home" });
+  const top = screen.getByRole("button", { name: "Acme, switch organization" });
   expect(top.firstElementChild?.className).toContain(tint);
 });
 
@@ -129,7 +132,7 @@ test("keeps the upper menu and the screen shown where another organization is ch
 
   toOrg("Globex");
 
-  await screen.findByRole("button", { name: "Globex home" });
+  await screen.findByRole("button", { name: "Globex, switch organization" });
   expect(chooseOrganization).toHaveBeenCalledWith("o2");
   expect(rows()).toEqual([...upper, ...lower]);
   // The screen is Acme's still, so Globex's Cowork row is not marked.
@@ -248,7 +251,7 @@ test("keeps a chat with this PC's bot in the person's own space, whatever organi
   await screen.findByRole("button", { name: /Ship the notes/ });
 
   toOrg("Globex");
-  await screen.findByRole("button", { name: "Globex home" });
+  await screen.findByRole("button", { name: "Globex, switch organization" });
   await act(async () => {});
 
   expect(screen.getByRole("button", { name: /Ship the notes/ })).toBeDefined();
@@ -365,13 +368,11 @@ test("walks the menu by the keys: Up and Down, Right to fold out, Left to fold",
 test("opens an organization's home from its name, which gives way to Chat with nothing for today", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
-  click("Acme home");
+  toOrg("Acme");
 
   // Acme has nothing for today, so its home gives way to the chats
   // (ADR-0364, S3·1).
   await waitFor(() => expect(current()).toEqual(["Chat"]));
-  const home = screen.getByRole("button", { name: "Acme home" });
-  expect(home.getAttribute("aria-current")).toBeNull();
 });
 
 test("Cowork's column opens no Documents: its documents are pages there", async () => {
@@ -665,8 +666,10 @@ test("words the column and the menu in Korean", async () => {
   await screen.findByRole("button", { name: "계정" });
   await act(async () => {});
 
-  expect(screen.getByRole("button", { name: "Acme 홈" })).toBeDefined();
-  expect(screen.getByRole("button", { name: "조직 바꾸기" })).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: "Acme, 조직 바꾸기" }),
+  ).toBeDefined();
+  expect(screen.getByRole("button", { name: /조직 바꾸기$/ })).toBeDefined();
   expect(screen.getByRole("button", { name: /^찾기/ })).toBeDefined();
   expect(screen.getByRole("button", { name: "설정" })).toBeDefined();
   expect(

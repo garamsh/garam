@@ -1,4 +1,5 @@
 import {
+  ArrowLeftIcon,
   BotIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -13,6 +14,7 @@ import {
   UsersIcon,
   type LucideIcon,
 } from "lucide-react";
+import type { ComponentPropsWithRef } from "react";
 
 import { UnreadDot } from "../components/unread-dot";
 import { openMore } from "../teams/context-menu";
@@ -22,6 +24,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { useEnv } from "./env";
@@ -85,22 +88,54 @@ export interface MenuOrg extends MenuPlace {
   name: string;
 }
 
-// The look of the small buttons at the column's foot, for an app's own.
-export const MENU_CORNER =
-  "flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current]:bg-sidebar-accent aria-[current]:text-foreground data-[state=open]:bg-sidebar-accent max-md:size-11";
+const FOOT_ROW =
+  "relative flex h-8.5 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current]:bg-sidebar-accent aria-[current]:font-semibold aria-[current]:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent max-md:h-11";
 
-const SIDE =
-  "flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:size-11";
+// The row that opens the settings, above the person's name. An app
+// makes it what opens them: a button, or the trigger of its own menu.
+export function SettingsRow({
+  attention,
+  className,
+  ...props
+}: ComponentPropsWithRef<"button"> & {
+  // What the mark says where the settings ask for the person.
+  attention?: string;
+}) {
+  const { t } = useEnv();
+  return (
+    <button type="button" {...props} className={cn(FOOT_ROW, className)}>
+      <SettingsIcon
+        aria-hidden
+        className="size-4 shrink-0 text-muted-foreground"
+      />
+      <span className="flex-1 truncate">{t("shell.settings")}</span>
+      {attention && <UnreadDot label={attention} />}
+    </button>
+  );
+}
 
-// The column (ADR-0398): the organization and the way to another at
-// the top, the search, the person's own menu above the organization's,
-// and the account and the settings at the bottom. The menu
-// shown folds its screen's list out under its row; folded, its row
-// keeps a faint mark, so where the person is stays in sight.
+// What takes the menu's place once a screen with a menu of its own is
+// entered, as Cowork and the settings (ADR-0423).
+export interface MenuInside {
+  title: string;
+  // Back to the menu and the screen it was entered from.
+  back: MenuPlace;
+  // What stands at the end of the title's line, as a new page.
+  action?: React.ReactNode;
+  // Looking through what the menu holds.
+  find?: { label: string; run: () => void };
+  content: React.ReactNode;
+}
+
+// The column (ADR-0398, ADR-0423): the organization and the way to
+// another at the top, the search, the person's own menu above the
+// organization's, and the settings and the account at the bottom. The
+// menu shown folds its screen's list out under its row; folded, its row
+// keeps a faint mark, so where the person is stays in sight. A screen
+// entered puts its own menu where the two groups stood.
 export function SpaceMenu({
   org,
   orgs,
-  home,
   join,
   search,
   shortcut,
@@ -108,14 +143,13 @@ export function SpaceMenu({
   organization,
   organizationHeld = false,
   after,
+  inside,
   account,
   settings,
 }: {
   // The organization chosen; absent in none.
   org?: { id: string; name: string };
   orgs: readonly MenuOrg[];
-  // The organization's first page.
-  home: MenuPlace & { current?: boolean };
   // The way into another organization.
   join: MenuPlace;
   search: () => void;
@@ -127,8 +161,10 @@ export function SpaceMenu({
   organizationHeld?: boolean;
   // What the app shows under the menu, inside the same scroll.
   after?: React.ReactNode;
+  inside?: MenuInside;
   account: React.ReactNode;
-  settings: React.ReactNode;
+  // A SettingsRow; absent inside the settings.
+  settings?: React.ReactNode;
 }) {
   const { t } = useEnv();
 
@@ -162,107 +198,128 @@ export function SpaceMenu({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-0.5 px-2 pt-2.5">
+      <div className="px-2 pt-2.5">
         {org ? (
-          <>
-            <Place
-              to={home}
-              aria-label={t("shell.home", { name: org.name })}
-              aria-current={home.current ? "page" : undefined}
-              className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring has-data-[pending=true]:bg-sidebar-accent aria-[current]:bg-sidebar-accent max-md:h-11"
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={t("shell.switchOrg", { name: org.name })}
+              className="flex h-10 w-full min-w-0 items-center gap-2 rounded-lg px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent max-md:h-11"
             >
               {badge(org, "size-6")}
-              <span className="min-w-0 flex-1 truncate text-left text-sm font-semibold">
+              <span className="min-w-0 truncate text-left text-sm font-semibold">
                 {org.name}
               </span>
-            </Place>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                aria-label={t("shell.switchOrg", { name: org.name })}
-                title={t("shell.switchOrg", { name: org.name })}
-                className={SIDE}
-              >
-                <ChevronsUpDownIcon aria-hidden className="size-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                collisionPadding={8}
-                className="w-75 p-1.5"
-              >
-                {orgs.map((one) => (
-                  <DropdownMenuItem
-                    key={one.id}
-                    asChild
-                    className="h-9 w-full gap-2.5 px-2.5 aria-[current]:bg-accent max-md:h-11"
-                  >
-                    <Place
-                      to={one}
-                      aria-current={one.id === org.id ? "true" : undefined}
-                      data-org={one.id}
-                    >
-                      {badge(one, "size-5")}
-                      <span className="min-w-0 flex-1 truncate text-left">
-                        {one.name}
-                      </span>
-                      {one.id === org.id && (
-                        <CheckIcon aria-hidden className="size-4" />
-                      )}
-                    </Place>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Place
-              to={join}
-              aria-label={t("shell.joinOrg")}
-              title={t("shell.joinOrg")}
-              className={SIDE}
+              <ChevronsUpDownIcon
+                aria-hidden
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              collisionPadding={8}
+              className="w-(--radix-dropdown-menu-trigger-width) p-1.5"
             >
-              <PlusIcon aria-hidden className="size-4" />
-            </Place>
-          </>
+              {orgs.map((one) => (
+                <DropdownMenuItem
+                  key={one.id}
+                  asChild
+                  className="h-9.5 w-full gap-2.5 px-2.5 aria-[current]:bg-accent max-md:h-11"
+                >
+                  <Place
+                    to={one}
+                    aria-current={one.id === org.id ? "true" : undefined}
+                    data-org={one.id}
+                  >
+                    {badge(one, "size-6")}
+                    <span className="min-w-0 flex-1 truncate text-left">
+                      {one.name}
+                    </span>
+                    {one.id === org.id && (
+                      <CheckIcon aria-hidden className="size-4" />
+                    )}
+                  </Place>
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                asChild
+                className="h-9.5 w-full gap-2.5 px-2.5 max-md:h-11"
+              >
+                <Place to={join}>
+                  <span className="flex size-6 shrink-0 items-center justify-center">
+                    <PlusIcon aria-hidden className="size-4" />
+                  </span>
+                  <span className="truncate">{t("shell.newOrg")}</span>
+                </Place>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         ) : (
           <Place
             to={join}
-            className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:h-11"
+            className="flex h-10 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:h-11"
           >
             <PlusIcon aria-hidden className="size-4 shrink-0" />
             <span className="truncate">{t("shell.joinOrg")}</span>
           </Place>
         )}
       </div>
-      <div className="px-2 pt-2">
-        <button
-          type="button"
-          onClick={search}
-          className="flex h-8 w-full items-center gap-2 rounded-md border border-sidebar-border bg-background px-2.5 text-sm text-muted-foreground shadow-xs transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:h-11"
-        >
-          <SearchIcon aria-hidden className="size-4" />
-          <span className="flex-1 text-left">{t("shell.search")}</span>
-          {shortcut && (
-            <kbd className="rounded border bg-muted px-1 font-sans text-xs leading-4">
-              {shortcut}
-            </kbd>
-          )}
-        </button>
-      </div>
+      {inside && (
+        <div className="flex items-center gap-1 px-2 pt-2">
+          <Place
+            to={inside.back}
+            aria-label={t("shell.back")}
+            title={t("shell.back")}
+            className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:size-11"
+          >
+            <ArrowLeftIcon aria-hidden className="size-4" />
+          </Place>
+          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-sidebar-accent-foreground">
+            {inside.title}
+          </h2>
+          {inside.action}
+        </div>
+      )}
+      {(!inside || inside.find) && (
+        <div className="px-2 pt-2">
+          <button
+            type="button"
+            onClick={inside?.find ? inside.find.run : search}
+            className="flex h-8.5 w-full items-center gap-2 rounded-md border border-sidebar-border px-2.5 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:h-11"
+          >
+            <SearchIcon aria-hidden className="size-4 shrink-0" />
+            <span className="flex-1 truncate text-left">
+              {inside?.find ? inside.find.label : t("shell.search")}
+            </span>
+            {!inside && shortcut && (
+              <kbd className="rounded border bg-muted px-1 font-sans text-xs leading-4">
+                {shortcut}
+              </kbd>
+            )}
+          </button>
+        </div>
+      )}
       <nav
-        aria-label={t("shell.menu")}
+        aria-label={inside ? inside.title : t("shell.menu")}
         className="min-h-0 flex-1 overflow-y-auto px-2 pt-3 pb-2"
       >
-        {group(t("shell.mine"), mine)}
-        {organization.length > 0 && (
-          <div className={organizationHeld ? "invisible" : undefined}>
-            <div aria-hidden className="mx-2.5 my-2 border-t" />
-            {group(t("shell.organization"), organization)}
-          </div>
+        {inside ? (
+          inside.content
+        ) : (
+          <>
+            {group(t("shell.mine"), mine)}
+            {organization.length > 0 && (
+              <div className={organizationHeld ? "invisible" : undefined}>
+                <div aria-hidden className="mx-2.5 my-2 border-t" />
+                {group(t("shell.organization"), organization)}
+              </div>
+            )}
+            {after}
+          </>
         )}
-        {after}
       </nav>
-      <div className="flex items-center gap-1 border-t border-sidebar-border px-2 py-2">
-        <div className="min-w-0 flex-1">{account}</div>
-        {settings}
-      </div>
+      {settings && <div className="px-2 pb-1.5">{settings}</div>}
+      <div className="border-t border-sidebar-border px-2 py-2">{account}</div>
     </div>
   );
 }

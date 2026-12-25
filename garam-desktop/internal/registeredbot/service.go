@@ -102,6 +102,9 @@ type Service interface {
 	Memories(ctx context.Context, page string) (LeftMemories, error)
 	// DeleteMemory deletes a page of it for good, with what is under it.
 	DeleteMemory(ctx context.Context, id string) error
+	// BotDeleted gives up what the deleted bot filled: its seat at once,
+	// or at a later Sync where garam is not reached.
+	BotDeleted(ctx context.Context, bot string) error
 }
 
 type service struct {
@@ -117,6 +120,9 @@ type service struct {
 	// brought holds the registrations whose memory there is no more to
 	// bring over of until the app starts again. The turn guards it.
 	brought map[string]bool
+	// unwritten holds, by registration and page, the version of a page
+	// of memory that could not be written. The turn guards it.
+	unwritten map[string]int
 }
 
 // NewService returns the Service over its parts, which tells the time
@@ -128,7 +134,7 @@ func NewService(
 	return &service{
 		repository: repository, platform: platform, hub: hub,
 		organizations: organizations, now: now, pc: pc,
-		turn: make(chan struct{}, 1), brought: map[string]bool{},
+		turn: make(chan struct{}, 1), brought: map[string]bool{}, unwritten: map[string]int{},
 	}
 }
 

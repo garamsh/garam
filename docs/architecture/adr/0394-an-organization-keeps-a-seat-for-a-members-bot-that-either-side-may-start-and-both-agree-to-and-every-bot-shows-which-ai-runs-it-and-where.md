@@ -758,7 +758,9 @@ failure, which changes nothing.
   bot's memory to the PC, and does not say what a tree that does not fit
   the PC's becomes. The PC's holds one drawer under the bot's own: a top
   page with pages under it becomes that drawer and all below it goes in
-  it, named by its path. A page with a file or values, and one changed
-  both there and here, stay at garam, where its owner reads and deletes
+  it, named by its path. A page with a file, values or a sheet, and one
+  changed both there and here, stay at garam, where its owner reads and
+  deletes them; the bot, whose memory is read on the PC, reads none of
   them. A page the bot forgot on the PC before garam heard it was
-  brought over is written again.
+  brought over is not written again. Nothing is brought to a bot its
+  owner deleted, and a seat that bot filled is given up.

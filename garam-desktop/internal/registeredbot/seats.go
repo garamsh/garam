@@ -167,6 +167,14 @@ func (s *service) askedBefore(ctx context.Context, seat Seat, r Registration) (b
 // it does.
 func (s *service) run(ctx context.Context, seat Seat, r Registration, ok bool) (string, error) {
 	hasBot := ok && r.Bot != ""
+	// A deleted bot's seat is given up, unless the seat runs on another
+	// PC, whose bot was not the one deleted.
+	if hasBot && r.Gone {
+		if seat.PC != nil && seat.PC.ID != s.pc.ID {
+			return r.ID, nil
+		}
+		return r.ID, s.giveUp(ctx, r)
+	}
 	if seat.PC == nil {
 		if !hasBot {
 			return r.ID, nil
@@ -541,6 +549,47 @@ func (s *service) Remove(ctx context.Context, org, id string) error {
 	seat.State = SeatRemoved
 	_, err = s.follow(ctx, seat, false)
 	return err
+}
+
+// BotDeleted implements Service.
+func (s *service) BotDeleted(ctx context.Context, bot string) error {
+	done, err := s.alone(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
+	all, err := s.repository.List(ctx)
+	if err != nil {
+		return err
+	}
+	var failed error
+	for _, r := range all {
+		if r.Bot != bot || r.State == StateEnded {
+			continue
+		}
+		r.Gone = true
+		if err := s.repository.Save(ctx, r); err != nil {
+			failed = errors.Join(failed, err)
+			continue
+		}
+		if r.Paused != PausedElsewhere {
+			failed = errors.Join(failed, s.giveUp(ctx, r))
+		}
+	}
+	return failed
+}
+
+// giveUp takes a deleted bot out of the seat it fills. A later Sync
+// reads the seat as taken out and ends the registration.
+func (s *service) giveUp(ctx context.Context, r Registration) error {
+	if r.Seat == "" {
+		return nil
+	}
+	err := s.platform.Remove(ctx, r.Organization, r.Seat, r.Slug)
+	if errorx.IsKind(err, errorx.KindNotFound) {
+		return nil
+	}
+	return errorx.Wrap(err, "take the deleted bot out of its seat")
 }
 
 // Seated implements Service.

@@ -32,4 +32,9 @@ type Repository interface {
 	Choice(ctx context.Context, org, seat string) (Kept, bool, error)
 	// Forget drops the choice kept for org's seat, if any.
 	Forget(ctx context.Context, org, seat string) error
+	// MovedMemory answers the version each page of the registration's
+	// memory was written at on this PC.
+	MovedMemory(ctx context.Context, registration string) (map[string]int, error)
+	// KeepMoved keeps that m was written.
+	KeepMoved(ctx context.Context, registration string, m MovedPage) error
 }

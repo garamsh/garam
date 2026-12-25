@@ -13,7 +13,9 @@ func memoryPage(p platformsdk.CoworkPage) registeredbot.MemoryPage {
 	out := registeredbot.MemoryPage{
 		ID: p.Id, Title: p.Title, Version: p.Version,
 		Canvas: p.Kind == platformsdk.CoworkPageKindCanvas,
-		Held: p.File != nil || len(p.Properties) > 0 ||
+		Held: p.File != nil || len(p.Properties) > 0 || len(p.Sheet.Properties) > 0 ||
+			p.Sheet.OwnProperties != nil && len(*p.Sheet.OwnProperties) > 0 ||
+			p.Sheet.Template != nil && *p.Sheet.Template != "" || len(p.Sheet.Views) > 0 ||
 			p.Kind == platformsdk.CoworkPageKindFile || p.Kind == platformsdk.CoworkPageKindChatRoom,
 	}
 	if p.Body != nil {
@@ -62,7 +64,13 @@ func (p RegisteredBots) MemoryPage(ctx context.Context, org, slug, id string) (r
 	if resp.JSON200.Id != id {
 		return registeredbot.MemoryPage{}, errorx.New(errorx.KindUnavailable, "the organization answered another page")
 	}
-	return memoryPage(*resp.JSON200), nil
+	page := memoryPage(*resp.JSON200)
+	// A body left out would be written here as empty and deleted there.
+	if resp.JSON200.Body == nil && !page.Held {
+		return registeredbot.MemoryPage{}, errorx.New(errorx.KindUnavailable,
+			"the organization answered a page without its text")
+	}
+	return page, nil
 }
 
 // ForgetMoved implements registeredbot.Platform.

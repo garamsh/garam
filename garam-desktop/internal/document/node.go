@@ -350,13 +350,19 @@ type Adopted struct {
 	Name  string
 	Type  NodeType
 	Body  string
+	// Moved says it was adopted before.
+	Moved bool
 }
+
+// ErrForgotten is a page adopted before that is held no more.
+var ErrForgotten = errorx.New(errorx.KindNotFound, "the page was forgotten")
 
 // MemoryAdopter takes over pages of a bot's memory.
 type MemoryAdopter interface {
 	// AdoptMemory writes a in the bot's memory, where it may be written
 	// already. One whose copy here and there both changed since is
-	// ErrConflict.
+	// ErrConflict, and one adopted before and forgotten since is
+	// ErrForgotten and written no more.
 	AdoptMemory(ctx context.Context, bot string, a Adopted) error
 }
 

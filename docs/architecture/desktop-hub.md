@@ -904,9 +904,8 @@ hub decides is how a bot reaches them:
   (`bottool.Coworks`): a personal bot the personal Cowork through
   `bottool.PersonalCowork` over the disk store, as its participant, on
   every node but the trash's and another bot's memory; a registered bot,
-  its memory apart, its organization's through `account.BotCowork`, with a delegated token,
-  as the board is. Each bot
-  keeps its own drawer `.memory/<participant id>` on this PC
+  its memory apart, its organization's through `account.BotCowork`, with
+  a delegated token, as the board is. Each bot keeps its own drawer `.memory/<participant id>` on this PC
   (`.memory/<slug>` on the
   platform), which only it writes and the owner reads. No write wakes a
   bot it mentions or names (ADR 0377 decision 12). `MeetingWakes` sweeps
@@ -1132,8 +1131,16 @@ hub decides is how a bot reaches them:
     before it. So a stop between the two writes nothing twice. The tree
     here holds one drawer under the bot's own: a top page with pages
     under it becomes that drawer, and all below it goes in it, named by
-    its path. A page with a file or values stays at garam, as does one
-    that changed both there and here.
+    its path. A page with a file, values or a sheet stays at garam, as
+    does one that changed both there and here; the bot reads neither.
+  - The PC keeps which pages it wrote, so that one the bot forgot before
+    garam heard is named to garam and not written again. garam lists a
+    page's first 200 children, so a sync reads again while pages leave;
+    a page that fails to be written twice is left until the app starts
+    again.
+  - Nothing is brought to a bot that is stopped or deleted. Deleting a
+    bot that fills a seat on this PC takes it out of the seat, at a later
+    sync where garam is not reached.
   - The app's `MemoryAtGaram` and `DeleteMemoryAtGaram` read and delete
     what garam still keeps of the owner's bots, an organization they
     left included.

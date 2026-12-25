@@ -256,6 +256,8 @@ func (s *PlaceService) CreateBot(ctx context.Context, name string, form place.Se
 // SeatBots says which bots fill a seat of an organization.
 type SeatBots interface {
 	Seated(ctx context.Context, bot string) (bool, error)
+	// BotDeleted gives up the seat of a bot that was deleted.
+	BotDeleted(ctx context.Context, bot string) error
 }
 
 // WithSeats has a seat's bot keep what its seat gives it.
@@ -392,6 +394,11 @@ func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string,
 	case errors.As(err, &step):
 		slog.WarnContext(ctx, "a bot was stopped and not deleted", "bot", name, "error", err)
 		return DeleteAnswer{Left: step.Step, Mounted: errors.Is(err, place.ErrFolderMounted), Kept: kept}, nil
+	}
+	if err == nil && outcome == place.Deleted && s.seats != nil {
+		if err := s.seats.BotDeleted(context.WithoutCancel(ctx), name); err != nil {
+			slog.WarnContext(ctx, "the deleted bot's seat was not given up", "bot", name, "error", err)
+		}
 	}
 	if err == nil && outcome == place.Deleted && personal {
 		s.personal.deleted(context.WithoutCancel(ctx), name)

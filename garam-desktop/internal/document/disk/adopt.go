@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -33,6 +35,9 @@ func (s *Store) AdoptMemory(_ context.Context, bot string, a document.Adopted) e
 	if _, held := s.pages[a.ID]; held {
 		return s.readopt(bot, a, reach)
 	}
+	if a.Moved {
+		return document.ErrForgotten
+	}
 	parent := s.adoptedInto(a.Under, reach)
 	name, err := s.adoptedName(parent, a.Name)
 	if err != nil {
@@ -50,7 +55,7 @@ func (s *Store) AdoptMemory(_ context.Context, bot string, a document.Adopted) e
 // readopt is AdoptMemory of a page this PC holds already. It is written
 // where it says what a says now or said when it was adopted, so that
 // what the bot wrote here since stays. Where only the other copy
-// changed, this one takes it.
+// changed, this one takes its text and its title.
 func (s *Store) readopt(bot string, a document.Adopted, reach string) error {
 	cur, err := s.find(a.ID)
 	if err != nil {
@@ -59,21 +64,54 @@ func (s *Store) readopt(bot string, a document.Adopted, reach string) error {
 	if !document.Within(cur.Path, reach) || cur.Path == reach {
 		return document.ErrConflict
 	}
-	if cur.Body == a.Body {
-		return nil
-	}
 	first, err := s.version(a.ID, 1)
-	if err != nil && !errors.Is(err, document.ErrUnknownVersion) {
+	if errors.Is(err, document.ErrUnknownVersion) {
+		first = document.NodeVersion{Path: cur.Path, Body: cur.Body}
+	} else if err != nil {
 		return err
 	}
-	if err == nil && first.Body == a.Body {
+	base := nameOf(a.Name)
+	sameBody := cur.Body == a.Body || first.Body == a.Body
+	sameName := numbered(cur.Name, base) || numbered(path.Base(first.Path), base)
+	switch {
+	case sameBody && sameName:
 		return nil
-	}
-	if cur.Version != 1 {
+	case cur.Version != 1:
 		return document.ErrConflict
 	}
-	_, err = s.changeNode(bot, cur, document.NodeChange{Body: &a.Body}, reach)
+	if cur.Body != a.Body {
+		if cur, err = s.changeNode(bot, cur, document.NodeChange{Body: &a.Body}, reach); err != nil {
+			return err
+		}
+	}
+	if sameName {
+		return nil
+	}
+	name, err := s.adoptedName(cur.Parent, a.Name)
+	if err != nil {
+		return err
+	}
+	in, err := s.drawerAt(cur.Parent)
+	if err != nil {
+		return err
+	}
+	_, err = s.relocate(bot, cur, cur.Parent, name, in, document.VersionMove, nil)
 	return err
+}
+
+// numbered says name is base, or base numbered as one of several.
+func numbered(name, base string) bool {
+	rest, ok := strings.CutPrefix(name, base)
+	if !ok || rest == "" {
+		return ok
+	}
+	n, ok := strings.CutPrefix(rest, " (")
+	if !ok {
+		return false
+	}
+	n, ok = strings.CutSuffix(n, ")")
+	_, err := strconv.Atoi(n)
+	return ok && err == nil
 }
 
 // adoptedInto is the path a page under the drawer id goes to: the bot's
@@ -89,9 +127,8 @@ func (s *Store) adoptedInto(id, reach string) string {
 	return n.Path
 }
 
-// adoptedName is title as the name of a node in the drawer at parent,
-// numbered where the drawer holds one of that name.
-func (s *Store) adoptedName(parent, title string) (string, error) {
+// nameOf is title as the name of a node.
+func nameOf(title string) string {
 	// Room for the number.
 	const most = document.MaxNameRunes - 8
 	base := strings.Map(func(r rune) rune {
@@ -107,6 +144,13 @@ func (s *Store) adoptedName(parent, title string) (string, error) {
 	if _, err := document.NodeName(base); err != nil {
 		base = "page"
 	}
+	return base
+}
+
+// adoptedName is title as the name of a node in the drawer at parent,
+// numbered where the drawer holds one of that name.
+func (s *Store) adoptedName(parent, title string) (string, error) {
+	base := nameOf(title)
 	name := base
 	for n := 2; ; n++ {
 		taken, err := s.taken(parent, name, "")

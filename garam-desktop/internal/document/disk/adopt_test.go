@@ -1,7 +1,9 @@
 package disk_test
 
 import (
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -73,4 +75,62 @@ func TestAdoptMemory_WritesNothingOfAnotherBotsOrTheOwners(t *testing.T) {
 	assert.Equal(t, "theirs", mustNode(t, s, theirs.ID).Body)
 	assert.Equal(t, "mine", mustNode(t, s, mine.ID).Body)
 	assert.Error(t, s.AdoptMemory(ctx, "mira", document.Adopted{ID: "../../etc", Name: "x", Type: document.NodePage}))
+}
+
+func TestAdoptMemory_DoesNotWriteAgainWhatWasForgotten(t *testing.T) {
+	s, _ := open(t)
+	ctx := t.Context()
+	a := document.Adopted{ID: uuid.NewString(), Name: "Owner", Type: document.NodePage, Body: "mornings", Moved: true}
+	assert.ErrorIs(t, s.AdoptMemory(ctx, "mira", a), document.ErrForgotten)
+
+	a.Moved = false
+	require.NoError(t, s.AdoptMemory(ctx, "mira", a))
+	a.Moved = true
+	require.NoError(t, s.AdoptMemory(ctx, "mira", a), "one still held is written as before")
+	require.NoError(t, s.Forget(ctx, "mira", a.ID))
+
+	assert.ErrorIs(t, s.AdoptMemory(ctx, "mira", a), document.ErrForgotten)
+	top, err := s.Memory(ctx, "mira", "", "")
+	require.NoError(t, err)
+	assert.Empty(t, top)
+}
+
+func TestAdoptMemory_TakesANewTitleWhereThisCopyHasNoChange(t *testing.T) {
+	s, _ := open(t)
+	ctx := t.Context()
+	a := document.Adopted{ID: uuid.NewString(), Name: "Owner", Type: document.NodePage, Body: "mornings"}
+	require.NoError(t, s.AdoptMemory(ctx, "mira", a))
+	a.Name = "Boss"
+
+	require.NoError(t, s.AdoptMemory(ctx, "mira", a))
+	assert.Equal(t, "Boss", mustNode(t, s, a.ID).Name)
+	require.NoError(t, s.AdoptMemory(ctx, "mira", a), "written again it changes nothing")
+
+	a.Name = "Chief"
+	assert.ErrorIs(t, s.AdoptMemory(ctx, "mira", a), document.ErrConflict, "this copy changed since")
+	assert.Equal(t, "Boss", mustNode(t, s, a.ID).Name)
+}
+
+func TestAdoptMemory_NumbersCutsAndKeepsToTheDepthOfTheTree(t *testing.T) {
+	s, _ := open(t)
+	ctx := t.Context()
+	add := func(a document.Adopted) document.Node {
+		a.ID = uuid.NewString()
+		require.NoError(t, s.AdoptMemory(ctx, "mira", a))
+		return mustNode(t, s, a.ID)
+	}
+	first := add(document.Adopted{Name: "Note", Type: document.NodePage, Body: "one"})
+	second := add(document.Adopted{Name: "Note", Type: document.NodePage, Body: "two"})
+	assert.Equal(t, "Note", first.Name)
+	assert.Equal(t, "Note (2)", second.Name)
+
+	long := add(document.Adopted{Name: strings.Repeat("가", document.MaxNameRunes+1), Type: document.NodePage})
+	assert.Equal(t, document.MaxNameRunes-8, utf8.RuneCountInString(long.Name))
+	assert.Equal(t, "page", add(document.Adopted{Name: " .. ", Type: document.NodePage}).Name)
+
+	drawer := add(document.Adopted{Name: "Work", Type: document.NodeDrawer})
+	under := add(document.Adopted{Under: drawer.ID, Name: "Deeper", Type: document.NodeDrawer})
+	assert.Equal(t, document.NodeDrawer, drawer.Type)
+	assert.Equal(t, document.NodePage, under.Type, "a drawer in a drawer is past the depth")
+	assert.Equal(t, drawer.Path, under.Parent)
 }

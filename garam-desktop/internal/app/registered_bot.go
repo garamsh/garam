@@ -608,14 +608,26 @@ func (h registeredHub) KeepsMemory() bool { return h.memory != nil }
 
 // KeepMemory implements registeredbot.Hub.
 func (h registeredHub) KeepMemory(ctx context.Context, bot string, p registeredbot.KeptPage) error {
-	a := document.Adopted{ID: p.ID, Under: p.Under, Name: p.Name, Type: document.NodePage, Body: p.Body}
+	// What is written for a bot that is gone is lost, so garam keeps it.
+	if h.seats != nil {
+		if _, err := h.seats.Describe(ctx, bot); errors.Is(err, place.ErrNotFound) {
+			return registeredbot.ErrBotGone
+		} else if err != nil {
+			return err
+		}
+	}
+	a := document.Adopted{ID: p.ID, Under: p.Under, Name: p.Name, Type: document.NodePage, Body: p.Body, Moved: p.Moved}
 	switch {
 	case p.Drawer:
 		a.Type = document.NodeDrawer
 	case p.Canvas && document.BodyOf(document.NodeCanvas, p.Body) == nil:
 		a.Type = document.NodeCanvas
 	}
-	return h.memory.AdoptMemory(ctx, bot, a)
+	err := h.memory.AdoptMemory(ctx, bot, a)
+	if errors.Is(err, document.ErrForgotten) {
+		return registeredbot.ErrForgotten
+	}
+	return err
 }
 
 // MemoryAtGaram answers the pages of memory garam still keeps of the

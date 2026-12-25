@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -66,4 +67,44 @@ func TestCreateSeatBot_AnswersTheBotAnEarlierTryMade(t *testing.T) {
 
 	_, err = registeredHub{participants: made, seats: seatPlace{}}.CreateSeatBot(t.Context(), b)
 	assert.ErrorIs(t, err, registeredbot.ErrBotGone)
+}
+
+// adopter notes what is written of a bot's memory, and refuses a page
+// written before as one forgotten.
+type adopter struct{ written []document.Adopted }
+
+func (a *adopter) AdoptMemory(_ context.Context, _ string, p document.Adopted) error {
+	if p.Moved {
+		return document.ErrForgotten
+	}
+	a.written = append(a.written, p)
+	return nil
+}
+
+func TestKeepMemory_WritesOnlyForABotThisPCHoldsAsTheKindThePageIs(t *testing.T) {
+	memory := &adopter{}
+	h := registeredHub{memory: memory, seats: seatPlace{held: map[string]bool{"b1": true}}}
+	page := registeredbot.KeptPage{ID: "p", Under: "u", Name: "Work", Body: "{}"}
+
+	assert.ErrorIs(t, h.KeepMemory(t.Context(), "gone", page), registeredbot.ErrBotGone)
+	assert.Empty(t, memory.written)
+
+	require.NoError(t, h.KeepMemory(t.Context(), "b1", page))
+	drawer, canvas, broken := page, page, page
+	drawer.Drawer = true
+	canvas.Canvas, canvas.Body = true, ""
+	broken.Canvas, broken.Body = true, "not a canvas"
+	for _, p := range []registeredbot.KeptPage{drawer, canvas, broken} {
+		require.NoError(t, h.KeepMemory(t.Context(), "b1", p))
+	}
+	var types []document.NodeType
+	for _, w := range memory.written {
+		types = append(types, w.Type)
+	}
+	assert.Equal(t, []document.NodeType{
+		document.NodePage, document.NodeDrawer, document.NodeCanvas, document.NodePage,
+	}, types)
+
+	page.Moved = true
+	assert.ErrorIs(t, h.KeepMemory(t.Context(), "b1", page), registeredbot.ErrForgotten)
 }

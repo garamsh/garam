@@ -23,6 +23,19 @@ type engineSet struct {
 	set []string
 }
 
+func (seatedBots) BotDeleted(context.Context, string) error { return nil }
+
+// gives notes the bots whose seat it was told to give up.
+type gives struct {
+	seatedBots
+	gone []string
+}
+
+func (g *gives) BotDeleted(_ context.Context, bot string) error {
+	g.gone = append(g.gone, bot)
+	return nil
+}
+
 func (e *engineSet) SetEngine(_ context.Context, bot, engine string) (participant.Participant, error) {
 	e.set = append(e.set, bot+":"+engine)
 	return participant.Participant{}, nil
@@ -71,4 +84,21 @@ func TestSetEngine_KeepsASeatBotOnASeatEngine(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{"mira:codex", "ada:opencode"}, engines.set)
+}
+
+func TestDeleteAfterTask_GivesUpTheSeatOfTheBotItDeleted(t *testing.T) {
+	serveReference(t)
+	seats := &gives{}
+	service := app.NewPlaceService(place.New(nil), nil, nil, app.WithSeats(seats))
+	require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
+		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
+		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
+	}))
+	assert.Empty(t, seats.gone)
+
+	deleted, err := service.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{})
+
+	require.NoError(t, err)
+	require.True(t, deleted.Deleted)
+	assert.Equal(t, []string{"mira"}, seats.gone)
 }

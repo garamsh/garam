@@ -19,6 +19,9 @@ import (
 // were brought over.
 const movedAtOnce = 100
 
+// ErrForgotten is a page written here before that this PC holds no more.
+var ErrForgotten = errorx.New(errorx.KindNotFound, "the page was forgotten on this PC")
+
 // MemoryPage is a page of a bot's memory as garam keeps it. A list
 // answers it without its body.
 type MemoryPage struct {
@@ -49,6 +52,9 @@ type KeptPage struct {
 	Drawer bool
 	Canvas bool
 	Body   string
+	// Moved says it was written here before, so that it is not written
+	// again where this PC holds it no more.
+	Moved bool
 }
 
 // LeftMemory is a page garam still keeps of the memory of one of the
@@ -91,13 +97,17 @@ func (s *service) bringMemories(ctx context.Context) error {
 	}
 	var failed error
 	for _, r := range all {
-		if r.State != StateActive || r.Bot == "" || r.Paused != "" || s.brought[r.ID] {
+		if r.State != StateActive || r.Bot == "" || r.Paused != "" || r.Gone || s.brought[r.ID] {
 			continue
 		}
 		done, err := s.bringMemory(ctx, r)
+		if errors.Is(err, ErrBotGone) {
+			// What garam holds stays there for the owner.
+			s.brought[r.ID] = true
+			continue
+		}
 		if err != nil {
 			failed = errors.Join(failed, errorx.Wrap(err, "bring over the memory of "+r.Name))
-			continue
 		}
 		s.brought[r.ID] = done
 	}
@@ -107,81 +117,106 @@ func (s *service) bringMemories(ctx context.Context) error {
 // bringing is one bot's memory being brought over.
 type bringing struct {
 	r Registration
-	// written holds each page written here, a page before those under
-	// it.
+	// recorded holds the version each page was written at before.
+	recorded map[string]int
+	// skip holds the pages not to be written again in this Sync.
+	skip map[string]bool
+	// again says a later Sync has something left to try.
+	again  bool
+	failed error
+
+	// Of one reading of the tree: written holds each page to name to
+	// garam, a page before those under it, and holds each page with one
+	// under it that stays there.
 	written []MovedPage
 	seen    map[string]bool
-	// stayed counts the pages left at garam.
-	stayed int
-	failed error
+	holds   map[string]bool
 }
 
 // bringMemory writes on this PC what garam holds of r's memory and
 // tells garam which pages it wrote. It answers whether there is nothing
-// left to try until the app starts again: a page changed while it was
-// brought over is read again by the next Sync.
+// left to try until the app starts again. garam lists so many pages
+// under one, so it reads again while pages still leave.
 func (s *service) bringMemory(ctx context.Context, r Registration) (bool, error) {
-	b := &bringing{r: r, seen: map[string]bool{}}
-	top, err := s.platform.MemoryPages(ctx, r.Organization, r.Slug, "")
+	recorded, err := s.repository.MovedMemory(ctx, r.ID)
 	if err != nil {
 		return false, err
 	}
-	for _, p := range top {
-		if err := s.bringPage(ctx, b, p, "", nil); err != nil {
+	b := &bringing{r: r, recorded: recorded, skip: map[string]bool{}}
+	for {
+		deleted, err := s.bringOnce(ctx, b)
+		if err != nil {
 			return false, errors.Join(b.failed, err)
+		}
+		if deleted == 0 {
+			return !b.again, b.failed
+		}
+	}
+}
+
+// bringOnce reads the tree once and answers how many pages garam
+// deleted.
+func (s *service) bringOnce(ctx context.Context, b *bringing) (int, error) {
+	b.written, b.seen, b.holds = nil, map[string]bool{}, map[string]bool{}
+	top, err := s.platform.MemoryPages(ctx, b.r.Organization, b.r.Slug, "")
+	if err != nil {
+		return 0, err
+	}
+	for _, p := range top {
+		if _, err := s.bringPage(ctx, b, p, "", nil); err != nil {
+			return 0, err
 		}
 	}
 	// A page is kept while one under it is still at garam, so those under
 	// go first.
 	slices.Reverse(b.written)
-	changed := 0
+	deleted := 0
 	for batch := range slices.Chunk(b.written, movedAtOnce) {
-		kept, err := s.platform.ForgetMoved(ctx, r.Organization, r.Slug, batch)
+		kept, err := s.platform.ForgetMoved(ctx, b.r.Organization, b.r.Slug, batch)
 		if err != nil {
-			return false, errors.Join(b.failed, err)
+			return 0, err
 		}
-		changed += len(kept)
+		deleted += len(batch) - len(kept)
+		for _, id := range kept {
+			// One with nothing under it that stays changed since it was
+			// read: the next Sync reads it again.
+			if !b.holds[id] {
+				b.skip[id], b.again = true, true
+			}
+		}
 	}
-	return b.failed == nil && (changed == 0 || b.stayed > 0), b.failed
+	return deleted, nil
 }
 
-// bringPage brings p and what is under it. drawer is the adopted
-// drawer it goes in and above the titles between that drawer and p. A
-// page that cannot be written stays at garam and the rest goes on; what
-// cannot be read ends the walk.
-func (s *service) bringPage(ctx context.Context, b *bringing, p MemoryPage, drawer string, above []string) error {
+// bringPage brings p and what is under it, and answers whether any of
+// them stays at garam. drawer is the adopted drawer it goes in and above
+// the titles between that drawer and p. A page that cannot be written
+// stays and the rest goes on; what cannot be read ends the walk.
+func (s *service) bringPage(ctx context.Context, b *bringing, p MemoryPage, drawer string, above []string) (bool, error) {
 	if b.seen[p.ID] {
-		return nil
+		return false, nil
 	}
 	b.seen[p.ID] = true
 	under, err := s.platform.MemoryPages(ctx, b.r.Organization, b.r.Slug, p.ID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	full, err := s.platform.MemoryPage(ctx, b.r.Organization, b.r.Slug, p.ID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	// The tree here holds one drawer under the bot's own: a page at the
 	// top with pages under it is that drawer, and those deeper go in it
 	// too, named by their path.
 	top := drawer == "" && above == nil
-	if full.Held {
-		b.stayed++
-	} else {
-		err := s.hub.KeepMemory(ctx, b.r.Bot, KeptPage{
+	stays := full.Held || b.skip[full.ID]
+	if !stays {
+		stays, err = s.writeMemory(ctx, b, full, KeptPage{
 			ID: full.ID, Under: drawer, Name: strings.Join(append(slices.Clip(above), full.Title), " - "),
 			Drawer: top && len(under) > 0, Canvas: full.Canvas, Body: full.Body,
 		})
-		switch {
-		case err == nil:
-			b.written = append(b.written, MovedPage{ID: full.ID, Version: full.Version})
-		case errorx.IsKind(err, errorx.KindAborted):
-			// Both copies changed: the one at garam stays for the owner.
-			b.stayed++
-		default:
-			b.stayed++
-			b.failed = errors.Join(b.failed, err)
+		if err != nil {
+			return false, err
 		}
 	}
 	into, names := drawer, append(slices.Clip(above), full.Title)
@@ -189,9 +224,51 @@ func (s *service) bringPage(ctx context.Context, b *bringing, p MemoryPage, draw
 		into, names = full.ID, []string{}
 	}
 	for _, child := range under {
-		if err := s.bringPage(ctx, b, child, into, names); err != nil {
-			return err
+		left, err := s.bringPage(ctx, b, child, into, names)
+		if err != nil {
+			return false, err
+		}
+		if left {
+			b.holds[full.ID], stays = true, true
 		}
 	}
-	return nil
+	return stays, nil
+}
+
+// writeMemory writes k on this PC, keeps that it did and names the page
+// to be deleted at garam. It answers whether the page stays there.
+func (s *service) writeMemory(ctx context.Context, b *bringing, full MemoryPage, k KeptPage) (bool, error) {
+	version, before := b.recorded[full.ID]
+	k.Moved = before
+	moved := MovedPage{ID: full.ID, Version: full.Version}
+	err := s.hub.KeepMemory(ctx, b.r.Bot, k)
+	switch {
+	case err == nil:
+		if err = s.repository.KeepMoved(ctx, b.r.ID, moved); err == nil {
+			b.recorded[full.ID] = full.Version
+			b.written = append(b.written, moved)
+			return false, nil
+		}
+	case errors.Is(err, ErrForgotten):
+		// What garam holds is what the bot forgot, unless it changed
+		// there since: that the owner has not seen.
+		if version != full.Version {
+			return true, nil
+		}
+		b.written = append(b.written, moved)
+		return false, nil
+	case errors.Is(err, ErrBotGone):
+		return true, err
+	case errorx.IsKind(err, errorx.KindAborted):
+		// Both copies changed: the one at garam stays for the owner.
+		return true, nil
+	}
+	// A page that fails twice is left until the app starts again, so
+	// that it does not have everything read at every Sync.
+	b.skip[full.ID] = true
+	if key := b.r.ID + "/" + full.ID; s.unwritten[key] != full.Version {
+		s.unwritten[key], b.again = full.Version, true
+		b.failed = errors.Join(b.failed, err)
+	}
+	return true, nil
 }

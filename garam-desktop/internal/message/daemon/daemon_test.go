@@ -206,7 +206,7 @@ func TestGive_RefusesFilesTheDaemonWouldRefuse(t *testing.T) {
 }
 
 func TestGive_AsksForASuggestionOnlyOfADaemonThatHasOne(t *testing.T) {
-	for release, asked := range map[string]bool{"0.38.0": true, "0.37.0": false} {
+	for release, asked := range map[string]bool{"0.39.0": true, "0.38.0": false} {
 		d := startDaemon(t, release)
 
 		require.NoError(t, daemon.New(place.New(nil)).Give(t.Context(), "ann", "m1", "hello", nil, true))

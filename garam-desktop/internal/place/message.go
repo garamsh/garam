@@ -24,7 +24,7 @@ const filesSince = "0.12.0"
 
 // suggestSince is the release that added a message's suggestion (MSG-14,
 // VER-3).
-const suggestSince = "0.38.0"
+const suggestSince = "0.39.0"
 
 // maxBusyWaits is how many times a message is given again after the
 // daemon answered 503 or 429, and maxBusyWait the longest wait between
@@ -68,7 +68,7 @@ func newMessage(content string) ([]byte, error) {
 // puts the value in for (ADR-0324). A daemon before 0.12.0 would drop
 // files, so one is given a message with files not at all:
 // ErrUnsupported. No error names a file's bytes. suggest asks for what
-// the person might say next (MSG-14); a daemon before 0.38.0 is not
+// the person might say next (MSG-14); a daemon before 0.39.0 is not
 // asked.
 func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, files []v1alpha1.MessageFile, suggest bool) error {
 	if len(files) > 0 {

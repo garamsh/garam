@@ -7,9 +7,8 @@ import { LABEL, standing, stepsOf } from "./screen";
 import { SeatStep, type SeatStepOf } from "./steps";
 
 // The seats no bot is in, for the Teams screen: what `TeamsEnv.seats`
-// the screen. A read that fails says so, and keeps what was last read.
+// holds, and the dialog of the step pressed, which the app draws beside
 // `env`, `port` and `org` stay the same across draws.
-// the screen. A read that fails says so, and keeps what was last read. `env`, `port` and `org` stay the same across draws.
 export function useTeamSeats(env: SeatsEnv, port: SeatsPort, org: string) {
   const [seats, setSeats] = useState<Seat[]>([]);
   const [mayKeep, setMayKeep] = useState(false);

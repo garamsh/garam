@@ -542,3 +542,45 @@ type ScreenInput struct {
 	DX   float64 `json:"dx,omitempty"`
 	DY   float64 `json:"dy,omitempty"`
 }
+
+// BotFolder is one folder a Bot's workspace keeps on the PC (DIR-2).
+type BotFolder struct {
+	// Path is the folder that holds what the Bot made.
+	Path string `json:"path"`
+}
+
+// BotFolderList is the folders of one Bot (DIR-2).
+type BotFolderList struct {
+	Folders []BotFolder `json:"folders"`
+}
+
+// FolderRemoval says how a Bot's folders are removed (DIR-3).
+type FolderRemoval struct {
+	// Permanent removes them for good rather than to the trash.
+	Permanent bool `json:"permanent,omitempty"`
+	// Conversations keeps the engine's records of the Bot's conversations out of the trash.
+	Conversations bool `json:"conversations,omitempty"`
+}
+
+// LeftFolder is what is left of a Bot the place no longer holds (DIR-5).
+type LeftFolder struct {
+	Bot  string `json:"bot"`
+	UID  string `json:"uid"`
+	Path string `json:"path"`
+}
+
+// LeftFolderSize is what is left of one such Bot holds (DIR-8).
+type LeftFolderSize struct {
+	Bytes int64 `json:"bytes"`
+}
+
+// LeftFolderList is every such Bot's (DIR-5).
+type LeftFolderList struct {
+	Items []LeftFolder `json:"items"`
+}
+
+// LeftFolderRemoval removes what is left of the Bot UID names (DIR-6).
+type LeftFolderRemoval struct {
+	UID       string `json:"uid"`
+	Permanent bool   `json:"permanent,omitempty"`
+}

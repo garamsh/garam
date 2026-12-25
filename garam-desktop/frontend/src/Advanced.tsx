@@ -2,6 +2,7 @@ import { Button } from "@garam/design/ui/button";
 
 import { DaemonSection } from "./DaemonSection";
 import { useT } from "./i18n";
+import { LeftFolders } from "./LeftFolders";
 import type { Core } from "./place";
 import { useUpdates } from "./updates";
 
@@ -12,7 +13,13 @@ export function Advanced({
 }: {
   core: Pick<
     Core,
-    "openLink" | "daemonStatus" | "startService" | "setDeveloperMode"
+    | "openLink"
+    | "daemonStatus"
+    | "startService"
+    | "setDeveloperMode"
+    | "leftFolders"
+    | "leftFolderSize"
+    | "removeLeftFolders"
   >;
 }) {
   const t = useT();
@@ -80,6 +87,7 @@ export function Advanced({
         </div>
       )}
       <DaemonSection core={core} />
+      <LeftFolders core={core} />
     </section>
   );
 }

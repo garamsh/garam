@@ -42,10 +42,13 @@ func (r *runRecords) Forget(ctx context.Context, bot string, runs []string, mayR
 		return "", fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	if !ok {
+		info, ok = r.svc.StoppedBot(bot)
+	}
+	if !ok {
 		return "", fmt.Errorf("%w: %s is not assigned to this place, so its workspaces are not known", ErrNotKept, bot)
 	}
 	for _, attachment := range info.Attachments {
-		if attachment.Template == nil || attachment.Template.Lifetime != declaration.LifetimeBot {
+		if info.UID == "" || attachment.Template == nil || attachment.Template.Lifetime != declaration.LifetimeBot {
 			continue
 		}
 		class, ok := r.svc.WorkspaceClass(attachment.Template.Class)

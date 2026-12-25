@@ -773,6 +773,13 @@ once the registered bot's record carries the value (#2779;
   - The Bot's LLM socket is a link to its owner's bot's, made by the app,
     so the model keys and their limits are that bot's, and no other secret
     is reached. The list of keys is there before the Bot is declared.
+  - An errand's Bot is deleted with its folders and conversations, for
+    good: they are not the owner's record, so none goes to the trash or
+    is listed as a deleted bot's folder. A daemon that removes no folders
+    keeps them (bot ADR 0116).
+  - The app removes the errand Bots it keeps a record of. One it keeps
+    none of may be another profile's, or one of records since made anew,
+    so it goes only once it is stopped and was last declared 90 days ago.
   - A write that holds 80 characters in a row of the instructions or a
     skill is not sent. The owner is asked, and sees the passage on this
     PC, which alone keeps it. The answer lets the passage the question was

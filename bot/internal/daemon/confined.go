@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -31,6 +32,34 @@ func (s *service) otherwiseConfinedLocked(o *object) bool {
 	_, held := s.botUIDs[o.name]
 
 	return ok && held && bot.Spec.Agent.Confined != s.botConfined[o.name]
+}
+
+// BotUID is the identity the Bot name holds, which it keeps while stopped.
+func (s *service) BotUID(name string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	uid, held := s.botUIDs[name]
+	return uid, held
+}
+
+// Identities is the identity of each Bot the place holds one for, by name.
+func (s *service) Identities() map[string]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.botUIDs)
+}
+
+// StoppedBot is what a stopped Bot's workspaces are found by, which AccessBot answers none of: its
+// identity, empty where it was given none and so has no workspace, its engine and what it attaches.
+func (s *service) StoppedBot(name string) (AccessBot, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bot, ok := s.botLocked(name)
+	if !ok || s.assignedLocked(name) {
+		return AccessBot{}, false
+	}
+
+	return AccessBot{UID: s.botUIDs[name], Harness: bot.Spec.Agent.Harness, Attachments: slices.Clone(bot.Spec.Workspaces)}, true
 }
 
 // forgetUIDLocked drops the identity of a Bot, so one made under its name has new workspaces. s.mu is held.

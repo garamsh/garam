@@ -49,6 +49,7 @@ describe("useTeamSeats", () => {
       "seat.terms",
       "seat.teams",
       "seat.delete",
+      "seat.hide",
     ]);
   });
 
@@ -71,6 +72,27 @@ describe("useTeamSeats", () => {
     await waitFor(() =>
       expect(result.current.seats.add?.label).toBe("seat.add"),
     );
+  });
+
+  it("keeps apart the seats no team holds", async () => {
+    const given = {
+      ...port(true),
+      seats: () =>
+        Promise.resolve([
+          { ...seat("loose", "open", "g1"), teams: [] },
+          seat("open", "open", "g1"),
+        ]),
+    };
+    const { result } = renderHook(() => useTeamSeats(env, given, "acme"));
+
+    await waitFor(() =>
+      expect(result.current.seats.loose.map((one) => one.id)).toEqual([
+        "loose",
+      ]),
+    );
+    expect(result.current.seats.of(team).map((one) => one.id)).toEqual([
+      "open",
+    ]);
   });
 
   it("says that the seats could not be read", async () => {

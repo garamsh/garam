@@ -16,6 +16,7 @@ export function ConfirmSeatDialog({
   terms,
   read,
   confirm,
+  refuse,
   close,
 }: {
   title: string;
@@ -29,6 +30,8 @@ export function ConfirmSeatDialog({
   // the same across draws.
   read: () => Promise<SeatRight[]>;
   confirm: (answer: { member: string; rights: string[] }) => Promise<unknown>;
+  // Refuses what was applied for.
+  refuse?: () => Promise<unknown>;
   close: (done: boolean) => void;
 }) {
   const { t, why } = useEnv();
@@ -53,6 +56,7 @@ export function ConfirmSeatDialog({
       // Nothing is confirmed that was not shown.
       complete={rights !== undefined && (!members || member !== "")}
       run={() => confirm({ member, rights: confirmed(rights ?? [], left) })}
+      refuse={refuse}
       close={close}
     >
       {members && (

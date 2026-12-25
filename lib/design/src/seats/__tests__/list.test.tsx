@@ -1,10 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { type SeatsEnv, SeatsProvider } from "../env";
+import type { SeatsEnv } from "../env";
 import type { Seat, SeatsPort } from "../port";
-import { SeatsScreen } from "../screen";
+import { useTeamSeats } from "../team-seats";
 
 const env: SeatsEnv = {
   t: (word, values) =>
@@ -50,12 +50,19 @@ function port(seats: Seat[], mayKeep = true): SeatsPort {
   };
 }
 
-const show = (given: SeatsPort) =>
-  render(
-    <SeatsProvider env={env}>
-      <SeatsScreen port={given} org="acme" />
-    </SeatsProvider>,
+// Every seat as the app draws it, with the window of a step.
+function Listed({ port, write }: { port: SeatsPort; write?: string }) {
+  const { list, dialog } = useTeamSeats(env, port, "acme", write);
+  return (
+    <>
+      {list}
+      {dialog}
+    </>
   );
+}
+
+// A port whose answers are replaced is one object across draws.
+const show = (given: SeatsPort) => render(<Listed port={given} />);
 
 const more = () => screen.findByRole("button", { name: "seat.more Support" });
 
@@ -63,6 +70,45 @@ const items = () =>
   screen.getAllByRole("menuitem").map((one) => one.textContent);
 
 describe("the seats", () => {
+  it("says each seat's job under its name and where it stands apart", async () => {
+    show(port([SEAT]));
+
+    const row = await screen.findByRole("listitem");
+    expect(row).toHaveTextContent("Support");
+    expect(within(row).getByText("Answers")).toBeInTheDocument();
+    expect(within(row).getByText("seat.state.open")).toBeInTheDocument();
+  });
+
+  it("puts an application first for who keeps them, with approving on it", async () => {
+    const given = port([
+      SEAT,
+      {
+        ...SEAT,
+        id: "s2",
+        name: "Desk",
+        state: "applied",
+        request: { id: "r1", member: "Sam", version: 2 },
+      },
+    ]);
+    show(given);
+    await screen.findByRole("button", { name: "seat.add" });
+
+    const rows = screen.getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Desk");
+    await userEvent
+      .setup()
+      .click(within(rows[0]).getByRole("button", { name: "seat.approve" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).queryByRole("button", { name: "seat.cancel" }),
+    ).not.toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(within(dialog).getByRole("button", { name: "seat.refuse" }));
+
+    expect(given.refuse).toHaveBeenCalledWith("acme", "r1", 2);
+  });
+
   it("offers who may not keep them reading and applying", async () => {
     show(port([SEAT], false));
 
@@ -189,7 +235,7 @@ describe("a member's application", () => {
     const user = userEvent.setup();
 
     await user.click(
-      await screen.findByRole("button", { name: "seat.apply.new" }),
+      await screen.findByRole("button", { name: "seat.apply.seat" }),
     );
     await user.type(
       screen.getByRole("textbox", { name: "seat.draft.name" }),
@@ -338,11 +384,8 @@ describe("a message asked for from elsewhere", () => {
       state: "filled",
       bot: { grn: "b1", name: "Helper", owner: "Sam", acceptedVersion: 3 },
     };
-    render(
-      <SeatsProvider env={env}>
-        <SeatsScreen port={port([filled])} org="acme" write="s1" />
-      </SeatsProvider>,
-    );
+    const given = port([filled]);
+    render(<Listed port={given} write="s1" />);
     const user = userEvent.setup();
 
     expect(

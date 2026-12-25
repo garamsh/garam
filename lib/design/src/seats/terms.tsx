@@ -1,3 +1,4 @@
+import { lineDiff } from "./diff";
 import { useT } from "./env";
 import type { SeatTerms } from "./model";
 
@@ -26,7 +27,8 @@ export function Terms({ terms }: { terms: SeatTerms }) {
   );
 }
 
-// Terms that changed: what the bot runs with, and what is asked for.
+// Terms that changed, each part shown once and whole: the lines added
+// and taken out are marked, in words for who cannot see the marks.
 export function TermsChange({
   before,
   after,
@@ -35,27 +37,51 @@ export function TermsChange({
   after: SeatTerms;
 }) {
   const t = useT();
+  const parts = [
+    ["seat.draft.name", before.name, after.name, before.name !== after.name],
+    ["seat.job", before.job, after.job, !!(before.job || after.job)],
+    [
+      "seat.instructions",
+      before.instructions ?? "",
+      after.instructions ?? "",
+      !!(before.instructions ?? after.instructions),
+    ],
+  ] as const;
   return (
-    <div className="flex flex-col gap-5">
-      {(
-        [
-          ["seat.change.before", before],
-          ["seat.change.after", after],
-        ] as const
-      ).map(([word, terms]) => (
-        <section
-          key={word}
-          aria-label={t(word)}
-          className="flex flex-col gap-2"
-        >
-          <h2 className="text-sm font-semibold">{t(word)}</h2>
-          {terms.name !==
-            (word === "seat.change.before" ? after : before).name && (
-            <p className="text-sm wrap-anywhere">{terms.name}</p>
-          )}
-          <Terms terms={terms} />
-        </section>
-      ))}
-    </div>
+    <dl className="flex flex-col gap-3">
+      {parts.map(
+        ([word, from, to, shown]) =>
+          shown && (
+            <div key={word} className="flex flex-col gap-1">
+              <dt className="text-xs text-muted-foreground">{t(word)}</dt>
+              <dd className="rounded-xl border bg-card py-3 text-sm leading-read whitespace-pre-wrap wrap-anywhere">
+                {lineDiff(from, to).map(({ mark, line }, at) => (
+                  <div
+                    key={at}
+                    data-mark={mark}
+                    className={`flex gap-2 px-4 ${mark === "+" ? "bg-foreground/10" : mark === "-" ? "text-muted-foreground" : ""}`}
+                  >
+                    <span aria-hidden className="w-2 shrink-0 select-none">
+                      {mark}
+                    </span>
+                    <span className="min-w-0">
+                      {mark !== " " && (
+                        <span className="sr-only">
+                          {t(
+                            mark === "+"
+                              ? "seat.change.added"
+                              : "seat.change.removed",
+                          )}{" "}
+                        </span>
+                      )}
+                      {line}
+                    </span>
+                  </div>
+                ))}
+              </dd>
+            </div>
+          ),
+      )}
+    </dl>
   );
 }

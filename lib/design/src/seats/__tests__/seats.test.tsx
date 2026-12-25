@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -28,7 +28,7 @@ describe("a seat's request", () => {
     expect(screen.getByText("Be kind.")).toBeInTheDocument();
     expect(screen.getByText("seat.request.onDesktop")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getByText("seat.accept.codex")).toBeInTheDocument();
+    expect(screen.queryByText("seat.accept.codex")).not.toBeInTheDocument();
     expect(
       screen.getByText("seat.request.subject Acme Support"),
     ).toBeInTheDocument();
@@ -46,25 +46,57 @@ describe("a seat's request", () => {
     expect(screen.queryByText("seat.instructions")).not.toBeInTheDocument();
   });
 
-  it("shows what changed before and after, and keeps a refusal's reason", async () => {
+  it("shows a change in one box, its lines marked, and a refusal's reason", async () => {
     show(
       <SeatRequest
         organization="Acme"
         when="Acme"
-        before={TERMS}
-        terms={{ ...TERMS, instructions: "Be brief." }}
+        before={{ ...TERMS, instructions: "Be kind.\nSign off." }}
+        terms={{ ...TERMS, instructions: "Be brief.\nSign off." }}
         accept={() => {}}
         decline={() => Promise.reject(new Error("changed"))}
       />,
     );
-    const before = screen.getByRole("region", { name: "seat.change.before" });
-    expect(within(before).getByText("Be kind.")).toBeInTheDocument();
+    expect(screen.getAllByText("Sign off.")).toHaveLength(1);
+    expect(
+      screen.getByText("Be kind.").closest("[data-mark]"),
+    ).toHaveTextContent("seat.change.removed");
+    expect(
+      screen.getByText("Be brief.").closest("[data-mark]"),
+    ).toHaveTextContent("seat.change.added");
 
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: "seat.decline" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("changed");
+  });
+
+  it("leads a browser to the app, and only then to where it is had", async () => {
+    const decline = vi.fn(() => Promise.resolve());
+    show(
+      <SeatRequest
+        organization="Acme"
+        when="Acme"
+        terms={TERMS}
+        decline={decline}
+        app={{ open: "garam://inbox/seat/acme/r1", download: "/download" }}
+      />,
+    );
+    const open = screen.getByRole("link", { name: "seat.request.onApp" });
+    expect(open).toHaveAttribute("href", "garam://inbox/seat/acme/r1");
+    expect(
+      screen.queryByRole("link", { name: "seat.request.download" }),
+    ).not.toBeInTheDocument();
+    const user = userEvent.setup();
+
+    await user.click(open);
+    expect(
+      screen.getByRole("link", { name: "seat.request.download" }),
+    ).toHaveAttribute("href", "/download");
+    await user.click(screen.getByRole("button", { name: "seat.decline" }));
+
+    expect(decline).toHaveBeenCalled();
   });
 });
 
@@ -93,6 +125,11 @@ describe("accepting a seat", () => {
     expect(screen.getByText("seat.accept.codex")).toBeInTheDocument();
     expect(screen.getByText("seat.accept.reach")).toBeInTheDocument();
     const user = userEvent.setup();
+    const more = screen.getByRole("button", { name: "seat.accept.more" });
+    expect(screen.getByText("seat.accept.login")).not.toBeVisible();
+    await user.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("seat.accept.login")).toBeVisible();
 
     await user.click(screen.getByRole("combobox", { name: "seat.accept.bot" }));
     await user.click(screen.getByRole("option", { name: "Jin" }));
@@ -182,7 +219,7 @@ describe("confirming a seat's rights", () => {
 });
 
 describe("writing and ending a seat", () => {
-  it("asks for a name and instructions, and says what is not collected", async () => {
+  it("asks for a name and instructions, and for what it is for once", async () => {
     const save = vi.fn(() => Promise.resolve());
     show(
       <SeatDraftDialog
@@ -194,7 +231,6 @@ describe("writing and ending a seat", () => {
       />,
     );
     const user = userEvent.setup();
-    expect(screen.getByText("seat.draft.keeps")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
 
     await user.type(
@@ -209,7 +245,6 @@ describe("writing and ending a seat", () => {
 
     expect(save).toHaveBeenCalledWith({
       terms: { name: "Support", job: "", instructions: "Be kind." },
-      about: "",
       teams: ["t1"],
     });
   });

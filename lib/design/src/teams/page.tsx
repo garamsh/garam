@@ -18,7 +18,7 @@ import type { TeamChange } from "./dialog";
 import { Faces } from "./faces";
 import { type Kind, KindChoice, ofKind } from "./kinds";
 import { TeamMember } from "./member";
-import { TeamSeatRow } from "./seat-row";
+import { VacantSeats } from "./seat-row";
 import { TeamMenu } from "./menu";
 import type { Team } from "./port";
 import { rollOf } from "./tree";
@@ -287,12 +287,12 @@ export function TeamPage({
               ]}
             />
           ))}
-          {/* A seat is no person and no bot, so a choice of either or a
-              name looked for leaves it out. */}
-          {kind === "all" &&
-            wanted === "" &&
-            waiting.map((seat) => <TeamSeatRow key={seat.id} seat={seat} />)}
         </ul>
+        {/* A seat is no person and no bot, so a choice of either or a
+            name looked for leaves it out. */}
+        {seats && kind === "all" && wanted === "" && (
+          <VacantSeats title={seats.vacant(waiting.length)} seats={waiting} />
+        )}
         {roll.state === "read" && held.size > 0 && rows.length === 0 && (
           <p className="text-sm text-muted-foreground">{t("team.noneFound")}</p>
         )}

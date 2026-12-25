@@ -34,6 +34,7 @@ export function SeatDialog({
   destroys,
   complete,
   run,
+  refuse,
   close,
   children,
 }: {
@@ -43,6 +44,9 @@ export function SeatDialog({
   // Whether what the step needs is there.
   complete: boolean;
   run: () => Promise<unknown>;
+  // The other answer, where the window asks for one: it stands where
+  // giving up would, which the window's X does.
+  refuse?: () => Promise<unknown>;
   // The step was taken, or given up.
   close: (done: boolean) => void;
   children: ReactNode;
@@ -57,12 +61,10 @@ export function SeatDialog({
       gone.current = true;
     };
   }, []);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!complete || busy) return;
+  const take = (answer: () => Promise<unknown>) => {
     setBusy(true);
     setFailure(undefined);
-    run().then(
+    answer().then(
       () => close(true),
       (error: unknown) => {
         // A window closed on the way has the list read once more.
@@ -71,6 +73,10 @@ export function SeatDialog({
         setBusy(false);
       },
     );
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (complete && !busy) take(run);
   };
   return (
     <Dialog open onOpenChange={(open) => !open && close(false)}>
@@ -87,13 +93,24 @@ export function SeatDialog({
             </p>
           )}
           <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => close(false)}
-            >
-              {t("seat.cancel")}
-            </Button>
+            {refuse ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => take(refuse)}
+              >
+                {t("seat.refuse")}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => close(false)}
+              >
+                {t("seat.cancel")}
+              </Button>
+            )}
             <Button
               type="submit"
               variant={destroys ? "destructive" : "default"}

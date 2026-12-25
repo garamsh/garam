@@ -47,7 +47,8 @@ func TestVerb_StatePrintsWhatTheAppReads(t *testing.T) {
 	var out bytes.Buffer
 	require.NoError(t, verb(launch.NewLauncher(places, launch.Linux{}, time.Now), []string{"state"}, &out))
 	assert.JSONEq(t, `{"allowed":true,"folder":"`+places.Versions+`","package":"1.0.0","systemPart":1,
-		"app":{"on":"","highest":"","refused":[],"undone":""},"daemon":{"on":"","highest":"","refused":[],"undone":""}}`, out.String())
+		"app":{"on":"","highest":"","current":"","next":"1.0.0","refused":[],"undone":""},
+		"daemon":{"on":"","highest":"","current":"","next":"1.0.0","refused":[],"undone":""}}`, out.String())
 }
 
 func TestPick(t *testing.T) {

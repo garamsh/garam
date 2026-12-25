@@ -73,6 +73,9 @@ func pick(l *launch.Launcher, name string, args []string, places launch.Places, 
 		// It says its version and runs nothing that a trial counts.
 		return program, nil
 	case name == versions.App:
+		if os.Getenv(launch.EnvHandover) != "" {
+			l.Follows(os.Getppid(), os.Getenv(launch.EnvUndoes))
+		}
 		picked, err = l.Start(launch.App)
 	case len(args) > 1 && args[1] == "daemon" && flag(args[2:], "state-dir") == places.DaemonData:
 		picked, err = l.Start(launch.Daemon)

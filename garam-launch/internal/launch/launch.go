@@ -74,7 +74,8 @@ type Launcher struct {
 	system System
 	now    func() time.Time
 	// step is called after each step that a loss of power can come after.
-	step func()
+	step    func()
+	follows handover
 	// sleep waits for a program that is ending.
 	sleep func(time.Duration)
 }
@@ -83,6 +84,18 @@ type Launcher struct {
 func NewLauncher(places Places, system System, now func() time.Time) *Launcher {
 	return &Launcher{places: places, system: system, now: now, step: func() {}, sleep: time.Sleep}
 }
+
+// handover is the app that started the launcher for the one after it.
+type handover struct {
+	// from is its process, and undoes EnvUndoes.
+	from   int
+	undoes string
+}
+
+// Follows has the start of the app take over from the one that runs as
+// the process from, which wrote the last of its data and ends once the
+// new one is shown. undoes is as EnvUndoes says.
+func (l *Launcher) Follows(from int, undoes string) { l.follows = handover{from, undoes} }
 
 // Program is what the launcher becomes: a program, and what is added to
 // its environment.
@@ -248,7 +261,7 @@ func (l *Launcher) start(s *State, part Part, d *disk) (Program, error) {
 		return p.join(d, part, running[0])
 	}
 	l.endRun(part, p)
-	undone := p.judge(l.now())
+	undone := l.judge(part, p)
 	chosen, back := p.choose(d)
 	if err := l.fit(s, part, chosen, undone); err != nil {
 		return Program{}, err
@@ -312,7 +325,7 @@ func (l *Launcher) unkept(part Part, d *disk) (Program, error) {
 		return p.join(d, part, running[0])
 	}
 	l.endRun(part, p)
-	p.judge(l.now())
+	l.judge(part, p)
 	for v := range p.known(d) {
 		if p.Data == nil || p.Data.ReadBy(v.form(part)) {
 			return v.program(string(part)), nil
@@ -428,10 +441,15 @@ func (l *Launcher) Report() (versions.Report, error) {
 }
 
 func (p *PartState) report(d *disk) versions.PartReport {
-	r := versions.PartReport{On: p.On, Highest: p.Highest, Refused: []string{}, Undone: p.wentBackFrom(d)}
+	r := versions.PartReport{On: p.On, Highest: p.Highest, Current: p.Current, Refused: []string{}, Undone: p.wentBackFrom(d)}
 	for _, one := range p.Refused {
 		r.Refused = append(r.Refused, one.Version)
 	}
+	// The package may be another than at the last start. The state is this
+	// report's own, and is not kept.
+	p.notePackage(d.pkg.Version)
+	next, _ := p.choose(d)
+	r.Next = next.Version
 	return r
 }
 
@@ -465,7 +483,7 @@ func (l *Launcher) TryAgain(part Part, version string) error {
 }
 
 // TurnOn has version run from the next start of part. A person's press
-// is what calls it.
+// is what calls it. The package's is turned on by being installed.
 func (l *Launcher) TurnOn(part Part, version string) error {
 	d, err := l.look()
 	if err != nil {
@@ -474,6 +492,9 @@ func (l *Launcher) TurnOn(part Part, version string) error {
 	return l.locked(part, func(s *State) error {
 		p := s.part(part)
 		p.notePackage(d.pkg.Version)
+		if chosen, _ := p.choose(d); version == d.pkg.Version && chosen.Version == version {
+			return nil
+		}
 		found, err := d.owned(version)
 		if err != nil {
 			return err

@@ -69,9 +69,11 @@ func (p *PartState) refuses(v installed) string {
 
 // choose answers the version to run, the newer of the one turned on and
 // the package's, and the one to go back to from it, nil where there is
-// none.
+// none. In the place of one turned on that cannot run is the one that
+// last passed.
 func (p *PartState) choose(d *disk) (chosen installed, back *installed) {
 	chosen, picked := d.pkg, !p.refused(d.pkg.Version)
+	skipped := false // the one turned on
 	if p.On != "" && (!picked || versions.Compare(p.On, d.pkg.Version) > 0) {
 		found, err := d.owned(p.On)
 		why := ""
@@ -83,11 +85,14 @@ func (p *PartState) choose(d *disk) (chosen installed, back *installed) {
 		if why == "" {
 			chosen, picked = found, true
 		} else {
+			skipped = true
 			fmt.Fprintf(os.Stderr, "garam-launch: %s is passed over: %s\n", p.On, why)
 		}
 	}
-	if !picked {
-		if to := p.goBack(d, ""); to != nil {
+	if !picked || skipped {
+		// One that was turned on and is passed over leaves what ran before
+		// it, which may be newer than the package's too.
+		if to := p.goBack(d, ""); to != nil && (!picked || versions.Compare(to.Version, chosen.Version) > 0) {
 			chosen = *to
 		}
 	}

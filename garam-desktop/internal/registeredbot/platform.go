@@ -39,4 +39,25 @@ type Platform interface {
 	Present(ctx context.Context, org, slug, status string) error
 	// Access tells the organization of an open of the bot.
 	Access(ctx context.Context, org, slug string, e botaccess.Entry) error
+	// Seats lists every seat that waits on the signed-in person or
+	// holds, or held, their bot. It answers all of them or an error. A
+	// server without seats has none.
+	Seats(ctx context.Context) ([]Seat, error)
+	// Accept accepts the request with a bot on one PC.
+	Accept(ctx context.Context, org, request string, a Acceptance) (Seat, error)
+	// Decline declines the request.
+	Decline(ctx context.Context, org, request string, version int) error
+	// Apply applies for a seat.
+	Apply(ctx context.Context, org string, a Application) (Seat, error)
+	// Withdraw takes the application back.
+	Withdraw(ctx context.Context, org, request string, version int) error
+	// AcceptTerms accepts a later version for the bot in the seat.
+	AcceptTerms(ctx context.Context, org, seat string, version int) (Seat, error)
+	// DeclineTerms declines one, and the bot goes on as it was.
+	DeclineTerms(ctx context.Context, org, seat string, version int) (Seat, error)
+	// Move says the bot slug runs on pc, where the seat named the PC
+	// from, empty for none.
+	Move(ctx context.Context, org, seat, slug, from string, pc PC) (Seat, error)
+	// Remove takes the bot slug out of the seat.
+	Remove(ctx context.Context, org, seat, slug string) error
 }

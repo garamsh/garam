@@ -1,0 +1,278 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/garamsh/garam/garam-desktop/internal/engine"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// SeatPlace is what a seat's bot asks of the place.
+type SeatPlace interface {
+	Describe(ctx context.Context, name string) (place.Described, error)
+	SetSoul(ctx context.Context, name, soul string) error
+	EngineAccounts(ctx context.Context, harness string) ([]place.EngineAccount, error)
+	SetAccounts(ctx context.Context, name string, accounts []string) error
+	Daemon(ctx context.Context) (place.DaemonStatus, error)
+}
+
+var _ SeatPlace = (*place.Client)(nil)
+
+// seatEngines are the engines a seat's bot runs on: those whose login
+// lies apart from their records, in a folder the PC's daemon keeps for
+// each account (ADR-0394 decision 8).
+var seatEngines = []string{"claude-code", "codex"}
+
+// seatPC is this PC as a seat names it.
+func seatPC(id string) registeredbot.PC {
+	name, err := os.Hostname()
+	if err != nil || name == "" {
+		name = "PC"
+	}
+	if r := []rune(name); len(r) > 128 {
+		name = string(r[:128])
+	}
+	return registeredbot.PC{ID: id, Name: name}
+}
+
+// DeveloperMode implements registeredbot.Hub. A daemon that cannot be
+// read leaves it unknown.
+func (h registeredHub) DeveloperMode(ctx context.Context) (on, known bool) {
+	if h.seats == nil {
+		return false, false
+	}
+	ctx, cancel := context.WithTimeout(ctx, listWait)
+	defer cancel()
+	daemon, err := h.seats.Daemon(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "the daemon did not say whether it runs bots with no sandbox", "error", err)
+		return false, false
+	}
+	return daemon.DeveloperMode, daemon.DeveloperModeKnown
+}
+
+// Settle implements registeredbot.Hub.
+func (h registeredHub) Settle(ctx context.Context, c registeredbot.Choice) (registeredbot.Choice, error) {
+	if c.Personal != "" {
+		personal, err := h.participant(ctx, c.Personal)
+		if err != nil {
+			return c, err
+		}
+		if personal.Kind != participant.KindBot {
+			return c, registeredbot.ErrPersonal
+		}
+		if c.Engine == "" {
+			c.Engine = personal.Harness
+		}
+		if c.Model == "" && c.Engine == personal.Harness && h.seats != nil {
+			held, err := h.seats.Describe(ctx, c.Personal)
+			if err != nil {
+				return c, errorx.Wrap(err, "read the engine of your bot")
+			}
+			c.Model = held.Settings.Definition.Model
+		}
+	}
+	if c.Engine == "" {
+		c.Engine = engine.Default
+	}
+	runsOn, err := engine.Lookup(c.Engine)
+	if err != nil {
+		return c, err
+	}
+	if !slices.Contains(seatEngines, c.Engine) {
+		return c, registeredbot.ErrSeatEngine
+	}
+	if !runsOn.HasModel(c.Model) {
+		return c, engine.ErrUnknownModel
+	}
+	// An account the PC does not hold is refused before garam is told
+	// anything, since no bot could be made on it.
+	if c.Account != "" && h.seats != nil {
+		accounts, err := h.seats.EngineAccounts(ctx, c.Engine)
+		if err != nil {
+			return c, errorx.Wrap(err, "read the accounts of the engine")
+		}
+		if !slices.ContainsFunc(accounts, func(a place.EngineAccount) bool { return a.ID == c.Account }) {
+			return c, errorx.New(errorx.KindNotFound, "this PC has no such account of the engine")
+		}
+	}
+	return c, nil
+}
+
+// Chosen implements registeredbot.Hub. The account is not among what
+// garam is told.
+func (h registeredHub) Chosen(ctx context.Context, c registeredbot.Choice) (registeredbot.AI, string, error) {
+	runsOn, err := engine.Lookup(c.Engine)
+	if err != nil {
+		return registeredbot.AI{}, "", err
+	}
+	isolation := "on_this_pc"
+	if h.isolation != nil {
+		kind := participant.WorkspaceKind(c.WorkspaceKind)
+		if kind == "" {
+			if kind, err = h.participants.WorkspaceDefault(ctx); err != nil {
+				return registeredbot.AI{}, "", err
+			}
+		}
+		isolation = h.isolation(ctx, kind)
+	}
+	return registeredbot.AI{Engine: c.Engine, Company: runsOn.Company, Model: c.Model}, isolation, nil
+}
+
+// CreateSeatBot implements registeredbot.Hub.
+func (h registeredHub) CreateSeatBot(ctx context.Context, b registeredbot.SeatBot) (string, error) {
+	look := ""
+	if b.Personal != "" {
+		// A personal bot deleted since it was chosen lends no look.
+		if personal, err := h.participant(ctx, b.Personal); err == nil {
+			look = personal.Look
+		}
+	}
+	id := seatBotID(b.Name, b.Key)
+	bot, err := h.participants.CreateBot(ctx, participant.NewBot{
+		ID: id, Name: b.Name, Role: RegisteredBotRole, SOUL: b.SOUL, Harness: b.Engine, Model: b.Model,
+		WorkspaceKind: participant.WorkspaceKind(b.WorkspaceKind), Look: look,
+	})
+	if errors.Is(err, participant.ErrTaken) {
+		// An earlier try made it and stopped before it was kept.
+		bot, err = h.madeBefore(ctx, id)
+	}
+	if err != nil {
+		return "", err
+	}
+	if b.Account == "" || h.seats == nil {
+		return bot.ID, nil
+	}
+	if err := h.seats.SetAccounts(ctx, bot.ID, []string{b.Account}); err != nil {
+		// A bot on another account than the chosen one is not kept.
+		if gone := h.participants.Retire(ctx, bot.ID); gone != nil {
+			slog.WarnContext(ctx, "a bot made for a seat could not be removed", "bot", bot.ID, "error", gone)
+		} else {
+			err = errors.Join(err, registeredbot.ErrBotGone)
+		}
+		return "", errorx.Wrap(err, "put the bot on the chosen account")
+	}
+	return bot.ID, nil
+}
+
+// seatBotID is the identifier of the bot of one choice for a seat.
+func seatBotID(name, key string) string {
+	suffix := "-" + strings.ToLower(key[:min(len(key), 8)])
+	base := participant.Slug(name, "bot")
+	base = strings.TrimRight(base[:min(len(base), participant.IDMax-len(suffix))], "-")
+	return base + suffix
+}
+
+// madeBefore is the bot an earlier try made under id. A creation it cut
+// short is finished first, and a bot deleted since is ErrBotGone.
+func (h registeredHub) madeBefore(ctx context.Context, id string) (participant.Participant, error) {
+	if h.seats == nil {
+		return participant.Participant{}, registeredbot.ErrBotGone
+	}
+	if err := h.participants.Repair(ctx); err != nil {
+		return participant.Participant{}, err
+	}
+	if _, err := h.seats.Describe(ctx, id); errors.Is(err, place.ErrNotFound) {
+		return participant.Participant{}, registeredbot.ErrBotGone
+	} else if err != nil {
+		return participant.Participant{}, err
+	}
+	return h.participant(ctx, id)
+}
+
+// Rename implements registeredbot.Hub.
+func (h registeredHub) Rename(ctx context.Context, bot, name string) error {
+	return h.participants.Rename(ctx, bot, name)
+}
+
+// SetSOUL implements registeredbot.Hub. The write waits for the bot's
+// current task to end, so it runs on its own and the next look finds it
+// done.
+func (h registeredHub) SetSOUL(ctx context.Context, bot, soul string) error {
+	if h.seats == nil {
+		return nil
+	}
+	held, err := h.seats.Describe(ctx, bot)
+	if err != nil {
+		return err
+	}
+	if held.Settings.Definition.Soul == soul {
+		return nil
+	}
+	if _, running := h.writing.LoadOrStore(bot, true); !running {
+		ctx := context.WithoutCancel(ctx)
+		go func() {
+			defer h.writing.Delete(bot)
+			if err := h.seats.SetSoul(ctx, bot, soul); err != nil {
+				slog.WarnContext(ctx, "a seat's bot did not take its accepted instructions", "bot", bot, "error", err)
+			}
+		}()
+	}
+	return registeredbot.ErrPending
+}
+
+func (h registeredHub) participant(ctx context.Context, id string) (participant.Participant, error) {
+	all, err := h.participants.List(ctx)
+	if err != nil {
+		return participant.Participant{}, err
+	}
+	i := slices.IndexFunc(all, func(p participant.Participant) bool { return p.ID == id })
+	if i < 0 {
+		return participant.Participant{}, participant.ErrUnknown
+	}
+	return all[i], nil
+}
+
+// Seats answers the seats that wait on the owner or hold their bot.
+func (s *RegisteredBotService) Seats(ctx context.Context) ([]registeredbot.SeatView, error) {
+	return s.registered.Seats(ctx)
+}
+
+// AcceptSeat fills the seat of the organization's request, read at
+// version, on this PC.
+func (s *RegisteredBotService) AcceptSeat(ctx context.Context, org, request string, version int, c registeredbot.Choice) error {
+	return s.registered.Accept(ctx, org, request, version, c)
+}
+
+// DeclineSeat declines the organization's request.
+func (s *RegisteredBotService) DeclineSeat(ctx context.Context, org, request string, version int) error {
+	return s.registered.Decline(ctx, org, request, version)
+}
+
+// ApplyForSeat applies for an open seat, or for a new one.
+func (s *RegisteredBotService) ApplyForSeat(ctx context.Context, org string, a registeredbot.Application) error {
+	return s.registered.Apply(ctx, org, a)
+}
+
+// WithdrawSeatApplication takes an application back.
+func (s *RegisteredBotService) WithdrawSeatApplication(ctx context.Context, org, request string, version int) error {
+	return s.registered.Withdraw(ctx, org, request, version)
+}
+
+// AcceptSeatTerms accepts a filled seat's later instructions.
+func (s *RegisteredBotService) AcceptSeatTerms(ctx context.Context, org, seat string, version int) error {
+	return s.registered.AcceptTerms(ctx, org, seat, version)
+}
+
+// DeclineSeatTerms declines them.
+func (s *RegisteredBotService) DeclineSeatTerms(ctx context.Context, org, seat string, version int) error {
+	return s.registered.DeclineTerms(ctx, org, seat, version)
+}
+
+// BringSeatBot has the bot of a filled seat run on this PC.
+func (s *RegisteredBotService) BringSeatBot(ctx context.Context, org, seat string, c registeredbot.Choice) error {
+	return s.registered.Bring(ctx, org, seat, c)
+}
+
+// RemoveFromSeat takes the bot out of its seat. It stays on this PC.
+func (s *RegisteredBotService) RemoveFromSeat(ctx context.Context, org, seat string) error {
+	return s.registered.Remove(ctx, org, seat)
+}

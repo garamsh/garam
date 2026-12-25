@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
@@ -46,6 +47,7 @@ import (
 	registeredbotsqlite "github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	secretsqlite "github.com/garamsh/garam/garam-desktop/internal/secret/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
 )
 
@@ -132,6 +134,8 @@ type HubParts struct {
 	// Registered is garam.sh as registered bots use it. Nil is a PC
 	// with no account, where every call asks to sign in.
 	Registered registeredbot.Platform
+	// Seats is the place a seat's bot is made in; nil accepts no seat.
+	Seats SeatPlace
 	// Errands is garam.sh as the errands of the owner's personal bots use
 	// it. Nil is a PC with no account, which runs none.
 	Errands errand.Garam
@@ -230,8 +234,13 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		participants: participants, organizations: organizations, messages: messages,
 		isolation: parts.Isolation, ended: parts.NotifyEnded, egress: parts.Egress,
 		offered: &receivedOffer{},
+		seats:   parts.Seats, writing: &sync.Map{},
 	}
-	registered := registeredbot.NewService(registeredbotsqlite.New(db), platform2, orgHub, organizations, parts.Now)
+	pc, err := store.PC(ctx, db)
+	if err != nil {
+		return Hub{}, err
+	}
+	registered := registeredbot.NewService(registeredbotsqlite.New(db), platform2, orgHub, organizations, parts.Now, seatPC(pc))
 	// A locked keyring can raise an unlock prompt or wait for one, so the
 	// cleanup runs beside the start and never holds it.
 	go func() {

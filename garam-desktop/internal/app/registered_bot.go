@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
@@ -41,6 +42,10 @@ type registeredHub struct {
 	// offered holds the automations a received message is offered to,
 	// made after the hub; nil offers it to none.
 	offered *receivedOffer
+	// seats is the place a seat's bot is made in; nil makes none.
+	seats SeatPlace
+	// writing holds the bots whose instructions are being written.
+	writing *sync.Map
 }
 
 // receivedOffer is where a message a bot received is offered to the
@@ -289,6 +294,27 @@ func (signedOutPlatform) Reply(context.Context, string, string, string, string) 
 func (signedOutPlatform) Present(context.Context, string, string, string) error {
 	return errSignedOut
 }
+func (signedOutPlatform) Seats(context.Context) ([]registeredbot.Seat, error) {
+	return nil, errSignedOut
+}
+func (signedOutPlatform) Accept(context.Context, string, string, registeredbot.Acceptance) (registeredbot.Seat, error) {
+	return registeredbot.Seat{}, errSignedOut
+}
+func (signedOutPlatform) Decline(context.Context, string, string, int) error { return errSignedOut }
+func (signedOutPlatform) Apply(context.Context, string, registeredbot.Application) (registeredbot.Seat, error) {
+	return registeredbot.Seat{}, errSignedOut
+}
+func (signedOutPlatform) Withdraw(context.Context, string, string, int) error { return errSignedOut }
+func (signedOutPlatform) AcceptTerms(context.Context, string, string, int) (registeredbot.Seat, error) {
+	return registeredbot.Seat{}, errSignedOut
+}
+func (signedOutPlatform) DeclineTerms(context.Context, string, string, int) (registeredbot.Seat, error) {
+	return registeredbot.Seat{}, errSignedOut
+}
+func (signedOutPlatform) Move(context.Context, string, string, string, string, registeredbot.PC) (registeredbot.Seat, error) {
+	return registeredbot.Seat{}, errSignedOut
+}
+func (signedOutPlatform) Remove(context.Context, string, string, string) error { return errSignedOut }
 func (signedOutPlatform) Access(context.Context, string, string, botaccess.Entry) error {
 	return errSignedOut
 }

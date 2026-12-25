@@ -13,6 +13,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 
@@ -37,6 +38,9 @@ import (
 // it: what the handshake answered, the mail waiting, and what each call
 // was made with.
 type orgServer struct {
+	// The scenario holds no seat.
+	registeredbot.Platform
+
 	mu      sync.Mutex
 	state   registeredbot.State
 	soul    string
@@ -58,6 +62,8 @@ type orgServer struct {
 }
 
 var _ registeredbot.Platform = (*orgServer)(nil)
+
+func (o *orgServer) Seats(context.Context) ([]registeredbot.Seat, error) { return nil, nil }
 
 // Board is the platform's products as the bots act on them: each call
 // notes the organization the bot acted for
@@ -649,7 +655,9 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndThe
 		bottool.WriteMeetingNotes, bottool.PostInRoom, bottool.Recall, bottool.ReadMemory,
 		bottool.Remember, bottool.ReviseMemory, bottool.Forget,
 		bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation, bottool.MarkNoticesRead,
-	}, s.listed(t, bot), "the daemon advertises the registered bot the messaging tools, the board's and the Cowork's")
+		hubtool.NameWork,
+	}, s.listed(t, bot), "the daemon advertises the registered bot the messaging tools, the board's, the Cowork's "+
+		"and the one that names its work")
 	assert.Contains(t, s.listed(t, helper.ID), bottool.ListDocuments, "and the personal bot all")
 	assert.NotContains(t, s.listed(t, helper.ID), bottool.ListProducts, "but none of the board's, which it is not registered for")
 	for name, arguments := range map[string]map[string]string{

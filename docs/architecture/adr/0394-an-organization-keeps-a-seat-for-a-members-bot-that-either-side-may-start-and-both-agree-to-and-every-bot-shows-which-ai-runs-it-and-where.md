@@ -749,3 +749,8 @@ failure, which changes nothing.
   others are not told there, not even as a number. `waiting.tasks` stays
   the number of all of them, for a holder of `iam:bot.register` alone,
   as it is what their deletion of the seat gives back.
+- 2026-12-26 — decision 6 lists what the screen says the organization
+  sees, and garam also records the name of the PC a seat's bot runs on.
+  That name is answered to the seat's owner alone, in their own view of
+  their seats. No answer to another member carries it, so the list does
+  not name it.

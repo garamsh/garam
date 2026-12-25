@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/lib/errorx"
@@ -29,6 +30,20 @@ func (s *service) bot(ctx context.Context, id string) (Participant, error) {
 		return Participant{}, ErrNotBot
 	}
 	return p, nil
+}
+
+// Rename implements Service.
+func (s *service) Rename(ctx context.Context, id, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ErrNoName
+	}
+	return s.held(ctx, func() error {
+		if _, err := s.bot(ctx, id); err != nil {
+			return err
+		}
+		return s.repository.SetName(ctx, id, name)
+	})
 }
 
 // SetEngine has the daemon run the Bot on the engine first and keeps

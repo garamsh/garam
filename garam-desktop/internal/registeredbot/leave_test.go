@@ -71,7 +71,7 @@ func TestLeave_EndsEveryRegistrationWithTheOrganizationThroughTheEndedPath(t *te
 	h := &hub{}
 	// The platform is nil: this PC has left the organization, which is
 	// not asked.
-	service := registeredbot.NewService(repository, nil, h, nil, func() time.Time { return now })
+	service := registeredbot.NewService(repository, nil, h, noOrganizations{}, func() time.Time { return now }, registeredbot.PC{})
 
 	require.NoError(t, service.Leave(t.Context(), "acme"))
 

@@ -403,6 +403,14 @@ func (c *Client) SetHarness(ctx context.Context, name, harness string, hosts []s
 	})
 }
 
+// SetSoul gives the Bot name the SOUL soul after its current task, and
+// leaves whatever else it declares as it then is.
+func (c *Client) SetSoul(ctx context.Context, name, soul string) error {
+	return c.editUnless(ctx, name, nil,
+		func(bot Described) bool { return bot.object.Spec.Persona.Soul == soul },
+		func(spec *declared.BotSpec) { spec.Persona.Soul = soul })
+}
+
 // SetModel has the Bot name run model, empty for its harness's own, by
 // an update after its current task as UpdateBot's. The rest of its spec
 // stays. A Bot that runs model already is left alone, not restarted.
@@ -410,6 +418,14 @@ func (c *Client) SetModel(ctx context.Context, name, model string) error {
 	return c.editUnless(ctx, name, nil,
 		func(bot Described) bool { return bot.object.Spec.Agent.Model == model },
 		func(spec *declared.BotSpec) { spec.Agent.Model = model })
+}
+
+// SetAccounts has the Bot name run on accounts of its harness, by an
+// update after its current task as UpdateBot's.
+func (c *Client) SetAccounts(ctx context.Context, name string, accounts []string) error {
+	return c.editUnless(ctx, name, nil,
+		func(bot Described) bool { return slices.Equal(bot.object.Spec.Agent.Accounts, accounts) },
+		func(spec *declared.BotSpec) { spec.Agent.Accounts = accounts })
 }
 
 // edit changes the Bot name's object by change after its current task:

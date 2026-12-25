@@ -188,7 +188,7 @@ func TestDriver_ReportsWhatTheHarnessSaysOfItsAccountsUsageBeforeTheTasksEnd(t *
 	}, told.all())
 }
 
-func TestDriver_ReportsATaskStoppedOrCutShortByTheProcessEndingAsCancelled(t *testing.T) {
+func TestDriver_ReportsATaskStoppedAsCancelledAndOneInHandAsItsProcessEndsNotAtAll(t *testing.T) {
 	p := startAdapter(t)
 	mailbox, told := newFakeMailbox(), &taskReports{}
 	stop := startReporting(t, p, mailbox, told, nil)
@@ -202,8 +202,8 @@ func TestDriver_ReportsATaskStoppedOrCutShortByTheProcessEndingAsCancelled(t *te
 
 	assert.Equal(t, []string{
 		"started Message", "ended cancelled",
-		"started Message", "ended cancelled",
-	}, told.all())
+		"started Message",
+	}, told.all(), "the workspace may run it on, and the next process tells its end")
 }
 
 func TestDriver_FinishesTheTaskInHandWhileDrainedTakesNoOtherAndResumes(t *testing.T) {

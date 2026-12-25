@@ -3,6 +3,8 @@ package bot
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -138,7 +140,7 @@ func poll(ctx context.Context, client *hostingClient, o Options, assignments cha
 }
 
 // assign starts, stops and restarts parts to match the assignment (ASSIGN-3). A part is restarted
-// where its `bot` or `binding` changed, and a change of `drain` or `wake` reaches it as it runs (ASSIGN-4).
+// where its `bot` or `binding` changed, and a change of `drain`, `resume` or `wake` reaches it as it runs (ASSIGN-4).
 func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *reports) {
 	o := h.options
 	h.mu.Lock()
@@ -151,6 +153,7 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		name       string
 		generation int64
 		drain      bool
+		resume     string
 		wake       int64
 		binding    json.RawMessage
 	}
@@ -172,7 +175,7 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		}
 		v := h.judge(file, b.Bot, claimed)
 		v.key = a.Namespace + "\n" + canonical(b.Bot) + "\n" + canonical(b.Binding)
-		w := wanted{verdict: v, generation: head.Metadata.Generation, drain: b.Drain, wake: b.Wake, binding: b.Binding}
+		w := wanted{verdict: v, generation: head.Metadata.Generation, drain: b.Drain, resume: b.Resume, wake: b.Wake, binding: b.Binding}
 		if validBotName(file) == nil {
 			w.name = file
 		}
@@ -192,6 +195,7 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		// The flag is set before a part starts, so one that starts draining takes no message
 		// (DRAIN-1).
 		if w.name != "" {
+			reports.member(w.name).drain.Resume(w.resume)
 			reports.member(w.name).drain.Set(w.drain)
 			reports.member(w.name).wake.Set(w.wake)
 		}
@@ -201,6 +205,10 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		}
 		if present {
 			h.stopLocked(sl)
+			// The Bot's next part takes the message in hand again, unless there is none to take any.
+			if w.name != "" && (w.bot == nil || w.drain && w.resume == "") {
+				reports.member(w.name).cancel()
+			}
 		}
 		sl = &slot{key: w.key, binding: w.binding, HostSlot: HostSlot{File: file, Name: w.name, Generation: w.generation, Since: o.Now()}}
 		h.slots[file] = sl
@@ -331,8 +339,11 @@ func availabilityPath(bot string) string {
 // newTaskID is a DNS label new for each task (TASK-1).
 func newTaskID() string { return "t-" + strings.ToLower(rand.Text()) }
 
-// newItemID is a new identifier of an item, a DNS label (interface 9's ITEM-1).
-func newItemID() string { return "i-" + strings.ToLower(rand.Text()) }
+// itemID is the identifier of the item called id among those of the task of, a DNS label (interface 9's ITEM-1).
+func itemID(of, id string) string {
+	sum := sha256.Sum256([]byte(of + "\n" + id))
+	return "i-" + hex.EncodeToString(sum[:16])
+}
 
 func links(from []TaskLink) []daemon.Link {
 	var to []daemon.Link

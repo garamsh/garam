@@ -104,6 +104,7 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
     - `bot`, the Bot in interface 1's file form, as a JSON object that `manifest.Parse` takes, with its `metadata.namespace` and its `metadata.generation`;
     - `binding`, for a Bot a controller declared, the controller binding its `bot.garam.sh/managed-by` label names, in the schema of interface 12's BIND-1. It is absent for a Bot the place declared;
     - `drain`, true while the Bot is to drain (DRAIN-1), and absent otherwise;
+    - `resume`, since 0.10.0, only where `drain` is true, the identifier of the message whose task the stop waits for (DRAIN-3), and absent where the server knows none;
     - `wake`, since 0.8.0, a whole number of 1 or more that says the Bot's login came back (ASSIGN-4), and absent until one has.
 
   The answer is the whole assignment, never a change to an earlier one. A Bot absent from it is no longer the host's.
@@ -111,8 +112,8 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
   - **`after`** is the cursor of the assignment the client holds. Where it is absent, or is not the current cursor, the server MUST answer at once.
   - **Where it is the current cursor,** the server MUST hold the request while nothing changes, up to `wait` seconds, and answer at once on a change with the new cursor. Where the wait elapses with no change, it answers the same assignment under the same cursor.
   - **`wait`** is a whole number of seconds from 0 to 50, 50 where it is absent. Another value, or a parameter given twice, is answered 400 `invalid`.
-  - **A change** is a Bot assigned, unassigned, or changed in what ASSIGN-1 answers for it, `drain` and `wake` included.
-- **ASSIGN-3.** The client MUST run a part for each Bot of the latest assignment and no other: it starts a part for a Bot that came, stops the part of a Bot that left, and restarts the part of a Bot whose `bot` or `binding` changed. A change of `drain` or `wake` alone MUST NOT restart a part. A Bot that `manifest.Parse` refuses, or that names another namespace than `namespace`, is not run, and is reported with the reason `BotInvalid`.
+  - **A change** is a Bot assigned, unassigned, or changed in what ASSIGN-1 answers for it, `drain`, `resume` and `wake` included.
+- **ASSIGN-3.** The client MUST run a part for each Bot of the latest assignment and no other: it starts a part for a Bot that came, stops the part of a Bot that left, and restarts the part of a Bot whose `bot` or `binding` changed. A change of `drain`, `resume` or `wake` alone MUST NOT restart a part. A Bot that `manifest.Parse` refuses, or that names another namespace than `namespace`, is not run, and is reported with the reason `BotInvalid`.
 - **ASSIGN-4.** Since 0.8.0. `wake` ends a wait for a login. A Bot whose workspace is refused for want of its login asks for it again after a wait that doubles to 60 seconds, so a sign-in alone would be followed by up to a minute of nothing.
   - **The server** MUST raise a Bot's `wake` where the place last refused the Bot's workspace because of its login, and that login has come back: the person signed in, the engine confirmed the login, or the Bot is to go on with another account whose login is good. It MUST NOT raise it for a Bot refused for another reason. It MAY start again from nothing when it restarts.
   - **The client** MUST, on a change of `wake` alone, end the wait of a workspace whose last call interface 7 answered 503 `waiting_for_gateway`, ask again at once, also where that call's `Retry-After` is not over, and begin its waits from the shortest. A change that comes while the workspace is asked for counts for the refusal of that call. It MUST leave every other wait as it is, and a workspace that runs.
@@ -141,13 +142,13 @@ A task is one message a Bot's part handles, from taking it to being done with it
   - **`{task}`** is the host's identifier of the task, a DNS label, new for each task.
   - **The members.** `summary`, one line of 1 to 200 characters; `outcome`, absent while the task is in hand and otherwise `done`, `failed` or `cancelled`, an open enumeration of 1 to 32 lowercase letters, digits, `_` and `-` that starts with a letter; `links`, only with an `outcome`, at most 10 of `{"url", "title"}`, `title` optional, each `url` of scheme `http` or `https` and at most 2048 bytes. Since 0.3.0, `message`, optional, the identifier of the message the task handles: interface 12's MSG-1 `id` for a message given over that API, 1 to 128 of `A-Z a-z 0-9 . _ -`, not starting with a dot. A client that knows the message's identifier MUST send it in each report of the task, so the daemon can name a tool call's task (interface 12's CALL-2).
   - **What is refused.** What `CheckTask` refuses is answered 400 `invalid`, and nothing of it is taken. A name the place did not assign to the instance is answered 403 `unknown_bot`.
-- **TASK-2.** The client MUST report a task when its part takes the message, and again, with its `outcome`, when it is done with it. A task that a stop of the part cut short is `cancelled`. `summary` names the task: it MUST NOT hold any part of the message's body, nor a secret value. `links` holds what the Bot's agent adapter reports.
+- **TASK-2.** The client MUST report a task when its part takes the message, and again, with its `outcome`, when it is done with it. A task that a stop of the part cut short is `cancelled`. One that the next part of the Bot goes on with, as its workspace runs on, is not cut short: the part that takes its message again goes on with the same task. Nor does a client that ends report the task in hand: TASK-5 leaves that to the place, and the Bot's next host reports the task as one of its own when it takes the message again. `summary` names the task: it MUST NOT hold any part of the message's body, nor a secret value. `links` holds what the Bot's agent adapter reports.
 - **TASK-3.** The client MUST send a bot's task reports one at a time, in the order the events happened. It MUST repeat one that is answered 401, 429, 503 or another 5xx, or not answered, as AUTH-2 and REN-1 time it, until it is answered otherwise: a pending stop waits for the end (DRAIN-2). It MUST NOT repeat one answered 204, 400, 403 or 404.
 - **TASK-4.** A place that keeps a Bot's activity, as the daemon does (interface 12's ACT-1 to ACT-8), MUST keep it from these reports, timed by its own clock:
   - a task with no `outcome` becomes the task in hand, and one it replaces is recorded as `cancelled`;
   - a task with an `outcome` is recorded as finished with that report's `summary`, `outcome` and `links`, whether or not the place held it in hand;
   - a report of the task already in hand with no `outcome`, or of a task already recorded as finished, changes nothing.
-- **TASK-5.** Such a place MUST record the task in hand as `cancelled` when the host instance ends or restarts, or the Bot leaves its assignment.
+- **TASK-5.** Such a place MUST record the task in hand as `cancelled` when the host instance ends or restarts, or the Bot leaves its assignment. A place that ends the host because it ends itself need not.
 
 A place that keeps no activity takes the reports and answers 204.
 
@@ -202,7 +203,8 @@ A client of interface 12 may give a message files, each whole, that the Bot's ta
 ## Drain
 
 - **DRAIN-1.** While a Bot's `drain` is true, its part MUST take no new message for the Bot, from any source, and MUST let the task in hand run to its end and report it (TASK-2). The part keeps running and reporting its availability. When `drain` is absent again, as after interface 12's STOP-8, it takes messages again.
-- **DRAIN-2.** A server with a pending stop of a Bot, as interface 12's STOP-6 holds one, MUST answer the Bot with `drain` true while it has a task in hand. Once it has none, by a task's end or the host instance's, it MUST complete the stop and take the Bot from the assignment (interface 12's STOP-7 and STOP-3). A start before then MUST clear `drain`.
+- **DRAIN-2.** A server with a pending stop of a Bot, as interface 12's STOP-6 holds one, MUST answer the Bot with `drain` true while it has a task in hand. Once it has none, by a task's end or the host instance's, it MUST complete the stop and take the Bot from the assignment (interface 12's STOP-7 and STOP-3). A start before then MUST clear `drain`. A stop that waits over the server's own restart is interface 12's STOP-10.
+- **DRAIN-3.** Since 0.10.0. Where `resume` names a message, a part that has not taken it MUST take that message though `drain` is true, and no other: its task was begun by an earlier part or host. A part whose source gives it another first MUST NOT give the adapter a task of that one while `drain` is true. Where its source does not give the message, the part takes none, and reports the task it had in hand, if any, as `cancelled`: at once for a source it can ask by identifier, and otherwise after 5 minutes. A message that this client was done with is not taken again, whatever `resume` says.
 
 ## Limits
 
@@ -249,6 +251,7 @@ A client of interface 12 may give a message files, each whole, that the Bot's ta
 - **Release 0.8.0** adds `AssignedBot`'s `wake` (ASSIGN-4). A client of 0.7.0 ignores it (T-2), and a client of 0.8.0 at a server of 0.7.0 reads none: either waits as before. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **Release 0.9.0** adds the code `message_done` (ENV-4), so that a message removed while its client holds it never runs (garam-bot ADR 0113).
   - **A client of 0.8.0 at a server of 0.9.0** takes the refusal as a failure and asks again, so it gives the adapter no task of the message. The daemon serves this interface and runs its client in one binary, so the two move together.
+- **Release 0.10.0** adds `AssignedBot`'s `resume` (DRAIN-3, garam ADR-0395). A client of 0.9.0 ignores it (T-2) and takes no message while it drains, so the server's stop then waits as interface 12's STOP-10 bounds it. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the daemon and the cluster connector.
 

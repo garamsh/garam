@@ -220,6 +220,20 @@ func (s *service) TasksBegun(name string) []string {
 	return bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), name)).Unfinished()
 }
 
+func (s *service) KeepTaskEnd(name string, events []agent.Event) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	records, err := s.recordsLocked(name)
+	if err == nil {
+		_, err = records.KeepEnd(events)
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+
+	return nil
+}
+
 func (s *service) TaskInHand(name string, begun []string) bool {
 	s.mu.Lock()
 	busy := s.activity[name].busy()
@@ -292,6 +306,9 @@ func (s *service) EndForgottenMessages(name string, ids []string) (runs []string
 				return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
 			}
 		}
+	}
+	if s.stops[name] == stopPending && !a.busy() && slices.Contains(ids, s.awaited[name]) {
+		s.completeStopLocked(name)
 	}
 	if inHand {
 		a.cancel(s.clock())

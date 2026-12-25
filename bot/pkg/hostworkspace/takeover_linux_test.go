@@ -2,6 +2,7 @@ package hostworkspace
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net"
@@ -11,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -54,7 +56,8 @@ func testRunner(dir string) int {
 // adapterState is the file of what the test's adapter says of its session; without it there is none.
 const adapterState = "/workspace/session"
 
-// testAdapter is a workspace's adapter that answers for one session. Told to stop, it takes a second.
+// testAdapter is a workspace's adapter that answers for one session, whose events are the file of its state's
+// name and .events. Told to stop, it takes a second.
 func testAdapter() int {
 	stops := make(chan os.Signal, 1)
 	signal.Notify(stops, syscall.SIGTERM)
@@ -65,6 +68,12 @@ func testAdapter() int {
 			w.WriteHeader(http.StatusUnauthorized)
 		case err != nil:
 			w.WriteHeader(http.StatusNotFound)
+		case strings.HasSuffix(r.URL.Path, "/events"):
+			var events []agent.Event
+			if raw, err := os.ReadFile(adapterState + ".events"); err == nil && r.URL.Query().Get("after") == "0" {
+				_ = json.Unmarshal(raw, &events)
+			}
+			writeJSON(w, agent.EventPage{Events: events, Next: 9})
 		default:
 			writeJSON(w, agent.Session{ID: botsession.ID, State: agent.SessionState(state)})
 		}
@@ -494,4 +503,115 @@ func TestAwaitSandbox_ReturnsOnceNoneOfItsProcessesIsLeft(t *testing.T) {
 	assert.GreaterOrEqual(t, time.Since(began), 500*time.Millisecond)
 	assert.Less(t, time.Since(began), runnerAnswers)
 	awaitSandbox(filepath.Join(shortDir(t), "none"))
+}
+
+// ranTasks has the test's adapter say that its session ran the task "before", and the task "last" that ended
+// where ended.
+func ranTasks(t *testing.T, p *Provider, name v1alpha1.Name, ended bool) {
+	t.Helper()
+	events := []agent.Event{
+		{Seq: 1, Task: "before", Type: agent.EventTaskDone, Outcome: agent.OutcomeCompleted},
+		{Seq: 2, Task: "last", Type: agent.EventMessage, Text: "said"},
+	}
+	if ended {
+		events = append(events, agent.Event{Seq: 3, Task: "last", Type: agent.EventTaskDone, Outcome: agent.OutcomeCompleted})
+	}
+	raw, err := json.Marshal(events)
+	require.NoError(t, err)
+	require.NoError(t, p.WriteFile(t.Context(), name, adapterState+".events", raw))
+}
+
+func TestTaskEnd_IsWhatARunnerKeptThatEndedByItself(t *testing.T) {
+	for name, ended := range map[string]bool{"the task ended": true, "the task runs still": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cfg, u := outlivedConfig(t)
+			before := newTestProvider(t, cfg)
+			running(t, before, "one", v1alpha1.Spec{})
+			says(t, before, "one", agent.SessionWorking)
+			ranTasks(t, before, "one", ended)
+			require.NoError(t, before.Close())
+			require.NoError(t, u.all()[0].cmd.Process.Signal(syscall.SIGTERM))
+			<-u.all()[0].gone
+
+			p := newTestProvider(t, cfg)
+			waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+			events, err := p.TaskEnd("one")
+			require.NoError(t, err)
+			if !ended {
+				assert.Empty(t, events, "it is to run again")
+				return
+			}
+			require.Len(t, events, 2)
+			assert.Equal(t, "last", events[0].Task)
+			assert.Equal(t, "said", events[0].Text)
+			assert.Equal(t, agent.OutcomeCompleted, events[1].Outcome)
+			_, err = os.Stat(filepath.Join(cfg.dir("one"), "data", taskEndFile))
+			require.ErrorIs(t, err, os.ErrNotExist, "no program of the workspace writes it")
+
+			require.NoError(t, p.DropTaskEnd("one"))
+			require.NoError(t, p.DropTaskEnd("one"))
+			events, err = p.TaskEnd("one")
+			require.NoError(t, err)
+			assert.Empty(t, events)
+		})
+	}
+}
+
+func TestTaskEnd_IsKeptByARunnerNobodyHoldsAndByOneThatFinishes(t *testing.T) {
+	kept := func(t *testing.T, p *Provider) {
+		t.Helper()
+		events, err := p.TaskEnd("one")
+		require.NoError(t, err)
+		assert.Len(t, events, 2)
+	}
+	t.Run("nobody holds it", func(t *testing.T) {
+		t.Parallel()
+		requireSandbox(t)
+		cfg := testConfig(t)
+		cfg.Entrypoint = []string{cfg.Helper, "adapter"}
+		p := newTestProvider(t, cfg)
+		inProcess(p, func(r *runner) { r.lease = time.Second })
+		running(t, p, "one", v1alpha1.Spec{})
+		says(t, p, "one", agent.SessionIdle)
+		ranTasks(t, p, "one", true)
+		run := runOf(p, "one")
+		processes := sandboxProcesses(t, run)
+		run.runner.close()
+		require.Eventually(t, func() bool { return left(processes) == 0 }, 10*time.Second, 10*time.Millisecond)
+		kept(t, p)
+	})
+	t.Run("another version's", func(t *testing.T) {
+		t.Parallel()
+		cfg, u := outlivedConfig(t)
+		before := newTestProvider(t, cfg)
+		running(t, before, "one", v1alpha1.Spec{})
+		says(t, before, "one", agent.SessionIdle)
+		ranTasks(t, before, "one", true)
+		require.NoError(t, before.Close())
+		ofALaterProtocol(t, cfg, u)
+		p := newTestProvider(t, cfg)
+		waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+		require.Len(t, u.all(), 2)
+		kept(t, p)
+	})
+}
+
+func TestForgetRuns_DropsTheEndKeptOfARunOfThem(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", v1alpha1.Spec{})
+	path := filepath.Join(cfg.dir("one"), taskEndFile)
+	require.NoError(t, saveTaskEnd(path, []agent.Event{{Seq: 1, Task: "m1", Type: agent.EventTaskDone}}))
+	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2"}))
+	assert.FileExists(t, path)
+	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2", "m1"}))
+	assert.NoFileExists(t, path)
+
+	require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
+	_, err := p.TaskEnd("one")
+	require.Error(t, err)
+	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2"}))
+	assert.NoFileExists(t, path, "one that cannot be read may be of them")
 }

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -35,13 +36,15 @@ type MessageRecord struct {
 	// MovedTo is the engine account the Bot had gone on to by itself when the message's task ran (MSG-13).
 	MovedTo string `json:"movedTo,omitempty"`
 
-	// Retry, Said and Tried are the host's and the daemon's exchange over a task that failed where it may
+	// Retry, Said, Tried and Attempt are the host's and the daemon's exchange over a task that failed where it may
 	// run again on another engine account (ADR 0072), and no client's. Retry is RetryAsked while the host
 	// waits for the daemon's answer, then RetryRun or RetryNot, and empty once the message is done. Said is
 	// the text of the run that failed, for the daemon to read. Tried holds the accounts the message ran on.
 	Retry string   `json:"retry,omitempty"`
 	Said  string   `json:"said,omitempty"`
 	Tried []string `json:"tried,omitempty"`
+	// Attempt is how often the task was run again so far, which names the run in hand to a later host.
+	Attempt int `json:"attempt,omitempty"`
 }
 
 // The values of a record's Retry.
@@ -121,7 +124,7 @@ func (r *MessageRecords) Finish(id string, outcome agent.Outcome, result string,
 	if err := r.replace(record); err != nil {
 		return fmt.Errorf("keep the result of the message %s: %w", id, err)
 	}
-	return nil
+	return r.dropEnd(id)
 }
 
 // Start records that the task of id began at startedAt. An id with no record, a message no daemon gave,
@@ -170,6 +173,9 @@ func (r *MessageRecords) Answer(id, retry string, tried []string) error {
 		return nil
 	}
 	record.Retry, record.Tried = retry, tried
+	if retry == RetryRun {
+		record.Attempt++
+	}
 	if err := r.replace(record); err != nil {
 		return fmt.Errorf("answer the retry of the message %s: %w", id, err)
 	}
@@ -184,9 +190,62 @@ const (
 	// loginStoppedFile is there from when the daemon stops the Bot's workspace over its engine's login
 	// until the host has dealt with the run that was cut short. The daemon alone makes it.
 	loginStoppedFile = ".login-stopped"
+	// endFile holds the events of a run that ended with no host to read them. The daemon alone writes it, and
+	// the message's end removes it.
+	endFile = ".end"
 	// ranOnFile holds the engine account the Bot's last message ran on. The daemon alone writes it.
 	ranOnFile = ".ran-on"
 )
+
+// KeepEnd keeps the events of a run that ended with no host to read them, for the host that is given the
+// message again. A run of no message that waits for its end is not kept, and it answers whether it was one.
+func (r *MessageRecords) KeepEnd(events []agent.Event) (kept bool, err error) {
+	if len(events) == 0 || !slices.ContainsFunc(r.Unfinished(), func(id string) bool {
+		return slices.Contains(r.RunsOf(id), events[0].Task)
+	}) {
+		return false, nil
+	}
+	data, err := json.Marshal(events)
+	if err != nil {
+		return false, err
+	}
+
+	return true, r.note(endFile, string(data))
+}
+
+// EndOf are the events KeepEnd keeps of run, none where it keeps none.
+func (r *MessageRecords) EndOf(run string) ([]agent.Event, error) {
+	data, err := os.ReadFile(filepath.Join(r.dir, endFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the end of a run: %w", err)
+	}
+	var events []agent.Event
+	if err := json.Unmarshal(data, &events); err != nil {
+		return nil, fmt.Errorf("read the end of a run: %w", err)
+	}
+	if len(events) == 0 || events[0].Task != run {
+		return nil, nil
+	}
+
+	return events, nil
+}
+
+// dropEnd removes what KeepEnd keeps of a run of the message id.
+func (r *MessageRecords) dropEnd(id string) error {
+	for _, run := range r.RunsOf(id) {
+		if events, err := r.EndOf(run); err == nil && events == nil {
+			continue
+		}
+		if err := os.Remove(filepath.Join(r.dir, endFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("drop the end of a run of the message %s: %w", id, err)
+		}
+	}
+
+	return nil
+}
 
 // Acted records that the task of id called a tool, so that a later host knows it too.
 func (r *MessageRecords) Acted(id string) error { return r.note(actedFile, id) }
@@ -343,7 +402,7 @@ func (r *MessageRecords) Remove(id string) error {
 	if err := os.Remove(r.path(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove the message %s: %w", id, err)
 	}
-	return nil
+	return r.dropEnd(id)
 }
 
 // path is the file of id's record. Its suffix keeps an id of "." or ".." a file's name.
@@ -454,7 +513,7 @@ func (r *MessageRecords) RunsOf(id string) []string {
 	record, _ := r.Get(id)
 	runs := []string{id}
 	// The last account tried is noted only once its run failed.
-	for attempt := range len(record.Tried) + 1 {
+	for attempt := range max(len(record.Tried), record.Attempt) + 1 {
 		runs = append(runs, taskRun(id, attempt+1))
 	}
 

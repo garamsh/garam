@@ -20,9 +20,12 @@ const stateFile = "state.json"
 // origin api, and the stop flags. It holds no registration and no key (REG-6, CRED-3), and interface
 // 1 names a secret only by reference (SEC-1), so it holds no secret value.
 type kept struct {
-	PlaceID  string             `json:"placeId"`
-	Objects  []keptObject       `json:"objects"`
-	Stopped  []string           `json:"stopped"`
+	PlaceID string       `json:"placeId"`
+	Objects []keptObject `json:"objects"`
+	Stopped []string     `json:"stopped"`
+	// Stopping holds, for each of Stopped whose stop is pending, the message of the task it waits for. A
+	// daemon that does not know it completes the stop.
+	Stopping map[string]string  `json:"stopping,omitempty"`
 	Bindings []v1alpha1.Binding `json:"bindings"`
 	// BotUIDs is the identity of each Bot by its name, which names its workspaces.
 	BotUIDs map[string]string `json:"botUids,omitempty"`
@@ -74,6 +77,14 @@ func (s *service) load() (kept, error) {
 // saveLocked writes what DMN-4 keeps to the state directory, whole or not at all. s.mu is held.
 func (s *service) saveLocked() error {
 	k := kept{PlaceID: s.placeID, Objects: []keptObject{}, Stopped: slices.Sorted(maps.Keys(s.stops)), Bindings: []v1alpha1.Binding{}}
+	for name, to := range s.stops {
+		if message := s.awaited[name]; to == stopPending && message != "" {
+			if k.Stopping == nil {
+				k.Stopping = map[string]string{}
+			}
+			k.Stopping[name] = message
+		}
+	}
 	for _, key := range slices.Sorted(maps.Keys(s.objects)) {
 		if o := s.objects[key]; o.origin == v1alpha1.OriginAPI {
 			k.Objects = append(k.Objects, keptObject{Source: o.source, Generation: o.value.GetGeneration()})
@@ -183,9 +194,10 @@ func (s *service) restoreObjectsLocked(objects []keptObject) bool {
 	return dropped
 }
 
-// restoreStoppedLocked sets the kept stop flags of the Bots the place holds. It reports whether it
-// dropped one. s.mu is held.
-func (s *service) restoreStoppedLocked(names []string) bool {
+// restoreStoppedLocked sets the kept stop flags of the Bots the place holds, and has each stop that was pending
+// on the task of a message of stopping wait for it still (STOP-10). It reports whether what is kept changes
+// with it. s.mu is held.
+func (s *service) restoreStoppedLocked(names []string, stopping map[string]string) bool {
 	dropped := false
 	for _, name := range names {
 		o, ok := s.objects[v1alpha1.KindBot+"/"+name]
@@ -193,8 +205,12 @@ func (s *service) restoreStoppedLocked(names []string) bool {
 			dropped = true
 			continue
 		}
-		// A restart completes a pending stop (STOP-10).
-		s.stops[name] = stopDone
+		s.stops[name], s.awaited[name] = stopPending, stopping[name]
+		if !s.stopWaitsLocked(name) {
+			dropped = dropped || stopping[name] != ""
+			s.stops[name] = stopDone
+			delete(s.awaited, name)
+		}
 		if ok {
 			s.writeStatus(o)
 		}

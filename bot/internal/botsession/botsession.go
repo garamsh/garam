@@ -30,18 +30,30 @@ const (
 	Working
 )
 
-// Of asks the adapter that dial reaches, with the token it takes.
-func Of(ctx context.Context, dial func(context.Context) (net.Conn, error), token string) Work {
-	client := &http.Client{Transport: &http.Transport{
+// Dial opens a connection to the workspace's adapter.
+type Dial func(context.Context) (net.Conn, error)
+
+func clientOf(dial Dial) *http.Client {
+	return &http.Client{Transport: &http.Transport{
 		DialContext:       func(ctx context.Context, _, _ string) (net.Conn, error) { return dial(ctx) },
 		DisableKeepAlives: true,
 	}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://adapter"+agent.PathPrefix+"sessions/"+ID, nil)
+}
+
+// get asks the adapter for path, and answers its response, which the caller closes.
+func get(ctx context.Context, client *http.Client, token, path string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://adapter"+agent.PathPrefix+path, nil)
 	if err != nil {
-		return Working
+		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	res, err := client.Do(req)
+
+	return client.Do(req)
+}
+
+// Of asks the adapter that dial reaches, with the token it takes.
+func Of(ctx context.Context, dial Dial, token string) Work {
+	res, err := get(ctx, clientOf(dial), token, "sessions/"+ID)
 	if err != nil {
 		return Working
 	}

@@ -52,7 +52,7 @@ type member struct {
 	// latest is the availability to report, nil while the bot is not assigned.
 	latest *hosting.Report
 	tasks  []taskReport
-	// task, summary and message are the task in hand.
+	// task, summary and message are the task in hand, task empty where there is none.
 	task, summary, message string
 	closing                bool
 	// noItems is set once the place answered an item 404, as a server of an earlier release does, so
@@ -165,16 +165,46 @@ func (m *member) report(next hosting.Report) {
 	m.mu.Unlock()
 }
 
-// unassigned ends the availability reports of a bot the host no longer has.
+// unassigned ends the availability reports of a bot the host no longer has, and its task in hand.
 func (m *member) unassigned() {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.latest = nil
+	m.cancelLocked()
+	m.mu.Unlock()
+	signal(m.queued)
 }
 
-// TaskStarted queues the report of a task taken (TASK-2).
+// cancel ends the task in hand of a part that ended and that no other goes on with.
+func (m *member) cancel() {
+	m.mu.Lock()
+	m.cancelLocked()
+	m.mu.Unlock()
+	signal(m.queued)
+}
+
+// cancelLocked queues the end of a task in hand that no part goes on with (TASK-2). m.mu is held.
+func (m *member) cancelLocked() {
+	if m.task != "" {
+		m.endLocked(TaskCancelled, nil)
+	}
+}
+
+func (m *member) endLocked(outcome TaskOutcome, from []TaskLink) {
+	m.tasks = append(m.tasks, taskReport{id: m.task, task: hosting.Task{
+		Summary: m.summary, Outcome: string(outcome), Links: links(from), Message: m.message,
+	}})
+	m.task = ""
+}
+
+// TaskStarted queues the report of a task taken (TASK-2). A part started again that takes the message of the
+// task in hand goes on with that task.
 func (m *member) TaskStarted(summary, message string) {
 	m.mu.Lock()
+	if m.task != "" && message != "" && message == m.message {
+		m.mu.Unlock()
+		return
+	}
+	m.cancelLocked()
 	m.task, m.summary, m.message = newTaskID(), summary, message
 	m.tasks = append(m.tasks, taskReport{id: m.task, task: hosting.Task{Summary: summary, Message: message}})
 	m.mu.Unlock()
@@ -184,9 +214,10 @@ func (m *member) TaskStarted(summary, message string) {
 // TaskEnded queues the report of the task in hand's end (TASK-2).
 func (m *member) TaskEnded(outcome TaskOutcome, from []TaskLink) {
 	m.mu.Lock()
-	m.tasks = append(m.tasks, taskReport{id: m.task, task: hosting.Task{
-		Summary: m.summary, Outcome: string(outcome), Links: links(from), Message: m.message,
-	}})
+	// The task of a message that did not come again may be another host's, which the place knows of.
+	if m.task != "" {
+		m.endLocked(outcome, from)
+	}
 	m.mu.Unlock()
 	signal(m.queued)
 }
@@ -199,6 +230,8 @@ func (m *member) Item(id, summary string, outcome TaskOutcome, steps []string) {
 		m.mu.Unlock()
 		return
 	}
+	// The place holds an item of a task that ended with the host as cancelled, so one of another task is another.
+	id = itemID(m.task, id)
 	next := taskReport{id: m.task, itemID: id, item: &hosting.Item{Summary: summary, Outcome: string(outcome), Steps: steps}}
 	if last := len(m.tasks) - 1; last >= 1 && m.tasks[last].item != nil && m.tasks[last].itemID == id && m.tasks[last].item.Outcome == "" {
 		m.tasks[last] = next

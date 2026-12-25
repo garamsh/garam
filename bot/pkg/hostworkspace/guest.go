@@ -264,7 +264,7 @@ func (c *guestClient) dial(ctx context.Context, port uint16) (net.Conn, error) {
 func (c *guestClient) work(ctx context.Context) botsession.Work {
 	ctx, cancel := context.WithTimeout(ctx, runnerAnswers)
 	defer cancel()
-	token, err := c.readFile(ctx, agent.TokenPath)
+	dial, token, err := c.adapter(ctx)
 	switch {
 	case errors.Is(err, v1alpha1.ErrFileNotFound):
 		return botsession.None
@@ -272,7 +272,28 @@ func (c *guestClient) work(ctx context.Context) botsession.Work {
 		return botsession.Working
 	}
 
-	return botsession.Of(ctx, func(ctx context.Context) (net.Conn, error) { return c.dial(ctx, agent.Port) }, string(bytes.TrimSpace(token)))
+	return botsession.Of(ctx, dial, token)
+}
+
+// taskEnd is the end of the last task the workspace's adapter ran for its Bot, none where that has none.
+func (c *guestClient) taskEnd(ctx context.Context) ([]agent.Event, error) {
+	dial, token, err := c.adapter(ctx)
+	if errors.Is(err, v1alpha1.ErrFileNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return botsession.End(ctx, dial, token)
+}
+
+// adapter is how the workspace's adapter is reached, and the token it takes. It answers
+// v1alpha1.ErrFileNotFound where that was given none.
+func (c *guestClient) adapter(ctx context.Context) (botsession.Dial, string, error) {
+	token, err := c.readFile(ctx, agent.TokenPath)
+
+	return func(ctx context.Context) (net.Conn, error) { return c.dial(ctx, agent.Port) }, string(bytes.TrimSpace(token)), err
 }
 
 // bufferedConn reads first what the response's reader holds past the response.

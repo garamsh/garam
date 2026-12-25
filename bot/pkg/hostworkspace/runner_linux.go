@@ -159,10 +159,28 @@ func (r *runner) end(why string, still func() bool) bool {
 	r.mu.Unlock()
 	if ending && run != nil {
 		r.log.Warn("the workspace ends", "workspace", run.launch.Workspace, "reason", why)
+		run.keepTaskEnd()
 		run.end(leaseGrace)
 	}
 
 	return ending
+}
+
+// keepTaskEnd keeps the end of the Bot's last task, which nobody may have read. A task that runs still has none:
+// it is given to the next sandbox.
+func (s *sandboxRun) keepTaskEnd() {
+	if s.launch.TaskEnd == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), taskEndWait)
+	defer cancel()
+	events, err := s.guest.taskEnd(ctx)
+	if err == nil && len(events) > 0 {
+		err = saveTaskEnd(string(s.launch.TaskEnd), events)
+	}
+	if err != nil {
+		s.log.Warn("the end of the bot's last task is not kept; one that nobody read runs again", "error", err)
+	}
 }
 
 // ownAccount accepts the connections of this process's own account alone, as the kernel names it.

@@ -165,8 +165,8 @@ func (p *Provider) leftovers(name v1alpha1.Name) runnerLaunch {
 }
 
 // runnerEnds bounds the end of a runner that ends by itself, longer than it waits for its engine to renew the
-// login and its sandbox then takes to end.
-const runnerEnds = renewalWait + leaseGrace + 4*stopMargin
+// login, reads the end of the last task and its sandbox then takes to end.
+const runnerEnds = renewalWait + taskEndWait + leaseGrace + 4*stopMargin
 
 // awaitEnd has the run over once its runner, which ends by itself, has. Its engine renews no login any more.
 func (p *Provider) awaitEnd(run *process, name v1alpha1.Name) {

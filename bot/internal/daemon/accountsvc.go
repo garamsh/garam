@@ -235,8 +235,11 @@ type taskAccount struct {
 // on no account notes none. s.mu is held.
 func (s *service) taskStartedLocked(name, task string) {
 	decl, held := s.botLocked(name)
+	runs := s.goesOnUnreportedLocked(name)
+	delete(s.goesOn, name)
 	if id, ok := s.using[name]; ok && held {
-		s.ranOn[name] = taskAccount{task: task, account: id, model: taskModel(decl), signIns: s.guard.signInsTo(decl.Spec.Agent.Harness, id)}
+		// The host asks for no login for a task that its workspace runs already.
+		s.ranOn[name] = taskAccount{task: task, account: id, model: taskModel(decl), signIns: s.guard.signInsTo(decl.Spec.Agent.Harness, id), letRun: runs}
 		return
 	}
 	delete(s.ranOn, name)
@@ -402,12 +405,39 @@ func (s *service) moveBotsLocked(harness string) {
 	}
 }
 
+func (s *service) WorkspaceGoesOn(name, account string, works bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if account != "" {
+		// The one chosen for it now is for its next workspace.
+		s.using[name] = account
+	}
+	if !works {
+		return
+	}
+	if !s.activity[name].busy() {
+		s.goesOn[name] = s.opts.Now()
+	} else if ran, ok := s.ranOn[name]; ok {
+		// Also where its next workspace was just refused for its login.
+		ran.letRun = true
+		s.ranOn[name] = ran
+	}
+}
+
+// goesOnUnreportedLocked reports whether the Bot's workspace runs a task that its host has yet to report. One
+// that is not reported in time was of a message that came no more. s.mu is held.
+func (s *service) goesOnUnreportedLocked(name string) bool {
+	since, ok := s.goesOn[name]
+
+	return ok && s.opts.Now().Sub(since) < awaitedMost
+}
+
 // worksLocked reports whether the Bot has a task in hand that runs, or may: one of a message whose host
 // has yet to ask for the login (LoginWaits) does not. s.mu is held.
 func (s *service) worksLocked(name string) bool {
 	a := s.activity[name]
 
-	return a.busy() && (s.guard == nil || s.ranOn[name].letRun || !bot.ValidTaskID(a.message()))
+	return !a.busy() && s.goesOnUnreportedLocked(name) || a.busy() && (s.guard == nil || s.ranOn[name].letRun || !bot.ValidTaskID(a.message()))
 }
 
 // moveBotLocked moves the Bot that uses an account to the one it is to run on now, where that is

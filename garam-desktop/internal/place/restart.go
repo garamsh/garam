@@ -21,7 +21,7 @@ func (c *Client) Restart(ctx context.Context, name string) error {
 	if err := c.sleep(ctx, removal); err != nil {
 		return fmt.Errorf("%s is stopped and was not started again: %w", name, err)
 	}
-	if _, err := c.Start(ctx, name); err != nil {
+	if err := c.startAgain(ctx, name); err != nil {
 		return fmt.Errorf("%s is stopped and was not started again: %w", name, err)
 	}
 	return nil

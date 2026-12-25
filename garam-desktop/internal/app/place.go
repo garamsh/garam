@@ -71,9 +71,10 @@ func WithChats(chats chatEnder) PlaceOption { return func(s *PlaceService) { s.c
 // in the system's file manager. A bot it makes is
 // declared to garam as the person's own, and one it deletes is deleted
 // there, through personal, which is nil where this PC has no account.
+// seats is nil where no bot fills a seat.
 func NewPlaceService(client *place.Client, personal personalRecord,
-	reveal func(folder string) error, opts ...PlaceOption) *PlaceService {
-	s := &PlaceService{client: client, personal: personal, reveal: reveal}
+	reveal func(folder string) error, seats SeatBots, opts ...PlaceOption) *PlaceService {
+	s := &PlaceService{client: client, personal: personal, reveal: reveal, seats: seats}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -256,11 +257,6 @@ func (s *PlaceService) CreateBot(ctx context.Context, name string, form place.Se
 // SeatBots says which bots fill a seat of an organization.
 type SeatBots interface {
 	Seated(ctx context.Context, bot string) (bool, error)
-}
-
-// WithSeats has a seat's bot keep what its seat gives it.
-func WithSeats(seats SeatBots) PlaceOption {
-	return func(s *PlaceService) { s.seats = seats }
 }
 
 // seatKeeps refuses a form that changes what a seat's bot is told, or

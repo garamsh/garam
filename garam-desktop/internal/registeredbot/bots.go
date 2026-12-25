@@ -35,6 +35,12 @@ type Hub interface {
 	// DeveloperMode says whether this PC runs bots with no sandbox, and
 	// whether it could tell.
 	DeveloperMode(ctx context.Context) (on, known bool)
+	// OldDaemon says the daemon answers and is of a release that does
+	// not say whether it runs bots with no sandbox.
+	OldDaemon(ctx context.Context) bool
+	// StartOwed starts bot where a change of it stopped it and could not
+	// start it again.
+	StartOwed(ctx context.Context, bot string) error
 	// Rename has bot called name on this PC.
 	Rename(ctx context.Context, bot, name string) error
 	// SetSOUL has bot be told soul, after its current task.

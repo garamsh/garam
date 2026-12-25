@@ -1097,7 +1097,13 @@ hub decides is how a bot reaches them:
     its bot and carries nothing for it. A PC that runs bots with no
     sandbox accepts no seat and stops a seat's bot. It stops one before
     garam is asked anything, so a PC cut off or signed out does too,
-    and the daemon client refuses to start or wake it.
+    and the daemon client refuses to start or wake it; `NewHub` gives
+    the client that guard. A daemon too old to say which it runs is
+    answered as one to update. A bot that a change stopped and the
+    guard refused to start again is started at a later sync; the app
+    remembers it only while it runs.
+  - A choice made for instructions that have since changed makes no
+    bot, and the seat is shown as one to bring here again.
   - The bot is told a later version of its instructions only once its
     owner accepted it, and then takes that version's name. A change of
     its instructions on this PC, and an engine a seat does not allow,

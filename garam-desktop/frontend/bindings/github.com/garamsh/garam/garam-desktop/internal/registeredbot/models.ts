@@ -314,6 +314,13 @@ export interface SeatView {
      * Paused is why this PC does not carry for Bot, empty where it does.
      */
     "paused": Paused;
+
+    /**
+     * BringAgain says this PC is to make the seat's bot of a choice
+     * made for instructions that have changed since, so the owner brings
+     * the bot here again.
+     */
+    "bringAgain": boolean;
 }
 
 /**

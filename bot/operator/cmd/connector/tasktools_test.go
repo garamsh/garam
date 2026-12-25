@@ -180,7 +180,9 @@ func TestTaskTools_TakeATokenOfTheBotAtTheRelayedPathAndSurviveARestart(t *testi
 		assert.Contains(t, answer.Body.String(), `"name":"`+name+`"`)
 	}
 	// name_work is a PC's to serve: the connector does not list it.
-	listedHere := slices.DeleteFunc(slices.Clone(harnesscontext.AlwaysLoaded), func(name string) bool { return name == hubtool.NameWork })
+	listedHere := slices.DeleteFunc(slices.Clone(harnesscontext.AlwaysLoaded), func(name string) bool {
+		return name == hubtool.NameWork
+	})
 	assert.ElementsMatch(t, listedHere, alwaysLoaded(t, answer.Body.String()),
 		"the tools a harness that searches is sent all the same (bot ADR 0111)")
 	for _, other := range []string{"/", interface8.ControllerPath + "mail", interface8.ToolsPath + bottasks.Tool} {

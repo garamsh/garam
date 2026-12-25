@@ -256,7 +256,7 @@ export function PageTree({
             "group/item relative flex h-8 cursor-pointer items-center gap-2.5 rounded-md pr-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
             current === p.id
               ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-              : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
+              : "text-sidebar-foreground hover:bg-sidebar-accent/60",
             dragging === p.id && "opacity-40",
             mark === "inside" && "bg-primary/10 ring-1 ring-primary/40",
             mark === "before" && "shadow-[0_-2px_0_0_var(--color-primary)]",

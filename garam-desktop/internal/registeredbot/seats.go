@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -299,7 +300,7 @@ func (s *service) make(ctx context.Context, seat Seat, r Registration, ok bool) 
 			return "", errors.Join(err, s.hub.Remove(ctx, bot))
 		}
 	}
-	r.Seat, r.Bot, r.Personal, r.Name = seat.ID, bot, kept.Personal, terms.Name
+	r.Seat, r.Bot, r.Personal, r.Name, r.Gone = seat.ID, bot, kept.Personal, terms.Name, false
 	r.SoulVersion, r.SOUL, r.WorkspaceKind = terms.Version, terms.Instructions, kept.WorkspaceKind
 	// An application made before seats was cut off or not yet accepted;
 	// its bot starts here as a new one does.
@@ -310,6 +311,8 @@ func (s *service) make(ctx context.Context, seat Seat, r Registration, ok bool) 
 	if err := s.repository.Forget(ctx, seat.Organization, seat.ID); err != nil {
 		return r.ID, err
 	}
+	// A new bot has had none of the memory garam holds brought to it.
+	delete(s.brought, r.ID)
 	return r.ID, s.activate(ctx, r, Remote{SoulVersion: r.SoulVersion})
 }
 
@@ -441,9 +444,10 @@ func (s *service) Bring(ctx context.Context, org, id string, c Choice) error {
 	if err != nil {
 		return err
 	}
-	// A bot this PC kept comes back as it was; only a PC with none asks
-	// what to make it of.
-	if r, ok := held(all, seat); !ok || r.Bot == "" {
+	// A bot this PC kept comes back as it was; only a PC with none, or
+	// whose bot was deleted, asks what to make it of.
+	r, ok := held(all, seat)
+	if !ok || r.Bot == "" || r.Gone {
 		if c, err = s.checked(ctx, c); err != nil {
 			return err
 		}
@@ -461,6 +465,14 @@ func (s *service) Bring(ctx context.Context, org, id string, c Choice) error {
 			return errorx.Wrap(err, "bring the bot to this PC")
 		}
 		if err := sameSeat(seat, org, id); err != nil {
+			return err
+		}
+	}
+	if ok && r.Gone {
+		// The deleted bot is let go of, so that the choice makes a new one
+		// and the seat is not given up for it.
+		r.Seat, r.Bot, r.Gone = id, "", false
+		if err := s.repository.Save(ctx, r); err != nil {
 			return err
 		}
 	}
@@ -583,10 +595,30 @@ func (s *service) BotDeleted(ctx context.Context, bot string) error {
 			continue
 		}
 		if r.Paused != PausedElsewhere {
-			failed = errors.Join(failed, s.giveUp(ctx, r))
+			failed = errors.Join(failed, s.giveUpHere(ctx, r))
 		}
 	}
 	return failed
+}
+
+// giveUpHere gives up the seat of r's deleted bot as the organization
+// answers it now: a seat that moved to another PC since it was last read
+// runs another bot, which is not taken out. A seat that cannot be read
+// is left to a later Sync.
+func (s *service) giveUpHere(ctx context.Context, r Registration) error {
+	if r.Seat == "" {
+		return nil
+	}
+	seat, err := s.seat(ctx, r.Organization, func(seat Seat) bool { return seat.ID == r.Seat })
+	switch {
+	case errors.Is(err, ErrSeatChanged):
+		return nil
+	case err != nil:
+		return errorx.Wrap(err, "read the deleted bot's seat")
+	case seat.State != SeatFilled || (seat.PC != nil && seat.PC.ID != s.pc.ID):
+		return nil
+	}
+	return s.giveUp(ctx, r)
 }
 
 // giveUp takes a deleted bot out of the seat it fills. A later Sync
@@ -630,13 +662,48 @@ func (s *service) sandboxed(ctx context.Context) error {
 	return ErrDeveloperMode
 }
 
+// HoldSeats implements Service.
+func (s *service) HoldSeats(ctx context.Context) (func(context.Context), error) {
+	done, err := s.alone(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	all, err := s.repository.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var held []func(context.Context) error
+	resume := func(ctx context.Context) {
+		for _, start := range held {
+			if err := start(ctx); err != nil {
+				slog.WarnContext(ctx, "a seat's bot stopped for developer mode was not started again", "error", err)
+			}
+		}
+	}
+	for _, r := range seatsBots(all) {
+		start, err := s.hub.Hold(ctx, r.Bot)
+		if err != nil {
+			resume(ctx)
+			return nil, errorx.Wrap(err, fmt.Sprintf("stop the seat's bot %q", r.Name))
+		}
+		held = append(held, start)
+	}
+	return resume, nil
+}
+
+// seatsBots are the registrations whose bot fills a seat.
+func seatsBots(all []Registration) []Registration {
+	return slices.DeleteFunc(slices.Clone(all), func(r Registration) bool {
+		return r.Seat == "" || r.Bot == "" || r.State == StateEnded
+	})
+}
+
 // haltUnsandboxed stops the seats' bots of a PC that runs bots with no
 // sandbox. It asks garam nothing, so a PC cut off or signed out does it
 // too.
 func (s *service) haltUnsandboxed(ctx context.Context, all []Registration) error {
-	all = slices.DeleteFunc(slices.Clone(all), func(r Registration) bool {
-		return r.Seat == "" || r.Bot == "" || r.State == StateEnded
-	})
+	all = seatsBots(all)
 	if len(all) == 0 {
 		return nil
 	}

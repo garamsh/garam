@@ -560,6 +560,13 @@ func (s *Store) purge(ctx context.Context, ids []string) error {
 			return err
 		}
 	}
+	// Kept before the files go, so that a page is never gone with nothing
+	// that says it was deleted here.
+	for _, id := range ids {
+		if err := s.keepForgotten(id); err != nil {
+			return err
+		}
+	}
 	for _, id := range ids {
 		if err := s.vault.Remove(id); err != nil {
 			return err

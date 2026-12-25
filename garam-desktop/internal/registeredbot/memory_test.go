@@ -72,6 +72,10 @@ func (r *remembering) ForgetMoved(_ context.Context, _, _ string, moved []regist
 	return kept, nil
 }
 
+func (r *remembering) Memories(context.Context, string) (registeredbot.LeftMemories, error) {
+	return registeredbot.LeftMemories{}, nil
+}
+
 // writes is a Hub that notes each page written, and calls during as it
 // writes.
 type writes struct {
@@ -290,7 +294,7 @@ func TestSync_ReadsNoMoreOnceAllThatCanMoveHas(t *testing.T) {
 func TestSync_LeavesAPageThatFailsTwice(t *testing.T) {
 	platform := memory()
 	service, w := bringer(t, platform)
-	w.refuse["d"] = errors.New("the disk is full")
+	w.refuse["d"] = errors.Join(registeredbot.ErrPageRefused, errors.New("too large"))
 	require.Error(t, service.Sync(t.Context()))
 	require.NoError(t, service.Sync(t.Context()), "the second failure is not told again")
 	read := platform.listed
@@ -324,6 +328,72 @@ func TestSync_BringsNothingToABotThatIsStoppedGoneOrDeleted(t *testing.T) {
 			assert.Len(t, platform.pages, 4)
 			assert.Empty(t, platform.forgot)
 			assert.Empty(t, w.pages)
+		})
+	}
+}
+
+func TestSync_TriesAgainAtEverySyncWhatFailsForNoFaultOfThePage(t *testing.T) {
+	platform := memory()
+	service, w := bringer(t, platform)
+	w.refuse["a"] = errors.New("the daemon did not answer")
+	require.Error(t, service.Sync(t.Context()))
+	require.Error(t, service.Sync(t.Context()))
+	assert.Len(t, platform.pages, 4)
+
+	delete(w.refuse, "a")
+	require.NoError(t, service.Sync(t.Context()))
+
+	assert.Empty(t, platform.pages)
+}
+
+// lingering says it deleted what it is told to and lists it all the same.
+type lingering struct{ *remembering }
+
+func (l lingering) ForgetMoved(context.Context, string, string, []registeredbot.MovedPage) ([]string, error) {
+	return nil, nil
+}
+
+func TestSync_StopsWhereAPageSaidToBeDeletedIsListedAgain(t *testing.T) {
+	platform := lingering{memory()}
+	repository := &kept{all: map[string]registeredbot.Registration{"r1": scout()}}
+	service := registeredbot.NewService(repository, platform, newWrites(), noOrganizations{}, time.Now, registeredbot.PC{})
+
+	require.Error(t, service.Sync(t.Context()))
+
+	assert.Equal(t, 6, platform.listed, "the tree once, then the list that shows a page again")
+}
+
+func TestLeftAtGaram_SaysWhereSomeOfABotsMemoryWasNotBrought(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(*remembering)
+		left   bool
+	}{
+		"all of it moved": {change: func(*remembering) {}},
+		"one stays": {left: true, change: func(p *remembering) {
+			held := p.pages["c"]
+			held.Held = true
+			p.pages["c"] = held
+		}},
+		"more than garam lists": {left: true, change: func(p *remembering) {
+			p.pages, p.under = map[string]registeredbot.MemoryPage{}, map[string][]string{}
+			for i := range 201 {
+				id := fmt.Sprintf("p%03d", i)
+				p.pages[id] = registeredbot.MemoryPage{ID: id, Title: id, Version: 1, Held: i < 200}
+				p.under[""] = append(p.under[""], id)
+			}
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			platform := memory()
+			c.change(platform)
+			service, _ := bringer(t, platform)
+
+			require.NoError(t, service.Sync(t.Context()))
+
+			assert.Equal(t, c.left, service.LeftAtGaram("b1"))
+			read, err := service.Memories(t.Context(), "")
+			require.NoError(t, err)
+			assert.True(t, read.Unread)
 		})
 	}
 }

@@ -41,6 +41,8 @@ type Hub interface {
 	// StartOwed starts bot where a change of it stopped it and could not
 	// start it again.
 	StartOwed(ctx context.Context, bot string) error
+	// Hold stops bot at once where it runs, and resume starts it again.
+	Hold(ctx context.Context, bot string) (resume func(context.Context) error, err error)
 	// Rename has bot called name on this PC.
 	Rename(ctx context.Context, bot, name string) error
 	// SetSOUL has bot be told soul, after its current task.

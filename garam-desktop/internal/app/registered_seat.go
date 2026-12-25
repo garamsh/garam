@@ -23,6 +23,7 @@ type SeatPlace interface {
 	SetAccounts(ctx context.Context, name string, accounts []string) error
 	Daemon(ctx context.Context) (place.DaemonStatus, error)
 	StartOwed(ctx context.Context, name string) error
+	Start(ctx context.Context, name string) (place.Bot, error)
 }
 
 var _ SeatPlace = (*place.Client)(nil)
@@ -42,6 +43,31 @@ func seatPC(id string) registeredbot.PC {
 		name = string(r[:128])
 	}
 	return registeredbot.PC{ID: id, Name: name}
+}
+
+// Hold implements registeredbot.Hub. A bot the daemon holds no more, or
+// that is stopped already, is left as it is.
+func (h registeredHub) Hold(ctx context.Context, bot string) (func(context.Context) error, error) {
+	left := func(context.Context) error { return nil }
+	if h.seats == nil {
+		return left, nil
+	}
+	held, err := h.seats.Describe(ctx, bot)
+	switch {
+	case errors.Is(err, place.ErrNotFound):
+		return left, nil
+	case err != nil:
+		return nil, err
+	case held.Stopped:
+		return left, nil
+	}
+	if err := h.Halt(ctx, bot); err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context) error {
+		_, err := h.seats.Start(ctx, bot)
+		return err
+	}, nil
 }
 
 // DeveloperMode implements registeredbot.Hub. A daemon that cannot be

@@ -50,7 +50,10 @@ export function MoveSystemState(): $CancellablePromise<$models.DaemonStart> {
  * person for their password. The daemon's own command writes the file
  * its start script reads and restarts the unit, under a polkit action
  * bound to it alone (garam-bot ADR 0078); a restart ends the processes
- * of the host sandbox's workspaces, which start again.
+ * of the host sandbox's workspaces, which start again. A bot of a seat
+ * is never run with no sandbox (ADR-0394), so each is stopped first,
+ * which the daemon keeps over the restart, and nothing is changed where
+ * one cannot be.
  */
 export function SetDeveloperMode(on: boolean): $CancellablePromise<$models.DaemonDeveloperMode> {
     return $Call.ByID(808488104, on);

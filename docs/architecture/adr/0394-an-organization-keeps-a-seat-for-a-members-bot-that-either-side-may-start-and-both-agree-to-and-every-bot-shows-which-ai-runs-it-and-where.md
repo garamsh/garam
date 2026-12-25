@@ -762,5 +762,8 @@ failure, which changes nothing.
   changed both there and here, stay at garam, where its owner reads and
   deletes them; the bot, whose memory is read on the PC, reads none of
   them. A page the bot forgot on the PC before garam heard it was
-  brought over is not written again. Nothing is brought to a bot its
-  owner deleted, and a seat that bot filled is given up.
+  brought over is not written again. garam lists 200 pages under one
+  page and no more, so a page that stays at garam keeps its place among
+  them, and the ordinary pages listed after the first 200 stay there
+  too. Nothing is brought to a bot its owner deleted, and a seat that
+  bot filled is given up.

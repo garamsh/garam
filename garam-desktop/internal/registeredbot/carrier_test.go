@@ -110,4 +110,8 @@ func TestDeliver_KeepsWhoWroteEachMailAndTheTeamThatAnswers(t *testing.T) {
 
 func (i *inbox) Given(context.Context, string) ([]registeredbot.Given, error) { return nil, nil }
 
+func (i *inbox) Hold(context.Context, string) (func(context.Context) error, error) {
+	return func(context.Context) error { return nil }, nil
+}
+
 func (i *inbox) KeepsMemory() bool { return false }

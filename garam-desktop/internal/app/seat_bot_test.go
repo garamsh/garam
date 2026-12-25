@@ -89,7 +89,7 @@ func TestSetEngine_KeepsASeatBotOnASeatEngine(t *testing.T) {
 func TestDeleteAfterTask_GivesUpTheSeatOfTheBotItDeleted(t *testing.T) {
 	serveReference(t)
 	seats := &gives{}
-	service := app.NewPlaceService(place.New(nil), nil, nil, app.WithSeats(seats))
+	service := app.NewPlaceService(place.New(nil), nil, nil, seats)
 	require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
 		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},

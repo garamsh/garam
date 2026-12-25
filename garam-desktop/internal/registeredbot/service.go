@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
@@ -97,6 +98,13 @@ type Service interface {
 	SeenWithheld(ctx context.Context, id string, shown []Given) error
 	// Trace tells the organization of e, as the bot.
 	botaccess.Tracer
+	// HoldSeats stops the seats' bots that run, before this PC is made to
+	// run bots with no sandbox, which the daemon would start them in.
+	// resume starts them again where that did not happen.
+	HoldSeats(ctx context.Context) (resume func(context.Context), err error)
+	// LeftAtGaram says garam still keeps memory of bot that this PC was
+	// not brought.
+	LeftAtGaram(bot string) bool
 	// Memories reads the memory garam still keeps of the owner's bots,
 	// from page, empty for the first.
 	Memories(ctx context.Context, page string) (LeftMemories, error)
@@ -123,6 +131,9 @@ type service struct {
 	// unwritten holds, by registration and page, the version of a page
 	// of memory that could not be written. The turn guards it.
 	unwritten map[string]int
+	// atGaram holds each bot some of whose memory garam still keeps, as
+	// the last walk of it found.
+	atGaram sync.Map
 }
 
 // NewService returns the Service over its parts, which tells the time

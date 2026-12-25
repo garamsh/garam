@@ -81,7 +81,8 @@ func TestAdoptMemory_DoesNotWriteAgainWhatWasForgotten(t *testing.T) {
 	s, _ := open(t)
 	ctx := t.Context()
 	a := document.Adopted{ID: uuid.NewString(), Name: "Owner", Type: document.NodePage, Body: "mornings", Moved: true}
-	assert.ErrorIs(t, s.AdoptMemory(ctx, "mira", a), document.ErrForgotten)
+	assert.ErrorIs(t, s.AdoptMemory(ctx, "mira", a), document.ErrMissing,
+		"a page this folder never held is not said to be forgotten")
 
 	a.Moved = false
 	require.NoError(t, s.AdoptMemory(ctx, "mira", a))

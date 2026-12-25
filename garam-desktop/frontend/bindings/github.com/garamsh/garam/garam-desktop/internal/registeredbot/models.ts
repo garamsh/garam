@@ -103,6 +103,11 @@ export enum GivenKind {
 export interface LeftMemories {
     "pages": LeftMemory[] | null;
     "next": string;
+
+    /**
+     * Unread says no bot reads these: this PC keeps its bots' memory.
+     */
+    "unread": boolean;
 }
 
 /**

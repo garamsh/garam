@@ -18,7 +18,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.11.0"
+const SpecRelease = "0.12.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
@@ -45,7 +45,7 @@ const (
 	ItemsSegment = "/items/"
 	// UsageSuffix follows a task's path (USAGE-1). Since 0.7.0.
 	UsageSuffix = "/usage"
-	// StepsSuffix follows a task's path (STEPS-1). Since 0.11.0.
+	// StepsSuffix follows a task's path (STEPS-1). Since 0.12.0.
 	StepsSuffix = "/steps"
 )
 
@@ -98,7 +98,7 @@ const (
 	MaxStep      = daemon.MaxStep
 	// MaxUsageLimits is the most limits a usage report names (USAGE-1). Since 0.7.0.
 	MaxUsageLimits = daemon.MaxUsageLimits
-	// MaxStepsBody is the most bytes of a report of steps (STEPS-1). Since 0.11.0.
+	// MaxStepsBody is the most bytes of a report of steps (STEPS-1). Since 0.12.0.
 	MaxStepsBody = 1 << 20
 )
 
@@ -168,7 +168,7 @@ type AssignedBot struct {
 	// while none has (ASSIGN-4). Since 0.8.0.
 	Wake int64 `json:"wake,omitempty"`
 	// StopMessages are the messages whose task the Bot is to stop, and never to begin (STEPS-4). Since
-	// 0.11.0.
+	// 0.12.0.
 	StopMessages []string `json:"stopMessages,omitempty"`
 }
 
@@ -250,13 +250,13 @@ type Usage struct {
 
 // StepsReport is what a task's steps became since the last report, each whole but for its output, which
 // stands where a report names none (STEPS-1). An empty one says only that the task's harness was heard
-// of. Since 0.11.0.
+// of. Since 0.12.0.
 type StepsReport struct {
 	Steps []daemon.StepContent `json:"steps"`
 }
 
 // StepsAnswer answers a report of steps: Watched is true while somebody reads the steps, so the host
-// reports the output of a running step (STEPS-3). Since 0.11.0.
+// reports the output of a running step (STEPS-3). Since 0.12.0.
 type StepsAnswer struct {
 	Watched bool `json:"watched"`
 }

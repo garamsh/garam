@@ -183,7 +183,7 @@ func (o *openStep) write(r *workredact.Redactor, piece string, cut *agent.Cut) {
 		return
 	}
 	head, tail := aroundCut(piece, cut)
-	o.pieces.add(o.stream.Write(head + "\n"))
+	o.pieces.add(o.stream.Write(closeLine(head)))
 	o.pieces.omit(cut.Bytes - len(head) - len(tail))
 	o.pieces.add(o.stream.Write(tail))
 }
@@ -211,10 +211,18 @@ func redactOutput(r *workredact.Redactor, output string, cut *agent.Cut) (string
 		return ends.output()
 	}
 	head, tail := aroundCut(output, cut)
-	ends.add(stream.Write(head + "\n"))
+	ends.add(stream.Write(closeLine(head)))
 	ends.omit(cut.Bytes - len(head) - len(tail))
 	ends.add(stream.Write(tail) + stream.End())
 	return ends.output()
+}
+
+// closeLine ends the line s stops in, so that nothing after a cut is read as more of it.
+func closeLine(s string) string {
+	if s == "" || strings.HasSuffix(s, "\n") {
+		return s
+	}
+	return s + "\n"
 }
 
 // aroundCut answers the two sides of an output cut at cut.At, without what stands partly in the part

@@ -70,7 +70,7 @@ grep -qx 'Name=garam' "$desktop" || fail "the desktop entry names another app"
 # What a person and the units start is the launcher, and the programs it
 # runs are one version's (ADR-0395).
 [ /usr/bin/garam-desktop -ef /usr/lib/garam/garam-desktop ] && fail "/usr/bin/garam-desktop is the app and not the launcher"
-cmp -s /usr/bin/garam-desktop /usr/bin/garam-bot || fail "the two commands are not one launcher"
+[ "$(sha256sum </usr/bin/garam-desktop)" = "$(sha256sum </usr/bin/garam-bot)" ] || fail "the two commands are not one launcher"
 [ "$(readlink -f /usr/lib/garam/garam-launch)" = "$(readlink -f /usr/bin/garam-bot)" ] || fail "garam-launch is not the launcher"
 garam-bot --help | grep -q 'garam-bot \[command\]' || fail "/usr/bin/garam-bot does not become the package's garam-bot"
 /usr/lib/garam/garam-launch 2>&1 | grep -q 'settle' || fail "garam-launch does not take its own verbs"

@@ -3,11 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { z } from "zod";
 
-import {
-  UNREACHABLE_COPY,
-  refusalCopy,
-  type RefusalOperation,
-} from "./refusal-copy";
+import { refusalCopy, type RefusalOperation } from "./refusal-copy";
 import { SESSION_COOKIE } from "./session";
 import type { components } from "./api";
 
@@ -37,10 +33,18 @@ export class GaramApiError extends Error {
  * engine, the database, a sign-in provider — is itself unreachable
  * (`api/openapi.yaml` §info). It is a different answer from
  * `GaramApiError`, where the backend reached what it needed and refused.
+ * `reason` is what the 503 named where it named one, such as the mail
+ * service that took no mail (`mail_failed`).
  */
 export class GaramUnreachableError extends Error {
-  constructor(options?: ErrorOptions) {
+  readonly reason?: { code: string; path?: string };
+
+  constructor({
+    reason,
+    ...options
+  }: ErrorOptions & { reason?: { code: string; path?: string } } = {}) {
     super("the garam API could not be reached", options);
+    this.reason = reason;
     this.name = "GaramUnreachableError";
   }
 }
@@ -114,7 +118,19 @@ export function refusal(
     };
   }
   if (error instanceof GaramUnreachableError) {
-    return { status: "error", message: UNREACHABLE_COPY };
+    return {
+      status: "error",
+      message: refusalCopy(
+        {
+          status: 503,
+          kind: "unavailable",
+          message: error.message,
+          reason: error.reason?.code,
+          path: error.reason?.path,
+        },
+        operation,
+      ),
+    };
   }
   throw error;
 }
@@ -168,15 +184,17 @@ export function garamClient(config: GaramClientConfig) {
       throw new GaramUnreachableError({ cause });
     });
     // A 503 is an outage rather than a refusal: it says a dependency
-    // garam needs is unreachable, and its body names no cause to
-    // render (`api/openapi.yaml` §info). Every reading surface
-    // already has a state for that, so it arrives as the one the
-    // connection failure arrives as.
-    if (response.status === 503) {
-      throw new GaramUnreachableError();
-    }
+    // garam needs is unreachable (`api/openapi.yaml` §info). Every
+    // reading surface already has a state for that, so it arrives as
+    // the one the connection failure arrives as, with the reason where
+    // its body names one.
     if (!response.ok) {
       const { detail, kind, reason, path } = await errorBody(response);
+      if (response.status === 503) {
+        throw new GaramUnreachableError(
+          reason === undefined ? {} : { reason: { code: reason, path } },
+        );
+      }
       throw new GaramApiError(
         response.status,
         detail ?? `${response.status} ${response.statusText}`,

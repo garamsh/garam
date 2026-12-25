@@ -91,6 +91,7 @@ export const settingsEn = {
   "secrets.takeBackNamed": "Take {name} back from {bot}",
   "secrets.takeBackFailed": "Couldn’t take the secret back: {reason}",
   "connectors.title": "Connectors",
+  "connectors.services": "Services",
   "connectors.about":
     "Give bots a service’s tools. Its token never reaches a bot.",
   "connectors.unreadable": "Couldn’t read the connectors: {reason}",
@@ -212,8 +213,6 @@ export const settingsEn = {
   "automations.outputTodo": "To-dos",
   "automations.tools": "Other tools",
   "automations.toolsHint": "Tool names, separated by commas",
-  "automations.where": "Where they are kept",
-  "automations.folder": "Each automation is a markdown file in {folder}.",
   "automations.failed": "The last firing failed: {reason}",
   "automations.saving": "Saving…",
   "automations.save": "Save",
@@ -325,7 +324,7 @@ export const settingsEn = {
   "workspace.where": "Where bots work",
   "workspace.default": "Default workspace",
   "workspace.defaultHint":
-    "Bots that don’t choose their own work here. A bot’s own choice is on its screen.",
+    "Bots that don’t choose their own work here.",
   "workspace.restartsNone": "No bot restarts for this.",
   "workspace.restartsOne": "1 bot restarts for this, after its current task.",
   "workspace.restartsMany":

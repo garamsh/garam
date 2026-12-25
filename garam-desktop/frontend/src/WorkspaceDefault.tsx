@@ -80,7 +80,7 @@ export function WorkspaceDefault({
   const restarts = change?.restarts?.length ?? 0;
   const pending = picked !== undefined && picked !== kept;
   return (
-    <SettingsSection title={t("workspace.where")}>
+    <SettingsSection id="workspace" title={t("workspace.where")}>
       <SettingsGroup>
         {offered.length < 2 ? (
           <SettingsRow title={t("workspace.only")} />

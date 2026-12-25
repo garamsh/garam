@@ -1,6 +1,32 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 
 import { cn } from "../lib/utils";
+import { Button } from "../ui/button";
+
+// The box of a filter or a search over a list: the border of the page's
+// rules and no fill.
+export const SETTINGS_FIELD =
+  "border-border bg-transparent dark:border-border dark:bg-transparent dark:hover:bg-transparent";
+
+// The button a row ends with.
+export function SettingsButton({
+  className,
+  variant = "outline",
+  ...props
+}: ComponentProps<typeof Button>) {
+  return (
+    <Button
+      variant={variant}
+      className={cn("h-9.5 px-3.75 font-[550]", className)}
+      {...props}
+    />
+  );
+}
+
+// Where looking through the settings arrives, shown for as long as the
+// focus stays there.
+const SHOWN =
+  "outline-none data-shown:bg-accent data-shown:ring-2 data-shown:ring-ring data-shown:ring-inset focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
 // The settings' one shape: a screen's name, and under it named boxes of
 // rows. Every screen of the settings is drawn with these.
@@ -19,9 +45,9 @@ export function SettingsPage({
   return (
     <section
       aria-label={title}
-      className="mx-auto flex w-full max-w-220 flex-col gap-8"
+      className="mx-auto flex w-full max-w-220 flex-col gap-8.5"
     >
-      <div className="flex min-h-9 items-center gap-3">
+      <div className="flex min-h-11 items-center gap-3">
         <h1 className="screen-title">{title}</h1>
         {count !== undefined && (
           <span className="text-sm text-muted-foreground">{count}</span>
@@ -34,16 +60,24 @@ export function SettingsPage({
 }
 
 export function SettingsSection({
+  id,
   title,
   action,
   children,
 }: {
+  // The name looking through the settings leads here by.
+  id?: string;
   title?: string;
   action?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-3">
+    <section
+      aria-label={title}
+      data-setting={id}
+      tabIndex={id ? -1 : undefined}
+      className={cn("flex flex-col gap-3 rounded-xl", SHOWN)}
+    >
       {(title || action) && (
         <div className="flex min-h-8 items-center justify-between gap-3">
           <h2 className="text-name font-semibold">{title}</h2>
@@ -56,6 +90,9 @@ export function SettingsSection({
 }
 
 // The box rows stand in, ruled apart short of its sides.
+export const SETTINGS_BOX =
+  "overflow-hidden rounded-xl border bg-card [&>*+*]:relative [&>*+*]:before:absolute [&>*+*]:before:inset-x-4.5 [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-border";
+
 export function SettingsGroup({
   label,
   children,
@@ -68,10 +105,38 @@ export function SettingsGroup({
     <div
       role={label ? "group" : undefined}
       aria-label={label}
-      className="overflow-hidden rounded-xl border bg-card [&>*+*]:before:absolute [&>*+*]:before:inset-x-4.5 [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-border"
+      className={SETTINGS_BOX}
     >
       {children}
     </div>
+  );
+}
+
+// The box, where what it holds is a list.
+export function SettingsList({
+  label,
+  children,
+}: {
+  label: string;
+  // Each an `li`.
+  children: ReactNode;
+}) {
+  return (
+    <ul aria-label={label} className={SETTINGS_BOX}>
+      {children}
+    </ul>
+  );
+}
+
+// What a row of a thing starts with.
+export function SettingsTile({ children }: { children: ReactNode }) {
+  return (
+    <span
+      aria-hidden
+      className="flex size-9 shrink-0 items-center justify-center rounded-lg border text-sm font-semibold [&>svg]:size-4 [&>svg]:text-muted-foreground"
+    >
+      {children}
+    </span>
   );
 }
 
@@ -98,7 +163,10 @@ export function SettingsRow({
       data-slot="settings-row"
       data-setting={id}
       tabIndex={id ? -1 : undefined}
-      className="relative flex min-h-16 flex-wrap items-center gap-x-3.5 gap-y-2 px-4.5 py-2.5 outline-none focus-visible:bg-accent"
+      className={cn(
+        "relative flex min-h-16 flex-wrap items-center gap-x-3.5 gap-y-2 px-4.5 py-2.5",
+        SHOWN,
+      )}
     >
       {leading}
       <div className="min-w-0 flex-1 basis-40">
@@ -165,6 +233,10 @@ export function SettingsSwitch({
   );
 }
 
+// How long a row looked for is waited on. A screen that does not draw
+// it by then draws none.
+const ROW_WAIT = 10_000;
+
 // Brings the row looked for into view and puts the focus on it, once it
 // is drawn: a screen that is still reading draws it later.
 export function useShownRow(row: string | undefined, shown: () => void) {
@@ -177,15 +249,27 @@ export function useShownRow(row: string | undefined, shown: () => void) {
       if (!one) return false;
       one.scrollIntoView({ block: "center" });
       one.focus();
+      one.dataset.shown = "";
+      one.addEventListener("blur", () => delete one.dataset.shown, {
+        once: true,
+      });
       shown();
       return true;
     };
     if (find()) return;
     const watch = new MutationObserver(() => {
-      if (find()) watch.disconnect();
+      if (find()) stop();
     });
+    const late = setTimeout(() => {
+      stop();
+      shown();
+    }, ROW_WAIT);
+    const stop = () => {
+      watch.disconnect();
+      clearTimeout(late);
+    };
     watch.observe(at, { childList: true, subtree: true });
-    return () => watch.disconnect();
+    return stop;
   }, [row, shown]);
   return root;
 }

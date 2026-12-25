@@ -73,7 +73,7 @@ export function HubSettings({ core }: { core: HubCore }) {
 
   return (
     <form onSubmit={save}>
-      <SettingsSection title={t("hub.title")}>
+      <SettingsSection id="limits" title={t("hub.title")}>
         {readFailure && (
           <div className="flex flex-col items-start gap-2">
             <p role="alert" className="text-xs text-danger">

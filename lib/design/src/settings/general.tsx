@@ -38,6 +38,8 @@ export function GeneralSettings({
 }) {
   const { t } = useEnv();
   const [copied, setCopied] = useState(false);
+  const [uncopied, setUncopied] = useState(false);
+  const site = `garam.sh/${address}`;
   return (
     <SettingsPage title={t("prefs.general")}>
       <SettingsSection title={t("prefs.organizationSection")}>
@@ -48,15 +50,37 @@ export function GeneralSettings({
             name={name}
             rename={rename}
           />
-          <SettingsRow id="address" title={t("prefs.address")} detail={address}>
+          <SettingsRow
+            id="address"
+            title={t("prefs.address")}
+            detail={
+              uncopied ? (
+                <>
+                  {site}{" "}
+                  <span role="alert" className="text-danger">
+                    {t("prefs.copyFailed")}
+                  </span>
+                </>
+              ) : (
+                site
+              )
+            }
+            wrap={uncopied}
+          >
             <Button
               variant="ghost"
               size="icon"
               aria-label={t(copied ? "prefs.copied" : "prefs.copy")}
               onClick={() =>
-                void copy(address).then(
-                  () => setCopied(true),
-                  () => setCopied(false),
+                void copy(site).then(
+                  () => {
+                    setCopied(true);
+                    setUncopied(false);
+                  },
+                  () => {
+                    setCopied(false);
+                    setUncopied(true);
+                  },
                 )
               }
             >

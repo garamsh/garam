@@ -1,4 +1,12 @@
 import { engineModels, modelLabel } from "@garam/design/lib/models";
+import {
+  SETTINGS_BOX,
+  SettingsButton,
+  SettingsFailure,
+  SettingsList,
+  SettingsRow,
+  SettingsSection,
+} from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
@@ -102,25 +110,22 @@ export function Secrets({
     .map((p) => names(p.id));
 
   return (
-    <section aria-label={t("secrets.title")} className="flex flex-col gap-3">
-      <div className="flex items-center gap-3 pt-2">
-        <h2 className="text-sm font-semibold">{t("secrets.title")}</h2>
-        {!adding && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            onClick={() => setAdding(true)}
-          >
+    <SettingsSection
+      id="secrets"
+      title={t("secrets.title")}
+      action={
+        !adding && (
+          <SettingsButton onClick={() => setAdding(true)}>
             {t("secrets.new")}
-          </Button>
-        )}
-      </div>
+          </SettingsButton>
+        )
+      }
+    >
       <p className="text-sm text-muted-foreground">{t("secrets.kept")}</p>
       {failure && (
-        <p role="alert" className="text-xs text-danger">
+        <SettingsFailure>
           {t("secrets.unreadable", { reason: failure })}
-        </p>
+        </SettingsFailure>
       )}
       {adding && (
         <NewSecretForm
@@ -152,7 +157,7 @@ export function Secrets({
         kindOf={kindOf}
       />
       <OrganizationKeys read={core.orgKeys} />
-    </section>
+    </SettingsSection>
   );
 }
 
@@ -563,17 +568,46 @@ function SecretCard({
   };
 
   return (
-    <article
-      aria-label={secret.name}
-      className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
-    >
-      <h2 className="text-sm font-semibold break-words">{secret.name}</h2>
-      <p className="flex gap-3 text-xs text-muted-foreground">
-        <span>{t(`secrets.kind.${secret.kind}` as Word)}</span>
-        {model && (
-          <span>{t(`secrets.provider.${secret.provider}` as Word)}</span>
+    <article aria-label={secret.name} className={SETTINGS_BOX}>
+      <SettingsRow
+        title={<h3 className="break-words">{secret.name}</h3>}
+        detail={
+          <span className="flex gap-3">
+            <span>{t(`secrets.kind.${secret.kind}` as Word)}</span>
+            {model && (
+              <span>{t(`secrets.provider.${secret.provider}` as Word)}</span>
+            )}
+          </span>
+        }
+      >
+        {draft === undefined && options === undefined && !removing && (
+          <div className="flex gap-2">
+            {http && (
+              <SettingsButton onClick={() => setDraft(sites.join("\n"))}>
+                {t("secrets.editSites")}
+              </SettingsButton>
+            )}
+            {model && (
+              <SettingsButton
+                onClick={() =>
+                  setOptions({
+                    models: allowed.join("\n"),
+                    requests: String(secret.limits.requestsPerMinute || ""),
+                    tokens: String(secret.limits.tokensPerDay || ""),
+                  })
+                }
+              >
+                {t("secrets.editOptions")}
+              </SettingsButton>
+            )}
+            <SettingsButton onClick={() => setRemoving(true)}>
+              {t("secrets.remove")}
+            </SettingsButton>
+          </div>
         )}
-      </p>
+      </SettingsRow>
+      {/* Gone where the secret has nothing but its row. */}
+      <div className="flex flex-col gap-3 px-4.5 py-3 empty:hidden">
       {secret.kind === SecretKind.KindOther && (
         <p role="note" className="text-xs text-muted-foreground">
           {t("secrets.noRoute")}
@@ -748,37 +782,7 @@ function SecretCard({
           </div>
         </div>
       )}
-      {draft === undefined && options === undefined && !removing && (
-        <div className="flex justify-end gap-2">
-          {http && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setDraft(sites.join("\n"))}
-            >
-              {t("secrets.editSites")}
-            </Button>
-          )}
-          {model && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setOptions({
-                  models: allowed.join("\n"),
-                  requests: String(secret.limits.requestsPerMinute || ""),
-                  tokens: String(secret.limits.tokensPerDay || ""),
-                })
-              }
-            >
-              {t("secrets.editOptions")}
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={() => setRemoving(true)}>
-            {t("secrets.remove")}
-          </Button>
-        </div>
-      )}
+      </div>
     </article>
   );
 }
@@ -847,21 +851,18 @@ function ClaudeLogins({
   const t = useT();
   if (bots.length === 0) return null;
   return (
-    <section
-      aria-label={t("secrets.login")}
-      className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
-    >
-      <h2 className="text-sm font-semibold">{t("secrets.login")}</h2>
-      <p className="text-xs text-muted-foreground">{t("secrets.loginAbout")}</p>
-      <ul className="flex flex-col gap-1">
+    <SettingsSection title={t("secrets.login")}>
+      <p className="text-sm text-muted-foreground">{t("secrets.loginAbout")}</p>
+      <SettingsList label={t("secrets.login")}>
         {bots.map((bot) => (
-          <li key={bot.id} className="flex items-center gap-2 text-sm">
-            {bot.name}
-            <PlaceLabel place={loginPlaceOf(kindOf(bot.id))} />
+          <li key={bot.id}>
+            <SettingsRow title={bot.name}>
+              <PlaceLabel place={loginPlaceOf(kindOf(bot.id))} />
+            </SettingsRow>
           </li>
         ))}
-      </ul>
-    </section>
+      </SettingsList>
+    </SettingsSection>
   );
 }
 
@@ -882,16 +883,15 @@ function OrganizationKeys({ read }: { read: () => Promise<OrgKeys[]> }) {
   const { data: orgs } = usePolled(read);
   if (!orgs?.length) return null;
   return (
-    <section
-      aria-label={t("orgKeys.title")}
-      className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
-    >
-      <h2 className="text-sm font-semibold">{t("orgKeys.title")}</h2>
-      <p className="text-xs text-muted-foreground">{t("orgKeys.about")}</p>
+    <SettingsSection title={t("orgKeys.title")}>
+      <p className="text-sm text-muted-foreground">{t("orgKeys.about")}</p>
       {orgs.map((org) => {
         const keys = org.keys ?? [];
         return (
-          <div key={org.org} className="flex flex-col gap-1">
+          <div
+            key={org.org}
+            className="flex flex-col gap-1 rounded-xl border bg-card px-4.5 py-3"
+          >
             <h3 className="text-sm font-medium">{org.orgName || org.org}</h3>
             {org.failure ? (
               <p role="alert" className="text-xs text-danger">
@@ -931,6 +931,6 @@ function OrganizationKeys({ read }: { read: () => Promise<OrgKeys[]> }) {
           </div>
         );
       })}
-    </section>
+    </SettingsSection>
   );
 }

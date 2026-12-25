@@ -236,10 +236,10 @@ function Page({
       return <Look signedIn={account.signedIn !== false} />;
     case "connectors":
       return (
-        <div className="flex flex-col gap-8 [&>*+*]:border-t [&>*+*]:pt-6">
+        <SettingsPage title={t(SECTION_WORDS.connectors)}>
           <Connectors core={core} />
           <Secrets core={core} />
-        </div>
+        </SettingsPage>
       );
     case "computer":
       return (

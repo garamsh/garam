@@ -2,8 +2,8 @@ import { EllipsisIcon, SearchIcon, UserIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
+import { cn } from "../lib/utils";
 import { Avatar, AvatarFallback } from "../ui/avatar";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
   DropdownMenu,
@@ -21,11 +21,14 @@ import {
 } from "../ui/select";
 import { useEnv } from "./env";
 import {
+  SETTINGS_FIELD,
+  SettingsButton,
   SettingsFailure,
   SettingsGroup,
   SettingsPage,
   SettingsRow,
   SettingsSection,
+  SettingsTile,
 } from "./frame";
 
 export interface Choice {
@@ -117,7 +120,10 @@ export function MembersSettings({
     choices: readonly Choice[],
   ) => (
     <Select value={value} onValueChange={choose}>
-      <SelectTrigger aria-label={label} className="min-w-32">
+      <SelectTrigger
+        aria-label={label}
+        className={cn("min-w-32", SETTINGS_FIELD)}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent position="popper">
@@ -136,8 +142,9 @@ export function MembersSettings({
       count={members?.length}
       action={invite}
     >
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap gap-2">
+      {/* The search stands closer under the name than a box would. */}
+      <div className="-mt-2 flex flex-col gap-3.5">
+        <div className="flex flex-wrap gap-2.5">
           <div className="relative min-w-48 flex-1">
             <SearchIcon
               aria-hidden
@@ -149,7 +156,7 @@ export function MembersSettings({
               placeholder={t("prefs.searchName")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              className="pl-9"
+              className={cn("h-8.5 pl-9", SETTINGS_FIELD)}
             />
           </div>
           {!!teams?.length &&
@@ -172,9 +179,9 @@ export function MembersSettings({
           <div className="flex items-center gap-2">
             <SettingsFailure>{failure}</SettingsFailure>
             {retry && (
-              <Button variant="outline" onClick={retry}>
+              <SettingsButton onClick={retry}>
                 {t("prefs.retry")}
-              </Button>
+              </SettingsButton>
             )}
           </div>
         )}
@@ -195,16 +202,14 @@ export function MembersSettings({
                   </Avatar>
                 }
                 title={
-                  <>
-                    <span data-name className="min-w-0 truncate">
-                      {one.name}
-                    </span>
-                    {one.you && (
-                      <Badge variant="outline">{t("prefs.you")}</Badge>
-                    )}
-                  </>
+                  <span data-name className="min-w-0 truncate">
+                    {one.name}
+                  </span>
                 }
-                detail={one.teams?.map((held) => held.label).join(", ")}
+                detail={[
+                  ...(one.you ? [t("prefs.you")] : []),
+                  ...(one.teams?.map((held) => held.label) ?? []),
+                ].join(", ")}
               >
                 {one.choices && one.chooseRole ? (
                   <Select
@@ -214,7 +219,7 @@ export function MembersSettings({
                   >
                     <SelectTrigger
                       aria-label={t("prefs.roleOf", { name: one.name })}
-                      className="min-w-28"
+                      className={cn("min-w-28", SETTINGS_FIELD)}
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -310,25 +315,21 @@ export function PendingInvitations({
             <SettingsRow
               key={one.id}
               leading={
-                <span
-                  aria-hidden
-                  className="flex size-8 shrink-0 items-center justify-center rounded-lg border"
-                >
-                  <UserIcon className="size-4 text-muted-foreground" />
-                </span>
+                <SettingsTile>
+<UserIcon />
+</SettingsTile>
               }
               title={one.title}
               detail={one.detail}
               wrap
             >
-              <Button
-                variant="outline"
+              <SettingsButton
                 disabled={busy}
                 aria-label={one.revokeLabel}
                 onClick={() => revoke(one.id)}
               >
                 {t("prefs.cancel")}
-              </Button>
+              </SettingsButton>
             </SettingsRow>
           ))}
         </SettingsGroup>

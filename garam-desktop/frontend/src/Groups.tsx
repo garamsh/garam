@@ -6,6 +6,13 @@ import {
   DialogTitle,
 } from "@garam/design/ui/dialog";
 import { Input } from "@garam/design/ui/input";
+import {
+  SettingsButton,
+  SettingsFailure,
+  SettingsList,
+  SettingsRow,
+  SettingsSection,
+} from "@garam/design/settings/frame";
 import { useState } from "react";
 
 import type { Group, HubCore, Participant } from "./hub";
@@ -27,25 +34,22 @@ export function Groups({ core }: { core: HubCore }) {
   const [creating, setCreating] = useState(false);
 
   return (
-    <section aria-label={t("groups.groups")} className="flex flex-col gap-3">
-      <div className="flex items-center gap-3">
-        <h2 className="text-name font-semibold">{t("groups.title")}</h2>
-        {!creating && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            onClick={() => setCreating(true)}
-          >
+    <SettingsSection
+      id="groups"
+      title={t("groups.title")}
+      action={
+        !creating && (
+          <SettingsButton onClick={() => setCreating(true)}>
             {t("groups.new")}
-          </Button>
-        )}
-      </div>
+          </SettingsButton>
+        )
+      }
+    >
       <p className="text-sm text-muted-foreground">{t("groups.lead")}</p>
       {failure && (
-        <p role="alert" className="text-xs text-danger">
+        <SettingsFailure>
           {t("groups.unreadable", { reason: failure })}
-        </p>
+        </SettingsFailure>
       )}
       {creating && participants && (
         <div className="rounded-xl border bg-card p-4">
@@ -64,26 +68,28 @@ export function Groups({ core }: { core: HubCore }) {
         <p className="text-sm text-muted-foreground">{t("groups.none")}</p>
       )}
       {groups && groups.length > 0 && (
-        <ul
-          aria-label={t("groups.groups")}
-          className="divide-y rounded-xl border bg-card"
-        >
+        <SettingsList label={t("groups.groups")}>
           {groups.map((group) => (
-            <li key={group.id} className="flex flex-col gap-0.5 px-4 py-3">
-              <span className="text-sm font-semibold">{group.name}</span>
-              <span className="text-xs text-muted-foreground">
-                {t("groups.leadOf", { name: names(group.lead) })}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {t("groups.membersOf", {
-                  names: (group.members ?? []).map(names).join(", "),
-                })}
-              </span>
+            <li key={group.id}>
+              <SettingsRow
+                title={group.name}
+                detail={
+                  <>
+                    <p>{t("groups.leadOf", { name: names(group.lead) })}</p>
+                    <p>
+                      {t("groups.membersOf", {
+                        names: (group.members ?? []).map(names).join(", "),
+                      })}
+                    </p>
+                  </>
+                }
+                wrap
+              />
             </li>
           ))}
-        </ul>
+        </SettingsList>
       )}
-    </section>
+    </SettingsSection>
   );
 }
 

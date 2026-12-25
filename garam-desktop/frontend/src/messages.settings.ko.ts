@@ -92,6 +92,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.takeBackNamed": "{bot}에게서 {name} 회수",
   "secrets.takeBackFailed": "비밀 값을 회수하지 못했습니다: {reason}",
   "connectors.title": "커넥터",
+  "connectors.services": "서비스",
   "connectors.about":
     "봇에게 서비스의 도구를 줍니다. 토큰은 봇에게 가지 않습니다.",
   "connectors.unreadable": "커넥터를 읽지 못했습니다: {reason}",
@@ -211,8 +212,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "automations.outputTodo": "할 일",
   "automations.tools": "다른 도구",
   "automations.toolsHint": "도구 이름을 쉼표로 나눠 적으세요",
-  "automations.where": "저장된 곳",
-  "automations.folder": "자동화는 하나하나 {folder} 안의 마크다운 파일입니다.",
   "automations.failed": "지난번 실행이 실패했습니다: {reason}",
   "automations.saving": "저장하는 중…",
   "automations.save": "저장",
@@ -326,7 +325,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "workspace.where": "봇이 작업하는 곳",
   "workspace.default": "기본 작업 공간",
   "workspace.defaultHint":
-    "작업 공간을 직접 고르지 않은 봇이 여기서 작업합니다. 봇별 선택은 해당 봇의 화면에 있습니다.",
+    "작업 공간을 직접 고르지 않은 봇이 여기서 작업합니다.",
   "workspace.restartsNone": "이 변경으로 다시 시작되는 봇은 없습니다.",
   "workspace.restartsOne":
     "이 변경으로 봇 1개가 현재 작업이 끝난 뒤 다시 시작됩니다.",

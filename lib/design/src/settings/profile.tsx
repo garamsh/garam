@@ -3,7 +3,12 @@ import { type ReactNode, useState } from "react";
 import { Rows } from "../components/rows-loading";
 import { Button } from "../ui/button";
 import { useEnv } from "./env";
-import { SettingsGroup, SettingsPage, SettingsRow } from "./frame";
+import {
+  SettingsButton,
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
+} from "./frame";
 import { NameRow } from "./name-row";
 
 export type ProfileAccount =
@@ -88,9 +93,9 @@ export function ProfileSettings({
       {devices}
       <SettingsGroup>
         <SettingsRow id="sign-out" title={t("prefs.signOut")}>
-          <Button variant="outline" onClick={account.signOut}>
+          <SettingsButton onClick={account.signOut}>
             {t("prefs.signOut")}
-          </Button>
+          </SettingsButton>
         </SettingsRow>
         {disconnect && (
           <SettingsRow
@@ -111,13 +116,13 @@ export function ProfileSettings({
                     disconnect();
                   }}
                 >
-                  {t("prefs.disconnect")}
+                  {t("prefs.disconnectShort")}
                 </Button>
               </div>
             ) : (
-              <Button variant="outline" onClick={() => setAsking(true)}>
-                {t("prefs.disconnect")}
-              </Button>
+              <SettingsButton onClick={() => setAsking(true)}>
+                {t("prefs.disconnectShort")}
+              </SettingsButton>
             )}
           </SettingsRow>
         )}

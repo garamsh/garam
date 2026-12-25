@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { sizeOf } from "@garam/design/cowork/files/size";
 import {
+  SettingsButton,
   SettingsFailure,
   SettingsGroup,
   SettingsRow,
@@ -90,13 +91,12 @@ export function LeftFolders({
               title={folder.bot}
               detail={folder.uid in sizes && sizeOf(sizes[folder.uid])}
             >
-              <Button
-                variant="outline"
+              <SettingsButton
                 disabled={working !== undefined}
                 onClick={() => remove(folder, false)}
               >
                 {t("left.toTrash")}
-              </Button>
+              </SettingsButton>
             </SettingsRow>
           ))}
         </SettingsGroup>

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { useEnv } from "./env";
-import { SettingsRow } from "./frame";
+import { SettingsButton, SettingsRow } from "./frame";
 
 // A name, changed where it stands.
 export function NameRow({
@@ -25,6 +25,10 @@ export function NameRow({
   const [draft, setDraft] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const close = () => {
+    setDraft(undefined);
+    setFailure(undefined);
+  };
   const save = () => {
     if (!rename || draft === undefined || saving || !draft.trim()) return;
     setSaving(true);
@@ -70,7 +74,7 @@ export function NameRow({
             maxLength={100}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Escape") setDraft(undefined);
+              if (event.key === "Escape") close();
             }}
           />
           <Button type="submit" disabled={saving || !draft.trim()}>
@@ -79,10 +83,7 @@ export function NameRow({
           <Button
             type="button"
             variant="ghost"
-            onClick={() => {
-              setDraft(undefined);
-              setFailure(undefined);
-            }}
+            onClick={close}
           >
             {t("prefs.cancel")}
           </Button>
@@ -90,9 +91,9 @@ export function NameRow({
       ) : (
         rename &&
         name !== undefined && (
-          <Button variant="outline" onClick={() => setDraft(name)}>
+          <SettingsButton onClick={() => setDraft(name)}>
             {t("prefs.change")}
-          </Button>
+          </SettingsButton>
         )
       )}
     </SettingsRow>

@@ -1,10 +1,10 @@
 import {
+  SettingsButton,
   SettingsFailure,
   SettingsGroup,
   SettingsRow,
   SettingsSection,
 } from "@garam/design/settings/frame";
-import { Button } from "@garam/design/ui/button";
 import { useCallback, useContext, useEffect, useState } from "react";
 
 import { useT } from "./i18n";
@@ -91,13 +91,13 @@ export function DaemonSection({
         >
           <div className="flex gap-2">
             {status?.state === ListingState.ListingDown && !starting && (
-              <Button onClick={() => void start()}>
+              <SettingsButton variant="default" onClick={() => void start()}>
                 {t("advanced.daemonStart")}
-              </Button>
+              </SettingsButton>
             )}
-            <Button variant="outline" onClick={read}>
+            <SettingsButton onClick={read}>
               {t("advanced.daemonRefresh")}
-            </Button>
+            </SettingsButton>
           </div>
         </SettingsRow>
         {status?.state === ListingState.ListingRead && (

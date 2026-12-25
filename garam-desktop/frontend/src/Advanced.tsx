@@ -1,10 +1,10 @@
 import {
+  SettingsButton,
   SettingsGroup,
   SettingsRow,
   SettingsSection,
   SettingsSwitch,
 } from "@garam/design/settings/frame";
-import { Button } from "@garam/design/ui/button";
 
 import { DaemonSection } from "./DaemonSection";
 import { useT } from "./i18n";
@@ -75,17 +75,19 @@ export function Advanced({
             >
               <div className="flex gap-2">
                 {found?.available && !found.viaSystem && (
-                  <Button onClick={() => core.openLink(found.downloadUrl)}>
+                  <SettingsButton
+                    variant="default"
+                    onClick={() => core.openLink(found.downloadUrl)}
+                  >
                     {t("advanced.download")}
-                  </Button>
+                  </SettingsButton>
                 )}
-                <Button
-                  variant="outline"
+                <SettingsButton
                   disabled={checked?.state === "checking"}
                   onClick={() => checkNow()}
                 >
                   {t("advanced.checkNow")}
-                </Button>
+                </SettingsButton>
               </div>
             </SettingsRow>
           )}

@@ -2,6 +2,7 @@ import { ServerIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Rows } from "../components/rows-loading";
+import { cn } from "../lib/utils";
 import { useEnv } from "./env";
 import {
   SettingsFailure,
@@ -9,14 +10,15 @@ import {
   SettingsPage,
   SettingsRow,
   SettingsSection,
+  SettingsTile,
 } from "./frame";
 
 export interface ClusterRow {
   id: string;
   name: string;
   detail?: string;
-  // How it stands, in the app's words.
-  state: string;
+  // Whether it can be reached, where the app knows.
+  connected?: boolean;
   // What may be done to it.
   menu?: ReactNode;
 }
@@ -55,20 +57,26 @@ export function OrganizationConnectors({
               <SettingsRow
                 key={one.id}
                 leading={
-                  <span
-                    aria-hidden
-                    className="flex size-8 shrink-0 items-center justify-center rounded-lg border"
-                  >
-                    <ServerIcon className="size-4 text-muted-foreground" />
-                  </span>
+                  <SettingsTile>
+<ServerIcon />
+</SettingsTile>
                 }
                 title={one.name}
                 detail={one.detail}
                 wrap
               >
-                <span className="text-xs text-muted-foreground">
-                  {one.state}
-                </span>
+                {one.connected !== undefined && (
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "size-1.5 rounded-full",
+                        one.connected ? "bg-ok" : "bg-muted-foreground",
+                      )}
+                    />
+                    {t(one.connected ? "prefs.connected" : "prefs.disconnected")}
+                  </span>
+                )}
                 {one.menu}
               </SettingsRow>
             ))}

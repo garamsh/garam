@@ -4,7 +4,6 @@ export const orgEn = {
   "orgHome.title": "Home",
   "orgHome.size": "{bots} bots · {people} people",
   "orgHome.needsYou": "Needs you",
-  "orgHome.asksToRegister": "{owner} asks to register {name}",
   "orgHome.review": "Review",
   "orgHome.today": "Today",
   "orgHome.botChanged": "{bot} changed {page}",

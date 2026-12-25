@@ -42,3 +42,15 @@ test("a bot that is as it should be is said nothing of", async () => {
   await read.computers();
   expect(screen.queryByRole("status")).toBeNull();
 });
+
+test("a read that fails is said, not left empty", async () => {
+  const read = {
+    computers: async () => {
+      throw new Error("unreachable");
+    },
+  };
+  render(<ClusterState core={read} org="o1" id="b1" />);
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "Couldn’t read its state.",
+  );
+});

@@ -5,7 +5,6 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "orgHome.title": "홈",
   "orgHome.size": "봇 {bots} · 사람 {people}",
   "orgHome.needsYou": "확인할 것",
-  "orgHome.asksToRegister": "{owner} 님이 {name} 등록을 요청했어요",
   "orgHome.review": "보기",
   "orgHome.today": "오늘",
   "orgHome.botChanged": "{bot} 수정: {page}",

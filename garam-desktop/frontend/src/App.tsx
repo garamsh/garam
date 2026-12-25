@@ -1423,7 +1423,7 @@ function Screens({ core }: { core: Core }) {
                       key={screenOrg.id}
                       core={core}
                       org={screenOrg}
-                      admin={!!admin}
+                      account={person?.id ?? ""}
                       review={review}
                       openNode={(id) => {
                         enter(screenOf("cowork"));

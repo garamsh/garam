@@ -62,12 +62,15 @@ export function SettingsPage({
 export function SettingsSection({
   id,
   title,
+  count,
   action,
   children,
 }: {
   // The name looking through the settings leads here by.
   id?: string;
   title?: string;
+  // How many the section holds, said faintly after its name.
+  count?: number;
   action?: ReactNode;
   children: ReactNode;
 }) {
@@ -80,7 +83,14 @@ export function SettingsSection({
     >
       {(title || action) && (
         <div className="flex min-h-8 items-center justify-between gap-3">
-          <h2 className="text-name font-semibold">{title}</h2>
+          <h2 className="text-name font-semibold">
+            {title}
+            {count !== undefined && (
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                {count}
+              </span>
+            )}
+          </h2>
           {action}
         </div>
       )}

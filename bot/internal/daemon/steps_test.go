@@ -119,8 +119,11 @@ func TestSteps_PastTheOutputAMessageKeepsTheOldestLoseTheirs(t *testing.T) {
 }
 
 func TestSteps_ATaskThatTakesTheMessageAgainCancelsWhatTheEarlierOneLeftRunning(t *testing.T) {
-	svc := workingOn(t, newFixture(t))
-	reportSteps(t, svc, "t-1", step("s-1", v1alpha1.StepRunning, ""))
+	f := newFixture(t)
+	reportSteps(t, workingOn(t, f), "t-1", step("s-1", v1alpha1.StepRunning, ""))
+	// The restart loses the task in hand, so no task is seen to be replaced.
+	svc := f.start(t)
+	svc.SetHost(v1alpha1.HostRunning, "child-1", "")
 
 	beginTask(t, svc, "t-2", "m-1")
 

@@ -81,16 +81,22 @@ func (s *service) syncSeats(ctx context.Context) (map[string]bool, error) {
 	// A bot that one answer holds in a seat is not cut off by another
 	// that says it was once taken out.
 	filled := map[string]bool{}
+	// A seat that is asked or filled keeps what its owner chose for it,
+	// whatever an earlier taking out of the same seat says.
+	live := map[string]bool{}
 	for _, seat := range seats {
 		if seat.State == SeatFilled {
 			filled[seat.Organization+"/"+seat.Slug] = true
+		}
+		if seat.State == SeatAsked || seat.State == SeatFilled {
+			live[seat.Organization+"/"+seat.ID] = true
 		}
 	}
 	for _, seat := range seats {
 		if seat.State == SeatRemoved && filled[seat.Organization+"/"+seat.Slug] {
 			continue
 		}
-		id, err := s.follow(ctx, seat)
+		id, err := s.follow(ctx, seat, live[seat.Organization+"/"+seat.ID])
 		if id != "" {
 			claimed[id] = true
 		}
@@ -102,8 +108,10 @@ func (s *service) syncSeats(ctx context.Context) (map[string]bool, error) {
 }
 
 // follow brings this PC to what garam answers of seat, and answers the
-// ID of the registration it speaks for, empty for none.
-func (s *service) follow(ctx context.Context, seat Seat) (string, error) {
+// ID of the registration it speaks for, empty for none. again says the
+// same seat is also asked or filled, which a taking out of it leaves
+// the choice for.
+func (s *service) follow(ctx context.Context, seat Seat, again bool) (string, error) {
 	all, err := s.repository.List(ctx)
 	if err != nil {
 		return "", err
@@ -127,8 +135,10 @@ func (s *service) follow(ctx context.Context, seat Seat) (string, error) {
 	case SeatApplied:
 		return r.ID, nil
 	case SeatRemoved:
-		if err := s.repository.Forget(ctx, seat.Organization, seat.ID); err != nil {
-			return r.ID, err
+		if !again {
+			if err := s.repository.Forget(ctx, seat.Organization, seat.ID); err != nil {
+				return r.ID, err
+			}
 		}
 		if !ok || r.State == StateEnded {
 			return r.ID, nil
@@ -165,6 +175,9 @@ func (s *service) run(ctx context.Context, seat Seat, r Registration, ok bool) (
 		if err != nil {
 			return r.ID, errorx.Wrap(err, "tell the organization which PC runs the bot")
 		}
+		if err := sameSeat(moved, seat.Organization, seat.ID); err != nil {
+			return r.ID, err
+		}
 		seat = moved
 	}
 	if seat.PC == nil || seat.PC.ID != s.pc.ID {
@@ -178,8 +191,11 @@ func (s *service) run(ctx context.Context, seat Seat, r Registration, ok bool) (
 	}
 	on, known := s.hub.DeveloperMode(ctx)
 	if on && known {
-		if err := s.hub.Halt(ctx, r.Bot); err != nil {
-			return r.ID, err
+		// One a Sync already stopped is not stopped twice.
+		if r.Paused != PausedDeveloperMode {
+			if err := s.hub.Halt(ctx, r.Bot); err != nil {
+				return r.ID, err
+			}
 		}
 		return r.ID, s.pause(ctx, &r, PausedDeveloperMode)
 	}
@@ -204,6 +220,10 @@ func (s *service) run(ctx context.Context, seat Seat, r Registration, ok bool) (
 		case err != nil:
 			return r.ID, errorx.Wrap(err, "give the bot the accepted instructions")
 		default:
+			// The bot is called by the accepted version's name.
+			if err := s.hub.Rename(ctx, r.Bot, terms.Name); err != nil {
+				return r.ID, errorx.Wrap(err, "name the bot as its seat does")
+			}
 			r.SoulVersion, r.SOUL, r.Name = terms.Version, terms.Instructions, terms.Name
 			if err := s.repository.Save(ctx, r); err != nil {
 				return r.ID, err
@@ -232,7 +252,23 @@ func (s *service) make(ctx context.Context, seat Seat, r Registration, ok bool) 
 		return r.ID, ErrDeveloperMode
 	}
 	terms := seat.Running()
-	bot, err := s.hub.CreateSeatBot(ctx, SeatBot{Name: terms.Name, SOUL: terms.Instructions, Choice: kept.Choice})
+	// The bot is made of the instructions its owner read, and no other.
+	if terms.Version != kept.Version {
+		return r.ID, ErrSeatChanged
+	}
+	if kept.Key == "" {
+		kept.Key = rand.Text()
+		if err := s.repository.Choose(ctx, kept); err != nil {
+			return r.ID, err
+		}
+	}
+	bot, err := s.hub.CreateSeatBot(ctx, SeatBot{
+		Name: terms.Name, SOUL: terms.Instructions, Choice: kept.Choice, Key: kept.Key,
+	})
+	if errors.Is(err, ErrBotGone) {
+		kept.Key = ""
+		err = errors.Join(err, s.repository.Choose(ctx, kept))
+	}
 	if err != nil {
 		return r.ID, err
 	}
@@ -291,8 +327,20 @@ func (s *service) answer(ctx context.Context, kept Kept) error {
 		}
 		return errorx.Wrap(err, "accept the seat")
 	}
-	_, err = s.follow(ctx, seat)
+	if err := sameSeat(seat, kept.Organization, kept.Seat); err != nil {
+		return err
+	}
+	_, err = s.follow(ctx, seat, false)
 	return err
+}
+
+// sameSeat refuses an answer that is of another seat than the one
+// asked about.
+func sameSeat(got Seat, org, id string) error {
+	if got.Organization != org || got.ID != id {
+		return errorx.New(errorx.KindUnavailable, "the organization answered for another seat")
+	}
+	return nil
 }
 
 // refusedForGood says garam read the answer and will not take it, so
@@ -394,8 +442,11 @@ func (s *service) Bring(ctx context.Context, org, id string, c Choice) error {
 		if seat, err = s.platform.Move(ctx, org, id, seat.Slug, from, s.pc); err != nil {
 			return errorx.Wrap(err, "bring the bot to this PC")
 		}
+		if err := sameSeat(seat, org, id); err != nil {
+			return err
+		}
 	}
-	_, err = s.follow(ctx, seat)
+	_, err = s.follow(ctx, seat, false)
 	return err
 }
 
@@ -447,7 +498,21 @@ func (s *service) AcceptTerms(ctx context.Context, org, id string, version int) 
 	if err != nil {
 		return errorx.Wrap(err, "accept the new instructions")
 	}
-	_, err = s.follow(ctx, seat)
+	if err := sameSeat(seat, org, id); err != nil {
+		return err
+	}
+	// A choice that waits for its bot is made of what was accepted now.
+	kept, ok, err := s.repository.Choice(ctx, org, id)
+	if err != nil {
+		return err
+	}
+	if ok {
+		kept.Version = seat.Running().Version
+		if err := s.repository.Choose(ctx, kept); err != nil {
+			return err
+		}
+	}
+	_, err = s.follow(ctx, seat, false)
 	return err
 }
 
@@ -474,6 +539,50 @@ func (s *service) Remove(ctx context.Context, org, id string) error {
 		return errorx.Wrap(err, "take the bot out of the seat")
 	}
 	seat.State = SeatRemoved
-	_, err = s.follow(ctx, seat)
+	_, err = s.follow(ctx, seat, false)
 	return err
+}
+
+// Seated implements Service.
+func (s *service) Seated(ctx context.Context, bot string) (bool, error) {
+	r, ok, err := s.repository.ByBot(ctx, bot)
+	return err == nil && ok && r.Seat != "" && r.State != StateEnded, err
+}
+
+// MayStart implements Service.
+func (s *service) MayStart(ctx context.Context, bot string) error {
+	seated, err := s.Seated(ctx, bot)
+	if err != nil || !seated {
+		return err
+	}
+	if on, known := s.hub.DeveloperMode(ctx); on || !known {
+		return ErrDeveloperMode
+	}
+	return nil
+}
+
+// haltUnsandboxed stops the seats' bots of a PC that runs bots with no
+// sandbox. It asks garam nothing, so a PC cut off or signed out does it
+// too.
+func (s *service) haltUnsandboxed(ctx context.Context, all []Registration) error {
+	all = slices.DeleteFunc(slices.Clone(all), func(r Registration) bool {
+		return r.Seat == "" || r.Bot == "" || r.State == StateEnded
+	})
+	if len(all) == 0 {
+		return nil
+	}
+	if on, known := s.hub.DeveloperMode(ctx); !on || !known {
+		return nil
+	}
+	var failed error
+	for _, r := range all {
+		err := s.hub.Halt(ctx, r.Bot)
+		if err == nil {
+			err = s.pause(ctx, &r, PausedDeveloperMode)
+		}
+		if err != nil {
+			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("stop the seat's bot %q", r.Name)))
+		}
+	}
+	return failed
 }

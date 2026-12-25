@@ -12,6 +12,8 @@ type SeatBot struct {
 	Name string
 	SOUL string
 	Choice
+	// Key names the bot, the same on every try of one choice.
+	Key string
 }
 
 // Hub is what a registered bot needs of the local hub: a bot of its
@@ -33,6 +35,8 @@ type Hub interface {
 	// DeveloperMode says whether this PC runs bots with no sandbox, and
 	// whether it could tell.
 	DeveloperMode(ctx context.Context) (on, known bool)
+	// Rename has bot called name on this PC.
+	Rename(ctx context.Context, bot, name string) error
 	// SetSOUL has bot be told soul, after its current task.
 	SetSOUL(ctx context.Context, bot, soul string) error
 	// Tag shows bot to organization as one of its registered bots.

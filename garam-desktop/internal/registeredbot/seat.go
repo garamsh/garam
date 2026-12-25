@@ -136,6 +136,8 @@ type Kept struct {
 	// for a bot brought to this PC.
 	Request string
 	Version int
+	// Key names the bot made of the choice before it is made.
+	Key string
 }
 
 // Acceptance is what garam is told of an accepted request.
@@ -170,6 +172,13 @@ var (
 	// or takes a key a seat's bot is not yet given.
 	ErrSeatEngine = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.seat_engine",
 		"a seat's bot cannot run on that engine yet", nil)
+	// ErrBotGone is a Key whose bot was made and is no more, so that
+	// another Key is owed.
+	ErrBotGone = errorx.New(errorx.KindAborted, "the bot made for the seat is gone")
+	// ErrSeatInstructions is a change of what a seat's bot is told, which
+	// comes from its seat (ADR-0394 decision 10).
+	ErrSeatInstructions = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.seat_instructions",
+		"a seat's bot takes its instructions from the seat", nil)
 	// ErrDeveloperMode is a PC that runs bots with no sandbox, or one
 	// that cannot say whether it does.
 	ErrDeveloperMode = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.developer_mode",

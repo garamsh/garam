@@ -21,5 +21,8 @@ CREATE TABLE seat_choices (
     account TEXT NOT NULL,
     workspace_kind TEXT NOT NULL,
     personal TEXT NOT NULL,
+    -- bot_key names the bot made of the choice before it is made, so
+    -- that a stop between making and keeping it makes no second one.
+    bot_key TEXT NOT NULL,
     PRIMARY KEY (organization, seat)
 ) STRICT;

@@ -159,8 +159,9 @@ func (r *Repository) Remote(ctx context.Context, registration, message string) (
 // Choose implements registeredbot.Repository.
 func (r *Repository) Choose(ctx context.Context, k registeredbot.Kept) error {
 	_, err := r.db.ExecContext(ctx, "INSERT OR REPLACE INTO seat_choices "+
-		"(organization, seat, request, version, engine, model, account, workspace_kind, personal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		k.Organization, k.Seat, k.Request, k.Version, k.Engine, k.Model, k.Account, k.WorkspaceKind, k.Personal)
+		"(organization, seat, request, version, engine, model, account, workspace_kind, personal, bot_key) "+
+		"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		k.Organization, k.Seat, k.Request, k.Version, k.Engine, k.Model, k.Account, k.WorkspaceKind, k.Personal, k.Key)
 	if err != nil {
 		return errorx.Wrap(err, "keep the choice for the seat")
 	}
@@ -170,9 +171,9 @@ func (r *Repository) Choose(ctx context.Context, k registeredbot.Kept) error {
 // Choice implements registeredbot.Repository.
 func (r *Repository) Choice(ctx context.Context, org, seat string) (registeredbot.Kept, bool, error) {
 	k := registeredbot.Kept{Organization: org, Seat: seat}
-	err := r.db.QueryRowContext(ctx, "SELECT request, version, engine, model, account, workspace_kind, personal "+
+	err := r.db.QueryRowContext(ctx, "SELECT request, version, engine, model, account, workspace_kind, personal, bot_key "+
 		"FROM seat_choices WHERE organization = ? AND seat = ?", org, seat).
-		Scan(&k.Request, &k.Version, &k.Engine, &k.Model, &k.Account, &k.WorkspaceKind, &k.Personal)
+		Scan(&k.Request, &k.Version, &k.Engine, &k.Model, &k.Account, &k.WorkspaceKind, &k.Personal, &k.Key)
 	if errors.Is(err, sql.ErrNoRows) {
 		return registeredbot.Kept{}, false, nil
 	}

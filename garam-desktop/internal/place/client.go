@@ -116,6 +116,8 @@ type Client struct {
 	sleep Sleep
 	// guard orders the changes of one Bot within this process.
 	guard guard
+	// mayStart refuses a start of a Bot, and is nil where none does.
+	mayStart func(ctx context.Context, name string) error
 }
 
 // New returns a Client that waits between its attempts by sleep, or by
@@ -125,6 +127,12 @@ func New(sleep Sleep) *Client {
 		sleep = ClockSleep
 	}
 	return &Client{sleep: sleep}
+}
+
+// GuardStarts has every later Start ask may first, which refuses by its
+// error. It is set before the Client is shared.
+func (c *Client) GuardStarts(may func(ctx context.Context, name string) error) {
+	c.mayStart = may
 }
 
 // ClockSleep is the Sleep of the clock.
@@ -368,6 +376,11 @@ func (c *Client) Stop(ctx context.Context, name string, mode StopMode) (Bot, err
 // Start starts the Bot name, which also cancels a pending stop
 // (STOP-8), and answers it as the daemon then holds it.
 func (c *Client) Start(ctx context.Context, name string) (Bot, error) {
+	if c.mayStart != nil {
+		if err := c.mayStart(ctx, name); err != nil {
+			return Bot{}, err
+		}
+	}
 	return c.setStopped(ctx, reliesOn, name, "start", nil)
 }
 

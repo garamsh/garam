@@ -1095,9 +1095,16 @@ hub decides is how a bot reaches them:
   - The bot runs on the PC the seat names. Another PC makes none until
     the owner brings it there, and a PC the seat moved away from keeps
     its bot and carries nothing for it. A PC that runs bots with no
-    sandbox accepts no seat and stops a seat's bot.
+    sandbox accepts no seat and stops a seat's bot. It stops one before
+    garam is asked anything, so a PC cut off or signed out does too,
+    and the daemon client refuses to start or wake it.
   - The bot is told a later version of its instructions only once its
-    owner accepted it.
+    owner accepted it, and then takes that version's name. A change of
+    its instructions on this PC, and an engine a seat does not allow,
+    are refused.
+  - An account the PC does not hold is refused before garam is
+    answered, and a bot made of one choice keeps one identifier on
+    every try.
   - A registration made before seats is matched to its seat by the
     bot's identifier, and the PC that holds the bot says so. One still
     waiting for its bot is read by the routes of before, which answer

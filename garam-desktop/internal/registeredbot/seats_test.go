@@ -100,10 +100,16 @@ type pc struct {
 	developer, unknown bool
 	made               []registeredbot.SeatBot
 	soul               []string
+	named              []string
+	// gone answers that the bot made under a key is no more.
+	gone bool
 }
 
 func (p *pc) CreateSeatBot(_ context.Context, b registeredbot.SeatBot) (string, error) {
 	p.made = append(p.made, b)
+	if p.gone {
+		return "", registeredbot.ErrBotGone
+	}
 	return "b1", p.do("create")
 }
 
@@ -119,6 +125,11 @@ func (p *pc) DeveloperMode(context.Context) (bool, bool) { return p.developer, !
 
 func (p *pc) SetSOUL(_ context.Context, _, soul string) error {
 	p.soul = append(p.soul, soul)
+	return nil
+}
+
+func (p *pc) Rename(_ context.Context, _, name string) error {
+	p.named = append(p.named, name)
 	return nil
 }
 
@@ -325,6 +336,7 @@ func TestSync_GivesABotOnlyTheInstructionsItsOwnerAccepted(t *testing.T) {
 	require.NoError(t, service.Sync(t.Context()))
 
 	assert.Equal(t, []string{"You also deploy."}, h.soul)
+	assert.Equal(t, []string{"Reviewer"}, h.named, "the bot takes the accepted version's name")
 	assert.Equal(t, 2, repository.all["r1"].SoulVersion)
 }
 
@@ -339,4 +351,86 @@ func TestSync_ReadsAnApplicationMadeBeforeSeatsByItsOwnRoutesUntilItHasABot(t *t
 
 	assert.ErrorContains(t, err, "read a seat's bot by the routes of before")
 	assert.Empty(t, repository.all["r1"].Seat)
+}
+
+func TestSync_KeepsTheNewChoiceBesideAnEarlierTakingOut(t *testing.T) {
+	out := filled(&thisPC)
+	out.State, out.Slug = registeredbot.SeatRemoved, "bot-earlier"
+	repository, h := keeping(), &pc{}
+	repository.choices["acme/s1"] = registeredbot.Kept{Organization: "acme", Seat: "s1", Version: 1}
+	s := &server{seats: []registeredbot.Seat{out, filled(&thisPC)}}
+	h.fail = map[string]bool{"create": true}
+	service := seats(repository, s, h)
+
+	require.Error(t, service.Sync(t.Context()))
+	require.Contains(t, repository.choices, "acme/s1")
+	h.fail = nil
+	require.NoError(t, service.Sync(t.Context()))
+
+	held, ok, err := repository.ByBot(t.Context(), "b1")
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Equal(t, registeredbot.StateActive, held.State)
+}
+
+func TestSync_StopsASeatBotWithNoSandboxWhileGaramCannotBeRead(t *testing.T) {
+	repository, h := keeping(inSeat()), &pc{developer: true}
+
+	require.Error(t, seats(repository, &server{err: errors.New("unreachable")}, h).Sync(t.Context()))
+
+	assert.Equal(t, 1, h.count("halt"))
+	assert.Equal(t, registeredbot.PausedDeveloperMode, repository.all["r1"].Paused)
+}
+
+func TestMayStart_RefusesASeatBotWhereThePCCannotVouchForItsSandbox(t *testing.T) {
+	for name, h := range map[string]*pc{"developer mode": {developer: true}, "unknown": {unknown: true}} {
+		t.Run(name, func(t *testing.T) {
+			service := seats(keeping(inSeat()), &server{}, h)
+			assert.ErrorIs(t, service.MayStart(t.Context(), "b1"), registeredbot.ErrDeveloperMode)
+			assert.NoError(t, service.MayStart(t.Context(), "a bot of no seat"))
+		})
+	}
+	assert.NoError(t, seats(keeping(inSeat()), &server{}, &pc{}).MayStart(t.Context(), "b1"))
+}
+
+func TestSync_MakesNoBotOfInstructionsTheOwnerDidNotRead(t *testing.T) {
+	repository, h := keeping(), &pc{}
+	repository.choices["acme/s1"] = registeredbot.Kept{Organization: "acme", Seat: "s1", Version: 2}
+
+	err := seats(repository, &server{seats: []registeredbot.Seat{filled(&thisPC)}}, h).Sync(t.Context())
+
+	assert.ErrorIs(t, err, registeredbot.ErrSeatChanged)
+	assert.Empty(t, h.made)
+}
+
+func TestAccept_TakesNoAnswerOfAnotherSeat(t *testing.T) {
+	other := filled(&thisPC)
+	other.ID = "s2"
+	repository, h := keeping(), &pc{}
+	s := &server{seats: []registeredbot.Seat{asked()}, answer: other}
+
+	require.Error(t, seats(repository, s, h).Accept(t.Context(), "acme", "q1", 1,
+		registeredbot.Choice{Engine: "claude-code"}))
+
+	assert.Empty(t, h.made)
+}
+
+func TestSync_MakesTheBotOfOneChoiceUnderOneKeyUntilItIsGone(t *testing.T) {
+	repository, h := keeping(), &pc{}
+	repository.choices["acme/s1"] = registeredbot.Kept{Organization: "acme", Seat: "s1", Version: 1}
+	service := seats(repository, &server{seats: []registeredbot.Seat{filled(&thisPC)}}, h)
+	h.fail = map[string]bool{"create": true}
+
+	require.Error(t, service.Sync(t.Context()))
+	require.Error(t, service.Sync(t.Context()))
+	h.fail, h.gone = nil, true
+	require.ErrorIs(t, service.Sync(t.Context()), registeredbot.ErrBotGone)
+	h.gone = false
+	require.NoError(t, service.Sync(t.Context()))
+
+	require.Len(t, h.made, 4)
+	assert.NotEmpty(t, h.made[0].Key)
+	assert.Equal(t, h.made[0].Key, h.made[1].Key)
+	assert.Equal(t, h.made[0].Key, h.made[2].Key)
+	assert.NotEqual(t, h.made[0].Key, h.made[3].Key)
 }

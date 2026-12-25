@@ -78,6 +78,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	local.GuardStarts(hub.Registered.MayStart)
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	var window *application.WebviewWindow
@@ -183,7 +184,7 @@ func main() {
 				wails.Event.Emit(event, data)
 			})),
 			app.Bound(accountService),
-			app.Bound(app.NewParticipantService(hub.Participants, personalBots)),
+			app.Bound(app.NewParticipantService(hub.Participants, personalBots, hub.Registered)),
 			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
 			app.Bound(chats),
 			app.Bound(app.NewSettingsService(hub.Permissions)),

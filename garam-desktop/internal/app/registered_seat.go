@@ -2,9 +2,11 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -16,7 +18,8 @@ import (
 // SeatPlace is what a seat's bot asks of the place.
 type SeatPlace interface {
 	Describe(ctx context.Context, name string) (place.Described, error)
-	UpdateBot(ctx context.Context, name string, s place.Settings) error
+	SetSoul(ctx context.Context, name, soul string) error
+	EngineAccounts(ctx context.Context, harness string) ([]place.EngineAccount, error)
 	SetAccounts(ctx context.Context, name string, accounts []string) error
 	Daemon(ctx context.Context) (place.DaemonStatus, error)
 }
@@ -90,6 +93,17 @@ func (h registeredHub) Settle(ctx context.Context, c registeredbot.Choice) (regi
 	if !runsOn.HasModel(c.Model) {
 		return c, engine.ErrUnknownModel
 	}
+	// An account the PC does not hold is refused before garam is told
+	// anything, since no bot could be made on it.
+	if c.Account != "" && h.seats != nil {
+		accounts, err := h.seats.EngineAccounts(ctx, c.Engine)
+		if err != nil {
+			return c, errorx.Wrap(err, "read the accounts of the engine")
+		}
+		if !slices.ContainsFunc(accounts, func(a place.EngineAccount) bool { return a.ID == c.Account }) {
+			return c, errorx.New(errorx.KindNotFound, "this PC has no such account of the engine")
+		}
+	}
 	return c, nil
 }
 
@@ -122,10 +136,15 @@ func (h registeredHub) CreateSeatBot(ctx context.Context, b registeredbot.SeatBo
 			look = personal.Look
 		}
 	}
+	id := seatBotID(b.Name, b.Key)
 	bot, err := h.participants.CreateBot(ctx, participant.NewBot{
-		Name: b.Name, Role: RegisteredBotRole, SOUL: b.SOUL, Harness: b.Engine, Model: b.Model,
+		ID: id, Name: b.Name, Role: RegisteredBotRole, SOUL: b.SOUL, Harness: b.Engine, Model: b.Model,
 		WorkspaceKind: participant.WorkspaceKind(b.WorkspaceKind), Look: look,
 	})
+	if errors.Is(err, participant.ErrTaken) {
+		// An earlier try made it and stopped before it was kept.
+		bot, err = h.madeBefore(ctx, id)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -136,10 +155,42 @@ func (h registeredHub) CreateSeatBot(ctx context.Context, b registeredbot.SeatBo
 		// A bot on another account than the chosen one is not kept.
 		if gone := h.participants.Retire(ctx, bot.ID); gone != nil {
 			slog.WarnContext(ctx, "a bot made for a seat could not be removed", "bot", bot.ID, "error", gone)
+		} else {
+			err = errors.Join(err, registeredbot.ErrBotGone)
 		}
 		return "", errorx.Wrap(err, "put the bot on the chosen account")
 	}
 	return bot.ID, nil
+}
+
+// seatBotID is the identifier of the bot of one choice for a seat.
+func seatBotID(name, key string) string {
+	suffix := "-" + strings.ToLower(key[:min(len(key), 8)])
+	base := participant.Slug(name, "bot")
+	base = strings.TrimRight(base[:min(len(base), participant.IDMax-len(suffix))], "-")
+	return base + suffix
+}
+
+// madeBefore is the bot an earlier try made under id. A creation it cut
+// short is finished first, and a bot deleted since is ErrBotGone.
+func (h registeredHub) madeBefore(ctx context.Context, id string) (participant.Participant, error) {
+	if h.seats == nil {
+		return participant.Participant{}, registeredbot.ErrBotGone
+	}
+	if err := h.participants.Repair(ctx); err != nil {
+		return participant.Participant{}, err
+	}
+	if _, err := h.seats.Describe(ctx, id); errors.Is(err, place.ErrNotFound) {
+		return participant.Participant{}, registeredbot.ErrBotGone
+	} else if err != nil {
+		return participant.Participant{}, err
+	}
+	return h.participant(ctx, id)
+}
+
+// Rename implements registeredbot.Hub.
+func (h registeredHub) Rename(ctx context.Context, bot, name string) error {
+	return h.participants.Rename(ctx, bot, name)
 }
 
 // SetSOUL implements registeredbot.Hub. The write waits for the bot's
@@ -157,12 +208,10 @@ func (h registeredHub) SetSOUL(ctx context.Context, bot, soul string) error {
 		return nil
 	}
 	if _, running := h.writing.LoadOrStore(bot, true); !running {
-		settings := held.Settings
-		settings.Definition.Soul = soul
 		ctx := context.WithoutCancel(ctx)
 		go func() {
 			defer h.writing.Delete(bot)
-			if err := h.seats.UpdateBot(ctx, bot, settings); err != nil {
+			if err := h.seats.SetSoul(ctx, bot, soul); err != nil {
 				slog.WarnContext(ctx, "a seat's bot did not take its accepted instructions", "bot", bot, "error", err)
 			}
 		}()

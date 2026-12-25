@@ -8,9 +8,17 @@ import (
 	"strings"
 )
 
-// installedExecutable is where the garam package puts the app. An
-// AppImage or a build run from its folder is not there.
-const installedExecutable = "/usr/bin/garam-desktop"
+// installed says whether executable is an app that a package brought or
+// that the package's launcher runs (ADR-0395): the garam-desktop
+// package's, the garam package's, the one that package replaced, or a
+// version in the person's folder. An AppImage or a build run from its
+// folder is none.
+func installed(executable string) bool {
+	const name = "/garam-desktop"
+	dir, ok := strings.CutSuffix(executable, name)
+	return ok && (slices.Contains([]string{"/usr/bin", "/usr/lib/garam", "/usr/lib/garam-previous"}, dir) ||
+		strings.HasSuffix(path.Dir(dir), "/garam/versions"))
+}
 
 // FromRepository returns the check of whether this PC takes the app's
 // updates from one of garam's package repositories (ADR-0376): the app
@@ -20,7 +28,7 @@ const installedExecutable = "/usr/bin/garam-desktop"
 func FromRepository(executable string, system fs.FS, releases string) func() bool {
 	releases = strings.TrimRight(releases, "/")
 	return func() bool {
-		return executable == installedExecutable &&
+		return installed(executable) &&
 			(aptNames(system, releases+"/apt") ||
 				dnfNames(system, releases+"/rpm/x86_64") ||
 				pacmanNames(system, releases+"/arch"))

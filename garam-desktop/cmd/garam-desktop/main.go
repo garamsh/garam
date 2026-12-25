@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/godbus/dbus/v5"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
@@ -34,6 +35,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
 	"github.com/garamsh/garam/garam-desktop/internal/fileserve"
+	"github.com/garamsh/garam/garam-desktop/internal/launched"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/presence"
@@ -55,6 +57,7 @@ func main() {
 	if handed {
 		return
 	}
+	run := launched.FromEnvironment()
 	dist, err := fs.Sub(frontend.Dist, "dist")
 	if err != nil {
 		log.Fatal(err)
@@ -121,7 +124,10 @@ func main() {
 	personalBots := app.NewPersonalBotService(local, hub.Participants, hub.Registered, garam, hub.PersonalRemovals, hub.Errands.Removed)
 	// What a start missed is taken up now, and what a sign-in comes
 	// after, by the account service below.
-	go personalBots.Retry(context.Background())
+	go func() {
+		<-run.Ready()
+		personalBots.Retry(context.Background())
+	}()
 	// The files of Cowork are served beside the app's own assets, and a
 	// document framed from there reaches nothing of the app.
 	files, err := fileserve.Listen(fileserve.AppOrigin(runtime.GOOS), time.Now)
@@ -167,7 +173,8 @@ func main() {
 			// A locked Cowork took none of the hub's documents at start.
 			return app.MoveDocuments(ctx, hub.Documents, cowork)
 		}), ask)
-	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() })
+	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() },
+		app.WithRun(run))
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -202,12 +209,12 @@ func main() {
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
-			app.Bound(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
+			app.Bound(newOnceReady(run.Ready(), &gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged})),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases))),
-			app.Bound(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
-				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter, errands: hub.Errands}),
-			app.Bound(&repair{participants: hub.Participants}),
+			app.Bound(newOnceReady(run.Ready(), &delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
+				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter, errands: hub.Errands})),
+			app.Bound(newOnceReady(run.Ready(), &repair{participants: hub.Participants})),
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
 			app.Bound(app.NewDocumentService(hub.Documents)),
 			app.Bound(coworkNodes),
@@ -221,7 +228,7 @@ func main() {
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),
 			app.Bound(comments),
-			app.Bound(&coworkShares{sync: shareSync}),
+			app.Bound(newOnceReady(run.Ready(), &coworkShares{sync: shareSync})),
 			app.Bound(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
@@ -241,10 +248,10 @@ func main() {
 			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			app.Bound(app.NewShopService(signedIn)),
 			app.Bound(app.NewMakerService(signedIn)),
-			app.Bound(&scheduler{automations: hub.Automations}),
-			app.Bound(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)}),
+			app.Bound(newOnceReady(run.Ready(), &scheduler{automations: hub.Automations})),
+			app.Bound(newOnceReady(run.Ready(), &meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)})),
 			app.Bound(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)),
-			app.Bound(botNotes),
+			app.Bound(newOnceReady(run.Ready(), botNotes)),
 			app.Bound(closing),
 			app.Bound(app.NewLinkService(links)),
 		},
@@ -276,8 +283,16 @@ func main() {
 			e.Cancel()
 		}
 	})
-	go app.WhenUnlocked(context.Background(), keyringLocked, place.ClockSleep, keyringWatch,
-		app.CoworkWaiter(pages), app.GatewayWaiter(hub.Secrets))
+	go func() {
+		<-run.Ready()
+		app.WhenUnlocked(context.Background(), keyringLocked, place.ClockSleep, keyringWatch,
+			app.CoworkWaiter(pages), app.GatewayWaiter(hub.Secrets))
+	}()
+	go func() {
+		if err := run.FollowShutdown(context.Background(), dbus.ConnectSystemBus); err != nil {
+			slog.Info("a restart of the PC is not told apart from a failure of the app", "error", err)
+		}
+	}()
 	signals := make(chan os.Signal, 2)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {

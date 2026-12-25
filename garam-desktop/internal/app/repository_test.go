@@ -57,6 +57,10 @@ func TestFromRepository(t *testing.T) {
 		}, true},
 		"pacman commented out":  {app, map[string]string{"etc/pacman.conf": "#Server = " + releases + "/arch/x86_64\n"}, false},
 		"nothing registered":    {app, nil, false},
+		"the garam package's":   {"/usr/lib/garam/garam-desktop", map[string]string{"etc/pacman.conf": pacman}, true},
+		"the one it replaced":   {"/usr/lib/garam-previous/garam-desktop", map[string]string{"etc/pacman.conf": pacman}, true},
+		"a version of a person": {"/home/a/.local/share/garam/versions/0.41.0/garam-desktop", map[string]string{"etc/pacman.conf": pacman}, true},
+		"a build":               {"/home/a/garam/garam-desktop/bin/garam-desktop", map[string]string{"etc/pacman.conf": pacman}, false},
 		"not the package's app": {"/home/a/garam.AppImage", map[string]string{"etc/pacman.conf": pacman}, false},
 	} {
 		t.Run(name, func(t *testing.T) {

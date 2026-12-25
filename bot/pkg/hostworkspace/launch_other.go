@@ -24,9 +24,9 @@ func (p *Provider) layOut(v1alpha1.Name, v1alpha1.Spec) (func(), error) {
 	return func() {}, supported()
 }
 
-func (p *Provider) startRunner(v1alpha1.Name) (*runnerClient, error) { return nil, supported() }
+func (p *Provider) startRunner(v1alpha1.Name, release) (*runnerClient, error) { return nil, supported() }
 
-func (p *Provider) launch(v1alpha1.Name, v1alpha1.Spec) (runnerLaunch, error) {
+func (p *Provider) launch(v1alpha1.Name, v1alpha1.Spec, release) (runnerLaunch, error) {
 	return runnerLaunch{}, supported()
 }
 

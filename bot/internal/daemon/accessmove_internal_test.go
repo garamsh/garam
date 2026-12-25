@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -229,6 +230,45 @@ func TestAccessServer_AWorkspaceOfAnotherVersionMovesOnceItsTaskEnded(t *testing
 	assert.Equal(t, workspace.PhaseStopped, l.held().Status.Phase)
 }
 
+func TestAccessServer_AWorkspaceOfTheVersionBeforeMovesUnasked(t *testing.T) {
+	l := newLasting(t, "example.com")
+	l.s.keeps, l.s.own = l.svc.KeepsWorkspace, l.svc
+	l.provider.works(botsession.Working)
+	l.s.stopStrays(t.Context(), true)
+	assert.Empty(t, l.s.moves, "it is of the daemon's own version")
+
+	l.provider.outdated = true // as once a trial has passed
+	l.s.stopStrays(t.Context(), false)
+	assert.Empty(t, l.s.moves, "the bots' host is not back yet")
+	l.s.stopStrays(t.Context(), true)
+	l.look()
+	assert.Equal(t, workspace.PhaseRunning, l.held().Status.Phase, "its task goes on")
+	require.Error(t, l.begins("next"), "no other begins there")
+	l.provider.works(botsession.None)
+	l.look()
+	assert.Equal(t, workspace.PhaseStopped, l.held().Status.Phase)
+	require.NoError(t, l.begins("next"))
+}
+
+func TestAccessServer_LooksForTheVersionBeforeOnceTheHostHadTimeToComeBack(t *testing.T) {
+	l := newLasting(t, "example.com")
+	l.s.keeps, l.s.own = l.svc.KeepsWorkspace, l.svc
+	l.provider.outdated = true
+	l.provider.works(botsession.None)
+	synctest.Test(t, func(t *testing.T) {
+		l.s.now = time.Now
+		ctx, cancel := context.WithCancel(t.Context())
+		go l.s.moveIdle(ctx)
+		time.Sleep(unreadWait - time.Second)
+		synctest.Wait()
+		assert.Equal(t, workspace.PhaseRunning, l.held().Status.Phase)
+		time.Sleep(strayCheck)
+		synctest.Wait()
+		assert.Equal(t, workspace.PhaseStopped, l.held().Status.Phase)
+		cancel()
+	})
+}
+
 func TestAccessServer_AWorkspaceKeptReachesNoHostDeclaredNoMore(t *testing.T) {
 	l := newLasting(t, "example.com", "other.example")
 	l.provider.works(botsession.Working)
@@ -384,7 +424,7 @@ func TestAccessServer_AProviderThatDoesNotAnswerHoldsUpNoLookForStrays(t *testin
 	l.s.keeps, l.s.providerTimeout = l.svc.KeepsWorkspace, 50*time.Millisecond
 	l.s.providers["container"].Provider = stalledProvider{l.provider}
 	done := make(chan struct{})
-	go func() { defer close(done); l.s.stopStrays(t.Context()) }()
+	go func() { defer close(done); l.s.stopStrays(t.Context(), false) }()
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):

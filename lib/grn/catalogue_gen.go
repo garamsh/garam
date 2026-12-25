@@ -91,7 +91,7 @@ var generatedActions = []ActionInfo{
 	{Name: "iam:instance.reissue", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Installation"}},
 	{Name: "iam:instance.update", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Installation"}},
 	{Name: "iam:mail.send", Principals: []string{"Iam::User"}, Resources: []string{"Iam::Org"}},
-	{Name: "iam:message.send", Principals: []string{"Iam::User", "Iam::Bot", "Iam::Installation"}, Resources: []string{"Iam::Bot", "Iam::Team"}},
+	{Name: "iam:message.send", Principals: []string{"Iam::User", "Iam::Bot", "Iam::Installation"}, Resources: []string{"Iam::Bot", "Iam::Team", "Iam::Org"}},
 	{Name: "iam:operator.delegate", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Operator"}},
 	{Name: "iam:operator.delete", Principals: []string{"Iam::User", "Iam::Bot"}, Resources: []string{"Iam::Org", "Iam::Operator"}},
 	{Name: "iam:operator.read", Principals: []string{"Iam::User", "Iam::Bot", "Iam::Operator"}, Resources: []string{"Iam::Org", "Iam::Operator"}},

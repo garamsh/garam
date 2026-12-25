@@ -18,7 +18,6 @@ import { type Kind, KindChoice, ofKind } from "./kinds";
 import { useEnv, useT } from "./env";
 import type { Team, TeamsPort } from "./port";
 import { TeamDashboard } from "./dashboard";
-import { ActionButton } from "./denied";
 import { type TeamChange, TeamDialog } from "./dialog";
 import { TeamList } from "./list";
 import { TeamMember } from "./member";
@@ -207,23 +206,13 @@ export function TeamsScreen({
                 />
               )}
               {views}
-              {work.teams &&
-                (work.may("create") ? (
-                  <ScreenAction
-                    onClick={() => setChange({ kind: "create", parent: "" })}
-                  >
-                    {t("team.create.new")}
-                  </ScreenAction>
-                ) : (
-                  <ActionButton
-                    variant="outline"
-                    size="lg"
-                    allowed={false}
-                    onClick={() => {}}
-                  >
-                    {t("team.create.new")}
-                  </ActionButton>
-                ))}
+              {work.teams && work.may("create") && (
+                <ScreenAction
+                  onClick={() => setChange({ kind: "create", parent: "" })}
+                >
+                  {t("team.create.new")}
+                </ScreenAction>
+              )}
             </ScreenHead>
           )}
           {work.failure && (

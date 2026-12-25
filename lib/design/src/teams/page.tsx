@@ -13,7 +13,6 @@ import { Fragment, useEffect, useRef, useState } from "react";
 
 import { useLongPress } from "../hooks/use-long-press";
 import { openMore } from "./context-menu";
-import { ActionButton } from "./denied";
 import { useEnv } from "./env";
 import type { TeamChange } from "./dialog";
 import { Faces } from "./faces";
@@ -300,14 +299,15 @@ export function TeamPage({
         {empty && (
           <div className="flex min-h-60 grow flex-col items-center justify-center gap-4">
             <p className="text-sm text-muted-foreground">{t("team.empty")}</p>
-            <ActionButton
-              variant="outline"
-              size="lg"
-              allowed={work.may("add", team)}
-              onClick={() => ask({ kind: "add", team })}
-            >
-              {t("team.add.action")}
-            </ActionButton>
+            {work.may("add", team) && (
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => ask({ kind: "add", team })}
+              >
+                {t("team.add.action")}
+              </Button>
+            )}
           </div>
         )}
       </section>

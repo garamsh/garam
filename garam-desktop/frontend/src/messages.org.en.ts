@@ -189,7 +189,6 @@ export const orgEn = {
   "team.add.choose": "Choose",
   "team.delete.title": "Delete {name}?",
   "team.back": "Back to {name}",
-  "team.denied": "No permission",
   "team.owner": "owner {name}",
   "team.peopleUnread": "Couldn’t read the people.",
   "team.remove.body": "What the team’s access gave them goes too.",

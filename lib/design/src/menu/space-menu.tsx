@@ -217,18 +217,36 @@ export function SpaceMenu({
     </MenuGroup>
   );
 
-  // Entering a screen's own menu puts the focus on the way back. Coming
+  // Entering a screen's own menu by a row of this one puts the focus on
+  // the way back; entering it some other way leaves the focus. Coming
   // out puts it on the row it was entered by, or, entered some other
   // way, on the row of the screen come back to.
   const root = useRef<HTMLDivElement>(null);
   const by = useRef<string>(undefined);
+  // A row was pressed, and nothing outside the menu has been since.
+  const asked = useRef(false);
+  useEffect(() => {
+    const away = (event: Event) => {
+      if (!root.current?.contains(event.target as Node)) asked.current = false;
+    };
+    const events = ["pointerdown", "keydown"];
+    for (const event of events) document.addEventListener(event, away, true);
+    return () => {
+      for (const event of events)
+        document.removeEventListener(event, away, true);
+    };
+  }, []);
   const entered = !!inside;
   const was = useRef(entered);
   useEffect(() => {
     if (was.current === entered) return;
     was.current = entered;
     const find = (to: string) => root.current?.querySelector<HTMLElement>(to);
-    if (entered) return find("[data-back]")?.focus();
+    if (entered) {
+      if (asked.current) find("[data-back]")?.focus();
+      asked.current = false;
+      return;
+    }
     const row = by.current;
     by.current = undefined;
     const at = document.activeElement;
@@ -276,7 +294,10 @@ export function SpaceMenu({
       onClickCapture={(event) => {
         const row = (event.target as Element).closest?.("[data-row]");
         const key = row?.getAttribute("data-row");
-        if (!inside && key) by.current = key;
+        if (!inside && key) {
+          by.current = key;
+          asked.current = true;
+        }
       }}
     >
       <div className="px-2 pt-2.5">
@@ -412,8 +433,10 @@ export function SpaceMenu({
           </>
         )}
       </nav>
-      {settings && <div className="px-2 pb-1.5">{settings}</div>}
-      <div className="border-t border-sidebar-border px-2 py-2">{account}</div>
+      {settings && <div className="px-2 pb-px">{settings}</div>}
+      <div className="border-t border-sidebar-border px-2 pt-1.5 pb-2 max-md:py-0.5">
+        {account}
+      </div>
     </div>
   );
 }

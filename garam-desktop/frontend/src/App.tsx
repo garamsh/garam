@@ -665,9 +665,15 @@ function Screens({ core }: { core: Core }) {
     drill: boolean;
     section: SettingsSection;
   }>(undefined);
+  // Another organization chosen forgets where Cowork was entered from,
+  // so the way back leads where a window just opened leads it.
   useEffect(() => {
-    if (active && active !== "cowork" && !signingIn)
-      before.current = { to: screenOf(active), drill: !folded, section };
+    before.current = undefined;
+  }, [orgId]);
+  useEffect(() => {
+    if (!active || active === "cowork" || signingIn) return;
+    if (ofOrganization(active) && screenOrgId !== orgId) return;
+    before.current = { to: screenOf(active), drill: !folded, section };
   });
   const goBack = () => {
     const last = before.current;
@@ -703,7 +709,14 @@ function Screens({ core }: { core: Core }) {
     [],
   );
   const menus = menuOf(!!org);
-  useShortcuts({ k: () => setCommandsOpen((now) => !now) });
+  // The search was asked for Cowork's pages and files alone.
+  const [pagesOnly, setPagesOnly] = useState(false);
+  useShortcuts({
+    k: () => {
+      setPagesOnly(false);
+      setCommandsOpen((now) => !now);
+    },
+  });
   // The Cowork the commands act on: the screen's organization's, and on
   // a screen of the person's own their documents, whatever organization
   // is chosen.
@@ -1042,7 +1055,10 @@ function Screens({ core }: { core: Core }) {
                       yours={yours + held}
                       yoursPartial={yoursPartial}
                       unread={unread}
-                      search={() => setCommandsOpen(true)}
+                      search={() => {
+                        setPagesOnly(false);
+                        setCommandsOpen(true);
+                      }}
                       settings={() => enter(screenOf("settings"))}
                       settingsCurrent={active === "settings"}
                       entered={
@@ -1063,7 +1079,10 @@ function Screens({ core }: { core: Core }) {
                               ),
                               find: {
                                 label: t("cowork.find"),
-                                run: () => setCommandsOpen(true),
+                                run: () => {
+                                  setPagesOnly(true);
+                                  setCommandsOpen(true);
+                                },
                               },
                             }
                           : undefined
@@ -1075,8 +1094,8 @@ function Screens({ core }: { core: Core }) {
                               data-more
                               variant="ghost"
                               size="icon-xs"
-                              aria-label={t("cowork.ui.more")}
-                              title={t("cowork.ui.more")}
+                              aria-label={t("cowork.menuMore")}
+                              title={t("cowork.menuMore")}
                             >
                               <MoreHorizontalIcon aria-hidden />
                             </Button>
@@ -1298,6 +1317,7 @@ function Screens({ core }: { core: Core }) {
                       key={coworkAt}
                       core={core}
                       space={coworkAt}
+                      inMenu={coworkMenu}
                       title={
                         coworkAt === YOU
                           ? wordOf("documents")
@@ -1461,10 +1481,18 @@ function Screens({ core }: { core: Core }) {
                     />
                   )}
                   <Commands
-                    commands={commands}
+                    commands={
+                      pagesOnly
+                        ? commands.filter((one) => one.group === "pages")
+                        : commands
+                    }
                     open={commandsOpen}
-                    setOpen={setCommandsOpen}
+                    setOpen={(to) => {
+                      setCommandsOpen(to);
+                      if (!to) setPagesOnly(false);
+                    }}
                     cowork={inCowork}
+                    asks={pagesOnly ? t("cowork.find") : undefined}
                   />
                   <MessageToasts
                     core={core}

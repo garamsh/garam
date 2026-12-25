@@ -331,9 +331,9 @@ test("folds a menu's list out under its row and back, the place marked either wa
   // The organization's Cowork is entered: its menu takes the column,
   // and the way back returns to the rows.
   toMenu("Cowork");
-  expect(
-    await within(spaceMenu()).findByRole("navigation", { name: "Acme" }),
-  ).toBeDefined();
+  expect(await within(spaceMenu()).findByRole("tree")).toBeDefined();
+  // One landmark holds it, named Cowork by the menu's own.
+  expect(within(spaceMenu()).queryByRole("navigation")).toBeNull();
   expect(current()).toEqual(["Recent"]);
 
   leaveMenu();
@@ -390,7 +390,7 @@ test("Cowork's column opens no Documents: its documents are pages there", async 
 
   toMenu("Cowork");
 
-  await within(spaceMenu()).findByRole("navigation", { name: "Acme" });
+  await within(spaceMenu()).findByRole("tree");
   expect(screen.queryByRole("button", { name: "Documents" })).toBeNull();
 });
 
@@ -828,11 +828,66 @@ test("Cowork's menu makes a page and goes home, and its row to the trash", async
   ).toBeDefined();
 
   leaveMenu();
-  fireEvent.keyDown(within(spaceMenu()).getByRole("button", { name: "More" }), {
-    key: "Enter",
-  });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Trash" }));
+  fireEvent.keyDown(
+    within(spaceMenu()).getByRole("button", { name: "Cowork menu" }),
+    { key: "Enter" },
+  );
+  expect(
+    (await screen.findAllByRole("menuitem")).map((one) => one.textContent),
+  ).toEqual(["New drawer", "Trash"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Trash" }));
   expect(await screen.findByText("The trash is empty")).toBeDefined();
+});
+
+const back = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+test("Cowork's way back leads to the screen it was entered from", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  toMenu("Teams");
+  toMenu("Cowork");
+
+  back();
+
+  expect(current()).toEqual(["Teams"]);
+});
+
+test("Cowork's way back leads to Chat once another organization is chosen", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  toMenu("Teams");
+  toMenu("Cowork");
+
+  leaveMenu();
+  toOrg("Globex");
+  await screen.findByRole("button", { name: "Globex, switch organization" });
+  toMenu("Cowork");
+  back();
+
+  await waitFor(() => expect(current()).toEqual(["Chat"]));
+});
+
+test("a window opened again leads Cowork's way back to the screen it opened on", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  const opened = current();
+  toMenu("Cowork");
+
+  back();
+
+  expect(current()).toEqual(opened);
+});
+
+test("Cowork's search finds its pages and nothing else", async () => {
+  await show(searched());
+  toMenu("Cowork");
+  await within(spaceMenu()).findByRole("tree");
+
+  fireEvent.click(screen.getByRole("button", { name: "Find in Cowork" }));
+  const found = await screen.findByRole("dialog", { name: "Find in Cowork" });
+  await within(found).findAllByRole("option");
+  fireEvent.change(within(found).getByRole("combobox"), {
+    target: { value: "trash" },
+  });
+  expect(within(found).queryByRole("option", { name: /Trash/ })).toBeNull();
 });
 
 test("the search opened in Cowork lists pages before a word is typed", async () => {

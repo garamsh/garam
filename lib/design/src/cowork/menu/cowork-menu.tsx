@@ -52,12 +52,20 @@ export function CoworkMenu({
         <div>
           <MenuGroup label={words.favorites}>
             {favorites.map(({ id, title, ...one }) => (
-              <MenuEntry key={id} {...one} label={title || words.untitled} />
+              <MenuEntry
+                key={id}
+                {...one}
+                label={title || words.untitled}
+                page
+              />
             ))}
           </MenuGroup>
         </div>
       )}
-      <section aria-label={words.pages}>
+      <section
+        aria-label={words.pages}
+        className={favorites.length > 0 ? "mt-0.5" : undefined}
+      >
         <h2 className="px-3 pt-1 pb-1.5 text-xs font-normal text-muted-foreground">
           {words.pages}
         </h2>

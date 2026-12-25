@@ -326,10 +326,13 @@ function SpaceCowork({
   openLink,
   offerViews,
   offerCommands,
+  inMenu = false,
 }: {
   offerViews?: OfferViews;
   // Offers the palette what Cowork does beside its own commands.
   offerCommands?: (commands?: PaletteCommand[]) => void;
+  // The tree stands in Cowork's own menu, which names it already.
+  inMenu?: boolean;
   // The account an organization's Cowork is, empty for the person's.
   owner?: string;
   core: CoworkCore;
@@ -762,12 +765,14 @@ function SpaceCowork({
       </MenuProvider>
     );
 
+  const Listed = inMenu ? "div" : "nav";
+
   return (
     <CoworkProvider env={env}>
       <InColumn>
-        <nav
+        <Listed
           ref={treeScroll}
-          aria-label={title}
+          aria-label={inMenu ? undefined : title}
           className={cn(
             "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto",
             // Out to the column's edges: a tree row under a menu's row
@@ -826,7 +831,7 @@ function SpaceCowork({
               }}
             />,
           )}
-        </nav>
+        </Listed>
       </InColumn>
       <div
         // A page opened at a comment scrolls to that instead.

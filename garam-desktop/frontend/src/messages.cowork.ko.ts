@@ -4,6 +4,7 @@ import type { coworkEn } from "./messages.cowork.en";
 export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "menu.cowork": "Cowork",
   "cowork.find": "Cowork에서 찾기",
+  "cowork.menuMore": "Cowork 메뉴",
   "cowork.pinned": "고정됨",
   "cowork.pin": "고정",
   "cowork.unpin": "고정 해제",

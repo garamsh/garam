@@ -41,6 +41,17 @@ type Config struct {
 	// RunnerArgs come before a runner's own arguments to the same program, such as "workspace-runner":
 	// what then runs is RunnerMain, one process for each run of a workspace.
 	RunnerArgs []string
+	// StartRunner, where set, has another than this process start the runner id, which runs on the folder id
+	// of RunnersDir, in place of one that ended: a unit of the person's service manager. Such a runner
+	// outlives the provider, and one made anew takes it over (garam ADR-0395). Nil, each runner is a child
+	// of this process and ends with it.
+	StartRunner func(ctx context.Context, id string) error
+	// RunnersDir is the folder of the runners' folders, as short and as private as RuntimeDir, which it is
+	// where empty. One that StartRunner starts needs one that lasts as long as it does.
+	RunnersDir string
+	// RunnerVersion is the version of the program that StartRunner is to run, which it reads in the runner's
+	// folder. A workspace that runs on another is made again at its next Create (Replaces).
+	RunnerVersion string
 	// Entrypoint is the command each workspace starts, the harness's adapter, run in the workspace
 	// with the workspace's environment. The workspace ends when it ends.
 	Entrypoint []string
@@ -107,6 +118,8 @@ type Provider struct {
 	// commandPath is where a workspace's commands are looked for on the host, workspacePath where
 	// it is empty: a test names folders of its own.
 	commandPath string
+	// settings is what the place decided of a sandbox, told apart (Config.settings).
+	settings string
 	// network is how the egress proxies reach the outside, the system's where zero.
 	network hostnet.Net
 	// spawn starts the runner of a workspace on the folder made for it, the program's by default.
@@ -150,7 +163,13 @@ func New(cfg Config) (*Provider, error) {
 	if _, err := v1alpha1.ParseName(cfg.Place); err != nil {
 		return nil, errors.New("hostworkspace: the place is a DNS label")
 	}
-	box, err := preflight(cfg.RuntimeDir, socketPath(cfg.RuntimeDir, cfg.Place, "x", ".egress/egress.sock"), cfg.Bwrap, cfg.Helper, cfg.HelperArgs)
+	if cfg.RunnersDir == "" {
+		cfg.RunnersDir = cfg.RuntimeDir
+	}
+	if !filepath.IsAbs(cfg.RunnersDir) || filepath.Clean(cfg.RunnersDir) != cfg.RunnersDir {
+		return nil, fmt.Errorf("hostworkspace: the runners' folder %q is not a clean absolute path", cfg.RunnersDir)
+	}
+	box, err := preflight(cfg.RuntimeDir, filepath.Join(cfg.egressDir("x"), egressSocketName), cfg.Bwrap, cfg.Helper, cfg.HelperArgs)
 	if err != nil {
 		return nil, err
 	}
@@ -213,12 +232,12 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.ClaudeCommand != "" && (!filepath.IsAbs(cfg.ClaudeCommand) || filepath.Clean(cfg.ClaudeCommand) != cfg.ClaudeCommand) {
 		return nil, fmt.Errorf("hostworkspace: the claude command %q is not a clean absolute path", cfg.ClaudeCommand)
 	}
-	for _, dir := range []string{cfg.placeDir(), cfg.RuntimeDir} {
+	for _, dir := range []string{cfg.placeDir(), cfg.RuntimeDir, cfg.RunnersDir} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, fmt.Errorf("hostworkspace: %w", err)
 		}
 	}
-	p := &Provider{cfg: cfg, bubblewrap: box, spawn: box.spawnRunner, log: cfg.Logger, live: map[v1alpha1.Name]*process{}, renewalWait: renewalWait}
+	p := &Provider{cfg: cfg, bubblewrap: box, spawn: box.spawnRunner, log: cfg.Logger, live: map[v1alpha1.Name]*process{}, renewalWait: renewalWait, settings: cfg.settings()}
 	if cfg.Unsandboxed {
 		p.log.Warn("developer mode: workspaces run on the host with no sandbox, its files and network open to them")
 	}
@@ -234,8 +253,9 @@ func New(cfg Config) (*Provider, error) {
 	return p, nil
 }
 
-// Close ends every workspace's processes and keeps their records, so a provider made again starts
-// those recorded as running.
+// Close keeps the workspaces' records and lets their runners go: one that StartRunner started runs on until
+// a provider made again takes it over, or for runnerLease, and any other ends with its workspace, which a
+// provider made again starts where it is recorded as running.
 func (p *Provider) Close() error {
 	p.mu.Lock()
 	p.closed = true
@@ -245,6 +265,10 @@ func (p *Provider) Close() error {
 	}
 	p.mu.Unlock()
 	for _, proc := range procs {
+		if p.cfg.StartRunner != nil && proc.runner != nil {
+			proc.runner.leave()
+			continue
+		}
 		proc.kill()
 	}
 
@@ -282,7 +306,7 @@ func (c Config) otherPrincipalsPath(path string) (string, bool) {
 
 // placeFolders are the folders of the place's own that no workspace is shown by path.
 func (c Config) placeFolders() []string {
-	return []string{c.StateDir, c.RuntimeDir, c.Logins, c.EgressGateway}
+	return []string{c.StateDir, c.RuntimeDir, c.RunnersDir, c.Logins, c.EgressGateway}
 }
 
 // personsFolders are the person's own engine folders and those of the engine accounts an earlier daemon
@@ -322,7 +346,7 @@ func (c Config) checkLogins() error {
 	if c.Logins == "" {
 		return nil
 	}
-	others := []string{c.StateDir, c.RuntimeDir, c.LoginDir, c.ClaudeAccounts, c.EgressGateway}
+	others := []string{c.StateDir, c.RuntimeDir, c.RunnersDir, c.LoginDir, c.ClaudeAccounts, c.EgressGateway}
 	for _, e := range c.Engines {
 		others = append(others, e.LoginDir)
 	}
@@ -410,23 +434,45 @@ func (c Config) placeDir() string { return filepath.Join(c.StateDir, c.Place) }
 // dir is the folder of one workspace: its record, data, scratch and log.
 func (c Config) dir(name v1alpha1.Name) string { return filepath.Join(c.placeDir(), string(name)) }
 
-// socketPath is a socket of one workspace under the runtime folder, named by a digest of the place
-// and the name, which keeps the path short.
-func socketPath(runtimeDir, place string, name v1alpha1.Name, suffix string) string {
-	sum := sha256.Sum256([]byte(place + "/" + string(name)))
+// runnerID names the runner of a workspace, and its folder, by a digest of the place and the name, which
+// keeps a socket's path short.
+func (c Config) runnerID(name v1alpha1.Name) string {
+	sum := sha256.Sum256([]byte(c.Place + "/" + string(name)))
 
-	return filepath.Join(runtimeDir, hex.EncodeToString(sum[:8])+suffix)
+	return hex.EncodeToString(sum[:8])
+}
+
+// runnerDir is the folder of the workspace's runner.
+func (c Config) runnerDir(name v1alpha1.Name) string {
+	return filepath.Join(c.RunnersDir, c.runnerID(name))
 }
 
 func (c Config) controlSocket(name v1alpha1.Name) string {
-	return socketPath(c.RuntimeDir, c.Place, name, ".sock")
+	return filepath.Join(c.runnerDir(name), runnerGuestName)
 }
 
 func (c Config) egressDir(name v1alpha1.Name) string {
-	return socketPath(c.RuntimeDir, c.Place, name, ".egress")
+	return filepath.Join(c.runnerDir(name), runnerEgressName)
 }
 
-// runnerDir is the folder of the control socket of the workspace's runner.
-func (c Config) runnerDir(name v1alpha1.Name) string {
-	return socketPath(c.RuntimeDir, c.Place, name, ".runner")
+// settings tells apart what the place decided of a workspace's sandbox beside its spec and the version that
+// runs it: a run on others is of a place that decided otherwise.
+func (c Config) settings() string {
+	logins := map[string]string{}
+	for harness, e := range c.Engines {
+		logins[harness] = e.LoginDir
+	}
+
+	return digest(struct {
+		ReadOnly      []string
+		Env           map[string]string
+		ClaudeCommand string
+		PublicNetwork bool
+		EgressGateway string
+		LoginDir      string
+		Logins        string
+		Engines       map[string]string
+		PersonHome    string
+		Unsandboxed   bool
+	}{c.ReadOnly, c.Env, c.ClaudeCommand, c.PublicNetwork, c.EgressGateway, c.LoginDir, c.Logins, logins, c.PersonHome, c.Unsandboxed})
 }

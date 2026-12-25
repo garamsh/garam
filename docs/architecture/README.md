@@ -2437,7 +2437,7 @@ ADRs:
   allows its task nothing; the table's automations move into files
   once, allowing every tool as before; supersedes 0219 decision 17;
   accepted, built in part: messages wake none until #2949 marks them
-  (#2950)
+  (#2950); amended by 0428, a request in place of a schedule, not built
 - [0321](./adr/0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)
   — chat is between a person and a bot and is all that wakes one; bots
   send each other Inbox messages and members send each other member
@@ -3104,3 +3104,10 @@ ADRs:
   — a web page opens a seat request in the desktop app by a garam address
   that only moves the screen, and the app is one to a session bus;
   accepted
+- [0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)
+  — an automation of a personal bot on an API key starts on a schedule
+  or on a request signed as GitHub signs; garam-server takes the
+  request, keeps it sealed for its owner until the PC has it, 7 days at
+  most, and takes the same one once; a confined Bot reads it as material
+  with the outputs the automation allows; amends 0320; accepted, not
+  built

@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/google/uuid"
 
@@ -19,6 +20,10 @@ func (c *Client) OrgRegistrations(ctx context.Context, org string) ([]administra
 	resp, err := api.ListBotRegistrationsWithResponse(ctx, org)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the registrations", errorx.KindUnavailable)
+	}
+	// An organization that took the route away has none to answer by it.
+	if resp.StatusCode() == http.StatusGone {
+		return nil, nil
 	}
 	if resp.JSON200 == nil {
 		return nil, refusal(resp.HTTPResponse, resp.Body)

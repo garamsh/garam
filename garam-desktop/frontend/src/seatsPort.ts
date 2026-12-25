@@ -64,8 +64,11 @@ export function seatsPort(core: Core): SeatsPort {
       core.askForSeat(org, seat, member, version, rights),
     takeBack: (org, request, version) =>
       core.takeBackSeatRequest(org, request, version),
-    approve: (org, request, version, rights) =>
-      core.approveSeatApplication(org, request, version, rights),
+    // Rights that were confirmed are given by the seat's approval alone.
+    approve: async (org, request, version, rights) => {
+      if (rights.length || !(await approveOlder(core, org, request, version)))
+        await core.approveSeatApplication(org, request, version, rights);
+    },
     refuse: (org, request, version) =>
       core.refuseSeatApplication(org, request, version),
     removeBot: (org, seat, bot) => core.removeSeatBot(org, seat, bot),
@@ -74,6 +77,31 @@ export function seatsPort(core: Core): SeatsPort {
     deleteSeat: (org, seat, version, bot) =>
       core.deleteSeat(org, seat, version, bot ?? ""),
   };
+}
+
+// An app from before the seats waits for its registration to be
+// approved, which approving the seat does not do, so such an
+// application is approved as that app knows it, while the organization
+// still answers that. Its registration is named for its seat
+// (garam-server ADR-0393).
+async function approveOlder(
+  core: Core,
+  org: string,
+  request: string,
+  version: number,
+) {
+  const seats = await answeredInTime(core.orgSeats(org));
+  const seat = seats.find((s) => s.request?.id === request);
+  if (!seat) return false;
+  const slug = `reg-${seat.id.slice(seat.id.lastIndexOf("/") + 1)}`;
+  const all = await answeredInTime(core.orgRegistrations(org));
+  if (!all?.some((r) => r.slug === slug && r.state === "requested"))
+    return false;
+  const read = await answeredInTime(core.orgRegistration(org, slug));
+  // Terms changed by the seat since are approved by the seat alone.
+  if (read.soulVersion !== version) return false;
+  await core.approveBot(org, slug, version);
+  return true;
 }
 
 // The words of the seats' screens, in the app's catalogue.

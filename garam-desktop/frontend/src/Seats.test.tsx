@@ -208,3 +208,42 @@ test("answers the screens in their own shapes", async () => {
   await port.deleteSeat("o1", "s1", 3);
   expect(deleteSeat).toHaveBeenCalledWith("o1", "s1", 3, "");
 });
+
+// An app from before the seats learns of an approval from its
+// registration alone, so approving its application approves that.
+test("an application of an older app is approved by its registration while the organization answers that", async () => {
+  const approveBot = vi.fn<Core["approveBot"]>();
+  const approveSeatApplication = vi.fn<Core["approveSeatApplication"]>(
+    async () => {},
+  );
+  const waiting = {
+    id: "grn:o1/iam/seat/n1",
+    request: { id: "r1" },
+  } as unknown as Seat;
+  const older = (state: string, soulVersion: number) =>
+    seatsPort(
+      stubCore({
+        orgSeats: async () => [waiting],
+        orgRegistrations: async () =>
+          [{ slug: "reg-n1", state }] as Awaited<
+            ReturnType<Core["orgRegistrations"]>
+          >,
+        orgRegistration: async () =>
+          ({ soulVersion }) as Awaited<ReturnType<Core["orgRegistration"]>>,
+        approveBot,
+        approveSeatApplication,
+      }),
+    );
+
+  await older("requested", 2).approve("o1", "r1", 2, []);
+  expect(approveBot).toHaveBeenCalledWith("o1", "reg-n1", 2);
+  expect(approveSeatApplication).not.toHaveBeenCalled();
+
+  // The seat answers for one with no registration that waits, one whose
+  // terms it changed, and one that was given rights.
+  await older("ended", 2).approve("o1", "r1", 2, []);
+  await older("requested", 1).approve("o1", "r1", 2, []);
+  await older("requested", 2).approve("o1", "r1", 2, ["x"]);
+  expect(approveBot).toHaveBeenCalledTimes(1);
+  expect(approveSeatApplication).toHaveBeenCalledTimes(3);
+});

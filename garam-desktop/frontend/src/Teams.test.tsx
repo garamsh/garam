@@ -759,6 +759,41 @@ test("says the people are not read, and does not open the window by itself later
   );
 
   expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+  expect(
+    screen.queryByText("The people a task may go to are not read yet."),
+  ).toBeNull();
+});
+
+test("sends no task until someone is picked to do it", async () => {
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["bot/kai"] },
+      {
+        tasks: { ...taskCalls, drafts: async () => [] },
+        coworkSpace: () => ({
+          ...fakeCowork([]),
+          people: async () => [
+            { id: "u/ann", name: "Ann", bot: false, you: true },
+          ],
+        }),
+      },
+    ),
+    "dashboard",
+    "u/ann",
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+  await within(await screen.findByRole("list", { name: "Members" })).findByText(
+    "Kai",
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Give a task" }));
+  fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
+    target: { value: "Fix the retry" },
+  });
+
+  const send = screen.getByRole<HTMLButtonElement>("button", { name: "Send" });
+  expect(send.disabled).toBe(true);
 });
 
 test("draws the members before the lines they say of themselves answer", async () => {

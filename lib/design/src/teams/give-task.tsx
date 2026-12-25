@@ -54,7 +54,8 @@ export function GiveTask({
     if (on && missed) close();
   }, [on, missed]);
   if (!on || !port || !writer)
-    return missed ? (
+    // It goes once a press would open the window.
+    return missed && !ready ? (
       <p role="alert" className="text-sm text-muted-foreground">
         {t("team.task.unready")}
       </p>
@@ -72,8 +73,6 @@ export function GiveTask({
   };
   const send = async (written: TaskDraft) => {
     if (!takeToSend(written.id)) return;
-    // A task is someone's; with nobody picked there is none to make.
-    if (!written.assignee) return refuseSending(written.id, "failed");
     try {
       const task = await port.createTask({ ...taskOf(written), parent: "" });
       sentAs(written.id, task.page);

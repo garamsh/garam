@@ -17,6 +17,7 @@ import { ClaudeInstall } from "./ClaudeInstall";
 import type { CoworkCore } from "./coworkCore";
 import { useT } from "./i18n";
 import { type ChatRow, ChatList } from "./ChatList";
+import { ChatPanel, type PanelView } from "./ChatPanel";
 import type { Whose } from "./ChatWhose";
 import { declaredAI, useAIWords } from "./botAI";
 import { ModelSetting } from "./ModelSetting";
@@ -148,8 +149,14 @@ export function Chat({
   const [shown, setShown] = useState<OpenedChat>();
   // The participant a click named whom the hub does not hold.
   const [missing, setMissing] = useState<string>();
-  // The open chat's bot has its profile beside the chat.
-  const [profiled, setProfiled] = useState(false);
+  // What the panel beside the chat shows, while it is open.
+  const [panel, setPanel] = useState<PanelView>();
+  // Another chat finds an open panel at its first view.
+  const [panelOf, setPanelOf] = useState(open?.id);
+  if (panelOf !== open?.id) {
+    setPanelOf(open?.id);
+    if (panel) setPanel({ view: "chat" });
+  }
   // The message being written to the open bot, held through the chat
   // being left and come back to.
   const [draft, setDraft] = useHeld(chatDraft(open?.id), "");
@@ -455,7 +462,7 @@ export function Chat({
       if (!open || !ids.includes(open.id)) return;
       dropped.current = true;
       setOpen(undefined);
-      setProfiled(false);
+      setPanel(undefined);
     },
   });
   // When each chat was last said, the latest first: this PC's and the
@@ -757,12 +764,51 @@ export function Chat({
           setDraft={setDraft}
           row={rows.get(open.id)}
           ai={aiOf(open)}
-          profile={
+          togglePanel={
             open.kind === "bot" && !goneBots.has(open.id)
-              ? () => setProfiled(!profiled)
+              ? () => setPanel(panel ? undefined : { view: "chat" })
               : undefined
           }
-          profiled={profiled}
+          panelOpen={panel !== undefined}
+          profile={
+            open.kind === "bot" && !goneBots.has(open.id)
+              ? () =>
+                  setPanel(panel?.view === "bot" ? undefined : { view: "bot" })
+              : undefined
+          }
+          profiled={panel?.view === "bot"}
+          panel={
+            open.kind === "bot" && panel
+              ? (said) => (
+                  <ChatPanel
+                    bot={open}
+                    view={panel}
+                    show={setPanel}
+                    close={() => setPanel(undefined)}
+                    said={said}
+                    earlier={
+                      onCluster.has(open.id)
+                        ? (token) => core.earlierChat(open.id, token)
+                        : undefined
+                    }
+                    file={core.messageFile}
+                    cowork={cowork}
+                    space={onCluster.get(open.id)?.organization ?? ""}
+                    openCowork={openCowork}
+                    profile={(close) =>
+                      profile(
+                        { id: open.id, cluster: onCluster.get(open.id) },
+                        close,
+                        (words) =>
+                          setDraft(
+                            (now) => `${now ? `${now}\n` : ""}> ${words}\n\n`,
+                          ),
+                      )
+                    }
+                  />
+                )
+              : undefined
+          }
           unchosen={open.id === unchosen}
           onWrote={() => setUnchosen(undefined)}
           sent={() => {
@@ -955,14 +1001,6 @@ export function Chat({
           )}
           {pane()}
         </div>
-        {open?.kind === "bot" &&
-          profiled &&
-          profile(
-            { id: open.id, cluster: onCluster.get(open.id) },
-            () => setProfiled(false),
-            (words) =>
-              setDraft((now) => `${now ? `${now}\n` : ""}> ${words}\n\n`),
-          )}
       </div>
     </>
   );

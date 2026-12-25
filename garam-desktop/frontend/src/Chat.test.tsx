@@ -325,6 +325,35 @@ test("the bot's name opens its profile beside the chat, which quotes into the bo
   ).toBeNull();
 });
 
+test("the head's panel button opens what was made in the chat, and the settings in its place", async () => {
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      profile={profileOf}
+      core={hubOf({})}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  const toggle = screen.getByRole("button", { name: "This chat" });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(toggle);
+
+  const panel = screen.getByRole("complementary", { name: "This chat" });
+  fireEvent.click(
+    within(panel).getByRole("button", { name: "Settings of Ada" }),
+  );
+  expect(
+    screen.getByRole("complementary", { name: "Profile ada" }),
+  ).toBeDefined();
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+
+  fireEvent.click(toggle);
+  expect(screen.queryByRole("complementary")).toBeNull();
+});
+
 test("sends the draft as a chat, with no other way, and names the AI it runs on", async () => {
   const send = vi.fn(async () => {});
   const sendMail = vi.fn(async () => {});
@@ -2521,4 +2550,54 @@ test("draws a quote in plain words, and keeps it once its message is no longer r
   await waitFor(() =>
     expect(send).toHaveBeenCalledWith(placed.grn, "why?", "1"),
   );
+});
+
+test("another chat finds the open panel at its first view, and attached files download", async () => {
+  const messageFile = vi.fn(async () => ({
+    name: "rows.csv",
+    type: "text/csv",
+    data: btoa("a"),
+  }));
+  const saved: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push(this.download);
+  });
+  URL.createObjectURL = () => "blob:x";
+  URL.revokeObjectURL = () => {};
+  const bea = { ...ada, id: "bea", name: "Bea" };
+  const core = hubOf({
+    participants: async () => [ada, bea, owner],
+    messageFile,
+    conversation: async () => [
+      { ...asked("1", "report"), files: [{ name: "rows.csv" }] as never },
+    ],
+  });
+  const chatOf = (participant: string) => (
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => <p>settings of the bot</p>}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={core}
+      opened={{ participant, message: "" }}
+    />
+  );
+  const { rerender } = render(chatOf("ada"));
+
+  fireEvent.click(await screen.findByRole("button", { name: "rows.csv" }));
+  await waitFor(() => expect(saved).toEqual(["rows.csv"]));
+  expect(messageFile).toHaveBeenCalledWith("1", 0);
+
+  fireEvent.click(screen.getByRole("button", { name: "This chat" }));
+  fireEvent.click(screen.getByRole("button", { name: "Settings of Ada" }));
+  expect(screen.getByText("settings of the bot")).toBeDefined();
+  rerender(chatOf("bea"));
+
+  expect(
+    await screen.findByRole("button", { name: "Settings of Bea" }),
+  ).toBeDefined();
+  expect(screen.queryByText("settings of the bot")).toBeNull();
 });

@@ -226,6 +226,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botProfile.title": "프로필",
   "botProfile.label": "{name} 프로필",
   "botProfile.close": "닫기",
+  "botProfile.resize": "패널 너비",
   "botProfile.chat": "대화하기",
   "checkTasks.button": "지금 확인시키기",
   "checkTasks.sent": "요청했습니다. 답은 채팅으로 옵니다.",

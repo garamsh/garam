@@ -14,6 +14,7 @@ import {
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { orgChatsOf } from "./orgChats";
 import type * as account from "../bindings/github.com/garamsh/garam/garam-desktop/internal/account";
+import type * as app from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as automation from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 import type * as connectors from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
@@ -51,6 +52,7 @@ export type FileInfo = message.FileInfo;
 // A file to attach to a chat message; data is the file's bytes as base64,
 // which is how the bindings carry bytes.
 export type Upload = message.Upload;
+export type ChatPage = app.ChatPage;
 // One message as the hub keeps it.
 export type Sent = message.Message;
 export type Conversation = message.Conversation;
@@ -189,6 +191,10 @@ export const hubCore = {
   ) => {
     await MessageService.SendMessageWithFiles(bot, body, repliedTo, files);
   },
+  // A page of a cluster bot's chat older than the latest, by the token
+  // the page after it gave; with none, the latest, for that token.
+  earlierChat: async (bot: string, token: string) =>
+    await MessageService.EarlierChat(bot, token),
   // The file at index of a message, in the order it was attached.
   messageFile: async (message: string, index: number) =>
     await MessageService.MessageFile(message, index),

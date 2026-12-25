@@ -44,9 +44,11 @@ type ClusterChat interface {
 	// PostChat says body to the bot to in org's chat, answering the
 	// message repliedTo where that is one.
 	PostChat(ctx context.Context, org, to, body, repliedTo string) (account.ChatMessage, error)
-	// ChatMessages answers the latest page of the person's chat with
-	// the bot with in org, oldest first.
-	ChatMessages(ctx context.Context, org, with string) ([]account.ChatMessage, error)
+	// ChatMessages answers a page of the person's chat with the bot with
+	// in org, oldest first: the latest where pageToken is empty, and
+	// next, which reads the page before it, empty at the chat's start.
+	ChatMessages(ctx context.Context, org, with, pageToken string) (
+		said []account.ChatMessage, next string, err error)
 	// MyOrgChats reads the person's conversations in every
 	// organization, or in only alone; orgs are those read one at a
 	// time where the platform has no list of them all.
@@ -269,7 +271,7 @@ func (s *MessageService) SendAgain(ctx context.Context, bot, id string) (message
 	if s.cluster == nil {
 		return message.Message{}, organization.ErrSignedOut
 	}
-	said, err := s.cluster.ChatMessages(ctx, org, bot)
+	said, _, err := s.cluster.ChatMessages(ctx, org, bot, "")
 	if err != nil {
 		return message.Message{}, err
 	}
@@ -363,7 +365,7 @@ func (s *MessageService) clusterConversation(ctx context.Context, org, bot strin
 	if s.cluster == nil {
 		return nil, organization.ErrSignedOut
 	}
-	said, err := s.cluster.ChatMessages(ctx, org, bot)
+	said, _, err := s.cluster.ChatMessages(ctx, org, bot, "")
 	if err != nil {
 		return nil, err
 	}
@@ -372,6 +374,36 @@ func (s *MessageService) clusterConversation(ctx context.Context, org, bot strin
 		entries = append(entries, message.Entry{Message: clusterMessage(m, bot)})
 	}
 	return entries, nil
+}
+
+// ChatPage is a page of a chat read back from its latest.
+type ChatPage struct {
+	Messages []message.Entry `json:"messages"`
+	// Next reads the page before this one, empty at the chat's start.
+	Next string `json:"next"`
+}
+
+// EarlierChat answers a page of the owner's chat with bot older than
+// what Conversation answers: the page pageToken reads, or, with none,
+// the latest, whose Next reads the first earlier one. A bot of this PC
+// has its whole chat in Conversation, so it has none.
+func (s *MessageService) EarlierChat(ctx context.Context, bot, pageToken string) (ChatPage, error) {
+	org, ok := clusterBot(bot)
+	if !ok {
+		return ChatPage{}, nil
+	}
+	if s.cluster == nil {
+		return ChatPage{}, organization.ErrSignedOut
+	}
+	said, next, err := s.cluster.ChatMessages(ctx, org, bot, pageToken)
+	if err != nil {
+		return ChatPage{}, err
+	}
+	page := ChatPage{Messages: make([]message.Entry, 0, len(said)), Next: next}
+	for _, m := range said {
+		page.Messages = append(page.Messages, message.Entry{Message: clusterMessage(m, bot)})
+	}
+	return page, nil
 }
 
 // ConversationBetween answers the chat between two participants, which

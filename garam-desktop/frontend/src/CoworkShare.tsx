@@ -17,6 +17,7 @@ import {
   type PageSharing,
   TRASH,
 } from "./coworkCore";
+import { download } from "./download";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
 
@@ -40,16 +41,6 @@ export const shareable = (n: CoworkNode) =>
   n.path !== TRASH &&
   !n.path.startsWith(`${MEMORY}/`) &&
   n.path !== MEMORY;
-
-// Hands an exported file to the person as a download.
-function save(name: string, mediaType: string, content: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: mediaType }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 // Prints a page's HTML export, which the person saves as a PDF from the
 // print dialog: the frame runs no script of the page's own.
@@ -90,7 +81,7 @@ export function ExportDialog({
           : ExportFormat.ExportHTML,
       );
       if (format === "pdf") print(file.content);
-      else save(file.name, file.mediaType, file.content);
+      else download(file.name, file.mediaType, file.content);
       close();
     } catch (error) {
       setFailure(message(error, t));

@@ -230,6 +230,10 @@ func TestFinish_ClosesTheStepsStillRunningSoTheirOutputGoesInItsTime(t *testing.
 	require.NoError(t, h.kept.Ended(t.Context(), m.ID, ended))
 	_, err := h.kept.Finish(t.Context(), m.ID, message.TaskFailed, "", nil)
 	require.NoError(t, err)
+	closed, err := h.kept.Steps(t.Context(), m.ID)
+	require.NoError(t, err)
+	require.Len(t, closed, 1)
+	assert.Equal(t, "cancelled", closed[0].State, "the end closes it")
 	// A read that began before the end brings a step it saw running.
 	running.ID = "late"
 	require.NoError(t, h.kept.KeepSteps(t.Context(), m.ID,

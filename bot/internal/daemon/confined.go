@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -39,6 +40,13 @@ func (s *service) BotUID(name string) (string, bool) {
 	defer s.mu.Unlock()
 	uid, held := s.botUIDs[name]
 	return uid, held
+}
+
+// Identities is the identity of each Bot the place holds one for, by name.
+func (s *service) Identities() map[string]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.botUIDs)
 }
 
 // StoppedBot is what a stopped Bot's workspaces are found by, which AccessBot answers none of: its

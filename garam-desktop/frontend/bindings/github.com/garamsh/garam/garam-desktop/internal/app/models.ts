@@ -342,6 +342,11 @@ export interface DeleteCheck {
      * TrashUnavailable says the PC has no trash for them.
      */
     "trashUnavailable": boolean;
+
+    /**
+     * Mounted says something is mounted inside one of its folders.
+     */
+    "mounted": boolean;
 }
 
 /**

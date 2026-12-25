@@ -158,6 +158,7 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
     checkDelete: vi.fn(async () => ({
       tooOld: false,
       trashUnavailable: false,
+      mounted: false,
     })),
     leftFolderSize: async () => 0,
     removeLeftFolders: async () => ({
@@ -864,6 +865,7 @@ test("asks before anything is deleted where there is no trash, and cancel leaves
   core.checkDelete.mockResolvedValueOnce({
     tooOld: false,
     trashUnavailable: true,
+    mounted: false,
   });
   await openBot(core);
   await choose("Delete…");
@@ -883,6 +885,7 @@ test("deletes for good where the person says so", async () => {
   core.checkDelete.mockResolvedValueOnce({
     tooOld: false,
     trashUnavailable: true,
+    mounted: false,
   });
   await openBot(core);
   await choose("Delete…");
@@ -898,11 +901,28 @@ test("deletes for good where the person says so", async () => {
   });
 });
 
+test("deletes nothing where something is mounted in the bot's folders", async () => {
+  const core = fake(busy);
+  core.checkDelete.mockResolvedValueOnce({
+    tooOld: false,
+    trashUnavailable: false,
+    mounted: true,
+  });
+  await openBot(core);
+  await choose("Delete…");
+
+  await press("Delete");
+
+  await screen.findByText(/Unmount the disk/);
+  expect(core.deleteBot).not.toHaveBeenCalled();
+});
+
 test("deletes nothing where the bot service is too old to delete the bot", async () => {
   const core = fake(busy);
   core.checkDelete.mockResolvedValueOnce({
     tooOld: true,
     trashUnavailable: false,
+    mounted: false,
   });
   await openBot(core);
   await choose("Delete…");

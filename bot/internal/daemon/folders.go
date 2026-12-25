@@ -148,7 +148,9 @@ func (b *botFolders) all(ctx context.Context) ([]keptFolder, error) {
 func (b *botFolders) left(f keptFolder) (bool, error) {
 	_, err := b.svc.Object(v1alpha1.KindBot, f.Bot)
 	if errors.Is(err, ErrNotFound) {
-		return true, nil
+		// A Bot whose declaration file the place holds back keeps its identity, and its folders.
+		uid, held := b.svc.BotUID(f.Bot)
+		return !held || uid != f.UID, nil
 	}
 	if err != nil {
 		return false, err

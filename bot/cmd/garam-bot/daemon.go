@@ -325,6 +325,12 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	if err != nil {
 		return fmt.Errorf("start the place: %w", err)
 	}
+	// Before the socket, through which a Bot could be made: only the Bots the place already holds
+	// take the browser folders named after theirs.
+	launcher := newBrowserLauncher(cfg)
+	if err := launcher.Adopt(svc.Identities()); err != nil {
+		return fmt.Errorf("take over the Bots' browser folders: %w", err)
+	}
 	if cfg.admitDir != "" {
 		if err := daemon.UnshareSocketDir(cfg.apiSocket, cfg.socketGroup >= 0); err != nil {
 			return err
@@ -370,7 +376,6 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	// The browser of a Bot's screen target runs in a sandbox of the host sandbox's own kind, so it is
 	// offered where that provider is linked; the pin's manager is given it once the pin is read.
 	var screens *daemon.ScreenHub
-	launcher := newBrowserLauncher(cfg)
 	if slices.ContainsFunc(workspaces, func(p daemon.WorkspaceProvider) bool { return p.Name == hostProvider }) {
 		screens = daemon.NewScreenHub(launcher, daemon.DefaultScreenRound)
 		defer screens.Close()

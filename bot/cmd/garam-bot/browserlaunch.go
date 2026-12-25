@@ -88,7 +88,66 @@ func recordOwner(dir, bot, uid string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, ownerFile), encoded, 0o600)
+	return writeWhole(filepath.Join(dir, ownerFile), encoded)
+}
+
+// writeWhole writes path so that a daemon ended part way leaves what was there, or all of content.
+func writeWhole(path string, content []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(content)
+	err = errors.Join(err, f.Sync(), f.Close())
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		return errors.Join(err, os.Remove(f.Name()))
+	}
+	return nil
+}
+
+// adoptedFile marks, beside the browser folders, that those named after a Bot's name were taken over.
+const adoptedFile = "bots-by-identity"
+
+// Adopt gives each Bot of identities, its name to its identity, the browser folder that releases
+// through 0.36 named after its name, so its sign-ins stay. It does so once: a Bot made later under
+// the name of a deleted one is given nothing of it. It runs before any Bot can be made, and one cut
+// short goes on where it was.
+func (l *browserLauncher) Adopt(identities map[string]string) error {
+	if l.cfg.browser.dir == "" {
+		return nil
+	}
+	mark := filepath.Join(l.cfg.browser.dir, adoptedFile)
+	if _, err := os.Lstat(mark); err == nil {
+		return nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	for bot, uid := range identities {
+		named, own := l.own(bot), l.own(uid)
+		if info, err := os.Lstat(named); errors.Is(err, fs.ErrNotExist) || err == nil && !info.IsDir() {
+			continue
+		} else if err != nil {
+			return err
+		}
+		if _, err := os.Lstat(own); err == nil {
+			continue
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if err := recordOwner(named, bot, uid); err != nil {
+			return err
+		}
+		if err := os.Rename(named, own); err != nil {
+			return err
+		}
+	}
+	if err := os.MkdirAll(l.cfg.browser.dir, 0o700); err != nil {
+		return err
+	}
+	return writeWhole(mark, nil)
 }
 
 // digest names a folder by what may be no path.

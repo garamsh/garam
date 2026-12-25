@@ -18,7 +18,7 @@ export interface Failed {
 
 // What a delete came to: done, left because the daemon is too old or the
 // PC has no trash for the bot's folders, or failed part way.
-export type Removed = "done" | "tooOld" | "noTrash" | Failed;
+export type Removed = "done" | "tooOld" | "noTrash" | "mounted" | Failed;
 
 // What a failed delete leaves, and what to do.
 function failedWords({ left, mounted, withChat }: Failed): Word {
@@ -60,6 +60,7 @@ export function DeleteDialog({
           return;
         }
         if (removed === "noTrash") setNoTrash(true);
+        else if (removed === "mounted") setFailure(t("left.mounted"));
         else if (removed === "tooOld")
           setFailure(t("delete.tooOld", { name: bot.name }));
         else setFailure(t(failedWords(removed)));

@@ -423,6 +423,7 @@ export function BotProfile({
             const check = await core.checkDelete(name, permanent);
             if (check.tooOld) return "tooOld";
             if (check.trashUnavailable) return "noTrash";
+            if (check.mounted) return "mounted";
             const answer = await core.deleteBot(name, {
               conversations: withChat,
               permanent,

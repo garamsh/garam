@@ -20,10 +20,10 @@ import (
 // serveFolders serves the reference daemon with the folders' answers
 // given here, since it keeps no folder of its own: a removal that is not
 // for good finds no trash, and every Bot has one folder.
-func serveFolders(t *testing.T) { serveFolderDaemon(t, true) }
+func serveFolders(t *testing.T) { serveFolderDaemon(t, true, v1alpha1.ErrTrashUnavailable) }
 
 // serveFolderDaemon is serveFolders, or without noTrash a daemon whose folders go.
-func serveFolderDaemon(t *testing.T, noTrash bool) {
+func serveFolderDaemon(t *testing.T, noTrash bool, refused string) {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "app-")
 	require.NoError(t, err)
@@ -36,7 +36,7 @@ func serveFolderDaemon(t *testing.T, noTrash bool) {
 		switch filepath.Base(r.URL.Path) {
 		case "check":
 			w.WriteHeader(http.StatusConflict)
-			_, _ = w.Write([]byte(`{"error":"` + v1alpha1.ErrTrashUnavailable + `","message":"no trash"}`))
+			_, _ = w.Write([]byte(`{"error":"` + refused + `","message":"refused"}`))
 		case "folders":
 			_, _ = w.Write([]byte(`{"folders":[{"path":"/state/mira/data"}]}`))
 		case "remove":
@@ -127,7 +127,7 @@ func TestBotFolders_TheDeleteEndsTheChatAsItWasAsked(t *testing.T) {
 		"keeping them":                   {false, "archive mira"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			serveFolderDaemon(t, false)
+			serveFolderDaemon(t, false, v1alpha1.ErrTrashUnavailable)
 			ended := &endedChats{}
 			service := app.WithChats(app.NewPlaceService(place.New(nil), nil, nil), ended)
 			require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
@@ -143,4 +143,18 @@ func TestBotFolders_TheDeleteEndsTheChatAsItWasAsked(t *testing.T) {
 			assert.Equal(t, []string{test.want}, ended.did)
 		})
 	}
+}
+
+func TestBotFolders_SomethingMountedIsSaidBeforeAnythingStops(t *testing.T) {
+	serveFolderDaemon(t, true, v1alpha1.ErrFolderMounted)
+	service := app.NewPlaceService(place.New(nil), nil, nil)
+	require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
+		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
+		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
+	}))
+
+	checked, err := service.CheckDelete(t.Context(), "mira", false)
+
+	require.NoError(t, err)
+	assert.Equal(t, app.DeleteCheck{Mounted: true}, checked)
 }

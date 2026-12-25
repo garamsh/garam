@@ -20,6 +20,8 @@ type folderPlace struct {
 	stopped bool
 	// unidentified is that the Bot was given no identity.
 	unidentified bool
+	// withheld is that the place holds the Bot's declaration back, and so no object of it.
+	withheld bool
 }
 
 func (p *folderPlace) Objects(string) ([]v1alpha1.Entry, error) {
@@ -27,7 +29,7 @@ func (p *folderPlace) Objects(string) ([]v1alpha1.Entry, error) {
 }
 
 func (p *folderPlace) Object(_, name string) (v1alpha1.Entry, error) {
-	if name != "ada" {
+	if name != "ada" || p.withheld {
 		return v1alpha1.Entry{}, ErrNotFound
 	}
 	return v1alpha1.Entry{Stopped: p.stopped}, nil
@@ -175,6 +177,19 @@ func TestFolders_ABotWithNoIdentityHoldsNoFolderOfItsName(t *testing.T) {
 	left, err := folders.Left(t.Context())
 	require.NoError(t, err)
 	assert.Len(t, left, 3)
+}
+
+func TestFolders_ABotHeldBackIsNotLeft(t *testing.T) {
+	place, _, folders := folderFixture()
+	place.withheld = true
+
+	left, err := folders.Left(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []v1alpha1.LeftFolder{
+		{Bot: "ada", UID: "before", Path: "/b"},
+		{Bot: "gone", UID: "g", Path: "/c"},
+	}, left)
 }
 
 func TestFolders_WithSomethingMountedInOneNoneIsRemoved(t *testing.T) {

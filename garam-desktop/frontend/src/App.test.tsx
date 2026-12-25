@@ -157,7 +157,11 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   }),
   openBotFolders: async () => {},
   leftFolders: async () => [],
-  checkDelete: async () => ({ tooOld: false, trashUnavailable: false }),
+  checkDelete: async () => ({
+    tooOld: false,
+    trashUnavailable: false,
+    mounted: false,
+  }),
   leftFolderSize: async () => 0,
   removeLeftFolders: async () => ({
     trashUnavailable: false,

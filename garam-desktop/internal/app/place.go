@@ -251,6 +251,8 @@ type DeleteCheck struct {
 	TooOld bool `json:"tooOld"`
 	// TrashUnavailable says the PC has no trash for them.
 	TrashUnavailable bool `json:"trashUnavailable"`
+	// Mounted says something is mounted inside one of its folders.
+	Mounted bool `json:"mounted"`
 }
 
 // CheckDelete answers whether the Bot name can be deleted as asked, its
@@ -264,6 +266,8 @@ func (s *PlaceService) CheckDelete(ctx context.Context, name string, permanent b
 		return DeleteCheck{TooOld: true}, nil
 	case errors.Is(err, place.ErrTrashUnavailable):
 		return DeleteCheck{TrashUnavailable: true}, nil
+	case errors.Is(err, place.ErrFolderMounted):
+		return DeleteCheck{Mounted: true}, nil
 	}
 	return DeleteCheck{}, err
 }

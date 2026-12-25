@@ -54,7 +54,7 @@ func (p *stopped) restarts(instance string) {
 // takes gives the Bot the message, and begins has the host instance report its task.
 func (p *stopped) takes(message string) {
 	p.Helper()
-	_, err := p.GiveMessage("ada", message, "hello", nil, nil)
+	_, err := p.GiveMessage("ada", message, "hello", nil, nil, false)
 	require.NoError(p, err)
 }
 

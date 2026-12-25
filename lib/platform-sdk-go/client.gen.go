@@ -3370,6 +3370,11 @@ type AccountDeletion struct {
 
 	// HandOver The organizations the person owns that have no active owner but them, whether they are active there themselves or are suspended because they asked for the deletion. The deletion waits until each is handed over or deleted.
 	HandOver []OwnedOrganization `json:"handOver"`
+
+	// Nickname The name of the account, by which its person sees which of their accounts this is.
+	//
+	// Example: Ada
+	Nickname string `json:"nickname"`
 }
 
 // AccountDeletionDue defines model for AccountDeletionDue.
@@ -4477,6 +4482,12 @@ type ChatMessageList struct {
 
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// Suggest Whether the caller has this bot's answers come with a suggestion, as `ChatSettings.suggest` set it. Absent where the other participant is no bot.
+	Suggest *bool `json:"suggest,omitempty"`
+
+	// Suggestion What the bot's harness suggests the caller says after its newest answer, one line, on the latest page of the caller's own conversation with a bot. It is stored nowhere, so it may be absent at any later read, and no other person reads it.
+	Suggestion *string `json:"suggestion,omitempty"`
 }
 
 // ChatQuote The message `repliedTo` names, given with the reply so that a reader of one page needs no other. Present where `repliedTo` is and that message is still kept.
@@ -4509,6 +4520,9 @@ type ChatSettings struct {
 
 	// Name Empty takes the name away.
 	Name *string `json:"name,omitempty"`
+
+	// Suggest Whether the bot's answers to the caller come with what they might say next; on until turned off (ADR-0424).
+	Suggest *bool `json:"suggest,omitempty"`
 }
 
 // ClientRefreshTokenRequest RFC 6749's refresh request of a native client (ADR-0340).
@@ -12977,18 +12991,18 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/chat/read (the `ReadChat` operationId).
 	ReadChat(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetChatSettingsWithBody Name or archive one of the caller's chats. Requires `iam:chat.read`.
+	// SetChatSettingsWithBody Name or archive one of the caller's chats, or stop its suggestions. Requires `iam:chat.read`.
 	//
-	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+	// The caller's own name for the chat with `with`, whether it is archived, and whether its answers come with a suggestion; nobody else is shown any of them (ADR-0413, ADR-0424). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
 	SetChatSettingsWithBody(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetChatSettings Name or archive one of the caller's chats. Requires `iam:chat.read`.
+	// SetChatSettings Name or archive one of the caller's chats, or stop its suggestions. Requires `iam:chat.read`.
 	//
-	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+	// The caller's own name for the chat with `with`, whether it is archived, and whether its answers come with a suggestion; nobody else is shown any of them (ADR-0413, ADR-0424). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -19688,9 +19702,9 @@ func (c *Client) ReadChat(ctx context.Context, org Org, params *ReadChatParams, 
 	return c.Client.Do(req)
 }
 
-// SetChatSettingsWithBody Name or archive one of the caller's chats. Requires `iam:chat.read`.
+// SetChatSettingsWithBody Name or archive one of the caller's chats, or stop its suggestions. Requires `iam:chat.read`.
 //
-// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+// The caller's own name for the chat with `with`, whether it is archived, and whether its answers come with a suggestion; nobody else is shown any of them (ADR-0413, ADR-0424). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19707,9 +19721,9 @@ func (c *Client) SetChatSettingsWithBody(ctx context.Context, org Org, params *S
 	return c.Client.Do(req)
 }
 
-// SetChatSettings Name or archive one of the caller's chats. Requires `iam:chat.read`.
+// SetChatSettings Name or archive one of the caller's chats, or stop its suggestions. Requires `iam:chat.read`.
 //
-// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+// The caller's own name for the chat with `with`, whether it is archived, and whether its answers come with a suggestion; nobody else is shown any of them (ADR-0413, ADR-0424). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -51229,18 +51243,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/chat/read (the `ReadChat` operationId).
 	ReadChatWithResponse(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*ReadChatResponse, error)
 
-	// SetChatSettingsWithBodyWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
+	// SetChatSettingsWithBodyWithResponse Name or archive one of the caller's chats, or stop its suggestions. Requires `iam:chat.read`.
 	//
-	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+	// The caller's own name for the chat with `with`, whether it is archived, and whether its answers come with a suggestion; nobody else is shown any of them (ADR-0413, ADR-0424). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
 	SetChatSettingsWithBodyWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error)
 
-	// SetChatSettingsWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
+	// SetChatSettingsWithResponse Name or archive one of the caller's chats, or stop its suggestions. Requires `iam:chat.read`.
 	//
-	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+	// The caller's own name for the chat with `with`, whether it is archived, and whether its answers come with a suggestion; nobody else is shown any of them (ADR-0413, ADR-0424). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -88611,9 +88625,9 @@ func (c *ClientWithResponses) ReadChatWithResponse(ctx context.Context, org Org,
 	return ParseReadChatResponse(rsp)
 }
 
-// SetChatSettingsWithBodyWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
+// SetChatSettingsWithBodyWithResponse Name or archive one of the caller's chats, or stop its suggestions. Requires `iam:chat.read`.
 //
-// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+// The caller's own name for the chat with `with`, whether it is archived, and whether its answers come with a suggestion; nobody else is shown any of them (ADR-0413, ADR-0424). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -88626,9 +88640,9 @@ func (c *ClientWithResponses) SetChatSettingsWithBodyWithResponse(ctx context.Co
 	return ParseSetChatSettingsResponse(rsp)
 }
 
-// SetChatSettingsWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
+// SetChatSettingsWithResponse Name or archive one of the caller's chats, or stop its suggestions. Requires `iam:chat.read`.
 //
-// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+// The caller's own name for the chat with `with`, whether it is archived, and whether its answers come with a suggestion; nobody else is shown any of them (ADR-0413, ADR-0424). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

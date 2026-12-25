@@ -3894,8 +3894,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Name or archive one of the caller's chats. Requires `iam:chat.read`.
-         * @description The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+         * Name or archive one of the caller's chats, or stop its suggestions. Requires `iam:chat.read`.
+         * @description The caller's own name for the chat with `with`, whether it is archived, and whether its answers come with a suggestion; nobody else is shown any of them (ADR-0413, ADR-0424). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
          */
         patch: operations["setChatSettings"];
         trace?: never;
@@ -7417,6 +7417,11 @@ export interface components {
         };
         AccountDeletion: {
             /**
+             * @description The name of the account, by which its person sees which of their accounts this is.
+             * @example Ada
+             */
+            nickname: string;
+            /**
              * Format: date-time
              * @description When the account is erased; absent where no deletion was asked for. One that is past with `handOver` not empty is held up by those organizations.
              */
@@ -10085,6 +10090,10 @@ export interface components {
             messages: components["schemas"]["ChatMessage"][];
             /** @description Whether the other participant is still one, or the group still the caller's, so that a message to them is accepted. The caller's own `iam:chat.post` is separate. */
             canPost: boolean;
+            /** @description Whether the caller has this bot's answers come with a suggestion, as `ChatSettings.suggest` set it. Absent where the other participant is no bot. */
+            suggest?: boolean;
+            /** @description What the bot's harness suggests the caller says after its newest answer, one line, on the latest page of the caller's own conversation with a bot. It is stored nowhere, so it may be absent at any later read, and no other person reads it. */
+            suggestion?: string;
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -10107,6 +10116,8 @@ export interface components {
             /** @description Empty takes the name away. */
             name?: string;
             archived?: boolean;
+            /** @description Whether the bot's answers to the caller come with what they might say next; on until turned off (ADR-0424). */
+            suggest?: boolean;
         };
         /** @description How reading one of the caller's own organizations went. */
         OrgRead: {

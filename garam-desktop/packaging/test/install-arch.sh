@@ -27,7 +27,8 @@ done
 [ -x /usr/bin/garam-desktop ] || fail "/usr/bin/garam-desktop is not executable"
 
 grep -qx 'Type=Application' "$desktop" || fail "the desktop entry names no type"
-grep -qx 'Exec=garam-desktop' "$desktop" || fail "the desktop entry runs another command"
+grep -qx 'Exec=garam-desktop %u' "$desktop" || fail "the desktop entry runs another command"
+grep -qx 'MimeType=x-scheme-handler/garam;' "$desktop" || fail "the desktop entry takes no garam address"
 grep -qx 'Name=garam' "$desktop" || fail "the desktop entry names another app"
 
 info=$(pacman -Qip "$package")

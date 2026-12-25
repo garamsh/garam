@@ -156,6 +156,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0115` — A confined Bot works with its tool servers and its skills alone
 - `0116` — A deleted Bot's folders go to the person's trash, with their secrets removed for good
 - `0117` — A host tells its place the steps and output of a task, and a message is stopped by itself
+- `0118` — A next-message suggestion is the engine's own, handed to the person and kept nowhere
 
 ### Modules
 

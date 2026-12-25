@@ -129,6 +129,14 @@ export function Seats(): $CancellablePromise<registeredbot$0.SeatView[] | null> 
 }
 
 /**
+ * SeenWithheld forgets, of what was taken from the bot of the
+ * registration id, what the owner was shown.
+ */
+export function SeenWithheld(id: string, shown: registeredbot$0.Given[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2097058408, id, shown);
+}
+
+/**
  * WithdrawSeatApplication takes an application back.
  */
 export function WithdrawSeatApplication(org: string, request: string, version: number): $CancellablePromise<void> {

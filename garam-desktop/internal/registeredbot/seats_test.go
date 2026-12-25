@@ -103,6 +103,19 @@ type pc struct {
 	named              []string
 	// gone answers that the bot made under a key is no more.
 	gone bool
+	// old says the daemon is too old to say what it runs bots in.
+	old bool
+	// startedOwed holds the bots asked to be started again, which
+	// startErr answers.
+	startedOwed []string
+	startErr    error
+}
+
+func (p *pc) OldDaemon(context.Context) bool { return p.old }
+
+func (p *pc) StartOwed(_ context.Context, bot string) error {
+	p.startedOwed = append(p.startedOwed, bot)
+	return p.startErr
 }
 
 func (p *pc) CreateSeatBot(_ context.Context, b registeredbot.SeatBot) (string, error) {
@@ -393,6 +406,44 @@ func TestMayStart_RefusesASeatBotWhereThePCCannotVouchForItsSandbox(t *testing.T
 	assert.NoError(t, seats(keeping(inSeat()), &server{}, &pc{}).MayStart(t.Context(), "b1"))
 }
 
+func TestMayStart_SaysADaemonTooOldToAnswerIsToBeUpdated(t *testing.T) {
+	old := seats(keeping(inSeat()), &server{}, &pc{unknown: true, old: true})
+	silent := seats(keeping(inSeat()), &server{}, &pc{unknown: true})
+
+	assert.ErrorIs(t, old.MayStart(t.Context(), "b1"), registeredbot.ErrDaemonOld)
+	assert.ErrorIs(t, silent.MayStart(t.Context(), "b1"), registeredbot.ErrDeveloperMode)
+}
+
+func TestSync_StartsAgainAtTheNextSyncABotThatCouldNotBeStarted(t *testing.T) {
+	h := &pc{startErr: registeredbot.ErrDeveloperMode}
+	service := seats(keeping(inSeat()), &server{seats: []registeredbot.Seat{filled(&thisPC)}}, h)
+
+	require.ErrorIs(t, service.Sync(t.Context()), registeredbot.ErrDeveloperMode)
+	h.startErr = nil
+	require.NoError(t, service.Sync(t.Context()))
+
+	assert.Equal(t, []string{"b1", "b1"}, h.startedOwed)
+}
+
+func TestSeats_SaysABotIsToBeBroughtAgainWhereTheChoiceIsOfOtherInstructions(t *testing.T) {
+	for name, step := range map[string]struct {
+		version int
+		want    bool
+	}{"changed since": {2, true}, "the same": {1, false}} {
+		t.Run(name, func(t *testing.T) {
+			repository := keeping()
+			repository.choices["acme/s1"] = registeredbot.Kept{Organization: "acme", Seat: "s1", Version: step.version}
+			service := seats(repository, &server{seats: []registeredbot.Seat{filled(&thisPC)}}, &pc{})
+
+			views, err := service.Seats(t.Context())
+
+			require.NoError(t, err)
+			require.Len(t, views, 1)
+			assert.Equal(t, step.want, views[0].BringAgain)
+		})
+	}
+}
+
 func TestSync_MakesNoBotOfInstructionsTheOwnerDidNotRead(t *testing.T) {
 	repository, h := keeping(), &pc{}
 	repository.choices["acme/s1"] = registeredbot.Kept{Organization: "acme", Seat: "s1", Version: 2}
@@ -433,4 +484,45 @@ func TestSync_MakesTheBotOfOneChoiceUnderOneKeyUntilItIsGone(t *testing.T) {
 	assert.Equal(t, h.made[0].Key, h.made[1].Key)
 	assert.Equal(t, h.made[0].Key, h.made[2].Key)
 	assert.NotEqual(t, h.made[0].Key, h.made[3].Key)
+}
+
+// holds is a pc whose bot holds what the owner gave it until taken back.
+type holds struct {
+	pc
+	given    []registeredbot.Given
+	takeBack error
+}
+
+func (h *holds) Given(context.Context, string) ([]registeredbot.Given, error) {
+	return slices.Clone(h.given), nil
+}
+
+func (h *holds) TakeBack(_ context.Context, _ string, g registeredbot.Given) error {
+	if h.takeBack == nil {
+		h.given = slices.DeleteFunc(h.given, func(other registeredbot.Given) bool { return other == g })
+	}
+	return h.takeBack
+}
+
+func TestSync_TakesTheOwnersConnectorsFromABotAndKeepsTellingThemUntilSeen(t *testing.T) {
+	mail := registeredbot.Given{Kind: registeredbot.GivenConnector, ID: "c1", Name: "GitHub"}
+	repository := keeping(inSeat())
+	h := &holds{given: []registeredbot.Given{mail}, takeBack: errors.New("the gateway is away")}
+	service := registeredbot.NewService(repository, &server{err: errors.New("signed out")}, h, joinedAcme{},
+		time.Now, thisPC)
+
+	require.Error(t, service.Sync(t.Context()))
+	assert.Equal(t, []registeredbot.Given{mail}, repository.all["r1"].Withheld, "recorded before it is taken")
+
+	h.takeBack = nil
+	require.Error(t, service.Sync(t.Context()), "the seats still cannot be read")
+	assert.Empty(t, h.given)
+	require.Error(t, service.Sync(t.Context()))
+	assert.Equal(t, []registeredbot.Given{mail}, repository.all["r1"].Withheld)
+
+	later := registeredbot.Given{Kind: registeredbot.GivenSecret, ID: "k1", Name: "Key"}
+	require.NoError(t, service.SeenWithheld(t.Context(), "r1", []registeredbot.Given{later}))
+	assert.Equal(t, []registeredbot.Given{mail}, repository.all["r1"].Withheld, "it was not on the screen")
+	require.NoError(t, service.SeenWithheld(t.Context(), "r1", []registeredbot.Given{mail}))
+	assert.Empty(t, repository.all["r1"].Withheld)
 }

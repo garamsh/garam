@@ -10,6 +10,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
@@ -42,6 +43,8 @@ type registeredHub struct {
 	// offered holds the automations a received message is offered to,
 	// made after the hub; nil offers it to none.
 	offered *receivedOffer
+	// owners is what the owner gives bots, made after this hub.
+	owners *ownerGrants
 	// seats is the place a seat's bot is made in; nil makes none.
 	seats SeatPlace
 	// writing holds the bots whose instructions are being written.
@@ -54,7 +57,59 @@ type receivedOffer struct {
 	automations automation.Service
 }
 
+// ownerGrants is the connectors and secrets the owner gives bots.
+type ownerGrants struct {
+	connectors connectors.Service
+	secrets    secret.Service
+}
+
 var _ registeredbot.Hub = registeredHub{}
+
+// Given implements registeredbot.Hub.
+func (h registeredHub) Given(ctx context.Context, bot string) ([]registeredbot.Given, error) {
+	if h.owners == nil || h.owners.connectors == nil || h.owners.secrets == nil {
+		return nil, nil
+	}
+	connected, err := h.owners.connectors.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var given []registeredbot.Given
+	for _, c := range connected {
+		if slices.Contains(c.Bots, bot) {
+			given = append(given, registeredbot.Given{Kind: registeredbot.GivenConnector, ID: c.ID, Name: c.Name})
+		}
+	}
+	secrets, err := h.owners.secrets.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range secrets {
+		if k.Kind != secret.KindModel && slices.ContainsFunc(k.Uses, func(u secret.Use) bool { return u.Bot == bot }) {
+			given = append(given, registeredbot.Given{Kind: registeredbot.GivenSecret, ID: k.ID, Name: k.Name})
+		}
+	}
+	return given, nil
+}
+
+// TakeBack implements registeredbot.Hub. A bot the hub no longer knows
+// holds nothing it can use.
+func (h registeredHub) TakeBack(ctx context.Context, bot string, g registeredbot.Given) error {
+	if h.owners == nil {
+		return nil
+	}
+	var err error
+	switch g.Kind {
+	case registeredbot.GivenConnector:
+		err = h.owners.connectors.TakeBack(ctx, g.ID, bot)
+	case registeredbot.GivenSecret:
+		err = h.owners.secrets.TakeBack(ctx, g.ID, bot)
+	}
+	if errors.Is(err, participant.ErrUnknown) {
+		return nil
+	}
+	return err
+}
 
 // CreateBot implements registeredbot.Hub: a bot of its own, whose only
 // seed is the SOUL; it takes the PC's defaults for engine and workspace

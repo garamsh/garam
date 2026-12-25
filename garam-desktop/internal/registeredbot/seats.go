@@ -28,6 +28,13 @@ func (s *service) Seats(ctx context.Context) ([]SeatView, error) {
 		if r, ok := held(all, seat); ok {
 			v.Bot, v.Personal, v.Paused = r.Bot, r.Personal, r.Paused
 		}
+		if v.Here && v.Bot == "" && seat.State == SeatFilled {
+			kept, chosen, err := s.repository.Choice(ctx, seat.Organization, seat.ID)
+			if err != nil {
+				return nil, err
+			}
+			v.BringAgain = chosen && kept.Version != seat.Running().Version
+		}
 		views = append(views, v)
 	}
 	return views, nil
@@ -211,6 +218,9 @@ func (s *service) run(ctx context.Context, seat Seat, r Registration, ok bool) (
 	if err := s.pause(ctx, &r, ""); err != nil {
 		return r.ID, err
 	}
+	if err := s.hub.StartOwed(ctx, r.Bot); err != nil {
+		return r.ID, errorx.Wrap(err, "start the bot again")
+	}
 	// Instructions reach the bot only as the version its owner accepted
 	// (decision 10).
 	terms := seat.Running()
@@ -248,8 +258,8 @@ func (s *service) make(ctx context.Context, seat Seat, r Registration, ok bool) 
 	if err != nil || !chosen {
 		return r.ID, err
 	}
-	if on, known := s.hub.DeveloperMode(ctx); on || !known {
-		return r.ID, ErrDeveloperMode
+	if err := s.sandboxed(ctx); err != nil {
+		return r.ID, err
 	}
 	terms := seat.Running()
 	// The bot is made of the instructions its owner read, and no other.
@@ -311,8 +321,8 @@ func (s *service) resume(ctx context.Context, seat Seat) error {
 // answer tells garam the request of kept is accepted, and makes the
 // bot.
 func (s *service) answer(ctx context.Context, kept Kept) error {
-	if on, known := s.hub.DeveloperMode(ctx); on || !known {
-		return ErrDeveloperMode
+	if err := s.sandboxed(ctx); err != nil {
+		return err
 	}
 	ai, isolation, err := s.hub.Chosen(ctx, kept.Choice)
 	if err != nil {
@@ -367,8 +377,8 @@ func (s *service) seat(ctx context.Context, org string, match func(Seat) bool) (
 // checked is c with its engine settled, refused where this PC cannot
 // fill a seat with it.
 func (s *service) checked(ctx context.Context, c Choice) (Choice, error) {
-	if on, known := s.hub.DeveloperMode(ctx); on || !known {
-		return Choice{}, ErrDeveloperMode
+	if err := s.sandboxed(ctx); err != nil {
+		return Choice{}, err
 	}
 	if c.Personal != "" {
 		all, err := s.repository.List(ctx)
@@ -555,10 +565,20 @@ func (s *service) MayStart(ctx context.Context, bot string) error {
 	if err != nil || !seated {
 		return err
 	}
-	if on, known := s.hub.DeveloperMode(ctx); on || !known {
-		return ErrDeveloperMode
+	return s.sandboxed(ctx)
+}
+
+// sandboxed refuses a PC that runs bots with no sandbox, or does not
+// say that it does not.
+func (s *service) sandboxed(ctx context.Context) error {
+	on, known := s.hub.DeveloperMode(ctx)
+	switch {
+	case known && !on:
+		return nil
+	case !known && s.hub.OldDaemon(ctx):
+		return ErrDaemonOld
 	}
-	return nil
+	return ErrDeveloperMode
 }
 
 // haltUnsandboxed stops the seats' bots of a PC that runs bots with no

@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -118,6 +119,9 @@ type Client struct {
 	guard guard
 	// mayStart refuses a start of a Bot, and is nil where none does.
 	mayStart func(ctx context.Context, name string) error
+	// owed holds the Bots a change stopped and the guard kept from
+	// being started again.
+	owed sync.Map
 }
 
 // New returns a Client that waits between its attempts by sleep, or by
@@ -384,6 +388,28 @@ func (c *Client) Start(ctx context.Context, name string) (Bot, error) {
 	return c.setStopped(ctx, reliesOn, name, "start", nil)
 }
 
+// startAgain is Start of a Bot a change stopped, which StartOwed makes
+// later where the guard refuses it now.
+func (c *Client) startAgain(ctx context.Context, name string) error {
+	if c.mayStart != nil {
+		if err := c.mayStart(ctx, name); err != nil {
+			c.owed.Store(name, true)
+			return err
+		}
+	}
+	_, err := c.setStopped(ctx, reliesOn, name, "start", nil)
+	return err
+}
+
+// StartOwed starts the Bot name where a change stopped it and could not
+// start it again. A Bot started or stopped since is left as it is.
+func (c *Client) StartOwed(ctx context.Context, name string) error {
+	if _, owed := c.owed.Load(name); !owed {
+		return nil
+	}
+	return c.startAgain(ctx, name)
+}
+
 // setStopped posts the verb of STOP-1 to the Bot name.
 func (c *Client) setStopped(ctx context.Context, wanted, name, verb string, query url.Values) (Bot, error) {
 	if err := c.requires(ctx, wanted); err != nil {
@@ -405,6 +431,7 @@ func (c *Client) setStopped(ctx context.Context, wanted, name, verb string, quer
 	if !ok {
 		return Bot{}, fmt.Errorf("the %s's answer holds no Bot", verb)
 	}
+	c.owed.Delete(name)
 	return bot, nil
 }
 

@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -24,11 +25,14 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
@@ -38,8 +42,9 @@ import (
 // it: what the handshake answered, the mail waiting, and what each call
 // was made with.
 type orgServer struct {
-	// The scenario holds no seat.
 	registeredbot.Platform
+	// seats is what the member is answered, none unless a story sets it.
+	seats []registeredbot.Seat
 
 	mu      sync.Mutex
 	state   registeredbot.State
@@ -63,7 +68,18 @@ type orgServer struct {
 
 var _ registeredbot.Platform = (*orgServer)(nil)
 
-func (o *orgServer) Seats(context.Context) ([]registeredbot.Seat, error) { return nil, nil }
+func (o *orgServer) Seats(context.Context) ([]registeredbot.Seat, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return slices.Clone(o.seats), nil
+}
+
+func (o *orgServer) Move(_ context.Context, _, _, _, _ string, pc registeredbot.PC) (registeredbot.Seat, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.seats[0].PC = &pc
+	return o.seats[0], nil
+}
 
 // Board is the platform's products as the bots act on them: each call
 // notes the organization the bot acted for
@@ -876,4 +892,91 @@ func TestRegisteredBot_ABotItsOwnerStartedAgainRunsOnWhileTheEndIsRepeated(t *te
 	require.NoError(t, err)
 	assert.False(t, described.Stopped)
 	assert.Empty(t, narrowings(placed(t, reg.Bot)))
+}
+
+// A bot registered before seats may hold what its owner gave it, which
+// the app takes back and keeps telling them (ADR-0394 decision 7).
+func TestRegisteredBot_TheOwnersConnectorsAndSecretsAreTakenFromItAndTheOwnersBotKeepsThem(t *testing.T) {
+	s, org, _, _ := beginRegistered(t)
+	ctx := t.Context()
+	helper, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Helper", SOUL: "You help."})
+	require.NoError(t, err)
+	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, err := s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	bot := list[0].Bot
+	notes, err := s.hub.Connectors.Add(ctx, connectors.NewConnector{Name: "Notes", ServerURL: s.connector.URL})
+	require.NoError(t, err)
+	stored, err := s.hub.Secrets.Add(ctx, secret.NewSecret{Name: "Key", Value: "v4lue", Sites: []string{"example.com"}})
+	require.NoError(t, err)
+	require.NoError(t, s.hub.Connectors.Give(ctx, notes.ID, helper.ID))
+	require.NoError(t, s.hub.Secrets.Give(ctx, stored.ID, helper.ID))
+	// The hub gives a registered bot none, so the grants it held from
+	// before are written where they are kept.
+	for action, resource := range map[permission.Action]string{
+		permission.ActionToolCall: notes.ID, permission.ActionSecretUse: stored.ID,
+	} {
+		require.NoError(t, permissionsqlite.New(s.db).AddGrant(ctx, permission.Grant{Principal: bot, Action: action, Resource: resource}))
+	}
+
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+
+	connected, err := s.hub.Connectors.List(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []string{helper.ID}, connected[0].Bots)
+	secrets, err := s.hub.Secrets.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, secrets[0].Uses, 1)
+	assert.Equal(t, helper.ID, secrets[0].Uses[0].Bot)
+	list, err = s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []registeredbot.Given{
+		{Kind: registeredbot.GivenConnector, ID: notes.ID, Name: "Notes"},
+		{Kind: registeredbot.GivenSecret, ID: stored.ID, Name: "Key"},
+	}, list[0].Withheld)
+
+	require.NoError(t, s.hub.Registered.SeenWithheld(ctx, list[0].ID, list[0].Withheld[:1]))
+	list, err = s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	assert.Len(t, list[0].Withheld, 1, "what was not on the screen is still to be told")
+}
+
+// developing is the daemon run with no sandbox where on says so.
+type developing struct {
+	app.SeatPlace
+	on *bool
+}
+
+func (d developing) Daemon(ctx context.Context) (place.DaemonStatus, error) {
+	status, err := d.SeatPlace.Daemon(ctx)
+	status.DeveloperModeKnown, status.DeveloperMode = true, *d.on
+	return status, err
+}
+
+func TestRegisteredBot_ASeatsBotIsNotStartedInDeveloperMode(t *testing.T) {
+	var daemon *place.Client
+	on := false
+	s, org, _, _ := beginRegistered(t, func(p *app.HubParts) {
+		daemon = p.Daemon
+		p.Seats = developing{SeatPlace: p.Daemon, on: &on}
+	})
+	ctx := t.Context()
+	org.seats = []registeredbot.Seat{{
+		Organization: "acme", ID: "s1", Slug: "bot-s1", State: registeredbot.SeatFilled,
+		Terms: registeredbot.Terms{Version: 1, Name: "Reviewer", Instructions: "You review."},
+	}}
+	require.NoError(t, s.hub.Registered.Bring(ctx, "acme", "s1", registeredbot.Choice{Engine: "claude-code"}))
+	views, err := s.hub.Registered.Seats(ctx)
+	require.NoError(t, err)
+	require.NotEmpty(t, views[0].Bot)
+
+	on = true
+	_, err = daemon.Start(ctx, views[0].Bot)
+	assert.ErrorIs(t, err, registeredbot.ErrDeveloperMode)
+	on = false
+	_, err = daemon.Start(ctx, views[0].Bot)
+	assert.NoError(t, err)
 }

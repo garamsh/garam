@@ -21,11 +21,15 @@ export function SeatsScreen({
   port,
   org,
   lead,
+  write,
 }: {
   port: SeatsPort;
   org: string;
   // The button that opens the app's menu on a narrow screen.
   lead?: ReactNode;
+  // The seat, by address, to open a message to once it is listed: what
+  // a screen elsewhere that names its bot leads to.
+  write?: string;
 }) {
   const { t, why } = useEnv();
   const [seats, setSeats] = useState<Seat[]>();
@@ -33,6 +37,14 @@ export function SeatsScreen({
   const [mayKeep, setMayKeep] = useState<boolean>();
   const [failure, setFailure] = useState<string>();
   const [step, setStep] = useState<SeatStepOf>();
+  const [written, setWritten] = useState<string>();
+  const to = seats?.find(
+    (seat) => seat.id === write && seat.state === "filled",
+  );
+  if (to && written !== write) {
+    setWritten(write);
+    setStep({ kind: "mail", seat: to });
+  }
   const read = useCallback(
     () =>
       port.seats(org).then(

@@ -311,3 +311,26 @@ describe("closing a window", () => {
     await vi.waitFor(() => expect(seats).toHaveBeenCalledTimes(3));
   });
 });
+
+describe("a message asked for from elsewhere", () => {
+  it("opens once to the seat named, and stays closed when closed", async () => {
+    const filled: Seat = {
+      ...SEAT,
+      state: "filled",
+      bot: { grn: "b1", name: "Helper", owner: "Sam", acceptedVersion: 3 },
+    };
+    render(
+      <SeatsProvider env={env}>
+        <SeatsScreen port={port([filled])} org="acme" write="s1" />
+      </SeatsProvider>,
+    );
+    const user = userEvent.setup();
+
+    expect(
+      await screen.findByRole("dialog", { name: "seat.mail.title Helper" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "seat.cancel" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});

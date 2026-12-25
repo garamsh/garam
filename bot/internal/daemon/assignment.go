@@ -147,6 +147,9 @@ func (s *service) ReportTask(instance, name, id string, body hosting.Task) error
 			}
 		}
 	}
+	if body.Outcome == v1alpha1.OutcomeDone {
+		s.taskDoneLocked(name, id, body.Message)
+	}
 	if body.Outcome != "" {
 		delete(s.ranOn, name)
 		if id != inHand {

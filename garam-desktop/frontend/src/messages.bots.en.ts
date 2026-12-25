@@ -118,6 +118,7 @@ export const botsEn = {
   "state.since": "since {time}",
   "state.keyLimit": "Today’s limit is used up",
   "state.usageLimit": "Usage limit reached. Goes on: {time}",
+  "state.usageLimitUnknown": "Usage limit reached",
   "state.signInNeeded": "Sign in again under AI accounts in Settings",
   "state.noWord": "No word from it since {time}",
   "state.noWordDuring": "No word from it since {time}, during {task}",

@@ -148,7 +148,7 @@ func (s *service) Message(name, id string) (v1alpha1.Message, error) {
 	if bot, ok := s.botLocked(name); ok && record.Outcome == "" && !s.runsLocked(records, name, id) {
 		m.Reason = s.waitReasonLocked(bot)
 	}
-	m.MovedTo = s.movedToLocked(name, record.MovedTo)
+	m.MovedTo = s.movedToLocked(name, record.Moved())
 	if record.Outcome == agent.OutcomeCompleted && !record.Taken {
 		m.Suggestion = s.suggestions[name][id]
 	}

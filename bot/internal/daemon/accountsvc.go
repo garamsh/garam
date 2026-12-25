@@ -215,6 +215,10 @@ func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
 	if err != nil || choice.ID != "" {
 		return "", false
 	}
+	if choice.ResumesAt != nil && choice.ResumesGuessed {
+		// No engine named the time, so none is said.
+		return "auth exhausted, reset unknown", true
+	}
 	if choice.ResumesAt != nil {
 		return "auth exhausted, resumes " + choice.ResumesAt.UTC().Format(time.RFC3339), true
 	}
@@ -280,6 +284,30 @@ func (s *service) accountFailedLocked(decl *declaration.Bot, name, task, message
 		return
 	}
 	s.answerRetryLocked(f, ok && s.markFailureLocked(f))
+}
+
+// taskDoneLocked notes that the Bot's task of the message was done: its account answers again, and a Bot that
+// had gone back to its own is back. s.mu is held.
+func (s *service) taskDoneLocked(name, task, messageID string) {
+	decl, held := s.botLocked(name)
+	if !held || !s.accountEngine(decl.Spec.Agent.Harness) {
+		return
+	}
+	if ran, ok := s.ranOn[name]; ok && ran.task == task {
+		if err := s.opts.Accounts.Answered(decl.Spec.Agent.Harness, ran.account, ran.model); err != nil {
+			s.log.Warn("that an account answered was not kept", "bot", name, "account", ran.account, "error", err)
+		}
+	}
+	if !bot.ValidTaskID(messageID) {
+		return
+	}
+	records, err := s.recordsLocked(name)
+	if err == nil {
+		err = records.Returned(messageID)
+	}
+	if err != nil {
+		s.log.Warn("that a Bot is back on its own account was not noted", "bot", name, "message", messageID, "error", err)
+	}
 }
 
 // accountFailure is a failed task's word of the account it started on.
@@ -563,7 +591,7 @@ func (s *service) refreshAccountBotsLocked() {
 
 // accountView is an account as interface 12 answers it.
 func accountView(a accounts.Account) v1alpha1.Account {
-	view := v1alpha1.Account{ID: a.ID, Label: a.Label, Kind: string(a.Kind), State: string(a.State), RestUntil: a.RestUntil}
+	view := v1alpha1.Account{ID: a.ID, Label: a.Label, Kind: string(a.Kind), State: string(a.State), RestUntil: a.RestUntil, RestGuessed: a.RestGuessed}
 	for _, u := range a.Usage {
 		view.Usage = append(view.Usage, v1alpha1.AccountUsage(u))
 	}

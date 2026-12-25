@@ -25,6 +25,10 @@ const (
 // be tried on every task, short enough to be tried again within the usual window of a limit.
 const DefaultRest = time.Hour
 
+// MaxRest is the longest such rest: each one that follows another with no task done between is twice as
+// long, up to this.
+const MaxRest = 24 * time.Hour
+
 // maxScanned is how much of a failed turn's text is read: the end of it, where an engine puts its
 // last error.
 const maxScanned = 8 << 10
@@ -69,7 +73,7 @@ var matchers = map[string]matcher{
 		unauthorized: regexp.MustCompile(line + `(?:401\b|unexpected status 401|your access token could not be refreshed|your refresh token (?:was|has been) (?:already used|revoked|expired))|` + jsonError + `token_expired|invalid_grant)"`),
 	},
 	"opencode": {
-		limit:        regexp.MustCompile(line + `usage limit (?:has been )?reached|` + jsonError + `usage_limit_reached|insufficient_quota)"`),
+		limit:        regexp.MustCompile(line + `usage limit (?:has been )?reached|` + jsonError + `usage_limit_reached)"`),
 		unauthorized: regexp.MustCompile(line + `(?:401\b|invalid_grant\b|token_expired\b)|` + jsonError + `authentication_error|invalid_grant|token_expired|invalid_api_key)"`),
 	},
 }

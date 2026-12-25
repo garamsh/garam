@@ -358,3 +358,25 @@ func TestAdapter_ForgettingAConversationRemovesItsRecordsAndWorktreeAndNoOthers(
 	assert.True(t, started(again))
 	assert.Equal(t, "before: ", said(t, again))
 }
+
+// The place moves a Bot to another account by starting its workspace on that account's login folder
+// (bot ADR 0109): the adapter is another process with the same home.
+func TestAdapter_AConversationGoesOnAfterTheAccountChanged(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "MEMORY.md"), []byte("- likes tea\n"), 0o600))
+	require.NoError(t, os.Mkdir(filepath.Join(root, "memory"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "memory", "tea.md"), []byte("green\n"), 0o600))
+	t.Setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", t.TempDir())
+	chatRig(t, root).turn(oneChat, "one", "the word is plum")
+
+	t.Setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", t.TempDir())
+	second := chatRig(t, root).turn(oneChat, "two", askSaid)
+
+	assert.False(t, started(second))
+	assert.Equal(t, "before: the word is plum|", said(t, second))
+	for name, want := range map[string]string{"MEMORY.md": "- likes tea\n", "memory/tea.md": "green\n"} {
+		kept, err := os.ReadFile(filepath.Join(root, name))
+		require.NoError(t, err)
+		assert.Equal(t, want, string(kept), name)
+	}
+}

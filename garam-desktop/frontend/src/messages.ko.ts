@@ -105,6 +105,7 @@ export const ko: Record<Word, string> = {
   "aiAccounts.week": "주간",
   "aiAccounts.resets": "{time} 풀림",
   "aiAccounts.asOf": "{time} 기준",
+  "aiAccounts.limited": "한도에 닿음",
   "aiAccounts.command": "이 PC의 터미널에서 “{command}”로 로그인하세요.",
   "aiAccounts.loadFailed": "계정을 불러오지 못했어요",
   "aiAccounts.changeFailed": "바꾸지 못했어요. 다시 해 주세요.",

@@ -777,8 +777,12 @@ the row says so and offers to follow the account in use, which empties
 the list after the bot's current task. So does the row of a bot whose
 list names removed accounts alone, also where one account is left.
 
+Where no engine named when a limit ends (interface 12's `restGuessed`,
+release 0.42.0), the row and the bot say that the limit is reached and
+show no time.
+
 The first message a bot handles on another account after a limit, and
-the first one back, say so in one line under them (interface 12's
+the first one it completes back, say so in one line under them (interface 12's
 MSG-13, release 0.35.0). The hub keeps the account's name with the
 message's task, on this PC alone, and keeps it as a record of the run
 where the account is removed later. A switch the person made is not

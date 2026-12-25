@@ -105,6 +105,7 @@ export const en = {
   "aiAccounts.week": "Week",
   "aiAccounts.resets": "Back at {time}",
   "aiAccounts.asOf": "As of {time}",
+  "aiAccounts.limited": "Limit reached",
   "aiAccounts.command": "Sign in with “{command}” in a terminal on this PC.",
   "aiAccounts.loadFailed": "Could not load the accounts",
   "aiAccounts.changeFailed": "Could not change it. Try again.",

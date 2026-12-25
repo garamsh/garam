@@ -83,6 +83,7 @@ func TestClassify_LeavesFreeTextThatOnlyMentionsALimitOrAStatusAlone(t *testing.
 		"codex 401 in a test log":         {"codex", "request failed with status 401 Unauthorized from the fixture server"},
 		"codex unauthorized word":         {"codex", "the Unauthorized error type is declared in errors.go"},
 		"codex quota in a diff":           {"codex", "+ if quota exceeded { retry() }"},
+		"opencode an empty balance":       {"opencode", `{"error":{"type":"insufficient_quota","code":"insufficient_quota"}}`},
 		"opencode too many requests":      {"opencode", "Error: too many requests, retry later"},
 		"opencode rate limit body":        {"opencode", `{"error":{"type":"rate_limit_error","message":"slow down"}}`},
 		"opencode sign in again in prose": {"opencode", "the docs say to sign in again after a password change"},

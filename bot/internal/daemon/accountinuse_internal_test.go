@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
@@ -202,6 +203,7 @@ func TestMessage_NamesTheAccountTheBotWentOnToByItselfOnce_MSG13(t *testing.T) {
 		t.Helper()
 		require.NoError(t, records.Create(id, now()))
 		run(id, "t-"+id)
+		require.NoError(t, records.Finish(id, agent.OutcomeCompleted, "", now()))
 		require.NoError(t, s.ReportTask("instance-1", "ada", "t-"+id, hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: id}))
 		return movedTo(id)
 	}
@@ -267,4 +269,81 @@ func TestSetAccountAuto_ABotWithAListOfItsOwnWaitsWhereItsLoginIsRefused_ACCT11(
 	require.ErrorIs(t, err, ErrAuthExhausted, "a refused login moves no Bot")
 	assert.Equal(t, []string{"ada"}, accountNow(t, s, second).WaitingBots)
 	assert.Empty(t, accountNow(t, s, third).Bots)
+}
+
+// A way back to the Bot's own account is said when a task was done there, so that trying a limit of no named
+// end again says nothing each time it is met still.
+func TestMessage_SaysNothingWhereTheWayBackMeetsTheLimitStill_MSG13(t *testing.T) {
+	s, _, _, second := twoAccounts(t)
+	var clock atomic.Int64
+	clock.Store(time.Now().UnixNano())
+	now := func() time.Time { return time.Unix(0, clock.Load()) }
+	s.opts.Now = now
+	s.opts.Accounts = accounts.Open(now).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
+	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountLabel(hostworkspace.ClaudeHarness, second, "team"))
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), "ada"))
+	run := func(id, task string) {
+		t.Helper()
+		_, err := s.EngineAccount("ada")
+		require.NoError(t, err)
+		require.NoError(t, s.ReportTask("instance-1", "ada", task, hosting.Task{Summary: "review", Message: id}))
+		require.Eventually(t, func() bool { return s.LoginWaits(t.Context(), "ada") == "" }, 5*time.Second, time.Millisecond)
+	}
+	done := func(id, task string) {
+		t.Helper()
+		require.NoError(t, records.Finish(id, agent.OutcomeCompleted, "", now()))
+		require.NoError(t, s.ReportTask("instance-1", "ada", task, hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: id}))
+	}
+	movedTo := func(id string) string {
+		t.Helper()
+		m, err := s.Message("ada", id)
+		require.NoError(t, err)
+		return m.MovedTo
+	}
+	// limited has the task in hand meet a limit of no named end, and runs the message again.
+	limited := func(id string) {
+		t.Helper()
+		askTask(t, s, "ada", id, "You've hit your usage limit.")
+		require.Eventually(t, func() bool {
+			record, err := records.Get(id)
+			require.NoError(t, err)
+			return record.Retry == bot.RetryRun
+		}, 5*time.Second, time.Millisecond)
+		run(id, "again-"+id)
+	}
+	restOf := func() time.Duration {
+		t.Helper()
+		a := accountNow(t, s, accounts.DefaultID)
+		require.True(t, a.RestGuessed)
+		return a.RestUntil.Sub(now())
+	}
+
+	require.NoError(t, records.Create("m1", now()))
+	run("m1", "t-m1")
+	limited("m1")
+	assert.Equal(t, "team", movedTo("m1"))
+	done("m1", "again-m1")
+	assert.Equal(t, time.Hour, restOf())
+
+	for i, id := range []string{"m2", "m3"} {
+		clock.Add(int64(restOf() + time.Minute))
+		require.NoError(t, records.Create(id, now()))
+		run(id, "t-"+id)
+		assert.Empty(t, movedTo(id), "it is not back before it answered")
+		limited(id)
+		done(id, "again-"+id)
+		assert.Empty(t, movedTo(id))
+		assert.Equal(t, time.Duration(2<<i)*time.Hour, restOf(), "twice as long each time")
+	}
+
+	clock.Add(int64(restOf() + time.Minute))
+	require.NoError(t, records.Create("m4", now()))
+	run("m4", "t-m4")
+	done("m4", "t-m4")
+	assert.NotEmpty(t, movedTo("m4"), "it answered on its own account again")
+	require.NoError(t, records.Create("m5", now()))
+	run("m5", "t-m5")
+	limited("m5")
+	assert.Equal(t, time.Hour, restOf(), "from the start again after it answered")
 }

@@ -284,6 +284,7 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 			s.log.Warn("that a Bot runs on an account again was not kept", "bot", name, "account", account, "error", err)
 		}
 		s.ranOn[name] = taskAccount{task: ran.task, account: account, model: taskModel(bot), signIns: signIns, letRun: true}
+		s.keepTaskAccountLocked(name, account, taskModel(bot))
 		s.runsOnLocked(bot, account)
 	}
 

@@ -83,6 +83,7 @@ func TestClassify_LeavesFreeTextThatOnlyMentionsALimitOrAStatusAlone(t *testing.
 		"codex 401 in a test log":         {"codex", "request failed with status 401 Unauthorized from the fixture server"},
 		"codex unauthorized word":         {"codex", "the Unauthorized error type is declared in errors.go"},
 		"codex quota in a diff":           {"codex", "+ if quota exceeded { retry() }"},
+		"opencode an empty balance":       {"opencode", `{"error":{"type":"insufficient_quota","code":"insufficient_quota"}}`},
 		"opencode too many requests":      {"opencode", "Error: too many requests, retry later"},
 		"opencode rate limit body":        {"opencode", `{"error":{"type":"rate_limit_error","message":"slow down"}}`},
 		"opencode sign in again in prose": {"opencode", "the docs say to sign in again after a password change"},
@@ -98,4 +99,24 @@ func TestClassify_LeavesFreeTextThatOnlyMentionsALimitOrAStatusAlone(t *testing.
 func TestClassify_ReadsTheEndOfALongTextAlone(t *testing.T) {
 	long := "You've hit your usage limit.\n" + string(make([]byte, 20<<10)) + "all fine"
 	assert.Equal(t, accounts.CauseNone, accounts.Classify("codex", long, noon).Cause)
+}
+
+func TestEmptyBalance_IsAnEnginesErrorAndNoFreeText(t *testing.T) {
+	for name, text := range map[string]string{
+		"claude-code":      "Credit balance is too low",
+		"its API's words":  `API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}`,
+		"a billing error":  `API Error: 400 {"type":"error","error":{"type":"billing_error"}}`,
+		"codex":            "■ Quota exceeded. Check your plan and billing details.",
+		"a provider's own": `{"error":{"type":"insufficient_quota","code":"insufficient_quota"}}`,
+	} {
+		assert.True(t, accounts.EmptyBalance(text), name)
+	}
+	for name, text := range map[string]string{
+		"a Bot that writes about it": "The customer said the credit balance is too low, so I added a note.",
+		"a usage limit":              "You've hit your usage limit.",
+		"a Bot that quotes the JSON": `The log held "message":"Your credit balance is too low", so I looked further. API Error: 500 {"type":"error","error":{"type":"api_error","message":"Internal server error"}}`,
+		"a rate limit":               `{"error":{"type":"rate_limit_error"}}`,
+	} {
+		assert.False(t, accounts.EmptyBalance(text), name)
+	}
 }

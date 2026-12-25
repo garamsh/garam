@@ -145,6 +145,10 @@ export function stateOf(
     if (available.message.startsWith("the engine's version on this PC")) {
       return { kind: "notReady", sentence: t("blocker.EngineOutdated") };
     }
+    // No engine named when it ends.
+    if (available.message === "auth exhausted, reset unknown") {
+      return { kind: "notReady", sentence: t("state.usageLimitUnknown") };
+    }
     if (available.message.startsWith("auth expired")) {
       return { kind: "notReady", sentence: t("state.signInNeeded") };
     }

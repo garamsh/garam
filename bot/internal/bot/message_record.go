@@ -40,6 +40,9 @@ type MessageRecord struct {
 	LoginEnded bool `json:"loginEnded,omitempty"`
 	// MovedTo is the engine account the Bot had gone on to by itself when the message's task ran (MSG-13).
 	MovedTo string `json:"movedTo,omitempty"`
+	// MovedBack is set where MovedTo is the account the Bot runs on with no usage limit reached. It is back
+	// there only once a task was done on it, so until then the move is nobody's to hear (Moved).
+	MovedBack bool `json:"movedBack,omitempty"`
 
 	// Retry, Said, Tried and Attempt are the host's and the daemon's exchange over a task that failed where it may
 	// run again on another engine account (ADR 0072), and no client's. Retry is RetryAsked while the host
@@ -244,6 +247,9 @@ const (
 	toldFile = ".told"
 	// ranOnFile holds the engine account the Bot's last message ran on. The daemon alone writes it.
 	ranOnFile = ".ran-on"
+	// taskAccountFile holds the message in hand and the engine account and model its task started on. The
+	// daemon alone writes it.
+	taskAccountFile = ".task-account"
 )
 
 // maxEnds is the most runs whose end is kept: one message is in hand at a time, and those before it that nobody
@@ -430,11 +436,22 @@ func (r *MessageRecords) dropEnds(ends []agent.Event, runs []string) error {
 // Acted records that the task of id called a tool, so that a later host knows it too.
 func (r *MessageRecords) Acted(id string) error { return r.note(actedFile, id) }
 
+// Moved is the account the message's task moved to by itself, empty for none and for a way back that no
+// completed task has borne out.
+func (m MessageRecord) Moved() string {
+	if m.MovedBack && m.Outcome != agent.OutcomeCompleted {
+		return ""
+	}
+
+	return m.MovedTo
+}
+
 // RunsOn records that the task of id is about to run on the engine account, where home is the one the Bot
 // would run on if no usage limit were reached. Where the Bot's last message ran on another and home is the
 // same, the Bot moved by itself, and the record says where to, but for one that auto does not let go on
 // by itself: the person who turned that off brought it back. The host is waiting to hear whether the task
-// runs, so it writes no record meanwhile. An id with no record is left without one.
+// runs, so it writes no record meanwhile. A way back to home is not noted until a task is done there
+// (Returned): one that meets the limit again says nothing. An id with no record is left without one.
 func (r *MessageRecords) RunsOn(id, account, home string, auto bool) error {
 	record, err := r.Get(id)
 	if errors.Is(err, ErrNoMessage) {
@@ -442,6 +459,13 @@ func (r *MessageRecords) RunsOn(id, account, home string, auto bool) error {
 	}
 	if err != nil {
 		return err
+	}
+	if record.MovedBack && record.MovedTo != account && record.Outcome == "" {
+		// The run that went back did not stay there.
+		record.MovedTo, record.MovedBack = "", false
+		if err := r.replace(record); err != nil {
+			return fmt.Errorf("keep that the message %s is not back: %w", id, err)
+		}
 	}
 	now := account + "\n" + home
 	last, err := os.ReadFile(filepath.Join(r.dir, ranOnFile))
@@ -452,13 +476,63 @@ func (r *MessageRecords) RunsOn(id, account, home string, auto bool) error {
 		return nil
 	}
 	if ran, of, ok := strings.Cut(string(last), "\n"); ok && auto && of == home && ran != account && record.Outcome == "" {
-		record.MovedTo = account
+		record.MovedTo, record.MovedBack = account, account == home
 		if err := r.replace(record); err != nil {
 			return fmt.Errorf("keep the account the message %s moved to: %w", id, err)
+		}
+		if record.MovedBack {
+			return nil
 		}
 	}
 
 	return r.note(ranOnFile, now)
+}
+
+// Returned records that a task of the message id was done: where it had gone back to the Bot's own account,
+// the Bot is back there.
+func (r *MessageRecords) Returned(id string) error {
+	record, err := r.Get(id)
+	if errors.Is(err, ErrNoMessage) {
+		return nil
+	}
+	if err != nil || !record.MovedBack {
+		return err
+	}
+
+	return r.note(ranOnFile, record.MovedTo+"\n"+record.MovedTo)
+}
+
+// TaskStart is what a message's task started on.
+type TaskStart struct {
+	Account string
+	// Model is the one the task runs on, empty for the engine's own default. HasModel is unset where the
+	// record names none, as one written before it did.
+	Model    string
+	HasModel bool
+}
+
+// TaskStarts records the engine account and model the task of the message id runs on, so that a later daemon
+// knows them.
+func (r *MessageRecords) TaskStarts(id, account, model string) error {
+	return r.note(taskAccountFile, id+"\n"+account+"\n"+model)
+}
+
+// TaskStarted is what TaskStarts recorded of the message id, and false where it holds nothing of it.
+func (r *MessageRecords) TaskStarted(id string) (TaskStart, bool, error) {
+	data, err := os.ReadFile(filepath.Join(r.dir, taskAccountFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return TaskStart{}, false, nil
+	}
+	if err != nil {
+		return TaskStart{}, false, fmt.Errorf("read what the task of the message %s runs on: %w", id, err)
+	}
+	of, rest, ok := strings.Cut(string(data), "\n")
+	if !ok || of != id {
+		return TaskStart{}, false, nil
+	}
+	account, model, named := strings.Cut(rest, "\n")
+
+	return TaskStart{Account: account, Model: model, HasModel: named}, true, nil
 }
 
 // BroughtBack records that the person has the Bot run where it would with no usage limit reached, so that its

@@ -71,3 +71,25 @@ func TestSetSoul_LeavesTheRestOfTheBotAsItIs(t *testing.T) {
 	assert.Equal(t, "sonnet", read.Settings.Definition.Model)
 	assert.Equal(t, "Reviewer", read.Settings.Definition.Role)
 }
+
+func TestRequireSandbox_AnnotatesARunningBotWithoutStoppingIt(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.Create(t.Context(), botDeclaring("mira", "Reviewer"))
+	require.NoError(t, err)
+	before, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+
+	require.NoError(t, client.RequireSandbox(t.Context(), "mira"))
+	kept, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	require.NoError(t, client.RequireSandbox(t.Context(), "mira"))
+	again, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+
+	assert.True(t, kept.RequiresSandbox())
+	assert.False(t, before.RequiresSandbox())
+	assert.False(t, kept.Stopped)
+	assert.Equal(t, "Reviewer", kept.Settings.Definition.Role)
+	assert.Equal(t, kept.Revision, again.Revision, "one that requires it is not written again")
+}

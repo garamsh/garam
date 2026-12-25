@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -456,6 +455,15 @@ func (s *service) Bring(ctx context.Context, org, id string, c Choice) error {
 			return err
 		}
 	}
+	// The deleted bot is let go of before the organization is told of this
+	// PC: a move that is applied and whose answer is lost leaves the seat
+	// here, and a Sync would give it up for that bot.
+	if ok && r.Gone {
+		r.Seat, r.Bot, r.Gone = id, "", false
+		if err := s.repository.Save(ctx, r); err != nil {
+			return err
+		}
+	}
 	if seat.PC == nil || seat.PC.ID != s.pc.ID {
 		from := ""
 		if seat.PC != nil {
@@ -465,14 +473,6 @@ func (s *service) Bring(ctx context.Context, org, id string, c Choice) error {
 			return errorx.Wrap(err, "bring the bot to this PC")
 		}
 		if err := sameSeat(seat, org, id); err != nil {
-			return err
-		}
-	}
-	if ok && r.Gone {
-		// The deleted bot is let go of, so that the choice makes a new one
-		// and the seat is not given up for it.
-		r.Seat, r.Bot, r.Gone = id, "", false
-		if err := s.repository.Save(ctx, r); err != nil {
 			return err
 		}
 	}
@@ -652,44 +652,36 @@ func (s *service) MayStart(ctx context.Context, bot string) error {
 // sandboxed refuses a PC that runs bots with no sandbox, or does not
 // say that it does not.
 func (s *service) sandboxed(ctx context.Context) error {
-	on, known := s.hub.DeveloperMode(ctx)
-	switch {
-	case known && !on:
-		return nil
-	case !known && s.hub.OldDaemon(ctx):
+	if s.hub.OldDaemon(ctx) {
 		return ErrDaemonOld
 	}
-	return ErrDeveloperMode
+	if on, known := s.hub.DeveloperMode(ctx); !known || on {
+		return ErrDeveloperMode
+	}
+	return nil
 }
 
-// HoldSeats implements Service.
-func (s *service) HoldSeats(ctx context.Context) (func(context.Context), error) {
+// SandboxSeats implements Service.
+func (s *service) SandboxSeats(ctx context.Context) error {
 	done, err := s.alone(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer done()
 	all, err := s.repository.List(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var held []func(context.Context) error
-	resume := func(ctx context.Context) {
-		for _, start := range held {
-			if err := start(ctx); err != nil {
-				slog.WarnContext(ctx, "a seat's bot stopped for developer mode was not started again", "error", err)
-			}
+	all = seatsBots(all)
+	if len(all) > 0 && s.hub.OldDaemon(ctx) {
+		return ErrDaemonOld
+	}
+	for _, r := range all {
+		if err := s.hub.RequireSandbox(ctx, r.Bot); err != nil {
+			return errorx.Wrap(err, fmt.Sprintf("keep the seat's bot %q in a sandbox", r.Name))
 		}
 	}
-	for _, r := range seatsBots(all) {
-		start, err := s.hub.Hold(ctx, r.Bot)
-		if err != nil {
-			resume(ctx)
-			return nil, errorx.Wrap(err, fmt.Sprintf("stop the seat's bot %q", r.Name))
-		}
-		held = append(held, start)
-	}
-	return resume, nil
+	return nil
 }
 
 // seatsBots are the registrations whose bot fills a seat.
@@ -699,18 +691,23 @@ func seatsBots(all []Registration) []Registration {
 	})
 }
 
-// haltUnsandboxed stops the seats' bots of a PC that runs bots with no
-// sandbox. It asks garam nothing, so a PC cut off or signed out does it
-// too.
-func (s *service) haltUnsandboxed(ctx context.Context, all []Registration) error {
+// keepSandboxed has the seats' bots require a sandbox, and stops them on
+// a PC that runs bots with none. It asks garam nothing, so a PC cut off
+// or signed out does it too.
+func (s *service) keepSandboxed(ctx context.Context, all []Registration) error {
 	all = seatsBots(all)
 	if len(all) == 0 {
 		return nil
 	}
-	if on, known := s.hub.DeveloperMode(ctx); !on || !known {
-		return nil
-	}
 	var failed error
+	for _, r := range all {
+		if err := s.hub.RequireSandbox(ctx, r.Bot); err != nil {
+			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("keep the seat's bot %q in a sandbox", r.Name)))
+		}
+	}
+	if on, known := s.hub.DeveloperMode(ctx); !on || !known {
+		return failed
+	}
 	for _, r := range all {
 		err := s.hub.Halt(ctx, r.Bot)
 		if err == nil {

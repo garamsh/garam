@@ -78,6 +78,8 @@ type Client struct {
 	uploadLimit time.Duration
 	// unplaced holds the documents of orders that were not placed.
 	unplaced unplaced
+	// leaving holds the teams seats left whose rights are still listed.
+	leaving leaving
 	// readsNoPC is what RegisteredBots.ReadsNoPC answers.
 	readsNoPC atomic.Bool
 }

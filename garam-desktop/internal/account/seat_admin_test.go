@@ -1,11 +1,15 @@
 package account_test
 
 import (
+	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -14,6 +18,9 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/lib/errorx"
 )
+
+// kim is the account the fake garam has signed in.
+const kim = "grn:u/1"
 
 type seatCall struct{ method, path, query, body string }
 
@@ -61,7 +68,7 @@ func TestSeatAdmin_ReadsSeatsAsTheScreensTakeThem(t *testing.T) {
 			`"request":{"id":"r2","by":"organization","member":{"id":"grn:u/1","name":"Kim"},"version":1,"at":"2026-12-03T00:00:00Z"}}]}`)
 	})
 
-	seats, err := admin.Seats(t.Context(), "acme")
+	seats, err := admin.Seats(t.Context(), kim, "acme")
 
 	require.NoError(t, err)
 	assert.Equal(t, []organization.Seat{{
@@ -86,12 +93,13 @@ func TestSeatAdmin_ReadsTermsAndRights(t *testing.T) {
 		reply(w, http.StatusOK, adminSeat)
 	})
 
-	terms, err := admin.SeatTerms(t.Context(), "acme", "s1")
+	terms, err := admin.SeatTerms(t.Context(), kim, "acme", "s1")
 	require.NoError(t, err)
-	rights, err := admin.SeatRights(t.Context(), "acme", "s1")
+	rights, err := admin.SeatRights(t.Context(), kim, "acme", "s1")
 	require.NoError(t, err)
 
-	assert.Equal(t, organization.SeatTerms{Name: "Reviewer", Job: "reviews", Instructions: "You review."}, terms)
+	assert.Equal(t, organization.SeatVersion{Version: 3,
+		Terms: organization.SeatTerms{Name: "Reviewer", Job: "reviews", Instructions: "You review."}}, terms)
 	assert.Equal(t, []organization.SeatRight{{ID: "x", Kind: "team", Name: "Dev", Role: "member", Givable: true}}, rights)
 }
 
@@ -104,54 +112,62 @@ func TestSeatAdmin_SendsEachStep(t *testing.T) {
 	}{
 		"change the terms": {
 			func(t *testing.T, a account.SeatAdmin) error {
-				return a.ChangeSeatTerms(t.Context(), "acme", "s1", 3, terms)
+				return a.ChangeSeatTerms(t.Context(), kim, "acme", "s1", 3, terms)
 			},
 			seatCall{"PUT", "seats/s1/terms", "", `{"terms":` + sent + `,"version":3}`},
 		},
 		"hide the instructions": {
 			func(t *testing.T, a account.SeatAdmin) error {
-				return a.ShowSeatInstructions(t.Context(), "acme", "s1", false)
+				return a.ShowSeatInstructions(t.Context(), kim, "acme", "s1", false)
 			},
 			seatCall{"PATCH", "seats/s1", "", `{"instructionsShown":false}`},
 		},
 		"ask": {
 			func(t *testing.T, a account.SeatAdmin) error {
-				return a.AskForSeat(t.Context(), "acme", "s1", "grn:u/1", 3, nil)
+				return a.AskForSeat(t.Context(), kim, "acme", "s1", "grn:u/1", 3, nil)
 			},
 			seatCall{"POST", "seat-requests", "", `{"member":"grn:u/1","rights":[],"seat":"grn:acme/iam/seat/s1","version":3}`},
 		},
 		"take back": {
 			func(t *testing.T, a account.SeatAdmin) error {
-				return a.TakeBackSeatRequest(t.Context(), "acme", "r1", 3)
+				return a.TakeBackSeatRequest(t.Context(), kim, "acme", "r1", 3)
 			},
 			seatCall{"DELETE", "seat-requests/r1", "version=3", ""},
 		},
 		"approve": {
 			func(t *testing.T, a account.SeatAdmin) error {
-				return a.ApproveSeatApplication(t.Context(), "acme", "r1", 3, []string{"x"})
+				return a.ApproveSeatApplication(t.Context(), kim, "acme", "r1", 3, []string{"x"})
 			},
 			seatCall{"POST", "seat-applications/r1/approval", "", `{"rights":["x"],"version":3}`},
 		},
 		"refuse": {
 			func(t *testing.T, a account.SeatAdmin) error {
-				return a.RefuseSeatApplication(t.Context(), "acme", "r1", 3)
+				return a.RefuseSeatApplication(t.Context(), kim, "acme", "r1", 3)
 			},
 			seatCall{"POST", "seat-applications/r1/refusal", "", `{"version":3}`},
 		},
 		"remove the bot": {
-			func(t *testing.T, a account.SeatAdmin) error { return a.RemoveSeatBot(t.Context(), "acme", "s1", "b") },
+			func(t *testing.T, a account.SeatAdmin) error {
+				return a.RemoveSeatBot(t.Context(), kim, "acme", "s1", "b")
+			},
 			seatCall{"DELETE", "seats/s1/bot", "bot=b", ""},
 		},
 		"mail": {
-			func(t *testing.T, a account.SeatAdmin) error { return a.MailSeat(t.Context(), "acme", "s1", "hello") },
+			func(t *testing.T, a account.SeatAdmin) error {
+				return a.MailSeat(t.Context(), kim, "acme", "s1", "hello")
+			},
 			seatCall{"POST", "seats/s1/mail", "", `{"body":"hello"}`},
 		},
 		"delete an open seat": {
-			func(t *testing.T, a account.SeatAdmin) error { return a.DeleteSeat(t.Context(), "acme", "s1", 3, "") },
+			func(t *testing.T, a account.SeatAdmin) error {
+				return a.DeleteSeat(t.Context(), kim, "acme", "s1", 3, "")
+			},
 			seatCall{"DELETE", "seats/s1", "version=3", ""},
 		},
 		"delete a filled seat": {
-			func(t *testing.T, a account.SeatAdmin) error { return a.DeleteSeat(t.Context(), "acme", "s1", 3, "b") },
+			func(t *testing.T, a account.SeatAdmin) error {
+				return a.DeleteSeat(t.Context(), kim, "acme", "s1", 3, "b")
+			},
 			seatCall{"DELETE", "seats/s1", "bot=b&version=3", ""},
 		},
 	} {
@@ -232,7 +248,7 @@ func TestSeatAdmin_MakesASeatWithItsTeamsRights(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			admin, calls := seatAdminFake(t, madeSeats(step.rights))
 
-			made, err := admin.CreateSeat(t.Context(), "acme", draft)
+			made, err := admin.CreateSeat(t.Context(), kim, "acme", draft)
 
 			require.NoError(t, err)
 			assert.Equal(t, step.want, made)
@@ -252,13 +268,13 @@ func TestSeatAdmin_SetsTheSeatsTeamsAndTheirRights(t *testing.T) {
 	}{
 		"add one": {[]string{devTeam, qaTeam},
 			[]seatCall{read, write(`["` + devTeam + `","` + qaTeam + `"]`), addRight(devTeam), addRight(qaTeam)}},
-		"swap": {[]string{qaTeam}, []seatCall{read, list, offDev, write(`["` + qaTeam + `"]`), addRight(qaTeam)}},
-		"none": {nil, []seatCall{read, list, offDev, write(`[]`)}},
+		"swap": {[]string{qaTeam}, []seatCall{read, write(`["` + qaTeam + `"]`), list, offDev, addRight(qaTeam)}},
+		"none": {nil, []seatCall{read, write(`[]`), list, offDev}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			admin, calls := seatAdminFake(t, madeSeats(http.StatusCreated))
 
-			require.NoError(t, admin.SetSeatTeams(t.Context(), "acme", "s1", step.teams))
+			require.NoError(t, admin.SetSeatTeams(t.Context(), kim, "acme", "s1", step.teams))
 
 			assertCalls(t, step.want, *calls)
 		})
@@ -267,7 +283,7 @@ func TestSeatAdmin_SetsTheSeatsTeamsAndTheirRights(t *testing.T) {
 	t.Run("rights refused", func(t *testing.T) {
 		admin, _ := seatAdminFake(t, madeSeats(http.StatusForbidden))
 
-		err := admin.SetSeatTeams(t.Context(), "acme", "s1", []string{qaTeam})
+		err := admin.SetSeatTeams(t.Context(), kim, "acme", "s1", []string{qaTeam})
 
 		assert.Equal(t, errorx.KindPermissionDenied, errorx.KindOf(err))
 	})
@@ -283,13 +299,13 @@ func TestSeatAdmin_PassesTheServersRefusalOn(t *testing.T) {
 		reply(w, http.StatusForbidden, `{"type":"about:blank","title":"Forbidden","status":403,"detail":"not yours"}`)
 	})
 
-	_, err := admin.Seats(t.Context(), "acme")
+	_, err := admin.Seats(t.Context(), kim, "acme")
 	require.NoError(t, err)
 	refusing, *calls = true, nil
 
-	_, listed := admin.Seats(t.Context(), "acme")
-	set := admin.SetSeatTeams(t.Context(), "acme", "s1", nil)
-	deleted := admin.DeleteSeat(t.Context(), "acme", "s1", 1, "")
+	_, listed := admin.Seats(t.Context(), kim, "acme")
+	set := admin.SetSeatTeams(t.Context(), kim, "acme", "s1", nil)
+	deleted := admin.DeleteSeat(t.Context(), kim, "acme", "s1", 1, "")
 
 	for _, err := range []error{listed, set, deleted} {
 		assert.Equal(t, errorx.KindPermissionDenied, errorx.KindOf(err))
@@ -302,10 +318,160 @@ func TestSeatAdmin_IsSignedOutWithoutAnAccount(t *testing.T) {
 	signedIn, _ := seatAdminFake(t, func(w http.ResponseWriter, _ *http.Request) {
 		reply(w, http.StatusOK, `{"seats":[]}`)
 	})
-	_, err := signedIn.Seats(t.Context(), "acme")
+	_, err := signedIn.Seats(t.Context(), kim, "acme")
 	require.NoError(t, err)
 
-	_, err = account.SeatAdmin{}.Seats(t.Context(), "acme")
+	_, err = account.SeatAdmin{}.Seats(t.Context(), kim, "acme")
 
 	assert.ErrorIs(t, err, organization.ErrSignedOut)
+}
+
+func TestSeatAdmin_AsksNothingForAnotherAccountThanTheScreens(t *testing.T) {
+	admin, calls := seatAdminFake(t, madeSeats(http.StatusCreated))
+	require.NoError(t, admin.DeleteSeat(t.Context(), kim, "acme", "s1", 3, ""))
+	*calls = nil
+
+	mailed := admin.MailSeat(t.Context(), "grn:u/2", "acme", "s1", "hello")
+	set := admin.SetSeatTeams(t.Context(), "grn:u/2", "acme", "s1", []string{qaTeam})
+	_, listed := admin.Seats(t.Context(), "grn:u/2", "acme")
+
+	for _, err := range []error{mailed, set, listed} {
+		assert.ErrorIs(t, err, organization.ErrOtherAccount)
+	}
+	assert.Empty(t, *calls)
+}
+
+func TestSeatAdmin_SaysWhereASeatOrMailMayHaveBeenDone(t *testing.T) {
+	for name, step := range map[string]struct {
+		answer     http.HandlerFunc
+		unanswered bool
+	}{
+		"the answer is lost": {func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }, true},
+		"the server fails": {func(w http.ResponseWriter, _ *http.Request) {
+			reply(w, http.StatusInternalServerError, `{"type":"about:blank","title":"x","status":500,"detail":"broke"}`)
+		}, true},
+		"the server refuses": {func(w http.ResponseWriter, _ *http.Request) {
+			reply(w, http.StatusForbidden, `{"type":"about:blank","title":"x","status":403,"detail":"not yours"}`)
+		}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			admin, _ := seatAdminFake(t, step.answer)
+
+			_, made := admin.CreateSeat(t.Context(), kim, "acme", organization.SeatDraft{})
+			mailed := admin.MailSeat(t.Context(), kim, "acme", "s1", "hello")
+
+			for _, err := range []error{made, mailed} {
+				require.Error(t, err)
+				assert.Equal(t, step.unanswered, errors.Is(err, organization.ErrUnanswered), "%v", err)
+				code, _, _ := errorx.CodeOf(err)
+				assert.Equal(t, step.unanswered, code == "organization.unanswered", "%v", err)
+			}
+		})
+	}
+}
+
+func TestSeatAdmin_GivesUpOnAServerThatDoesNotAnswer(t *testing.T) {
+	release := make(chan struct{})
+	silent := false
+	admin, _ := seatAdminFake(t, func(w http.ResponseWriter, _ *http.Request) {
+		if silent {
+			<-release
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	t.Cleanup(func() { close(release) })
+	require.NoError(t, admin.MailSeat(t.Context(), kim, "acme", "s1", "hello"))
+	account.SetCallLimit(admin.Client, 200*time.Millisecond)
+	silent = true
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	err := admin.MailSeat(ctx, kim, "acme", "s1", "hello")
+
+	assert.ErrorIs(t, err, organization.ErrUnanswered)
+	assert.NoError(t, ctx.Err(), "the call gave up by its own limit")
+}
+
+func TestSeatAdmin_PassesACodedConflictOn(t *testing.T) {
+	changed := false
+	admin, _ := seatAdminFake(t, func(w http.ResponseWriter, _ *http.Request) {
+		if !changed {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		reply(w, http.StatusConflict, `{"type":"about:blank","title":"Conflict","status":409,`+
+			`"reason":"bot_seat.changed","detail":"the seat was changed"}`)
+	})
+	require.NoError(t, admin.DeleteSeat(t.Context(), kim, "acme", "s1", 3, ""))
+	changed = true
+
+	err := admin.DeleteSeat(t.Context(), kim, "acme", "s1", 3, "")
+
+	assert.Equal(t, errorx.KindFailedPrecondition, errorx.KindOf(err))
+	assert.ErrorContains(t, err, "the seat was changed")
+}
+
+// movingSeat answers a seat that is in the teams last written, dev
+// until then. fail names the step that is not done, once: the write of
+// the teams refused or its answer lost after it was made, or the
+// removal of a right.
+func movingSeat(fail *string) http.HandlerFunc {
+	moved := false
+	problem := func(w http.ResponseWriter) {
+		reply(w, http.StatusForbidden, `{"type":"about:blank","title":"no","status":403,"detail":"not yours"}`)
+	}
+	rest := madeSeats(http.StatusCreated)
+	return func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPatch && *fail == "write refused":
+			*fail = ""
+			problem(w)
+		case r.Method == http.MethodPatch:
+			moved = true
+			if *fail == "write unanswered" {
+				*fail = ""
+				panic(http.ErrAbortHandler)
+			}
+			reply(w, http.StatusOK, adminSeat)
+		case r.Method == http.MethodDelete && *fail == "removal":
+			*fail = ""
+			problem(w)
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/orgs/acme/seats/s1" && moved:
+			reply(w, http.StatusOK, strings.Replace(adminSeat, devTeam, qaTeam, 1))
+		default:
+			rest(w, r)
+		}
+	}
+}
+
+func TestSeatAdmin_TakesOffTheRightsOfATeamLeftOnlyOnceItIsLeft(t *testing.T) {
+	offDev := seatCall{"DELETE", "seats/s1/rights/dev-right", "", ""}
+	took := func(calls []seatCall) bool {
+		return slices.ContainsFunc(calls, func(c seatCall) bool { return c.path == offDev.path })
+	}
+	for name, step := range map[string]struct {
+		fail string
+		// first says the call that failed took the right off.
+		first bool
+	}{
+		"the write is refused":  {"write refused", false},
+		"the write is not told": {"write unanswered", false},
+		"the removal fails":     {"removal", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fail := step.fail
+			admin, calls := seatAdminFake(t, movingSeat(&fail))
+
+			require.Error(t, admin.SetSeatTeams(t.Context(), kim, "acme", "s1", []string{qaTeam}))
+			assert.Equal(t, step.first, took(*calls))
+
+			*calls = nil
+			require.NoError(t, admin.SetSeatTeams(t.Context(), kim, "acme", "s1", []string{qaTeam}))
+			assert.True(t, took(*calls), "the same call again takes the right off")
+
+			*calls = nil
+			require.NoError(t, admin.SetSeatTeams(t.Context(), kim, "acme", "s1", []string{qaTeam}))
+			assert.False(t, took(*calls), "once off, it is not taken off again")
+		})
+	}
 }

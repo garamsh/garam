@@ -323,6 +323,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "조직에 참여하려면 garam.sh에 로그인하세요.",
   "error.organization.not_member":
     "로그인한 계정은 그 조직에 속해 있지 않습니다. 먼저 garam.sh에서 참여하세요.",
+  "error.organization.unanswered":
+    "garam이 답하지 않아, 이미 처리됐을 수 있습니다. 확인한 뒤 다시 시도해 주세요.",
+  "error.organization.other_account":
+    "지금은 다른 계정으로 로그인해 있습니다. 이 화면을 다시 열어 주세요.",
   "error.organization.unknown": "이 PC는 그 조직에 참여하지 않았습니다.",
   "error.organization.bot": "이 PC의 봇만 조직에 등록할 수 있습니다.",
   "error.product.name":

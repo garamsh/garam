@@ -1,6 +1,10 @@
 package disk_test
 
 import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -134,4 +138,27 @@ func TestAdoptMemory_NumbersCutsAndKeepsToTheDepthOfTheTree(t *testing.T) {
 	assert.Equal(t, document.NodeDrawer, drawer.Type)
 	assert.Equal(t, document.NodePage, under.Type, "a drawer in a drawer is past the depth")
 	assert.Equal(t, drawer.Path, under.Parent)
+}
+
+func TestForget_KeepsThatAPageWasDeletedForMemoryAlone(t *testing.T) {
+	s, root := open(t)
+	ctx := t.Context()
+	deleted := func() []os.DirEntry {
+		kept, err := os.ReadDir(filepath.Join(root, "forgotten"))
+		if !errors.Is(err, fs.ErrNotExist) {
+			require.NoError(t, err)
+		}
+		return kept
+	}
+	mine := create(t, s, document.NodeDraft{Name: "Diary", Body: ptr("mine")})
+	_, err := s.TrashNode(ctx, "owner", mine.ID)
+	require.NoError(t, err)
+	require.NoError(t, s.PurgeNode(ctx, mine.ID))
+	require.Empty(t, deleted())
+
+	a := document.Adopted{ID: uuid.NewString(), Name: "Owner", Type: document.NodePage, Body: "mornings"}
+	require.NoError(t, s.AdoptMemory(ctx, "mira", a))
+	require.NoError(t, s.Forget(ctx, "mira", a.ID))
+
+	assert.Len(t, deleted(), 1)
 }

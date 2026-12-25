@@ -46,7 +46,7 @@ func (s *service) Sync(ctx context.Context) error {
 	if err != nil {
 		return errors.Join(failed, err)
 	}
-	failed = errors.Join(failed, s.haltUnsandboxed(ctx, all))
+	failed = errors.Join(failed, s.keepSandboxed(ctx, all))
 	for _, r := range all {
 		if r.State == StateEnded {
 			// An end whose clean-up did not finish is finished again. Only

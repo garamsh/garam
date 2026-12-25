@@ -16,6 +16,7 @@ export type {
     SeatRight,
     SeatState,
     SeatTerms,
+    SeatVersion,
     SeatWaiting,
     Team,
     TeamBot,

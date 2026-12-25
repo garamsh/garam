@@ -326,6 +326,49 @@ func (c *Client) CreateBot(ctx context.Context, name string, s Settings, opts ..
 	return c.Create(ctx, OfBot(bot))
 }
 
+// sandboxRequiredSince is the release that keeps a Bot that requires a
+// sandbox out of a workspace with none (OBJ-10). An earlier daemon keeps
+// the annotation and runs the Bot, so who relies on it reads
+// DaemonStatus.KeepsSandboxed.
+const sandboxRequiredSince = "0.29.0"
+
+// RequireSandbox has the Bot name require a sandbox, so that the daemon
+// runs it in none of developer mode's workspaces. It is written without
+// stopping the Bot: the daemon reads it at the Bot's next workspace
+// request. A Bot that requires one already is left alone.
+func (c *Client) RequireSandbox(ctx context.Context, name string) error {
+	if c.guard.isDeleting(name) {
+		return errorx.Wrap(ErrBotBusy, name)
+	}
+	end, err := c.guard.turn(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer end()
+	before, err := c.Describe(ctx, name)
+	if err != nil {
+		return err
+	}
+	if err := before.own(); err != nil {
+		return err
+	}
+	if before.RequiresSandbox() {
+		return nil
+	}
+	return c.replaceBot(ctx, name, func(bot *declared.Bot) {
+		if bot.Annotations == nil {
+			bot.Annotations = map[string]string{}
+		}
+		bot.Annotations[v1alpha1.SandboxAnnotation] = "true"
+	})
+}
+
+// RequiresSandbox says the Bot runs in no workspace without a sandbox.
+func (d Described) RequiresSandbox() bool {
+	value, ok := d.object.Annotations[v1alpha1.SandboxAnnotation]
+	return ok && value != "false"
+}
+
 // own refuses a Bot the app may not write: one read from a file, or
 // another owner's.
 func (d Described) own() error {

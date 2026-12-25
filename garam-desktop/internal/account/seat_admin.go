@@ -2,7 +2,12 @@ package account
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
 	"slices"
+	"sync"
 
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/lib/errorx"
@@ -18,26 +23,74 @@ type SeatAdmin struct {
 
 var _ organization.SeatDirectory = SeatAdmin{}
 
-func (a SeatAdmin) api(ctx context.Context) (*platformsdk.ClientWithResponses, error) {
+// seatCall is one step as an account: a client of one bearer, shown to
+// be that account's, so that every request of the step goes out as it,
+// and the time the step may take.
+type seatCall struct {
+	ctx  context.Context
+	api  *platformsdk.ClientWithResponses
+	done context.CancelFunc
+}
+
+func (a SeatAdmin) as(ctx context.Context, account string) (seatCall, error) {
 	if a.Client == nil {
-		return nil, organization.ErrSignedOut
+		return seatCall{}, organization.ErrSignedOut
 	}
-	return a.Client.session.SignedIn(ctx)
+	ctx, cancel := a.Client.bounded(ctx)
+	api, err := a.Client.session.SignedIn(ctx)
+	if err == nil {
+		err = signedInAs(ctx, api, account)
+	}
+	if err != nil {
+		cancel()
+		return seatCall{}, err
+	}
+	return seatCall{ctx: ctx, api: api, done: cancel}, nil
+}
+
+func signedInAs(ctx context.Context, api *platformsdk.ClientWithResponses, account string) error {
+	me, err := api.MeWithResponse(ctx)
+	if err != nil {
+		return errorx.Wrap(err, "read who is signed in", errorx.KindUnavailable)
+	}
+	if me.JSON200 == nil {
+		return refusal(me.HTTPResponse, me.Body)
+	}
+	if me.JSON200.Grn != account {
+		return organization.ErrOtherAccount
+	}
+	return nil
+}
+
+// unsent is err of a request that is not to be made twice and that the
+// platform gave no answer to. One whose connection was never made
+// reached nobody.
+func unsent(err error) error {
+	var op *net.OpError
+	if errors.As(err, &op) && op.Op == "dial" {
+		return err
+	}
+	return fmt.Errorf("%w: %w", organization.ErrUnanswered, err)
+}
+
+// unconfirmed is why the platform's answer to such a request says
+// nothing was done: a refusal. Any other answer leaves it open.
+func unconfirmed(resp *http.Response, body []byte) error {
+	err := refusal(resp, body)
+	if resp.StatusCode >= http.StatusBadRequest && resp.StatusCode < http.StatusInternalServerError {
+		return err
+	}
+	return fmt.Errorf("%w: %w", organization.ErrUnanswered, err)
 }
 
 // Seats implements organization.SeatDirectory.
-func (a SeatAdmin) Seats(ctx context.Context, org string) ([]organization.Seat, error) {
-	api, err := a.api(ctx)
+func (a SeatAdmin) Seats(ctx context.Context, account, org string) ([]organization.Seat, error) {
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return nil, err
 	}
-	me, err := api.MeWithResponse(ctx)
-	if err != nil {
-		return nil, errorx.Wrap(err, "read who is signed in", errorx.KindUnavailable)
-	}
-	if me.JSON200 == nil {
-		return nil, refusal(me.HTTPResponse, me.Body)
-	}
+	defer call.done()
+	ctx, api := call.ctx, call.api
 	all := []organization.Seat{}
 	params := &platformsdk.ListBotSeatsParams{}
 	for range seatPages {
@@ -49,7 +102,7 @@ func (a SeatAdmin) Seats(ctx context.Context, org string) ([]organization.Seat, 
 			return nil, refusal(resp.HTTPResponse, resp.Body)
 		}
 		for _, s := range resp.JSON200.Seats {
-			seat, err := organizationSeat(s, me.JSON200.Grn)
+			seat, err := organizationSeat(s, account)
 			if err != nil {
 				return nil, err
 			}
@@ -103,11 +156,7 @@ func organizationSeat(s platformsdk.BotSeat, me string) (organization.Seat, erro
 	return seat, nil
 }
 
-func (a SeatAdmin) seat(ctx context.Context, org, seat string) (*platformsdk.BotSeat, error) {
-	api, err := a.api(ctx)
-	if err != nil {
-		return nil, err
-	}
+func readSeat(ctx context.Context, api *platformsdk.ClientWithResponses, org, seat string) (*platformsdk.BotSeat, error) {
 	resp, err := api.GetBotSeatWithResponse(ctx, org, seat)
 	if err != nil {
 		return nil, errorx.Wrap(err, "read the seat", errorx.KindUnavailable)
@@ -119,20 +168,30 @@ func (a SeatAdmin) seat(ctx context.Context, org, seat string) (*platformsdk.Bot
 }
 
 // SeatTerms implements organization.SeatDirectory.
-func (a SeatAdmin) SeatTerms(ctx context.Context, org, seat string) (organization.SeatTerms, error) {
-	s, err := a.seat(ctx, org, seat)
+func (a SeatAdmin) SeatTerms(ctx context.Context, account, org, seat string) (organization.SeatVersion, error) {
+	call, err := a.as(ctx, account)
 	if err != nil {
-		return organization.SeatTerms{}, err
+		return organization.SeatVersion{}, err
 	}
-	return organization.SeatTerms{Name: s.Name, Job: s.Job, Instructions: text(s.Instructions)}, nil
+	defer call.done()
+	s, err := readSeat(call.ctx, call.api, org, seat)
+	if err != nil {
+		return organization.SeatVersion{}, err
+	}
+	return organization.SeatVersion{
+		Version: s.Version,
+		Terms:   organization.SeatTerms{Name: s.Name, Job: s.Job, Instructions: text(s.Instructions)},
+	}, nil
 }
 
 // SeatRights implements organization.SeatDirectory.
-func (a SeatAdmin) SeatRights(ctx context.Context, org, seat string) ([]organization.SeatRight, error) {
-	api, err := a.api(ctx)
+func (a SeatAdmin) SeatRights(ctx context.Context, account, org, seat string) ([]organization.SeatRight, error) {
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return nil, err
 	}
+	defer call.done()
+	ctx, api := call.ctx, call.api
 	resp, err := api.ListBotSeatRightsWithResponse(ctx, org, seat)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the seat's rights", errorx.KindUnavailable)
@@ -150,21 +209,23 @@ func (a SeatAdmin) SeatRights(ctx context.Context, org, seat string) ([]organiza
 }
 
 // CreateSeat implements organization.SeatDirectory.
-func (a SeatAdmin) CreateSeat(ctx context.Context, org string, d organization.SeatDraft) (organization.SeatMade, error) {
-	api, err := a.api(ctx)
+func (a SeatAdmin) CreateSeat(ctx context.Context, account, org string, d organization.SeatDraft) (organization.SeatMade, error) {
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return organization.SeatMade{}, err
 	}
+	defer call.done()
+	ctx, api := call.ctx, call.api
 	body := platformsdk.BotSeatDraft{Terms: seatTerms(d.Terms), About: optional(d.About)}
 	if len(d.Teams) > 0 {
 		body.Teams = &d.Teams
 	}
 	resp, err := api.CreateBotSeatWithResponse(ctx, org, body)
 	if err != nil {
-		return organization.SeatMade{}, errorx.Wrap(err, "make the seat", errorx.KindUnavailable)
+		return organization.SeatMade{}, unsent(errorx.Wrap(err, "make the seat", errorx.KindUnavailable))
 	}
 	if resp.JSON201 == nil {
-		return organization.SeatMade{}, refusal(resp.HTTPResponse, resp.Body)
+		return organization.SeatMade{}, unconfirmed(resp.HTTPResponse, resp.Body)
 	}
 	// The seat is made from here on: an error would have the screen
 	// make another.
@@ -196,11 +257,13 @@ func seatTerms(t organization.SeatTerms) platformsdk.BotSeatTerms {
 }
 
 // ChangeSeatTerms implements organization.SeatDirectory.
-func (a SeatAdmin) ChangeSeatTerms(ctx context.Context, org, seat string, version int, terms organization.SeatTerms) error {
-	api, err := a.api(ctx)
+func (a SeatAdmin) ChangeSeatTerms(ctx context.Context, account, org, seat string, version int, terms organization.SeatTerms) error {
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return err
 	}
+	defer call.done()
+	ctx, api := call.ctx, call.api
 	resp, err := api.ChangeBotSeatTermsWithResponse(ctx, org, seat,
 		platformsdk.BotSeatTermsChange{Version: version, Terms: seatTerms(terms)})
 	if err != nil {
@@ -209,53 +272,99 @@ func (a SeatAdmin) ChangeSeatTerms(ctx context.Context, org, seat string, versio
 	return done(resp.HTTPResponse, resp.Body)
 }
 
-func (a SeatAdmin) patch(ctx context.Context, org, seat string, patch platformsdk.BotSeatPatch) error {
-	api, err := a.api(ctx)
+// writeTeams writes a seat's teams, and says where the write may have
+// been made.
+func writeTeams(ctx context.Context, api *platformsdk.ClientWithResponses, org, seat string, teams []string) (maybe bool, err error) {
+	resp, err := api.ChangeBotSeatWithResponse(ctx, org, seat, platformsdk.BotSeatPatch{Teams: &teams})
+	if err != nil {
+		return true, errorx.Wrap(err, "change the seat", errorx.KindUnavailable)
+	}
+	err = done(resp.HTTPResponse, resp.Body)
+	return err == nil || resp.HTTPResponse.StatusCode >= http.StatusInternalServerError, err
+}
+
+// ShowSeatInstructions implements organization.SeatDirectory.
+func (a SeatAdmin) ShowSeatInstructions(ctx context.Context, account, org, seat string, shown bool) error {
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return err
 	}
-	resp, err := api.ChangeBotSeatWithResponse(ctx, org, seat, patch)
+	defer call.done()
+	resp, err := call.api.ChangeBotSeatWithResponse(call.ctx, org, seat, platformsdk.BotSeatPatch{InstructionsShown: &shown})
 	if err != nil {
 		return errorx.Wrap(err, "change the seat", errorx.KindUnavailable)
 	}
 	return done(resp.HTTPResponse, resp.Body)
 }
 
-// ShowSeatInstructions implements organization.SeatDirectory.
-func (a SeatAdmin) ShowSeatInstructions(ctx context.Context, org, seat string, shown bool) error {
-	return a.patch(ctx, org, seat, platformsdk.BotSeatPatch{InstructionsShown: &shown})
-}
-
 // SetSeatTeams implements organization.SeatDirectory. The API takes
 // the whole list of teams, and keeps the seat in those the account may
-// not read (ADR-0394). The rights of a team left are taken off before
-// the teams are written, so a call that stopped is made whole by the
-// same call again.
-func (a SeatAdmin) SetSeatTeams(ctx context.Context, org, seat string, teams []string) error {
-	s, err := a.seat(ctx, org, seat)
+// not read (ADR-0394).
+//
+// The rights of a team left are taken off after the teams are written,
+// so a write the platform refuses takes nothing off. Until they are
+// off, what the bot may be given is what it was before. The teams left
+// are kept until then, for the same call again to finish.
+func (a SeatAdmin) SetSeatTeams(ctx context.Context, account, org, seat string, teams []string) error {
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return err
 	}
-	api, err := a.api(ctx)
+	defer call.done()
+	ctx, api := call.ctx, call.api
+	s, err := readSeat(ctx, api, org, seat)
 	if err != nil {
-		return err
-	}
-	var left []string
-	for _, t := range s.Teams {
-		if !slices.Contains(teams, t.Id) {
-			left = append(left, t.Id)
-		}
-	}
-	if err := removeTeamRights(ctx, api, org, seat, left); err != nil {
 		return err
 	}
 	if teams == nil {
 		teams = []string{}
 	}
-	if err := a.patch(ctx, org, seat, platformsdk.BotSeatPatch{Teams: &teams}); err != nil {
+	at := org + "/" + seat
+	left := a.Client.leaving.get(at)
+	for _, t := range s.Teams {
+		if !slices.Contains(left, t.Id) {
+			left = append(left, t.Id)
+		}
+	}
+	left = slices.DeleteFunc(left, func(t string) bool { return slices.Contains(teams, t) })
+	maybe, err := writeTeams(ctx, api, org, seat, teams)
+	if maybe {
+		a.Client.leaving.set(at, left)
+	}
+	if err != nil {
 		return err
 	}
+	if err := removeTeamRights(ctx, api, org, seat, left); err != nil {
+		return err
+	}
+	a.Client.leaving.set(at, nil)
 	return addTeamRights(ctx, api, org, seat, teams)
+}
+
+// leaving is, per seat, the teams it left whose rights are not yet off
+// what its bot may be given. It lasts as long as the app.
+type leaving struct {
+	mu    sync.Mutex
+	seats map[string][]string
+}
+
+func (l *leaving) get(seat string) []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.seats[seat])
+}
+
+func (l *leaving) set(seat string, teams []string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(teams) == 0 {
+		delete(l.seats, seat)
+		return
+	}
+	if l.seats == nil {
+		l.seats = map[string][]string{}
+	}
+	l.seats[seat] = teams
 }
 
 func removeTeamRights(ctx context.Context, api *platformsdk.ClientWithResponses, org, seat string, teams []string) error {
@@ -285,11 +394,13 @@ func removeTeamRights(ctx context.Context, api *platformsdk.ClientWithResponses,
 }
 
 // AskForSeat implements organization.SeatDirectory.
-func (a SeatAdmin) AskForSeat(ctx context.Context, org, seat, member string, version int, rights []string) error {
-	api, err := a.api(ctx)
+func (a SeatAdmin) AskForSeat(ctx context.Context, account, org, seat, member string, version int, rights []string) error {
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return err
 	}
+	defer call.done()
+	ctx, api := call.ctx, call.api
 	resp, err := api.AskForBotSeatWithResponse(ctx, org, platformsdk.BotSeatAsk{
 		Seat: grn.New(org, "seat", seat).String(), Member: member, Version: version, Rights: confirmed(rights),
 	})
@@ -308,11 +419,13 @@ func confirmed(rights []string) []string {
 }
 
 // TakeBackSeatRequest implements organization.SeatDirectory.
-func (a SeatAdmin) TakeBackSeatRequest(ctx context.Context, org, request string, version int) error {
-	api, err := a.api(ctx)
+func (a SeatAdmin) TakeBackSeatRequest(ctx context.Context, account, org, request string, version int) error {
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return err
 	}
+	defer call.done()
+	ctx, api := call.ctx, call.api
 	resp, err := api.TakeBackBotSeatWithResponse(ctx, org, request, &platformsdk.TakeBackBotSeatParams{Version: version})
 	if err != nil {
 		return errorx.Wrap(err, "take the request back", errorx.KindUnavailable)
@@ -321,11 +434,13 @@ func (a SeatAdmin) TakeBackSeatRequest(ctx context.Context, org, request string,
 }
 
 // ApproveSeatApplication implements organization.SeatDirectory.
-func (a SeatAdmin) ApproveSeatApplication(ctx context.Context, org, request string, version int, rights []string) error {
-	api, err := a.api(ctx)
+func (a SeatAdmin) ApproveSeatApplication(ctx context.Context, account, org, request string, version int, rights []string) error {
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return err
 	}
+	defer call.done()
+	ctx, api := call.ctx, call.api
 	resp, err := api.ApproveBotSeatWithResponse(ctx, org, request,
 		platformsdk.BotSeatApproval{Version: version, Rights: confirmed(rights)})
 	if err != nil {
@@ -335,11 +450,13 @@ func (a SeatAdmin) ApproveSeatApplication(ctx context.Context, org, request stri
 }
 
 // RefuseSeatApplication implements organization.SeatDirectory.
-func (a SeatAdmin) RefuseSeatApplication(ctx context.Context, org, request string, version int) error {
-	api, err := a.api(ctx)
+func (a SeatAdmin) RefuseSeatApplication(ctx context.Context, account, org, request string, version int) error {
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return err
 	}
+	defer call.done()
+	ctx, api := call.ctx, call.api
 	resp, err := api.DeclineBotSeatApplicationWithResponse(ctx, org, request,
 		platformsdk.BotSeatTermsAnswer{Version: version})
 	if err != nil {
@@ -349,11 +466,13 @@ func (a SeatAdmin) RefuseSeatApplication(ctx context.Context, org, request strin
 }
 
 // RemoveSeatBot implements organization.SeatDirectory.
-func (a SeatAdmin) RemoveSeatBot(ctx context.Context, org, seat, bot string) error {
-	api, err := a.api(ctx)
+func (a SeatAdmin) RemoveSeatBot(ctx context.Context, account, org, seat, bot string) error {
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return err
 	}
+	defer call.done()
+	ctx, api := call.ctx, call.api
 	resp, err := api.RemoveBotFromSeatWithResponse(ctx, org, seat, &platformsdk.RemoveBotFromSeatParams{Bot: bot})
 	if err != nil {
 		return errorx.Wrap(err, "take the bot out", errorx.KindUnavailable)
@@ -362,24 +481,31 @@ func (a SeatAdmin) RemoveSeatBot(ctx context.Context, org, seat, bot string) err
 }
 
 // MailSeat implements organization.SeatDirectory.
-func (a SeatAdmin) MailSeat(ctx context.Context, org, seat, body string) error {
-	api, err := a.api(ctx)
+func (a SeatAdmin) MailSeat(ctx context.Context, account, org, seat, body string) error {
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return err
 	}
+	defer call.done()
+	ctx, api := call.ctx, call.api
 	resp, err := api.SendSeatMailWithResponse(ctx, org, seat, platformsdk.BotMailBody{Body: body})
 	if err != nil {
-		return errorx.Wrap(err, "send the mail", errorx.KindUnavailable)
+		return unsent(errorx.Wrap(err, "send the mail", errorx.KindUnavailable))
 	}
-	return done(resp.HTTPResponse, resp.Body)
+	if resp.HTTPResponse.StatusCode/100 != 2 {
+		return unconfirmed(resp.HTTPResponse, resp.Body)
+	}
+	return nil
 }
 
 // DeleteSeat implements organization.SeatDirectory.
-func (a SeatAdmin) DeleteSeat(ctx context.Context, org, seat string, version int, bot string) error {
-	api, err := a.api(ctx)
+func (a SeatAdmin) DeleteSeat(ctx context.Context, account, org, seat string, version int, bot string) error {
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return err
 	}
+	defer call.done()
+	ctx, api := call.ctx, call.api
 	resp, err := api.DeleteBotSeatWithResponse(ctx, org, seat,
 		&platformsdk.DeleteBotSeatParams{Version: version, Bot: optional(bot)})
 	if err != nil {

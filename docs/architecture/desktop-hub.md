@@ -1141,8 +1141,8 @@ hub decides is how a bot reaches them:
     does one that changed both there and here; the bot reads neither,
     `recall` ends by saying that some memory is left there, and
     `MemoryAtGaram` answers `unread`.
-  - The PC keeps which pages it wrote, and a file for each page deleted
-    for good here, so that one the bot forgot before garam heard is
+  - The PC keeps which pages it wrote, and a file for each page of
+    memory deleted for good here, so that one the bot forgot before garam heard is
     named to garam and not written again. A page written before that is
     not held and has no such file, as where a file does not open or the
     folder is another, stays at garam.
@@ -1155,10 +1155,16 @@ hub decides is how a bot reaches them:
     bot that fills a seat on this PC takes it out of the seat, at a later
     sync where garam is not reached, and not where the seat by then runs
     on another PC.
-  - Before `SetDeveloperMode` turns developer mode on, the app stops each
-    seat's bot that runs, and changes nothing where one cannot be: the
-    daemon keeps a stop over its restart. Turned on outside the app, the
-    daemon starts them until the app's next sync stops them.
+  - A seat's bot requires a sandbox (`bot.garam.sh/sandbox-required`,
+    bot interfaces OBJ-10), so the daemon runs it in no workspace of
+    developer mode, the app open or not. It is written when the bot is
+    made, by each sync for one made before, and before
+    `SetDeveloperMode` turns developer mode on, which changes nothing
+    where it cannot be. A daemon earlier than 0.29.0 keeps the
+    annotation and runs the bot: there no seat's bot is made or started
+    from the app, developer mode is not turned on from it while a seat
+    has a bot, and one turned on outside the app is stopped only by the
+    app's next sync.
   - The app's `MemoryAtGaram` and `DeleteMemoryAtGaram` read and delete
     what garam still keeps of the owner's bots, an organization they
     left included.

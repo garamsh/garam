@@ -174,8 +174,14 @@ func (s *service) bringMemory(ctx context.Context, r Registration) (bool, error)
 	b := &bringing{r: r, recorded: recorded, skip: map[string]bool{}, gone: map[string]bool{}}
 	for {
 		deleted, err := s.bringOnce(ctx, b)
+		// Kept as soon as it is read: a later reading may fail.
+		if b.stays || b.full {
+			s.atGaram.Store(r.Bot, true)
+		}
 		if err != nil {
-			if !errors.Is(err, ErrBotGone) {
+			// A walk that ended says a page is left only where it listed
+			// one that this PC was never brought.
+			if !errors.Is(err, ErrBotGone) && b.unbrought() {
 				s.atGaram.Store(r.Bot, true)
 			}
 			return false, errors.Join(b.failed, err)
@@ -185,14 +191,23 @@ func (s *service) bringMemory(ctx context.Context, r Registration) (bool, error)
 				slog.WarnContext(ctx, "the organization lists no more of a bot's memory, and what is past it stays there",
 					"bot", r.Bot, "listed", listedAtMost)
 			}
-			if b.stays || b.full {
-				s.atGaram.Store(r.Bot, true)
-			} else {
+			if !b.stays && !b.full {
 				s.atGaram.Delete(r.Bot)
 			}
 			return !b.again, b.failed
 		}
 	}
+}
+
+// unbrought says a page garam listed in this reading was never written
+// on this PC.
+func (b *bringing) unbrought() bool {
+	for id := range b.seen {
+		if _, written := b.recorded[id]; !written {
+			return true
+		}
+	}
+	return false
 }
 
 // bringOnce reads the tree once and answers how many pages garam

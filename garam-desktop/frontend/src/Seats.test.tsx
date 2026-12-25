@@ -1,0 +1,205 @@
+import type { Seat } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/organization";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { OrgAdmin } from "./OrgAdmin";
+import type { Core } from "./place";
+import { seatsPort } from "./seatsPort";
+import { stubCore } from "./stubCore";
+import { Teams } from "./Teams";
+
+afterEach(cleanup);
+
+const answering =
+  (decision: "allow" | "deny"): Core["checkPermissions"] =>
+  async (_org, checks) =>
+    checks.map((check) => ({ ...check, decision }));
+
+const seat = (over: Record<string, unknown> = {}) =>
+  ({
+    id: "s1",
+    state: "open",
+    version: 3,
+    name: "Reception",
+    job: "Answers callers",
+    shown: false,
+    teams: ["team/dev"],
+    teamsApart: [],
+    leftOut: 0,
+    ...over,
+  }) as unknown as Seat;
+
+const manage = (core: Core) =>
+  render(
+    <OrgAdmin
+      core={core}
+      org={{ id: "o1", name: "Acme", joinedAt: "", registered: [] }}
+      role="admin"
+      section="seats"
+      show={() => {}}
+      orgBots={() => {}}
+      changed={() => {}}
+    />,
+  );
+
+// Picks a step from the menu of the one seat listed.
+async function step(name: string) {
+  const more = await screen.findByRole("button", {
+    name: "More for Reception",
+  });
+  fireEvent.pointerDown(more, { button: 0, pointerType: "mouse" });
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+  return await screen.findByRole("dialog");
+}
+
+test("who manages the organization adds a seat", async () => {
+  const createSeat = vi.fn(async () => ({ teamsFailed: false }));
+  manage(stubCore({ createSeat, checkPermissions: answering("allow") }));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Add seat" }));
+  const form = await screen.findByRole("dialog");
+  fireEvent.change(within(form).getByLabelText("Name"), {
+    target: { value: "Reception" },
+  });
+  fireEvent.change(within(form).getByLabelText("Instructions"), {
+    target: { value: "Answer callers." },
+  });
+  fireEvent.click(within(form).getByRole("button", { name: "Add seat" }));
+
+  await waitFor(() =>
+    expect(createSeat).toHaveBeenCalledWith("o1", {
+      terms: { name: "Reception", job: "", instructions: "Answer callers." },
+      about: "",
+      teams: [],
+    }),
+  );
+});
+
+test("writes to the bot in a seat, which has no chat", async () => {
+  const mailSeat = vi.fn(async () => {});
+  manage(
+    stubCore({
+      orgSeats: async () => [
+        seat({
+          state: "filled",
+          bot: { grn: "bot/kai", name: "Kai", owner: "Bo", acceptedVersion: 3 },
+        }),
+      ],
+      mailSeat,
+      checkPermissions: answering("allow"),
+    }),
+  );
+
+  const form = await step("Write a message");
+  fireEvent.change(within(form).getByLabelText("Message"), {
+    target: { value: "Close at six." },
+  });
+  fireEvent.click(within(form).getByRole("button", { name: "Send" }));
+
+  await waitFor(() =>
+    expect(mailSeat).toHaveBeenCalledWith("o1", "s1", "Close at six."),
+  );
+});
+
+test("a member applies for an empty seat from its team", async () => {
+  const applyForSeat = vi.fn(async () => {});
+  const teams = vi.fn(async () => [
+    {
+      id: "dev",
+      grn: "team/dev",
+      name: "dev",
+      parent: "",
+      about: "",
+      contact: "",
+    },
+  ]);
+  render(
+    <Teams
+      core={stubCore({
+        teams,
+        orgSeats: async () => [seat()],
+        checkPermissions: answering("deny"),
+        applyForSeat,
+      })}
+      org="o1"
+      part="teams"
+      at={{ team: "dev", go: () => {} }}
+      show={() => {}}
+      showMember={() => {}}
+    >
+      {null}
+    </Teams>,
+  );
+
+  fireEvent.pointerDown(
+    await screen.findByRole("button", { name: /Reception/ }),
+    { button: 0, pointerType: "mouse" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Apply" }));
+  const form = await screen.findByRole("dialog");
+  fireEvent.click(within(form).getByRole("button", { name: "Apply" }));
+
+  await waitFor(() =>
+    expect(applyForSeat).toHaveBeenCalledWith("o1", {
+      seat: "s1",
+      version: 3,
+      name: "",
+      job: "",
+      instructions: "",
+    }),
+  );
+  // Reading the seats, before and after the step, reads the screen once.
+  expect(teams).toHaveBeenCalledTimes(1);
+});
+
+test("answers the screens in their own shapes", async () => {
+  const applyForSeat = vi.fn(async () => {});
+  const deleteSeat = vi.fn(async () => {});
+  const port = seatsPort(
+    stubCore({
+      members: async () => [
+        {
+          id: "grn:iam/user/mina",
+          name: "",
+          role: "member",
+          since: "",
+          you: false,
+        },
+      ],
+      checkPermissions: answering("deny"),
+      applyForSeat,
+      deleteSeat,
+    }),
+  );
+
+  expect(await port.members("o1")).toEqual([
+    { id: "grn:iam/user/mina", name: "mina" },
+  ]);
+  expect(await port.mayKeep("o1")).toBe(false);
+  // The control: what is not refused may be done.
+  expect(
+    await seatsPort(stubCore({ checkPermissions: answering("allow") })).mayKeep(
+      "o1",
+    ),
+  ).toBe(true);
+
+  await port.apply("o1", {
+    terms: { name: "Night desk", job: "", instructions: "Watch." },
+  });
+  expect(applyForSeat).toHaveBeenCalledWith("o1", {
+    seat: "",
+    version: 0,
+    name: "Night desk",
+    job: "",
+    instructions: "Watch.",
+  });
+  await port.deleteSeat("o1", "s1", 3);
+  expect(deleteSeat).toHaveBeenCalledWith("o1", "s1", 3, "");
+});

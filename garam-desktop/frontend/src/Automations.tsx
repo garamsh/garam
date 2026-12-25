@@ -205,7 +205,13 @@ function Row({
       {one.status.held && (
         <p className="text-xs text-muted-foreground">
           {t(
-            one.status.unchecked ? "automations.unchecked" : "automations.held",
+            one.status.unchecked
+              ? "automations.unchecked"
+              : one.status.restart
+                ? "automations.restart"
+                : one.status.checkKey
+                  ? "automations.checkKey"
+                  : "automations.held",
           )}
         </p>
       )}

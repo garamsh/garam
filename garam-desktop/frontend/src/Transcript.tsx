@@ -169,6 +169,11 @@ export function Transcript({
               {t("transcript.signInLost")}
             </span>
           )}
+          {entry.task === "failed" && entry.reason === "automationOnLogin" && (
+            <span className="text-xs text-muted-foreground">
+              {t("transcript.automationOnLogin")}
+            </span>
+          )}
           {wait && (
             <span className="text-xs text-muted-foreground">
               {wait === "transcript.usageLimit" && limitEnds

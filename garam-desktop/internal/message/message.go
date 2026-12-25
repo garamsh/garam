@@ -299,6 +299,10 @@ const (
 	// ReasonUsageLimit is a task that waits as every account the bot
 	// may use reached a usage limit.
 	ReasonUsageLimit = "usageLimit"
+	// ReasonAutomationOnLogin is an automation's task that was not run,
+	// as its bot came to run on a login before the task began. The hub
+	// names it, and no daemon.
+	ReasonAutomationOnLogin = "automationOnLogin"
 )
 
 // EventKind says what happened in a conversation besides a message.

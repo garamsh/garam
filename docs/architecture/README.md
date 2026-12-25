@@ -2437,8 +2437,9 @@ ADRs:
   senders, words) says which messages wake it and an empty allow list
   allows its task nothing; the table's automations move into files
   once, allowing every tool as before; supersedes 0219 decision 17;
-  accepted, built in part: messages wake none until #2949 marks them
-  (#2950); amended by 0428, a request in place of a schedule, not built
+  accepted; an automation starts on its schedule alone in the first
+  release, and no message wakes one (§Errata) (#2950); amended by 0428,
+  a request in place of a schedule, not built
 - [0321](./adr/0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)
   — chat is between a person and a bot and is all that wakes one; bots
   send each other Inbox messages and members send each other member

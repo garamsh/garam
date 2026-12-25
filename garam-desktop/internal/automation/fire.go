@@ -24,7 +24,7 @@ func (s *service) Fire(ctx context.Context) error {
 		if !r.Spec.On {
 			continue
 		}
-		if err := s.fire(ctx, r.ID); err != nil {
+		if err := s.fire(ctx, r); err != nil {
 			failed = append(failed, errorx.Wrap(err, fmt.Sprintf("fire the automation %s to %s", r.ID, r.Spec.Bot)))
 		}
 	}
@@ -33,9 +33,15 @@ func (s *service) Fire(ctx context.Context) error {
 
 // fire claims the automation's due time, where it has one, and then
 // sends it. The claim reads the automation again, so a change made since the
-// list counts, and another process claims no due time twice.
-func (s *service) fire(ctx context.Context, id string) error {
-	claimed := false
+// list counts, and another process claims no due time twice. One whose
+// bot has yet to start on its model key is not claimed: a daemon that
+// just started knows what the bot runs on once its workspace is asked
+// for.
+func (s *service) fire(ctx context.Context, listed Resource) error {
+	if waits, err := s.startsOnKey(ctx, listed); err != nil || waits {
+		return err
+	}
+	id, claimed := listed.ID, false
 	r, err := s.repository.Update(ctx, id, func(r *Resource) bool {
 		if !r.Spec.On || r.Spec.Schedule == nil {
 			return false
@@ -58,16 +64,32 @@ func (s *service) fire(ctx context.Context, id string) error {
 	if err != nil || !claimed {
 		return err
 	}
-	return s.send(ctx, r, r.Instruction)
+	return s.send(ctx, r)
 }
 
-// send chats body to r's bot as the owner, in a task marked as r's,
-// where the bot's engine runs on an API key as it is asked now, and
-// otherwise sends nothing. It records in r's status when it fired and
-// why the send failed, or that it did not. The owner's chat starts a
-// wake chain at depth 0, and its task is held to the automation's allow
-// list.
-func (s *service) send(ctx context.Context, r Resource, body string) error {
+// startsOnKey says whether r is due and its bot was given a model key
+// its engine does not run on yet. A sign-in that cannot be read is
+// left to send.
+func (s *service) startsOnKey(ctx context.Context, r Resource) (bool, error) {
+	if r.Spec.Schedule == nil {
+		return false, nil
+	}
+	if _, due := r.Spec.Schedule.due(r.Since, s.now()); !due {
+		return false, nil
+	}
+	if runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot); err != nil || runs {
+		return false, nil
+	}
+	return s.engines.GivenKey(ctx, r.Spec.Bot)
+}
+
+// send chats r's instruction to its bot as the owner, in a task marked
+// as r's, where the bot's engine runs on an API key as it is asked now,
+// and otherwise sends nothing. It records in r's status when it fired
+// and why the send failed, or that it did not. The owner's chat starts
+// a wake chain at depth 0, and its task is held to the automation's
+// allow list.
+func (s *service) send(ctx context.Context, r Resource) error {
 	runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot)
 	if err != nil {
 		err = errorx.Wrap(err, "read how the bot signs in")
@@ -78,7 +100,7 @@ func (s *service) send(ctx context.Context, r Resource, body string) error {
 	}
 	now := s.now()
 	_, sendErr := s.sender.Send(ctx, message.Draft{
-		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: r.Spec.Bot, Body: body,
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: r.Spec.Bot, Body: r.Instruction,
 		Automation: r.ID,
 	})
 	reason := ""
@@ -106,44 +128,4 @@ func (s *service) record(ctx context.Context, id string, fired *time.Time, reaso
 		return nil
 	}
 	return err
-}
-
-// Received implements Service.
-func (s *service) Received(ctx context.Context, m message.Message) error {
-	all, err := s.repository.List(ctx)
-	if err != nil {
-		return err
-	}
-	signal := MessageEvent(message.Mail{Message: m}, string(m.Standing))
-	var failed []error
-	for _, r := range all {
-		if r.Spec.Bot != m.Recipient {
-			continue
-		}
-		if err := s.wake(ctx, r.ID, signal, m); err != nil {
-			failed = append(failed, errorx.Wrap(err, fmt.Sprintf("fire the automation %s on a message to %s", r.ID, m.Recipient)))
-		}
-	}
-	return errors.Join(failed...)
-}
-
-// wake fires the automation id on the message m, whose signal is
-// signal, where it is on and its condition holds, read again so a
-// change made since the list counts.
-func (s *service) wake(ctx context.Context, id string, signal Event, m message.Message) error {
-	woken := false
-	r, err := s.repository.Update(ctx, id, func(r *Resource) bool {
-		if !r.Spec.On || r.Spec.Bot != m.Recipient || !r.Spec.When.Wakes(signal) {
-			return false
-		}
-		woken = true
-		return false
-	})
-	if errors.Is(err, ErrUnknown) {
-		return nil
-	}
-	if err != nil || !woken {
-		return err
-	}
-	return s.send(ctx, r, prompt(r.Instruction, m))
 }

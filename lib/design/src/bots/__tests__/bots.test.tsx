@@ -207,5 +207,44 @@ test("a row's own menu stands at the row's end, where one has one", () => {
   const cells = menu.closest("tr")!.cells;
   expect(cells[cells.length - 1]).toContain(menu);
   const bare = screen.getByText("rex").closest("tr")!.cells;
-  expect(bare[bare.length - 1].getAttribute("aria-hidden")).toBe("true");
+  // Still a cell, so a screen reader counts as many as there are heads.
+  expect(bare[bare.length - 1].getAttribute("aria-hidden")).toBeNull();
+  expect(bare).toHaveLength(screen.getAllByRole("columnheader").length);
+});
+
+test("a right click or a held finger on a row opens that row's menu", () => {
+  vi.useFakeTimers();
+  const opened = vi.fn();
+  render(
+    <BotsProvider env={env}>
+      <BotsTable
+        groups={[
+          {
+            rows: [
+              row("loa", {
+                menu: (
+                  <button type="button" data-more onKeyDown={opened}>
+                    menu:loa
+                  </button>
+                ),
+              }),
+              row("kai"),
+            ],
+          },
+        ]}
+      />
+    </BotsProvider>,
+  );
+  const line = screen.getByText("loa").closest("tr")!;
+  fireEvent.contextMenu(line);
+  expect(opened).toHaveBeenCalledTimes(1);
+  fireEvent.pointerDown(line, { pointerType: "touch" });
+  act(() => vi.advanceTimersByTime(600));
+  expect(opened).toHaveBeenCalledTimes(2);
+  // A row with no menu of its own leaves the browser's.
+  expect(fireEvent.contextMenu(screen.getByText("kai").closest("tr")!)).toBe(
+    true,
+  );
+  expect(columns()).toContain("bots.menu");
+  vi.useRealTimers();
 });

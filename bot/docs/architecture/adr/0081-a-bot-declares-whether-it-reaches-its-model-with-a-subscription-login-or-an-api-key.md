@@ -14,11 +14,19 @@ Decided for garamsh/garam#2755, which ADR 0079 left open on 2026-12-12.
 
 ## Decision
 
-1. **The declaration names it.** Declaration release 0.10.0 adds an optional `spec.agent.auth`, `subscription` or `apiKey` (AUTH-1). Absent, the place decides as before.
+1. **The declaration names it.** Declaration release 0.10.0 adds an optional `spec.agent.auth`, `subscription` or `apiKey` (AUTH-1). Absent, the place decides, from decision 6.
 2. **The daemon reads it first.** `authKindLocked` answers `subscription` for a Bot that declares `subscription`, whether or not the place keeps a login for its harness; the Bot's Machine then gets the Anthropic hosts (ADR 0077) and the sign-in inside its workspace can reach Claude. Interface 12 release 0.17.0 states it in OBJ-9.
 3. **A declared `apiKey` lowers nothing.** A Bot at a place that keeps the harness's login may use it, and a declaration is written by the party that makes the Bot, which need not be the place's owner. If `apiKey` could turn the report from `subscription` to `apiKey`, a Bot on the owner's subscription would be reported as one that takes requests directly, which ADR 0058 decision 6 forbids. So `apiKey` is what the Bot is meant to use, and the report stays the place's where it is not `subscription` by declaration.
 4. **A cluster is unchanged.** A cluster accepts no subscription login (ADR 0058): its operator does not read `auth`, and a Bot there reaches the model gateway with an API key whatever it declares.
 5. **No client writes it yet.** The desktop does not set `auth` on the Bots it makes: a Bot signed in inside its workspace is declared by whoever declares it, and the desktop's choice of what it writes is a later change if it is wanted (garamsh/garam#2755 asks for the field and its reading).
+
+6. **At a place that keeps the harness's login, a model key the place lists decides.** The desktop lists the model keys it gave each Bot at the egress gateway (ADR 0096), and a Bot with one is given no login (ADR 0109), so the daemon knows what it runs on. It is `apiKey` where all of these hold, and `subscription` otherwise:
+   - it does not declare `subscription`;
+   - its workspace is of the provider whose logins and keys the place holds, and not of another such as the container one, where it signs in inside;
+   - the list is read and has a usable key of the harness's model API for it. A list that cannot be read or has not come yet, and a key with no value or refused, say nothing;
+   - its workspace was last asked for with that key. A Bot given a key goes on with its login until its workspace is asked for again, as when its host or the daemon starts again. The daemon keeps this in memory alone, so after it starts a Bot is `subscription` until its workspace is asked for. Its host asks as it starts, before any message, so no Bot waits for a message to become `apiKey`.
+
+   So a Bot on a login is never reported `apiKey`. The rule that a subscription's Bot does not work by itself rests on that. A place that keeps no login for the harness answers `apiKey` as before and asks nothing of the keys.
 
 ## Consequences
 

@@ -50,7 +50,7 @@ type Service interface {
 	// GiveMessage gives a Bot one message under id, its task's identifier (MSG-1), holds env, the
 	// variables its task's harness is given, in memory alone (MSG-9), and keeps files, which its task
 	// is given in the Bot's workspace, in the state directory until the message ends (MSG-10).
-	GiveMessage(name, id, content string, env map[string]string, files []v1alpha1.MessageFile) (v1alpha1.Message, error)
+	GiveMessage(name, id, content string, env map[string]string, files []v1alpha1.MessageFile, suggest bool) (v1alpha1.Message, error)
 	// MessageFiles answers the files kept for the message id of the Bot name, none where it has none
 	// (interface 9's FILES-1). A message whose task is done has none, and its files are dropped.
 	MessageFiles(name, id string) ([]v1alpha1.MessageFile, error)
@@ -133,6 +133,9 @@ type Service interface {
 	// ReportUsage takes the host instance's report of what the harness of one Bot's task said of its
 	// account's usage limits (interface 9's USAGE-1).
 	ReportUsage(instance, bot, task string, said hosting.Usage) error
+	// TakeSuggestion takes what the harness suggests the person says after the message (interface 9's
+	// SUGGEST-1).
+	TakeSuggestion(instance, bot, message string, said hosting.Suggestion) error
 
 	// Workspaces lists the place's workspaces (WS-1).
 	Workspaces() []v1alpha1.Workspace
@@ -322,6 +325,9 @@ type service struct {
 	// environments holds each Bot's messages' variables, in memory alone and never in the state
 	// directory, a log or an answer of interface 12 (MSG-9).
 	environments map[string]map[string]map[string]string
+	// suggestions holds, per Bot and message, what the harness suggests the person says next. It is in
+	// memory alone, so a restart of the daemon forgets it.
+	suggestions map[string]map[string]string
 	// holding counts, by Bot, the removals of records during which none of its messages begins a task.
 	holding map[string]int
 	// moving counts, by Bot, the workspaces to be made anew once the task in hand has ended.
@@ -415,6 +421,7 @@ func NewService(opts Options) (Service, error) {
 		reports:       map[string]report{},
 		activity:      map[string]*activity{},
 		environments:  map[string]map[string]map[string]string{},
+		suggestions:   map[string]map[string]string{},
 		holding:       map[string]int{},
 		moving:        map[string]int{},
 		using:         map[string]string{},

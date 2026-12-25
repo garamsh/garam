@@ -218,6 +218,36 @@ paths:
         "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Retry" }
         "503": { $ref: "#/components/responses/Retry" }
+  /hosting/v1alpha1/bots/{name}/messages/{message}/suggestion:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        description: The name of a Bot assigned to the host instance.
+        schema: { type: string, minLength: 1 }
+      - name: message
+        in: path
+        required: true
+        description: The identifier of the message the task handles, interface 12's MSG-1 id.
+        schema: { type: string, pattern: "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$" }
+      - $ref: "#/components/parameters/Proof"
+    put:
+      operationId: messageSuggestion
+      summary: Hand on what a task's harness suggests the person says after one message of a bot (SUGGEST-1). Since 0.11.0.
+      security: [{ credential: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Suggestion" }
+      responses:
+        "204":
+          description: The suggestion is taken, or dropped where the place has no use for it.
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Retry" }
+        "503": { $ref: "#/components/responses/Retry" }
 components:
   securitySchemes:
     credential:
@@ -327,6 +357,11 @@ components:
         percent: { type: number, minimum: 0, maximum: 100, description: "How much of it is used, absent where the harness named none." }
         limited: { type: boolean, description: "True where the limit is reached." }
         resetsAt: { type: string, format: date-time, description: "When the window begins anew, absent where the harness named none." }
+    Suggestion:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 500 }
     MessageEnvironment:
       type: object
       required: [environment]

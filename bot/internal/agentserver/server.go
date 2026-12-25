@@ -50,6 +50,18 @@ type Session interface {
 	Close()
 }
 
+// settleKey keys, in the context a Run is given, what Settle calls.
+type settleKey struct{}
+
+// Settle says, from inside a Run and of ctx, its context, whether the task has its answer while Run
+// goes on. A stop that comes while it has ends Run as any stop does, and the task is reported as Run
+// returns it, not as stopped. A harness that goes on to another turn takes it back.
+func Settle(ctx context.Context, settled bool) {
+	if settle, ok := ctx.Value(settleKey{}).(func(bool)); ok {
+		settle(settled)
+	}
+}
+
 // ResultSaver is a Session that knows where its harness saves what calls answered.
 type ResultSaver interface {
 	// ResultDirs are those directories, absolute and clean (STEP-2).
@@ -84,6 +96,8 @@ type session struct {
 	// running is the running task's identifier, and stop ends its run.
 	running string
 	stop    context.CancelFunc
+	// settled is whether the running task has its answer (Settle).
+	settled bool
 	// last is closed when the most recent run has ended, so the next waits for it.
 	last   chan struct{}
 	events []v1alpha1.Event
@@ -255,7 +269,7 @@ func (a *Server) postTask(w http.ResponseWriter, r *http.Request, id string) {
 	kept := task
 	kept.Environment = nil
 	s.tasks[task.ID] = kept
-	s.running = task.ID
+	s.running, s.settled = task.ID, false
 	ctx, stop := context.WithCancel(context.Background())
 	s.stop = stop
 	previous := s.last
@@ -314,9 +328,12 @@ func (a *Server) stopTask(w http.ResponseWriter, id, task string) {
 		return
 	}
 	if s.running == task {
-		s.running = ""
 		s.stop()
-		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeStopped, Reason: "stopped by the caller"})
+		// A task that has its answer ends as its Run says it did, once the harness has stopped.
+		if !s.settled {
+			s.running = ""
+			a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeStopped, Reason: "stopped by the caller"})
+		}
 	}
 	w.WriteHeader(http.StatusAccepted)
 }
@@ -341,7 +358,14 @@ func (a *Server) run(ctx context.Context, s *session, task v1alpha1.TaskRequest,
 			a.add(s, e)
 		}
 	}
-	outcome, reason := s.harness.Run(ctx, task, emit)
+	settle := func(settled bool) {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if s.running == task.ID && a.session == s {
+			s.settled = settled
+		}
+	}
+	outcome, reason := s.harness.Run(context.WithValue(ctx, settleKey{}, settle), task, emit)
 
 	a.mu.Lock()
 	defer a.mu.Unlock()

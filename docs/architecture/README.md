@@ -3090,6 +3090,11 @@ ADRs:
   new one alone; the settings are a row above the person's name; a
   screen with a menu of its own puts it in the column's place, with a way
   back; supersedes in part 0362 and 0398; accepted
+- [0424](./adr/0424-a-chats-next-message-suggestion-is-the-engines-own-shown-to-the-person-of-the-conversation-and-stored-nowhere.md)
+  — what a bot's engine suggests the person says next is shown faintly in
+  the empty composer and taken with Tab, asked turn by turn, held in
+  memory at most and read by the person of the conversation alone;
+  accepted
 - [0425](./adr/0425-a-failure-of-the-whole-app-is-said-in-a-notice-and-one-of-a-field-or-a-screen-beside-it.md)
   — a failure of the whole app is said in a notice at the bottom right,
   which stays until closed where there is something to do; a failure of

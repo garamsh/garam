@@ -141,7 +141,7 @@ type slowGive struct {
 	release chan struct{}
 }
 
-func (s slowGive) GiveMessage(string, string, string, map[string]string, []v1alpha1.MessageFile) (v1alpha1.Message, error) {
+func (s slowGive) GiveMessage(string, string, string, map[string]string, []v1alpha1.MessageFile, bool) (v1alpha1.Message, error) {
 	s.entered <- struct{}{}
 	<-s.release
 	return v1alpha1.Message{}, nil

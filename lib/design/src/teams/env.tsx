@@ -5,9 +5,19 @@ import {
   useContext,
 } from "react";
 
+import type { Action } from "./actions";
 import type { GiveTaskProps } from "./give-task";
 import type { Team } from "./port";
 import type { Word } from "./words";
+
+// A seat of a team that waits for a bot, and what can be done with it.
+export interface TeamSeat {
+  id: string;
+  name: string;
+  // What it is for and where it stands.
+  says: string;
+  actions: Action[];
+}
 
 // What the Teams screen asks of the app that mounts it besides its port:
 // its words, how it says a failed call, and each bot's saved look. The
@@ -25,6 +35,13 @@ export interface TeamsEnv {
   // Writes a task for someone of a team: the shared window inside the
   // app's Cowork. Absent where the app keeps no tasks.
   giveTask?: ComponentType<GiveTaskProps>;
+  // The seats of the organization's (ADR-0394) that no bot is in, where
+  // the app reads them: a team's page lists them under its members, in the
+  // app's words. `add` is absent for who may not make one.
+  seats?: {
+    of: (team: Team) => TeamSeat[];
+    add?: { label: string; run: (team: Team) => void };
+  };
   // The button that opens the app's menu, where the app has no bar of its
   // own over a narrow screen.
   menu?: ReactNode;

@@ -1,0 +1,79 @@
+import { type ReactNode, useState } from "react";
+
+import { InboxLetter } from "../inbox/reading";
+import { Button } from "../ui/button";
+import { useEnv } from "./env";
+import type { SeatTerms } from "./model";
+import { Terms, TermsChange } from "./terms";
+
+// An organization's request for a member's bot, or the later terms of the
+// seat it is in, read in the Inbox. Only an app that runs bots can accept:
+// without `accept` the screen says where to.
+export function SeatRequest({
+  when,
+  terms,
+  before,
+  accept,
+  decline,
+}: {
+  // Who asks and when, as the app says it.
+  when: ReactNode;
+  terms: SeatTerms;
+  // The terms the bot runs with, for a change of them.
+  before?: SeatTerms;
+  // Opens what accepting asks for, or accepts a change at once. It gets
+  // the button pressed.
+  accept?: (on: HTMLElement) => void;
+  decline?: () => Promise<unknown>;
+}) {
+  const { t, why } = useEnv();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  return (
+    <InboxLetter subject={terms.name} when={when}>
+      {before ? (
+        <TermsChange before={before} after={terms} />
+      ) : (
+        <Terms terms={terms} />
+      )}
+      {failure && (
+        <p role="alert" className="text-xs text-danger">
+          {t("seat.failed", { reason: failure })}
+        </p>
+      )}
+      {accept && decline ? (
+        <div className="flex gap-2">
+          <Button
+            size="lg"
+            disabled={busy}
+            onClick={(event) => accept(event.currentTarget)}
+          >
+            {t("seat.accept.action")}
+          </Button>
+          <Button
+            variant="outline"
+            size="lg"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              setFailure(undefined);
+              decline().then(
+                () => setBusy(false),
+                (error: unknown) => {
+                  setFailure(why(error));
+                  setBusy(false);
+                },
+              );
+            }}
+          >
+            {t("seat.decline")}
+          </Button>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {t("seat.request.onDesktop")}
+        </p>
+      )}
+    </InboxLetter>
+  );
+}

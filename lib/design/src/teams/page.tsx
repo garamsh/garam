@@ -19,6 +19,7 @@ import type { TeamChange } from "./dialog";
 import { Faces } from "./faces";
 import { type Kind, KindChoice, ofKind } from "./kinds";
 import { TeamMember } from "./member";
+import { TeamSeatRow } from "./seat-row";
 import { TeamMenu } from "./menu";
 import type { Team } from "./port";
 import { rollOf } from "./tree";
@@ -52,7 +53,7 @@ export function TeamPage({
   // A message to this team was just sent.
   mailed: boolean;
 }) {
-  const { t, menu, giveTask: GiveTask } = useEnv();
+  const { t, menu, giveTask: GiveTask, seats } = useEnv();
   // The button a task is being written from.
   const [writing, setWriting] = useState<HTMLElement>();
   const [given, setGiven] = useState(false);
@@ -87,7 +88,9 @@ export function TeamPage({
     ...(team.contact && held.has(team.contact) ? [team.contact] : []),
     ...held.keys(),
   ];
-  const empty = roll.state === "read" && held.size === 0;
+  const waiting = seats?.of(team) ?? [];
+  const empty =
+    roll.state === "read" && held.size === 0 && waiting.length === 0;
   return (
     <div data-team-page className="flex grow flex-col gap-7 max-md:gap-5.5">
       {/* On a phone the way up is one bar, with the team's menu. */}
@@ -238,6 +241,15 @@ export function TeamPage({
             />
           )}
           {!empty && <KindChoice kind={kind} choose={setKind} />}
+          {seats?.add && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => seats.add?.run(team)}
+            >
+              {seats.add.label}
+            </Button>
+          )}
         </div>
         {roll.state !== "read" && (
           <p
@@ -267,6 +279,11 @@ export function TeamPage({
               ]}
             />
           ))}
+          {/* A seat is no person and no bot, so a choice of either or a
+              name looked for leaves it out. */}
+          {kind === "all" &&
+            wanted === "" &&
+            waiting.map((seat) => <TeamSeatRow key={seat.id} seat={seat} />)}
         </ul>
         {roll.state === "read" && held.size > 0 && rows.length === 0 && (
           <p className="text-sm text-muted-foreground">{t("team.noneFound")}</p>

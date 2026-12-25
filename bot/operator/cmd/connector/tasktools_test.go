@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/internal/harnesscontext"
 	"github.com/garamsh/garam/bot/operator/internal/bottasks"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
@@ -177,7 +179,9 @@ func TestTaskTools_TakeATokenOfTheBotAtTheRelayedPathAndSurviveARestart(t *testi
 	for _, name := range []string{"list_tasks", "send_mail", "edit_node", "comment_on_page"} {
 		assert.Contains(t, answer.Body.String(), `"name":"`+name+`"`)
 	}
-	assert.ElementsMatch(t, harnesscontext.AlwaysLoaded, alwaysLoaded(t, answer.Body.String()),
+	// name_work is a PC's to serve: the connector does not list it.
+	listedHere := slices.DeleteFunc(slices.Clone(harnesscontext.AlwaysLoaded), func(name string) bool { return name == hubtool.NameWork })
+	assert.ElementsMatch(t, listedHere, alwaysLoaded(t, answer.Body.String()),
 		"the tools a harness that searches is sent all the same (bot ADR 0111)")
 	for _, other := range []string{"/", interface8.ControllerPath + "mail", interface8.ToolsPath + bottasks.Tool} {
 		assert.Equal(t, http.StatusNotFound, listed(t, tasks, other, token.Token).Code, other)

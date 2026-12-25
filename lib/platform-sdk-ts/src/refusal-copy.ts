@@ -161,6 +161,14 @@ const BY_REASON: Record<string, () => string> = {
     "Register a model route and its key on the cluster first. The bot reaches its model through them, so it isn't made without one.",
   preview_unconfigured: () =>
     "This garam doesn't serve previews of a bot's ports. Whoever runs garam sets it up.",
+  "order.maker_deleted": () =>
+    "The organization that made this was deleted, so nobody answers this order any more.",
+  "org.changed": () =>
+    "The organization's members, the organizations using its connectors or a cluster's connection changed meanwhile. Read what the deletion takes again.",
+  "org.clusters_busy": () =>
+    "The clusters are still removing the organization's bots and their storage. Delete it again in a moment.",
+  "org.deleting": () =>
+    "This organization is being deleted, so nobody joins it and nothing is added to it.",
   plugins_unsupported: () =>
     "This bot's cluster doesn't take workspace plugins yet: its definitions are older than interface 1 release 0.15.0, or garam can't tell which they are. Whoever runs the cluster upgrades them.",
   sign_in_again: () => "Sign in again to do this.",

@@ -435,6 +435,14 @@ and not in the same place on every surface.
   nothing about it. No role gained an action for this, because the owner
   already holds `iam:org.*` (garam-server's `authz.md` §Statement
   collection).
+- **An organization is deleted as its owner was shown it.** The preview
+  answers a `confirmation` that `deleteOrg` takes, and the deletion is
+  refused once the members, the organizations its apps are installed in
+  or the clusters that cannot be reached are others. It is optional, so
+  that a caller from before it still deletes an organization of theirs
+  alone. garam-server ADR-0422 holds what is deleted, what stays and how
+  the clusters are told. Not built in garam-server until it pins the
+  revision that carries it.
 - **A machine identity's credential events are read on its own
   read.** `listCredentialEvents` answers what garam issued, renewed and
   refused of one operator's or bot's credentials, newest first and

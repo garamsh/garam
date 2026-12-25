@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -34,6 +35,18 @@ func (p *Provider) begin(v1alpha1.Name, *process, runnerLaunch) {}
 func (b bubblewrap) spawnRunner([]string, string) (runnerProcess, error) {
 	return runnerProcess{}, supported()
 }
+
+func runnerOf(net.Conn, func() error) (runnerProcess, error) { return runnerProcess{}, supported() }
+
+func (p *Provider) follow(*process, runnerLaunch) {}
+
+func awaitSandbox(string) {}
+
+func (p *Provider) awaitReady(v1alpha1.Name, *process) {}
+
+func readPlaceholders(string) []string { return nil }
+
+const placeholdersFile = "placeholders"
 
 // RunnerMain refuses: the host sandbox runs on Linux alone.
 func RunnerMain(_ []string, stderr io.Writer) int {

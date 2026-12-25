@@ -1,0 +1,497 @@
+package hostworkspace
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"sync"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/botsession"
+	"github.com/garamsh/garam/bot/internal/hostnet"
+)
+
+// testRunner is a runner on dir that no provider's end ends. Every address its proxy lets through sends back
+// what it is sent, and from SIGUSR1 on it speaks a protocol of a later version.
+func testRunner(dir string) int {
+	r := newRunner(slog.New(slog.DiscardHandler))
+	r.network = hostnet.Net{DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
+		here, there := net.Pipe()
+		go func() { _, _ = io.Copy(there, there) }()
+		return here, nil
+	}}
+	later := make(chan os.Signal, 1)
+	signal.Notify(later, syscall.SIGUSR1)
+	go func() {
+		<-later
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.protocol = RunnerProtocol + 1
+	}()
+	ctx, end := signal.NotifyContext(context.Background(), syscall.SIGTERM)
+	defer end()
+	if err := r.serve(ctx, dir); err != nil {
+		return exitFailed
+	}
+
+	return 0
+}
+
+// adapterState is the file of what the test's adapter says of its session; without it there is none.
+const adapterState = "/workspace/session"
+
+// testAdapter is a workspace's adapter that answers for one session. Told to stop, it takes a second.
+func testAdapter() int {
+	stops := make(chan os.Signal, 1)
+	signal.Notify(stops, syscall.SIGTERM)
+	server := &http.Server{ReadHeaderTimeout: time.Second, Addr: "127.0.0.1:7700", Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		state, err := os.ReadFile(adapterState)
+		switch {
+		case r.Header.Get("Authorization") != "Bearer token":
+			w.WriteHeader(http.StatusUnauthorized)
+		case err != nil:
+			w.WriteHeader(http.StatusNotFound)
+		default:
+			writeJSON(w, agent.Session{ID: botsession.ID, State: agent.SessionState(state)})
+		}
+	})}
+	go func() { _ = server.ListenAndServe() }()
+	<-stops
+	time.Sleep(time.Second)
+
+	return 0
+}
+
+// says has the test's adapter say that its session is in state.
+func says(t *testing.T, p *Provider, name v1alpha1.Name, state agent.SessionState) {
+	t.Helper()
+	require.NoError(t, p.WriteFile(t.Context(), name, agent.TokenPath, []byte("token\n")))
+	require.NoError(t, p.WriteFile(t.Context(), name, adapterState, []byte(state)))
+	want := botsession.Working
+	if state == agent.SessionIdle {
+		want = botsession.Idle
+	}
+	// One that does not listen yet may work.
+	require.Eventually(t, func() bool { return p.Work(t.Context(), name) == want }, 5*time.Second, 10*time.Millisecond)
+}
+
+// units starts runners as a service manager does, one at a time for each id.
+type units struct {
+	mu      sync.Mutex
+	started []*unit
+	twice   bool
+}
+
+type unit struct {
+	id   string
+	cmd  *exec.Cmd
+	gone chan struct{}
+}
+
+func (u *units) start(t *testing.T, cfg *Config) func(context.Context, string) error {
+	t.Helper()
+	t.Cleanup(func() {
+		for _, one := range u.all() {
+			_ = one.cmd.Process.Kill()
+			<-one.gone
+		}
+	})
+
+	return func(_ context.Context, id string) error {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		for _, one := range u.started {
+			select {
+			case <-one.gone:
+			case <-time.After(100 * time.Millisecond): // it may be on its way to be waited for
+				u.twice = u.twice || one.id == id
+			}
+		}
+		one := &unit{id: id, cmd: exec.Command(cfg.Helper, "test-runner", filepath.Join(cfg.RunnersDir, id)), gone: make(chan struct{})} //nolint:gosec // the test's own binary
+		one.cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		if err := one.cmd.Start(); err != nil {
+			return err
+		}
+		go func() {
+			_ = one.cmd.Wait()
+			close(one.gone)
+		}()
+		u.started = append(u.started, one)
+
+		return nil
+	}
+}
+
+func (u *units) all() []*unit {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	return append([]*unit{}, u.started...)
+}
+
+// outlivedConfig is a place whose runners outlive its provider.
+func outlivedConfig(t *testing.T) (Config, *units) {
+	t.Helper()
+	requireSandbox(t)
+	cfg := testConfig(t)
+	cfg.Entrypoint = []string{cfg.Helper, "adapter"}
+	cfg.RunnerVersion = "1.0"
+	u := &units{}
+	started := cfg
+	cfg.StartRunner = u.start(t, &started)
+
+	return cfg, u
+}
+
+// logged has the place log to what it answers.
+func logged(cfg *Config) *lockedBuffer {
+	logs := &lockedBuffer{}
+	cfg.Logger = slog.New(slog.NewTextHandler(logs, nil))
+
+	return logs
+}
+
+func phaseOf(t *testing.T, p *Provider, name v1alpha1.Name) v1alpha1.Phase {
+	t.Helper()
+	ws, err := p.Get(t.Context(), name)
+	require.NoError(t, err)
+
+	return ws.Status.Phase
+}
+
+func TestTakeOver_TheWorkspaceRunsOn(t *testing.T) {
+	cfg, u := outlivedConfig(t)
+	before := newTestProvider(t, cfg)
+	running(t, before, "one", v1alpha1.Spec{})
+	sleeps(t, before, "one")
+	processes := sandboxProcesses(t, runOf(before, "one"))
+	require.NoError(t, before.Close())
+
+	p := newTestProvider(t, cfg)
+	assert.Equal(t, v1alpha1.PhaseRunning, phaseOf(t, p, "one"))
+	running(t, p, "one", v1alpha1.Spec{})
+	assert.Equal(t, processes, sandboxProcesses(t, runOf(p, "one")))
+	code, out := run(t, p, "one", "echo", "on")
+	assert.Zero(t, code)
+	assert.Equal(t, "on\n", out)
+	require.Len(t, u.all(), 1)
+
+	_, err := p.Stop(t.Context(), "one", 5*time.Second)
+	require.NoError(t, err)
+	waitPhase(t, p, "one", v1alpha1.PhaseStopped)
+	assert.Zero(t, left(processes))
+	assert.NoFileExists(t, cfg.controlSocket("one"))
+	_, err = p.Start(t.Context(), "one")
+	require.NoError(t, err)
+	waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+	assert.False(t, u.twice, "two runners of a workspace")
+}
+
+func TestTakeOver_ARunnerThatEndedMeanwhileIsStartedAnew(t *testing.T) {
+	cfg, u := outlivedConfig(t)
+	before := newTestProvider(t, cfg)
+	running(t, before, "one", v1alpha1.Spec{})
+	processes := sandboxProcesses(t, runOf(before, "one"))
+	require.NoError(t, before.Close())
+	require.NoError(t, u.all()[0].cmd.Process.Kill())
+	<-u.all()[0].gone
+
+	p := newTestProvider(t, cfg)
+	waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+	assert.Zero(t, left(processes))
+	assert.Len(t, u.all(), 2)
+}
+
+func TestTakeOver_WaitsForARunnerThatEnds(t *testing.T) {
+	cfg, u := outlivedConfig(t)
+	before := newTestProvider(t, cfg)
+	running(t, before, "one", v1alpha1.Spec{})
+	processes := sandboxProcesses(t, runOf(before, "one"))
+	socket := runOf(before, "one").runner.calls.socket
+	require.NoError(t, before.Close())
+	require.NoError(t, u.all()[0].cmd.Process.Signal(syscall.SIGTERM))
+	require.Eventually(t, func() bool {
+		conn, err := takeLease(t.Context(), socket)
+		if err == nil {
+			_ = conn.Close()
+		}
+		return err != nil
+	}, 5*time.Second, time.Millisecond)
+
+	logs := logged(&cfg)
+	p := newTestProvider(t, cfg)
+	assert.Equal(t, v1alpha1.PhasePending, phaseOf(t, p, "one"))
+	assert.NotZero(t, left(processes), "it is left the time to end its work")
+	waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+	assert.Zero(t, left(processes))
+	assert.Len(t, u.all(), 2)
+	assert.False(t, u.twice, "two runners of a workspace")
+	assert.NotContains(t, logs.String(), "level=ERROR")
+	assert.NotContains(t, logs.String(), "level=WARN")
+}
+
+// ofALaterProtocol has the runner of the workspace "one", the first of u, speak a later protocol.
+func ofALaterProtocol(t *testing.T, cfg Config, u *units) {
+	t.Helper()
+	require.NoError(t, u.all()[0].cmd.Process.Signal(syscall.SIGUSR1))
+	require.Eventually(t, func() bool {
+		var version runnerVersion
+		err := newRunnerClient(cfg.runnerDir("one"), runnerProcess{}).ask(t.Context(), http.MethodGet, runnerVersionPath, nil, nil, &version)
+		return err == nil && version.Protocol != RunnerProtocol
+	}, 5*time.Second, time.Millisecond)
+}
+
+func TestTakeOver_AnotherVersionsRunnerFinishesFirst(t *testing.T) {
+	cfg, u := outlivedConfig(t)
+	before := newTestProvider(t, cfg)
+	running(t, before, "one", v1alpha1.Spec{})
+	says(t, before, "one", agent.SessionWorking)
+	run := runOf(before, "one")
+	processes := sandboxProcesses(t, run)
+	require.NoError(t, before.Close())
+	ofALaterProtocol(t, cfg, u)
+
+	p := newTestProvider(t, cfg)
+	assert.Equal(t, v1alpha1.PhasePending, phaseOf(t, p, "one"))
+	ws, _, err := p.Create(t.Context(), "one", v1alpha1.Spec{Resources: resources, Labels: map[string]string{"other": "spec"}})
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhasePending, ws.Status.Phase)
+	assert.Contains(t, ws.Status.Reason, "newer version")
+	time.Sleep(2 * finishPoll)
+	require.NotZero(t, left(processes), "its Bot's task runs on")
+	require.Len(t, u.all(), 1)
+
+	require.NoError(t, os.WriteFile(filepath.Join(cfg.dir("one"), "data", "session"), []byte(agent.SessionIdle), 0o600))
+	waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+	assert.Zero(t, left(processes))
+	assert.Len(t, u.all(), 2)
+	assert.False(t, u.twice, "two runners of a workspace")
+}
+
+func TestTakeOver_EndsWhereDeveloperModeWasTurnedOnOrOff(t *testing.T) {
+	for name, on := range map[string]bool{"on": true, "off": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cfg, _ := outlivedConfig(t)
+			cfg.ReadOnly = append(cfg.ReadOnly, cfg.Helper)
+			cfg.Unsandboxed = !on
+			before := newTestProvider(t, cfg)
+			running(t, before, "one", v1alpha1.Spec{})
+			says(t, before, "one", agent.SessionWorking)
+			processes := sandboxProcesses(t, runOf(before, "one"))
+			require.NoError(t, before.Close())
+
+			cfg.Unsandboxed = on
+			p := newTestProvider(t, cfg)
+			assert.Zero(t, left(processes), "before the place answers anything")
+			_, err := p.Start(t.Context(), "one")
+			require.NoError(t, err)
+			waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+			assert.Equal(t, on, runOf(p, "one").made.Unsandboxed)
+		})
+	}
+}
+
+func TestTakeOver_EndsAnotherVersionsRunnerWhereDeveloperModeWasTurnedOnOrOff(t *testing.T) {
+	for name, on := range map[string]bool{"on": true, "off": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cfg, u := outlivedConfig(t)
+			cfg.ReadOnly = append(cfg.ReadOnly, cfg.Helper)
+			cfg.Unsandboxed = !on
+			before := newTestProvider(t, cfg)
+			running(t, before, "one", v1alpha1.Spec{})
+			says(t, before, "one", agent.SessionWorking)
+			processes := sandboxProcesses(t, runOf(before, "one"))
+			require.NoError(t, before.Close())
+			ofALaterProtocol(t, cfg, u)
+
+			cfg.Unsandboxed = on
+			p := newTestProvider(t, cfg)
+			require.Eventually(t, func() bool { return left(processes) == 0 }, leaseGrace, 10*time.Millisecond, "its task is not waited for")
+			_, err := p.Start(t.Context(), "one")
+			require.NoError(t, err)
+			waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+			assert.Equal(t, on, runOf(p, "one").made.Unsandboxed)
+			assert.False(t, u.twice, "two runners of a workspace")
+		})
+	}
+}
+
+func TestTakeOver_LeavesARunnerToldToEndTheTimeOfARenewal(t *testing.T) {
+	assert.Greater(t, runnerEnds, renewalWait+leaseGrace+stopMargin)
+}
+
+func TestTakeOver_EndsAWorkspaceThatWasBeingDeleted(t *testing.T) {
+	cfg, u := outlivedConfig(t)
+	before := newTestProvider(t, cfg)
+	running(t, before, "one", v1alpha1.Spec{})
+	processes := sandboxProcesses(t, runOf(before, "one"))
+	require.NoError(t, before.Close())
+	// What a delete that waits for the engine leaves where its provider ends (TestDelete_IsKeptBeforeItWaits).
+	require.NoError(t, before.recordStopped("one"))
+	require.NotZero(t, left(processes))
+
+	p := newTestProvider(t, cfg)
+	require.Eventually(t, func() bool { return left(processes) == 0 }, 5*time.Second, 10*time.Millisecond)
+	waitPhase(t, p, "one", v1alpha1.PhaseStopped)
+	assert.Len(t, u.all(), 1)
+}
+
+func TestDelete_IsKeptBeforeItWaits(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, testConfig(t))
+	var own *runner
+	inProcess(p, func(r *runner) { own = r })
+	running(t, p, "one", v1alpha1.Spec{})
+	renews(t, own, time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	require.ErrorIs(t, p.Delete(ctx, "one"), context.DeadlineExceeded)
+	rec, err := p.cfg.load("one")
+	require.NoError(t, err)
+	assert.False(t, rec.Running)
+}
+
+func TestSandbox_LeavesTheHelpersListenerToNoProgram(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	cfg.Entrypoint = []string{"sh", "-c", "ls -l /proc/self/fd > /workspace/open; exec sleep 300"}
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", v1alpha1.Spec{})
+	var open []byte
+	require.Eventually(t, func() bool {
+		open, _ = os.ReadFile(filepath.Join(cfg.dir("one"), "data", "open"))
+		return len(open) > 0
+	}, 5*time.Second, 10*time.Millisecond)
+	assert.NotContains(t, string(open), "socket:")
+}
+
+func TestTakeOver_HoldsTheWorkspaceToThePlacesNetwork(t *testing.T) {
+	cfg, u := outlivedConfig(t)
+	cfg.PublicNetwork = true
+	to := netip.AddrPortFrom(publicAddr, 443)
+	before := newTestProvider(t, cfg)
+	running(t, before, "one", v1alpha1.Spec{})
+	_, echo := tunnel(t, cfg, "one", to)
+	got, err := echo("a")
+	require.NoError(t, err)
+	require.Equal(t, "a\n", got)
+	require.NoError(t, before.Close())
+
+	cfg.PublicNetwork = false
+	p := newTestProvider(t, cfg)
+	require.Equal(t, v1alpha1.PhaseRunning, phaseOf(t, p, "one"))
+	status, _ := tunnel(t, cfg, "one", to)
+	assert.Equal(t, http.StatusForbidden, status)
+	_, err = echo("b")
+	require.Error(t, err, "the open connection is closed")
+	assert.Len(t, u.all(), 1)
+}
+
+func TestNarrow_IsKeptAcrossATakeover(t *testing.T) {
+	cfg, _ := outlivedConfig(t)
+	rule := func(ports ...uint16) []v1alpha1.EgressRule {
+		r := v1alpha1.EgressRule{Prefix: netip.PrefixFrom(publicAddr, 32), Protocol: v1alpha1.ProtocolTCP}
+		for _, port := range ports {
+			r.Ports = append(r.Ports, v1alpha1.PortRange{First: port, Last: port})
+		}
+		return []v1alpha1.EgressRule{r}
+	}
+	before := newTestProvider(t, cfg)
+	running(t, before, "one", v1alpha1.Spec{Egress: rule(1, 2, 3)})
+	require.NoError(t, before.Narrow(t.Context(), "one", rule(1, 2)))
+	require.NoError(t, before.Narrow(t.Context(), "one", rule(2, 3)))
+	require.NoError(t, before.Close())
+	_ = newTestProvider(t, cfg)
+	for port, want := range map[uint16]int{1: http.StatusForbidden, 2: http.StatusOK, 3: http.StatusForbidden} {
+		status, _ := tunnel(t, cfg, "one", netip.AddrPortFrom(publicAddr, port))
+		assert.Equal(t, want, status, "port %d", port)
+	}
+}
+
+func TestReplaces_ARunOfAnotherSpecVersionOrPlace(t *testing.T) {
+	for name, change := range map[string]struct {
+		cfg  func(*Config)
+		spec v1alpha1.Spec
+		want bool
+	}{
+		"the same":             {func(*Config) {}, v1alpha1.Spec{Resources: resources}, false},
+		"another spec":         {func(*Config) {}, v1alpha1.Spec{Resources: resources, Labels: map[string]string{"a": "b"}}, true},
+		"another version":      {func(c *Config) { c.RunnerVersion = "1.1" }, v1alpha1.Spec{Resources: resources}, true},
+		"the network taken":    {func(c *Config) { c.PublicNetwork = false }, v1alpha1.Spec{Resources: resources}, true},
+		"another folder shown": {func(c *Config) { c.ReadOnly = append(c.ReadOnly, "/usr/share") }, v1alpha1.Spec{Resources: resources}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cfg, u := outlivedConfig(t)
+			cfg.PublicNetwork = true
+			before := newTestProvider(t, cfg)
+			running(t, before, "one", v1alpha1.Spec{})
+			processes := sandboxProcesses(t, runOf(before, "one"))
+			require.NoError(t, before.Close())
+
+			change.cfg(&cfg)
+			p := newTestProvider(t, cfg)
+			require.Equal(t, v1alpha1.PhaseRunning, phaseOf(t, p, "one"))
+			replaces, err := p.Replaces(t.Context(), "one", change.spec)
+			require.NoError(t, err)
+			assert.Equal(t, change.want, replaces)
+			assert.NotZero(t, left(processes), "to ask ends nothing")
+			_, _, err = p.Create(t.Context(), "one", change.spec)
+			require.NoError(t, err)
+			waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+			assert.Equal(t, change.want, left(processes) == 0)
+			replaces, err = p.Replaces(t.Context(), "one", change.spec)
+			require.NoError(t, err)
+			assert.False(t, replaces, "it was replaced")
+			assert.False(t, u.twice, "two runners of a workspace")
+		})
+	}
+}
+
+func TestWork_IsWhatTheAdapterSays(t *testing.T) {
+	cfg, _ := outlivedConfig(t)
+	p := newTestProvider(t, cfg)
+	assert.Equal(t, botsession.None, p.Work(t.Context(), "one"), "no workspace")
+	running(t, p, "one", v1alpha1.Spec{})
+	assert.Equal(t, botsession.None, p.Work(t.Context(), "one"), "no token yet")
+	says(t, p, "one", agent.SessionWorking)
+	assert.Equal(t, botsession.Working, p.Work(t.Context(), "one"))
+	says(t, p, "one", agent.SessionUnknown)
+	assert.Equal(t, botsession.Working, p.Work(t.Context(), "one"))
+	says(t, p, "one", agent.SessionIdle)
+	assert.Equal(t, botsession.Idle, p.Work(t.Context(), "one"))
+	require.NoError(t, p.WriteFile(t.Context(), "one", agent.TokenPath, []byte("another")))
+	assert.Equal(t, botsession.Working, p.Work(t.Context(), "one"), "what refuses the question may work")
+}
+
+func TestAwaitSandbox_ReturnsOnceNoneOfItsProcessesIsLeft(t *testing.T) {
+	path := filepath.Join(shortDir(t), "guest")
+	listener, err := guestListener(path)
+	require.NoError(t, err)
+	holds := exec.Command("sleep", "0.5")
+	holds.ExtraFiles = []*os.File{listener}
+	began := time.Now()
+	require.NoError(t, holds.Start())
+	defer func() { _ = holds.Wait() }()
+	require.NoError(t, listener.Close())
+	awaitSandbox(path)
+	assert.GreaterOrEqual(t, time.Since(began), 500*time.Millisecond)
+	assert.Less(t, time.Since(began), runnerAnswers)
+	awaitSandbox(filepath.Join(shortDir(t), "none"))
+}

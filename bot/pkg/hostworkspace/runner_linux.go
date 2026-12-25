@@ -24,6 +24,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	daemonv1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/botsession"
 	"github.com/garamsh/garam/bot/internal/hostnet"
 )
 
@@ -31,8 +32,6 @@ const (
 	// runnerLease is how long a runner goes on with nobody on its lease, by a clock that stands still while
 	// the PC sleeps: longer than a place's restart.
 	runnerLease = 2 * time.Minute
-	// leaseGrace is how long the workspace has to end its work once the lease is lost.
-	leaseGrace = 10 * time.Second
 	// sandboxOutputDelay is how long the output of a sandbox that ended is still copied to its log.
 	sandboxOutputDelay = time.Second
 )
@@ -68,6 +67,8 @@ type runner struct {
 	lease, renewalWait time.Duration
 
 	mu sync.Mutex
+	// protocol is RunnerProtocol, but for a test's.
+	protocol int
 	// run is the sandbox, nil before the start.
 	run *sandboxRun
 	// holders are the connections on the lease, none since lostAt where it is 0, and lost tells expired once
@@ -77,13 +78,18 @@ type runner struct {
 	lost    *time.Timer
 	expired chan struct{}
 	ending  bool
-	// told is closed once a caller was told that the sandbox ended.
-	told     chan struct{}
-	toldOnce sync.Once
+	// told is closed once a caller was told that the sandbox ended, and finished once the runner was asked to
+	// finish and no task runs in it.
+	told, finished chan struct{}
+	toldOnce       sync.Once
+	finishing      sync.Once
 }
 
 func newRunner(log *slog.Logger) *runner {
-	return &runner{log: log, lease: runnerLease, renewalWait: renewalWait, expired: make(chan struct{}, 1), told: make(chan struct{})}
+	return &runner{
+		log: log, lease: runnerLease, renewalWait: renewalWait, protocol: RunnerProtocol,
+		expired: make(chan struct{}, 1), told: make(chan struct{}), finished: make(chan struct{}),
+	}
 }
 
 // serve answers the calls on the control socket in dir until the runner's end, which the end of ctx is.
@@ -119,6 +125,9 @@ func (r *runner) serve(ctx context.Context, dir string) error {
 			serving = false
 		case <-ctx.Done():
 			r.end("the runner is told to end", func() bool { return true })
+			serving = false
+		case <-r.finished:
+			r.end("its Bot's task in hand has ended", func() bool { return true })
 			serving = false
 		case <-r.expired:
 			serving = !r.end("nobody holds the workspace's lease", func() bool {
@@ -180,7 +189,10 @@ func (l ownAccount) Accept() (net.Conn, error) {
 func (r *runner) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+runnerVersionPath, func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, runnerVersion{Protocol: RunnerProtocol})
+		r.mu.Lock()
+		version := runnerVersion{Protocol: r.protocol, Unsandboxed: r.run != nil && r.run.launch.Unsandboxed}
+		r.mu.Unlock()
+		writeJSON(w, version)
 	})
 	mux.HandleFunc("POST "+runnerLeasePath, r.hold)
 	mux.HandleFunc("POST "+runnerStartPath, r.start)
@@ -216,6 +228,10 @@ func (r *runner) routes() http.Handler {
 		run.kill()
 		w.WriteHeader(http.StatusNoContent)
 	}))
+	mux.HandleFunc("POST "+runnerFinishPath, func(w http.ResponseWriter, _ *http.Request) {
+		r.finishing.Do(func() { go r.finish() })
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("PUT "+runnerEgressPath, r.ofRun(func(w http.ResponseWriter, req *http.Request, run *sandboxRun) {
 		var rules runnerEgressRules
 		if err := json.NewDecoder(req.Body).Decode(&rules); err != nil {
@@ -242,6 +258,24 @@ func (r *runner) ofRun(call func(http.ResponseWriter, *http.Request, *sandboxRun
 			return
 		}
 		call(w, req, run)
+	}
+}
+
+// finishPoll is how often a runner that is to finish asks whether its Bot has a task in hand.
+const finishPoll = time.Second
+
+// finish has the runner end once no task runs in its sandbox. Whoever asked for it gives it none.
+func (r *runner) finish() {
+	defer close(r.finished)
+	r.mu.Lock()
+	run := r.run
+	r.mu.Unlock()
+	for run != nil && run.guest.work(context.Background()) == botsession.Working {
+		select {
+		case <-run.done:
+			return
+		case <-time.After(finishPoll):
+		}
 	}
 }
 
@@ -391,6 +425,8 @@ func startSandbox(launch runnerLaunch, log *slog.Logger, network hostnet.Net) (_
 			run.err = err
 		}
 		_ = output.Close()
+		// Of one that was killed, the inner processes end after the one waited for.
+		awaitSandbox(string(launch.Guest))
 		run.release()
 		close(run.done)
 	}()
@@ -478,7 +514,7 @@ func (s *sandboxRun) startEgress(e runnerEgress, network hostnet.Net) error {
 }
 
 func (s *sandboxRun) state() runnerState {
-	state := runnerState{PID: s.pid}
+	state := runnerState{PID: s.pid, Workspace: s.launch.Workspace, runnerMade: s.launch.runnerMade}
 	select {
 	case <-s.done:
 		state.Ended = true
@@ -602,6 +638,57 @@ func (l *rotatedLog) Close() error {
 	l.file = nil
 
 	return err
+}
+
+// runnerOf holds the process that listens at the other end of conn, which lives is asked of once it is held:
+// another may have its number by then.
+func runnerOf(conn net.Conn, lives func() error) (runnerProcess, error) {
+	of, ok := conn.(*net.UnixConn)
+	if !ok {
+		return runnerProcess{}, errors.New("the lease is no Unix socket's")
+	}
+	raw, err := of.SyscallConn()
+	if err != nil {
+		return runnerProcess{}, err
+	}
+	var peer *unix.Ucred
+	var asked error
+	if err := errors.Join(raw.Control(func(fd uintptr) {
+		peer, asked = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED) //nolint:gosec // a descriptor fits
+	}), asked); err != nil {
+		return runnerProcess{}, err
+	}
+	fd, err := unix.PidfdOpen(int(peer.Pid), unix.PIDFD_NONBLOCK)
+	if err != nil {
+		return runnerProcess{}, err
+	}
+	process := os.NewFile(uintptr(fd), "runner") //nolint:gosec // a descriptor fits
+	held, err := process.SyscallConn()
+	if err := errors.Join(err, lives()); err != nil {
+		_ = process.Close()
+		return runnerProcess{}, err
+	}
+	gone := make(chan struct{})
+	go func() {
+		defer close(gone)
+		defer process.Close()
+		_ = held.Read(func(fd uintptr) bool {
+			ended := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}} //nolint:gosec // a descriptor fits
+			n, err := unix.Poll(ended, 0)
+
+			return n > 0 || err != nil && !errors.Is(err, unix.EINTR)
+		})
+	}()
+
+	send := func(signal unix.Signal) func() {
+		return func() {
+			_ = held.Control(func(fd uintptr) {
+				_ = unix.PidfdSendSignal(int(fd), signal, nil, 0) //nolint:gosec // a descriptor fits
+			})
+		}
+	}
+
+	return runnerProcess{gone: gone, kill: send(unix.SIGKILL), tell: send(unix.SIGTERM)}, nil
 }
 
 // spawnRunner starts the program of a runner on dir, as this process's child that dies with it.

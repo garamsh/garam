@@ -33,6 +33,10 @@ func TestMain(m *testing.M) {
 			os.Exit(guest.Main(os.Args[2:], os.Stderr))
 		case "workspace-runner":
 			os.Exit(RunnerMain(os.Args[2:], os.Stderr))
+		case "test-runner":
+			os.Exit(testRunner(os.Args[2]))
+		case "adapter":
+			os.Exit(testAdapter())
 		case "follow-links":
 			os.Exit(followLinks(os.Args[2:]))
 		case "egress-connect":
@@ -245,6 +249,7 @@ func testConfig(t *testing.T) Config {
 		Place:      "test",
 		StateDir:   filepath.Join(root, "state"),
 		RuntimeDir: filepath.Join(root, "run"),
+		RunnersDir: filepath.Join(root, "runners"),
 		Helper:     helper,
 		HelperArgs: []string{"sandbox-guest"},
 		RunnerArgs: []string{"workspace-runner"},

@@ -323,3 +323,19 @@ func TestRename_ChangesTheNameAloneAndOfABotAlone(t *testing.T) {
 	assert.Contains(t, all, participant.Participant{ID: bot.ID, Kind: participant.KindBot, Name: "Reviewer",
 		Role: bot.Role, Harness: bot.Harness})
 }
+
+// A bot made to require a sandbox is declared so, from the first
+// declaration of it.
+func TestCreateBot_DeclaresWhetherTheBotRequiresASandbox(t *testing.T) {
+	daemon := &bots{held: map[string]bool{}}
+	s := serviceOver(t, daemon)
+
+	for _, sandboxed := range []bool{true, false} {
+		_, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira", Sandboxed: sandboxed})
+		require.NoError(t, err)
+	}
+
+	require.Len(t, daemon.declared, 2)
+	assert.True(t, daemon.declared[0].Sandboxed)
+	assert.False(t, daemon.declared[1].Sandboxed)
+}

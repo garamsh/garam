@@ -693,7 +693,8 @@ func seatsBots(all []Registration) []Registration {
 
 // keepSandboxed has the seats' bots require a sandbox, and stops them on
 // a PC that runs bots with none. It asks garam nothing, so a PC cut off
-// or signed out does it too.
+// or signed out does it too. A bot a change is under way for is left to
+// the next time, so that nothing here waits for a bot's task.
 func (s *service) keepSandboxed(ctx context.Context, all []Registration) error {
 	all = seatsBots(all)
 	if len(all) == 0 {
@@ -701,7 +702,7 @@ func (s *service) keepSandboxed(ctx context.Context, all []Registration) error {
 	}
 	var failed error
 	for _, r := range all {
-		if err := s.hub.RequireSandbox(ctx, r.Bot); err != nil {
+		if err := s.hub.RequireSandbox(ctx, r.Bot); err != nil && !errors.Is(err, ErrBotBusy) {
 			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("keep the seat's bot %q in a sandbox", r.Name)))
 		}
 	}

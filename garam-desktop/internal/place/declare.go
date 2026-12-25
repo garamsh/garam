@@ -335,17 +335,22 @@ const sandboxRequiredSince = "0.29.0"
 // RequireSandbox has the Bot name require a sandbox, so that the daemon
 // runs it in none of developer mode's workspaces. It is written without
 // stopping the Bot: the daemon reads it at the Bot's next workspace
-// request. A Bot that requires one already is left alone.
+// request. A Bot that requires one already is left alone. It waits for
+// no other change of the Bot: while one is under way it is ErrBotBusy.
 func (c *Client) RequireSandbox(ctx context.Context, name string) error {
-	if c.guard.isDeleting(name) {
-		return errorx.Wrap(ErrBotBusy, name)
-	}
-	end, err := c.guard.turn(ctx, name)
-	if err != nil {
+	before, err := c.Describe(ctx, name)
+	if err != nil || before.RequiresSandbox() {
 		return err
 	}
+	end, free := c.guard.tryTurn(name)
+	if !free || c.guard.isDeleting(name) {
+		if free {
+			end()
+		}
+		return errorx.Wrap(ErrBotBusy, name)
+	}
 	defer end()
-	before, err := c.Describe(ctx, name)
+	before, err = c.Describe(ctx, name)
 	if err != nil {
 		return err
 	}
@@ -355,12 +360,17 @@ func (c *Client) RequireSandbox(ctx context.Context, name string) error {
 	if before.RequiresSandbox() {
 		return nil
 	}
-	return c.replaceBot(ctx, name, func(bot *declared.Bot) {
-		if bot.Annotations == nil {
-			bot.Annotations = map[string]string{}
-		}
-		bot.Annotations[v1alpha1.SandboxAnnotation] = "true"
-	})
+	return c.replaceBot(ctx, name, requireSandbox)
+}
+
+// RequiringSandbox declares a new Bot that requires a sandbox.
+func RequiringSandbox() CreateOption { return requireSandbox }
+
+func requireSandbox(bot *declared.Bot) {
+	if bot.Annotations == nil {
+		bot.Annotations = map[string]string{}
+	}
+	bot.Annotations[v1alpha1.SandboxAnnotation] = "true"
 }
 
 // RequiresSandbox says the Bot runs in no workspace without a sandbox.

@@ -75,7 +75,11 @@ func (b *Bots) Declare(ctx context.Context, d participant.Declaration) error {
 		}
 		settings.Environment.Size = kind.Class()
 	}
-	_, err := b.client.CreateBot(ctx, d.Name, settings, place.DeclaredAs(d.ID))
+	opts := []place.CreateOption{place.DeclaredAs(d.ID)}
+	if d.Sandboxed {
+		opts = append(opts, place.RequiringSandbox())
+	}
+	_, err := b.client.CreateBot(ctx, d.Name, settings, opts...)
 	if errors.Is(err, place.ErrExists) {
 		return fmt.Errorf("%w: %w", participant.ErrTaken, err)
 	}

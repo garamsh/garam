@@ -99,6 +99,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   (`MessageService.MarkChatRead`), and `Conversations` answers each
   one's unread count
   ([ADR 0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)).
+  The answer to the owner's own chat may come with what the engine
+  suggests they say next, which the hub holds in memory and the page
+  reads on the chat's last entry; a bot's setting, on unless turned
+  off, stops the hub asking
+  ([ADR 0424](./adr/0424-a-chats-next-message-suggestion-is-the-engines-own-shown-to-the-person-of-the-conversation-and-stored-nowhere.md)).
 - The owner's chat carries up to 10 files, each up to 10 MiB and all up
   to 25 MiB (`MessageService.SendMessageWithFiles`). The hub keeps each
   file's name, type and bytes in `message_files` with the message; an

@@ -31,7 +31,9 @@ func (askWorld) Active(context.Context, string) (registeredbot.Registration, boo
 	return registeredbot.Registration{}, false, nil
 }
 
-func (w *askWorld) SendMessageWithFiles(_ context.Context, bot, body string, files []message.Upload) (message.Message, error) {
+func (w *askWorld) SendMessageWithFiles(
+	_ context.Context, bot, body, _ string, files []message.Upload,
+) (message.Message, error) {
 	w.sent = append(w.sent, bot+" "+body+" "+files[0].Name)
 	return message.Message{ID: "m"}, nil
 }

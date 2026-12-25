@@ -2457,3 +2457,68 @@ test.each([
   expect(screen.getByLabelText("Paste the code")).toBeDefined();
   expect(scrolled.length > before).toBe(follows);
 });
+
+test("draws what a message quotes on it, and nothing on the answer", async () => {
+  openPlaced({
+    conversation: async () => [
+      asked("1", "report"),
+      replied("2", "1"),
+      asked("3", "why?", { repliedTo: "2" }),
+      replied("4", "3"),
+    ],
+  });
+  await screen.findByText("why?");
+
+  // Once as the answer itself and once as the quote of it.
+  expect(screen.getAllByText("done", { exact: false })).toHaveLength(3);
+  expect(screen.getAllByText("report", { exact: false })).toHaveLength(1);
+});
+
+test("quotes the message chosen to reply to, and sends it with the next one", async () => {
+  const send = vi.fn(async () => {});
+  openPlaced({
+    send,
+    conversation: async () => [asked("1", "report"), replied("2", "1")],
+  });
+  await screen.findByText("done");
+
+  // The answer is not drawn as a quote of what it answers.
+  expect(screen.queryByRole("button", { name: "Do not reply" })).toBeNull();
+  fireEvent.click(screen.getAllByRole("button", { name: "Reply" })[1]);
+  fireEvent.click(screen.getByRole("button", { name: "Do not reply" }));
+  expect(screen.queryByRole("button", { name: "Do not reply" })).toBeNull();
+  fireEvent.click(screen.getAllByRole("button", { name: "Reply" })[1]);
+  fireEvent.change(screen.getByLabelText(`Message to ${placed.name}`), {
+    target: { value: "why?" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  await waitFor(() =>
+    expect(send).toHaveBeenCalledWith(placed.grn, "why?", "2"),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Do not reply" })).toBeNull(),
+  );
+});
+
+test("draws a quote in plain words, and keeps it once its message is no longer read", async () => {
+  const send = vi.fn(async () => {});
+  let said = [asked("1", "**sales** `rose`")];
+  openPlaced({ send, conversation: async () => said });
+  fireEvent.click(await screen.findByRole("button", { name: "Reply" }));
+  expect(screen.getByText("sales rose")).toBeDefined();
+
+  said = [asked("9", "later", { repliedTo: "0" })];
+  await screen.findByText("later", {}, { timeout: 4_000 });
+  // What the server does not say is only that this is a reply.
+  expect(screen.getAllByText("Reply", { selector: "span" })).toHaveLength(1);
+  expect(screen.getByText("sales rose")).toBeDefined();
+  fireEvent.change(screen.getByLabelText(`Message to ${placed.name}`), {
+    target: { value: "why?" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  await waitFor(() =>
+    expect(send).toHaveBeenCalledWith(placed.grn, "why?", "1"),
+  );
+});

@@ -107,7 +107,7 @@ func TestMessageService_ChatsWithAClusterBotOnThePlatformAndNotInTheHub(t *testi
 	chat := &platformChat{}
 	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chat)
 
-	sent, err := s.SendMessage(t.Context(), clusterHelper, "summarize the release")
+	sent, err := s.SendMessage(t.Context(), clusterHelper, "summarize the release", "")
 	require.NoError(t, err)
 	assert.Equal(t, message.Message{
 		ID: "m-1", Kind: message.KindChat, Sender: participant.OwnerID, Recipient: clusterHelper,
@@ -125,7 +125,7 @@ func TestMessageService_ChatsWithAClusterBotOnThePlatformAndNotInTheHub(t *testi
 	require.NoError(t, err)
 	assert.Equal(t, "look at your tasks", chat.said[2].Body)
 
-	_, err = s.SendMessageWithFiles(t.Context(), clusterHelper, "with a file", []message.Upload{{Name: "a.txt"}})
+	_, err = s.SendMessageWithFiles(t.Context(), clusterHelper, "with a file", "", []message.Upload{{Name: "a.txt"}})
 	assert.ErrorIs(t, err, app.ErrClusterBotFiles)
 }
 
@@ -134,14 +134,14 @@ func TestMessageService_ChatsWithNoClusterBotWhileSignedOut(t *testing.T) {
 
 	_, err := s.ChatBots(t.Context(), "acme")
 	assert.ErrorIs(t, err, organization.ErrSignedOut)
-	_, err = s.SendMessage(t.Context(), clusterHelper, "hi")
+	_, err = s.SendMessage(t.Context(), clusterHelper, "hi", "")
 	assert.ErrorIs(t, err, organization.ErrSignedOut)
 }
 
 func TestMessageService_SendsAClusterBotsMessageAgainAsAReplyToIt(t *testing.T) {
 	chats := &platformChat{}
 	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chats)
-	first, err := s.SendMessage(t.Context(), clusterHelper, "report")
+	first, err := s.SendMessage(t.Context(), clusterHelper, "report", "")
 	require.NoError(t, err)
 
 	again, err := s.SendAgain(t.Context(), clusterHelper, first.ID)
@@ -149,6 +149,20 @@ func TestMessageService_SendsAClusterBotsMessageAgainAsAReplyToIt(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, "report", again.Body)
 	assert.Equal(t, first.ID, again.RepliedTo)
+}
+
+func TestMessageService_QuotesAMessageOfAClusterBotsChat(t *testing.T) {
+	chats := &platformChat{said: []account.ChatMessage{{
+		ID: "m-9", Sender: "grn:root/iam/user/u-1", Recipient: clusterHelper, Body: "why?", RepliedTo: "m-8",
+		Quoted: &account.ChatQuote{Sender: clusterHelper, Body: "sales rose"},
+	}}}
+	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chats)
+
+	got, err := s.Conversation(t.Context(), clusterHelper)
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, &message.Quoted{Sender: clusterHelper, Body: "sales rose"}, got[0].Quoted)
 }
 
 func TestOrgChats_ReadsEveryOrganizationOrOne(t *testing.T) {

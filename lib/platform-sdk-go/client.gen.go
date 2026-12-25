@@ -4657,7 +4657,7 @@ type ChatStep struct {
 	// Server True for a tool of a tool server.
 	Server *bool `json:"server,omitempty"`
 
-	// StartedAt By the clock of the place that runs the bot, as `endedAt` is.
+	// StartedAt By garam's clock, as `endedAt` is: the place that runs the bot tells its own, and garam moves it.
 	StartedAt time.Time     `json:"startedAt"`
 	State     ChatStepState `json:"state"`
 
@@ -4686,7 +4686,7 @@ type ChatWork struct {
 	// Name The name the bot gave it.
 	Name *string `json:"name,omitempty"`
 
-	// NewsAt When the engine last sent anything.
+	// NewsAt When the engine last sent anything, by garam's clock: the place that runs the bot tells its own, and garam moves it.
 	NewsAt *time.Time `json:"newsAt,omitempty"`
 
 	// Progress How many are done of how many, where the bot said.
@@ -10076,7 +10076,7 @@ type WorkName struct {
 	// Id Drawn at random by the PC, and derived from nothing.
 	Id string `json:"id"`
 
-	// Name The name the bot gave the work, one line. Every character of it draws something: a control or format character, a line or paragraph separator, a private or unassigned code point, a variation selector, a filler drawn as a blank and U+2800 are refused 400, so a PC leaves them out before it sends.
+	// Name The name the bot gave the work, one line. garam leaves out every character that draws nothing (a control or format character, a private or unassigned code point, a variation selector, a filler drawn as a blank, U+2800), and keeps no entry of a name with nothing left.
 	Name string `json:"name"`
 
 	// StartedSecondsAgo How long before this request the work began.
@@ -12895,7 +12895,7 @@ type ClientInterface interface {
 	//
 	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 	//
-	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
+	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
 	//
 	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 	//
@@ -12910,7 +12910,7 @@ type ClientInterface interface {
 	//
 	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 	//
-	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
+	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
 	//
 	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 	//
@@ -19156,7 +19156,7 @@ func (c *Client) ListMyWorkNames(ctx context.Context, params *ListMyWorkNamesPar
 //
 // The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 //
-// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
+// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
 //
 // The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 //
@@ -19181,7 +19181,7 @@ func (c *Client) ReportMyWorkNamesWithBody(ctx context.Context, contentType stri
 //
 // The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 //
-// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
+// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
 //
 // The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 //
@@ -51605,7 +51605,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 	//
-	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
+	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
 	//
 	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 	//
@@ -51620,7 +51620,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 	//
-	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
+	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
 	//
 	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 	//
@@ -89182,7 +89182,7 @@ func (c *ClientWithResponses) ListMyWorkNamesWithResponse(ctx context.Context, p
 //
 // The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 //
-// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
+// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
 //
 // The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 //
@@ -89203,7 +89203,7 @@ func (c *ClientWithResponses) ReportMyWorkNamesWithBodyWithResponse(ctx context.
 //
 // The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 //
-// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
+// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
 //
 // The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 //

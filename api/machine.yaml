@@ -3406,12 +3406,19 @@ components:
       description: >-
         What changed of a turn's work since the last report. A member left
         out stands as garam holds it. A report with no step and no other
-        member but `claim_id` changes nothing.
-      required: [claim_id]
+        member but `claim_id` and `sentAt` changes nothing.
+      required: [claim_id, sentAt]
       properties:
         claim_id:
           type: string
           description: The `claim_id` the turn was handed out with.
+        sentAt:
+          type: string
+          format: date-time
+          description: >-
+            The process's present time as it sends. garam moves every
+            time of the report onto its own clock by the difference, so
+            the times it answers a person are its own.
         name:
           type: string
           description: >-

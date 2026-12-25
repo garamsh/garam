@@ -870,7 +870,7 @@ type BotChatWorkProgress struct {
 	Done  int `json:"done"`
 }
 
-// BotChatWorkReport What changed of a turn's work since the last report. A member left out stands as garam holds it. A report with no step and no other member but `claim_id` changes nothing.
+// BotChatWorkReport What changed of a turn's work since the last report. A member left out stands as garam holds it. A report with no step and no other member but `claim_id` and `sentAt` changes nothing.
 type BotChatWorkReport struct {
 	// ClaimId The `claim_id` the turn was handed out with.
 	ClaimId string `json:"claim_id"`
@@ -886,6 +886,9 @@ type BotChatWorkReport struct {
 
 	// Progress How many are done of how many, where the bot said.
 	Progress *BotChatWorkProgress `json:"progress,omitempty"`
+
+	// SentAt The process's present time as it sends. garam moves every time of the report onto its own clock by the difference, so the times it answers a person are its own.
+	SentAt time.Time `json:"sentAt"`
 
 	// Steps The steps that changed since the last report.
 	Steps *[]BotChatStep `json:"steps,omitempty"`

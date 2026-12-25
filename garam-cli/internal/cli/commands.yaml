@@ -93,6 +93,7 @@ rows:
   acceptBotSeatTerms: ""
   applyForBotSeat: ""
   declineBotSeatTerms: ""
+  getChatWork: steps
   listBotCoworkNotices: notices
   listBotCoworkTasks: tasks
   listContacts: own

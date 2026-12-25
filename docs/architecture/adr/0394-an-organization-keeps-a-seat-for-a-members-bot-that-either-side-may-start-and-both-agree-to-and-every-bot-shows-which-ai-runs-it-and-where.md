@@ -1,9 +1,10 @@
 # ADR 0394: An organization keeps a seat for a member's bot, that either side may start and both agree to, and every bot shows which AI runs it and where
 
-> Status: accepted, not built; supersedes ADR-0251 decisions 3, 5 and
-> 10, ADR-0335 decisions 1, 3 and 5, and ADR-0258's removal of a bot
-> whose registration ended; amends ADR-0276, ADR-0295 decision 4 and
-> ADR-0309
+> Status: accepted; the seats are in the contract and not served;
+> supersedes ADR-0251 decisions 3, 5 and 10, ADR-0335 decisions 1, 3
+> and 5, and ADR-0258's removal of a bot whose registration ended;
+> amends ADR-0276, ADR-0295 decision 4 and ADR-0309; superseded in part
+> by ADR-0412 (decision 19)
 > Date: 2026-12-22
 
 The owner's decision of 2026-12-22 (sauce), with its answers of the same
@@ -715,3 +716,30 @@ failure, which changes nothing.
 - People ask why a bot is quiet, and it was waiting for a sign-in.
 - An update of Claude Code stops reading the variable that names the
   login folder.
+
+## Errata
+
+- 2026-12-23 — decision 16 has the bot's four chat routes go, as if they
+  served only a member's chat with the bot. `postBotChatMessage` is also
+  how a bot says something to a member by its tool `send_chat`, on a
+  cluster and on a PC. The PM settled what follows:
+  - A bot on a cluster uses it as now.
+  - A bot in a seat has no live chat with the organization's members.
+    garam-server refuses the chat a person starts and the one the bot
+    opens by `send_chat`: a member could answer what the bot opened, and
+    that is a chat. The refusal says in one sentence to use `send_mail`.
+    The owner's chat with the bot is the PC's and stays.
+  - The tool's words point a bot in a seat to `send_mail` from the
+    start, in the release that has the seats' screens.
+  - Nothing calls `listBotChats`, `listBotChatMessages` and
+    `readBotChat`. They are deprecated with the six operations of
+    decision 21, and all nine are removed later and not with the seats.
+- 2026-12-23 — §What an installed 0.1.0 desktop meets has the six old
+  operations answer 410 from the seats' release. The apps in use then
+  have no seat screens, so nobody could register a bot or fill a seat
+  until they are updated. The 410 is turned on once the desktop and the
+  console with those screens are out, and until then the six answer as
+  they did.
+- 2026-12-23 — the same section names 0.1.0 as the version to try before
+  the server is released. 0.1.1 came out since and 0.1.2 comes before
+  the seats, and each is installed and run against it in the same way.

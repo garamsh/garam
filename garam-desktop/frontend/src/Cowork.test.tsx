@@ -1677,3 +1677,109 @@ test("files sent into a drawer have the pages read once, after the last", async 
   await waitFor(() => expect(list.mock.calls.length).toBe(before + 1));
   expect(started).toHaveLength(3);
 });
+
+test("a page is saved as its parent's template and another page there starts from it", async () => {
+  const space = fakeCowork([
+    coworkNode("Notes"),
+    coworkNode("Notes/Monday", NodeType.NodePage, { body: "Agenda" }),
+    coworkNode("Notes/Tuesday"),
+  ]);
+  const open = show(space, "You", "");
+  open({ id: "n-Notes/Monday" });
+  await screen.findByText("Agenda");
+  await more();
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: /Save as template/ }),
+  );
+  expect(await screen.findByText("Saved as a template")).toBeTruthy();
+  expect((await space.pages.get("n-Notes")).sheet.template).toContain("Agenda");
+
+  open({ id: "n-Notes/Tuesday" });
+  // The page's own comes before the built-in ones.
+  const list = (await screen.findByText("Meeting notes")).closest("ul")!;
+  const first = within(list).getAllByRole("button")[0]!;
+  expect(first.textContent).toBe("Template of Notes");
+  fireEvent.click(first);
+  await waitFor(async () =>
+    expect((await space.pages.get("n-Notes/Tuesday")).body).toContain("Agenda"),
+  );
+  expect(screen.queryByText("Saved as a template")).toBeNull();
+});
+
+test("a page with none above it is not offered to be saved as a template", async () => {
+  const space = fakeCowork([
+    coworkNode("Plan", NodeType.NodePage, { body: "Agenda" }),
+  ]);
+  show(space)({ id: "n-Plan" });
+  await screen.findByText("Agenda");
+  await more();
+  await screen.findByRole("menuitem", { name: /Duplicate/ });
+  expect(
+    screen.queryByRole("menuitem", { name: /Save as template/ }),
+  ).toBeNull();
+});
+
+test("saving over a template asks first and keeps it on a no", async () => {
+  const space = fakeCowork([
+    coworkNode("Notes"),
+    coworkNode("Notes/Monday", NodeType.NodePage, { body: "Agenda" }),
+  ]);
+  const before = await space.pages.get("n-Notes");
+  await space.pages.setSheet(
+    "n-Notes",
+    { ...before.sheet, template: "Kept" },
+    before.version,
+  );
+  show(space)({ id: "n-Notes/Monday" });
+  await screen.findByText("Agenda");
+  const save = async () => {
+    await more();
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: /Save as template/ }),
+    );
+    return screen.findByRole("dialog", { name: "Replace Template of Notes?" });
+  };
+  const kept = async () => (await space.pages.get("n-Notes")).sheet.template;
+  fireEvent.click(
+    within(await save()).getByRole("button", { name: "Keep it" }),
+  );
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await kept()).toBe("Kept");
+  fireEvent.click(
+    within(await save()).getByRole("button", { name: "Replace" }),
+  );
+  await waitFor(async () => expect(await kept()).toContain("Agenda"));
+});
+
+test.each([
+  ["under a page the person may only view", { role: "view" }],
+  ["in the trash", { trashed: true }],
+])("a page %s is not offered to be saved as a template", async (_, how) => {
+  const space = fakeCowork([
+    coworkNode("Notes"),
+    coworkNode("Notes/Monday", NodeType.NodePage, { body: "Agenda" }),
+  ]);
+  const at = "role" in how ? "n-Notes" : "n-Notes/Monday";
+  const as = <T extends { id: string }>(page: T): T =>
+    page.id !== at
+      ? page
+      : {
+          ...page,
+          ...("role" in how ? how : { trashedAt: "2026-12-01T00:00:00Z" }),
+        };
+  const { get, list } = space.pages;
+  vi.spyOn(space.pages, "get").mockImplementation(async (id) =>
+    as(await get.call(space.pages, id)),
+  );
+  vi.spyOn(space.pages, "list").mockImplementation(async (...of) => {
+    const read = await list.apply(space.pages, of);
+    return { ...read, pages: read.pages.map(as) };
+  });
+  show(space)({ id: "n-Notes/Monday" });
+  await screen.findByText("Agenda");
+  await more();
+  await screen.findByRole("menu");
+  expect(
+    screen.queryByRole("menuitem", { name: /Save as template/ }),
+  ).toBeNull();
+});

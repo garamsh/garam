@@ -171,6 +171,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.onlyYou": "나만",
   "cowork.youAnd": "나 외 {n}명",
   "cowork.earlierComments": "이전 댓글은 공유되지 않음",
+  "cowork.templateSaved": "템플릿으로 저장했습니다",
+  "cowork.templateOf": "{name}의 템플릿",
   "cowork.copyUnread": "공유 사본의 댓글을 읽지 못했습니다.",
   "cowork.ownUnread": "이 PC의 댓글을 읽지 못했습니다.",
   "cowork.forgetShare": "공유 표시 잊기",

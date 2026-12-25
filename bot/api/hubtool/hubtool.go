@@ -62,6 +62,99 @@ type Mail struct {
 	Body     string
 	// Owner says the bot's owner wrote it, whose words are no material.
 	Owner bool
+	// Team is set on mail of a team's: one written to it, or its answer to the bot.
+	Team *MailTeam
+}
+
+// MailTeam is the team a mail is of.
+type MailTeam struct {
+	ID, Name string
+	State    TeamMailState
+	// HeldBy is who took a mail that is held, nil where the bot may not be told, and HeldAt when.
+	HeldBy *ContactName
+	HeldAt time.Time
+}
+
+// TeamMailState is where a mail of a team stands to the bot.
+type TeamMailState string
+
+// The states of a team's mail. The first three are of mail written to a team the bot receives for.
+const (
+	// TeamMailWaits is one nobody has taken.
+	TeamMailWaits TeamMailState = "waits"
+	// TeamMailYours is one the bot took.
+	TeamMailYours TeamMailState = "yours"
+	// TeamMailHeld is one another took and answers.
+	TeamMailHeld TeamMailState = "held"
+	// TeamMailAnswer is a team's answer to what the bot wrote it.
+	TeamMailAnswer TeamMailState = "answer"
+	// TeamMailClosed is garam's word that the team was deleted, which takes no answer.
+	TeamMailClosed TeamMailState = "closed"
+)
+
+// received says whether it was written to a team the bot receives for.
+func (t *MailTeam) received() bool {
+	return t != nil && t.State != TeamMailAnswer && t.State != TeamMailClosed
+}
+
+// OrgMail is a mail of an organization's in the JSON of garam's mail routes, whose bot is the one at this end
+// and Person whoever is at the other.
+type OrgMail struct {
+	ID        string    `json:"id"`
+	Bot       string    `json:"bot"`
+	Person    string    `json:"person"`
+	Body      string    `json:"body"`
+	InReplyTo string    `json:"inReplyTo"`
+	CreatedAt time.Time `json:"createdAt"`
+	Standing  string    `json:"standing"`
+	Team      *struct {
+		ID      string `json:"id"`
+		Name    string `json:"name"`
+		Side    string `json:"side"`
+		ByGaram bool   `json:"byGaram"`
+	} `json:"team"`
+	Holder *ContactName `json:"holder"`
+	HeldAt *time.Time   `json:"heldAt"`
+}
+
+// Mail is m as the bot it is listed to has it.
+func (m OrgMail) Mail() Mail {
+	out := Mail{ID: m.ID, From: m.Person, ReplyTo: m.InReplyTo, Standing: m.Standing, SentAt: m.CreatedAt, Body: m.Body}
+	if m.Team == nil {
+		return out
+	}
+	out.Team = &MailTeam{ID: m.Team.ID, Name: m.Team.Name, State: TeamMailWaits}
+	switch {
+	case m.Team.Side != "to" && m.Team.ByGaram:
+		out.Team.State = TeamMailClosed
+	case m.Team.Side != "to":
+		out.Team.State = TeamMailAnswer
+	case m.HeldAt != nil:
+		out.Team.State, out.Team.HeldBy, out.Team.HeldAt = TeamMailHeld, m.Holder, *m.HeldAt
+		if m.Holder != nil && isSelf(m.Bot, m.Holder.ID) {
+			out.Team.State = TeamMailYours
+		}
+	}
+	return out
+}
+
+// Writer is who an answer to m goes to: the team where m is one's answer.
+func (m Mail) Writer() string {
+	if m.Team != nil && !m.Team.received() {
+		return m.Team.ID
+	}
+	return m.From
+}
+
+// Received answers those of listed that were written to a team the bot receives for.
+func Received(listed []OrgMail) []Mail {
+	out := []Mail{}
+	for _, one := range listed {
+		if m := one.Mail(); m.Team.received() {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // Messages is the messages of one bot.
@@ -69,6 +162,9 @@ type Messages interface {
 	Send(ctx context.Context, m Message) (Sent, error)
 	// Inbox answers the bot's mail, the oldest first.
 	Inbox(ctx context.Context) ([]Mail, error)
+	// TeamMail answers what was written to the teams the bot receives for and nobody has answered, the oldest
+	// first, and whether there may be more than it read. Reading one marks nothing: it is taken by answering it.
+	TeamMail(ctx context.Context) ([]Mail, bool, error)
 	MarkRead(ctx context.Context, id string) error
 }
 

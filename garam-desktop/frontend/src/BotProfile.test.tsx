@@ -184,10 +184,9 @@ async function openBot(core: Core) {
   render(<App core={core} />);
   fireEvent.click(screen.getByRole("button", { name: "My bots" }));
   fireEvent.click(
-    within(await screen.findByRole("navigation", { name: "Bots" })).getByRole(
-      "button",
-      { name: /^reviewer/ },
-    ),
+    within(
+      await screen.findByRole("navigation", { name: "My bots" }),
+    ).getByRole("button", { name: /^reviewer/ }),
   );
 }
 
@@ -211,7 +210,8 @@ const press = (name: string) =>
     fireEvent.click(screen.getByRole("button", { name }));
   });
 
-const row = () => screen.getByRole("navigation", { name: "Bots" }).textContent;
+const row = () =>
+  screen.getByRole("navigation", { name: "My bots" }).textContent;
 
 test("shows the task in hand and the finished ones with outcomes", async () => {
   const core = fake(busy);
@@ -279,6 +279,30 @@ test("shows the bot's engine", async () => {
     (await screen.findByRole<HTMLSelectElement>("combobox", { name: "Engine" }))
       .value,
   ).toBe("claude-code");
+});
+
+test("shows one engine row however often the profile is drawn", async () => {
+  const core = fake(busy);
+  const drawn = () => (
+    <BotProfile
+      name="reviewer"
+      bot={{ ...busy }}
+      now={0}
+      core={core}
+      changed={() => {}}
+      paused={() => {}}
+      close={() => {}}
+    />
+  );
+  const { rerender } = render(drawn());
+  await settings("Model");
+  await screen.findByRole("combobox", { name: "Engine" });
+
+  // Each drawing is let finish: a row reads its engine before it shows.
+  await act(async () => rerender(drawn()));
+  await act(async () => rerender(drawn()));
+
+  expect(screen.getAllByRole("combobox", { name: "Engine" })).toHaveLength(1);
 });
 
 test("asks the bot to check its tasks from its profile", async () => {
@@ -562,7 +586,7 @@ test("opens the profile beside the list, with Chat, and closes it", async () => 
   expect(within(profile).getByRole("button", { name: "Chat" })).toBeDefined();
   // The list marks the bot whose profile is open, and only it.
   expect(
-    within(screen.getByRole("navigation", { name: "Bots" }))
+    within(screen.getByRole("navigation", { name: "My bots" }))
       .getByRole("button", { name: /^reviewer/ })
       .getAttribute("aria-current"),
   ).toBe("true");
@@ -573,7 +597,7 @@ test("opens the profile beside the list, with Chat, and closes it", async () => 
     screen.queryByRole("complementary", { name: "Profile of reviewer" }),
   ).toBeNull();
   expect(
-    within(screen.getByRole("navigation", { name: "Bots" }))
+    within(screen.getByRole("navigation", { name: "My bots" }))
       .getByRole("button", { name: /^reviewer/ })
       .getAttribute("aria-current"),
   ).toBeNull();

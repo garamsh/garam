@@ -116,15 +116,55 @@ func (b BotContacts) Find(ctx context.Context, bot string, s hubtool.ContactSear
 	return out, err
 }
 
+// teamPages is how many pages of a hundred the mail of the teams a bot
+// receives for is read from.
+const teamPages = 10
+
+// TeamMail implements bottool.Contacts. A garam of before a team's mail
+// lists the bot's own alone.
+func (b BotContacts) TeamMail(ctx context.Context, bot string) ([]hubtool.Mail, bool, error) {
+	api, a, err := BotTasks(b).as(ctx, bot, actionMessageSend)
+	if err != nil {
+		return nil, false, err
+	}
+	var out []hubtool.Mail
+	params := platformsdk.ListRegisteredBotMailParams{TeamMail: new(true)}
+	for range teamPages {
+		resp, err := api.ListRegisteredBotMailWithResponse(ctx, a.Organization, a.Slug, &params)
+		if err != nil {
+			return nil, false, errorx.Wrap(err, "list the mail of the bot's teams", errorx.KindUnavailable)
+		}
+		if resp.JSON200 == nil {
+			return nil, false, garamRefused(resp.HTTPResponse, resp.Body)
+		}
+		var listed []hubtool.OrgMail
+		if err := convert(resp.JSON200.Mail, &listed); err != nil {
+			return nil, false, err
+		}
+		out = append(out, hubtool.Received(listed)...)
+		if resp.JSON200.NextPageToken == nil {
+			return out, false, nil
+		}
+		params.PageToken = resp.JSON200.NextPageToken
+	}
+	return out, true, nil
+}
+
 // Write implements bottool.Contacts.
 func (b BotContacts) Write(ctx context.Context, bot string, to hubtool.Addressee, m hubtool.Message) (hubtool.Sent, error) {
-	api, a, err := BotTasks(b).as(ctx, bot, actionMessageSend)
+	scope := []string{actionMessageSend}
+	if to.Team {
+		// garam names who receives to one that may read the team.
+		scope = append(scope, "iam:group.read")
+	}
+	api, a, err := BotTasks(b).as(ctx, bot, scope...)
 	if err != nil {
 		return hubtool.Sent{}, err
 	}
 	body := platformsdk.BotMailBody{Body: m.Text}
 	var (
 		id     string
+		note   string
 		answer *http.Response
 		said   []byte
 	)
@@ -133,6 +173,27 @@ func (b BotContacts) Write(ctx context.Context, bot string, to hubtool.Addressee
 		resp, sendErr := api.PostBotChatMessageWithResponse(ctx, a.Organization, a.Slug, platformsdk.ChatDraft{
 			To: m.To, Body: m.Text, RepliedTo: optional(m.ReplyTo),
 		})
+		if err = sendErr; err == nil {
+			if answer, said = resp.HTTPResponse, resp.Body; resp.JSON201 != nil {
+				id = resp.JSON201.Id
+			}
+		}
+	case to.Team:
+		resp, sendErr := api.SendTeamMailWithResponse(ctx, a.Organization, to.Slug, platformsdk.TeamMailBody{
+			Body: m.Text, InReplyTo: optional(m.ReplyTo),
+		})
+		if err = sendErr; err == nil {
+			if answer, said = resp.HTTPResponse, resp.Body; resp.JSON201 != nil {
+				id = resp.JSON201.Id
+				var by *hubtool.ContactName
+				if r := resp.JSON201.ReceivedBy; r != nil {
+					by = &hubtool.ContactName{ID: r.Id}
+				}
+				note = hubtool.TeamNote(m.To, by)
+			}
+		}
+	case m.ReplyTo != "":
+		resp, sendErr := api.ReplyRegisteredBotMailWithResponse(ctx, a.Organization, a.Slug, m.ReplyTo, body)
 		if err = sendErr; err == nil {
 			if answer, said = resp.HTTPResponse, resp.Body; resp.JSON201 != nil {
 				id = resp.JSON201.Id
@@ -157,7 +218,7 @@ func (b BotContacts) Write(ctx context.Context, bot string, to hubtool.Addressee
 	case err != nil:
 		return hubtool.Sent{}, lost(errorx.Wrap(err, "send the message", errorx.KindUnavailable))
 	case id != "":
-		return hubtool.Sent{ID: id, State: hubtool.StateSent}, nil
+		return hubtool.Sent{ID: id, State: hubtool.StateSent, Note: note}, nil
 	case answer.StatusCode >= http.StatusBadRequest && answer.StatusCode < http.StatusInternalServerError:
 		return hubtool.Sent{}, garamRefused(answer, said)
 	}

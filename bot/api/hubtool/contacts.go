@@ -67,6 +67,8 @@ type Contact struct {
 	Alike bool `json:"alike"`
 	// Path is the names of the teams a team stands under, the top one first.
 	Path []string `json:"path"`
+	// ReceivedBy is, of a team, the one whose contact reads what the bot sends it, nil where garam names none.
+	ReceivedBy *ContactName `json:"receivedBy"`
 }
 
 // ContactGroup is a team a contact is in.
@@ -138,10 +140,12 @@ type (
 		FilledBy   *nameFact  `json:"filledBy,omitempty"`
 		Vacant     bool       `json:"vacant,omitempty"`
 		// SendBy names the tools that reach it. Empty says that none does, so it is never left out.
-		SendBy   []string `json:"sendBy"`
-		Presence string   `json:"presence,omitempty"`
-		Match    string   `json:"match,omitempty"`
-		Alike    bool     `json:"alike,omitempty"`
+		SendBy []string `json:"sendBy"`
+		// MailNote says that somebody outside a team may read what is sent to it.
+		MailNote string `json:"mailNote,omitempty"`
+		Presence string `json:"presence,omitempty"`
+		Match    string `json:"match,omitempty"`
+		Alike    bool   `json:"alike,omitempty"`
 	}
 )
 
@@ -195,6 +199,9 @@ func contactOf(c Contact) contactFact {
 	}
 	if slices.Contains(c.Accepts, KindMail) {
 		out.SendBy = append(out.SendBy, SendMail)
+		if c.Kind == ContactTeam {
+			out.MailNote = TeamNote(c.ID, c.ReceivedBy)
+		}
 	}
 	if slices.Contains(c.Accepts, KindChat) {
 		out.SendBy = append(out.SendBy, SendChat)

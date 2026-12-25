@@ -168,6 +168,7 @@ func (l *taskLog) TaskEnded(o bot.TaskOutcome, _ []bot.TaskLink) {
 	l.note(string(o))
 }
 func (l *taskLog) Item(string, string, bot.TaskOutcome, []string) {}
+func (l *taskLog) Usage(agent.Usage)                              {}
 func (l *taskLog) note(s string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

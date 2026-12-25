@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/grn"
 )
 
 func (s *service) Deliver(ctx context.Context) error {
@@ -69,7 +71,7 @@ func (s *service) receive(ctx context.Context, r Registration, from string) erro
 			return err
 		}
 		if !done {
-			m, err := s.hub.Receive(ctx, r.Bot, from, mail.Person+":\n"+mail.Body, mail.Standing)
+			m, err := s.hub.Receive(ctx, r.Bot, from, written(mail), mail.Standing)
 			if err != nil {
 				return err
 			}
@@ -82,6 +84,71 @@ func (s *service) receive(ctx context.Context, r Registration, from string) erro
 		}
 	}
 	return nil
+}
+
+// closedMark follows the address of a team that was deleted, where the
+// person who answered stands otherwise.
+const closedMark = " [closed]"
+
+// written is the body the hub keeps of mail: who wrote it on the first
+// line, a team's address before the member who answered for it.
+func written(m Mail) string {
+	switch {
+	case m.Team == "":
+		return m.Person + ":\n" + m.Body
+	case m.Closed:
+		return m.Team + closedMark + ":\n" + m.Body
+	case strings.HasSuffix(m.Team, "/"+m.Person):
+		return m.Team + ":\n" + m.Body
+	}
+	return m.Team + " (" + m.Person + "):\n" + m.Body
+}
+
+// WriterOf answers who wrote the mail the hub keeps as body: a person's
+// or a bot's identifier, or a team's address. It is false of a body the
+// carrier did not write.
+func WriterOf(body string) (string, bool) {
+	line, _, ok := strings.Cut(body, ":\n")
+	if strings.HasPrefix(line, "grn:") {
+		line, _, _ = strings.Cut(line, " ")
+	}
+	return line, ok
+}
+
+// IsTeam says whether address is a team's, and no person's or bot's.
+func IsTeam(address string) bool {
+	g, err := grn.Parse(address)
+	return err == nil && g.ServiceType == "group"
+}
+
+// TeamOf answers the team whose answer the hub keeps as body, and
+// whether garam wrote it for one that was deleted. It is false of any
+// other mail.
+func TeamOf(body string) (team string, closed, ok bool) {
+	writer, ok := WriterOf(body)
+	if !ok || !IsTeam(writer) {
+		return "", false, false
+	}
+	return writer, strings.HasPrefix(body, writer+closedMark+":\n"), true
+}
+
+// Remote implements Service.
+func (s *service) Remote(ctx context.Context, bot, message string) (string, error) {
+	r, ok, err := s.Active(ctx, bot)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", ErrNotRegistered
+	}
+	remote, ok, err := s.repository.Remote(ctx, r.ID, message)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", ErrUnknown
+	}
+	return remote, nil
 }
 
 // reply tells the organization of what the bot answered to its mail. A

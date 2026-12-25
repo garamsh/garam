@@ -5,6 +5,7 @@ import { Rows } from "../components/rows-loading";
 import { cn } from "../lib/utils";
 import { useEnv } from "./env";
 import {
+  SettingsEmpty,
   SettingsFailure,
   SettingsGroup,
   SettingsPage,
@@ -50,7 +51,7 @@ export function OrganizationConnectors({
         {!clusters ? (
           !failure && <Rows label={t("prefs.reading")} rows={2} />
         ) : clusters.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{empty}</p>
+          <SettingsEmpty>{empty}</SettingsEmpty>
         ) : (
           <SettingsGroup>
             {clusters.map((one) => (

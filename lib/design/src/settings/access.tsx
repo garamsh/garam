@@ -1,6 +1,7 @@
 import { useEnv } from "./env";
 import {
   SettingsButton,
+  SettingsEmpty,
   SettingsFailure,
   SettingsGroup,
   SettingsPage,
@@ -58,9 +59,6 @@ export function AccessSettings({
   busy?: boolean;
 }) {
   const { t } = useEnv();
-  const none = (words: string) => (
-    <p className="text-sm text-muted-foreground">{words}</p>
-  );
   return (
     <SettingsPage title={t("prefs.access")}>
       <SettingsSection>
@@ -70,12 +68,16 @@ export function AccessSettings({
         {openingsFailure && (
           <SettingsFailure>{openingsFailure}</SettingsFailure>
         )}
-        {openings?.length === 0 && none(t("prefs.noOpenings"))}
+        {openings?.length === 0 && (
+          <SettingsEmpty>{t("prefs.noOpenings")}</SettingsEmpty>
+        )}
         {!!openings?.length && <Entries rows={openings} />}
       </SettingsSection>
       <SettingsSection id="audit-log" title={t("prefs.auditLog")}>
         {recordsFailure && <SettingsFailure>{recordsFailure}</SettingsFailure>}
-        {records?.length === 0 && !older && none(t("prefs.noAudit"))}
+        {records?.length === 0 && !older && (
+          <SettingsEmpty>{t("prefs.noAudit")}</SettingsEmpty>
+        )}
         {!!records?.length && <Entries rows={records} />}
         {older && (
           <SettingsButton

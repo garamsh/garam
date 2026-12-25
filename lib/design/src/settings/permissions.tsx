@@ -1,6 +1,7 @@
 import { useEnv } from "./env";
 import {
   SettingsButton,
+  SettingsEmpty,
   SettingsFailure,
   SettingsGroup,
   SettingsPage,
@@ -56,7 +57,7 @@ export function PermissionSettings({
       <SettingsSection id="rules" title={t("prefs.rules")}>
         {rulesFailure && <SettingsFailure>{rulesFailure}</SettingsFailure>}
         {rules?.length === 0 && (
-          <p className="text-sm text-muted-foreground">{t("prefs.noRules")}</p>
+          <SettingsEmpty>{t("prefs.noRules")}</SettingsEmpty>
         )}
         {!!rules?.length && box(rules)}
       </SettingsSection>

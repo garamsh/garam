@@ -4,6 +4,7 @@ import {
   CheckIcon,
   ChevronRightIcon,
   ChevronsUpDownIcon,
+  createLucideIcon,
   FileTextIcon,
   InboxIcon,
   MessageCircleIcon,
@@ -14,7 +15,12 @@ import {
   UsersIcon,
   type LucideIcon,
 } from "lucide-react";
-import type { ComponentPropsWithRef } from "react";
+import {
+  type ComponentPropsWithRef,
+  useCallback,
+  useEffect,
+  useRef,
+} from "react";
 
 import { UnreadDot } from "../components/unread-dot";
 import { openMore } from "../teams/context-menu";
@@ -27,6 +33,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
+import { MenuGroup, walkRows } from "./entry";
 import { useEnv } from "./env";
 import { type MenuPlace, Place } from "./place";
 import type { Word } from "./words";
@@ -91,6 +98,18 @@ export interface MenuOrg extends MenuPlace {
 const FOOT_ROW =
   "relative flex h-8.5 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current]:bg-sidebar-accent aria-[current]:font-semibold aria-[current]:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent max-md:h-11";
 
+// The settings' mark: a hub and eight spokes apart from it.
+const SettingsMark = createLucideIcon("settings-mark", [
+  ["circle", { cx: "12", cy: "12", r: "3", key: "hub" }],
+  [
+    "path",
+    {
+      d: "M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1",
+      key: "spokes",
+    },
+  ],
+]);
+
 // The row that opens the settings, above the person's name. An app
 // makes it what opens them: a button, or the trigger of its own menu.
 export function SettingsRow({
@@ -106,7 +125,7 @@ export function SettingsRow({
 }) {
   return (
     <button type="button" {...props} className={cn(FOOT_ROW, className)}>
-      <SettingsIcon
+      <SettingsMark
         aria-hidden
         className="size-4 shrink-0 text-muted-foreground"
       />
@@ -183,23 +202,46 @@ export function SpaceMenu({
     </span>
   );
   const group = (label: string, rows: readonly MenuRow[]) => (
-    <>
-      <p
-        aria-hidden
-        className="px-2.5 pt-1 pb-1.5 text-xs text-muted-foreground select-none"
-      >
-        {label}
-      </p>
-      <ul aria-label={label} className="flex flex-col">
-        {rows.map((row) => (
-          <Row key={row.key} row={row} />
-        ))}
-      </ul>
-    </>
+    <MenuGroup label={label}>
+      {rows.map((row) => (
+        <Row key={row.key} row={row} />
+      ))}
+    </MenuGroup>
   );
 
+  // Entering a screen's own menu and coming back take the focus with
+  // them: to the way back, and to the row it was entered by.
+  const root = useRef<HTMLDivElement>(null);
+  const by = useRef<string>(undefined);
+  const entered = !!inside;
+  const was = useRef(entered);
+  useEffect(() => {
+    if (was.current === entered) return;
+    was.current = entered;
+    const at = document.activeElement;
+    // Only where the menu had the focus, or lost it with its rows.
+    if (at && at !== document.body && !root.current?.contains(at)) return;
+    if (!by.current) return;
+    const to = entered ? "[data-back]" : `[data-row="${by.current}"]`;
+    root.current?.querySelector<HTMLElement>(to)?.focus();
+  }, [entered]);
+
+  // The groups come back scrolled as they were left.
+  const scrolled = useRef(0);
+  const restore = useCallback((list: HTMLElement | null) => {
+    if (list) list.scrollTop = scrolled.current;
+  }, []);
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div
+      ref={root}
+      className="flex min-h-0 flex-1 flex-col"
+      onClickCapture={(event) => {
+        const row = (event.target as Element).closest?.("[data-row]");
+        const key = row?.getAttribute("data-row");
+        if (!inside && key) by.current = key;
+      }}
+    >
       <div className="px-2 pt-2.5">
         {org ? (
           <DropdownMenu>
@@ -207,8 +249,8 @@ export function SpaceMenu({
               aria-label={t("shell.switchOrg", { name: org.name })}
               className="flex h-10 w-full min-w-0 items-center gap-2 rounded-lg px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent max-md:h-11"
             >
-              {badge(org, "size-6")}
-              <span className="min-w-0 truncate text-left text-sm font-semibold">
+              {badge(org, "size-6.5")}
+              <span className="min-w-0 truncate text-left text-[0.90625rem] font-semibold">
                 {org.name}
               </span>
               <ChevronsUpDownIcon
@@ -267,16 +309,17 @@ export function SpaceMenu({
         )}
       </div>
       {inside && (
-        <div className="flex items-center gap-1 px-2 pt-2">
+        <div className="flex h-11.5 shrink-0 items-center gap-0.5 px-2 pt-2.5">
           <Place
             to={inside.back}
+            data-back
             aria-label={t("shell.back")}
             title={t("shell.back")}
             className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:size-11"
           >
-            <ArrowLeftIcon aria-hidden className="size-4" />
+            <ArrowLeftIcon aria-hidden className="size-4.25" />
           </Place>
-          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-sidebar-accent-foreground">
+          <h2 className="min-w-0 flex-1 truncate text-name font-semibold text-sidebar-accent-foreground">
             {inside.title}
           </h2>
           {inside.action}
@@ -287,7 +330,7 @@ export function SpaceMenu({
           <button
             type="button"
             onClick={inside?.find ? inside.find.run : search}
-            className="flex h-8.5 w-full items-center gap-2 rounded-md border border-sidebar-border px-2.5 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:h-11"
+            className="flex h-8.5 w-full items-center gap-2.5 rounded-md border border-sidebar-border px-3 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:h-10"
           >
             <SearchIcon aria-hidden className="size-4 shrink-0" />
             <span className="flex-1 truncate text-left">
@@ -302,6 +345,16 @@ export function SpaceMenu({
         </div>
       )}
       <nav
+        // Each menu has a scroll of its own.
+        key={inside?.title ?? ""}
+        ref={inside ? undefined : restore}
+        onScroll={
+          inside
+            ? undefined
+            : (event) => {
+                scrolled.current = event.currentTarget.scrollTop;
+              }
+        }
         aria-label={inside ? inside.title : t("shell.menu")}
         className="min-h-0 flex-1 overflow-y-auto px-2 pt-3 pb-2"
       >
@@ -329,17 +382,8 @@ export function SpaceMenu({
 // Up and Down walk the rows, Right folds the menu shown out or opens
 // another, Left folds it back.
 function walk(row: MenuRow, event: React.KeyboardEvent<HTMLElement>) {
-  const rows = [
-    ...(event.currentTarget
-      .closest("nav")
-      ?.querySelectorAll<HTMLElement>("[data-row]") ?? []),
-  ];
-  const at = rows.indexOf(event.currentTarget);
-  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-  if (step) {
-    event.preventDefault();
-    rows[(at + step + rows.length) % rows.length]?.focus();
-  } else if (event.key === "ArrowRight" && row.nests) {
+  if (walkRows(event)) return;
+  if (event.key === "ArrowRight" && row.nests) {
     event.preventDefault();
     if (!row.here) event.currentTarget.click();
     else if (row.list && !row.list.out) row.list.fold?.(true);
@@ -373,7 +417,7 @@ function Row({ row }: { row: MenuRow }) {
       <div className="relative" onContextMenu={openMore}>
         <Place
           to={row}
-          data-row
+          data-row={row.key}
           onKeyDown={(event) => walk(row, event)}
           aria-current={row.current ? "page" : undefined}
           aria-expanded={list?.fold ? out : undefined}

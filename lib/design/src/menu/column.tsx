@@ -1,13 +1,12 @@
 "use client";
 
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 
 import { cn } from "../lib/utils";
 import { useEnv } from "./env";
+import { MENU_WIDTH, MENU_WIDTH_COOKIE, menuWidth } from "./width";
 
-// The column's width in pixels: what it opens at, and how far a person
-// may take it either way.
-export const MENU_WIDTH = { start: 300, least: 240, most: 480, step: 16 };
+export { MENU_WIDTH, MENU_WIDTH_COOKIE, menuWidth };
 
 // Where this device keeps the width a person chose.
 const KEY = "garam.menu.width";
@@ -16,26 +15,39 @@ const listeners = new Set<() => void>();
 // The width of a drag, or of a device that lets nothing be kept.
 let unkept: number | undefined;
 
-function within(width: number): number {
-  return Math.min(MENU_WIDTH.most, Math.max(MENU_WIDTH.least, width));
+// The widest the column may be in this window: it leaves the page at
+// least half.
+function widest(): number {
+  const half = Math.floor(window.innerWidth / 2);
+  return Math.max(MENU_WIDTH.least, Math.min(MENU_WIDTH.most, half));
 }
 
-function read(): number {
+function within(width: number): number {
+  return Math.min(widest(), Math.max(MENU_WIDTH.least, width));
+}
+
+// The width chosen, which a narrow window shows less of and keeps.
+function chosen(): number {
   if (unkept !== undefined) return unkept;
   try {
-    const kept = Number(window.localStorage.getItem(KEY));
-    return kept ? within(kept) : MENU_WIDTH.start;
+    return menuWidth(window.localStorage.getItem(KEY));
   } catch {
     return MENU_WIDTH.start;
   }
 }
 
+function shown(): number {
+  return Math.min(chosen(), widest());
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   window.addEventListener("storage", listener);
+  window.addEventListener("resize", listener);
   return () => {
     listeners.delete(listener);
     window.removeEventListener("storage", listener);
+    window.removeEventListener("resize", listener);
   };
 }
 
@@ -55,20 +67,36 @@ function keep(width: number) {
   }
 }
 
+// The width the column is drawn at, for what is laid out beside it.
+// `served` is what a server drew it at.
+export function useMenuWidth(served: number = MENU_WIDTH.start): number {
+  return useSyncExternalStore(subscribe, shown, () => served);
+}
+
 // The column the menu stands in beside a page. Its right edge is dragged
 // to widen it, moved with the arrows, and pressed twice to put it back.
 export function MenuColumn({
   label,
   className,
+  served,
   children,
 }: {
+  // The width a server read from the cookie and draws the column at.
+  served?: number;
   // What the column is, where the app names it.
   label?: string;
   className?: string;
   children: ReactNode;
 }) {
   const { t } = useEnv();
-  const width = useSyncExternalStore(subscribe, read, () => MENU_WIDTH.start);
+  const width = useMenuWidth(served);
+  const most = useSyncExternalStore(subscribe, widest, () => MENU_WIDTH.most);
+  // What a server draws at follows the width chosen here.
+  useEffect(() => {
+    const kept = chosen();
+    const age = kept === MENU_WIDTH.start ? 0 : 60 * 60 * 24 * 365;
+    document.cookie = `${MENU_WIDTH_COOKIE}=${kept}; path=/; max-age=${age}; samesite=lax`;
+  }, [width]);
 
   const drag = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -76,6 +104,7 @@ export function MenuColumn({
     const edge = event.currentTarget;
     const from = event.clientX;
     const at = width;
+    const before = unkept;
     let to = at;
     edge.setPointerCapture?.(event.pointerId);
     const move = (next: PointerEvent) => {
@@ -86,8 +115,9 @@ export function MenuColumn({
       edge.removeEventListener("pointermove", move);
       edge.removeEventListener("lostpointercapture", end);
       edge.removeEventListener("pointerup", end);
-      // A press that moved nothing changes nothing.
+      // A drag that ends where it began changes nothing.
       if (to !== at) keep(to);
+      else draw(before);
     };
     edge.addEventListener("pointermove", move);
     edge.addEventListener("lostpointercapture", end);
@@ -99,12 +129,13 @@ export function MenuColumn({
       ArrowLeft: width - MENU_WIDTH.step,
       ArrowRight: width + MENU_WIDTH.step,
       Home: MENU_WIDTH.least,
-      End: MENU_WIDTH.most,
+      End: most,
       Enter: MENU_WIDTH.start,
     }[event.key];
     if (to === undefined) return;
     event.preventDefault();
-    keep(within(to));
+    // A step that moves nothing leaves the chosen width as it is.
+    if (within(to) !== width) keep(within(to));
   };
 
   // A column the app names is a landmark of its own.
@@ -116,7 +147,8 @@ export function MenuColumn({
         "relative flex shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
         className,
       )}
-      style={{ width }}
+      // The server knows no window, so the half is held here too.
+      style={{ width, maxWidth: `max(${MENU_WIDTH.least}px, 50vw)` }}
     >
       {children}
       <div
@@ -125,7 +157,7 @@ export function MenuColumn({
         aria-orientation="vertical"
         aria-label={t("shell.resizeMenu")}
         aria-valuemin={MENU_WIDTH.least}
-        aria-valuemax={MENU_WIDTH.most}
+        aria-valuemax={most}
         aria-valuenow={width}
         onPointerDown={drag}
         onDoubleClick={() => keep(MENU_WIDTH.start)}

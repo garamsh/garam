@@ -669,7 +669,7 @@ test("words the column and the menu in Korean", async () => {
   expect(
     screen.getByRole("button", { name: "Acme, 조직 바꾸기" }),
   ).toBeDefined();
-  expect(screen.getByRole("button", { name: /조직 바꾸기$/ })).toBeDefined();
+  expect(screen.getByRole("separator", { name: "메뉴 너비" })).toBeDefined();
   expect(screen.getByRole("button", { name: /^찾기/ })).toBeDefined();
   expect(screen.getByRole("button", { name: "설정" })).toBeDefined();
   expect(

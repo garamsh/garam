@@ -8,6 +8,7 @@ package scenario_test
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net"
@@ -164,6 +165,8 @@ type story struct {
 	clock  *clock
 	// connector is a personal connector's MCP server.
 	connector *httptest.Server
+	// db is what the hub keeps.
+	db *sql.DB
 
 	told []app.Notification
 }
@@ -202,7 +205,7 @@ func beginWith(t *testing.T, set func(*app.HubParts)) *story {
 	require.NoError(t, err)
 	_, err = hub.Organizations.Join(t.Context(), "acme")
 	require.NoError(t, err)
-	return &story{hub: hub, daemon: d, clock: c, connector: serveConnector(t)}
+	return &story{hub: hub, daemon: d, clock: c, connector: serveConnector(t), db: db}
 }
 
 // serve runs the server of the bots' tools until the test ends, as the

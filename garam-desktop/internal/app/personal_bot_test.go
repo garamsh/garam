@@ -92,7 +92,7 @@ func TestBotForms_DeclareTheBotToGaramAsItIsMadeAndDeleteTheDeclarationWithIt(t 
 	garam := &garamBots{held: map[string]string{}}
 	var gone []string
 	service := app.NewPlaceService(place.New(nil), app.NewPersonalBotService(place.New(nil), noNames{}, noRegistrations{}, garam, nil,
-		func(bot string) { gone = append(gone, bot) }), nil)
+		func(bot string) { gone = append(gone, bot) }), nil, nil)
 	form := place.Settings{
 		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
@@ -132,7 +132,7 @@ func TestBotForms_ADeleteWhileSignedOutIsKeptAndANewBotOfTheNameGetsAGRNOfItsOwn
 	garam := &garamBots{held: map[string]string{}}
 	removals := app.OpenPersonalRemovals(filepath.Join(t.TempDir(), "removals.json"))
 	personal := app.NewPersonalBotService(place.New(nil), noNames{}, noRegistrations{}, garam, removals)
-	service := app.NewPlaceService(place.New(nil), personal, nil)
+	service := app.NewPlaceService(place.New(nil), personal, nil, nil)
 	form := place.Settings{
 		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},

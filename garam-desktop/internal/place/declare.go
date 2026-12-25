@@ -403,6 +403,14 @@ func (c *Client) SetHarness(ctx context.Context, name, harness string, hosts []s
 	})
 }
 
+// SetSoul gives the Bot name the SOUL soul after its current task, and
+// leaves whatever else it declares as it then is.
+func (c *Client) SetSoul(ctx context.Context, name, soul string) error {
+	return c.editUnless(ctx, name, nil,
+		func(bot Described) bool { return bot.object.Spec.Persona.Soul == soul },
+		func(spec *declared.BotSpec) { spec.Persona.Soul = soul })
+}
+
 // SetModel has the Bot name run model, empty for its harness's own, by
 // an update after its current task as UpdateBot's. The rest of its spec
 // stays. A Bot that runs model already is left alone, not restarted.
@@ -410,6 +418,14 @@ func (c *Client) SetModel(ctx context.Context, name, model string) error {
 	return c.editUnless(ctx, name, nil,
 		func(bot Described) bool { return bot.object.Spec.Agent.Model == model },
 		func(spec *declared.BotSpec) { spec.Agent.Model = model })
+}
+
+// SetAccounts has the Bot name run on accounts of its harness, by an
+// update after its current task as UpdateBot's.
+func (c *Client) SetAccounts(ctx context.Context, name string, accounts []string) error {
+	return c.editUnless(ctx, name, nil,
+		func(bot Described) bool { return slices.Equal(bot.object.Spec.Agent.Accounts, accounts) },
+		func(spec *declared.BotSpec) { spec.Agent.Accounts = accounts })
 }
 
 // edit changes the Bot name's object by change after its current task:
@@ -481,7 +497,7 @@ func (c *Client) editObject(ctx context.Context, name string, ready func() error
 	if before.Stopped {
 		return err
 	}
-	if _, startErr := c.Start(ctx, name); startErr != nil {
+	if startErr := c.startAgain(ctx, name); startErr != nil {
 		err = errors.Join(err, fmt.Errorf("%s is stopped and was not started again: %w", name, startErr))
 	}
 	return err
@@ -526,7 +542,7 @@ func (c *Client) CancelChange(ctx context.Context, name string) error {
 // the Bot is gone or someone started it. It is not cut off by ctx.
 func (c *Client) resume(ctx context.Context, name string) error {
 	ctx = context.WithoutCancel(ctx)
-	if _, err := c.Start(ctx, name); err != nil && !errors.Is(err, ErrNotFound) {
+	if err := c.startAgain(ctx, name); err != nil && !errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("%s is stopping and was not started again: %w", name, err)
 	}
 	return nil

@@ -155,6 +155,15 @@ func restrictedTools() []Tool {
 	return append(list, boardTools...)
 }
 
+// isCommentTool says name is a tool for what is said about pages.
+func isCommentTool(name string) bool {
+	switch name {
+	case ListComments, CommentOnPage, ResolveConversation, MarkNoticesRead:
+		return true
+	}
+	return false
+}
+
 // isRestricted says whether bot is served the messaging tools alone. A
 // bot whose standing cannot be read is, and the error says why.
 func (s *service) isRestricted(ctx context.Context, bot string) (bool, error) {
@@ -175,7 +184,13 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	}
 	limited, err := s.isRestricted(ctx, c.Bot)
 	if hubtool.IsMessage(c.Name) {
-		return s.callHub(ctx, c, limited, err)
+		a := s.callHub(ctx, c, limited, err)
+		// list_inbox answers as a cluster's does; a mail is acted on
+		// by what read_mail answers of it.
+		if limited && c.Name == hubtool.ReadMail {
+			return seatNoted(a)
+		}
+		return a
 	}
 	if err != nil {
 		return failed(fmt.Sprintf("the hub could not tell what %q is served: %v", c.Bot, err))
@@ -184,9 +199,17 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	case hubtool.Is(c.Name):
 		// Either bot is served the contacts and the Cowork's tools, each
 		// its own.
-		return s.callHub(ctx, c, limited, nil)
+		a := s.callHub(ctx, c, limited, nil)
+		if limited && isCommentTool(c.Name) {
+			return seatNoted(a)
+		}
+		return a
 	case tasktool.Is(c.Name):
-		return coworkAnswer(s.callTask(ctx, c, limited))
+		a := coworkAnswer(s.callTask(ctx, c, limited))
+		if limited {
+			return seatNoted(a)
+		}
+		return a
 	case limited && !isBoardTool(c.Name):
 		return failed(fmt.Sprintf("the hub does not serve %q to a bot registered with an organization", c.Name))
 	case !limited && isBoardTool(c.Name):
@@ -200,8 +223,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		return coworkAnswer(s.askOwner(ctx, c))
 	case AskForConnector:
 		value, err = s.askForConnector(ctx, c)
-	case ApplyToRegister:
-		value, err = s.applyToRegister(ctx, c)
+	case ApplyForSeat:
+		value, err = s.applyForSeat(ctx, c)
 	case ListSecrets:
 		value, err = s.listSecrets(ctx, c)
 	case SendWithSecret:

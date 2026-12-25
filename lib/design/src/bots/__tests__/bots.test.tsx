@@ -83,7 +83,15 @@ test("a narrow screen leaves the AI to the profile, and a long name ends in an e
   expect(screen.getByTitle("loa").classList).toContain("truncate");
 });
 
-test("the AI gives its room to an open profile on all but a wide window", () => {
+test.each([
+  ["a window short of wide", true, null],
+  ["a wide window", false, "bots.ai"],
+])("the AI beside an open profile on %s", (_, matches, head) => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
   render(
     <BotsProvider env={env}>
       <BotsTable
@@ -93,11 +101,11 @@ test("the AI gives its room to an open profile on all but a wide window", () => 
       />
     </BotsProvider>,
   );
-  for (const cell of [
-    screen.getByRole("columnheader", { name: "bots.ai" }),
-    screen.getByRole("cell", { name: "one" }),
-  ])
-    expect(cell.className).toContain("max-xl:hidden");
+  expect(
+    screen.queryByRole("columnheader", { name: "bots.ai" })?.textContent ??
+      null,
+  ).toBe(head);
+  vi.unstubAllGlobals();
 });
 
 test("a row is no button where the app opens no profile from it", () => {

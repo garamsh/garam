@@ -132,3 +132,47 @@ func TestAStandingThePCCannotReadRefuses(t *testing.T) {
 	_, err := svc.Check(t.Context(), ids["personal"], permission.ActionChatSend, ids["owner"], permission.About{})
 	require.ErrorIs(t, err, assert.AnError)
 }
+
+// TestABotThatWorksForAnOrganizationIsGivenNothingOfTheOwners holds
+// ADR-0394 decision 7: not by the owner's own grant, and not by one
+// kept from before.
+func TestABotThatWorksForAnOrganizationIsGivenNothingOfTheOwners(t *testing.T) {
+	db, err := store.Open(t.Context(), t.TempDir()+"/hub.db")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	people := participant.NewService(participantsqlite.New(db), bots{})
+	require.NoError(t, people.EnsureOwner(t.Context(), "Ada"))
+	b, err := people.CreateBot(t.Context(), participant.NewBot{Name: "reg"})
+	require.NoError(t, err)
+	at := standings{standing: map[string]permission.Standing{}}
+	svc := permission.NewService(sqlite.New(db), people, &history{}, func() time.Time { return now },
+		permission.WithRegistrations(at),
+		permission.WithModelKeys(func(_ context.Context, id string) (bool, error) { return id == "key", nil }))
+	grants := []permission.Grant{
+		{Principal: b.ID, Action: permission.ActionToolCall, Resource: "github"},
+		{Principal: b.ID, Action: permission.ActionSecretUse, Resource: "token"},
+		{Principal: b.ID, Action: permission.ActionSecretUse, Resource: "key"},
+	}
+	for _, g := range grants {
+		require.NoError(t, svc.Grant(t.Context(), g))
+	}
+
+	for _, standing := range []permission.Standing{
+		permission.StandingActive, permission.StandingEnded, permission.StandingLeft,
+	} {
+		at.standing[b.ID] = standing
+		for _, g := range grants {
+			answer, err := svc.Check(t.Context(), g.Principal, g.Action, g.Resource, permission.About{})
+			require.NoError(t, err)
+			if g.Resource == "key" {
+				assert.Equal(t, permission.AnswerAllow, answer, "the member's model key, %s", standing)
+				require.NoError(t, svc.Grant(t.Context(), g))
+				continue
+			}
+			assert.Equal(t, permission.AnswerDeny, answer, "%s of %s", g.Resource, standing)
+			assert.ErrorIs(t, svc.Grant(t.Context(), g), permission.ErrRegistered)
+			require.NoError(t, svc.Revoke(t.Context(), g), "what was given can still be taken back")
+			require.ErrorIs(t, svc.Grant(t.Context(), g), permission.ErrRegistered)
+		}
+	}
+}

@@ -238,8 +238,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	orgHub := registeredHub{
 		participants: participants, organizations: organizations, messages: messages,
 		isolation: parts.Isolation, ended: parts.NotifyEnded, egress: parts.Egress,
-		offered: &receivedOffer{}, owners: &ownerGrants{},
-		seats: parts.Seats, writing: &sync.Map{},
+		owners: &ownerGrants{},
+		seats:  parts.Seats, writing: &sync.Map{},
 	}
 	pc, err := store.PC(ctx, db)
 	if err != nil {
@@ -303,7 +303,6 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if err != nil {
 		return Hub{}, err
 	}
-	orgHub.offered.automations = automations
 	orgHub.owners.connectors, orgHub.owners.secrets = connected, secrets
 	var local localBots
 	if parts.Daemon != nil {

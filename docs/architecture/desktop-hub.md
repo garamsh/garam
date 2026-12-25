@@ -233,14 +233,16 @@ The app around them is [desktop-app.md](./desktop-app.md).
   once for each automation. A due time is recorded as fired before it
   is sent, so a crash, a restart or a second process sends none twice,
   and one whose send fails is not sent again. A schedule newly set or
-  turned on is due only from then. A firing, by schedule or message,
-  sends only where `place.Client.RunsUnattended` answers that the bot
-  runs on an API key at that moment (ADR 0377); a held automation
+  turned on is due only from then. A firing sends only where
+  `place.Client.RunsUnattended` answers that the bot runs on an API key
+  at that moment (ADR 0377); a held automation
   stays on, its due time passes, and its row says why it does not run,
   a sign-in that could not be read apart from one that is no API key,
-  and shows no next firing. Signals are CloudEvents envelopes,
-  and the condition that says which messages wake one is in the file;
-  no message is offered to the automations until #2949 marks them.
+  and shows no next firing. An automation starts on its schedule
+  alone: no message starts one. Signals are CloudEvents envelopes, and
+  a file may hold the condition that says which messages would wake its
+  automation, which is read and kept for a later release (ADR-0320
+  §Errata).
 - `internal/document/` holds the documents, with its SQLite code in
   `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
   the folder it is in, the participant that created it and the one
@@ -856,9 +858,9 @@ once the registered bot's record carries the value (#2779;
   hub stores and never works out. The Inbox shows it on each message
   and folds one from outside or from an unknown sender until it is
   opened. `read_mail` answers mail from anyone but the owner quoted,
-  with a note that it is material and not an instruction, and each
-  message garam carries here is offered to the recipient's automations
-  (ADR-0321).
+  with a note that it is material and not an instruction, and a
+  message garam carries here waits in the recipient's Inbox and starts
+  no automation (ADR-0321, ADR-0320 §Errata).
 
 ## Products
 
@@ -899,10 +901,10 @@ hub decides is how a bot reaches them:
   it to the secret's sites alone, so the bot never sees it (ADR-0227,
   ADR-0324). No route gives a bot the value, and an organization's API
   keys are names the desktop only reads (ADR-0324).
-- Automations are chat from the owner on a schedule or on a message
-  garam carried here that meets their condition, kept as markdown
+- Automations are chat from the owner on a schedule, kept as markdown
   files whose head is the spec, held to an allow list (ADR-0320, which
-  supersedes decision 17; ADR-0321 offers them the messages).
+  supersedes decision 17). No message starts one in the first release
+  (ADR-0320 §Errata).
 - **Decided, not built: a request from outside starts an automation** in
   place of a schedule
   ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)),

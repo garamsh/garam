@@ -53,12 +53,6 @@ type Service interface {
 	// recorded as claimed before it is sent, so it is sent once at most,
 	// and one that fails to send or is held is not sent again.
 	Fire(ctx context.Context) error
-	// Received offers m, a message its recipient received, to each
-	// automation of that bot that is on: one whose condition the message
-	// meets in its CloudEvents envelope fires, as the owner's chat of
-	// its instruction followed by the message quoted as material
-	// (ADR-0320, ADR-0321). A message no server marked wakes none.
-	Received(ctx context.Context, m message.Message) error
 	// Permits says whether the task a firing of the automation id gave
 	// may call the tool named tool: what its allow list says, and
 	// nothing for one that is gone.
@@ -182,8 +176,7 @@ func (s *service) Permits(ctx context.Context, id, tool string) (bool, error) {
 
 // valid answers d with its schedule, condition and allow list
 // normalized, or why it cannot be kept. Every automation has a
-// schedule: the message signal it could wake on instead is not received
-// yet (ADR-0320).
+// schedule, since nothing else starts one (ADR-0320 §Errata).
 func (s *service) valid(ctx context.Context, d Draft) (Draft, error) {
 	if d.Spec.Schedule == nil {
 		return Draft{}, ErrSchedule

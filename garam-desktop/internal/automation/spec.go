@@ -10,7 +10,9 @@ type Spec struct {
 	// Schedule is when it fires on its own; nil for none.
 	Schedule *Schedule `json:"schedule"`
 	On       bool      `json:"on"`
-	// When is the condition a message has to meet to wake it.
+	// When is the condition a message would have to meet to wake it. It
+	// is read and kept, and no message is offered to it in the first
+	// release (ADR-0320 §Errata).
 	When Condition `json:"when"`
 	// Allow is what the task a firing gives may call, nothing where it
 	// is empty.

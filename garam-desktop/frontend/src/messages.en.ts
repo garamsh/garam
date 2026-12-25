@@ -28,7 +28,6 @@ export const en = {
   "chat.moreTeams": "+{count}",
   "menu.people": "People",
   "menu.inbox": "Inbox",
-  "menu.admin": "Manage",
   "menu.store": "Store",
 
   "shell.mine": "My space",

@@ -26,6 +26,12 @@ var codexShapes string
 //go:embed testdata/opencode-updates.jsonl
 var opencodeShapes string
 
+//go:embed testdata/codex-2.17-updates.jsonl
+var codex217Shapes string
+
+//go:embed testdata/opencode-2-updates.jsonl
+var opencode2Shapes string
+
 const fakeEnv = "ACPADAPTER_FAKE_AGENT"
 
 // The switches of the fake agent, set in its environment.
@@ -56,6 +62,7 @@ const (
 	askShapes     = "shapes of "
 	askEdges      = "the edges"
 	askGrowing    = "output that grows"
+	askLeft       = "a call left running"
 	askPermission = "ask: permission"
 	askNoAllow    = "ask: permission with no allow"
 	askFiles      = "ask: files"
@@ -315,8 +322,13 @@ func (f *fakeAgent) prompt(m fakeMessage) {
 	case strings.Contains(last, askShapes):
 		// The updates a real agent sent, one a line.
 		lines := codexShapes
-		if strings.HasSuffix(last, "opencode") {
+		switch {
+		case strings.HasSuffix(last, "opencode"):
 			lines = opencodeShapes
+		case strings.HasSuffix(last, "codex 2.17"):
+			lines = codex217Shapes
+		case strings.HasSuffix(last, "opencode 2"):
+			lines = opencode2Shapes
 		}
 		for _, line := range strings.Split(strings.TrimSpace(lines), "\n") {
 			var update map[string]any
@@ -334,6 +346,13 @@ func (f *fakeAgent) prompt(m fakeMessage) {
 		}
 		f.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "long", "status": "completed"})
 		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "waiting", "title": "read", "status": "pending"})
+		end("end_turn")
+	case strings.HasSuffix(last, askLeft):
+		// Two pieces at once, the second of which waits, and no end of the call.
+		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "left", "title": "bash", "status": "in_progress"})
+		for _, piece := range []string{"pass 1\n", "pass 2\n"} {
+			f.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "left", "_meta": map[string]any{"terminal_output_delta": map[string]any{"data": piece}}})
+		}
 		end("end_turn")
 	case strings.HasSuffix(last, askGrowing):
 		// All the output so far each time, further apart than an adapter joins pieces.

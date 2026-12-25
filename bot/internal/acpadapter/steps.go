@@ -28,20 +28,20 @@ var codexKinds = map[string]v1alpha1.ToolKind{
 }
 
 // opencodeKinds is what each of opencode's own tools does, by its name (STEP-1). bash is shell's
-// name before release 2.
+// name before release 2. apply_patch is not here: a server apply's tool patch is named the same, and
+// opencode marks no server's tool, so what it does is not known.
 var opencodeKinds = map[string]v1alpha1.ToolKind{
-	"bash":        v1alpha1.ToolKindCommand,
-	"shell":       v1alpha1.ToolKindCommand,
-	"read":        v1alpha1.ToolKindRead,
-	"edit":        v1alpha1.ToolKindEdit,
-	"apply_patch": v1alpha1.ToolKindEdit,
-	"write":       v1alpha1.ToolKindCreate,
-	"glob":        v1alpha1.ToolKindSearch,
-	"grep":        v1alpha1.ToolKindSearch,
-	"webfetch":    v1alpha1.ToolKindFetch,
-	"websearch":   v1alpha1.ToolKindWebSearch,
-	"task":        v1alpha1.ToolKindSubagent,
-	"skill":       v1alpha1.ToolKindSkill,
+	"bash":      v1alpha1.ToolKindCommand,
+	"shell":     v1alpha1.ToolKindCommand,
+	"read":      v1alpha1.ToolKindRead,
+	"edit":      v1alpha1.ToolKindEdit,
+	"write":     v1alpha1.ToolKindCreate,
+	"glob":      v1alpha1.ToolKindSearch,
+	"grep":      v1alpha1.ToolKindSearch,
+	"webfetch":  v1alpha1.ToolKindFetch,
+	"websearch": v1alpha1.ToolKindWebSearch,
+	"task":      v1alpha1.ToolKindSubagent,
+	"skill":     v1alpha1.ToolKindSkill,
 }
 
 // opencodeResultDirs is where opencode saves a result too large to hand its model: under
@@ -239,8 +239,17 @@ func (st *step) subject() {
 	switch call.Kind {
 	case v1alpha1.ToolKindCommand:
 		var words []string
-		if json.Unmarshal(args.Command, &call.Subject) != nil && json.Unmarshal(args.Command, &words) == nil {
+		switch {
+		case json.Unmarshal(args.Command, &call.Subject) == nil:
+			words, _ = shellWords(call.Subject)
+		case json.Unmarshal(args.Command, &words) == nil:
 			call.Subject = strings.Join(words, " ")
+		}
+		// Codex runs the model's command in a shell, which is not what the model asked for.
+		if call.Name == "exec_command" {
+			if command, ok := wrapped(words); ok {
+				call.Subject = command
+			}
 		}
 		// Codex says a command that reads a file as the file alone.
 		call.Label, call.Subject = args.Description, cmp.Or(call.Subject, st.location)
@@ -260,6 +269,81 @@ func (st *step) subject() {
 	if call.Title == call.Subject {
 		call.Title = ""
 	}
+}
+
+// wrapped is the command words run in a shell of their own.
+func wrapped(words []string) (string, bool) {
+	if len(words) != 3 || words[1] != "-lc" && words[1] != "-c" {
+		return "", false
+	}
+	switch filepath.Base(words[0]) {
+	case "bash", "sh", "zsh":
+		return words[2], true
+	}
+
+	return "", false
+}
+
+// shellWords splits line as a POSIX shell reads its quoting. It answers false for a line a shell would
+// do more with than take the words as written: an operator, an expansion or a quote left open.
+func shellWords(line string) ([]string, bool) {
+	var words []string
+	var word strings.Builder
+	var quote byte
+	begun := false
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; {
+		case quote == '\'':
+			if c == quote {
+				quote = 0
+			} else {
+				word.WriteByte(c)
+			}
+		case quote == '"':
+			switch {
+			case c == quote:
+				quote = 0
+			case c == '$' || c == '`':
+				return nil, false
+			case c == '\\' && i+1 < len(line) && strings.IndexByte("$`\"\\\n", line[i+1]) >= 0:
+				i++
+				if line[i] != '\n' {
+					word.WriteByte(line[i])
+				}
+			default:
+				word.WriteByte(c)
+			}
+		case c == '\'' || c == '"':
+			quote, begun = c, true
+		case c == '\\':
+			if i+1 == len(line) {
+				return nil, false
+			}
+			i++
+			if line[i] != '\n' {
+				word.WriteByte(line[i])
+				begun = true
+			}
+		case c == ' ' || c == '\t':
+			if begun || word.Len() > 0 {
+				words = append(words, word.String())
+				word.Reset()
+				begun = false
+			}
+		case strings.IndexByte("|&;<>()$`\n", c) >= 0:
+			return nil, false
+		default:
+			word.WriteByte(c)
+		}
+	}
+	if quote != 0 {
+		return nil, false
+	}
+	if begun || word.Len() > 0 {
+		words = append(words, word.String())
+	}
+
+	return words, true
 }
 
 // tell emits the step's call. s.mu is held.
@@ -325,17 +409,44 @@ func (st *step) stopLater() {
 }
 
 // since is what whole says that before did not: the rest of it, where it begins as before did, and
-// what follows before's end where the agent kept only the latest of the output.
+// otherwise, where the agent kept only the latest of the output, what follows the longest end of
+// before that whole begins with. Where repeating output leaves whole the same as before, nothing tells
+// what of it is new, and no piece is told: the result has it all.
 func since(before, whole string) string {
 	if rest, ok := strings.CutPrefix(whole, before); ok {
 		return rest
 	}
-	last := before[max(0, len(before)-256):]
-	if at := strings.LastIndex(whole, last); at >= 0 {
-		return whole[at+len(last):]
+
+	return whole[overlap(before, whole):]
+}
+
+// overlap is the length of the longest end of before that whole begins with.
+func overlap(before, whole string) int {
+	if whole == "" {
+		return 0
+	}
+	// border[i] is the length of the longest proper start of whole[:i+1] that also ends it.
+	border := make([]int, len(whole))
+	for i, n := 1, 0; i < len(whole); i++ {
+		for n > 0 && whole[i] != whole[n] {
+			n = border[n-1]
+		}
+		if whole[i] == whole[n] {
+			n++
+		}
+		border[i] = n
+	}
+	n := 0
+	for i := max(0, len(before)-len(whole)); i < len(before); i++ {
+		for n > 0 && (n == len(whole) || before[i] != whole[n]) {
+			n = border[n-1]
+		}
+		if before[i] == whole[n] {
+			n++
+		}
 	}
 
-	return whole
+	return n
 }
 
 // end reports a call's result, whose output is all the agent gave of it: the pieces not yet told are
@@ -353,14 +464,20 @@ func (s *session) end(st *step, u sessionUpdate) {
 	s.emit(v1alpha1.Event{Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{
 		ID: st.call.ID, IsError: failed, Output: output, OutputCut: cut, ExitCode: st.exit,
 	}})
+	// The result has it all, and a task may make many calls.
+	st.pieces, st.whole = ends{}, ""
+	st.pending.Reset()
 }
 
-// unfinished tells of the calls still pending as the task ends. s.mu is held.
+// unfinished tells, as the task ends, of the calls still pending and of the output of those not
+// ended that waits to be told. s.mu is held.
 func (s *session) unfinished() {
 	for _, st := range s.order {
-		st.stopLater()
 		if !st.told {
 			s.tell(st)
+		}
+		if !st.ended {
+			s.tellOutput(st)
 		}
 	}
 }

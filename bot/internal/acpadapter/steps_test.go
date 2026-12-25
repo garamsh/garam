@@ -12,10 +12,11 @@ import (
 	"github.com/garamsh/garam/bot/internal/acpadapter"
 )
 
-// ranAs runs the updates the agent of the profile name sent, and answers each call's event, its
+// ranAs runs the updates the agent of the profile named first in shapes sent, and answers each call's event, its
 // result and the output it told of while it ran.
-func ranAs(t *testing.T, name string) (calls map[string]v1alpha1.ToolCall, results map[string]v1alpha1.ToolResult, told map[string]string) {
+func ranAs(t *testing.T, shapes string) (calls map[string]v1alpha1.ToolCall, results map[string]v1alpha1.ToolResult, told map[string]string) {
 	t.Helper()
+	name, _, _ := strings.Cut(shapes, " ")
 	real := acpadapter.Profiles[name]
 	profile := fakeProfile()
 	profile.Kinds, profile.TitledTools, profile.WholeOutput = real.Kinds, real.TitledTools, real.WholeOutput
@@ -26,7 +27,7 @@ func ranAs(t *testing.T, name string) (calls map[string]v1alpha1.ToolCall, resul
 	r.start("s", spec)
 
 	calls, results, told = map[string]v1alpha1.ToolCall{}, map[string]v1alpha1.ToolResult{}, map[string]string{}
-	for _, e := range r.run("s", "shapes", "shapes of "+name) {
+	for _, e := range r.run("s", "shapes", "shapes of "+shapes) {
 		switch e.Type {
 		case v1alpha1.EventToolCall:
 			calls[e.Call.ID] = *e.Call
@@ -85,6 +86,47 @@ func TestAdapter_ReadsTheCallsOfOpenCode(t *testing.T) {
 	assert.False(t, results["call_11"].IsError)
 	assert.Equal(t, 3, exit(t, results["call_12"]), "the command opencode calls completed")
 	assert.True(t, results["call_12"].IsError)
+}
+
+// TestAdapter_ReadsTheCallsOfCodexsShell runs the updates codex-acp 2.17.0 sent, which names the shell
+// it runs a command in.
+func TestAdapter_ReadsTheCallsOfCodexsShell(t *testing.T) {
+	calls, results, _ := ranAs(t, "codex 2.17")
+
+	assert.Equal(t, "command||exec_command|false|/work/retry.yaml|", shown(calls["call_8"]))
+	assert.Equal(t, "command||exec_command|false|for i in 1 2 3; do echo pass $i; sleep 2; done|", shown(calls["call_10"]))
+	assert.Equal(t, "command||exec_command|false|echo oops; exit 3|", shown(calls["call_11"]))
+	assert.Empty(t, calls["call_11"].Title, "a title that only says the command again")
+	assert.Equal(t, "pass 2\npass 3\n", results["call_10"].Output)
+	assert.Equal(t, 3, exit(t, results["call_11"]))
+}
+
+// TestAdapter_ReadsTheCallsOfOpenCode2 runs the updates opencode 2.6.6 sent.
+func TestAdapter_ReadsTheCallsOfOpenCode2(t *testing.T) {
+	calls, results, _ := ranAs(t, "opencode 2")
+
+	assert.Equal(t, "read||read|false|/work/retry.yaml|", shown(calls["call_14"]))
+	assert.True(t, results["call_15"].IsError)
+	assert.Equal(t, "command||shell|false|for i in 1 2 3; do echo pass $i; sleep 2; done|Run the payment tests", shown(calls["call_16"]))
+	assert.Equal(t, "pass 1\npass 2\npass 3\n", results["call_16"].Output)
+	assert.Equal(t, 3, exit(t, results["call_17"]))
+	assert.True(t, results["call_17"].IsError)
+}
+
+func TestAdapter_TellsTheOutputStillWaitingAsTheTaskEnds(t *testing.T) {
+	profile := fakeProfile()
+	profile.Kinds, profile.TitledTools = acpadapter.Profiles["opencode"].Kinds, true
+	r := newRig(t, profile)
+	r.start("s", r.spec)
+
+	var told string
+	for _, e := range r.run("s", "left", askLeft) {
+		if e.Update != nil {
+			told += e.Update.Output
+		}
+	}
+
+	assert.Equal(t, "pass 1\npass 2\n", told)
 }
 
 func TestAdapter_CutsALongOutputAndTellsOfACallStillPending(t *testing.T) {

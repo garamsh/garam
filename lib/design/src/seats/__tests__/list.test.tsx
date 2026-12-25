@@ -110,6 +110,7 @@ describe("the seats", () => {
   });
 
   it("approves an older app's application with one line and no rights", async () => {
+    const rights = vi.fn(async () => []);
     const given = {
       ...port([
         {
@@ -119,6 +120,7 @@ describe("the seats", () => {
         },
       ]),
       olderApp: vi.fn(async () => true),
+      rights,
     };
     show(given);
     const user = userEvent.setup();
@@ -134,7 +136,7 @@ describe("the seats", () => {
       within(dialog).getByRole("button", { name: "seat.approve" }),
     );
 
-    expect(given.rights).not.toHaveBeenCalled();
+    expect(rights).not.toHaveBeenCalled();
     expect(given.approve).toHaveBeenCalledWith("acme", "r1", 2, []);
   });
 
@@ -147,10 +149,10 @@ describe("the seats", () => {
     const dialog = await screen.findByRole("dialog");
 
     expect(
-      within(dialog).getByText("seat.waiting.messages"),
+      within(dialog).getByText("seat.waiting.messages 2"),
     ).toBeInTheDocument();
     expect(
-      within(dialog).queryByText("seat.waiting.back"),
+      within(dialog).queryByText(/seat.waiting.back/),
     ).not.toBeInTheDocument();
   });
 

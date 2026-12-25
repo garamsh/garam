@@ -132,6 +132,7 @@ import { Toast, type Undoable } from "./Toast";
 import { MessageToasts } from "./MessageToasts";
 import { UpdateNotice } from "./UpdateNotice";
 import { UnsavedDialog } from "./UnsavedDialog";
+import type { SeatLink } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { useLinkOpening } from "./useLinkOpening";
 import { UpdatesProvider } from "./updates";
 import { answeredInTime } from "./tasks";
@@ -595,11 +596,17 @@ function Screens({ core }: { core: Core }) {
       }),
     [onOpenChat],
   );
-  // A garam:// address opens the Inbox and does nothing else
-  // (ADR-0426). It waits out a sign-in and the making of a bot, the
+  // A garam:// address opens the Inbox, at the request it names where
+  // that is the person's, and does nothing else (ADR-0426). It waits out a sign-in and the making of a bot, the
   // first one included.
-  useLinkOpening(core, signingIn || view === "new" || shown === "first", () =>
-    setView("inbox"),
+  const [linked, setLinked] = useState<SeatLink>();
+  useLinkOpening(
+    core,
+    signingIn || view === "new" || shown === "first",
+    (link) => {
+      setLinked(link);
+      setView("inbox");
+    },
   );
 
   // Leaving for another screen forgets what a click or the search had
@@ -1317,6 +1324,10 @@ function Screens({ core }: { core: Core }) {
                       registrations={core.registrations}
                       cowork={core}
                       account={person?.id}
+                      linked={linked}
+                      onLinked={(link) =>
+                        setLinked((held) => (held === link ? undefined : held))
+                      }
                       openLink={core.openLink}
                       openCowork={openCowork}
                       newBot={newBot}

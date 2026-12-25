@@ -112,6 +112,7 @@ import type {
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/bottool";
 import { Move } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import type { SeatLink } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { usePolled } from "./usePolled";
 
 // Without a read of the registrations no bot is an organization's.
@@ -362,6 +363,8 @@ function InboxOf({
   orgMailOf,
   seats,
   keeper,
+  linked,
+  onLinked,
   registrations = noRegistrations,
   cowork,
   account,
@@ -393,6 +396,10 @@ function InboxOf({
   // Reads and answers the applications for the seats the person keeps;
   // without it none is shown.
   keeper?: Core;
+  // The request a garam:// address named, which is opened where it is
+  // the person's, and told of once looked for.
+  linked?: SeatLink;
+  onLinked?: (link: SeatLink) => void;
   // This PC's registrations, which say whose bot each registered one is.
   registrations?: () => Promise<Registration[]>;
   // The organizations this PC joined, for the organization of a message.
@@ -970,6 +977,34 @@ function InboxOf({
     ...(mine && of.unread > 0 ? [readAction(() => markThread(of))] : []),
     ...(mine && openChat && isBot(of.with) ? [chatAction(of.with, "")] : []),
   ];
+  // The address is only matched against the person's own requests, so
+  // one that names no such request shows the Inbox and no more
+  // (ADR-0426). Another organization's is shown narrowed to it, which
+  // changes no organization the person is working in.
+  const looked = useRef<SeatLink>(undefined);
+  useEffect(() => {
+    if (!linked || looked.current === linked) return;
+    looked.current = linked;
+    const before = pressed.current;
+    void (seats ? seats.seats() : Promise.resolve([]))
+      .then((list) => {
+        const seat = list.find(
+          (one) =>
+            seatWaits(one) &&
+            one.organization === linked.organization &&
+            one.request?.id === linked.request,
+        );
+        // Something else opened meanwhile stays open.
+        if (!seat || !organizations.has(seat.organization)) return;
+        if (pressed.current !== before) return;
+        chooseBox(OWNER);
+        setOnly(seat.organization);
+        open(noticeKey({ seat }), false);
+        seatsRead.refresh();
+      })
+      .catch(() => {})
+      .finally(() => onLinked?.(linked));
+  }, [linked, seats]);
   const chooseBox = (id: string) => {
     setBox(id);
     setTab("notifications");

@@ -213,3 +213,37 @@ test("answers an application for a seat the person keeps", async () => {
     expect(refuseSeatApplication).toHaveBeenCalledWith("", "o1", "r7", 2),
   );
 });
+
+const organizations = new Map([["o1", "Acme"]]);
+
+// A garam:// address names a request (ADR-0426), which is opened where
+// it is the person's and of an organization they are in.
+test("opens the request an address names, and only the Inbox for any other", async () => {
+  const core = stubCore({ seats: async () => [seat({})] });
+  const at = async (organization: string, request: string) => {
+    const onLinked = vi.fn();
+    render(
+      <Inbox
+        core={core}
+        seats={core}
+        organizations={organizations}
+        linked={{ organization, request }}
+        onLinked={onLinked}
+      />,
+    );
+    await waitFor(() => expect(onLinked).toHaveBeenCalledOnce());
+  };
+
+  await at("o1", "r1");
+  expect(await screen.findByText("Answer the mail.")).toBeDefined();
+
+  for (const [organization, request] of [
+    ["o1", "r9"],
+    ["o2", "r1"],
+  ]) {
+    cleanup();
+    forgetHeld();
+    await at(organization, request);
+    expect(screen.queryByText("Answer the mail.")).toBeNull();
+  }
+});

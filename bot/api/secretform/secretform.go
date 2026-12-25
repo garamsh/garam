@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // Span is the bytes [Start, End) of a line.
@@ -159,9 +160,16 @@ func word(line string, at int) int {
 	return len(line)
 }
 
+// assignment is a value a line gives a name that says secret, and the sign between them, empty
+// after a flag.
+type assignment struct {
+	name, sign string
+	Span
+}
+
 // named answers the values of line's names that say secret.
-func named(line string) []Span {
-	var found []Span
+func named(line string) []assignment {
+	var found []assignment
 	read := 0
 	for _, at := range assigned.FindAllStringSubmatchIndex(line, -1) {
 		if at[0] < read {
@@ -188,7 +196,7 @@ func named(line string) []Span {
 			}
 		}
 		if from < to {
-			found = append(found, Span{from, to})
+			found = append(found, assignment{name, sign, Span{from, to}})
 		}
 		read = max(to, at[1])
 	}
@@ -241,6 +249,15 @@ func given(line string) []Span {
 // block is told apart by [BlockBegins] and [BlockEnds], since it spans lines. It takes time that
 // grows with the line's length and no faster.
 func Find(line string) []Span {
+	found := alone(line)
+	for _, value := range named(line) {
+		found = append(found, value.Span)
+	}
+	return append(found, given(line)...)
+}
+
+// alone answers what in line is a secret by its own form, whatever stands before it.
+func alone(line string) []Span {
 	var found []Span
 	for _, form := range forms {
 		for _, at := range form.FindAllStringSubmatchIndex(line, -1) {
@@ -251,8 +268,43 @@ func Find(line string) []Span {
 			}
 		}
 	}
-	found = append(found, named(line)...)
-	return append(found, given(line)...)
+	return found
+}
+
+// HasForm says whether line holds what is a secret by its own form, such as a token by its prefix,
+// whatever name it is or is not given.
+func HasForm(line string) bool { return len(alone(line)) > 0 }
+
+// HoldsInName is [Holds] for a short line a model names something with, where a heading such as "fix
+// token: refresh flow" gives a name no value: after a colon, plain words that are two or more are let
+// pass, except after a password's name.
+func HoldsInName(line string) bool {
+	if _, block := BlockBegins(line); block || HasForm(line) || len(given(line)) > 0 {
+		return true
+	}
+	return slices.ContainsFunc(named(line), func(a assignment) bool {
+		return a.sign != ":" || namesPassword(a.name) || !phrase(line[a.Start:a.End])
+	})
+}
+
+func namesPassword(name string) bool {
+	return slices.ContainsFunc(words(name), func(w string) bool {
+		return strings.HasPrefix(w, "pass") || strings.HasPrefix(w, "pwd") || w == "암호" || w == "비밀번호" ||
+			strings.HasSuffix(w, "password") || strings.HasSuffix(w, "passwords") || strings.HasSuffix(w, "passwd")
+	})
+}
+
+// phrase says whether value is two or more words of letters alone, capitals only at their heads.
+func phrase(value string) bool {
+	fields := strings.Fields(value)
+	for _, field := range fields {
+		for i, r := range field {
+			if !unicode.IsLetter(r) || i > 0 && unicode.IsUpper(r) {
+				return false
+			}
+		}
+	}
+	return len(fields) > 1
 }
 
 var (

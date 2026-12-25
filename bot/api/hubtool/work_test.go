@@ -62,3 +62,28 @@ func TestReadWork(t *testing.T) {
 		assert.NotContains(t, err.Error(), "swordfish")
 	}
 }
+
+func TestWorkName_FindsASecretThatIsParted(t *testing.T) {
+	for _, name := range []string{
+		"ghp_" + "a1B2a1B2a1\u200bB2a1B2a1B2a1B2a1B2a1B2", "AKIA\n" + "ABCDEFGHIJKLMNOP",
+		"deploy with AKIA " + "ABCDEFGH IJKLMNOP now", "token: swordfish", "password: correct horse battery",
+		"\u3164", "\u2800\u2800", "\ufe0f",
+	} {
+		got, ok := hubtool.WorkName(name)
+		assert.False(t, ok, "%q is kept as %q", name, got)
+	}
+}
+
+func TestWorkName_KeepsAHeadingAndAPicture(t *testing.T) {
+	for _, name := range []string{
+		"API key: rotation", "fix token: refresh flow", "👨\u200d👩\u200d👧 가족 사진 정리",
+		"❤\ufe0f\u200d🔥 고르기",
+	} {
+		got, ok := hubtool.WorkName(name)
+		assert.True(t, ok, "%q", name)
+		assert.Equal(t, name, got)
+	}
+	got, ok := hubtool.WorkName("a\u200db")
+	assert.True(t, ok)
+	assert.Equal(t, "ab", got)
+}

@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/internal/workspace/shell"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -38,6 +39,9 @@ func TestMain(m *testing.M) {
 	// binary, as the daemon's start check does.
 	if len(os.Args) > 1 && os.Args[1] == guestCommand {
 		os.Exit(guest.Main(os.Args[2:], os.Stderr))
+	}
+	if len(os.Args) > 1 && os.Args[1] == runnerCommand {
+		os.Exit(hostworkspace.RunnerMain(os.Args[2:], os.Stderr))
 	}
 	daemonFixtureIfRequested()
 	hostingFixtureIfRequested()

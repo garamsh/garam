@@ -60,6 +60,8 @@ type PersonalBot struct {
 	// DisplayName is what people read as the bot's name, empty for a
 	// record that has none and at a garam that keeps none.
 	DisplayName string
+	// AI is what garam was told the bot runs on, the zero AI for none.
+	AI PersonalAI
 	// Look is how the bot is drawn, the zero Look for a record that has
 	// none and at a garam that keeps none.
 	Look Look
@@ -76,6 +78,16 @@ type Look struct {
 type Shown struct {
 	Typed string
 	Look  Look
+	// AI is what the bot runs on, the zero AI where the place does not
+	// say.
+	AI PersonalAI
+}
+
+// PersonalAI is the engine a personal bot runs on, by its catalog ID,
+// and the model, empty where the engine chooses (ADR-0416).
+type PersonalAI struct {
+	Engine string
+	Model  string
 }
 
 // PersonalBots answers this PC's personal bots at garam, oldest first
@@ -146,6 +158,12 @@ func personalBot(b platformsdk.PersonalBot) PersonalBot {
 	}
 	if b.DisplayName != nil {
 		bot.DisplayName = *b.DisplayName
+	}
+	if b.Ai != nil {
+		bot.AI.Engine = b.Ai.Engine
+		if b.Ai.Model != nil {
+			bot.AI.Model = *b.Ai.Model
+		}
 	}
 	if b.Look != nil {
 		bot.Look = lookOf(b.Look)
@@ -233,6 +251,9 @@ func (p RegisteredBots) DeclarePersonalBot(ctx context.Context, name string, sho
 	}
 	if l := shown.Look; l != (Look{}) {
 		declaration.Look = &platformsdk.BotLook{Color: l.Color, Head: worn(l.Head), Face: worn(l.Face), Tool: worn(l.Tool)}
+	}
+	if ai := shown.AI; ai.Engine != "" {
+		declaration.Ai = &platformsdk.PersonalBotAI{Engine: ai.Engine, Model: optional(ai.Model)}
 	}
 	declared, err := api.DeclarePersonalBotWithResponse(ctx, declaration)
 	if err != nil {

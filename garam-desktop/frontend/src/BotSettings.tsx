@@ -15,12 +15,11 @@ import { BotScreenSetting } from "./BotScreenSetting";
 import { BotPermissions } from "./BotPermissions";
 import { EngineSetting } from "./EngineSetting";
 import { useT } from "./i18n";
-import { ModelSetting } from "./ModelSetting";
 import type { Bot, Core } from "./place";
 import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
 
 // A bot's settings, one line each that unfolds: its instructions,
-// memory, model, workspace, connectors and who may reach it, and
+// memory, engine, workspace, connectors and who may reach it, and
 // restarting or deleting it.
 export function BotSettings({
   core,
@@ -54,7 +53,7 @@ export function BotSettings({
           <BotMemoryPages cowork={personal} bot={name} />
         </div>
       </Section>
-      <Section title={t("settings.model")}>
+      <Section title={t("engine.label")}>
         <EngineSetting
           key={`engine-${name}`}
           core={core}
@@ -63,13 +62,6 @@ export function BotSettings({
           changed={changed}
         />
         <AccountSetting key={`account-${name}`} core={core} bot={bot} />
-        <ModelSetting
-          key={`model-${name}`}
-          core={core}
-          bot={bot}
-          now={now}
-          changed={changed}
-        />
       </Section>
       <Section title={t("settings.workspace")}>
         <WorkspaceKindSetting

@@ -1,4 +1,5 @@
 import type { Core } from "./place";
+import { Paused } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 import { type Registration, RegistrationState } from "./registeredBots";
 
 // A registration, for a test to build on.
@@ -17,6 +18,9 @@ export const registrationOf = (over: Partial<Registration>): Registration => ({
   isolation: "on_this_pc",
   workspaceKind: "",
   disconnected: false,
+  seat: "",
+  personal: "",
+  paused: Paused.$zero,
   ...over,
 });
 

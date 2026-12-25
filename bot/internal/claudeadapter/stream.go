@@ -37,14 +37,18 @@ type streamLine struct {
 	ParentToolUseID string `json:"parent_tool_use_id"`
 	// RateLimit is a `rate_limit_event` line's.
 	RateLimit rateLimit `json:"rate_limit_info"`
+	// Suggestion is a `prompt_suggestion` line's.
+	Suggestion string `json:"suggestion"`
 }
 
 // taskLine is a `system` line of a subtype that says how a task of the harness's own stands, such as
 // a subagent it runs in the background.
 type taskLine struct {
-	Subtype      string `json:"subtype"`
-	ToolUseID    string `json:"tool_use_id"`
-	Backgrounded bool   `json:"is_backgrounded"`
+	Subtype   string `json:"subtype"`
+	TaskID    string `json:"task_id"`
+	ToolUseID string `json:"tool_use_id"`
+	// Backgrounded is nil where the line does not say.
+	Backgrounded *bool `json:"is_backgrounded"`
 	// Status is a `task_notification` line's.
 	Status string `json:"status"`
 }
@@ -52,6 +56,10 @@ type taskLine struct {
 const (
 	taskStarted      = "task_started"
 	taskNotification = "task_notification"
+	// tasksChanged is the line that names every background task that runs, in place of the last one.
+	tasksChanged = "background_tasks_changed"
+	// turnStarted is the line that begins each turn of the harness.
+	turnStarted = "init"
 )
 
 // subagent is a call that started a subagent.
@@ -92,6 +100,8 @@ type outcome struct {
 	// Silent is whether the harness started and ended without reporting an end, and Killed whether a
 	// signal ended it then.
 	Silent, Killed bool
+	// Suggestion is what the harness suggests the person says next. No log holds it.
+	Suggestion string
 }
 
 // readStream turns the harness's output into events, calling emit for each in order, until the
@@ -100,9 +110,11 @@ type outcome struct {
 // its length and what is wrong with it, never by its words, and the lines after it are read.
 //
 // With hold the harness's own notices are kept in the outcome instead, for a caller that may run the
-// task again.
-func readStream(r io.Reader, log *slog.Logger, hold bool, emit func(v1alpha1.Event)) outcome {
-	s := stream{hold: hold, subagents: map[string]*subagent{}}
+// task again. answered, where it is not nil, is told each time the harness comes to have answered,
+// with a `result` line said and no task of its own open, after which the stream may carry a
+// suggestion, and each time it stops being so: it has then another turn to take.
+func readStream(r io.Reader, log *slog.Logger, hold bool, emit func(v1alpha1.Event), answered func(bool)) outcome {
+	s := stream{hold: hold, told: answered, subagents: map[string]*subagent{}, open: map[string]bool{}}
 	lines := bufio.NewReader(r)
 	for {
 		raw, err := lines.ReadBytes('\n')
@@ -111,6 +123,7 @@ func readStream(r io.Reader, log *slog.Logger, hold bool, emit func(v1alpha1.Eve
 				s.skipped, s.answered = true, true
 				log.Warn("a line of the harness's output could not be read and was skipped", "bytes", len(raw), "error", wordless(unread))
 			}
+			s.tell()
 		}
 		if err != nil {
 			if !errors.Is(err, io.EOF) {
@@ -118,6 +131,9 @@ func readStream(r io.Reader, log *slog.Logger, hold bool, emit func(v1alpha1.Eve
 			}
 
 			end := s.end
+			if end.Outcome == v1alpha1.OutcomeCompleted {
+				end.Suggestion = s.suggestion
+			}
 			end.Notices, end.Answered = s.notices, s.answered
 
 			return end
@@ -142,6 +158,36 @@ type stream struct {
 	hold     bool
 	notices  []v1alpha1.Event
 	answered bool
+
+	// resulted is whether a turn's `result` line is the last thing of the turns that was read.
+	resulted bool
+	// open are the tasks of the harness's own that started in the background and whose end it has not
+	// said, and listed how many it last said run there. It has another turn to take, or may, while
+	// either says one is open.
+	open   map[string]bool
+	listed int
+
+	told       func(bool)
+	quiet      bool
+	suggestion string
+}
+
+// tell says whether the harness has answered, where that changed.
+func (s *stream) tell() {
+	quiet := s.resulted && len(s.open) == 0 && s.listed == 0
+	if quiet == s.quiet {
+		return
+	}
+	s.quiet = quiet
+	if s.told != nil {
+		s.told(quiet)
+	}
+}
+
+// turn says another turn of the harness's runs: what was suggested after the one before is not for
+// the answer to come.
+func (s *stream) turn() {
+	s.resulted, s.suggestion = false, ""
 }
 
 // read reads one line and emits its events.
@@ -157,12 +203,12 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 	if kind.Type == "system" {
 		return s.task(raw, emit)
 	}
-	if kind.Type != "assistant" && kind.Type != "user" && kind.Type != "result" && kind.Type != usageLine {
+	if kind.Type != "assistant" && kind.Type != "user" && kind.Type != "result" && kind.Type != usageLine && kind.Type != suggestionLine {
 		return nil
 	}
 	var line streamLine
 	if err := json.Unmarshal(raw, &line); err != nil {
-		if kind.Type == usageLine {
+		if kind.Type == usageLine || kind.Type == suggestionLine {
 			// It says nothing of the task, so nothing of the answer is missing with it.
 			return nil
 		}
@@ -176,8 +222,14 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 
 		return nil
 	}
+	if line.Type == suggestionLine {
+		s.suggestion = suggestion(line.Suggestion)
+
+		return nil
+	}
 	if line.Type == "result" {
 		s.end = outcome{Seen: true, Outcome: v1alpha1.OutcomeCompleted}
+		s.resulted, s.suggestion = true, ""
 		if line.IsError || line.Subtype != "success" {
 			s.end.Outcome, s.end.Reason = v1alpha1.OutcomeFailed, failure(line)
 		} else if s.skipped && line.Result != "" && line.Result != s.said {
@@ -187,6 +239,7 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 
 		return nil
 	}
+	s.turn()
 	bs, err := blocks(line.Message.Content)
 	if err != nil {
 		return err
@@ -220,25 +273,50 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 	return nil
 }
 
-// task reads a `system` line: the end of a backgrounded subagent is said by the notification of its
+// task reads a `system` line: which tasks of the harness's own run, that a turn began, and the end of a backgrounded subagent is said by the notification of its
 // task, and is the result of the call that started it. A line of another subtype, and one of a call
 // that started no subagent, such as a background shell command's, says nothing to the interface.
 func (s *stream) task(raw []byte, emit func(v1alpha1.Event)) error {
 	var subtype struct {
 		Subtype string `json:"subtype"`
 	}
-	if err := json.Unmarshal(raw, &subtype); err != nil || (subtype.Subtype != taskStarted && subtype.Subtype != taskNotification) {
+	if err := json.Unmarshal(raw, &subtype); err != nil {
+		return nil
+	}
+	switch subtype.Subtype {
+	case turnStarted:
+		s.turn()
+		return nil
+	case tasksChanged:
+		var changed struct {
+			Tasks []json.RawMessage `json:"tasks"`
+		}
+		if err := json.Unmarshal(raw, &changed); err != nil {
+			return err
+		}
+		s.listed = len(changed.Tasks)
+		return nil
+	case taskStarted, taskNotification:
+	default:
 		return nil
 	}
 	var line taskLine
 	if err := json.Unmarshal(raw, &line); err != nil {
 		return err
 	}
+	switch {
+	case line.Subtype == taskNotification:
+		// The notice of an end is given to the harness's model, in a turn of its own.
+		delete(s.open, line.TaskID)
+		s.resulted = false
+	case line.Backgrounded == nil || *line.Backgrounded:
+		s.open[line.TaskID] = true
+	}
 	a := s.subagents[line.ToolUseID]
 	switch {
 	case a == nil:
 	case line.Subtype == taskStarted:
-		a.background = a.background || line.Backgrounded
+		a.background = a.background || line.Backgrounded != nil && *line.Backgrounded
 	case a.background && !a.ended:
 		a.ended = true
 		emit(v1alpha1.Event{Type: v1alpha1.EventToolResult, Parent: a.parent, Result: &v1alpha1.ToolResult{ID: line.ToolUseID, IsError: line.Status != "completed"}})

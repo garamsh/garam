@@ -31,7 +31,9 @@ type turn struct {
 	// context and continued are garam's name of the turn's conversation and whether it had a turn before.
 	context   string
 	continued bool
-	quoted    *bot.Quoted
+	// suggest asks for what the person might say next.
+	suggest bool
+	quoted  *bot.Quoted
 }
 
 // chatFake is the bot's chat at garam: the turns not yet handed out, the one handed out and not
@@ -42,7 +44,9 @@ type chatFake struct {
 	cursor  string
 	acked   []string
 	replies map[string]string
-	down    int
+	// suggestions is the suggestion posted with each turn's answer, where one was.
+	suggestions map[string]string
+	down        int
 	// forgets is the deleted conversations not yet acknowledged.
 	forgets []string
 	// delay holds a turn's answer back that long, and polls counts the polls.
@@ -115,7 +119,7 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 	}
 	handed := map[string]any{
 		"id": g.chat.out.id, "conversation": g.chat.out.sender, "sender": g.chat.out.sender, "message": "m-" + g.chat.out.id,
-		"body": g.chat.out.body, "contextId": g.chat.out.context, "continued": g.chat.out.continued, "sentAt": time.Now().UTC().Format(time.RFC3339Nano),
+		"body": g.chat.out.body, "contextId": g.chat.out.context, "continued": g.chat.out.continued, "sentAt": time.Now().UTC().Format(time.RFC3339Nano), "suggest": g.chat.out.suggest,
 	}
 	if q := g.chat.out.quoted; q != nil {
 		handed["quoted"] = map[string]any{"sender": q.Sender, "body": q.Body}
@@ -132,7 +136,7 @@ func (g *garam) chatReply(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"kind":"unauthenticated","message":"refused"}`, http.StatusUnauthorized)
 		return
 	}
-	var submitted struct{ Body string }
+	var submitted struct{ Body, Suggestion string }
 	if err := json.NewDecoder(r.Body).Decode(&submitted); err != nil {
 		http.Error(w, `{"kind":"invalid_argument","message":"body"}`, http.StatusBadRequest)
 		return
@@ -142,6 +146,12 @@ func (g *garam) chatReply(w http.ResponseWriter, r *http.Request) {
 		g.chat.replies = map[string]string{}
 	}
 	g.chat.replies[r.PathValue("turn")] = submitted.Body
+	if submitted.Suggestion != "" {
+		if g.chat.suggestions == nil {
+			g.chat.suggestions = map[string]string{}
+		}
+		g.chat.suggestions[r.PathValue("turn")] = submitted.Suggestion
+	}
 	g.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -228,6 +238,27 @@ func TestChatSource_GivesEachTurnAsThePersonsInstructionAndAnswersItIntoItsConve
 	assert.Equal(t, "turn-1", tasks[0].ID)
 	assert.NotContains(t, out.String(), "ping", "a turn's content is logged")
 	assert.NotContains(t, out.String(), botToken)
+}
+
+func TestChatSource_PostsTheSuggestionWithTheAnswerOfATurnThatAsksForOneAlone(t *testing.T) {
+	g := startGaram(t, time.Now)
+	out := &logs{}
+	source := chatBot(t, g, out)
+	p := startAdapter(t)
+	driver := runDriverOn(t, p, driverBot(agentfake.Harness), source, &sleeps{}, out)
+
+	g.chatPost(turn{id: "turn-1", sender: person, body: "ping", suggest: true}, turn{id: "turn-2", sender: person, body: "and again"})
+	require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 10*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { acked, _ := g.chatRecord(); return len(acked) == 2 }, 10*time.Second, time.Millisecond)
+
+	tasks := p.tasksGiven()
+	require.Len(t, tasks, 2)
+	assert.True(t, tasks[0].Suggest)
+	assert.False(t, tasks[1].Suggest)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	assert.Equal(t, map[string]string{"turn-1": agentfake.Suggestion}, g.chat.suggestions)
+	assert.NotContains(t, out.String(), agentfake.Suggestion, "a suggestion is logged")
 }
 
 func TestChatSource_GivesAQuotedMessageBeforeThePersonsWordsAsAQuote(t *testing.T) {

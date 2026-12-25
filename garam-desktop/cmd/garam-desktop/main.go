@@ -43,6 +43,18 @@ import (
 )
 
 func main() {
+	// Whatever answers a command line without running the app, and the
+	// start of a version that takes over from a running one
+	// (desktop-update.md §The button), goes above the claim.
+	links := &app.Links{}
+	handed, err := claimInstance(links, os.Args)
+	if err != nil {
+		sayNotAnswering(systemLocale())
+		log.Fatal(err)
+	}
+	if handed {
+		return
+	}
 	dist, err := fs.Sub(frontend.Dist, "dist")
 	if err != nil {
 		log.Fatal(err)
@@ -234,6 +246,7 @@ func main() {
 			app.Bound(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)),
 			app.Bound(botNotes),
 			app.Bound(closing),
+			app.Bound(app.NewLinkService(links)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),
@@ -251,6 +264,13 @@ func main() {
 	wails = application.New(options)
 	window = wails.Window.NewWithOptions(windowOptions())
 	handKey(window)
+	links.Attach(func() {
+		window.Show()
+		window.UnMinimise()
+		window.Focus()
+	}, func() { wails.Event.Emit(app.LinkOpened) })
+	// The address this launch was made with, if any.
+	links.Launched(os.Args)
 	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if closing.Hold() {
 			e.Cancel()

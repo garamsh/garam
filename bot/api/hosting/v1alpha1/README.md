@@ -200,6 +200,14 @@ A client of interface 12 may give a message files, each whole, that the Bot's ta
 - **FILES-3.** Before it gives the agent adapter a task of a message whose identifier it knows, the client MUST make this call, and MUST tell the harness in the task's input where each file answered is. It MUST give no task of the message while the call is answered 401, 429, 503 or another 5xx, or not answered, and MUST repeat it as AUTH-2 and REN-1 time it. It allows the call longer than other calls, since the place writes up to 25 MiB. A server of an earlier release answers 404, which the client reads as no file. A Bot with no workspace to put them in is answered 409 `no_home`, and the client ends the message rejected rather than run it without its files. It MUST refuse an answer whose `path` is not the one FILES-2 gives for its `name`, or whose `name` is no single path component.
 - **FILES-4.** Neither side may write a file's name or content to a log, a metric, an event, a status, a task report or a refusal: each MUST NOT. A place that no longer holds a message's files, because its task is done, the message is taken or the Bot is deleted, answers `{"files": []}`. The files the place put in a workspace are the Bot's own from then on: the place does not remove them, and the workspace's volume bounds them.
 
+## A suggestion
+
+Since 0.11.0. Some harnesses say, after a task, what the person might say next (interface 2's SUGG-1). The host hands it to the place, which shows it to the person who gave the message and keeps it nowhere (garam-bot ADR 0118).
+
+- **SUGGEST-1.** `PUT .../bots/{name}/messages/{message}/suggestion` takes a `Suggestion`, `{"text": <text>}`, for a Bot assigned to the instance, and answers 204. `{message}` is the message the task handled. `text` is one line of 1 to 500 bytes that interface 2's `ShowableSuggestion` takes. What `CheckSuggestion` refuses is answered 400 `invalid`, and a name the place did not assign to the instance 403 `unknown_bot`. The place MUST take it only for a message that asked for one and is not done, and answers 204 and drops it otherwise.
+- **SUGGEST-2.** The client MUST hand on a suggestion only of a task that completed, and before the task's message is done, so that a reader of a done message finds it. A failed call is not repeated, and a client answered 404, as a server of an earlier release answers, goes on as before.
+- **SUGGEST-3.** A suggestion is what was said in a conversation. The place MUST hold it in memory alone, and neither side may write it to a file, a log, a metric, an event, a status, a task report or a refusal: each MUST NOT.
+
 ## Drain
 
 - **DRAIN-1.** While a Bot's `drain` is true, its part MUST take no new message for the Bot, from any source, and MUST let the task in hand run to its end and report it (TASK-2). The part keeps running and reporting its availability. When `drain` is absent again, as after interface 12's STOP-8, it takes messages again.
@@ -252,6 +260,8 @@ A client of interface 12 may give a message files, each whole, that the Bot's ta
 - **Release 0.9.0** adds the code `message_done` (ENV-4), so that a message removed while its client holds it never runs (garam-bot ADR 0113).
   - **A client of 0.8.0 at a server of 0.9.0** takes the refusal as a failure and asks again, so it gives the adapter no task of the message. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **Release 0.10.0** adds `AssignedBot`'s `resume` (DRAIN-3, garam ADR-0395). A client of 0.9.0 ignores it (T-2) and takes no message while it drains, so the server's stop then waits as interface 12's STOP-10 bounds it. The daemon serves this interface and runs its client in one binary, so the two move together.
+- **Release 0.11.0** adds a message's suggestion (SUGGEST-1 to SUGGEST-3), a call (garam-bot ADR 0118).
+  - **A client of 0.11.0 at a server of 0.10.0** is answered 404 for it and the Bot's message is done without a suggestion. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the daemon and the cluster connector.
 

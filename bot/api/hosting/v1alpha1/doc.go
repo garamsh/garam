@@ -14,11 +14,12 @@ import (
 	"time"
 	"unicode/utf8"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.10.0"
+const SpecRelease = "0.11.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
@@ -45,6 +46,8 @@ const (
 	ItemsSegment = "/items/"
 	// UsageSuffix follows a task's path (USAGE-1). Since 0.7.0.
 	UsageSuffix = "/usage"
+	// SuggestionSuffix follows a message's path (SUGGEST-1). Since 0.11.0.
+	SuggestionSuffix = "/suggestion"
 )
 
 // AttachmentsDir is the directory of the Bot's workspace a message's files are put in, a directory of
@@ -239,6 +242,30 @@ type Usage struct {
 	// it takes them again, where the harness named it.
 	Refused   bool       `json:"refused,omitempty"`
 	ResumesAt *time.Time `json:"resumesAt,omitempty"`
+}
+
+// MaxSuggestionBytes is the longest suggestion a host hands on (SUGGEST-1).
+const MaxSuggestionBytes = 500
+
+// Suggestion is what a task's harness suggests the person says after a message (SUGGEST-1), as
+// interface 2's suggestion event carries it. It is what was said in a conversation: a place holds it in
+// memory alone and puts it in no log line, status or refusal. Since 0.11.0.
+type Suggestion struct {
+	Text string `json:"text"`
+}
+
+// CheckSuggestion refuses a suggestion, of the message named, that SUGGEST-1 does not take. No refusal
+// of it says the text.
+func CheckSuggestion(message string, s Suggestion) error {
+	switch {
+	case !ValidMessageID(message):
+		return errors.New("the message's identifier is not of MSG-1's form")
+	case s.Text == "" || len(s.Text) > MaxSuggestionBytes:
+		return fmt.Errorf("a suggestion is of 1 to %d bytes", MaxSuggestionBytes)
+	case !agent.ShowableSuggestion(s.Text):
+		return errors.New("a suggestion is one line of characters that show")
+	}
+	return nil
 }
 
 // UsageLimit is one of an account's usage limits.

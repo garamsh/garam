@@ -230,8 +230,8 @@ paths:
         A sign-in that finds no account makes one only where the login
         was started with `ageConfirmed` true. Otherwise nothing is made,
         neither an account nor a session, and it redirects to the site's
-        `/register?age=required`, with the path the login was started
-        with in `continue` where there was one; the person confirms
+        `/register?age=required`, with where the login was to land as
+        `/login` takes it (`next` or `continue`); the person confirms
         their age there and starts the login again. An account whose
         erasing has begun is not signed in, and is sent to the site's
         `/login?error=account_erasing`.

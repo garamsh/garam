@@ -44,6 +44,9 @@ type Profile struct {
 	// agent starts, with the environment the agent is given. Nil, the agent reads the login where the
 	// daemon wrote it. Its error carries no part of a credential.
 	Prepare func(env []string) error
+	// ServerNamedTools says the agent names a tool of an MCP server <server>_<tool>, with no mark of
+	// its own that it is one (STEP-1).
+	ServerNamedTools bool
 }
 
 // placeholderKey is what the agent is given as its API key through the gateway. The proxy replaces
@@ -100,11 +103,12 @@ var codex = Profile{
 // provider model.name names, provider/model, with its base URL at the proxy, and no project's
 // configuration is read, since one could name another provider (MODEL-1).
 var opencode = Profile{
-	Harness:   "opencode",
-	Command:   []string{"opencode", "acp"},
-	Prepare:   prepareOpencodeLogin,
-	ConfigDir: opencodeConfigDir,
-	Env:       []string{"OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_LSP_DOWNLOAD=1"},
+	Harness:          "opencode",
+	ServerNamedTools: true,
+	Command:          []string{"opencode", "acp"},
+	Prepare:          prepareOpencodeLogin,
+	ConfigDir:        opencodeConfigDir,
+	Env:              []string{"OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_LSP_DOWNLOAD=1"},
 	Gateway: func(home, base, model string) ([]string, error) {
 		provider, _, ok := strings.Cut(model, "/")
 		if !ok || provider == "" {

@@ -36,7 +36,7 @@ func (ReferenceCaller) ReadEvents(ctx context.Context, c Conn, session string, a
 			return nil, after, fmt.Errorf("decode an event: %w", err)
 		}
 		switch e.Type {
-		case v1alpha1.EventMessage, v1alpha1.EventToolCall, v1alpha1.EventToolResult, v1alpha1.EventTaskDone:
+		case v1alpha1.EventMessage, v1alpha1.EventToolCall, v1alpha1.EventToolResult, v1alpha1.EventToolUpdate, v1alpha1.EventTaskDone:
 			kept = append(kept, e)
 		}
 	}

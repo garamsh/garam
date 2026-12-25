@@ -1167,11 +1167,53 @@ paths:
       operationId: deleteOrg
       tags: [org]
       summary: Delete an organization. Requires the `owner` role.
+      description: >-
+        Deletes the organization and what it holds, once its clusters
+        have taken its bots and their storage away.
+
+
+        `confirmation` is the one `getOrgDeletionPreview` answered with
+        what the caller was shown. The deletion is refused with 409
+        `org.changed` where a member joined or left since, where an app
+        of the organization was installed in another one since, or where
+        a cluster the preview showed as reachable is no longer: read the
+        preview again and ask once more. Left out, it stands for an
+        organization of the caller alone, with no app installed
+        elsewhere and no cluster that cannot be reached. Nobody joins
+        the organization while it is being deleted.
+
+
+        The bots declared on its clusters are taken away first. The
+        request waits some seconds for each cluster that can be reached
+        to report that they are gone, and answers 409
+        `org.clusters_busy` where one is not done: the same request
+        again goes on. A cluster the preview showed as not reachable is
+        not waited for, and what it runs stays there.
+
+
+        Each app connection of the organization is revoked at its
+        provider. A provider that does not answer within some seconds
+        does not hold the deletion back.
+
+
+        An order another organization or person placed with this one
+        stays with who placed it, with its conversation and files.
       parameters:
         - $ref: '#/components/parameters/org'
+        - name: confirmation
+          in: query
+          description: The `confirmation` of the preview the caller was shown.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 4096
       responses:
         '204':
           description: Organization deleted.
+        '400':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -1186,8 +1228,11 @@ paths:
       description: >-
         What `deleteOrg` would remove, counted on the server at the
         moment of the read. Nothing here deletes anything and nothing
-        here reserves the counts: an organization written to after this
-        answers is deleted with what it holds then.
+        here reserves the counts. `confirmation` stands for the members,
+        the installations of the organization's apps and the clusters
+        this answered, and `deleteOrg` refuses it once they changed. Of
+        anything else, an organization written to after this answers is
+        deleted with what it holds then.
 
 
         The counts are of the resources keyed on the organization
@@ -17149,10 +17194,68 @@ components:
         hold. A count taken from a list the caller already has is wrong
         exactly when that list is filtered or stale, which is when the
         answer matters most.
-      required: [counts]
+      required: [counts, apps, clusters, ordersKept, confirmation]
       properties:
         counts:
           $ref: '#/components/schemas/OrgDeletionCounts'
+        apps:
+          type: array
+          description: >-
+            The organization's apps that other organizations installed.
+            Each is uninstalled from them, and their `listOrgEvents` says
+            why.
+          items:
+            $ref: '#/components/schemas/OrgDeletionApp'
+        clusters:
+          type: array
+          description: >-
+            The organization's clusters that still run bots garam
+            declared there.
+          items:
+            $ref: '#/components/schemas/OrgDeletionCluster'
+        ordersKept:
+          type: integer
+          minimum: 0
+          description: >-
+            Orders placed with the organization by others, which stay
+            with who placed them.
+        confirmation:
+          type: string
+          description: What `deleteOrg` takes to delete what this answered.
+    OrgDeletionApp:
+      type: object
+      required: [name, organizations, botsLeft]
+      properties:
+        name:
+          type: string
+        organizations:
+          type: integer
+          minimum: 1
+          description: How many other organizations installed it.
+        botsLeft:
+          type: integer
+          minimum: 0
+          description: >-
+            The bots those organizations run through it on their own
+            clusters. They stay there with their storage, and garam no
+            longer reaches them.
+    OrgDeletionCluster:
+      type: object
+      required: [name, bots, reachable]
+      properties:
+        name:
+          type: string
+        bots:
+          type: integer
+          minimum: 0
+          description: The bots it runs, each with its storage.
+        reachable:
+          type: boolean
+          description: >-
+            Whether the cluster can be told to take them away. Where it
+            cannot, because it is silent, only reports or has not done so
+            for minutes, the bots and their storage stay there after the
+            deletion, for the cluster's administrator to remove.
     BotPermissionCheckRequest:
       type: object
       required: [checks]
@@ -17410,9 +17513,8 @@ components:
     OrgDeletionCounts:
       type: object
       description: >-
-        How many of each kind the deletion removes. Every one of these
-        can be created again; what cannot is on `OrgDeletionPreview`
-        itself.
+        How many of each kind the deletion removes. What it reaches
+        outside the organization is on `OrgDeletionPreview` itself.
 
 
         A zero means the organization holds none of that kind. It never
@@ -17431,6 +17533,8 @@ components:
         - policies
         - bots
         - operators
+        - documents
+        - files
       properties:
         groups:
           type: integer
@@ -17467,6 +17571,16 @@ components:
           minimum: 0
           description: >-
             Registered operators, each taking its keys with it.
+        documents:
+          type: integer
+          minimum: 0
+          description: >-
+            Cowork pages and canvases, those in the trash and those the
+            bots keep their memory in as well.
+        files:
+          type: integer
+          minimum: 0
+          description: Files in Cowork, those in the trash as well.
     InvitationCreate:
       type: object
       required: [role]
@@ -19987,25 +20101,38 @@ components:
           type: string
         kind:
           type: string
-          enum: [member_joined, invitation_accepted, bot_registered, bot_ended, mail_sent, bot_model_limit]
+          enum: [member_joined, invitation_accepted, bot_registered, bot_ended, mail_sent, bot_model_limit, app_deleted, app_unpublished, app_owner_deleted]
           description: >-
             `bot_model_limit` is a limit of a model route an org bot's
             calls reached, as its cluster's egress gateway reported it
-            (garam#3103).
+            (garam#3103). The three of an app say why one of another
+            organization is no longer installed: its owner deleted it,
+            made it private, or was deleted itself. The last is said
+            once the owner is gone; until then the app reads as deleted.
         who:
           type: string
-          description: The GRN of the principal it concerns.
+          description: >-
+            The GRN of the principal it concerns; of an app, the
+            organization that owned it.
         whoName:
           type: string
         detail:
           type: string
           description: >-
             The role a member came in with, the bot's name, the mail's
-            subject, or, for `bot_model_limit`, the route, the model and
-            the limit, as `<route> <model> <limit>`.
+            subject, the app's name, or, for `bot_model_limit`, the route,
+            the model and the limit, as `<route> <model> <limit>`.
         at:
           type: string
           format: date-time
+        botsLeft:
+          type: integer
+          minimum: 1
+          description: >-
+            Of an app no longer installed, the bots this organization ran
+            through it on its own clusters. They stay there with their
+            storage until the cluster's administrator removes them.
+            Absent where there was none.
     OrgEventList:
       type: object
       required: [events]
@@ -21328,6 +21455,16 @@ components:
             removing, demoting or suspending the organization's last
             owner who is not suspended; `suspend_self`, on the 409 that
             refuses suspending the caller.
+            Deleting an organization: `org.changed`, on the 409 that
+            refuses it because its members, the organizations its apps
+            are installed in or the clusters that cannot be reached are
+            not those of the `confirmation`; `org.clusters_busy`, on the
+            409 that says a cluster still takes its bots away, so the
+            same request may be sent again; `org.deleting`, on the 409
+            that refuses joining an organization while it is deleted.
+            Orders: `order.maker_deleted`, on the 409 that refuses
+            writing to the maker of an order, or asking them for changes,
+            once the maker organization was deleted.
             Names: `name.unseen`, on the 400 that refuses the nickname
             of a person or the name of a bot, a group or a project for a
             character nobody sees: a control, zero-width or direction
@@ -25106,13 +25243,19 @@ components:
           description: >-
             Whose move the order waits for: the orderer's once the maker spoke
             last, the maker's otherwise while it is open, and nobody's once it
-            is delivered or withdrawn.
+            is delivered or withdrawn or its maker was deleted.
         id: {type: string}
         product:
           type: string
           description: The product ordered; left out once its maker removed it.
         productName: {type: string}
-        maker: {type: string, description: The maker organization's identifier.}
+        maker: {type: string, description: The maker organization's identifier when it was ordered.}
+        makerDeleted:
+          type: boolean
+          description: >-
+            True once the maker organization was deleted: nobody answers
+            the order any more, and its identifier may name another
+            organization.
         placedBy: {type: string, description: The GRN of the person who placed it.}
         for:
           type: string

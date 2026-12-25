@@ -47,6 +47,63 @@ func TestReadStream_NamesASubagentAndTheEventsOfItsRun(t *testing.T) {
 	assert.False(t, got[1].Call.Server)
 }
 
+// The lines Claude Code 2.1.329 and 2.1.354 wrote for a subagent they ran in the background.
+func background(status string) []string {
+	return []string{
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Agent","input":{"description":"Look at logs","prompt":"look","subagent_type":"general-purpose"}}]}}`,
+		`{"type":"system","subtype":"task_started","tool_use_id":"toolu_1","is_backgrounded":true}`,
+		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"Async agent launched successfully"}]}}`,
+		`{"type":"assistant","parent_tool_use_id":"toolu_1","message":{"content":[{"type":"text","text":"found it"}]}}`,
+		`{"type":"system","subtype":"task_notification","tool_use_id":"toolu_1","status":"` + status + `"}`,
+	}
+}
+
+func events(lines []string) (got []v1alpha1.Event) {
+	readStream(strings.NewReader(strings.Join(lines, "\n")), slog.New(slog.DiscardHandler), false, func(e v1alpha1.Event) { got = append(got, e) })
+
+	return got
+}
+
+func TestReadStream_EndsABackgroundedSubagentAtItsNotification(t *testing.T) {
+	for status, failed := range map[string]bool{"completed": false, "failed": true, "stopped": true} {
+		t.Run(status, func(t *testing.T) {
+			got := events(background(status))
+
+			require.Len(t, got, 3)
+			assert.Equal(t, v1alpha1.EventMessage, got[1].Type, "the subagent's own event comes before its end")
+			require.Equal(t, v1alpha1.EventToolResult, got[2].Type)
+			assert.Equal(t, v1alpha1.ToolResult{ID: "toolu_1", IsError: failed}, *got[2].Result)
+		})
+	}
+}
+
+func TestReadStream_EndsASubagentInTheForegroundAtItsResult(t *testing.T) {
+	lines := background("completed")
+	for name, started := range map[string]string{
+		"no task_started":  "",
+		"not backgrounded": `{"type":"system","subtype":"task_started","tool_use_id":"toolu_1","is_backgrounded":false}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := events([]string{lines[0], started, lines[2]})
+
+			require.Len(t, got, 2)
+			assert.Equal(t, v1alpha1.EventToolResult, got[1].Type)
+		})
+	}
+}
+
+func TestReadStream_HoldsNoResultOfABackgroundShellCommand(t *testing.T) {
+	got := events([]string{
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"sleep 9","run_in_background":true}}]}}`,
+		`{"type":"system","subtype":"task_started","tool_use_id":"toolu_1","is_backgrounded":true}`,
+		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1"}]}}`,
+		`{"type":"system","subtype":"task_notification","tool_use_id":"toolu_1","status":"completed"}`,
+	})
+
+	require.Len(t, got, 2)
+	assert.Equal(t, v1alpha1.EventToolResult, got[1].Type)
+}
+
 const (
 	answerLine = `{"type":"assistant","message":{"content":[{"type":"text","text":"the answer"}]}}`
 	resultLine = `{"type":"result","subtype":"success","is_error":false,"result":"the answer"}`

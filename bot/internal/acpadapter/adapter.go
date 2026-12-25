@@ -160,8 +160,9 @@ type session struct {
 	emit func(v1alpha1.Event)
 	// text is the run of message chunks not yet reported as one message event.
 	text strings.Builder
-	// ended are the tool calls of the running task whose result has been reported.
-	ended map[string]bool
+	// steps are the running task's tool calls by their ids, and order the same as they began.
+	steps map[string]*step
+	order []*step
 }
 
 // agent is one running ACP agent and its one ACP session.
@@ -255,6 +256,10 @@ func (s *session) prepare() (err error) {
 			return err
 		}
 		env = append(env, "HOME="+agentHome)
+	}
+	if s.cfg.Profile.ResultDirs != nil && lastOf(env, "XDG_DATA_HOME") == "" && lastOf(env, "HOME") != "" {
+		// Named here, so that a task's environment does not move where results are saved.
+		env = append(env, "XDG_DATA_HOME="+filepath.Join(lastOf(env, "HOME"), ".local", "share"))
 	}
 	s.pre = env
 	env = nil
@@ -557,11 +562,12 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 	}
 
 	s.mu.Lock()
-	s.emit, s.ended = emit, map[string]bool{}
+	s.emit, s.steps, s.order = emit, map[string]*step{}, nil
 	s.text.Reset()
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
+		s.unfinished()
 		s.flush()
 		s.emit = nil
 		s.mu.Unlock()
@@ -682,46 +688,20 @@ func (s *session) update(a *agent, n sessionNotification) {
 			s.text.WriteString(block.Text)
 		}
 	case updateToolCall:
-		s.flush()
-		name := u.Name
-		if name == "" {
-			name = u.Title
-		}
-		server, tool := splitTool(name)
-		call := &v1alpha1.ToolCall{ID: u.ToolCallID, Tool: server, Name: tool, Input: input(u.RawInput)}
-		if server != "" || u.Meta.IsMCPToolCall || s.namesAServersTool(name) {
-			call.Server, call.Kind = true, v1alpha1.ToolKindOther
-		}
-		s.emit(v1alpha1.Event{Type: v1alpha1.EventToolCall, Call: call})
-		s.end(u)
+		s.begin(u)
 	case updateToolCallUpdate:
-		s.end(u)
+		s.advance(u)
 	}
 }
 
-// namesAServersTool answers whether name is a tool of one of the session's MCP servers, where the
-// agent names such a tool after its server.
-func (s *session) namesAServersTool(name string) bool {
-	if !s.cfg.Profile.ServerNamedTools {
-		return false
-	}
-	for server := range s.tools {
-		if strings.HasPrefix(name, server+"_") {
-			return true
-		}
+// ResultDirs is where the agent saves what a call answered too large for its model (STEP-2), none
+// where the profile does not know.
+func (s *session) ResultDirs() []string {
+	if s.cfg.Profile.ResultDirs == nil {
+		return nil
 	}
 
-	return false
-}
-
-// end reports a tool call's result once, when its status is completed or failed. s.mu is held.
-func (s *session) end(u sessionUpdate) {
-	if (u.Status != toolCompleted && u.Status != toolFailed) || s.ended[u.ToolCallID] {
-		return
-	}
-	s.flush()
-	s.ended[u.ToolCallID] = true
-	s.emit(v1alpha1.Event{Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: u.ToolCallID, IsError: u.Status == toolFailed}})
+	return s.cfg.Profile.ResultDirs(s.agentEnv(nil, nil))
 }
 
 // flush reports the run of message chunks as one message event. s.mu is held.

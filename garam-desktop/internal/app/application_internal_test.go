@@ -51,7 +51,7 @@ func applications(messages *asking) applicationAsks {
 func TestApplicationAsks_AskTheOwnerWithTheBotsOwnSOUL(t *testing.T) {
 	messages := &asking{}
 
-	_, err := applications(messages).Ask(t.Context(), "noor", "acme", "mira", "Painter")
+	_, err := applications(messages).Ask(t.Context(), "noor", "acme", "mira", "Painter", "")
 
 	require.NoError(t, err)
 	assert.Equal(t, "noor", messages.bot, "the ask is the calling bot's")
@@ -61,26 +61,27 @@ func TestApplicationAsks_AskTheOwnerWithTheBotsOwnSOUL(t *testing.T) {
 func TestApplicationAsks_RefuseAnOrganizationNotJoinedAndABotNotTheOwners(t *testing.T) {
 	messages := &asking{}
 
-	_, err := applications(messages).Ask(t.Context(), "noor", "beta", "mira", "Painter")
+	_, err := applications(messages).Ask(t.Context(), "noor", "beta", "mira", "Painter", "")
 	assert.ErrorIs(t, err, errNotJoined)
-	_, err = applications(messages).Ask(t.Context(), "noor", "acme", "scribe", "Scribe")
+	_, err = applications(messages).Ask(t.Context(), "noor", "acme", "scribe", "Scribe", "")
 	assert.ErrorIs(t, err, errNotOwn)
 	assert.Empty(t, messages.bot, "no ask was made")
 }
 
-// offering records what the registered bots' service was asked to offer.
+// offering records the applications the registered bots' service was
+// asked to send.
 type offering struct {
 	registeredbot.Service
-	org   string
-	offer registeredbot.Offer
+	org  string
+	sent registeredbot.Application
 }
 
-func (o *offering) Request(_ context.Context, org string, offer registeredbot.Offer) (registeredbot.Registration, error) {
-	o.org, o.offer = org, offer
-	return registeredbot.Registration{}, nil
+func (o *offering) Apply(_ context.Context, org string, a registeredbot.Application) error {
+	o.org, o.sent = org, a
+	return nil
 }
 
-func TestApplications_SendTheConfirmedApplicationAsThePagesOffer(t *testing.T) {
+func TestApplications_SendTheConfirmedApplicationForANewSeat(t *testing.T) {
 	var a Applications
 	require.Error(t, a.Register(t.Context(), message.Offer{Organization: "acme", Name: "Painter", SOUL: "Paint."}),
 		"nothing is sent before the page's service is given")
@@ -90,5 +91,14 @@ func TestApplications_SendTheConfirmedApplicationAsThePagesOffer(t *testing.T) {
 	require.NoError(t, a.Register(t.Context(), message.Offer{Organization: "acme", Bot: "mira", Name: "Painter", SOUL: "Paint."}))
 
 	assert.Equal(t, "acme", inner.org)
-	assert.Equal(t, registeredbot.Offer{Name: "Painter", SOUL: "Paint.", Isolation: "on_this_pc"}, inner.offer)
+	assert.Equal(t, registeredbot.Application{Name: "Painter", Instructions: "Paint."}, inner.sent)
+}
+
+func TestApplicationAsks_AskWithTheInstructionsTheBotWrote(t *testing.T) {
+	messages := &asking{}
+
+	_, err := applications(messages).Ask(t.Context(), "noor", "acme", "mira", "Painter", "Review the sketches.")
+
+	require.NoError(t, err)
+	assert.Equal(t, "Review the sketches.", messages.offer.SOUL)
 }

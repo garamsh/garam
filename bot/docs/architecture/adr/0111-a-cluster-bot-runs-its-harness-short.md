@@ -48,3 +48,7 @@ Bytes of input, one turn each, measured as above:
 - A conversation is continued as it began. Release 2.1.329, resuming under another context, sent the prompt and the tools of the conversation's first turn: one begun before this decision is sent in full, every tool defined, until a new one begins.
 - Where a route refuses a request that defers a tool with a 400, release 2.1.329 asks again without tool search and the turn completes, on a conversation that had searched too. So no conversation is dropped or forced to `upfront` for it.
 - A release of Claude Code may change what these variables leave out. `TestImage_AClustersHarnessContext` and `TestImage_AClustersConversations`, in `make test-claude-code`, hold what is said here of the release; the first fails where a turn's first request passes 45,000 bytes; no workflow runs it.
+
+## Errata
+
+- 2026-12-26: decision 3 counts six tools always sent. `name_work` (ADR 0117 decision 9) is called with a turn's first other tool, so it is sent with them, and they are seven (`harnesscontext.AlwaysLoaded`).

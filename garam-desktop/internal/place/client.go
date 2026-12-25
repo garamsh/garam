@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -116,6 +117,11 @@ type Client struct {
 	sleep Sleep
 	// guard orders the changes of one Bot within this process.
 	guard guard
+	// mayStart refuses a start of a Bot, and is nil where none does.
+	mayStart func(ctx context.Context, name string) error
+	// owed holds the Bots a change stopped and the guard kept from
+	// being started again.
+	owed sync.Map
 }
 
 // New returns a Client that waits between its attempts by sleep, or by
@@ -125,6 +131,12 @@ func New(sleep Sleep) *Client {
 		sleep = ClockSleep
 	}
 	return &Client{sleep: sleep}
+}
+
+// GuardStarts has every later Start ask may first, which refuses by its
+// error. It is set before the Client is shared.
+func (c *Client) GuardStarts(may func(ctx context.Context, name string) error) {
+	c.mayStart = may
 }
 
 // ClockSleep is the Sleep of the clock.
@@ -368,7 +380,34 @@ func (c *Client) Stop(ctx context.Context, name string, mode StopMode) (Bot, err
 // Start starts the Bot name, which also cancels a pending stop
 // (STOP-8), and answers it as the daemon then holds it.
 func (c *Client) Start(ctx context.Context, name string) (Bot, error) {
+	if c.mayStart != nil {
+		if err := c.mayStart(ctx, name); err != nil {
+			return Bot{}, err
+		}
+	}
 	return c.setStopped(ctx, reliesOn, name, "start", nil)
+}
+
+// startAgain is Start of a Bot a change stopped, which StartOwed makes
+// later where the guard refuses it now.
+func (c *Client) startAgain(ctx context.Context, name string) error {
+	if c.mayStart != nil {
+		if err := c.mayStart(ctx, name); err != nil {
+			c.owed.Store(name, true)
+			return err
+		}
+	}
+	_, err := c.setStopped(ctx, reliesOn, name, "start", nil)
+	return err
+}
+
+// StartOwed starts the Bot name where a change stopped it and could not
+// start it again. A Bot started or stopped since is left as it is.
+func (c *Client) StartOwed(ctx context.Context, name string) error {
+	if _, owed := c.owed.Load(name); !owed {
+		return nil
+	}
+	return c.startAgain(ctx, name)
 }
 
 // setStopped posts the verb of STOP-1 to the Bot name.
@@ -392,6 +431,7 @@ func (c *Client) setStopped(ctx context.Context, wanted, name, verb string, quer
 	if !ok {
 		return Bot{}, fmt.Errorf("the %s's answer holds no Bot", verb)
 	}
+	c.owed.Delete(name)
 	return bot, nil
 }
 

@@ -31,6 +31,33 @@ type Service interface {
 	// End ends the registration id with the organization and unlinks
 	// its bot, which stays on this PC, paused, with its memory.
 	End(ctx context.Context, id string) error
+	// Seats answers the seats that wait on the owner or hold their bot,
+	// with what this PC holds of each.
+	Seats(ctx context.Context) ([]SeatView, error)
+	// Accept fills the seat of the organization's request, read at
+	// version, with c on this PC.
+	Accept(ctx context.Context, org, request string, version int, c Choice) error
+	// Decline declines the request.
+	Decline(ctx context.Context, org, request string, version int) error
+	// Apply applies for a seat.
+	Apply(ctx context.Context, org string, a Application) error
+	// Withdraw takes an application back.
+	Withdraw(ctx context.Context, org, request string, version int) error
+	// AcceptTerms accepts a filled seat's later instructions, which the
+	// bot is told from then on.
+	AcceptTerms(ctx context.Context, org, seat string, version int) error
+	// DeclineTerms declines them.
+	DeclineTerms(ctx context.Context, org, seat string, version int) error
+	// Bring has the bot of a filled seat run on this PC. c is read
+	// where this PC holds no bot of the seat.
+	Bring(ctx context.Context, org, seat string, c Choice) error
+	// Seated says bot fills a seat.
+	Seated(ctx context.Context, bot string) (bool, error)
+	// MayStart refuses, with ErrDeveloperMode, to start or wake a seat's
+	// bot on a PC that cannot vouch for its sandbox.
+	MayStart(ctx context.Context, bot string) error
+	// Remove takes the bot out of its seat. The bot stays on this PC.
+	Remove(ctx context.Context, org, seat string) error
 	// Leave ends, on this PC alone, every registration with the
 	// organization this PC left, through the same unlink as an end the
 	// organization made (ADR-0251): the bot has no standing at once, its
@@ -65,6 +92,9 @@ type Service interface {
 	// (ADR-0275, garam-server ADR-0374). A bot with no active
 	// registration is ErrNotRegistered.
 	Acting(ctx context.Context, bot string) (Acting, error)
+	// SeenWithheld forgets, of what was taken from the bot of the
+	// registration id, what the owner was shown.
+	SeenWithheld(ctx context.Context, id string, shown []Given) error
 	// Trace tells the organization of e, as the bot.
 	botaccess.Tracer
 }
@@ -75,6 +105,8 @@ type service struct {
 	hub           Hub
 	organizations Organizations
 	now           func() time.Time
+	// pc is this PC, which a seat names its bot's by.
+	pc PC
 	// turn holds one value while a Sync, an End or a Leave runs.
 	turn chan struct{}
 }
@@ -83,11 +115,11 @@ type service struct {
 // by now.
 func NewService(
 	repository Repository, platform Platform, hub Hub, organizations Organizations,
-	now func() time.Time,
+	now func() time.Time, pc PC,
 ) Service {
 	return &service{
 		repository: repository, platform: platform, hub: hub,
-		organizations: organizations, now: now,
+		organizations: organizations, now: now, pc: pc,
 		turn: make(chan struct{}, 1),
 	}
 }
@@ -125,7 +157,8 @@ func (s *service) Acting(ctx context.Context, bot string) (Acting, error) {
 	if err != nil {
 		return Acting{}, err
 	}
-	if !ok {
+	// A bot this PC does not carry for acts as nobody from it.
+	if !ok || r.Paused != "" {
 		return Acting{}, ErrNotRegistered
 	}
 	return Acting{Organization: r.Organization, Slug: r.Slug}, nil

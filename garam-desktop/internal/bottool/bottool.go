@@ -29,6 +29,8 @@ type Tool struct {
 	Description string
 	// Schema is the JSON Schema of the call's arguments, an object.
 	Schema json.RawMessage
+	// Annotations are the tool's MCP annotations, nil where it says none.
+	Annotations json.RawMessage
 }
 
 // Call is one call a bot made. Bot and Task are what the daemon knows

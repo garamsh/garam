@@ -8,9 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { OrgAdmin } from "./OrgAdmin";
 import { InviteMember, OrgInvitations } from "./OrgInvitations";
-import { OrgRequests } from "./OrgRequests";
 import { Settings } from "./Settings";
 import { stubCore } from "./stubCore";
 
@@ -22,32 +20,29 @@ Element.prototype.scrollIntoView = () => {};
 
 const acme = { id: "o1", name: "Acme", joinedAt: "", registered: [] };
 
-// Acme's screen: the applications, or one of its settings.
+// One of the settings of Acme's screen.
 const admin = (
   core: ReturnType<typeof stubCore>,
-  section: "requests" | "access" | "members",
-) =>
-  section === "requests" ? (
-    <OrgAdmin core={core} org={acme.id} />
-  ) : (
-    <Settings
-      core={core}
-      section={section}
-      show={() => {}}
-      changed={() => {}}
-      org={acme}
-      role={{ role: "admin" }}
-      finding={false}
-      retry={() => {}}
-      setFinding={() => {}}
-      account={{
-        signedIn: true,
-        signIn: () => {},
-        signOut: () => {},
-        rename: async () => {},
-      }}
-    />
-  );
+  section: "access" | "members",
+) => (
+  <Settings
+    core={core}
+    section={section}
+    show={() => {}}
+    changed={() => {}}
+    org={acme}
+    role={{ role: "admin" }}
+    finding={false}
+    retry={() => {}}
+    setFinding={() => {}}
+    account={{
+      signedIn: true,
+      signIn: () => {},
+      signOut: () => {},
+      rename: async () => {},
+    }}
+  />
+);
 
 const opening = (over: Record<string, unknown> = {}) => ({
   id: "a1",
@@ -57,82 +52,6 @@ const opening = (over: Record<string, unknown> = {}) => ({
   target: "mailbox",
   openedAt: "2026-12-13T09:12:00Z",
   ...over,
-});
-
-const registration = (over: Record<string, unknown> = {}) => ({
-  slug: "painter",
-  name: "Painter",
-  state: "requested",
-  owner: "grn:root/iam/user/mina",
-  ownerName: "Mina",
-  soul: "Paint what is asked.",
-  soulVersion: 4,
-  isolation: "on_this_pc",
-  createdAt: "2026-12-13T08:00:00Z",
-  ...over,
-});
-
-test("an administrator reads an application's instructions, then accepts the version read", async () => {
-  const approveBot = vi.fn(async () => registration({ state: "active" }));
-  const core = stubCore({
-    orgRegistrations: async () => [registration()],
-    orgRegistration: async () => registration(),
-    approveBot,
-  });
-  render(<OrgRequests core={core} org="o1" />);
-
-  expect(
-    await screen.findByText("Mina applied to register Painter"),
-  ).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Review" }));
-  expect(await screen.findByText("Paint what is asked.")).toBeDefined();
-  expect(screen.getByText("Sandbox on the PC · weak")).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
-
-  await waitFor(() =>
-    expect(approveBot).toHaveBeenCalledWith("o1", "painter", 4),
-  );
-});
-
-test("declining an application is the organization's act, and only applications wait", async () => {
-  const endOrgRegistration = vi.fn(async () => {});
-  const core = stubCore({
-    orgRegistrations: async () => [
-      registration(),
-      registration({ slug: "gone", name: "Gone", state: "ended" }),
-    ],
-    endOrgRegistration,
-  });
-  render(<OrgRequests core={core} org="o1" />);
-
-  expect(
-    await screen.findByText("Mina applied to register Painter"),
-  ).toBeDefined();
-  expect(screen.queryByText(/Gone/)).toBeNull();
-  // The organization asks no member for a bot and invites none to
-  // register one (ADR-0335): there is no form to reach a member.
-  expect(screen.queryByRole("button", { name: "Ask" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Invite" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Decline" }));
-  await waitFor(() =>
-    expect(endOrgRegistration).toHaveBeenCalledWith("o1", "painter"),
-  );
-});
-
-test("a refusal of the organization is shown and nothing is claimed done", async () => {
-  const core = stubCore({
-    orgRegistrations: async () => [registration()],
-    endOrgRegistration: async () => {
-      throw new Error("not an administrator");
-    },
-  });
-  render(<OrgRequests core={core} org="o1" />);
-
-  fireEvent.click(await screen.findByRole("button", { name: "Decline" }));
-
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "not an administrator",
-  );
 });
 
 test("the access log lists each opening and the audit records, a page at a time", async () => {
@@ -186,6 +105,23 @@ const record = (id: number, action: string) => ({
   kind: "denial",
   count: 1,
   lastAt: "2026-12-13T09:00:00Z",
+});
+
+test("an invitation of somebody who left names a former member", async () => {
+  const core = stubCore({
+    orgInvitations: async () => [
+      {
+        id: "i1",
+        role: "member",
+        createdBy: "grn:root/iam/user/u-left",
+        createdAt: "2026-12-11T09:00:00Z",
+        expiresAt: "2026-12-18T09:00:00Z",
+      },
+    ],
+  });
+  render(<OrgInvitations core={core} org="o1" />);
+
+  expect(await screen.findByText(/Former member/)).toBeDefined();
 });
 
 test("an invitation is made with a role, its token shown once, and revoked while unused", async () => {
@@ -254,7 +190,6 @@ test("an invitation is made with a role, its token shown once, and revoked while
 });
 
 test.each([
-  ["Requests", "requests"],
   ["Access log", "access"],
   ["Members", "members"],
 ] as const)(
@@ -264,7 +199,6 @@ test.each([
       throw new Error("not an administrator");
     };
     const core = stubCore({
-      orgRegistrations: refused,
       botAccess: refused,
       auditRecords: refused,
       orgInvitations: refused,
@@ -283,6 +217,5 @@ test.each([
     expect(
       screen.queryByRole("button", { name: /^Cancel invitation/ }),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
   },
 );

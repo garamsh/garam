@@ -38,6 +38,28 @@ connector's `garam-connector`, which no release builds any more
   pull request uploads nothing; a release tag uploads the three to the
   release storage (ADR-0231).
 
+## Where the programs are
+
+- `/usr/lib/garam/` holds the version's five programs and its
+  `update.json`: `garam-desktop`, `garam-bot`, both adapters and
+  `sluice`.
+- `/usr/bin/garam-desktop` and `/usr/bin/garam-bot` are the launcher
+  (`garam-launch/`), which starts one of the versions on the PC
+  (ADR-0395). `/usr/lib/garam/garam-launch` is a link to the second, for
+  the launcher's own verbs.
+- `/usr/lib/garam-previous/<version>/` holds a version an upgrade
+  replaced, as hard links that `preinstall.sh` makes before the new
+  files are written. The launcher goes back to one where the new version
+  fails. After the files are in place the postinstall runs `garam-launch
+  prune-previous`, which keeps the version just replaced and those that
+  last passed for someone
+  ([desktop-update.md](../docs/architecture/desktop-update.md) §A
+  version that does not start). Installing the same version again
+  changes nothing there, and a removal deletes the folder. A package
+  from before the launcher leaves none.
+- `/var/lib/garam/passed/` is where each person's launcher says which
+  version passed for them, as the name of an empty file.
+
 ## What a release says of itself
 
 `update.json` also says what a version may follow and what it needs.

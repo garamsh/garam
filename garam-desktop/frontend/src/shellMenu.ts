@@ -13,13 +13,13 @@ export const YOU = "";
 export const UPPER: readonly MenuKey[] = ["chat", "inbox", "bots", "documents"];
 
 // The lower group: the chosen organization's.
-export const LOWER: readonly MenuKey[] = ["teams", "cowork", "admin"];
+export const LOWER: readonly MenuKey[] = ["teams", "cowork"];
 
 // The menus whose screen keeps a list, which folds out under the
 // menu's row; the others open straight onto their screen.
 export const NESTS: ReadonlySet<MenuKey> = new Set(["chat", "documents"]);
 
-// The menu: the person's four, and under them the organization's three
+// The menu: the person's four, and under them the organization's two
 // where the person is in one.
 export function menuOf(inOrganization: boolean): MenuKey[] {
   return inOrganization ? [...UPPER, ...LOWER] : [...UPPER];

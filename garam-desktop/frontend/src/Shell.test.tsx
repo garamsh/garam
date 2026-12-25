@@ -82,7 +82,7 @@ const eight = Array.from({ length: 8 }, (_, i) => ({
   name: `Org ${i + 1}`,
 }));
 const upper = ["Chat", "Inbox", "My bots", "My documents"];
-const lower = ["Teams", "Cowork", "Manage"];
+const lower = ["Teams", "Cowork"];
 
 test.each([
   ["no", []],
@@ -183,7 +183,7 @@ test("lists the organization's bots and its people under Teams", async () => {
   expect(current()).toEqual(["Teams"]);
 });
 
-test("gives a member no Manage, and the products alone in Settings", async () => {
+test("gives a member the products alone in Settings", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
   await waitFor(() => expect(rows()).toEqual([...upper, "Teams", "Cowork"]));
 
@@ -200,23 +200,6 @@ test("gives a member no Manage, and the products alone in Settings", async () =>
   expect(
     await screen.findByRole("heading", { level: 1, name: "Products" }),
   ).toBeDefined();
-});
-
-test("shows no screen of Manage while the role is unread, or when it could not be read", async () => {
-  for (const organizationRole of [
-    () => new Promise<string>(() => {}),
-    async (): Promise<string> => {
-      throw new Error("refused");
-    },
-  ]) {
-    await show(stubCore({ ...organizationsOf(orgs, "o1"), organizationRole }));
-    toMenu("Manage");
-
-    expect(
-      screen.queryByRole("heading", { level: 1, name: "Requests" }),
-    ).toBeNull();
-    cleanup();
-  }
 });
 
 test("keeps a chat with this PC's bot in the person's own space, whatever organization is chosen", async () => {
@@ -291,32 +274,6 @@ test("marks Settings with what waits on the boards and opens them", async () => 
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Products" }),
-  ).toBeDefined();
-});
-
-test("says an administrator's role could not be read, and reads it again, showing no screen of either", async () => {
-  let fails = true;
-  await show(
-    stubCore({
-      ...organizationsOf(orgs, "o1"),
-      organizationRole: async () => {
-        if (fails) throw new Error("refused");
-        return "admin";
-      },
-    }),
-  );
-  toMenu("Manage");
-
-  await screen.findByText("Couldn’t read your role: refused");
-  expect(
-    screen.queryByRole("heading", { level: 1, name: "Products" }),
-  ).toBeNull();
-
-  fails = false;
-  click("Try again");
-
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Requests" }),
   ).toBeDefined();
 });
 
@@ -403,22 +360,6 @@ test("Cowork's column opens no Documents: its documents are pages there", async 
 
   await within(spaceMenu()).findByRole("tree");
   expect(screen.queryByRole("button", { name: "Documents" })).toBeNull();
-});
-
-test("opens Manage on the bots waiting to be registered", async () => {
-  await show(
-    stubCore({
-      ...organizationsOf(orgs, "o1"),
-      organizationRole: async () => "admin",
-    }),
-  );
-
-  toMenu("Manage");
-
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Requests" }),
-  ).toBeDefined();
-  expect(row("Manage").hasAttribute("aria-expanded")).toBe(false);
 });
 
 test("opens the Store from Ctrl+K in an organization's space", async () => {
@@ -541,7 +482,6 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
     ["My documents", "false"],
     ["Teams", "false"],
     ["Cowork", "false"],
-    ["Manage", "false"],
     ["Organization bots", "false"],
     ["Store", "false"],
     ["RecentCowork", "false"],
@@ -694,15 +634,7 @@ test("words the column and the menu in Korean", async () => {
       .getAllByRole("button")
       .filter((one) => one.hasAttribute("data-row"))
       .map((one) => one.textContent),
-  ).toEqual([
-    "채팅",
-    "받은 편지함",
-    "내 봇",
-    "내 문서",
-    "팀",
-    "Cowork",
-    "관리",
-  ]);
+  ).toEqual(["채팅", "받은 편지함", "내 봇", "내 문서", "팀", "Cowork"]);
 });
 
 test.each(["Chat", "Inbox", "My bots", "My documents"])(
@@ -1027,9 +959,10 @@ test("says an administrator's role could not be read where the core never answer
       organizationRole: () => new Promise<string>(() => {}),
     }),
   );
-  toMenu("Manage");
+  click("Settings");
 
   await act(() => vi.advanceTimersByTimeAsync(TASK_WAIT));
+  fireEvent.click(await screen.findByRole("button", { name: "General" }));
 
   expect(
     screen.getByText("Couldn’t read your role: no answer in time"),

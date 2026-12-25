@@ -111,6 +111,7 @@ export function Settings({
     disconnect?: () => void;
     disconnected?: "revoked" | "unreached";
     rename: (name: string) => Promise<void>;
+    deleteAccount?: () => Promise<void>;
   };
   // Called once the core has changed the organizations.
   changed: () => void;
@@ -163,6 +164,8 @@ export function Settings({
         return !!account.person?.orgs?.length;
       case "disconnect":
         return signedIn && !!account.disconnect;
+      case "delete-account":
+        return signedIn && !!account.deleteAccount;
       case "developer":
         return developer;
       default:

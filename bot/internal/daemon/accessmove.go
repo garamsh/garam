@@ -109,7 +109,7 @@ func (s *accessServer) keepWorking(ctx context.Context, c caller, t target, spec
 		err := narrowed(ctx, provider, t.name, held.Spec, spec)
 		if err == nil {
 			c.place.WorkspaceGoesOn(c.name, held.Spec.Labels[hostworkspace.LabelAccount], works)
-			s.moveLater(c, t, refused)
+			s.moveLater(&move{bot: c.name, uid: c.bot.UID, place: c.place, provider: t.provider}, t.name, refused)
 			return &held, nil
 		}
 		s.log.Error("a workspace cannot be kept from the hosts its bot no longer declares; it ends", "bot", c.name, "workspace", t.name, "error", err)
@@ -169,15 +169,16 @@ func narrowed(ctx context.Context, provider replacer, name workspace.Name, held,
 	return nil
 }
 
-// moveLater has the workspace made anew once its Bot's task has ended.
-func (s *accessServer) moveLater(c caller, t target, refused error) {
+// moveLater has the workspace name made anew once the task of m's Bot has ended.
+func (s *accessServer) moveLater(m *move, name workspace.Name, refused error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.moves[t.name] != nil {
+	if s.moves[name] != nil {
 		return
 	}
-	s.moves[t.name] = &move{bot: c.name, uid: c.bot.UID, place: c.place, provider: t.provider, release: c.place.HoldNewTasks(c.name)}
-	s.log.Info("a workspace is made anew once its bot's task has ended", "bot", c.name, "workspace", t.name, "waits", refused)
+	m.release = m.place.HoldNewTasks(m.bot)
+	s.moves[name] = m
+	s.log.Info("a workspace is made anew once its bot's task has ended", "bot", m.bot, "workspace", name, "waits", refused)
 }
 
 // moved forgets that the workspace is to be made anew.
@@ -190,13 +191,16 @@ func (s *accessServer) moved(name workspace.Name) {
 	}
 }
 
-// strayCheck is how often the workspaces of Bots the place holds no more are looked for.
+// strayCheck is how often the workspaces of Bots the place holds no more, and those of another version of the
+// program, are looked for.
 const strayCheck = time.Minute
 
 // stopStrays stops each workspace that outlives the daemon and whose Bot is stopped, or is one the place holds
 // no more or holds another of the name of: the Bot was stopped or its declaration went while no daemon ran, or
-// as one ended. The workspace's folder stays.
-func (s *accessServer) stopStrays(ctx context.Context) {
+// as one ended. The workspace's folder stays. With outdated, each other that its provider would replace as it
+// stands, such as one of the version before of a program that has passed its trial by now (garam ADR-0395), is
+// made anew once its Bot's task has ended, asked for or not.
+func (s *accessServer) stopStrays(ctx context.Context, outdated bool) {
 	if s.keeps == nil {
 		return
 	}
@@ -209,8 +213,17 @@ func (s *accessServer) stopStrays(ctx context.Context) {
 			continue
 		}
 		for _, w := range held {
-			if _, ok := replacerOf(linked.Provider, w.Name); !ok || w.Status.Phase == workspace.PhaseStopped || w.Status.Phase == workspace.PhaseStopping ||
-				s.keeps(w.Spec.Labels[labelBot], w.Spec.Labels[labelBotUID]) {
+			provider, ok := replacerOf(linked.Provider, w.Name)
+			if !ok || w.Status.Phase == workspace.PhaseStopped || w.Status.Phase == workspace.PhaseStopping {
+				continue
+			}
+			if bot, uid := w.Spec.Labels[labelBot], w.Spec.Labels[labelBotUID]; s.keeps(bot, uid) {
+				if !outdated || w.Status.Phase != workspace.PhaseRunning {
+					continue
+				}
+				if replaces, err := provider.Replaces(ctx, w.Name, w.Spec); err == nil && replaces {
+					s.moveLater(&move{bot: bot, uid: uid, place: s.own, provider: linked}, w.Name, nil)
+				}
 				continue
 			}
 			s.log.Warn("a workspace whose bot is gone or stopped is stopped", "bot", w.Spec.Labels[labelBot], "workspace", w.Name)
@@ -230,10 +243,12 @@ func (s *accessServer) moveIdle(ctx context.Context) {
 	tick := time.NewTicker(movePoll)
 	defer tick.Stop()
 	var looked time.Time
+	began := s.now()
 	for {
 		if s.now().Sub(looked) >= strayCheck {
 			looked = s.now()
-			s.stopStrays(ctx)
+			// The Bots' host comes back first: it asks for the workspaces it needs, and reads what ended.
+			s.stopStrays(ctx, looked.Sub(began) >= unreadWait)
 		}
 		select {
 		case <-ctx.Done():

@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
 import { Button } from "../ui/button";
+import { ClosingSection } from "./closing";
 import { useEnv } from "./env";
 import {
   SettingsButton,
@@ -27,6 +28,9 @@ export type ProfileAccount =
       signOut: () => void;
       // Ends this device's session and empties its keychain.
       disconnect?: () => void;
+      // Opens where the account is deleted, which this screen does not
+      // do itself. Where it rejects, its message is shown.
+      deleteAccount?: () => Promise<void>;
     };
 
 // Who is signed in, and the way out of it or in.
@@ -45,6 +49,7 @@ export function ProfileSettings({
   const { t } = useEnv();
   // Disconnecting waits for the person to say yes.
   const [asking, setAsking] = useState(false);
+  const [unopened, setUnopened] = useState<string>();
   const title = t("prefs.profile");
   if (!account) {
     return (
@@ -71,7 +76,7 @@ export function ProfileSettings({
       </SettingsPage>
     );
   }
-  const { disconnect, organizations } = account;
+  const { disconnect, deleteAccount, organizations } = account;
   return (
     <SettingsPage title={title}>
       <SettingsGroup>
@@ -131,6 +136,25 @@ export function ProfileSettings({
           </SettingsRow>
         )}
       </SettingsGroup>
+      {deleteAccount && (
+        <ClosingSection
+          id="delete-account"
+          title={t("prefs.deleteAccount")}
+          name={account.name || t("prefs.deleteAccount")}
+          detail={t("prefs.deleteAccountDetail")}
+          action={t("prefs.deleteAccountShort")}
+          actionLabel={t("prefs.deleteAccount")}
+          failure={unopened}
+          act={() => {
+            setUnopened(undefined);
+            deleteAccount().catch((error: unknown) =>
+              setUnopened(
+                error instanceof Error ? error.message : String(error),
+              ),
+            );
+          }}
+        />
+      )}
       {closing}
     </SettingsPage>
   );

@@ -22,9 +22,26 @@ description: The garam desktop app and the garam-bot daemon
 homepage: https://garam.sh
 license: Proprietary
 contents:
-  # The desktop app.
-  - src: packaging/out/files/usr/bin/garam-desktop
+  # What a person and the units start is the launcher, which becomes the
+  # program of the version it picks (ADR-0395). Two files and no link,
+  # since AppArmor attaches the app's profile to the first and follows
+  # none. Its own verbs are under its own name.
+  - src: packaging/out/files/usr/bin/garam-launch
     dst: /usr/bin/garam-desktop
+    file_info:
+      mode: 0755
+  - src: packaging/out/files/usr/bin/garam-launch
+    dst: /usr/bin/garam-bot
+    file_info:
+      mode: 0755
+  - src: /usr/bin/garam-bot
+    dst: /usr/lib/garam/garam-launch
+    type: symlink
+  # The package's version, whole in one folder as one of the person's is:
+  # the app, the daemon, its two adapters, and the egress gateway the app
+  # runs (garam-bot ADR 0096 decision 5). None is on PATH.
+  - src: packaging/out/files/usr/lib/garam/garam-desktop
+    dst: /usr/lib/garam/garam-desktop
     file_info:
       mode: 0755
   - src: garam-desktop/packaging/garam-desktop.desktop
@@ -35,8 +52,6 @@ contents:
     dst: /usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
     file_info:
       mode: 0644
-  # The egress gateway the app runs (garam-bot ADR 0096 decision 5), off
-  # PATH, where garam-desktop's internal/egress.FindBinary looks first.
   - src: packaging/out/files/usr/lib/garam/sluice
     dst: /usr/lib/garam/sluice
     file_info:
@@ -47,26 +62,27 @@ contents:
     dst: /usr/lib/garam/update.json
     file_info:
       mode: 0644
-  # garam-bot's daemon, whose files `make package` takes from the pinned
-  # module's packaging/ (ADR-0217 decision 4).
-  - src: packaging/out/files/usr/bin/garam-bot
-    dst: /usr/bin/garam-bot
+  # garam-bot's daemon, whose files `make package` takes from the
+  # in-tree module's packaging/ (ADR-0217 decision 4).
+  - src: packaging/out/files/usr/lib/garam/garam-bot
+    dst: /usr/lib/garam/garam-bot
     file_info:
       mode: 0755
   # The host sandbox's default entrypoint, which every Bot of the class
   # `standard` starts (garam-bot cmd/garam-bot/daemon_sandbox.go).
-  - src: packaging/out/files/usr/lib/garam-bot/claude-adapter
-    dst: /usr/lib/garam-bot/claude-adapter
+  - src: packaging/out/files/usr/lib/garam/claude-adapter
+    dst: /usr/lib/garam/claude-adapter
     file_info:
       mode: 0755
   # The adapter of the codex, opencode and antigravity harnesses, started
   # with the harness's name (garam-bot ADR 0048, 0064).
-  - src: packaging/out/files/usr/lib/garam-bot/acp-adapter
-    dst: /usr/lib/garam-bot/acp-adapter
+  - src: packaging/out/files/usr/lib/garam/acp-adapter
+    dst: /usr/lib/garam/acp-adapter
     file_info:
       mode: 0755
   # The public half of the packages key (ADR-0322), which the daemon checks
-  # the browser target's pin by (--browser-pin-keys, ADR-0368).
+  # the browser target's pin by (--browser-pin-keys, ADR-0368) and the
+  # launcher a version of the person's (ADR-0395).
   - src: packaging/packages-key.asc
     dst: /usr/share/garam/packages-key.asc
     file_info:
@@ -107,6 +123,11 @@ contents:
       mode: 0644
   - src: packaging/out/garam-bot/tmpfiles/garam-bot.conf
     dst: /usr/lib/tmpfiles.d/garam-bot.conf
+    file_info:
+      mode: 0644
+  # The folder in which a person's launcher says which version passed.
+  - src: packaging/tmpfiles/garam.conf
+    dst: /usr/lib/tmpfiles.d/garam.conf
     file_info:
       mode: 0644
   # Ubuntu 23.10 and later refuse bubblewrap a user namespace, which the
@@ -154,6 +175,7 @@ rpm:
   signature:
     key_file: ${PACKAGES_SIGNING_KEY_FILE}
 scripts:
+  preinstall: packaging/preinstall.sh
   postinstall: packaging/postinstall.sh
   preremove: packaging/preremove.sh
   postremove: packaging/postremove.sh
@@ -249,12 +271,12 @@ overrides:
       - garam-bot-daemon
     # pacman's pre_remove receives no argument, where the base script
     # reads dpkg's and rpm's, and an upgrade runs post_upgrade rather
-    # than post_install. The base post_install and post_remove are
-    # format-agnostic and serve Arch too.
+    # than post_install. The base preinstall reads the arguments of both.
     scripts:
       postinstall: packaging/archlinux/postinstall.sh
       preremove: packaging/archlinux/preremove.sh
       postremove: packaging/archlinux/postremove.sh
     archlinux:
       scripts:
+        preupgrade: packaging/preinstall.sh
         postupgrade: packaging/archlinux/postupgrade.sh

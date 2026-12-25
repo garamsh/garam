@@ -6,6 +6,7 @@ import { inboxEn } from "./messages.inbox.en";
 import { settingsEn } from "./messages.settings.en";
 import { botsEn } from "./messages.bots.en";
 import { chatEn } from "./messages.chat.en";
+import { seatsEn } from "./messages.seats.en";
 import { orgEn } from "./messages.org.en";
 import { shellEn } from "./messages.shell.en";
 import { storeEn } from "./messages.store.en";
@@ -214,8 +215,6 @@ export const en = {
     "This device is disconnected. Sign in to use it again.",
   "profile.disconnectedUnreached":
     "This device is disconnected here. garam wasn’t reached and ends the session itself later. Sign in to use it again.",
-  "profile.name": "Name",
-  "profile.organizations": "Organizations",
   "profile.renameFailed": "Couldn’t change the name: {reason}",
 
   "here.section": "Leave the organization",
@@ -302,6 +301,7 @@ export const en = {
   ...inboxEn,
   ...shellEn,
   ...orgEn,
+  ...seatsEn,
   ...coworkEn,
   ...prefixed("cowork.ui.", coworkWordsEn),
   ...prefixed("cowork.task.", taskWordsEn),

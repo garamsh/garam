@@ -53,3 +53,27 @@ func TestClosingService_ASignalAsksThePageQuietlyAndIsNotHeld(t *testing.T) {
 	s.Signal()
 	assert.Equal(t, 1, quit, "a second signal waits for nothing")
 }
+
+type closingRun []string
+
+func (r *closingRun) Shown() { *r = append(*r, "shown") }
+func (r *closingRun) Ends()  { *r = append(*r, "ends") }
+
+func TestClosingService_TellsTheRunOfThePageAndOfEachEnd(t *testing.T) {
+	for name, end := range map[string]func(*app.ClosingService){
+		"the page has written":  func(s *app.ClosingService) { s.Close() },
+		"a signal":              func(s *app.ClosingService) { s.Signal() },
+		"a page that is silent": func(s *app.ClosingService) { s.Hold() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			var run closingRun
+			s := app.NewClosingService(func(bool) {}, func() {}, app.WithRun(&run))
+			assert.Empty(t, run)
+			s.Watch()
+			assert.True(t, s.Hold())
+			assert.Equal(t, closingRun{"shown"}, run, "a close that is held is no end")
+			end(s)
+			assert.Equal(t, closingRun{"shown", "ends"}, run)
+		})
+	}
+}

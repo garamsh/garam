@@ -439,6 +439,11 @@ func (s *service) Bring(ctx context.Context, org, id string, c Choice) error {
 	if err != nil {
 		return err
 	}
+	// A move to a PC that may not run the bot leaves it running nowhere,
+	// whether or not this PC keeps one.
+	if err := s.sandboxed(ctx); err != nil {
+		return err
+	}
 	all, err := s.repository.List(ctx)
 	if err != nil {
 		return err

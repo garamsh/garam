@@ -78,7 +78,7 @@ them is the menu in two groups
 ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md), `menuOf`
 in `shellMenu.ts`): the person's own, Chat, Inbox, My bots and My
 documents, the same whichever organization is chosen, and under a rule
-the chosen one's Teams, Cowork and Manage. Teams draws the
+the chosen one's Teams and Cowork. Teams draws the
 organization's teams (`Teams.tsx`): as cards of those at the top of the
 tree, or as a list of the teams, the people or the bots. A team opens
 as one screen of the teams under it and everyone in it or in them, and
@@ -92,11 +92,11 @@ kept on the PC. What a person is on is read from the tasks of the Inbox,
 which are those that name the viewer: no route reads an organization's
 tasks, so a person shown with none may still be doing some.
 Who may change a team is the platform's answer, which the screen says
-where it refuses. Manage holds the requests of bots to register, for an
-administrator
-([ADR-0427](./adr/0427-the-settings-are-one-menu-of-the-persons-and-the-organizations-screens-and-the-administration-has-no-menu-of-its-own.md)
-decision 7); its row is not drawn once the role is read and is not an
-administrator's. A screen of an
+where it refuses. The administration has no menu: its screens are Settings',
+and the requests of bots to register are answered in the Inbox's
+notifications
+([ADR-0427](./adr/0427-the-settings-are-one-menu-of-the-persons-and-the-organizations-screens-and-the-administration-has-no-menu-of-its-own.md)).
+A screen of an
 organization stays that organization's: choosing another changes the
 lower group and leaves the screen shown as it was, and a screen of
 another organization than the chosen one marks no row and keeps its list beside
@@ -125,7 +125,7 @@ page shows (`TestGroupFlow_RoleEnforcement` and
 `TestAdministrationReads_AnswerARefusalAndNeverARecord` in
 `garam-desktop/internal/account`). The menu is a tree: the menu shown
 folds its screen's list out under its own row (every one but Inbox,
-and Manage, `NESTS`), placed there through a
+`NESTS`), placed there through a
 slot of the shell,
 and a click on that row folds it in or out; Inbox and the Store draw
 their list as a pane of the screen. A row's chevron shows on hover and
@@ -412,11 +412,12 @@ row, which then opens the products. This computer holds the updates,
 the daemon, developer mode, the workspace, automations, the bot-to-bot
 limits and the groups. Join / Create, shown with no organization or when
 asked for, joins one of the account's organizations and links to
-garam.sh, which makes accounts and organizations. Profile is to end with "Delete
-account", which opens the console's page in the browser: the app deletes
-no account itself, and what is on this PC stays
-([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md),
-not built). The organization's bots are Teams'
+garam.sh, which makes accounts and organizations. Profile ends with "Delete
+account", which opens the console's page of sign-ins in the browser: the
+app deletes no account itself, and what is on this PC stays, its bots
+declared anew under the account that signs in next
+([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)).
+The organization's bots are Teams'
 ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
 Teams' bots lists in one table
 ([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md))
@@ -1329,14 +1330,22 @@ developer-mode on|off` under a polkit action of its own, which asks
   developer mode because `daemon.env` gives the flag.
 - A web page opens a seat request with
   `garam://inbox/seat/<organization>/<request id>`, which the packages
-  register. The app shows the Inbox and does nothing else, and uses
-  neither identifier yet; an address of another shape does nothing. It
+  register. The app shows the Inbox, with the request selected where it
+  is one that waits for the person, and does nothing else; an address
+  of another shape does nothing. It
   waits while a sign-in, a new bot or the first bot's screen is up, a
   dialog is open, a typed field holds its text or the caret is in an
   editor, and is dropped after 5 minutes. On Linux one app runs to a
   session bus, unless the bus refuses it the name, and a later launch
   hands over to it or, unanswered for 5 seconds, says so and ends
   ([ADR-0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)).
+- In the `garam` package `/usr/bin/garam-desktop` is a launcher, which
+  starts the package's app at `/usr/lib/garam/garam-desktop` and goes
+  back to the version before where a new one fails twice in its first
+  ten minutes. The app tells it that its page is shown, that it ran its
+  time and that it was asked to end (`internal/launched`), and on a
+  version's first start begins its deliveries, automations, shares and
+  repairs only once the page is shown.
 - **Not built:** updating from inside the app with the bots at work.
   [desktop-update.md](./desktop-update.md) holds its design, in which a
   PC registered to a repository has the button as well
@@ -1400,8 +1409,8 @@ account's places and bots are is the platform's.
   — a web page opens a seat request by a garam address that only moves
   the screen; the app is one to a session bus; accepted
 - [ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)
-  — not built: Settings leads to the deletion of the account, and a
-  person who is gone is shown as "Former member"
+  — Settings leads to the deletion of the account, and a person who is
+  gone is shown as "Former member" where the members were read
 - [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
   — not built: a bot's work has a name, steps and output in the chat,
   and a stop of its own

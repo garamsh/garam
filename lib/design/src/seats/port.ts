@@ -43,6 +43,9 @@ export interface SeatsPort {
   rights: (org: string, seat: string) => Promise<SeatRight[]>;
   members: (org: string) => Promise<Choice[]>;
   teams: (org: string) => Promise<Choice[]>;
+  // Whether a failed step may have been taken all the same, where the
+  // app can tell.
+  unanswered?: (error: unknown) => boolean;
   // Whether the account may make seats and take the organization's
   // steps.
   mayKeep: (org: string) => Promise<boolean>;
@@ -89,6 +92,10 @@ export interface SeatsPort {
     rights: string[],
   ) => Promise<unknown>;
   refuse: (org: string, request: string, version: number) => Promise<unknown>;
+  // Whether an application is one an app from before the seats made,
+  // whose approval gives no rights. It refuses where that cannot be
+  // told. Absent where the app knows of no such applications.
+  olderApp?: (org: string, seat: Seat) => Promise<boolean>;
   removeBot: (org: string, seat: string, bot: string) => Promise<unknown>;
   // A message to the bot in a seat, which has no chat.
   mail: (org: string, seat: string, body: string) => Promise<unknown>;

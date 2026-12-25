@@ -40,7 +40,7 @@ import {
   useState,
 } from "react";
 
-import type { Person } from "./account";
+import { DELETE_ACCOUNT, type Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
 import { type AccountFailure, AppNotices } from "./AppNotices";
 import { KeyringNotice } from "./KeyringNotice";
@@ -59,13 +59,11 @@ import type { OfferViews } from "./CoworkPageScreen";
 import { BotList } from "./BotList";
 import { BotProfile, ClusterProfile } from "./BotProfile";
 import { Inbox } from "./Inbox";
-import { OrgAdmin } from "./OrgAdmin";
 import { OrgBots } from "./OrgBots";
 import { OrgHome } from "./OrgHome";
 import { OrgPeople } from "./OrgPeople";
 import { Teams, type TeamsPart } from "./Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
-import { RowsLoading } from "./Loading";
 import { InSettings } from "./InSettings";
 import { message } from "./message";
 import { useNames } from "./names";
@@ -89,9 +87,9 @@ import {
   ServiceDown,
   Unsupported,
 } from "./PlaceState";
-import { OProducts } from "./OProducts";
 import {
   useHeldCount,
+  useSeatCount,
   useUnreadChats,
   useWaitingCount,
   useYoursCount,
@@ -126,6 +124,7 @@ import { Toast, type Undoable } from "./Toast";
 import { MessageToasts } from "./MessageToasts";
 import { UpdateNotice } from "./UpdateNotice";
 import { UnsavedDialog } from "./UnsavedDialog";
+import type { SeatLink } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { useLinkOpening } from "./useLinkOpening";
 import { UpdatesProvider } from "./updates";
 import { answeredInTime } from "./tasks";
@@ -354,9 +353,18 @@ function Screens({ core }: { core: Core }) {
   const admin = role?.org === screenOrgId && administers(role?.role);
   // With no organization there is nothing of one to be on.
   const shown = ofOrganization(view) && !screenOrg ? "bots" : view;
+  useEffect(() => {
+    if (shown !== "inbox") setReviewing(false);
+  }, [shown]);
   const [yoursPartial, setYoursPartial] = useState(false);
   const yours = useYoursCount(core.tasks, shown, setYoursPartial);
   const held = useHeldCount(core, shown);
+  const seatsAsking = useSeatCount(
+    signedIn ? core : undefined,
+    shown,
+    orgs.map((one) => one.id).join(" "),
+    person?.id,
+  );
   const { count: unread, read: unreadChats } = useUnreadChats(
     core,
     shown,
@@ -586,11 +594,23 @@ function Screens({ core }: { core: Core }) {
       }),
     [onOpenChat],
   );
-  // A garam:// address opens the Inbox and does nothing else
-  // (ADR-0426). It waits out a sign-in and the making of a bot, the
+  // A garam:// address opens the Inbox, at the request it names where
+  // that is the person's, and does nothing else (ADR-0426). It waits out a sign-in and the making of a bot, the
   // first one included.
-  useLinkOpening(core, signingIn || view === "new" || shown === "first", () =>
-    setView("inbox"),
+  const [linked, setLinked] = useState<SeatLink>();
+  // Set where the Inbox is opened for the applications to review.
+  const [reviewing, setReviewing] = useState(false);
+  const review = () => {
+    setReviewing(true);
+    setView("inbox");
+  };
+  useLinkOpening(
+    core,
+    signingIn || view === "new" || shown === "first",
+    (link) => {
+      setLinked(link);
+      setView("inbox");
+    },
   );
 
   // Leaving for another screen forgets what a click or the search had
@@ -747,14 +767,7 @@ function Screens({ core }: { core: Core }) {
     (offered?: PaletteCommand[]) => setCoworkCommands(offered),
     [],
   );
-  // Manage holds what only an administrator acts on: a member read to
-  // be one has no row, and a role unread or unreadable hides none.
-  const manages = !(
-    role?.org === orgId &&
-    !role?.failure &&
-    !administers(role?.role ?? "")
-  );
-  const menus = menuOf(!!org).filter((menu) => menu !== "admin" || manages);
+  const menus = menuOf(!!org);
   // The search was asked for Cowork's pages and files alone.
   const [pagesOnly, setPagesOnly] = useState(false);
   useShortcuts({
@@ -938,18 +951,6 @@ function Screens({ core }: { core: Core }) {
         run: () => enter(screenOf("settings"), { drill: true, section: to }),
       }),
     ),
-    ...(admin && screenOrgId === orgId
-      ? [
-          {
-            key: "admin:requests",
-            label: t("admin.requests"),
-            group: "settings",
-            icon: <SettingsIcon />,
-            where: t("menu.admin"),
-            run: () => enter(screenOf("admin", orgId)),
-          } satisfies Command,
-        ]
-      : []),
     ...menus.map((menu): Command => {
       const Icon = MENU_ICONS[menu];
       return {
@@ -1031,7 +1032,6 @@ function Screens({ core }: { core: Core }) {
                     ((shown === "chat" ||
                       shown === "settings" ||
                       shown === "teams" ||
-                      (shown === "admin" && admin) ||
                       shown === "inbox" ||
                       shown === "cowork" ||
                       shown === "documents") &&
@@ -1045,7 +1045,6 @@ function Screens({ core }: { core: Core }) {
                   wide={
                     (shown === "home" ||
                       shown === "store" ||
-                      shown === "admin" ||
                       shown === "chat") &&
                     !signingIn
                   }
@@ -1092,7 +1091,7 @@ function Screens({ core }: { core: Core }) {
                       fold={(out) => setFolded(!out)}
                       pick={(menu) => enter(screenOf(menu, orgId))}
                       waiting={org ? waiting : 0}
-                      yours={yours + held}
+                      yours={yours + held + seatsAsking}
                       yoursPartial={yoursPartial}
                       unread={unread}
                       search={() => {
@@ -1369,10 +1368,20 @@ function Screens({ core }: { core: Core }) {
                       orgMail={signedIn ? orgMailCore.list : undefined}
                       olderOrgMail={signedIn ? orgMailCore.older : undefined}
                       orgMailOf={signedIn ? orgMailCore.ofOrg : undefined}
+                      seats={signedIn ? core : undefined}
+                      keeper={signedIn ? core : undefined}
                       organizations={orgNames}
                       registrations={core.registrations}
                       cowork={core}
                       account={person?.id}
+                      // Held until it is known who is signed in and which
+                      // organizations were joined, which the request
+                      // is matched against.
+                      linked={person && overview ? linked : undefined}
+                      review={reviewing}
+                      onLinked={(link) =>
+                        setLinked((held) => (held === link ? undefined : held))
+                      }
                       openLink={core.openLink}
                       openCowork={openCowork}
                       newBot={newBot}
@@ -1415,7 +1424,7 @@ function Screens({ core }: { core: Core }) {
                       core={core}
                       org={screenOrg}
                       admin={!!admin}
-                      review={() => enter(screenOf("admin"))}
+                      review={review}
                       openNode={(id) => {
                         enter(screenOf("cowork"));
                         setOpening({ id });
@@ -1471,41 +1480,6 @@ function Screens({ core }: { core: Core }) {
                         />
                       )}
                     </Teams>
-                  ) : shown === "admin" && screenOrg ? (
-                    // Which of the two is shown hangs on the role, so
-                    // neither is until it is read.
-                    role?.org !== screenOrg.id ? (
-                      <div className="p-6">
-                        <RowsLoading />
-                      </div>
-                    ) : role.failure ? (
-                      <div className="flex flex-col items-start gap-2 p-6">
-                        <p role="alert" className="text-xs text-danger">
-                          {t("admin.roleFailed", { reason: role.failure })}
-                        </p>
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            setRole(undefined);
-                            setRoleAsked((n) => n + 1);
-                          }}
-                        >
-                          {t("chat.tryAgain")}
-                        </Button>
-                      </div>
-                    ) : admin ? (
-                      <OrgAdmin
-                        key={screenOrg.id}
-                        core={core}
-                        org={screenOrg.id}
-                      />
-                    ) : (
-                      <OProducts
-                        key={screenOrg.id}
-                        core={core}
-                        org={screenOrg.id}
-                      />
-                    )
                   ) : shown === "store" ? (
                     <Store core={core} />
                   ) : shown === "settings" ? (
@@ -1531,6 +1505,8 @@ function Screens({ core }: { core: Core }) {
                         disconnect,
                         disconnected,
                         rename,
+                        deleteAccount: async () =>
+                          core.openLink((await core.web()) + DELETE_ACCOUNT),
                       }}
                     />
                   ) : shown === undefined && state.read ? (

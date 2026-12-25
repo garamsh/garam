@@ -393,6 +393,10 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "prefs.connectors": "커넥터",
   "prefs.copied": "복사함",
   "prefs.copy": "복사",
+  "prefs.deleteAccount": "계정 삭제",
+  "prefs.deleteAccountDetail":
+    "garam.sh에서 다시 로그인해 지웁니다. 이 PC의 것은 남습니다.",
+  "prefs.deleteAccountShort": "삭제",
   "prefs.disconnect": "이 기기 연결 끊기",
   "prefs.disconnectAsk": "키체인의 로그인 세션과 기기 키를 지웁니다.",
   "prefs.errands": "내 봇에게 조직 태스크 맡기기",

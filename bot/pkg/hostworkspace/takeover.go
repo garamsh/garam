@@ -240,7 +240,7 @@ func (p *Provider) finishes(name v1alpha1.Name) bool {
 // outdated reports whether the run is of another version of the program, or of a place that decided its
 // sandbox otherwise.
 func (p *Provider) outdated(run *process) bool {
-	return run.runner != nil && run.alive() && (run.made.Version != p.cfg.RunnerVersion || run.made.Settings != p.settings)
+	return run.runner != nil && run.alive() && (run.made.Version != p.release().version || run.made.Settings != p.settings)
 }
 
 // Replaces reports whether a Create of spec would end a run of the workspace that goes on: the workspace is

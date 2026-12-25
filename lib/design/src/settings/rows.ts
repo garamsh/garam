@@ -8,6 +8,7 @@ const ROWS = {
   name: ["profile", "prefs.name"],
   organizations: ["profile", "prefs.organizations"],
   "sign-out": ["profile", "prefs.signOut"],
+  "delete-account": ["profile", "prefs.deleteAccount"],
   disconnect: ["profile", "prefs.disconnect"],
   chats: ["notifications", "prefs.notifyChats"],
   faults: ["notifications", "prefs.notifyFaults"],

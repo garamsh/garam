@@ -14,6 +14,7 @@ export function Profile({
   disconnect,
   disconnected,
   rename,
+  deleteAccount,
 }: {
   // Absent until the core answers.
   signedIn?: boolean;
@@ -28,6 +29,8 @@ export function Profile({
   disconnected?: "revoked" | "unreached";
   // Changes the person's name.
   rename?: (name: string) => Promise<void>;
+  // Opens garam.sh in the browser, where the account is deleted.
+  deleteAccount?: () => Promise<void>;
 }) {
   const t = useT();
   return (
@@ -65,6 +68,7 @@ export function Profile({
                   organizations: person?.orgs?.map((org) => org.name),
                   signOut,
                   disconnect,
+                  deleteAccount,
                 }
         }
       />

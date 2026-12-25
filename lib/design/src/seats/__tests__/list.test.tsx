@@ -104,9 +104,56 @@ describe("the seats", () => {
     ).not.toBeInTheDocument();
     await userEvent
       .setup()
-      .click(within(dialog).getByRole("button", { name: "seat.refuse" }));
+      .click(within(dialog).getByRole("button", { name: "seat.decline" }));
 
     expect(given.refuse).toHaveBeenCalledWith("acme", "r1", 2);
+  });
+
+  it("approves an older app's application with one line and no rights", async () => {
+    const rights = vi.fn(async () => []);
+    const given = {
+      ...port([
+        {
+          ...SEAT,
+          state: "applied",
+          request: { id: "r1", member: "Sam", version: 2 },
+        },
+      ]),
+      olderApp: vi.fn(async () => true),
+      rights,
+    };
+    show(given);
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole("button", { name: "seat.approve" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      await within(dialog).findByText("seat.approve.older"),
+    ).toBeInTheDocument();
+    await user.click(
+      within(dialog).getByRole("button", { name: "seat.approve" }),
+    );
+
+    expect(rights).not.toHaveBeenCalled();
+    expect(given.approve).toHaveBeenCalledWith("acme", "r1", 2, []);
+  });
+
+  it("says nothing of open tasks where none wait for a seat deleted", async () => {
+    show(port([{ ...SEAT, waiting: { tasks: 0, messages: 2 } }]));
+    const user = userEvent.setup();
+
+    await user.click(await more());
+    await user.click(screen.getByRole("menuitem", { name: "seat.delete" }));
+    const dialog = await screen.findByRole("dialog");
+
+    expect(
+      within(dialog).getByText("seat.waiting.messages 2"),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByText(/seat.waiting.back/),
+    ).not.toBeInTheDocument();
   });
 
   it("offers who may not keep them reading and applying", async () => {

@@ -7,6 +7,7 @@ import { coworkKo } from "./messages.cowork.ko";
 import type { Word } from "./messages.en";
 import { inboxKo } from "./messages.inbox.ko";
 import { settingsKo } from "./messages.settings.ko";
+import { seatsKo } from "./messages.seats.ko";
 import { orgKo } from "./messages.org.ko";
 import { shellKo } from "./messages.shell.ko";
 import { storeKo } from "./messages.store.ko";
@@ -211,8 +212,6 @@ export const ko: Record<Word, string> = {
   "computers.registered": "{date}에 등록",
 
   "profile.signIn": "로그인",
-  "profile.name": "이름",
-  "profile.organizations": "조직",
   "profile.disconnected": "이 기기를 끊었습니다. 다시 쓰려면 로그인하세요.",
   "profile.disconnectedUnreached":
     "이 기기를 여기서 끊었습니다. garam에 닿지 못해 세션은 나중에 저절로 끝납니다. 다시 쓰려면 로그인하세요.",
@@ -303,6 +302,7 @@ export const ko: Record<Word, string> = {
   ...inboxKo,
   ...shellKo,
   ...orgKo,
+  ...seatsKo,
   ...coworkKo,
   ...prefixed("cowork.ui.", coworkWordsKo),
   ...prefixed("cowork.task.", taskWordsKo),

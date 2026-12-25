@@ -32,9 +32,8 @@
    developer mode, the workspace, automations, the hub's bot-to-bot
    limits and the groups.
 6. **Members lists people.** A bot is the Teams screen's.
-7. **Manage keeps one screen for now**, the requests of bots to
-   register, for an administrator, until the Teams screen answers
-   them. Manage then goes.
+7. **Manage goes.** The requests of bots to register are answered in
+   the Inbox's notifications, where an organization's home leads.
 
 ## Consequences
 

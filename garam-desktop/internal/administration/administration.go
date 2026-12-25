@@ -14,6 +14,10 @@ import (
 // read.
 var ErrSignedOut = errorx.NewWithCode(errorx.KindUnauthenticated, "organization.signed_out", "sign in to read the organization", nil)
 
+// ErrNoRegistration is a registration the organization does not keep,
+// or a server that keeps none anymore.
+var ErrNoRegistration = errorx.NewWithCode(errorx.KindNotFound, "organization.registration_none", "the organization keeps no such registration", nil)
+
 // Policy is one permission rule of the organization.
 type Policy struct {
 	ID   string `json:"id"`

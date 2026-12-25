@@ -15,6 +15,7 @@ export function ConfirmSeatDialog({
   members,
   terms,
   read,
+  older,
   confirm,
   refuse,
   close,
@@ -29,6 +30,9 @@ export function ConfirmSeatDialog({
   // What the next bot of the seat may be given. A function that stays
   // the same across draws.
   read: () => Promise<SeatRight[]>;
+  // Whether an older app made the application, which is given no
+  // rights. A function that stays the same across draws.
+  older?: () => Promise<boolean>;
   confirm: (answer: { member: string; rights: string[] }) => Promise<unknown>;
   // Refuses what was applied for.
   refuse?: () => Promise<unknown>;
@@ -37,18 +41,27 @@ export function ConfirmSeatDialog({
   const { t, why } = useEnv();
   const [member, setMember] = useState("");
   const [rights, setRights] = useState<SeatRight[]>();
+  const [old, setOld] = useState(false);
   const [unread, setUnread] = useState<string>();
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     let gone = false;
-    read().then(
-      (list) => !gone && setRights(list),
+    const answer = async () => {
+      if (await older?.()) return { old: true, list: [] };
+      return { old: false, list: await read() };
+    };
+    answer().then(
+      ({ old, list }) => {
+        if (gone) return;
+        setOld(old);
+        setRights(list);
+      },
       (error: unknown) => !gone && setUnread(why(error)),
     );
     return () => {
       gone = true;
     };
-  }, [read, why]);
+  }, [read, older, why]);
   return (
     <SeatDialog
       title={title}
@@ -76,7 +89,12 @@ export function ConfirmSeatDialog({
           {t("seat.failed", { reason: unread })}
         </p>
       )}
-      {rights && (
+      {old && (
+        <p className="text-sm text-muted-foreground">
+          {t("seat.approve.older")}
+        </p>
+      )}
+      {rights && !old && (
         <RightsList
           rights={rights}
           left={left}

@@ -391,6 +391,10 @@ export const settingsEn = {
   "prefs.connectors": "Connectors",
   "prefs.copied": "Copied",
   "prefs.copy": "Copy",
+  "prefs.deleteAccount": "Delete account",
+  "prefs.deleteAccountDetail":
+    "You delete it on garam.sh after signing in again. What is on this PC stays.",
+  "prefs.deleteAccountShort": "Delete",
   "prefs.disconnect": "Disconnect this device",
   "prefs.disconnectAsk":
     "Deletes the session and the device key from the keychain.",

@@ -38,6 +38,10 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
     "{name}은(는) 더 이상 {organization}의 봇이 아니며 기억과 파일, 내 대화와 함께 이 PC에 남습니다. 제안에 쓴 내 봇은 그대로입니다.",
   "orgBots.endConfirm": "등록 끊기",
   "orgBots.endFailed": "등록을 끊지 못했습니다: {reason}",
+  "orgBots.withheld": "조직 일에는 쓰지 않아 이 봇에게서 거뒀습니다",
+  "orgBots.withheld.connector": "커넥터 {name}",
+  "orgBots.withheld.secret": "비밀 값 {name}",
+  "orgBots.withheld.seen": "확인",
   "orgBots.cancel": "취소",
   "orgBots.cancelRequest": "요청 거두기",
   "orgBots.requested": "{organization}의 관리자가 {name}을(를) 읽고 있습니다.",
@@ -61,7 +65,6 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "orgPeople.since": "가입일",
   "orgPeople.manage": "멤버 초대 및 관리 ›",
   "orgPeople.readFailed": "사람들을 읽지 못했습니다: {reason}",
-  "admin.requests": "요청",
   "orgPeople.invitesWaiting": "초대 {count}건 대기 ›",
   "requests.desc":
     "봇은 주인이 신청하고 당신이 수락하면 들어옵니다. 봇의 지침만 넘어오고 기억, 커넥터, 비밀, 대화는 주인에게 남습니다.",

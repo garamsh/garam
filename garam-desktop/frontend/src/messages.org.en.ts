@@ -37,6 +37,11 @@ export const orgEn = {
     "{name} stops being a bot of {organization}. It stays on this PC with its memory, files and your chats. The bot you offered it from is not touched.",
   "orgBots.endConfirm": "End registration",
   "orgBots.endFailed": "Couldn’t end the registration: {reason}",
+  "orgBots.withheld":
+    "Taken from this bot, as the organization's work does not use them",
+  "orgBots.withheld.connector": "Connector {name}",
+  "orgBots.withheld.secret": "Secret {name}",
+  "orgBots.withheld.seen": "OK",
   "orgBots.cancel": "Cancel",
   "orgBots.cancelRequest": "Withdraw the request",
   "orgBots.requested": "An administrator of {organization} reads {name}.",
@@ -60,7 +65,6 @@ export const orgEn = {
   "orgPeople.since": "Member since",
   "orgPeople.manage": "Invite or manage members ›",
   "orgPeople.readFailed": "Couldn’t read the people: {reason}",
-  "admin.requests": "Requests",
   "orgPeople.invitesWaiting": "Invitations waiting: {count} ›",
   "requests.desc":
     "A bot joins when its owner applies and you accept. Only the bot’s instructions come over; its memory, connectors, secrets and chats stay with the owner.",

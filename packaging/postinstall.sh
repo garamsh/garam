@@ -44,9 +44,13 @@ user_systemctl() {
 		runuser -u "$person" -- env "XDG_RUNTIME_DIR=/run/user/$(id -u "$person")" systemctl --user "$@" 2>/dev/null
 }
 
-# The directories under /etc are systemd-tmpfiles'; the daemon's files
-# serve the bundle as they serve its own package.
-systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf
+# The directories under /etc and /var are systemd-tmpfiles'; the daemon's
+# files serve the bundle as they serve its own package.
+systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf /usr/lib/tmpfiles.d/garam.conf
+
+# The versions before that nobody goes back to go (preinstall.sh). What
+# is left over costs space alone, so the install goes on.
+/usr/lib/garam/garam-launch prune-previous || true
 
 # A first install: Debian passes "configure" with no earlier version,
 # rpm passes 1.

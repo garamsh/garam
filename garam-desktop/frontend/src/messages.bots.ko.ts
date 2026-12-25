@@ -243,7 +243,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "bots.pick": "{name} 선택",
   "bots.pickAll": "모두 선택",
   "bots.name": "이름",
-  "bots.state": "상태",
+  "bots.state": "하는 일",
   "bots.ai": "AI",
   "bots.where": "실행 위치",
   "bots.works": "{name}의 하는 일 {count}개 펼치기",

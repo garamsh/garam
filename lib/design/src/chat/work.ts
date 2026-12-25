@@ -38,6 +38,8 @@ export interface Work {
   state: WorkState;
   startedAt: string;
   endedAt?: string;
+  // The person asked to stop it, and it has not ended.
+  stopping?: boolean;
   // When the engine last sent something.
   newsAt?: string;
   // How many are done of how many, where the bot said.

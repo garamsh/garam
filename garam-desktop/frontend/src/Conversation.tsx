@@ -8,6 +8,7 @@ import {
   chatFoot,
   chatHead,
 } from "@garam/design/chat/shape";
+import { WorkCard, WorkLine } from "@garam/design/chat/work-card";
 import { StatusFace } from "@garam/design/components/status-mark";
 import { Button } from "@garam/design/ui/button";
 import { PlusIcon, XIcon } from "lucide-react";
@@ -22,12 +23,19 @@ import {
   useState,
 } from "react";
 
-import { activity } from "./activity";
+import { activity, type Done } from "./activity";
 import type { ChatRow } from "./ChatList";
 import { ChatTasks, type ChatTasksProps, type MessageTasks } from "./ChatTasks";
 import { ChatWhose } from "./ChatWhose";
 import { bytesOf, download } from "./download";
-import { type Entry, type HubCore, type Participant, type Upload } from "./hub";
+import {
+  type Entry,
+  EventKind,
+  type HubCore,
+  type HubWork,
+  type Participant,
+  type Upload,
+} from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { useT } from "./i18n";
 import { MessagesLoading } from "./Loading";
@@ -40,9 +48,11 @@ import { useAccounts } from "./accounts";
 import { Transcript } from "./Transcript";
 import { unanswered } from "./unanswered";
 import { useResent } from "./resending";
+import { type ChatWorkRecord, useChatWork } from "./useChatWork";
 import { usePolled } from "./usePolled";
 import { useWindowInUse } from "./useWindowInUse";
 import { CHAT_READ } from "./waiting";
+import { useSay } from "./works";
 
 // What a file attached to a message holds, as the core takes it: the
 // bytes in base64.
@@ -84,6 +94,9 @@ export function Conversation({
   profile,
   profiled = false,
   panel,
+  viewed,
+  step: viewedStep,
+  openWork,
   sent,
   unchosen = false,
   onWrote,
@@ -116,7 +129,12 @@ export function Conversation({
   // The panel is open beside the chat.
   panelOpen?: boolean;
   // Draws the panel, given what the other made in the chat.
-  panel?: (said: readonly Said[]) => ReactNode;
+  panel?: (said: readonly Said[], record: ChatWorkRecord) => ReactNode;
+  // The work the panel shows, and the step of it.
+  viewed?: string;
+  step?: string;
+  // Opens the panel at a work, or at one step of it.
+  openWork?: (id: string, step?: string) => void;
   // Nobody chose this chat, so showing it does not mark it read.
   unchosen?: boolean;
   // Told when the owner wrote here.
@@ -274,6 +292,7 @@ export function Conversation({
           setFiles((now) => (now === going ? [] : now));
           setChosen((now) => (now === replied ? undefined : now));
           refresh();
+          tasksOf.refresh();
           sent();
           onWrote?.();
         }),
@@ -319,6 +338,48 @@ export function Conversation({
     box.current?.querySelector("textarea")?.focus();
   };
   const work = activity(entries ?? [], events ?? [], other.id, working);
+  const say = useSay();
+  const tasksOf = useChatWork({
+    core,
+    bot: other.id,
+    entries: entries ?? [],
+    working,
+    viewed,
+    changed: sent,
+  });
+  const { running } = tasksOf;
+  // The card grows at the chat's foot; a view at the end follows it.
+  const grown = running && `${running.work.id}/${running.steps?.length}`;
+  useEffect(() => {
+    if (grown && atEnd.current) end.current?.scrollIntoView?.({ block: "end" });
+  }, [grown]);
+  const workLine = (of: HubWork | undefined) =>
+    of && (
+      <WorkLine
+        work={tasksOf.drawn(of)}
+        total={of.steps}
+        say={say}
+        open={openWork && (() => openWork(of.message))}
+      />
+    );
+  // Where a work has its own line, only the answers of other bots are
+  // left to say of it.
+  const done = (of: Done) => {
+    if (!tasksOf.lined.has(of.question)) {
+      return <DoneActivity work={of} names={nameOf} />;
+    }
+    const answers = of.steps.filter(
+      (event) => event.kind !== EventKind.EventToolUse,
+    );
+    return (
+      answers.length > 0 && (
+        <DoneActivity
+          work={{ question: of.question, steps: answers }}
+          names={nameOf}
+        />
+      )
+    );
+  };
   const transcript = (
     shownEntries: Entry[],
     of?: (entry: Entry) => MessageTasks,
@@ -341,15 +402,31 @@ export function Conversation({
       again={gone ? undefined : sendAgain}
       resent={resent.ids}
       above={(entry) => {
-        const done = work.above.get(entry.id);
-        return done && <DoneActivity work={done} names={nameOf} />;
+        const line = workLine(tasksOf.above.get(entry.id));
+        const at = work.above.get(entry.id);
+        if (!line && !at) return null;
+        return (
+          <>
+            {line}
+            {at && done(at)}
+          </>
+        );
       }}
       below={(entry) => {
+        const line = workLine(tasksOf.below.get(entry.id));
         const at = work.below.get(entry.id);
-        if (!at) return null;
-        if (!("state" in at)) {
-          return <DoneActivity work={at} names={nameOf} />;
+        if (line) {
+          return (
+            <>
+              {line}
+              {at && !("state" in at) && done(at)}
+            </>
+          );
         }
+        if (!at) return null;
+        if (!("state" in at)) return done(at);
+        // The card at the chat's foot says what is done for this one.
+        if (running?.work.id === entry.id) return null;
         // What stops the bot is said above the message box instead.
         if (at.state !== "working" && notice) return null;
         // A bot that waits for a sign-in does nothing to show.
@@ -437,6 +514,18 @@ export function Conversation({
               ) : (
                 transcript(entries)
               ))}
+            {running && !signInWaiting && (
+              <WorkCard
+                key={running.work.id}
+                work={running.work}
+                steps={running.steps ?? []}
+                total={running.steps && running.total}
+                disconnected={tasksOf.disconnected}
+                say={say}
+                open={openWork && ((id) => openWork(running.work.id, id))}
+                chosen={viewed === running.work.id ? viewedStep : undefined}
+              />
+            )}
             {/* A bot on a cluster has no tasks here to draw from. */}
             {cluster && waiting && !notice && (
               <p role="status" className="text-xs text-muted-foreground">
@@ -456,9 +545,9 @@ export function Conversation({
           <div className={chatFoot}>
             <div className="flex w-full flex-col gap-2">
               {notice}
-              {(sendFailure ?? unsent) && (
+              {(sendFailure ?? unsent ?? tasksOf.stopFailure) && (
                 <p role="alert" className="text-xs text-danger">
-                  {sendFailure ?? unsent}
+                  {sendFailure ?? unsent ?? tasksOf.stopFailure}
                 </p>
               )}
               <form
@@ -482,6 +571,14 @@ export function Conversation({
                     disabled: sending || !sendable,
                   }}
                   note={ai}
+                  stop={
+                    running && !signInWaiting && !running.work.stopping
+                      ? {
+                          label: t("conversation.stop"),
+                          run: () => tasksOf.stop(running.work.id),
+                        }
+                      : undefined
+                  }
                   above={
                     <>
                       {quoting && (
@@ -571,6 +668,7 @@ export function Conversation({
           text: entry.body,
           files: entry.files,
         })),
+        tasksOf.record,
       )}
     </div>
   );

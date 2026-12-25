@@ -180,7 +180,8 @@ function Line({
 }
 
 // One work under its bot's line, its time in the AI column where that is
-// drawn and after its name where not.
+// drawn and after its name where not. A screen reader hears it after the
+// name in both, so never as what the bot's AI is.
 function WorkLineRow({
   id,
   work,
@@ -209,7 +210,7 @@ function WorkLineRow({
   const inside = (
     <>
       <WorkName work={work} say={say} />
-      {!apart && when}
+      {apart ? <span className="sr-only">{when}</span> : when}
     </>
   );
   const row =
@@ -242,7 +243,11 @@ function WorkLineRow({
           )}
         </div>
       </td>
-      {apart && <td className={`px-2 sm:px-3 ${gap}`}>{when}</td>}
+      {apart && (
+        <td className={`px-2 sm:px-3 ${gap}`}>
+          <span aria-hidden>{when}</span>
+        </td>
+      )}
       {!layout.stacked && (
         <>
           <td />

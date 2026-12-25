@@ -1,4 +1,5 @@
 import { BotsEmpty } from "@garam/design/bots/empty";
+import { listedWorks, useNow } from "@garam/design/chat/work";
 import { ScreenHead } from "@garam/design/components/screen-head";
 import { Button } from "@garam/design/ui/button";
 
@@ -14,6 +15,7 @@ import { RegistrationState } from "./registeredBots";
 import { clock, stateOf, botStateWord } from "./state";
 import type { Undoable } from "./Toast";
 import { usePolled } from "./usePolled";
+import { drawnWork, useSay, useWorks } from "./works";
 
 // The bots of this PC on the person's own Bots: the list, and the
 // profile of the one opened beside it. Where the PC holds none, what
@@ -37,13 +39,17 @@ export function BotList({
   // A bot was changed: the list is read again.
   changed: () => void;
   paused: (done: Undoable) => void;
-  // Opens the chat with a bot.
-  chat: (name: string) => void;
+  // Opens the chat with a bot, its panel at one of its works where one
+  // is named.
+  chat: (name: string, work?: string) => void;
 }) {
   const t = useT();
   const format = useFormat();
   const words = useAIWords(core);
   const names = useNames(core);
+  const say = useSay();
+  const works = useWorks(core);
+  const now = useNow(false, !!works.data?.length);
   // The bots an organization's registration ended for: they stay the
   // owner's (ADR-0394).
   const registered = usePolled(core.registrations);
@@ -73,19 +79,35 @@ export function BotList({
       </>
     );
   }
-  const rows = bots.map((bot): BotRow => {
+  const rows = bots.map((bot): BotRow & { busy: boolean } => {
     const { kind } = stateOf(bot, t, (at) => clock(at, format.time));
+    const all = (works.data ?? [])
+      .filter((work) => work.bot === bot.name)
+      .map((work) => drawnWork(work));
+    // A bot that pauses after its task still works on it.
+    const inHand =
+      (kind === "working" || kind === "pausing") &&
+      listedWorks(all, now).find((work) => work.state === "running");
     return {
+      busy: !!inHand,
       id: bot.name,
       name: names(bot.name),
       avatar: bot.name,
-      word: botStateWord(kind, t),
+      word: inHand ? (inHand.name ?? t("work.working")) : botStateWord(kind, t),
+      works: {
+        all,
+        say,
+        time: (at) => clock(at, format.time),
+        open: (id) => chat(bot.name, id),
+      },
       dot: <Dot kind={kind} />,
       ai: words(declaredAI(bot)),
       note: left.has(bot.name) ? t("botList.left") : undefined,
       bot,
     };
   });
+  // Those that work stand first.
+  rows.sort((a, b) => Number(b.busy) - Number(a.busy));
   const opened = bots.find((bot) => bot.name === selected);
   return (
     <>

@@ -103,6 +103,38 @@ describe("the button as it changes between send and stop", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  test("sends on a key on the button after a press let go off it", () => {
+    const sent = vi.fn();
+    const view = render(element("", vi.fn(), sent));
+    fireEvent.pointerDown(button("Stop"));
+    view.rerender(element("hi", vi.fn(), sent));
+    // A key on a button makes a click no pointer counted.
+    fireEvent.click(button("Send"), { detail: 0 });
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  test("sends what is written while a stop waits for its answer", () => {
+    const sent = vi.fn();
+    const run = vi.fn(() => new Promise<void>(() => {}));
+    const view = render(element("", run, sent));
+    fireEvent.click(button("Stop"));
+    view.rerender(element("hi", run, sent));
+    expect(button("Send").getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(button("Send"));
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  test("takes a press again where a stop is never answered", () => {
+    vi.useFakeTimers();
+    const run = vi.fn(() => new Promise<void>(() => {}));
+    render(element("", run, vi.fn()));
+    fireEvent.click(button("Stop"));
+    act(() => vi.advanceTimersByTime(10_000));
+    fireEvent.click(button("Stop"));
+    expect(run).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
   test("takes no press until the stop is answered", async () => {
     let answer = () => {};
     const run = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));

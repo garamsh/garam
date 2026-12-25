@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { listedWorks, rowCount, type Work, type WorkStep } from "../work";
 import { WorkCard, WorkLine } from "../work-card";
-import { WorkRows } from "../work-rows";
+import { WorkRecord, WorkRows } from "../work-rows";
 import { WorkStepView } from "../work-step";
 import type { Say } from "../words";
 
@@ -259,4 +259,37 @@ describe("a bot's works in a list", () => {
     );
     expect(screen.getByRole("listitem").textContent).toBe("work.waiting");
   });
+});
+
+test("says there is no news once to a screen reader", () => {
+  render(<WorkCard work={work({ newsAt: ago(240) })} steps={[]} say={say} />);
+  const shown = screen.getByText("work.quiet 4");
+  expect(shown.getAttribute("aria-hidden")).toBe("true");
+});
+
+test("lists every step where asked to", () => {
+  const steps = ["a", "b", "c", "d", "e", "f"].map((id) => step(id));
+  render(<WorkCard work={work()} steps={steps} say={say} all />);
+  expect(screen.getByText("a.yaml")).toBeTruthy();
+  expect(screen.queryByText(/work\.earlier/)).toBeNull();
+});
+
+test("says of a work being stopped that it is stopping, in a row and in the record", () => {
+  render(
+    <>
+      <WorkRows
+        works={[work({ state: "waiting", stopping: true })]}
+        say={say}
+        time={(at) => at}
+      />
+      <WorkRecord
+        works={[work({ stopping: true })]}
+        say={say}
+        open={() => {}}
+      />
+    </>,
+  );
+  const [row, record] = screen.getAllByRole("listitem");
+  expect(row.textContent).toContain("work.stopping");
+  expect(record.textContent).toContain("work.stopping");
 });

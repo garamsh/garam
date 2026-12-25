@@ -83,7 +83,13 @@ export function WorkTime({
   say: Say;
   at: (ended: string) => string;
 }) {
-  if (work.state === "waiting") return null;
+  if (work.state === "waiting" && !work.stopping) return null;
+  if (work.stopping)
+    return (
+      <span className="shrink-0 text-stamp text-muted-foreground">
+        {say("work.stopping")}
+      </span>
+    );
   return (
     <span className="shrink-0 text-stamp text-muted-foreground tabular-nums">
       {work.endedAt ? at(work.endedAt) : duration(lasted(work, now), say)}
@@ -174,7 +180,9 @@ export function WorkRecord({
                 {work.name || say("work.working")}
               </span>
               <span className="shrink-0 text-stamp text-muted-foreground tabular-nums">
-                {duration(lasted(work, now), say)}
+                {work.stopping
+                  ? say("work.stopping")
+                  : duration(lasted(work, now), say)}
               </span>
             </button>
           </li>

@@ -107,7 +107,11 @@ describe("a bot's works in the table", () => {
     const head = screen
       .getByRole("button", { name: "bots.ai" })
       .closest("th") as HTMLTableCellElement;
-    const time = screen.getByText("work.endedAt").closest("td")!;
+    // The name's cell says the time too, for what reads the row aloud.
+    const time = screen
+      .getAllByText("work.endedAt")
+      .find((said) => said.closest("[aria-hidden]"))!
+      .closest("td")!;
     expect(column(time)).toBe(column(head));
   });
 
@@ -135,4 +139,20 @@ describe("a bot's works in the table", () => {
     ]);
     expect(every.mock.calls.map(([, ms]) => ms)).not.toContain(1000);
   });
+});
+
+test("does not read a work's time as the bot's AI", () => {
+  const waiting = work("Sum the refunds", {
+    state: "done",
+    endedAt: new Date().toISOString(),
+  });
+  table([work("Plan the week"), waiting]);
+  fireEvent.click(count());
+  const row = screen.getByText("Sum the refunds").closest("tr")!;
+  const time = row.querySelector("[aria-hidden] > .tabular-nums")!;
+  // Drawn in the AI's column, and heard after the name instead.
+  expect(time.textContent).toBe("work.endedAt");
+  expect(screen.getByText("Sum the refunds").parentElement?.textContent).toBe(
+    "Sum the refundswork.endedAt",
+  );
 });

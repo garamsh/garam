@@ -31,6 +31,7 @@ export type Word =
   | "work.stepCount"
   | "work.stepsOf"
   | "work.stopped"
+  | "work.stopping"
   | "work.waiting"
   | "work.working";
 

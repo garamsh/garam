@@ -5,6 +5,8 @@ import {
   ManagedChatRow,
   RenameChatDialog,
 } from "@garam/design/chat/manage";
+import { listedWorks, rowCount, useNow } from "@garam/design/chat/work";
+import { WorkCount, WorkRows } from "@garam/design/chat/work-rows";
 import {
   type BotStatus,
   StatusFace,
@@ -12,19 +14,20 @@ import {
 import { type Kept, useKeptNote } from "./KeptNotices";
 import { UnreadDot } from "@garam/design/components/unread-dot";
 
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 
 import { CHAT_NAME, type ChatManage } from "./chatManage";
 import { ChatWhose, type Whose } from "./ChatWhose";
 import { StarMark, useFavorites } from "./favorites";
 import { useStars } from "./stars";
-import type { Participant } from "./hub";
+import type { HubWork, Participant } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { InColumn } from "./ListColumn";
 import { useFormat, useT } from "./i18n";
 import { RowsLoading } from "./Loading";
 import { OrgFilter } from "./OrgFilter";
 import { sentWhen } from "./sentWhen";
+import { drawnWork, useSay } from "./works";
 
 // What a row says of a chat besides its name: when it was last said,
 // how the bot stands, and whose it is, the person's own where no
@@ -55,6 +58,8 @@ export function ChatList({
   asks = 0,
   choose,
   reading,
+  works = [],
+  openWork,
 }: {
   // Those with a chat, in the order shown.
   chats: Participant[];
@@ -75,9 +80,21 @@ export function ChatList({
   choose: (one: Participant) => void;
   // Whether the chats are still being read.
   reading: boolean;
+  // What the bots of this PC work on.
+  works?: readonly HubWork[];
+  // Opens a chat with its panel at one of its bot's works.
+  openWork?: (one: Participant, id: string) => void;
 }) {
   const t = useT();
   const format = useFormat();
+  const say = useSay();
+  const drawn = works.map((work) => ({
+    ...drawnWork(work),
+    bot: work.bot,
+  }));
+  const now = useNow(false, drawn.length > 0);
+  // The chats whose works are open as rows under them.
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const starring = useStars();
   const [stars] = useFavorites("chat", everyone);
   const favorites = stars.filter(
@@ -168,77 +185,132 @@ export function ChatList({
       {shown.map((one) => {
         const count = one.id === open ? 0 : (unread.get(one.id) ?? 0);
         const row = rows.get(one.id) ?? {};
+        const listedOf = listedWorks(
+          drawn.filter((work) => work.bot === one.id),
+          now,
+        );
+        const beside = picked ? 0 : rowCount(listedOf);
+        const spread = beside > 0 && unfolded.has(one.id);
+        // A bot that is off keeps its task, and does nothing with it.
+        const inHand =
+          row.status !== "offline" &&
+          listedOf.find((work) => work.state === "running");
         return (
-          <ManagedChatRow
-            key={one.id}
-            name={one.name}
-            words={{
-              more: (name) => t("chat.manage", { name }),
-              rename: t("chat.rename"),
-              archive: t("chat.archive"),
-              unarchive: t("chat.unarchive"),
-              select: t("chat.select"),
-              remove: t("chat.delete"),
-            }}
-            archived={archive}
-            star={{
-              on: starring.starred("chat", one.id),
-              label: t(
-                starring.starred("chat", one.id) ? "star.unstar" : "star.star",
-              ),
-              toggle: () =>
-                starring.toggle({ kind: "chat", id: one.id, name: one.name }),
-            }}
-            selection={
-              picked && {
-                picked: picked.has(one.id),
-                toggle: () => flip(one.id),
+          <Fragment key={one.id}>
+            <ManagedChatRow
+              name={one.name}
+              words={{
+                more: (name) => t("chat.manage", { name }),
+                rename: t("chat.rename"),
+                archive: t("chat.archive"),
+                unarchive: t("chat.unarchive"),
+                select: t("chat.select"),
+                remove: t("chat.delete"),
+              }}
+              archived={archive}
+              star={{
+                on: starring.starred("chat", one.id),
+                label: t(
+                  starring.starred("chat", one.id)
+                    ? "star.unstar"
+                    : "star.star",
+                ),
+                toggle: () =>
+                  starring.toggle({ kind: "chat", id: one.id, name: one.name }),
+              }}
+              selection={
+                picked && {
+                  picked: picked.has(one.id),
+                  toggle: () => flip(one.id),
+                }
               }
-            }
-            rename={() => setNaming(one)}
-            archive={() => archiveThese([one])}
-            remove={() => setRemoving([one])}
-            select={() => flip(one.id)}
-          >
-            <button
-              type="button"
-              aria-current={one.id === open || undefined}
-              onClick={() => choose(one)}
-              className="flex h-12.5 w-full items-center gap-2.5 rounded-md pr-2.5 pl-5.5 text-left text-sm transition-colors [--status-surface:var(--sidebar)] hover:bg-sidebar-accent hover:[--status-surface:var(--sidebar-accent)] aria-[current]:[--status-surface:var(--sidebar-accent)] aria-[current]:bg-sidebar-accent aria-[current]:font-medium"
+              rename={() => setNaming(one)}
+              archive={() => archiveThese([one])}
+              remove={() => setRemoving([one])}
+              select={() => flip(one.id)}
             >
-              <StatusFace
-                kind="bot"
-                status={row.status}
-                size={28}
-                label={row.status ? t(`team.status.${row.status}`) : ""}
-              >
-                <HubAvatar id={one.id} size={28} />
-              </StatusFace>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate">{one.name}</span>
-                  {star && <StarMark />}
-                  {count > 0 && (
-                    <UnreadDot label={t("chat.unread", { count })} />
-                  )}
-                  {/* The time gives its place to the row's menu. */}
-                  {row.at && (
-                    <span className="shrink-0 text-caption font-normal text-muted-foreground group-hover/chat:invisible group-has-[[aria-haspopup]:focus-visible]/chat:invisible group-has-[[data-state=open]]/chat:invisible touch:visible!">
-                      {sentWhen(row.at, new Date(), format)}
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-current={one.id === open || undefined}
+                  onClick={() => choose(one)}
+                  className="flex h-12.5 w-full items-center gap-2.5 rounded-md pr-2.5 pl-5.5 text-left text-sm transition-colors [--status-surface:var(--sidebar)] hover:bg-sidebar-accent hover:[--status-surface:var(--sidebar-accent)] aria-[current]:[--status-surface:var(--sidebar-accent)] aria-[current]:bg-sidebar-accent aria-[current]:font-medium"
+                >
+                  <StatusFace
+                    kind="bot"
+                    status={row.status}
+                    size={28}
+                    label={row.status ? t(`team.status.${row.status}`) : ""}
+                  >
+                    <HubAvatar id={one.id} size={28} />
+                  </StatusFace>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate">
+                        {one.name}
+                      </span>
+                      {star && <StarMark />}
+                      {count > 0 && (
+                        <UnreadDot label={t("chat.unread", { count })} />
+                      )}
+                      {/* The time gives its place to the row's menu. */}
+                      {row.at && (
+                        <span className="shrink-0 text-caption font-normal text-muted-foreground group-hover/chat:invisible group-has-[[aria-haspopup]:focus-visible]/chat:invisible group-has-[[data-state=open]]/chat:invisible touch:visible!">
+                          {sentWhen(row.at, new Date(), format)}
+                        </span>
+                      )}
                     </span>
-                  )}
-                </span>
-                <span className="flex items-center gap-1 text-caption font-normal text-muted-foreground">
-                  {/* A bot that left no name is already called deleted. */}
-                  {row.gone && one.name !== t("chat.gone") ? (
-                    t("chat.gone")
-                  ) : (
-                    <ChatWhose whose={row} />
-                  )}
-                </span>
-              </span>
-            </button>
-          </ManagedChatRow>
+                    <span
+                      className={`flex items-center gap-1 text-caption font-normal text-muted-foreground ${beside > 0 ? "pr-8 max-md:pr-12" : ""}`}
+                    >
+                      {/* A bot that left no name is already called deleted. */}
+                      {row.gone && one.name !== t("chat.gone") ? (
+                        t("chat.gone")
+                      ) : (
+                        <ChatWhose
+                          whose={row}
+                          // With its rows open, they say what it does.
+                          doing={
+                            inHand && !spread
+                              ? (inHand.name ?? t("work.working"))
+                              : undefined
+                          }
+                        />
+                      )}
+                    </span>
+                  </span>
+                </button>
+                <WorkCount
+                  count={beside}
+                  open={spread}
+                  toggle={() =>
+                    setUnfolded((was) => {
+                      const next = new Set(was);
+                      if (!next.delete(one.id)) next.add(one.id);
+                      return next;
+                    })
+                  }
+                  label={t(spread ? "bots.worksFold" : "bots.works", {
+                    name: one.name,
+                    count: beside,
+                  })}
+                  className="absolute right-2.5 bottom-1"
+                />
+              </div>
+            </ManagedChatRow>
+            {spread && (
+              <li className="pr-2 pb-1 pl-11">
+                <WorkRows
+                  works={listedOf}
+                  say={say}
+                  time={(at) =>
+                    format.time(at, { hour: "2-digit", minute: "2-digit" })
+                  }
+                  open={openWork && ((id) => openWork(one, id))}
+                />
+              </li>
+            )}
+          </Fragment>
         );
       })}
     </ul>

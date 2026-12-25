@@ -16,7 +16,11 @@ user_systemctl() {
 		runuser -u "$person" -- env "XDG_RUNTIME_DIR=/run/user/$(id -u "$person")" systemctl --user "$@" 2>/dev/null
 }
 
-systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf
+systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf /usr/lib/tmpfiles.d/garam.conf
+
+# The versions before that nobody goes back to go (preinstall.sh). What
+# is left over costs space alone, so the install goes on.
+/usr/lib/garam/garam-launch prune-previous || true
 
 if [ -d /run/systemd/system ]; then
 	systemctl stop garam-connector.service 2>/dev/null || true
@@ -27,6 +31,9 @@ if [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
 	for person in $(loginctl list-users --no-legend 2>/dev/null | awk '{print $2}'); do
 		user_systemctl "$person" daemon-reload || true
+		if user_systemctl "$person" is-active --quiet garam-bot-daemon.service; then
+			echo "garam: restarting $person's garam-bot-daemon once its work in hand is done, which takes up to 2 minutes"
+		fi
 		user_systemctl "$person" try-restart garam-bot-daemon.service || true
 	done
 fi

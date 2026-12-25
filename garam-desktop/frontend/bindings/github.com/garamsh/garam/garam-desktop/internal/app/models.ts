@@ -830,6 +830,17 @@ export interface ScreenActivity {
 }
 
 /**
+ * SeatLink is what a garam://inbox/seat/ address names (ADR-0426). Any
+ * web page can open one, so the two are only matched against what the
+ * Inbox read from garam, and never put in a request, a command or a
+ * log.
+ */
+export interface SeatLink {
+    "organization": string;
+    "request": string;
+}
+
+/**
  * SecretAnswer is what a step on a secret came to, where the owner acts
  * on why it was not taken.
  */

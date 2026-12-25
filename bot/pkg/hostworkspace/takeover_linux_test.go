@@ -3,6 +3,7 @@ package hostworkspace
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -29,14 +30,27 @@ import (
 )
 
 // testRunner is a runner on dir that no provider's end ends. Every address its proxy lets through sends back
-// what it is sent, and from SIGUSR1 on it speaks a protocol of a later version.
+// what it is sent, but publicName, where testSite is, and from SIGUSR1 on it speaks a protocol of a later version.
 func testRunner(dir string) int {
 	r := newRunner(slog.New(slog.DiscardHandler))
-	r.network = hostnet.Net{DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
-		here, there := net.Pipe()
-		go func() { _, _ = io.Copy(there, there) }()
-		return here, nil
-	}}
+	site := testSite()
+	r.network = hostnet.Net{
+		LookupIP: func(ctx context.Context, host string) ([]netip.Addr, error) {
+			if host == publicName {
+				return []netip.Addr{publicAddr}, nil
+			}
+			return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		},
+		DialAddr: func(ctx context.Context, addr netip.AddrPort) (net.Conn, error) {
+			if addr == netip.AddrPortFrom(publicAddr, 80) {
+				var d net.Dialer
+				return d.DialContext(ctx, "tcp", site)
+			}
+			here, there := net.Pipe()
+			go func() { _, _ = io.Copy(there, there) }()
+			return here, nil
+		},
+	}
 	later := make(chan os.Signal, 1)
 	signal.Notify(later, syscall.SIGUSR1)
 	go func() {
@@ -697,4 +711,57 @@ func TestForgetRuns_DropsTheEndKeptOfARunOfThem(t *testing.T) {
 	require.Error(t, err)
 	require.NoError(t, p.ForgetRuns(t.Context(), "one", []string{"m2"}))
 	assert.NoFileExists(t, path, "one that cannot be read may be of them")
+}
+
+func TestBefore_ARunIsOfTheVersionBeforeWhileTheProgramIsOnTrial(t *testing.T) {
+	cfg, _ := outlivedConfig(t)
+	own := cfg
+	started := cfg
+	folder := t.TempDir()
+	program, err := os.ReadFile(cfg.Helper)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(folder, filepath.Base(cfg.Helper)), program, 0o700)) //nolint:gosec // a program
+	var passed atomic.Bool
+	own.Before = func() (string, string) {
+		if passed.Load() {
+			return "", ""
+		}
+		return "0.9", folder
+	}
+	u := &units{}
+	own.StartRunner = u.start(t, &started)
+	p := newTestProvider(t, own)
+	before := filepath.Join(folder, filepath.Base(cfg.Helper))
+	runs := func(program string) bool {
+		file, err := os.Stat(program)
+		require.NoError(t, err)
+		for pid := range sandboxProcesses(t, runOf(p, "one")) {
+			// By the file, since a sandbox has it at a path of its own.
+			if of, err := os.Stat(fmt.Sprintf("/proc/%d/exe", pid)); err == nil && os.SameFile(of, file) {
+				return true
+			}
+		}
+		return false
+	}
+
+	running(t, p, "one", v1alpha1.Spec{})
+	named, err := os.ReadFile(filepath.Join(own.runnerDir("one"), runnerVersionName))
+	require.NoError(t, err)
+	assert.Equal(t, "0.9\n", string(named), "the launcher runs the version before for its runner")
+	assert.True(t, runs(before))
+	assert.False(t, runs(cfg.Helper), "nothing of the version on trial is in the sandbox")
+	replaces, err := p.Replaces(t.Context(), "one", v1alpha1.Spec{Resources: resources})
+	require.NoError(t, err)
+	assert.False(t, replaces, "no bot moves during the trial")
+
+	passed.Store(true)
+	replaces, err = p.Replaces(t.Context(), "one", v1alpha1.Spec{Resources: resources})
+	require.NoError(t, err)
+	assert.True(t, replaces)
+	_, _, err = p.Create(t.Context(), "one", v1alpha1.Spec{Resources: resources})
+	require.NoError(t, err)
+	waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+	assert.True(t, runs(cfg.Helper))
+	assert.False(t, runs(before))
+	assert.Equal(t, "1.0", runOf(p, "one").made.Version)
 }

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
@@ -28,6 +29,9 @@ type MessageService struct {
 	held     *bottool.HeldTasks
 	// granting runs the grant of a secret's use as the secrets do.
 	granting func(ctx context.Context, id string, grant func(context.Context) error) error
+	// chatsOpened holds the bots whose chats were opened, each with a
+	// line in its record, since the app started.
+	chatsOpened sync.Map
 }
 
 // ClusterChat is the signed-in person's chat with the bots their
@@ -68,6 +72,10 @@ var _ ClusterChat = (*account.Client)(nil)
 // ErrClusterBotFiles refuses files in a chat to a bot placed on a
 // cluster: the platform's chat carries text alone.
 var ErrClusterBotFiles = errorx.New(errorx.KindInvalidArgument, "a chat to a bot on a cluster carries no files")
+
+// ErrChatNotOpened refuses the steps of a work whose conversation was
+// not opened.
+var ErrChatNotOpened = errorx.New(errorx.KindFailedPrecondition, "open the bot's chat to read its work's steps")
 
 // WithClusterChat has s chat with the bots placed on the clusters of
 // the person's organizations through chat. It is a function rather than
@@ -235,7 +243,13 @@ func (s *MessageService) opened(ctx context.Context, bot string, target botacces
 	if s.opens.Access == nil || bot == participant.OwnerID {
 		return nil
 	}
-	return s.opens.open(ctx, participant.OwnerID, bot, target)
+	if err := s.opens.open(ctx, participant.OwnerID, bot, target); err != nil {
+		return err
+	}
+	if target == botaccess.TargetChat {
+		s.chatsOpened.Store(bot, true)
+	}
+	return nil
 }
 
 // SendMessage keeps the owner's chat to the bot, which the courier
@@ -352,6 +366,56 @@ func (s *MessageService) Waiting(ctx context.Context, bot string) ([]message.Ent
 		return nil, err
 	}
 	return s.messages.Waiting(ctx, bot)
+}
+
+// Works answers what every bot of this PC works on: the works that
+// wait, run or ended within the last hour, in the order of their
+// messages.
+func (s *MessageService) Works(ctx context.Context) ([]message.Work, error) {
+	return s.messages.Works(ctx)
+}
+
+// ChatWorks answers the works of the owner's chat with bot. A bot on a
+// cluster has none here: the platform keeps them. A chat's works, their
+// steps are of an open conversation, whose reading is what the bot's
+// record holds: the screen reads them every few seconds, and none of
+// those reads is an open of its own.
+func (s *MessageService) ChatWorks(ctx context.Context, bot string) ([]message.Work, error) {
+	if _, ok := clusterBot(bot); ok {
+		return nil, nil
+	}
+	return s.messages.ChatWorks(ctx, bot)
+}
+
+// WorkSteps answers the steps of the work of the message id. It is read
+// for an open conversation alone: while the work runs, the read has its
+// running output reported.
+func (s *MessageService) WorkSteps(ctx context.Context, id string) ([]message.Step, error) {
+	if s.opens.Access != nil {
+		bot, err := s.messages.WorkBot(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if _, open := s.chatsOpened.Load(bot); !open {
+			return nil, ErrChatNotOpened
+		}
+	}
+	return s.messages.WorkSteps(ctx, id)
+}
+
+// StopWork stops the work of the message id, and no other of the bot's,
+// which the bot's record holds.
+func (s *MessageService) StopWork(ctx context.Context, id string) error {
+	if s.opens.Access != nil {
+		bot, err := s.messages.WorkBot(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+			return err
+		}
+	}
+	return s.messages.StopWork(ctx, id)
 }
 
 // Conversation answers the chat between the owner and the bot, the

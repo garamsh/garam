@@ -23,6 +23,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `task start BOT SUMMARY [--message ID]` | Tells the daemon, as `BOT`'s host does, that a task began (ACT-1), handling the message `ID` where it is given (CALL-2). | `done` |
 | `task end BOT OUTCOME [--link URL] [--ago DURATION]` | Tells the daemon that `BOT`'s current task ended with `OUTCOME`, `DURATION` before now, now by default. | `done` |
 | `message BOT ID OUTCOME RESULT` | Ends the task of `BOT`'s waiting message `ID`, as `BOT`'s host does, with `OUTCOME` and `RESULT` (MSG-3, MSG-5). `RESULT` is every argument after `OUTCOME`, joined by single spaces. | `done` |
+| `step BOT STEP STATE [OUTPUT...]` | Tells the daemon, as `BOT`'s host does, that the step `STEP` of the task in hand, a call of the tool `Read`, is in `STATE` with `OUTPUT`, every argument after `STATE` joined by single spaces (STEPS-2). | `done` |
 | `tool call BOT TOOL NAME ARGUMENTS` | Calls the MCP tool `NAME` of `BOT`'s `garam`-mode entry `TOOL` with `ARGUMENTS`, a JSON object, as `BOT`'s harness does through the daemon's tool proxy, and waits for the call to end (CALL-1, DMN-9). `ARGUMENTS` of `-` reads the object from stdin, for one too large for a command line. A fixture process that is killed ends the harness's request (CALL-7). `result` is the `CallToolResult` the harness reads, and `rpcError` the JSON-RPC error's `code` and `message` where MCP answers one (CALL-10). | `result` or `rpcError` |
 | `tool pending BOT` | Names `BOT`'s open calls no poll has taken, oldest first, and changes nothing (CALL-3, CALL-5). | `ids` |
 | `tool lapse` | Has the `deadline` of every open call pass now (CALL-7). | `done` |
@@ -70,6 +71,11 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/stop/after-current-over-a-restart-is-cancelled-by-start` | STOP-10, STOP-8 |
 | `server/messages/gives-reads-and-takes-a-message` | MSG-1's 201 and 409, MSG-3, MSG-7, its 409 after a take included |
 | `server/messages/forgets-a-message` | MSG-13: a waiting message is forgotten and read no more, its identifier is not given again, forgetting it again or one never given answers the same, no identifier is 400, and an unknown Bot is 404 |
+| `server/steps/follow-a-task` | STEPS-1, STEPS-2, STEPS-5: a step is read as it runs and as it ends, a read after the current revision holds and answers no step, a task's end cancels the step it left running, ended steps and their output are kept across a restart, and `newsAt` is set once the host has reported |
+| `server/steps/go-with-their-message` | STEPS-5: the steps of a taken and of a forgotten message are 404 |
+| `server/steps/wake-no-watch` | STEPS-5: a report of a step changes no object of the watch |
+| `server/steps/refuses` | STEPS-1, STEPS-4: an unknown message is 404 for its steps and its stop, and a `wait` past 50 or an `after` that is no number is refused |
+| `server/steps/stops-a-waiting-message-alone` | STEPS-4: a stop of a waiting message ends it `cancelled` with no result, a repeated stop changes nothing, the next message waits on, and a message whose task began is left to its host |
 | `server/messages/refuses-a-message-it-cannot-take` | MSG-1's 404 and its identifier and content rules |
 | `server/messages/keeps-across-a-restart-and-drops-with-the-bot` | MSG-6, MSG-8 |
 | `server/folders/are-the-place-owners-alone` | DIR-1 |
@@ -98,6 +104,8 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/tools/holds-no-call-past-1-mib` | CALL-6 |
 | `server/tools/ends-a-call-of-a-deleted-bot` | CALL-7's `bot_deleted`, CALL-5's 404 after it |
 | `server/tools/ends-a-call-the-harness-gave-up` | CALL-7's end with the harness's request, for a call no poll has taken |
+| `server/tools/holds-a-call-for-the-client-that-serves-next` | CALL-11: a poll that waits ends, a call outlasts CALL-7's 5 seconds, and the next poll ends the wait |
+| `server/tools/holds-a-call-of-before-the-handover` | CALL-11: a call that no poll had taken yet outlasts CALL-7's 5 seconds as well |
 | `server/workspaces/answers-the-places-workspaces` | WS-1, WS-2 |
 | `server/bindings/put-creates-then-replaces` | BIND-1, BIND-2 |
 | `server/bindings/a-files-binding-is-read-only` | BIND-1, BIND-3 |

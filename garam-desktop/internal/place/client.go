@@ -221,7 +221,7 @@ func (a answer) failure(method, path string) error {
 	var cause error
 	switch body.Error {
 	case v1alpha1.ErrForbiddenPeer, v1alpha1.ErrToolForbidden, v1alpha1.ErrMemoryForbidden, v1alpha1.ErrScreenForbidden,
-		v1alpha1.ErrFoldersForbidden:
+		v1alpha1.ErrFoldersForbidden, v1alpha1.ErrStepsForbidden:
 		cause = ErrNotAdmitted
 	case v1alpha1.ErrToolNotDeclared:
 		cause = ErrToolNotDeclared

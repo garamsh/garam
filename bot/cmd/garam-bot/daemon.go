@@ -60,6 +60,8 @@ type daemonConfig struct {
 	browser browserConfig
 	// progress is told of each step of the start that is finished. No flag sets it (runDaemon).
 	progress func()
+	// launched is what garam's launcher said of this run (runDaemon).
+	launched *launched
 }
 
 // loginHarness is the one harness whose workspaces get the user's login folder, which holds a
@@ -101,8 +103,8 @@ func daemonCommand(cfg *daemonConfig) *cobra.Command {
 	flags.StringToStringVar(&cfg.workspaceImages, "workspace-image", nil, "the image of a harness's workspaces, harness=image, repeated for each; with --container-host and --workspace-helper-image, or none of the three, and then the daemon serves no workspaces")
 
 	flags.BoolVar(&cfg.sandbox.off, "no-host-sandbox", false, "link no host sandbox: at a pc the daemon runs a Bot's workspace on the host in a bubblewrap and Landlock sandbox, provider "+hostProvider+", unless this is given")
-	flags.StringVar(&cfg.sandbox.entrypoint, "sandbox-entrypoint", defaultSandboxEntrypoint, "the claude-code adapter each host sandbox workspace starts, which runs the claude command it finds on the host")
-	flags.StringVar(&cfg.sandbox.acpEntrypoint, "sandbox-acp-entrypoint", defaultSandboxACPEntrypoint, "the ACP adapter each host sandbox workspace of the codex, opencode and antigravity harnesses starts, run with the harness's name")
+	flags.StringVar(&cfg.sandbox.entrypoint, "sandbox-entrypoint", installedBeside(defaultSandboxEntrypoint), "the claude-code adapter each host sandbox workspace starts, which runs the claude command it finds on the host")
+	flags.StringVar(&cfg.sandbox.acpEntrypoint, "sandbox-acp-entrypoint", installedBeside(defaultSandboxACPEntrypoint), "the ACP adapter each host sandbox workspace of the codex, opencode and antigravity harnesses starts, run with the harness's name")
 	flags.StringVar(&cfg.sandbox.bwrap, "sandbox-bwrap", "", "the bubblewrap program the host sandbox runs, such as /usr/lib/garam/bwrap, the copy the .deb's AppArmor profile is attached to (garam ADR 0361); empty, bwrap is looked up on PATH")
 	flags.StringSliceVar(&cfg.sandbox.readOnly, "sandbox-read-only", nil, "a host path each host sandbox workspace sees read-only at the same path beside the system's, such as the folder claude is installed in, repeated for each")
 	flags.StringVar(&cfg.sandbox.runtimeDir, "sandbox-runtime-dir", filepath.Join(paths.runtime, "sandbox"), "the folder of the host sandbox's sockets, the daemon's account's alone, short enough for a socket's path")
@@ -313,7 +315,11 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 // child has ended too.
 func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	manager := newServiceManager(cfg.options.Logger)
-	defer context.AfterFunc(ctx, func() { manager.tell("STOPPING=1") })()
+	cfg.launched = newLaunched(cfg.options.Logger)
+	defer context.AfterFunc(ctx, func() {
+		cfg.launched.ends()
+		manager.tell("STOPPING=1")
+	})()
 	cfg = loginFolders(personsOwn(cfg, os.Getuid()))
 	cfg.progress = manager.progress
 	on, err := developerModeFromFile(cfg.developerModeFile)
@@ -362,7 +368,14 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		return errors.Join(err, listener.Close())
 	}
 	cfg.progress()
-	ctx, renewed := afterRenewals(ctx, workspaces, cfg.options.Logger)
+	serving := make(chan daemon.HostRunner, 1)
+	ctx, renewed := afterRenewals(ctx, workspaces, func(ctx context.Context) {
+		select {
+		case host := <-serving:
+			host.FinishToolCalls(ctx)
+		default: // it stops before it serves a tool
+		}
+	}, cfg.options.Logger)
 	defer func() {
 		renewed()
 		_ = closeProvider()
@@ -391,6 +404,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	if slices.ContainsFunc(workspaces, func(p daemon.WorkspaceProvider) bool { return p.Name == hostProvider }) {
 		screens = daemon.NewScreenHub(launcher, daemon.DefaultScreenRound)
 		defer screens.Close()
+		screens.Resume(ctx, svc, cfg.progress)
 	}
 	host, err := daemon.NewHostRunner(svc, daemon.HostRunnerOptions{
 		Screens:     screens,
@@ -408,7 +422,12 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
+	serving <- host
 	ctx, cancel := context.WithCancel(ctx)
+	if err := cfg.launched.ready(ctx); err != nil {
+		cancel()
+		return errors.Join(err, listener.Close())
+	}
 	hosted := make(chan struct{})
 	go func() {
 		defer close(hosted)
@@ -439,13 +458,16 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		daemon.WithFolders(daemon.NewFolders(svc, workspaces, launcher, screens))))
 }
 
+// stopCalls is how long a stop waits for the tool calls in hand, each of which ends by then.
+const stopCalls = v1alpha1.ToolCallTimeout
+
 // stopRenewals is how long a stop waits for a login that is being renewed, longer than any engine takes to
 // give a renewal up. The unit's TimeoutStopSec= leaves room for both waits and what is ended between.
 const stopRenewals = hostworkspace.EnoughWaits
 
 // afterRenewals is ctx for what the daemon runs: it ends once ctx did and no engine is renewing its login,
-// since an engine ended meanwhile loses it. The function waits so again: what ctx ended took a while.
-func afterRenewals(ctx context.Context, workspaces []daemon.WorkspaceProvider, log *slog.Logger) (context.Context, func()) {
+// since an engine ended meanwhile loses it. The first time it also waits for finish. The function waits so again: what ctx ended took a while.
+func afterRenewals(ctx context.Context, workspaces []daemon.WorkspaceProvider, finish func(context.Context), log *slog.Logger) (context.Context, func()) {
 	renewed := func() {
 		limit, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopRenewals)
 		defer cancel()
@@ -465,7 +487,12 @@ func afterRenewals(ctx context.Context, workspaces []daemon.WorkspaceProvider, l
 	}
 	runs, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	context.AfterFunc(ctx, func() {
-		renewed()
+		limit, stop := context.WithTimeout(runs, stopCalls)
+		defer stop()
+		var ending sync.WaitGroup
+		ending.Go(func() { finish(limit) })
+		ending.Go(renewed)
+		ending.Wait()
 		cancel()
 	})
 

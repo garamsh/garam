@@ -142,6 +142,25 @@ type Service interface {
 	// it kept. A daemon that cannot be asked is no error: the tasks wait.
 	// Only one call may run at a time.
 	Deliver(ctx context.Context) ([]Message, error)
+	// NameWork keeps what bot, from the task it has in hand, named its
+	// work. Another task is ErrNoTask.
+	NameWork(ctx context.Context, bot, task, name string, done, total *int) error
+	// Works answers the works of every bot that wait, run or ended within
+	// the last hour, in the order of their messages (ADR-0417 decision 5).
+	Works(ctx context.Context) ([]Work, error)
+	// ChatWorks answers every work of the owner's chat with bot.
+	ChatWorks(ctx context.Context, bot string) ([]Work, error)
+	// WorkBot answers the bot of the work of the message id.
+	WorkBot(ctx context.Context, id string) (string, error)
+	// WorkSteps answers the steps of the work of the message id. While it
+	// runs, the daemon is read, which has it report a running step's
+	// output (ADR-0417 decision 9), so it is called for an open
+	// conversation alone.
+	WorkSteps(ctx context.Context, id string) ([]Step, error)
+	// StopWork stops the work of the message id alone: one that waits
+	// never begins, and the bot goes on with what else waits (ADR-0417
+	// decision 6). One that ended is ErrEnded.
+	StopWork(ctx context.Context, id string) error
 	// Notify calls tell with each chat sent to a person by another, a
 	// reply or a hand-off among them, that no call took yet. Each is recorded as told before tell is
 	// called, so it is told once at most, and one tell fails on is not

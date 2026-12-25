@@ -148,6 +148,8 @@ updates:
       - "/lib/platform-sdk-go"
       - "/lib/session"
       - "/lib/tracing"
+      - "/lib/versions"
+      - "/garam-launch"
       - "/garam-cli"
     schedule:
       interval: "weekly"

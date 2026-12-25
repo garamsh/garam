@@ -80,6 +80,8 @@ type Registration struct {
 	// Withheld is what of the owner's was taken from the bot, which they
 	// have not been shown to have seen.
 	Withheld []Given `json:"withheld"`
+	// Gone says the owner deleted the bot.
+	Gone bool `json:"-"`
 }
 
 // AI is what a bot runs on (ADR-0394 decision 19).

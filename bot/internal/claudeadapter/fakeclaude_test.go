@@ -49,8 +49,10 @@ const (
 	askSaid      = "ask: what was said"
 	askCredit    = "ask: credit"
 	askTooLong   = "ask: too long" // fails where the conversation is resumed
-	askOutgrow   = "ask: outgrow"  // calls a tool, then fails as askTooLong does
-	askChild     = "ask: child"    // starts a command in a session of its own that writes on, and holds
+	// askTooLongHold fails as askTooLong does, then holds in the conversation started anew.
+	askTooLongHold = "ask: too long, then hold"
+	askOutgrow     = "ask: outgrow" // calls a tool, then fails as askTooLong does
+	askChild       = "ask: child"   // starts a command in a session of its own that writes on, and holds
 	// Those that fail where the conversation is resumed, as what follows says.
 	askLimit         = "ask: limit"
 	askMalformed     = "ask: malformed "
@@ -162,7 +164,7 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 		_ = child.Start()
 		say("started")
 		time.Sleep(time.Hour)
-	case (prompt == askTooLong || prompt == askTooLongCredit) && resumed != "":
+	case (prompt == askTooLong || prompt == askTooLongCredit || prompt == askTooLongHold) && resumed != "":
 		return notice("Prompt is too long")
 	case prompt == askOutgrow && resumed != "":
 		emit(out, map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{}}}}})
@@ -175,6 +177,9 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 	switch {
 	case prompt == askSaid:
 		say("before: " + string(before))
+	case prompt == askTooLongHold:
+		say("started anew")
+		time.Sleep(time.Hour)
 	case prompt == claudetest.HoldText:
 		time.Sleep(time.Hour)
 	case prompt == askEnv:

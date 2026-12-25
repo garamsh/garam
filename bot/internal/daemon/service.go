@@ -64,6 +64,13 @@ type Service interface {
 	Message(name, id string) (v1alpha1.Message, error)
 	// TakeMessage drops a message whose task has ended (MSG-7).
 	TakeMessage(name, id string) error
+	// MessageSteps is a message's steps that changed after after, held up to wait for a change
+	// (STEPS-1).
+	MessageSteps(ctx context.Context, name, id string, after *int64, wait time.Duration) (v1alpha1.Steps, error)
+	// StopMessage stops the task of one message (STEPS-4).
+	StopMessage(name, id string) (v1alpha1.Message, error)
+	// ReportSteps takes the steps of a task and reports whether somebody reads them (STEPS-1).
+	ReportSteps(instance, name, task string, body hosting.StepsReport) (bool, error)
 	// HoldTasks lets no message of the Bot name begin a task until release is called.
 	HoldTasks(name string) (release func())
 	// HoldNewTasks is HoldTasks but for the messages whose task began already, whose host may ask again.
@@ -95,6 +102,14 @@ type Service interface {
 	DeleteToolList(name, tool string) error
 	// TakeToolCalls takes the calls no poll has taken, waiting up to wait for one (CALL-3, CALL-4).
 	TakeToolCalls(ctx context.Context, wait time.Duration) []v1alpha1.ToolCall
+	// ReturnToolCalls has the next poll take calls whose poll was gone before it was answered.
+	ReturnToolCalls(calls []v1alpha1.ToolCall)
+	// HandOverTools has the calls no poll takes wait for the client that serves next (CALL-11).
+	HandOverTools()
+	// AwaitTask returns once the task that the Bot's workspace runs on since a daemon before has been reported,
+	// at once where there is none. It answers ctx's error where that ends first, and ErrTooManyCalls where as
+	// many wait for the Bot as it may hold calls open.
+	AwaitTask(ctx context.Context, name string) error
 	// AnswerToolCall ends a taken call with the client's answer (CALL-5).
 	AnswerToolCall(id string, answer v1alpha1.ToolAnswer) error
 	// Tools is the list a Bot's harness is told of for its controller-mode entry tool, nil where the client
@@ -317,6 +332,11 @@ type service struct {
 	// environments holds each Bot's messages' variables, in memory alone and never in the state
 	// directory, a log or an answer of interface 12 (MSG-9).
 	environments map[string]map[string]map[string]string
+	// steps are the messages' steps read or reported since they were last swept, by Bot and message.
+	steps      map[string]*stepLog
+	stepsSwept time.Time
+	// stopping are the messages whose task the host is to stop, by Bot.
+	stopping map[string][]string
 	// suggestions holds, per Bot and message, what the harness suggests the person says next. It is in
 	// memory alone, so a restart of the daemon forgets it.
 	suggestions map[string]map[string]string
@@ -334,6 +354,8 @@ type service struct {
 	// goesOn is since when each Bot is known to have a task that its workspace runs on and that no host has
 	// reported yet, as after a restart of the daemon.
 	goesOn map[string]time.Time
+	// awaiting are the calls that wait for the report of such a task, by Bot (AwaitTask).
+	awaiting map[string]*taskAwaited
 	// loginWaiters are the Bots whose workspaces were last refused because of a login, and wakes how
 	// often each Bot's came back (interface 9's ASSIGN-4).
 	loginWaiters map[string]bool
@@ -417,6 +439,7 @@ func NewService(opts Options) (Service, error) {
 		using:         map[string]string{},
 		ranOn:         map[string]taskAccount{},
 		goesOn:        map[string]time.Time{},
+		awaiting:      map[string]*taskAwaited{},
 		held:          map[string]bool{},
 		loginWaiters:  map[string]bool{},
 		wakes:         map[string]int64{},

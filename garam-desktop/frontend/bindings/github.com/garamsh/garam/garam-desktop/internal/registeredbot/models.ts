@@ -98,6 +98,33 @@ export enum GivenKind {
 };
 
 /**
+ * LeftMemories is one read of them; Next reads on, empty at the end.
+ */
+export interface LeftMemories {
+    "pages": LeftMemory[] | null;
+    "next": string;
+
+    /**
+     * Unread says no bot reads these: this PC keeps its bots' memory.
+     */
+    "unread": boolean;
+}
+
+/**
+ * LeftMemory is a page garam still keeps of the memory of one of the
+ * owner's bots.
+ */
+export interface LeftMemory {
+    "id": string;
+    "organization": string;
+    "bot": string;
+    "path": string[] | null;
+    "title": string;
+    "body": string;
+    "changedAt": string;
+}
+
+/**
  * PC is a PC of the member's, by its own word.
  */
 export interface PC {

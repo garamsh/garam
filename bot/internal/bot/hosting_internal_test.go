@@ -430,6 +430,10 @@ func TestAssign_RunsAPartForEachAssignedBotAndRestartsOnlyAChangedOne(t *testing
 	assign(mira)
 	assert.False(t, drainSet(reports.member("mira").drain), "DRAIN-1: taken again")
 	assert.Same(t, first, slotOf("mira"))
+	assign(hosting.AssignedBot{Bot: mira.Bot, StopMessages: []string{"turn-1"}})
+	assert.True(t, reports.member("mira").stops.has("turn-1"), "STEPS-4")
+	assert.Same(t, first, slotOf("mira"), "STEPS-4: a change of the stops alone restarts no part")
+	assign(mira)
 
 	bound := mira
 	bound.Binding = json.RawMessage(`{"controller":"game"}`)

@@ -81,6 +81,11 @@ func (o *orgServer) Move(_ context.Context, _, _, _, _ string, pc registeredbot.
 	return o.seats[0], nil
 }
 
+// The organization keeps none of the bot's memory.
+func (o *orgServer) MemoryPages(context.Context, string, string, string) ([]registeredbot.MemoryPage, error) {
+	return nil, nil
+}
+
 // Board is the platform's products as the bots act on them: each call
 // notes the organization the bot acted for
 // (ADR-0275).
@@ -273,6 +278,31 @@ func beginRegisteredEnded(t *testing.T, sets ...func(*app.HubParts)) (*story, *o
 		}
 	})
 	return s, org, ring, notices, ended
+}
+
+func TestRegisteredBot_KeepsItsMemoryOnThisPC(t *testing.T) {
+	cowork, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	s, org, _, _ := beginRegistered(t, func(p *app.HubParts) { p.Cowork = cowork })
+	ctx := t.Context()
+	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, err := s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	bot := list[0].Bot
+	s.serve(t)
+	s.chat(t, bot, "Remember that Acme ships on Fridays.")
+	s.wake(t, bot)
+
+	remembered := s.call(t, bot, bottool.Remember, map[string]string{"name": "Release", "body": "Fridays."})
+	require.False(t, remembered.IsError, "%s", text(t, remembered))
+
+	held, err := cowork.Memory(ctx, bot, "", "")
+	require.NoError(t, err)
+	require.Len(t, held, 1)
+	assert.Equal(t, "Release", held[0].Name)
 }
 
 func TestRegisteredBot_ASecondLocalBotIsSeededWithTheSOULAndTheOwnersBotIsUntouched(t *testing.T) {

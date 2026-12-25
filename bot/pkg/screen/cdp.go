@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"sync"
 )
 
@@ -39,13 +40,11 @@ type cdpMessage struct {
 	} `json:"error,omitempty"`
 }
 
-// newCDP starts reading rw; event is handed each event of the browser on a goroutine of its own, so that
-// a handler may call the browser.
+// newCDP is a client over rw that reads nothing until read. event is handed each event of the browser on a
+// goroutine of its own, so that a handler may call the browser.
 func newCDP(rw io.ReadWriteCloser, event func(session, method string, params json.RawMessage)) *cdp {
-	c := &cdp{rw: rw, event: event, pending: map[int]chan cdpAnswer{}, done: make(chan struct{})}
-	go c.read()
-
-	return c
+	// The answers of a browser that another drove before are told apart by their numbers.
+	return &cdp{rw: rw, event: event, next: rand.IntN(1 << 30), pending: map[int]chan cdpAnswer{}, done: make(chan struct{})} //nolint:gosec // no secret
 }
 
 func (c *cdp) read() {

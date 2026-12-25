@@ -560,6 +560,18 @@ func (s *Store) purge(ctx context.Context, ids []string) error {
 			return err
 		}
 	}
+	// Kept before the files go, so that a page is never gone with nothing
+	// that says it was deleted here.
+	// Only a bot's memory is ever adopted again, so only its pages need it.
+	memory := s.reservedID("memory")
+	for _, id := range ids {
+		if p, held := s.pages[id]; !held || !s.within(p, memory) {
+			continue
+		}
+		if err := s.keepForgotten(id); err != nil {
+			return err
+		}
+	}
 	for _, id := range ids {
 		if err := s.vault.Remove(id); err != nil {
 			return err

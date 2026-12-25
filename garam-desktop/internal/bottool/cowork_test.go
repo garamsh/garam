@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -212,4 +213,23 @@ func TestCowork_ABotIsToldTheLockedCoworkTakesNoWriting(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join(root, "*"))
 	require.NoError(t, err)
 	assert.Empty(t, files)
+}
+
+// TestCowork_RecallSaysWhereSomeOfTheMemoryIsNotHere holds that a
+// registered bot some of whose memory its organization still keeps is
+// told so with what recall lists, and another is not.
+func TestCowork_RecallSaysWhereSomeOfTheMemoryIsNotHere(t *testing.T) {
+	_, store, _ := personalCowork(t)
+	for name, left := range map[string]bool{"some is left": true, "none is left": false} {
+		t.Run(name, func(t *testing.T) {
+			s := bottool.NewService(&messages{}, twoBots{}, newDocuments(), newBoard(),
+				bottool.Coworks{Organization: bottool.PersonalCowork{Nodes: store}}, &servers{}, nil, always,
+				bottool.WithLeftMemory(func(bot string) bool { return left && bot == "mira" }))
+
+			recalled := s.Call(t.Context(), call(bottool.Recall, `{}`))
+
+			require.False(t, recalled.Failed, recalled.Text)
+			assert.Equal(t, left, strings.HasSuffix(recalled.Text, bottool.LeftMemoryNote))
+		})
+	}
 }

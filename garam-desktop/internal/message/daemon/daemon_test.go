@@ -218,7 +218,7 @@ func TestGive_RefusesFilesTheDaemonWouldRefuse(t *testing.T) {
 }
 
 func TestGive_AsksForASuggestionOnlyOfADaemonThatHasOne(t *testing.T) {
-	for release, asked := range map[string]bool{"0.39.0": true, "0.38.0": false} {
+	for release, asked := range map[string]bool{"0.40.0": true, "0.39.0": false} {
 		d := startDaemon(t, release)
 
 		require.NoError(t, daemon.New(place.New(nil)).Give(t.Context(), "ann", "m1", "hello", nil, true))
@@ -231,7 +231,7 @@ func TestGive_AsksForASuggestionOnlyOfADaemonThatHasOne(t *testing.T) {
 
 func TestRead_DropsASuggestionThatMayNotBeShown(t *testing.T) {
 	for suggestion, want := range map[string]string{"run the tests": "run the tests", "run the tests\u200b": ""} {
-		d := startDaemon(t, "0.39.0")
+		d := startDaemon(t, "0.40.0")
 		d.ends(suggestion)
 
 		result, err := daemon.New(place.New(nil)).Read(t.Context(), "ann", "m1")
@@ -239,4 +239,21 @@ func TestRead_DropsASuggestionThatMayNotBeShown(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, want, result.Suggestion, "%q", suggestion)
 	}
+}
+
+func TestSteps_OfADaemonOlderThanStepsAreNone(t *testing.T) {
+	startDaemon(t, "0.38.0")
+
+	changes, err := daemon.New(place.New(nil)).Steps(t.Context(), "mira", "m1", 0)
+
+	require.NoError(t, err)
+	assert.Equal(t, message.StepChanges{}, changes)
+}
+
+func TestStop_OfADaemonOlderThanStopsSaysToUpdateIt(t *testing.T) {
+	startDaemon(t, "0.38.0")
+
+	err := daemon.New(place.New(nil)).Stop(t.Context(), "mira", "m1")
+
+	assert.ErrorIs(t, err, message.ErrNoStop)
 }

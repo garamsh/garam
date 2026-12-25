@@ -93,6 +93,8 @@ type Server struct {
 	switching v1alpha1.AccountSwitching
 	// messages holds each Bot's messages by identifier, nil where taken, which a restart keeps (MSG-6).
 	messages map[string]map[string]*v1alpha1.Message
+	// steps holds each message's steps, by Bot and message, which a restart keeps (STEPS-5).
+	steps map[string]map[string]*stepLog
 	// files holds the files each message of a Bot was given, in memory (MSG-10).
 	files map[string]map[string][]v1alpha1.MessageFile
 	// homes holds the memory files of the Bots the fixture gave a home, by Bot and then file.
@@ -148,6 +150,7 @@ func New(opts Options) *Server {
 		logins:     map[string]*login{},
 		accounts:   seedAccounts(),
 		messages:   map[string]map[string]*v1alpha1.Message{},
+		steps:      map[string]map[string]*stepLog{},
 		files:      map[string]map[string][]v1alpha1.MessageFile{},
 		homes:      map[string]map[string]string{},
 		fifos:      map[string]bool{},
@@ -232,6 +235,8 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: s.getMessage, http.MethodPut: s.putMessage, http.MethodDelete: s.deleteMessage,
 	})
+	route(p+"/objects/Bot/{name}/messages/{id}/steps", map[string]http.HandlerFunc{http.MethodGet: ownerSteps(owners, s.getSteps)})
+	route(p+"/objects/Bot/{name}/messages/{id}/stop", map[string]http.HandlerFunc{http.MethodPost: ownerSteps(owners, s.stopMessage)})
 	route(p+"/objects/Bot/{name}/forget-messages", map[string]http.HandlerFunc{http.MethodPost: s.forgetMessages})
 	route(p+"/objects/Bot/{name}/folders", map[string]http.HandlerFunc{http.MethodGet: ownerFolders(owners, s.botFolders)})
 	route(p+"/objects/Bot/{name}/folders/check", map[string]http.HandlerFunc{http.MethodPost: ownerFolders(owners, s.checkBotFolders)})
@@ -255,6 +260,7 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 		http.MethodDelete: ownerTools(owners, s.deleteToolList),
 	})
 	route(p+v1alpha1.ToolCallsPath, map[string]http.HandlerFunc{http.MethodGet: ownerTools(owners, s.pollToolCalls)})
+	route(p+v1alpha1.ToolHandoverPath, map[string]http.HandlerFunc{http.MethodPost: ownerTools(owners, s.handOverTools)})
 	route(p+v1alpha1.ToolCallsPath+"/{id}", map[string]http.HandlerFunc{http.MethodPut: ownerTools(owners, s.answerToolCall)})
 	route(p+"/objects/Bot/{name}/start", map[string]http.HandlerFunc{http.MethodPost: s.stopper(false)})
 	route(p+"/workspaces", map[string]http.HandlerFunc{http.MethodGet: s.listWorkspaces})
@@ -593,6 +599,7 @@ func (s *Server) deleteObject(w http.ResponseWriter, r *http.Request) {
 		delete(s.stopping, name)
 		delete(s.awaited, name)
 		delete(s.messages, name)
+		delete(s.steps, name)
 		delete(s.activity, name)
 		for key := range s.held {
 			if strings.HasPrefix(key, name+"/") {

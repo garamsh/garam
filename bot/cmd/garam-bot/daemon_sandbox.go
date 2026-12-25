@@ -29,6 +29,21 @@ const (
 	defaultSandboxACPEntrypoint = "/usr/lib/garam-bot/acp-adapter"
 )
 
+// installedBeside is the adapter in the program's own folder, as in each version of the garam package (garam
+// ADR-0395), and the path given, the garam-bot-daemon package's, where none is there.
+func installedBeside(path string) string {
+	program, err := os.Executable()
+	if err != nil {
+		return path
+	}
+	beside := filepath.Join(filepath.Dir(program), filepath.Base(path))
+	if info, err := os.Stat(beside); err != nil || !info.Mode().IsRegular() {
+		return path
+	}
+
+	return beside
+}
+
 // sandboxConfig is what the daemon's flags set of the host sandbox.
 type sandboxConfig struct {
 	// off turns the host sandbox off; at a PC it is linked unless this is set (ADR 0220 decision 3).
@@ -322,6 +337,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			StaysOn:        func() bool { return staysOn(sb.daemonUnitFile) },
 			RunnersDir:     sb.runnersDir,
 			RunnerVersion:  version,
+			Before:         cfg.launched.runs,
 			Entrypoint:     []string{sb.entrypoint},
 			Engines:        hostEngines(cfg),
 			ReadOnly:       sb.readOnly,

@@ -50,6 +50,7 @@ export type Word =
   | "minutesAgo"
   | "hoursAgo"
   | "daysAgo"
+  | "formerMember"
   | `role.${"view" | "comment" | "edit" | "manage" | "none"}`
   | `status.${"planned" | "doing" | "waiting" | "review" | "done"}`
   | `kind.${"text" | "number" | "checkbox" | "date" | "person" | "status" | "select" | "people" | "relation" | "unknown"}`

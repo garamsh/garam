@@ -21,6 +21,7 @@ import * as DocumentAskService from "./documentaskservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
+import * as LinkService from "./linkservice.js";
 import * as LoginService from "./loginservice.js";
 import * as MakerService from "./makerservice.js";
 import * as MaterialService from "./materialservice.js";
@@ -36,6 +37,7 @@ import * as PersonalBotService from "./personalbotservice.js";
 import * as PlaceService from "./placeservice.js";
 import * as RegisteredBotService from "./registeredbotservice.js";
 import * as ScreenService from "./screenservice.js";
+import * as SeatAdminService from "./seatadminservice.js";
 import * as SeatMemoryService from "./seatmemoryservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
@@ -63,6 +65,7 @@ export {
     DocumentService,
     EngineAccountService,
     EngineService,
+    LinkService,
     LoginService,
     MakerService,
     MaterialService,
@@ -78,6 +81,7 @@ export {
     PlaceService,
     RegisteredBotService,
     ScreenService,
+    SeatAdminService,
     SeatMemoryService,
     SecretService,
     SettingsService,
@@ -129,6 +133,7 @@ export type {
     PersonalBotSwitch,
     PersonalBotTrouble,
     ScreenActivity,
+    SeatLink,
     SecretAnswer,
     Sender,
     StopAnswer,

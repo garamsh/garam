@@ -14,6 +14,12 @@ connector's `garam-connector`, which no release builds any more
   the desktop app (Go, Node and WebKitGTK) and garam-bot's daemon
   from the in-tree module under `bot/`, taking its `packaging/` for the
   daemon's files.
+- `make update-files`, which the packages build on, writes what the app
+  updates itself from beside them (ADR-0395):
+  `garam-<ver>-linux-amd64.tar.gz`, the version's five programs, and
+  `update.json`, which names each with its size and SHA-256. The same
+  commit makes the same bytes. `tooling/update-bundle.sh` makes, signs
+  and checks them, and `update.json` is unsigned until a release.
 - On Arch, `make package-arch` builds
   `packaging/out/dist/garam-<ver>-x86_64.pkg.tar.zst` alone and reads it
   back with `bsdtar`. `make package` also reads back the `.deb` and the
@@ -31,6 +37,73 @@ connector's `garam-connector`, which no release builds any more
   tests, and `dev-packages.yml` on every push to `dev` (ADR-0392). A
   pull request uploads nothing; a release tag uploads the three to the
   release storage (ADR-0231).
+
+## Where the programs are
+
+- `/usr/lib/garam/` holds the version's five programs and its
+  `update.json`: `garam-desktop`, `garam-bot`, both adapters and
+  `sluice`.
+- `/usr/bin/garam-desktop` and `/usr/bin/garam-bot` are the launcher
+  (`garam-launch/`), which starts one of the versions on the PC
+  (ADR-0395). `/usr/lib/garam/garam-launch` is a link to the second, for
+  the launcher's own verbs.
+- `/usr/lib/garam-previous/<version>/` holds a version an upgrade
+  replaced, as hard links that `preinstall.sh` makes before the new
+  files are written. The launcher goes back to one where the new version
+  fails. After the files are in place the postinstall runs `garam-launch
+  prune-previous`, which keeps the version just replaced and those that
+  last passed for someone
+  ([desktop-update.md](../docs/architecture/desktop-update.md) §A
+  version that does not start). Installing the same version again
+  changes nothing there, and a removal deletes the folder. A package
+  from before the launcher leaves none.
+- `/var/lib/garam/passed/` is where each person's launcher says which
+  version passed for them, as the name of an empty file.
+
+## What a release says of itself
+
+`update.json` also says what a version may follow and what it needs.
+Most of that is the code's own: the runner protocols and the forms the
+app's and the daemon's data are kept in, which `cmd/release-facts` of
+each module prints. What no code knows is in `release.json`:
+
+- **`follows`** is the oldest version whose app may take this one
+  directly, and is below this one. It goes up to the release that
+  first reads a new form of the data, in the release that first writes
+  that form.
+- **`systemPart`** is the number of the part only the package can
+  change. It goes up with a unit, an AppArmor profile, a polkit action,
+  the launcher, the signing key or a library the package depends on.
+- **`urgent`** is `null`, or `{"version": "0.1.9", "why": "…"}` where
+  that version closes a hole: one line, which the app shows beside its
+  button. It is told of that version alone, so the entry may stay.
+
+## Replacing the signing key
+
+The signing subkey expires on 2028-12-13. Its replacement is a new
+subkey under the same primary (ADR-0322), in this order, begun by
+2028-06-13. desktop-update.md §Replacing the signing key says why.
+
+1. The holder of the primary key issues the new subkey and exports the
+   public key, which then holds both. The new public key replaces
+   `packaging/packages-key.asc` and what
+   `https://dl.garam.sh/signing-key.asc` answers.
+2. `systemPart` in `release.json` goes up, and a release is made with
+   `PACKAGES_SIGNING_KEY` unchanged. An installed garam checks it by the
+   key it has, and gets the new public key from it.
+3. Only then does `PACKAGES_SIGNING_KEY` become an export of both
+   subkeys. `update.json.sig` holds a signature by each from then on, and
+   a garam that knows either takes it. The packages and the
+   repositories' listings hold one signature, by the newer subkey: a PC
+   registered to a repository before step 1 has to take the new public
+   key there first.
+4. Once the old subkey expired it signs no more, and the next export of
+   the secret leaves it out.
+
+`tooling/update-bundle.sh sign` fails where the secret holds a subkey
+that `packages-key.asc` does not, so steps 1 and 3 cannot change places.
+A subkey that was stolen is revoked at once, and the order above does
+not wait for it: garam then needs an update by the package.
 
 ## Install
 

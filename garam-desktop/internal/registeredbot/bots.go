@@ -41,6 +41,9 @@ type Hub interface {
 	// StartOwed starts bot where a change of it stopped it and could not
 	// start it again.
 	StartOwed(ctx context.Context, bot string) error
+	// RequireSandbox has the daemon run bot in no workspace without a
+	// sandbox. A bot it holds no more is left.
+	RequireSandbox(ctx context.Context, bot string) error
 	// Rename has bot called name on this PC.
 	Rename(ctx context.Context, bot, name string) error
 	// SetSOUL has bot be told soul, after its current task.
@@ -50,6 +53,13 @@ type Hub interface {
 	Given(ctx context.Context, bot string) ([]Given, error)
 	// TakeBack takes g from bot.
 	TakeBack(ctx context.Context, bot string, g Given) error
+	// KeepsMemory says whether this PC keeps a place for the memory of
+	// bots.
+	KeepsMemory() bool
+	// KeepMemory writes p in bot's memory, where it may be written
+	// already. One changed both here and at garam since it was written
+	// is an error of KindAborted.
+	KeepMemory(ctx context.Context, bot string, p KeptPage) error
 	// Tag shows bot to organization as one of its registered bots.
 	Tag(ctx context.Context, organization, bot string) error
 	// Contain has the bot declare no egress until its organization's

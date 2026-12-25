@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -24,7 +25,7 @@ const filesSince = "0.12.0"
 
 // suggestSince is the release that added a message's suggestion (MSG-14,
 // VER-3).
-const suggestSince = "0.39.0"
+const suggestSince = "0.40.0"
 
 // maxBusyWaits is how many times a message is given again after the
 // daemon answered 503 or 429, and maxBusyWait the longest wait between
@@ -68,7 +69,7 @@ func newMessage(content string) ([]byte, error) {
 // puts the value in for (ADR-0324). A daemon before 0.12.0 would drop
 // files, so one is given a message with files not at all:
 // ErrUnsupported. No error names a file's bytes. suggest asks for what
-// the person might say next (MSG-14); a daemon before 0.39.0 is not
+// the person might say next (MSG-14); a daemon before 0.40.0 is not
 // asked.
 func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, files []v1alpha1.MessageFile, suggest bool) error {
 	if len(files) > 0 {
@@ -199,4 +200,52 @@ func (c *Client) message(ctx context.Context, method, bot, id string, body []byt
 		return answer{}, a.failure(method, path)
 	}
 	return a, nil
+}
+
+// stepsSince is the release that added a message's steps and its stop
+// (STEPS-1, STEPS-4, VER-3).
+const stepsSince = "0.41.0"
+
+// MessageSteps answers the steps of the Bot bot's message id that
+// changed after the revision after, all of them where after is 0, and
+// holds for none (STEPS-1). The read keeps the message's task watched
+// for a while, so a running step's output is reported (STEPS-3). A
+// daemon before 0.41.0 has none: ErrUnsupported.
+func (c *Client) MessageSteps(ctx context.Context, bot, id string, after int64) (v1alpha1.Steps, error) {
+	var steps v1alpha1.Steps
+	if err := c.requires(ctx, stepsSince); err != nil {
+		return steps, err
+	}
+	path := objectPath(v1alpha1.KindBot, bot) + "/messages/" + url.PathEscape(id) + "/steps"
+	query := url.Values{"after": {strconv.FormatInt(after, 10)}, "wait": {"0"}}
+	a, err := sendBody(ctx, http.MethodGet, path, query, nil, nil)
+	if err != nil {
+		return steps, err
+	}
+	if a.status != http.StatusOK {
+		return steps, a.failure(http.MethodGet, path)
+	}
+	if err := json.Unmarshal(a.body, &steps); err != nil {
+		return steps, fmt.Errorf("read the message's steps: %w", err)
+	}
+	return steps, nil
+}
+
+// StopMessage stops the Bot bot's message id: one that waits never
+// begins, and the task of one that runs is ended (STEPS-4). The Bot and
+// its other messages go on. A daemon before 0.41.0 stops none:
+// ErrUnsupported.
+func (c *Client) StopMessage(ctx context.Context, bot, id string) error {
+	if err := c.requires(ctx, stepsSince); err != nil {
+		return err
+	}
+	path := objectPath(v1alpha1.KindBot, bot) + "/messages/" + url.PathEscape(id) + "/stop"
+	a, err := sendBody(ctx, http.MethodPost, path, nil, nil, nil)
+	if err != nil {
+		return err
+	}
+	if a.status != http.StatusOK {
+		return a.failure(http.MethodPost, path)
+	}
+	return nil
 }

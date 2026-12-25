@@ -43,11 +43,19 @@ func (s *Sandbox) startBrowserCommand(spec BrowserSpec, argv []string) (*Browser
 	if err != nil {
 		return nil, fmt.Errorf("hostworkspace: the browser's egress folder: %w", err)
 	}
+
+	return runBrowser(s.bubblewrap.args(s.browserSandbox(spec, dir, argv)), dir, spec)
+}
+
+// runBrowser runs args, a browser sandbox's command, whose egress proxy is made in dir. Of spec it reads the
+// hosts, the network and the log. dir is removed once the sandbox ended.
+func runBrowser(args []string, dir string, spec BrowserSpec) (*Browser, error) {
 	b := &Browser{done: make(chan struct{}), egressDir: dir}
 	fail := func(err error) (*Browser, error) {
 		b.release()
 		return nil, err
 	}
+	var err error
 	log := slog.New(slog.DiscardHandler)
 	if b.egress, err = startEgress(filepath.Join(dir, egressSocketName), newBrowserRules(spec.Hosts), log, spec.Network); err != nil {
 		return fail(fmt.Errorf("hostworkspace: the browser's egress proxy: %w", err))
@@ -67,7 +75,6 @@ func (s *Sandbox) startBrowserCommand(spec BrowserSpec, argv []string) (*Browser
 	defer commandsRead.Close()
 	defer answersWrite.Close()
 
-	args := s.bubblewrap.args(s.browserSandbox(spec, dir, argv))
 	cmd := exec.Command(args[0], args[1:]...) //nolint:gosec // the provider builds every argument
 	cmd.Env = []string{"PATH=" + workspacePath}
 	cmd.ExtraFiles = []*os.File{commandsRead, answersWrite}

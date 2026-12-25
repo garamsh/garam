@@ -129,6 +129,7 @@ func TestDaemon_AnswersTheDaemonsOwnReleaseAndProviders(t *testing.T) {
 		Providers: []v1alpha1.Provider{{Name: "host-sandbox", Ready: true}},
 		// The reference daemon serves the release that answers it, and runs with it off.
 		DeveloperModeKnown: true,
+		KeepsSandboxed:     true,
 	}, status)
 }
 

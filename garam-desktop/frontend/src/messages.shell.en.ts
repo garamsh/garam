@@ -333,6 +333,12 @@ export const shellEn = {
     "Sign in to garam.sh to join an organization.",
   "error.organization.not_member":
     "The signed-in account does not belong to that organization. Join it on garam.sh first.",
+  "error.organization.rights_left":
+    "The teams are set, but the bot could still be given rights of a team the seat left. Save the teams again.",
+  "error.organization.unanswered":
+    "garam did not answer, so this may have been done. Look before you try again.",
+  "error.organization.other_account":
+    "Another account is signed in now. Open this screen again.",
   "error.organization.unknown": "This PC has not joined that organization.",
   "error.organization.bot":
     "Only this PC’s bots can be registered with an organization.",

@@ -1232,6 +1232,10 @@ makes from `bot/browser/chrome-for-testing.json`,
 signs with the packages key and purges from the edge
 ([ADR-0368](./adr/0368-the-browser-targets-pin-is-made-from-a-version-file-in-the-repository-signed-by-each-release-tag-and-is-the-one-path-the-release-storage-overwrites.md));
 the package installs the public key at `/usr/share/garam/packages-key.asc`.
+The tag also publishes, under `garam/<version>/`, what an app will
+update itself from, an archive of the programs and a signed
+`update.json` ([desktop-update.md](./desktop-update.md) §What is
+downloaded and what is checked).
 The same tag then publishes apt, dnf and pacman repositories under
 `garam/apt/`, `garam/rpm/` and `garam/arch/`, their listings signed with
 the packages key, so a PC registered once takes releases with its system
@@ -1315,6 +1319,23 @@ developer-mode on|off` under a polkit action of its own, which asks
   for the person's password (garam-bot ADR 0078). The app reads the
   daemon again after the restart and says so where it still runs in
   developer mode because `daemon.env` gives the flag.
+- A web page opens a seat request with
+  `garam://inbox/seat/<organization>/<request id>`, which the packages
+  register. The app shows the Inbox and does nothing else, and uses
+  neither identifier yet; an address of another shape does nothing. It
+  waits while a sign-in, a new bot or the first bot's screen is up, a
+  dialog is open, a typed field holds its text or the caret is in an
+  editor, and is dropped after 5 minutes. On Linux one app runs to a
+  session bus, unless the bus refuses it the name, and a later launch
+  hands over to it or, unanswered for 5 seconds, says so and ends
+  ([ADR-0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)).
+- In the `garam` package `/usr/bin/garam-desktop` is a launcher, which
+  starts the package's app at `/usr/lib/garam/garam-desktop` and goes
+  back to the version before where a new one fails twice in its first
+  ten minutes. The app tells it that its page is shown, that it ran its
+  time and that it was asked to end (`internal/launched`), and on a
+  version's first start begins its deliveries, automations, shares and
+  repairs only once the page is shown.
 - **Not built:** updating from inside the app with the bots at work.
   [desktop-update.md](./desktop-update.md) holds its design, in which a
   PC registered to a repository has the button as well
@@ -1374,6 +1395,9 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)
+  — a web page opens a seat request by a garam address that only moves
+  the screen; the app is one to a session bus; accepted
 - [ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)
   — not built: Settings leads to the deletion of the account, and a
   person who is gone is shown as "Former member"

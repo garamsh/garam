@@ -55,6 +55,10 @@ type Config struct {
 	// RunnerVersion is the version of the program that StartRunner is to run, which it reads in the runner's
 	// folder. A workspace that runs on another is made again at its next Create (Replaces).
 	RunnerVersion string
+	// Before, where set, is asked at each run made for the version before the program's own, and the folder of
+	// its files: while the program is on trial, what it starts is of the version it may go back to (garam
+	// ADR-0395). An empty version is the program's own. It holds only where StartRunner is set.
+	Before func() (version, dir string)
 	// Entrypoint is the command each workspace starts, the harness's adapter, run in the workspace
 	// with the workspace's environment. The workspace ends when it ends.
 	Entrypoint []string

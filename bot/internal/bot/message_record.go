@@ -560,6 +560,9 @@ func (r *MessageRecords) Take(id string) error {
 	if err := r.dropAside(id); err != nil {
 		return err
 	}
+	if err := r.dropSteps(id); err != nil {
+		return err
+	}
 	record.Result, record.Taken = "", true
 	if err := r.replace(record); err != nil {
 		return fmt.Errorf("take the message %s: %w", id, err)
@@ -582,7 +585,7 @@ func (r *MessageRecords) replace(record MessageRecord) error {
 
 // Remove drops the record of id, where one is held.
 func (r *MessageRecords) Remove(id string) error {
-	if err := errors.Join(r.dropAside(id), r.dropEnd(id)); err != nil {
+	if err := errors.Join(r.dropAside(id), r.dropEnd(id), r.dropSteps(id)); err != nil {
 		return err
 	}
 	if err := os.Remove(r.path(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {

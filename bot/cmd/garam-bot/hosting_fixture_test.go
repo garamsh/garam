@@ -261,6 +261,17 @@ func (p *hostingPlaces) run(name string, args []string) (any, error) {
 		return giveMessage(h.svc, bot, args[2:])
 	case "give-files":
 		return p.giveFiles(h.svc, bot, args[2:])
+	case "message-steps":
+		if len(args) != 3 {
+			return nil, errors.New("message-steps takes INSTANCE NAME MESSAGE")
+		}
+		return h.svc.MessageSteps(p.ctx, bot, args[2], nil, 0)
+	case "stop-message":
+		if len(args) != 3 {
+			return nil, errors.New("stop-message takes INSTANCE NAME MESSAGE")
+		}
+		_, err := h.svc.StopMessage(bot, args[2])
+		return struct{}{}, err
 	}
 	return nil, fmt.Errorf("unknown subcommand %q", name)
 }

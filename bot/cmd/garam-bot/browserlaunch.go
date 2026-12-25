@@ -18,6 +18,7 @@ import (
 	"time"
 
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/pkg/browserpin"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 	"github.com/garamsh/garam/bot/pkg/screen"
@@ -67,13 +68,123 @@ func (l *browserLauncher) InUse(version string) bool {
 
 func newBrowserLauncher(cfg daemonConfig) *browserLauncher { return &browserLauncher{cfg: cfg} }
 
+// browserLabel is what a browser in a runner of its own is known by to the next daemon: the Bot it is of and
+// the build it runs.
+type browserLabel struct {
+	browserOwner
+	Build string `json:"build"`
+}
+
+// runs is the version that a browser started now is run by, and that version's program where it is another than
+// this one (launched.runs).
+func (l *browserLauncher) runs() (of, program string) {
+	if before, dir := l.cfg.launched.runs(); before != "" && l.cfg.sandbox.runnerUnit != "" {
+		return before, filepath.Join(dir, "garam-bot")
+	}
+	return version, ""
+}
+
+// runners are the browsers' own runners, nil where a browser is the daemon's child and ends with it.
+func (l *browserLauncher) runners(sandbox *hostworkspace.Sandbox) *hostworkspace.BrowserRunners {
+	start := runnerStarter(l.cfg.sandbox.runnerUnit)
+	if start == nil {
+		return nil
+	}
+	of, _ := l.runs()
+	return &hostworkspace.BrowserRunners{Sandbox: sandbox, Dir: l.cfg.sandbox.runnersDir, Start: start, Version: of}
+}
+
+// heldTarget is a browser target whose browser runs on without the daemon.
+type heldTarget struct {
+	*screen.Browser
+	held *hostworkspace.HeldBrowser
+	// outdated reports whether another build or version of the program would run a browser started now.
+	outdated func() bool
+	// staysOn is asked as the daemon stops whether the next one takes the browser over.
+	staysOn func() bool
+}
+
+func (t heldTarget) Keep(note json.RawMessage) error { return t.held.Keep(note) }
+
+func (t heldTarget) Outdated() bool { return t.outdated() }
+
+func (t heldTarget) Leave() {
+	if !t.staysOn() {
+		_ = t.Close()
+		return
+	}
+	t.held.Leave()
+}
+
+// target is the browser held as a target, driven through pipe's client. The build stays until it ended.
+func (l *browserLauncher) target(held *hostworkspace.HeldBrowser, client *screen.Browser, build string) screen.Target {
+	return heldTarget{Browser: client, held: held, staysOn: func() bool { return staysOn(l.cfg.sandbox.daemonUnitFile) }, outdated: func() bool {
+		if of, _ := l.runs(); held.Version() != of {
+			return true
+		}
+		pin := l.pin.Load()
+		if pin == nil {
+			return false
+		}
+		_, newest, err := pin.Browser()
+		return err == nil && newest != build
+	}}
+}
+
+// Running holds the browsers whose runners ran on since the daemon before, and counts their builds as run.
+func (l *browserLauncher) Running(ctx context.Context) []daemon.RunningScreen {
+	runners := l.runners(nil)
+	if runners == nil {
+		return nil
+	}
+	found, err := runners.Running(ctx)
+	if err != nil {
+		l.cfg.options.Logger.Warn("a browser that ran on cannot be taken over", "error", err)
+	}
+	var running []daemon.RunningScreen
+	for _, held := range found {
+		var label browserLabel
+		_ = json.Unmarshal(held.Label(), &label) // one that does not read names no Bot
+		_, release, _ := l.hold(func() (string, string, error) { return "", label.Build, nil })
+		go func() {
+			<-held.Done()
+			release()
+		}()
+		running = append(running, daemon.RunningScreen{
+			Bot: label.Bot, UID: label.UID, Hosts: held.Hosts(), Note: held.Note(),
+			End: func() { _ = held.Close() },
+			Take: func(ctx context.Context) (screen.Target, error) {
+				ctx, cancel := context.WithTimeout(ctx, takeBrowserWithin)
+				defer cancel()
+				if err := held.Attach(ctx); err != nil {
+					return nil, errors.Join(err, held.Close())
+				}
+				client, err := screen.AdoptBrowser(ctx, held, held.Hosts())
+				if err != nil {
+					return nil, errors.Join(err, held.Close())
+				}
+				return l.target(held, client, label.Build), nil
+			},
+		})
+	}
+	return running
+}
+
+// takeBrowserWithin is how long a browser that ran on has to answer the daemon that takes it over.
+const takeBrowserWithin = 10 * time.Second
+
 // Launch starts the browser for bot, which reaches hosts and no others.
 func (l *browserLauncher) Launch(ctx context.Context, bot, uid string, hosts []string) (screen.Target, error) {
 	pin := l.pin.Load()
 	if pin == nil {
 		return nil, errors.New("the browser target has no browser: no pin is read on this PC")
 	}
-	build, release, err := l.hold(pin.Browser)
+	var pinned string
+	build, release, err := l.hold(func() (path, name string, err error) {
+		path, name, err = pin.Browser()
+		pinned = name
+		return path, name, err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("the browser target has no browser: %w", err)
 	}
@@ -83,7 +194,8 @@ func (l *browserLauncher) Launch(ctx context.Context, bot, uid string, hosts []s
 			release()
 		}
 	}()
-	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{Bwrap: l.cfg.sandbox.bwrap, HelperArgs: []string{guestCommand}})
+	_, helper := l.runs()
+	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{Bwrap: l.cfg.sandbox.bwrap, Helper: helper, HelperArgs: []string{guestCommand}})
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +208,26 @@ func (l *browserLauncher) Launch(ctx context.Context, bot, uid string, hosts []s
 	}
 	if err := recordOwner(own, bot, uid); err != nil {
 		return nil, err
+	}
+	if runners := l.runners(sandbox); runners != nil {
+		label, err := json.Marshal(browserLabel{browserOwner: browserOwner{Bot: bot, UID: uid}, Build: pinned})
+		if err != nil {
+			return nil, err
+		}
+		held, err := runners.StartBrowser(ctx, digest(uid), spec, label)
+		if err != nil {
+			return nil, err
+		}
+		started = true
+		go func() {
+			<-held.Done()
+			release()
+		}()
+		client, err := screen.NewBrowser(ctx, held, hosts)
+		if err != nil {
+			return nil, errors.Join(err, held.Close())
+		}
+		return l.target(held, client, pinned), nil
 	}
 	if err := os.MkdirAll(l.cfg.sandbox.runtimeDir, 0o700); err != nil {
 		return nil, err

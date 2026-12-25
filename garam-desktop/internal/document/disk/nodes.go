@@ -77,6 +77,11 @@ func (s *Store) CreateNode(_ context.Context, author string, d document.NodeDraf
 // create makes a node, in the bots' memory only in the drawer reach;
 // the caller holds the store.
 func (s *Store) create(author string, d document.NodeDraft, reach string) (document.Node, error) {
+	return s.createAs(uuid.NewString(), author, d, reach)
+}
+
+// createAs is create of the node under the identifier id.
+func (s *Store) createAs(id, author string, d document.NodeDraft, reach string) (document.Node, error) {
 	parent, err := document.CleanPath(d.Parent)
 	if err != nil {
 		return document.Node{}, err
@@ -111,7 +116,7 @@ func (s *Store) create(author string, d document.NodeDraft, reach string) (docum
 		return document.Node{}, document.ErrTaken
 	}
 	n := document.Node{
-		ID: uuid.NewString(), Path: p, Parent: parent, Name: d.Name, Type: d.Type, Body: *d.Body,
+		ID: id, Path: p, Parent: parent, Name: d.Name, Type: d.Type, Body: *d.Body,
 		Properties: d.Properties, Drawer: d.Drawer, Schedule: d.Schedule, Todo: d.Todo, Author: author, Editor: author, Version: 1, CreatedAt: at, ChangedAt: at,
 	}
 	if err := s.write(n); err != nil {

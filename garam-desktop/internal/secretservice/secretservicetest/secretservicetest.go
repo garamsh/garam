@@ -40,7 +40,7 @@ const config = `<busconfig>
   <policy context="default">
     <allow send_destination="*" eavesdrop="true"/>
     <allow eavesdrop="true"/>
-    <allow own="*"/>
+    <allow own="*"/>%s
   </policy>
 </busconfig>`
 
@@ -100,13 +100,25 @@ func Start(t *testing.T) *Fake {
 // session bus at it for the test: a computer with no keyring.
 func Bus(t *testing.T) {
 	t.Helper()
+	bus(t, "")
+}
+
+// BusRefusing is [Bus] where nobody may own name, as a session whose
+// policy keeps the name from the app.
+func BusRefusing(t *testing.T, name string) {
+	t.Helper()
+	bus(t, fmt.Sprintf("\n    <deny own=%q/>", name))
+}
+
+func bus(t *testing.T, policy string) {
+	t.Helper()
 	dir, err := os.MkdirTemp("", "bus")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	file := filepath.Join(dir, "bus.conf")
-	if err := os.WriteFile(file, fmt.Appendf(nil, config, dir), 0o600); err != nil {
+	if err := os.WriteFile(file, fmt.Appendf(nil, config, dir, policy), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	daemon := exec.Command("dbus-daemon", "--config-file="+file, "--nofork", "--print-address")

@@ -249,6 +249,10 @@ type Task struct {
 	Reason string
 	// MovedTo is the Result's, as the hub last kept it.
 	MovedTo string
+	// StopAsked says the owner asked to stop it.
+	StopAsked bool
+	// NewsAt is the Result's, as the hub last kept it.
+	NewsAt time.Time
 }
 
 // Entry is one message of a conversation.
@@ -380,6 +384,11 @@ type Result struct {
 	// Suggestion is what the engine suggests the sender says next, of a
 	// task that asked for one.
 	Suggestion string
+	// Cancelled says the task ended stopped.
+	Cancelled bool
+	// NewsAt is when the daemon last heard of anything the task did, zero
+	// where it says none.
+	NewsAt time.Time
 }
 
 var (

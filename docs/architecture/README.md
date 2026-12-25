@@ -393,7 +393,8 @@ Responsibility documents:
 - [desktop-update.md](./desktop-update.md) — how an installed garam
   moves to a newer version while its bots go on working: each bot's
   runner, the versions on disk and their launcher, what is checked, and
-  how a version that does not start is undone; not yet built
+  how a version that does not start is undone; built but for the
+  download and the button
 - [screen-targets.md](./screen-targets.md) — how a bot works a
   browser, a phone or a desktop through the `screen` tools, who
   watches, takes over and stops it, and what each placement needs;
@@ -2437,7 +2438,7 @@ ADRs:
   allows its task nothing; the table's automations move into files
   once, allowing every tool as before; supersedes 0219 decision 17;
   accepted, built in part: messages wake none until #2949 marks them
-  (#2950)
+  (#2950); amended by 0428, a request in place of a schedule, not built
 - [0321](./adr/0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)
   — chat is between a person and a bot and is all that wakes one; bots
   send each other Inbox messages and members send each other member
@@ -3100,3 +3101,20 @@ ADRs:
   which stays until closed where there is something to do; a failure of
   a field or inside one screen is said beside it; no failure in both;
   supersedes in part 0103; accepted
+- [0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)
+  — a web page opens a seat request in the desktop app by a garam address
+  that only moves the screen, and the app is one to a session bus;
+  accepted
+- [0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)
+  — an automation of a personal bot on an API key starts on a schedule
+  or on a request signed as GitHub signs; garam-server takes the
+  request, keeps it sealed for its owner until the PC has it, 7 days at
+  most, and takes the same one once; a confined Bot reads it as material
+  with the outputs the automation allows; amends 0320; accepted, not
+  built
+- [0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)
+  — an organization's skill is one Cowork page; an administrator applies
+  a version of its text to every bot or to teams, and a later edit
+  reaches none until it is applied; bots read it through `hub` at each
+  call, a seat's bot only the version its owner accepted; text alone, no
+  files yet; adds to 0386 and 0394; accepted, not built

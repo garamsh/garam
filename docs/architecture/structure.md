@@ -57,6 +57,11 @@ edges no workspace file declares.
 - **`garam-cli/`**, the one client CLI, the `garam` binary
   ([cli.md](./cli.md),
   [ADR-0133](./adr/0133-garam-is-the-one-client-cli-and-carries-every-services-commands-from-garam-cli.md)).
+- **`garam-launch/`**, the program the `garam` package installs as
+  `/usr/bin/garam-desktop` and `/usr/bin/garam-bot`, which starts the
+  version in turn and goes back from one that fails
+  ([desktop-update.md](./desktop-update.md),
+  [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
 - **`bot/`**, garam-bot's tree, merged with its history
   ([ADR-0218](./adr/0218-garam-absorbs-garam-bot-under-bot-and-the-daemon-boundary-becomes-a-module-boundary.md)):
   the runtime and `garam-bot daemon` (the root module
@@ -100,6 +105,9 @@ edges no workspace file declares.
   - `lib/pluginregistry/`, which reads a workspace plugin's versions
     from its OCI registry and holds garam's default plugin list
     (garam#3002, garam-bot ADR 0098);
+  - `lib/versions/`, what a version of garam says of itself, how its
+    signature and files are checked and how two versions compare, for
+    the launcher and the desktop app (ADR-0395);
   - `lib/design/`, the design package the web pages share, and under
     `src/cowork/` the Cowork screens the console and the desktop
     both mount, reaching their data through one `CoworkPort`
@@ -117,7 +125,7 @@ The rules the tree keeps:
 
 - **A top-level folder is one responsibility**, of one of two kinds
   here (ADR-0132): an executable unit (`garam-desktop/`, `garam-cli/`,
-  `bot/`), or a supporting responsibility (`api/`,
+  `garam-launch/`, `bot/`), or a supporting responsibility (`api/`,
   `lib/`, `packaging/`, `tooling/`, `docs/`).
 - **`lib/` holds code libraries, and no binary.** Each package in it is
   named for what it is. A Go library is a module of its own, its
@@ -197,6 +205,9 @@ reach the site, and then a package `main.go` calls
 - **`garam-cli/`**: `garam-cli/internal/cli`, whose tree
   `garam-cli/cmd/garam/main.go` executes.
 - **`garam-desktop/`**: `garam-desktop/cmd/garam-desktop/main.go`.
+  `cmd/release-facts` beside it prints what a release says of the app
+  and is no part of one.
+- **`garam-launch/`**: `garam-launch/cmd/garam-launch/main.go`.
 - **`bot/`**: each binary under `bot/cmd/`, and the operator's under
   `bot/operator/cmd/`, as garam-bot's own documents state.
 

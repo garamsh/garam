@@ -3,7 +3,6 @@ package hostworkspace
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"net"
 	"os"
@@ -47,26 +46,15 @@ func (p *Provider) layOut(name v1alpha1.Name, spec v1alpha1.Spec) (func(), error
 }
 
 // startRunner starts the runner of the workspace's next run and takes its lease. It holds nothing yet.
-func (p *Provider) startRunner(name v1alpha1.Name) (*runnerClient, error) {
+func (p *Provider) startRunner(name v1alpha1.Name, release release) (*runnerClient, error) {
 	dir := p.cfg.runnerDir(name)
-	if err := os.RemoveAll(dir); err != nil {
-		return nil, err
-	}
-	if err := os.Mkdir(dir, 0o700); err != nil {
-		return nil, err
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), runnerStarts)
 	defer cancel()
 	if p.cfg.StartRunner != nil {
-		if err := os.WriteFile(filepath.Join(dir, runnerVersionName), []byte(p.cfg.RunnerVersion+"\n"), 0o600); err != nil {
-			return nil, err
-		}
-		if err := p.cfg.StartRunner(ctx, p.cfg.runnerID(name)); err != nil {
-			return nil, fmt.Errorf("start the workspace's runner: %w", err)
-		}
-
-		// One that nobody reaches ends by itself, and before that another is started in its place.
-		return connectRunner(ctx, dir, runnerProcess{})
+		return startUnit(ctx, dir, release.version, p.cfg.StartRunner)
+	}
+	if err := emptyRunnerDir(dir); err != nil {
+		return nil, err
 	}
 	process, err := p.spawn(p.cfg.RunnerArgs, dir)
 	if err != nil {
@@ -81,14 +69,11 @@ func (p *Provider) startRunner(name v1alpha1.Name) (*runnerClient, error) {
 	return runner, nil
 }
 
-// runnerStarts bounds the start of a runner, and of the sandbox it is given.
-const runnerStarts = 30 * time.Second
-
-// launch is what a run of the workspace's sandbox is, for its runner to start. p.mu is held.
-func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (runnerLaunch, error) {
+// launch is what a run of the workspace's sandbox is, of the files of release, for its runner to start. p.mu is held.
+func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, release release) (runnerLaunch, error) {
 	l := p.layout(name, p.sendsOut(spec))
 	dir := p.cfg.dir(name)
-	sb := p.sandbox(name, spec, l)
+	sb := p.sandbox(name, spec, l, release)
 	if sb.err != nil {
 		return runnerLaunch{}, sb.err
 	}
@@ -97,7 +82,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (runnerLaunch,
 	}
 	launch := runnerLaunch{
 		Workspace:        name,
-		runnerMade:       runnerMade{Spec: digest(spec), Settings: p.settings, Version: p.cfg.RunnerVersion, Unsandboxed: p.cfg.Unsandboxed},
+		runnerMade:       runnerMade{Spec: digest(spec), Settings: p.settings, Version: release.version, Unsandboxed: p.cfg.Unsandboxed},
 		Guest:            hostText(l.control),
 		Log:              hostText(filepath.Join(dir, "log")),
 		Placeholders:     sb.placeholders,
@@ -111,7 +96,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (runnerLaunch,
 		launch.Egress = p.egress(name, spec, sb, l.egress)
 		sb.trust = launch.Egress.GatewayBot != "" && len(hostRoots(hostRootFiles)) > 0
 	}
-	launch.Argv, launch.Options = p.bubblewrap.unseen(sb, optionsFD)
+	launch.Argv, launch.Options = p.bubblewrap.of(release).unseen(sb, optionsFD)
 
 	return launch, writePlaceholders(string(launch.PlaceholdersFile), sb.placeholders)
 }

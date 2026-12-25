@@ -236,7 +236,7 @@ type taskAccount struct {
 func (s *service) taskStartedLocked(name, task string) {
 	decl, held := s.botLocked(name)
 	runs := s.goesOnUnreportedLocked(name)
-	delete(s.goesOn, name)
+	s.endUnreportedLocked(name)
 	if id, ok := s.using[name]; ok && held {
 		// The host asks for no login for a task that its workspace runs already.
 		s.ranOn[name] = taskAccount{task: task, account: id, model: taskModel(decl), signIns: s.guard.signInsTo(decl.Spec.Agent.Harness, id), letRun: runs}
@@ -439,12 +439,71 @@ func (s *service) goesOnUnreportedLocked(name string) bool {
 	return ok && s.opts.Now().Sub(since) < awaitedMost
 }
 
+// unreportedLocked reports whether the Bot runs a task that its host has yet to report. s.mu is held.
+func (s *service) unreportedLocked(name string) bool {
+	return !s.activity[name].busy() && s.goesOnUnreportedLocked(name)
+}
+
+// taskAwaited is how many calls wait for the report of a Bot's task, and what each report closes and replaces.
+type taskAwaited struct {
+	calls    int
+	reported chan struct{}
+}
+
+func (s *service) AwaitTask(ctx context.Context, name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.unreportedLocked(name) {
+		return ctx.Err()
+	}
+	w := s.awaiting[name]
+	if w == nil {
+		w = &taskAwaited{reported: make(chan struct{})}
+		s.awaiting[name] = w
+	}
+	if w.calls >= v1alpha1.MaxOpenToolCalls {
+		return ErrTooManyCalls
+	}
+	w.calls++
+	defer func() {
+		if w.calls--; w.calls == 0 {
+			delete(s.awaiting, name)
+		}
+	}()
+	for s.unreportedLocked(name) {
+		reported, late := w.reported, time.NewTimer(awaitedMost-s.opts.Now().Sub(s.goesOn[name]))
+		s.mu.Unlock()
+		select {
+		case <-ctx.Done():
+		case <-reported:
+		case <-late.C:
+		}
+		late.Stop()
+		s.mu.Lock()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// endUnreportedLocked forgets that the Bot has a task its host is to report, and wakes the calls that wait for
+// it. s.mu is held.
+func (s *service) endUnreportedLocked(name string) {
+	delete(s.goesOn, name)
+	if w := s.awaiting[name]; w != nil {
+		close(w.reported)
+		w.reported = make(chan struct{})
+	}
+}
+
 // worksLocked reports whether the Bot has a task in hand that runs, or may: one of a message whose host
 // has yet to ask for the login (LoginWaits) does not. s.mu is held.
 func (s *service) worksLocked(name string) bool {
 	a := s.activity[name]
 
-	return !a.busy() && s.goesOnUnreportedLocked(name) || a.busy() && (s.guard == nil || s.ranOn[name].letRun || !bot.ValidTaskID(a.message()))
+	return s.unreportedLocked(name) || a.busy() && (s.guard == nil || s.ranOn[name].letRun || !bot.ValidTaskID(a.message()))
 }
 
 // moveBotLocked moves the Bot that uses an account to the one it is to run on now, where that is

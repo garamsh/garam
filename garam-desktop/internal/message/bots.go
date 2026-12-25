@@ -25,4 +25,12 @@ type Bots interface {
 	// keeps a record it cannot remove, empty where none does. A bot the
 	// daemon does not hold has nothing left.
 	Forget(ctx context.Context, bot string, ids []string) (string, error)
+	// Steps answers what changed of the task id's steps after the
+	// revision after, or ErrGone or ErrUnreachable. A daemon that keeps
+	// no steps answers none at that revision. The read has the task's
+	// running output reported for a while.
+	Steps(ctx context.Context, bot, id string, after int64) (StepChanges, error)
+	// Stop stops the task id alone: one that waits never begins. It
+	// answers ErrNoStop, ErrGone or ErrUnreachable.
+	Stop(ctx context.Context, bot, id string) error
 }

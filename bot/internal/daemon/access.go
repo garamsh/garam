@@ -165,10 +165,18 @@ type AccessServer interface {
 	// socket. It also drops the pins and limits of instances and Bots that are gone (PIN-1), and the
 	// tool sockets of Bots gone or of entries no longer declared.
 	Run(ctx context.Context)
+	// FinishToolCalls is HostRunner's.
+	FinishToolCalls(ctx context.Context)
 	// ConfirmScreenTask is the owner's confirmation of the screen's use for the Bot's task in hand,
 	// or for its next where it has none, and reports whether the daemon serves the Bot's screen
 	// tools (garam ADR 0366).
 	ConfirmScreenTask(bot string) (bool, error)
+}
+
+func (s *accessServer) FinishToolCalls(ctx context.Context) {
+	if s.tools != nil {
+		s.tools.finish(ctx)
+	}
 }
 
 type accessServer struct {
@@ -183,7 +191,9 @@ type accessServer struct {
 	// place is the daemon's own, where Run reports the provider.
 	place func(v1alpha1.Provider)
 	// keeps is Service.KeepsWorkspace of the daemon's own place, nil where Run stops no other's workspace.
-	keeps           func(name, uid string) bool
+	keeps func(name, uid string) bool
+	// own is the daemon's own place, nil where Run looks after no other's workspaces.
+	own             Service
 	providerTimeout time.Duration
 	// tools serves the Bots' controller-mode tools at sockets, and is nil where the daemon serves none.
 	tools *toolSockets
@@ -295,7 +305,7 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 		answerRefusal(w, refuse(http.StatusNotFound, access.CodeNotFound, "no such call"))
 	})
 	if own, ok := opts.Places.(hostWorkspaces); ok {
-		s.place, s.keeps = own.svc.SetProvider, own.svc.KeepsWorkspace
+		s.place, s.keeps, s.own = own.svc.SetProvider, own.svc.KeepsWorkspace, own.svc
 	}
 	s.handler = s.recovering(mux)
 	return s, nil

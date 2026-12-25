@@ -28,9 +28,9 @@ RestartSec=5
 # The Bots' workspaces go on for two minutes after a stop, for the next daemon to take over; once this unit has
 # stopped, `systemctl --user stop garam-bots.slice` ends them. A stop first waits for an engine of the daemon's own that is
 # renewing its login, which would be lost with it: up to 55 seconds, and as long again before the engines
-# end. The signal is the daemon's alone, which ends them itself.
+# end. Beside the first of these it lets the Bots' tool calls in hand end, up to 2 minutes. The signal is the daemon's alone, which ends them itself.
 KillMode=mixed
-TimeoutStopSec=150
+TimeoutStopSec=210
 # The kernel's end of one program that took too much memory, a Bot's build or an engine, ends that program
 # alone, and not with it the unit.
 OOMPolicy=continue
@@ -61,6 +61,8 @@ SystemCallArchitectures=native
 # namespace's host; the sandbox's helper confines itself with Landlock.
 SystemCallFilter=@system-service @mount unshare setns pivot_root sethostname
 SystemCallFilter=landlock_create_ruleset landlock_add_rule landlock_restrict_self
+# A Bot's browser protects its own memory with pkey_alloc, and ends at once without it.
+SystemCallFilter=@pkey
 
 [Install]
 WantedBy=default.target

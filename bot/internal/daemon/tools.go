@@ -30,8 +30,12 @@ type tools struct {
 	calls map[string]*toolCall
 	// queue holds the calls no poll has taken, oldest first (CALL-3).
 	queue []*toolCall
-	// arrived is closed, and replaced, when a call arrives.
+	// arrived is closed, and replaced, when a call arrives or the tools are handed over.
 	arrived chan struct{}
+	// awaited is until when a call waits for the next client that serves tools, zero where one serves (CALL-11).
+	awaited time.Time
+	// handed counts the handovers, each of which ends the polls that wait (CALL-11).
+	handed int
 }
 
 // toolCall is one open call.
@@ -119,6 +123,8 @@ func (s *service) restoreToolsLocked(kept map[string]map[string]v1alpha1.ToolLis
 				s.tools.lists[name] = map[string]v1alpha1.ToolList{}
 			}
 			s.tools.lists[name][tool] = list
+			// A client served them before the daemon ended, and asks again.
+			s.awaitToolClientLocked()
 		}
 	}
 	return dropped
@@ -180,11 +186,36 @@ func (s *service) DeleteToolList(name, tool string) error {
 	return nil
 }
 
+// awaitToolClientLocked has the calls nobody takes wait for the client that serves next. s.mu is held.
+func (s *service) awaitToolClientLocked() {
+	s.tools.awaited = s.opts.Now().Add(v1alpha1.ToolHandoverWindow)
+}
+
+func (s *service) HandOverTools() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.awaitToolClientLocked()
+	s.tools.handed++
+	close(s.tools.arrived)
+	s.tools.arrived = make(chan struct{})
+}
+
 func (s *service) TakeToolCalls(ctx context.Context, wait time.Duration) []v1alpha1.ToolCall {
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
+	s.mu.Lock()
+	handed := s.tools.handed
+	s.mu.Unlock()
 	for {
+		if ctx.Err() != nil {
+			return nil
+		}
 		s.mu.Lock()
+		if handed != s.tools.handed {
+			s.mu.Unlock()
+			return []v1alpha1.ToolCall{} // the calls are the next client's
+		}
+		s.tools.awaited = time.Time{}
 		taken := []v1alpha1.ToolCall{}
 		for _, c := range s.tools.queue {
 			c.taken = true
@@ -204,6 +235,24 @@ func (s *service) TakeToolCalls(ctx context.Context, wait time.Duration) []v1alp
 			return taken
 		}
 	}
+}
+
+func (s *service) ReturnToolCalls(calls []v1alpha1.ToolCall) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var back []*toolCall
+	for _, call := range calls {
+		if c := s.tools.calls[call.ID]; c != nil && c.taken {
+			c.taken = false
+			back = append(back, c)
+		}
+	}
+	if len(back) == 0 {
+		return
+	}
+	s.tools.queue = append(back, s.tools.queue...)
+	close(s.tools.arrived)
+	s.tools.arrived = make(chan struct{})
 }
 
 func (s *service) AnswerToolCall(id string, answer v1alpha1.ToolAnswer) error {
@@ -288,9 +337,10 @@ func (s *service) CallTool(ctx context.Context, name, tool, mcpName string, argu
 	s.tools.queue = append(s.tools.queue, c)
 	close(s.tools.arrived)
 	s.tools.arrived = make(chan struct{})
+	claim := max(v1alpha1.ToolClaimWindow, s.tools.awaited.Sub(s.opts.Now()))
 	s.mu.Unlock()
 
-	unclaimed := time.AfterFunc(v1alpha1.ToolClaimWindow, func() {
+	unclaimed := time.AfterFunc(claim, func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if !c.taken {

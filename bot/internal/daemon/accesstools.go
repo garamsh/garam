@@ -7,8 +7,10 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"path"
@@ -47,6 +49,8 @@ type toolSockets struct {
 	controllers map[string]*toolproxy.Controller
 	// sets is each workspace's sockets, by its name.
 	sets map[workspace.Name]*socketSet
+	// ended is set once the sockets take no new call, for the daemon's stop.
+	ended bool
 }
 
 // socketSet is the sockets of one workspace: its Bot's, and one server per controller-mode entry.
@@ -54,8 +58,21 @@ type socketSet struct {
 	place    Service
 	bot, uid string
 	dir      string
-	servers  map[string]*http.Server
+	servers  map[string]*toolServer
 }
+
+// toolServer serves one entry at its socket. Where the server ends and the socket stays, a call waits in the
+// Bot's workspace for a daemon that listens there again; without the socket the Bot has the tool no more.
+type toolServer struct {
+	*http.Server
+	socket string
+}
+
+// remove ends the server and the entry with it.
+func (s *toolServer) remove() error { return errors.Join(s.Close(), os.Remove(s.socket)) }
+
+// newSocket is the name a socket is made at before it takes its entry's, which no entry has.
+const newSocket = ".new"
 
 func newToolSockets(root string, log *slog.Logger) *toolSockets {
 	return &toolSockets{root: root, log: log, controllers: map[string]*toolproxy.Controller{}, sets: map[workspace.Name]*socketSet{}}
@@ -127,34 +144,28 @@ func (t *toolSockets) serve(c caller, ws workspace.Name, entries []string) ([]ac
 	set, ok := t.sets[ws]
 	if !ok || set.uid != c.bot.UID {
 		if ok {
-			set.close(nil)
+			_ = set.close(nil)
 		}
-		set = &socketSet{place: c.place, bot: c.name, uid: c.bot.UID, dir: t.dirOf(ws), servers: map[string]*http.Server{}}
+		set = &socketSet{place: c.place, bot: c.name, uid: c.bot.UID, dir: t.dirOf(ws), servers: map[string]*toolServer{}}
 		t.sets[ws] = set
 	}
 	screens := t.screens != nil && len(c.bot.ScreenTargets) > 0
 	if screens && slices.Contains(entries, ScreenEntry) {
 		return nil, fmt.Errorf("the tool name %s is the daemon's screen tools, and a Bot that declares screen targets cannot name a tool of its own so", ScreenEntry)
 	}
-	set.close(keeping(entries, screens))
+	if err := set.close(keeping(entries, screens)); err != nil {
+		return nil, err
+	}
 	tools := make([]access.Tool, 0, len(entries)+1)
 	for _, entry := range entries {
-		if _, ok := set.servers[entry]; !ok {
-			server, err := t.listen(g, set.dir, entry)
-			if err != nil {
-				return nil, err
-			}
-			set.servers[entry] = server
+		if err := t.add(set, entry, func() (*toolServer, error) { return t.listen(g, set, entry) }); err != nil {
+			return nil, err
 		}
 		tools = append(tools, access.Tool{Name: entry, Socket: path.Join(ToolSocketDir, entry)})
 	}
 	if screens {
-		if _, ok := set.servers[ScreenEntry]; !ok {
-			server, err := t.listenScreen(set, c.place)
-			if err != nil {
-				return nil, err
-			}
-			set.servers[ScreenEntry] = server
+		if err := t.add(set, ScreenEntry, func() (*toolServer, error) { return t.listenScreen(set, c.place) }); err != nil {
+			return nil, err
 		}
 		tools = append(tools, access.Tool{Name: ScreenEntry, Socket: path.Join(ToolSocketDir, ScreenEntry)})
 	}
@@ -162,10 +173,37 @@ func (t *toolSockets) serve(c caller, ws workspace.Name, entries []string) ([]ac
 	return tools, nil
 }
 
-// listen serves entry's surface at its socket in dir, which any account of the workspace may
+// add has set serve entry by listen where it does not yet. Once the sockets take no new call, only the entry's
+// socket is left there, at which a call waits for the next daemon. t.mu is held.
+func (t *toolSockets) add(set *socketSet, entry string, listen func() (*toolServer, error)) error {
+	if _, ok := set.servers[entry]; ok {
+		return nil
+	}
+	server, err := listen()
+	if err != nil {
+		return err
+	}
+	if t.ended {
+		_ = server.Close()
+	}
+	set.servers[entry] = server
+
+	return nil
+}
+
+// knowing has a call wait until the place knows of the task in hand that makes it: a workspace that ran on since
+// a daemon before may call sooner than its host reports the task.
+func (s *socketSet) knowing(serve http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.place.AwaitTask(r.Context(), s.bot)
+		serve.ServeHTTP(w, r)
+	})
+}
+
+// listen serves entry's surface at its socket in the directory of set, which any account of the workspace may
 // connect to (SOCK-1): the tool token, not the socket, is what admits a call (CTRL-2).
-func (t *toolSockets) listen(g *toolproxy.Controller, dir, entry string) (*http.Server, error) {
-	return listenOn(filepath.Join(dir, entry), g.Socket(entry), 0o666, nil)
+func (t *toolSockets) listen(g *toolproxy.Controller, set *socketSet, entry string) (*toolServer, error) {
+	return listenOn(filepath.Join(set.dir, entry), set.knowing(g.Socket(entry)), 0o666, nil)
 }
 
 // issue is a tool token of the caller's controller-mode entry, issued by the place's own issuer (interface
@@ -193,7 +231,7 @@ func (t *toolSockets) prune() {
 		case err != nil:
 			continue
 		case !ok || bot.UID != set.uid:
-			set.close(nil)
+			_ = set.close(nil)
 			if t.screens != nil {
 				t.screens.drop(set.bot)
 			}
@@ -202,29 +240,62 @@ func (t *toolSockets) prune() {
 			}
 			delete(t.sets, name)
 		default:
-			set.close(keeping(bot.ControllerTools, t.screens != nil && len(bot.ScreenTargets) > 0))
+			if err := set.close(keeping(bot.ControllerTools, t.screens != nil && len(bot.ScreenTargets) > 0)); err != nil {
+				t.log.Warn("remove the socket of a tool the Bot declares no more", "bot", set.bot, "error", err)
+			}
 		}
 	}
 }
 
-// closeAll closes every socket, and leaves the directories: a workspace binds its directory as it
-// is, so one made again would not be the one its workspace holds.
+// finish takes no new call at any socket, and returns once the calls in hand have ended or ctx has.
+func (t *toolSockets) finish(ctx context.Context) {
+	t.mu.Lock()
+	t.ended = true
+	var servers []*toolServer
+	for _, set := range t.sets {
+		servers = slices.AppendSeq(servers, maps.Values(set.servers))
+	}
+	t.mu.Unlock()
+	var ending sync.WaitGroup
+	for _, server := range servers {
+		ending.Go(func() { _ = server.Shutdown(ctx) })
+	}
+	ending.Wait()
+}
+
+// closeAll ends every server, and leaves the sockets and their directories: a workspace binds its directory
+// as it is, so one made again would not be the one its workspace holds.
 func (t *toolSockets) closeAll() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, set := range t.sets {
-		set.close(nil)
+		for entry, server := range set.servers {
+			_ = server.Close()
+			delete(set.servers, entry)
+		}
 	}
 }
 
-// close closes the socket of each entry not among keep. Closing a Unix listener removes its socket.
-func (s *socketSet) close(keep []string) {
+// close ends each entry not among keep, those an earlier daemon served among them.
+func (s *socketSet) close(keep []string) error {
+	var failed []error
 	for entry, server := range s.servers {
 		if !slices.Contains(keep, entry) {
-			_ = server.Close()
+			failed = append(failed, server.remove())
 			delete(s.servers, entry)
 		}
 	}
+	left, err := os.ReadDir(s.dir)
+	if errors.Is(err, os.ErrNotExist) {
+		err = nil
+	}
+	for _, file := range left {
+		if !slices.Contains(keep, file.Name()) {
+			failed = append(failed, os.Remove(filepath.Join(s.dir, file.Name())))
+		}
+	}
+
+	return errors.Join(append(failed, err)...)
 }
 
 // keeping is entries, and the screen socket where the Bot has one.
@@ -255,6 +326,6 @@ func (t *toolSockets) confirmTask(bot string) (bool, error) {
 	if err != nil || !ok {
 		return false, err
 	}
-	t.screens.confirms.confirm(b.UID, b.Task)
+	t.screens.confirm(place, bot, b)
 	return true, nil
 }

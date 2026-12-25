@@ -15,7 +15,7 @@ Restart=no
 # in the unit is killed then. A program of the Bot's that the kernel ends for want of memory, such as a
 # build, ends alone.
 KillMode=mixed
-TimeoutStopSec=150
+TimeoutStopSec=210
 OOMPolicy=continue
 
 # The daemon's own, line for line, whose reasons are in its unit: `go test ./cmd/garam-bot` compares them.
@@ -28,3 +28,5 @@ LockPersonality=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service @mount unshare setns pivot_root sethostname
 SystemCallFilter=landlock_create_ruleset landlock_add_rule landlock_restrict_self
+# A Bot's browser protects its own memory with pkey_alloc, and ends at once without it.
+SystemCallFilter=@pkey

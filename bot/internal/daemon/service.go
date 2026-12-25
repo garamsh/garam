@@ -95,6 +95,13 @@ type Service interface {
 	DeleteToolList(name, tool string) error
 	// TakeToolCalls takes the calls no poll has taken, waiting up to wait for one (CALL-3, CALL-4).
 	TakeToolCalls(ctx context.Context, wait time.Duration) []v1alpha1.ToolCall
+	// ReturnToolCalls has the next poll take calls whose poll was gone before it was answered.
+	ReturnToolCalls(calls []v1alpha1.ToolCall)
+	// HandOverTools has the calls no poll takes wait for the client that serves next (CALL-11).
+	HandOverTools()
+	// AwaitTask returns once the task that the Bot's workspace runs on since a daemon before has been reported,
+	// at once where there is none, and by the end of ctx.
+	AwaitTask(ctx context.Context, name string)
 	// AnswerToolCall ends a taken call with the client's answer (CALL-5).
 	AnswerToolCall(id string, answer v1alpha1.ToolAnswer) error
 	// Tools is the list a Bot's harness is told of for its controller-mode entry tool, nil where the client

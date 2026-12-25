@@ -48,6 +48,27 @@ func NewBrowser(ctx context.Context, pipe io.ReadWriteCloser, hosts []string) (*
 	return b, nil
 }
 
+// AdoptBrowser is NewBrowser for a browser that another drove before, whose pipe tells again which pages it is
+// attached to and which requests it holds. It returns once each of its tabs can be worked.
+func AdoptBrowser(ctx context.Context, pipe io.ReadWriteCloser, hosts []string) (*Browser, error) {
+	b, err := NewBrowser(ctx, pipe, hosts)
+	if err != nil {
+		return nil, err
+	}
+	tabs, err := b.Tabs(ctx)
+	for _, tab := range tabs {
+		if err == nil {
+			err = b.waitReady(ctx, tab.ID)
+		}
+	}
+	if err != nil {
+		_ = b.Close()
+		return nil, fmt.Errorf("the browser's tabs: %w", err)
+	}
+
+	return b, nil
+}
+
 // lowered is hosts in lower case.
 func lowered(hosts []string) []string {
 	out := slices.Clone(hosts)

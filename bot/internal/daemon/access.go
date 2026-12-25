@@ -165,10 +165,18 @@ type AccessServer interface {
 	// socket. It also drops the pins and limits of instances and Bots that are gone (PIN-1), and the
 	// tool sockets of Bots gone or of entries no longer declared.
 	Run(ctx context.Context)
+	// FinishToolCalls is HostRunner's.
+	FinishToolCalls(ctx context.Context)
 	// ConfirmScreenTask is the owner's confirmation of the screen's use for the Bot's task in hand,
 	// or for its next where it has none, and reports whether the daemon serves the Bot's screen
 	// tools (garam ADR 0366).
 	ConfirmScreenTask(bot string) (bool, error)
+}
+
+func (s *accessServer) FinishToolCalls(ctx context.Context) {
+	if s.tools != nil {
+		s.tools.finish(ctx)
+	}
 }
 
 type accessServer struct {

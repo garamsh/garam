@@ -6,7 +6,6 @@ package harnessproxy
 
 import (
 	"bytes"
-	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -45,7 +44,7 @@ type Proxy struct {
 	// socket, where set, is the Unix socket the upstream is served at, its endpoint at its root, which
 	// every request is sent to whatever the upstream URL's host names (TOOL-3); carrier reaches it.
 	socket  string
-	carrier *http.Transport
+	carrier http.RoundTripper
 	log     *slog.Logger
 
 	listener net.Listener
@@ -76,13 +75,10 @@ func Start(upstream, tokenFile, trustFile string, exact bool, log *slog.Logger) 
 }
 
 // StartSocket is a proxy of the MCP server at the Unix socket path, its endpoint the socket's
-// root (TOOL-3). It reaches that socket alone, and verifies nothing, since a socket is no network.
+// root (TOOL-3). It reaches that socket alone, and verifies nothing, since a socket is no network. A request
+// waits for a server that is away for a moment (holder).
 func StartSocket(path, tokenFile string, log *slog.Logger) (*Proxy, error) {
-	carrier := transport.Clone()
-	carrier.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "unix", path)
-	}
-	return listenProxy(&Proxy{tokenFile: tokenFile, exact: true, socket: path, carrier: carrier, log: log}, socketUpstream)
+	return listenProxy(&Proxy{tokenFile: tokenFile, exact: true, socket: path, carrier: newHolder(path, tokenFile, log), log: log}, socketUpstream)
 }
 
 func listenProxy(p *Proxy, upstream string) (*Proxy, error) {

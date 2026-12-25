@@ -98,6 +98,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/tools/holds-no-call-past-1-mib` | CALL-6 |
 | `server/tools/ends-a-call-of-a-deleted-bot` | CALL-7's `bot_deleted`, CALL-5's 404 after it |
 | `server/tools/ends-a-call-the-harness-gave-up` | CALL-7's end with the harness's request, for a call no poll has taken |
+| `server/tools/holds-a-call-for-the-client-that-serves-next` | CALL-11: a poll that waits ends, a call outlasts CALL-7's 5 seconds, and the next poll ends the wait |
 | `server/workspaces/answers-the-places-workspaces` | WS-1, WS-2 |
 | `server/bindings/put-creates-then-replaces` | BIND-1, BIND-2 |
 | `server/bindings/a-files-binding-is-read-only` | BIND-1, BIND-3 |

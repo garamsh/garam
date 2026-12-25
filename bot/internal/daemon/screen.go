@@ -1,7 +1,9 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -39,6 +41,23 @@ type ScreenClearer interface {
 	Clear(ctx context.Context, bot, uid string) error
 }
 
+// ScreenResumer is a ScreenLauncher whose browsers run on while the daemon is replaced.
+type ScreenResumer interface {
+	// Running holds the browsers that ran on since the daemon before.
+	Running(ctx context.Context) []RunningScreen
+}
+
+// RunningScreen is a browser that runs with nobody driving it, and is the Bot's of that identity.
+type RunningScreen struct {
+	Bot, UID string
+	Hosts    []string
+	// Note is what was kept with it (screen.Manager.Adopt).
+	Note json.RawMessage
+	// Take answers it as a target, and End ends it. One of them is called.
+	Take func(ctx context.Context) (screen.Target, error)
+	End  func()
+}
+
 // ForbidAnnotation is the annotation of a Bot's declaration that lists, comma separated, the
 // connectors whose tool calls an organization's decision forbids it (garam ADR 0366): the screen's
 // is ScreenConnector. The desktop writes it as it narrows the declaration, and the daemon reads it at
@@ -49,11 +68,11 @@ const ForbidAnnotation = v1alpha1.ForbidAnnotation
 const ScreenConnector = v1alpha1.ScreenConnector
 
 // taskConfirms holds the owner's confirmations of the screen's use, one per task (garam ADR 0366): a
-// task the owner has not confirmed has no screen call answered. It is held in memory alone, so a
-// restart asks again.
+// task the owner has not confirmed has no screen call answered. It is held in memory alone. A
+// browser that runs on over a restart brings its task's back, and a restart asks again otherwise.
 type taskConfirms struct {
 	mu sync.Mutex
-	// tasks are the confirmed tasks, by the Bot's uid and the task's identifier.
+	// tasks are the confirmed tasks, by the Bot's uid and the task's name (taskOf).
 	tasks map[[2]string]struct{}
 	// next holds the Bots whose next task is confirmed in advance: the person gave it at the PC.
 	next map[string]struct{}
@@ -131,7 +150,32 @@ func (s screenSource) Confirmed(context.Context) bool {
 	if err != nil || !ok || bot.UID != s.uid {
 		return false
 	}
-	return s.confirms.confirmed(bot.UID, bot.Task)
+	return s.confirms.confirmed(bot.UID, taskOf(bot))
+}
+
+// Granted is the task that Confirmed answers for.
+func (s screenSource) Granted(ctx context.Context) string {
+	if !s.Confirmed(ctx) {
+		return ""
+	}
+	bot, ok, err := s.place.AccessBot(s.bot)
+	if err != nil || !ok || bot.UID != s.uid {
+		return ""
+	}
+	return taskOf(bot)
+}
+
+// taskOf names the Bot's task in hand for its confirmation: by its message, since a task that runs on is another
+// host's under an identifier of its own.
+func taskOf(bot AccessBot) string { return cmp.Or(bot.Message, bot.Task) }
+
+// Grant confirms the task as the daemon before had it confirmed.
+func (s screenSource) Grant(task string) { s.confirms.confirm(s.uid, task) }
+
+// Idle reports whether the Bot has no task in hand.
+func (s screenSource) Idle(context.Context) bool {
+	bot, ok, err := s.place.AccessBot(s.bot)
+	return err == nil && ok && bot.UID == s.uid && bot.Resting
 }
 
 func (s screenSource) current() ([]declaration.ScreenTarget, bool) {
@@ -233,12 +277,58 @@ func (h *ScreenHub) drop(bot string) {
 	}
 }
 
-// Close ends every manager.
+// Resume has the Bots of place go on with the browsers that ran on since the daemon before. One of a Bot that is
+// gone, or that declares no such target on now or one of other hosts, ends. done is called for each.
+func (h *ScreenHub) Resume(ctx context.Context, place Service, done func()) {
+	resumer, ok := h.launcher.(ScreenResumer)
+	if !ok {
+		return
+	}
+	var resuming sync.WaitGroup
+	for _, running := range resumer.Running(ctx) {
+		resuming.Go(func() {
+			defer done()
+			if err := h.resume(ctx, place, running); err != nil {
+				h.log.Warn("a browser that ran on is ended", "bot", running.Bot, "error", err)
+			}
+		})
+	}
+	resuming.Wait()
+}
+
+func (h *ScreenHub) resume(ctx context.Context, place Service, running RunningScreen) error {
+	bot, ok, err := place.AccessBot(running.Bot)
+	declared := slices.ContainsFunc(bot.ScreenTargets, func(t declaration.ScreenTarget) bool {
+		return t.Kind == declaration.ScreenBrowser && slices.EqualFunc(t.Hosts, running.Hosts, func(h declaration.EgressPermission, name string) bool { return h.Host == name })
+	})
+	if err != nil || !ok || bot.UID != running.UID || !declared {
+		running.End()
+		return errors.Join(err, errors.New("the Bot declares it no more"))
+	}
+	target, err := running.Take(ctx)
+	if err != nil {
+		return err
+	}
+	if err := h.manager(place, running.Bot, running.UID).Adopt(ctx, declaration.ScreenBrowser, target, running.Note); err != nil {
+		return errors.Join(err, target.Close())
+	}
+
+	return nil
+}
+
+// confirm is the owner's confirmation of the screen's use for the Bot's task in hand, or for its next.
+func (h *ScreenHub) confirm(place Service, name string, bot AccessBot) {
+	h.confirms.confirm(bot.UID, taskOf(bot))
+	h.manager(place, name, bot.UID).Note(context.Background())
+}
+
+// Close ends every manager. A browser that runs in a runner of its own runs on for the next daemon.
 func (h *ScreenHub) Close() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.closed = true
 	for bot, e := range h.entries {
+		e.manager.Leave()
 		e.stop()
 		delete(h.entries, bot)
 	}
@@ -247,8 +337,8 @@ func (h *ScreenHub) Close() {
 // listenScreen serves the Bot's screen tools at the screen socket of its directory, which any account of
 // the workspace may reach (SOCK-1): the socket is the Bot's own, as its directory is. A target is
 // started at its first call, and a round closes the one the declaration no longer keeps on.
-func (t *toolSockets) listenScreen(set *socketSet, place Service) (*http.Server, error) {
-	return listenOn(filepath.Join(set.dir, ScreenEntry), t.screens.manager(place, set.bot, set.uid).Handler(), screenMode(t.screenPeers), screenAllowed(t.screenPeers))
+func (t *toolSockets) listenScreen(set *socketSet, place Service) (*toolServer, error) {
+	return listenOn(filepath.Join(set.dir, ScreenEntry), set.knowing(t.screens.manager(place, set.bot, set.uid).Handler()), screenMode(t.screenPeers), screenAllowed(t.screenPeers))
 }
 
 // screenMode is the mode of the screen socket: the daemon's account alone reaches it where no other
@@ -266,20 +356,23 @@ func screenAllowed(peers []int) []int { return append([]int{os.Geteuid()}, peers
 
 // listenOn serves handler at a Unix socket at socket, with mode. Where allowed is not nil, a
 // connection of an account it does not list is refused (T-4).
-func listenOn(socket string, handler http.Handler, mode os.FileMode, allowed []int) (*http.Server, error) {
-	if len(socket) > maxSocketPath {
+func listenOn(socket string, handler http.Handler, mode os.FileMode, allowed []int) (*toolServer, error) {
+	// It is made beside the socket an earlier daemon left and takes its place at once: a tool whose socket is
+	// missing is one the Bot has no more (harnessproxy.StartSocket).
+	made := filepath.Join(filepath.Dir(socket), newSocket)
+	if len(socket) > maxSocketPath || len(made) > maxSocketPath {
 		return nil, fmt.Errorf("the tool socket %s is longer than a Unix socket's path holds", socket)
 	}
-	// A socket left by a daemon that ended without closing it is made again.
-	if err := os.Remove(socket); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(made); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("remove the earlier tool socket: %w", err)
 	}
-	listener, err := net.Listen("unix", socket)
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: made, Net: "unix"})
 	if err != nil {
 		return nil, fmt.Errorf("listen at the tool socket: %w", err)
 	}
-	if err := os.Chmod(socket, mode); err != nil {
-		return nil, errors.Join(fmt.Errorf("set the tool socket's mode: %w", err), listener.Close())
+	listener.SetUnlinkOnClose(false)
+	if err := errors.Join(os.Chmod(made, mode), os.Rename(made, socket)); err != nil {
+		return nil, errors.Join(fmt.Errorf("put the tool socket in place: %w", err), listener.Close(), os.Remove(made))
 	}
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	if allowed != nil {
@@ -293,16 +386,13 @@ func listenOn(socket string, handler http.Handler, mode os.FileMode, allowed []i
 			inner.ServeHTTP(w, r)
 		})
 	}
-	// Close closes only a listener Serve has taken, so the server is
-	// answered once it accepts: a Close at once would otherwise leave
-	// the socket's file for the goroutine to remove, later than a new
-	// socket may stand at the same path.
+	// Close and Shutdown close only a listener Serve has taken, so the server is answered once it accepts.
 	taken := make(chan struct{})
 	announced := &announcedListener{Listener: listener, announce: sync.OnceFunc(func() { close(taken) })}
 	go func() { _ = server.Serve(announced) }()
 	<-taken
 
-	return server, nil
+	return &toolServer{Server: server, socket: socket}, nil
 }
 
 // announcedListener announces its first Accept, which Serve calls after

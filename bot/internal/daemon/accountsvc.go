@@ -439,6 +439,25 @@ func (s *service) goesOnUnreportedLocked(name string) bool {
 	return ok && s.opts.Now().Sub(since) < awaitedMost
 }
 
+// reportPoll is how often AwaitTask looks for the report.
+const reportPoll = 20 * time.Millisecond
+
+func (s *service) AwaitTask(ctx context.Context, name string) {
+	for {
+		s.mu.Lock()
+		waits := !s.activity[name].busy() && s.goesOnUnreportedLocked(name)
+		s.mu.Unlock()
+		if !waits {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(reportPoll):
+		}
+	}
+}
+
 // worksLocked reports whether the Bot has a task in hand that runs, or may: one of a message whose host
 // has yet to ask for the login (LoginWaits) does not. s.mu is held.
 func (s *service) worksLocked(name string) bool {

@@ -240,6 +240,7 @@ func toolsAreTheOwnersAlone(t *testing.T) {
 		{http.MethodDelete, toolPath(bot, hubTool), ""},
 		{http.MethodGet, v1alpha1.ToolCallsPath + "?wait=0", ""},
 		{http.MethodPut, v1alpha1.ToolCallsPath + "/any", `{"content":[]}`},
+		{http.MethodPost, v1alpha1.ToolHandoverPath, ""},
 	} {
 		got := do(t, controller.Socket, route.method, v1alpha1.Prefix+route.path, []byte(route.body))
 		assert.Equal(t, http.StatusForbidden, got.status, "TOOLS-5: %s %s: %s", route.method, route.path, got.raw)
@@ -292,11 +293,44 @@ func toolsDeliverOnce(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, api(t, http.MethodGet, v1alpha1.ToolCallsPath+"?wait=51", nil).status, "CALL-3")
 }
 
+// toolsHandedOver has a client say that another serves next.
+func toolsHandedOver(t *testing.T) {
+	bot := unique("tools")
+	toolBot(t, bot)
+	putList(t, bot)
+	run(t, "task", "start", bot, "Uses a tool", "--message", unique("task"))
+	waiting := make(chan answer, 1)
+	go func() { waiting <- api(t, http.MethodGet, v1alpha1.ToolCallsPath+"?wait=30", nil) }()
+	time.Sleep(500 * time.Millisecond)
+	said := api(t, http.MethodPost, v1alpha1.ToolHandoverPath, nil)
+	require.Equal(t, http.StatusNoContent, said.status, said.raw)
+	select {
+	case poll := <-waiting:
+		require.Equal(t, http.StatusOK, poll.status, poll.raw)
+	case <-time.After(10 * time.Second):
+		t.Fatal("a poll goes on after the handover (CALL-11)")
+	}
+	calls := callTool(t, bot, "echo", `{"text":"hi"}`)
+	select {
+	case got := <-calls:
+		t.Fatalf("the call ended before the next client served: %+v", got)
+	case <-time.After(v1alpha1.ToolClaimWindow + 2*time.Second):
+	}
+	taken := pollFor(t, bot, 1, 10*time.Second)[0]
+	answered := api(t, http.MethodPut, v1alpha1.ToolCallsPath+"/"+taken.ID, []byte(`{"content":[{"type":"text","text":"hi"}]}`))
+	require.Equal(t, http.StatusNoContent, answered.status, answered.raw)
+	assert.Empty(t, toolErrorCode(t, ended(t, calls, 10*time.Second)))
+	unserved := ended(t, callTool(t, bot, "echo", `{"text":"hi"}`), v1alpha1.ToolClaimWindow+10*time.Second)
+	assert.Equal(t, v1alpha1.ToolErrNoClient, toolErrorCode(t, unserved), "a poll ended the handover (CALL-11)")
+}
+
 func toolsNoClient(t *testing.T) {
 	bot := unique("tools")
 	toolBot(t, bot)
 	putList(t, bot)
 	run(t, "task", "start", bot, "Uses a tool", "--message", unique("task"))
+	// A poll ends the wait of CALL-11 that a restart before this test began.
+	require.Equal(t, http.StatusOK, api(t, http.MethodGet, v1alpha1.ToolCallsPath+"?wait=0", nil).status)
 	start := time.Now()
 	got := ended(t, callTool(t, bot, "echo", `{"text":"hi"}`), v1alpha1.ToolClaimWindow+10*time.Second)
 	assert.Equal(t, v1alpha1.ToolErrNoClient, toolErrorCode(t, got), "CALL-7")

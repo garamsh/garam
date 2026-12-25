@@ -362,7 +362,14 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		return errors.Join(err, listener.Close())
 	}
 	cfg.progress()
-	ctx, renewed := afterRenewals(ctx, workspaces, cfg.options.Logger)
+	serving := make(chan daemon.HostRunner, 1)
+	ctx, renewed := afterRenewals(ctx, workspaces, func(ctx context.Context) {
+		select {
+		case host := <-serving:
+			host.FinishToolCalls(ctx)
+		default: // it stops before it serves a tool
+		}
+	}, cfg.options.Logger)
 	defer func() {
 		renewed()
 		_ = closeProvider()
@@ -391,6 +398,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	if slices.ContainsFunc(workspaces, func(p daemon.WorkspaceProvider) bool { return p.Name == hostProvider }) {
 		screens = daemon.NewScreenHub(launcher, daemon.DefaultScreenRound)
 		defer screens.Close()
+		screens.Resume(ctx, svc, cfg.progress)
 	}
 	host, err := daemon.NewHostRunner(svc, daemon.HostRunnerOptions{
 		Screens:     screens,
@@ -408,6 +416,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
+	serving <- host
 	ctx, cancel := context.WithCancel(ctx)
 	hosted := make(chan struct{})
 	go func() {
@@ -439,13 +448,16 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		daemon.WithFolders(daemon.NewFolders(svc, workspaces, launcher, screens))))
 }
 
+// stopCalls is how long a stop waits for the tool calls in hand, each of which ends by then.
+const stopCalls = v1alpha1.ToolCallTimeout
+
 // stopRenewals is how long a stop waits for a login that is being renewed, longer than any engine takes to
 // give a renewal up. The unit's TimeoutStopSec= leaves room for both waits and what is ended between.
 const stopRenewals = hostworkspace.EnoughWaits
 
 // afterRenewals is ctx for what the daemon runs: it ends once ctx did and no engine is renewing its login,
-// since an engine ended meanwhile loses it. The function waits so again: what ctx ended took a while.
-func afterRenewals(ctx context.Context, workspaces []daemon.WorkspaceProvider, log *slog.Logger) (context.Context, func()) {
+// since an engine ended meanwhile loses it. The first time it also waits for finish. The function waits so again: what ctx ended took a while.
+func afterRenewals(ctx context.Context, workspaces []daemon.WorkspaceProvider, finish func(context.Context), log *slog.Logger) (context.Context, func()) {
 	renewed := func() {
 		limit, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopRenewals)
 		defer cancel()
@@ -465,7 +477,12 @@ func afterRenewals(ctx context.Context, workspaces []daemon.WorkspaceProvider, l
 	}
 	runs, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	context.AfterFunc(ctx, func() {
-		renewed()
+		limit, stop := context.WithTimeout(runs, stopCalls)
+		defer stop()
+		var ending sync.WaitGroup
+		ending.Go(func() { finish(limit) })
+		ending.Go(renewed)
+		ending.Wait()
 		cancel()
 	})
 

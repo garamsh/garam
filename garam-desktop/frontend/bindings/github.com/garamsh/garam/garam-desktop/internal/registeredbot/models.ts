@@ -73,6 +73,31 @@ export interface Choice {
 }
 
 /**
+ * Given is a connector or a secret of the owner's that a bot holds.
+ */
+export interface Given {
+    "kind": GivenKind;
+    "id": string;
+    "name": string;
+}
+
+/**
+ * GivenKind says what a Given is.
+ */
+export enum GivenKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The kinds of what the owner gives a bot.
+     */
+    GivenConnector = "connector",
+    GivenSecret = "secret",
+};
+
+/**
  * PC is a PC of the member's, by its own word.
  */
 export interface PC {
@@ -165,6 +190,12 @@ export interface Registration {
      * Paused is why this PC does not carry for the bot.
      */
     "paused": Paused;
+
+    /**
+     * Withheld is what of the owner's was taken from the bot, which they
+     * have not been shown to have seen.
+     */
+    "withheld": Given[] | null;
 }
 
 /**

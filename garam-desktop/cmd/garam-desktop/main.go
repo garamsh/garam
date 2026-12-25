@@ -221,6 +221,7 @@ func main() {
 			})),
 			app.Bound(app.NewDocumentAskService(documentask.New(cowork, hub.Registered, chats, signedIn, signedIn))),
 			app.Bound(registeredBots),
+			app.Bound(app.NewSeatMemoryService(hub.Registered, local, chats)),
 			app.Bound(personalBots),
 			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
 			app.Bound(app.NewTeamService(app.AccountTeams{Client: signedIn})),

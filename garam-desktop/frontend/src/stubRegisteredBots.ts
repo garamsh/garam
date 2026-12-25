@@ -21,6 +21,7 @@ export const registrationOf = (over: Partial<Registration>): Registration => ({
   seat: "",
   personal: "",
   paused: Paused.$zero,
+  withheld: null,
   ...over,
 });
 

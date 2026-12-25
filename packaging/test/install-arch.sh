@@ -55,7 +55,8 @@ do
 	[ -e "$file" ] || fail "$file is not installed"
 done
 
-grep -qx 'Exec=garam-desktop' "$desktop" || fail "the desktop entry runs another command"
+grep -qx 'Exec=garam-desktop %u' "$desktop" || fail "the desktop entry runs another command"
+grep -qx 'MimeType=x-scheme-handler/garam;' "$desktop" || fail "the desktop entry takes no garam address"
 grep -qx 'Name=garam' "$desktop" || fail "the desktop entry names another app"
 
 # No host connector (ADR-0331): no account, unit or setting of its own.

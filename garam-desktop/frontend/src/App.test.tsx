@@ -143,6 +143,8 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   onRegistrationEnded: () => () => {},
   accessTrouble: async () => [],
   onOpenChat: () => () => {},
+  onLinkOpened: () => () => {},
+  takeLink: async () => null,
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},
@@ -628,4 +630,161 @@ test("a role that could not be read says so and is read again", async () => {
     expect(screen.queryByText("Couldn’t read your role: refused")).toBeNull(),
   );
   expect(screen.getByRole("button", { name: "General" })).toBeDefined();
+});
+
+test("a garam address opens the Inbox, launched with one or running", async () => {
+  const link = { organization: "acme", request: "r1" };
+  for (const launched of [true, false]) {
+    let opened = () => {};
+    let pending: typeof link | null = launched ? link : null;
+    render(
+      <App
+        core={{
+          ...coreOf(async () => [bot("ada")]),
+          onLinkOpened: (open) => {
+            opened = open;
+            return () => {};
+          },
+          takeLink: async () => {
+            const taken = pending;
+            pending = null;
+            return taken;
+          },
+        }}
+      />,
+    );
+    if (!launched) {
+      await waitFor(() =>
+        expect(
+          within(spaceMenu()).queryByRole("button", {
+            name: /^Inbox/,
+            current: "page",
+          }),
+        ).toBeNull(),
+      );
+      pending = link;
+      act(() => opened());
+    }
+
+    await waitFor(() =>
+      expect(
+        within(spaceMenu()).getByRole("button", {
+          name: /^Inbox/,
+          current: "page",
+        }),
+      ).toBeTruthy(),
+    );
+    cleanup();
+  }
+});
+
+test("a garam address leaves a sign-in as it is until it is put away", async () => {
+  let opened = () => {};
+  let pending: { organization: string; request: string } | null = null;
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        signedIn: async () => false,
+        onLinkOpened: (open) => {
+          opened = open;
+          return () => {};
+        },
+        takeLink: async () => {
+          const taken = pending;
+          pending = null;
+          return taken;
+        },
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+
+  pending = { organization: "acme", request: "r1" };
+  await act(async () => opened());
+
+  expect(screen.getByRole("button", { name: "Not now" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  await waitFor(() =>
+    expect(
+      within(spaceMenu()).getByRole("button", {
+        name: /^Inbox/,
+        current: "page",
+      }),
+    ).toBeTruthy(),
+  );
+});
+
+test("a garam address waits on the first bot's screen", async () => {
+  let opened = () => {};
+  let pending: { organization: string; request: string } | null = null;
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        onLinkOpened: (open) => {
+          opened = open;
+          return () => {};
+        },
+        takeLink: async () => {
+          const taken = pending;
+          pending = null;
+          return taken;
+        },
+      }}
+    />,
+  );
+  await screen.findByText("Name your first bot");
+  const inbox = () =>
+    within(spaceMenu()).queryByRole("button", {
+      name: /^Inbox/,
+      current: "page",
+    });
+
+  pending = { organization: "acme", request: "r1" };
+  await act(async () => opened());
+  expect(inbox()).toBeNull();
+
+  toMenu("Chat");
+  await waitFor(() => expect(inbox()).toBeTruthy());
+});
+
+test("a garam address waits while a new bot is being made", async () => {
+  let opened = () => {};
+  let pending: { organization: string; request: string } | null = null;
+  render(
+    <App
+      core={{
+        ...coreOf(async () => [bot("ada")]),
+        onLinkOpened: (open) => {
+          opened = open;
+          return () => {};
+        },
+        takeLink: async () => {
+          const taken = pending;
+          pending = null;
+          return taken;
+        },
+      }}
+    />,
+  );
+  toBots();
+  fireEvent.click(
+    await within(screen.getByRole("main")).findByRole("button", {
+      name: "New bot",
+    }),
+  );
+  const inbox = () =>
+    within(spaceMenu()).queryByRole("button", {
+      name: /^Inbox/,
+      current: "page",
+    });
+
+  pending = { organization: "acme", request: "r1" };
+  await act(async () => opened());
+  expect(inbox()).toBeNull();
+
+  toMenu("Chat");
+  await waitFor(() => expect(inbox()).toBeTruthy());
 });

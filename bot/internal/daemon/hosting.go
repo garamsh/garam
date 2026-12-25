@@ -33,10 +33,11 @@ import (
 const HostingAudience = "garam-hosting"
 
 // The limit of each host instance (LIMIT-1): its burst, and the time it takes to give back one call.
-// It leaves room for the 30-second reports of some 60 Bots.
+// It leaves room for the 30-second reports of some 60 Bots, and beside them for a report of steps every
+// 2 seconds of 8 tasks that run at once (STEPS-1).
 const (
 	HostingBurst = 60
-	HostingEvery = 500 * time.Millisecond
+	HostingEvery = 200 * time.Millisecond
 )
 
 const (
@@ -130,10 +131,14 @@ func NewHostingHandler(opts HostingOptions) (http.Handler, error) {
 		s.authenticated(s.item))
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.TasksSegment+"{task}"+hosting.UsageSuffix,
 		s.authenticated(s.usage))
+	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.TasksSegment+"{task}"+hosting.StepsSuffix,
+		s.authenticated(s.steps))
 	mux.HandleFunc("GET "+hosting.BotsPath+"{name}"+hosting.MessagesSegment+"{message}"+hosting.EnvironmentSuffix,
 		s.authenticated(s.environment))
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.MessagesSegment+"{message}"+hosting.FilesSuffix,
 		s.authenticated(s.messageFiles))
+	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.MessagesSegment+"{message}"+hosting.SuggestionSuffix,
+		s.authenticated(s.suggestion))
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		refuseHost(w, http.StatusNotFound, hosting.CodeNotFound, "no such call")
 	})
@@ -294,6 +299,33 @@ func (s *hostingServer) usage(w http.ResponseWriter, r *http.Request, session Ho
 	taken(w, session.Place.ReportUsage(session.Instance, name, task, body))
 }
 
+// steps takes what a task's steps became and answers whether somebody reads them (STEPS-1, STEPS-3).
+// Nothing of a step reaches a log line or a refusal.
+func (s *hostingServer) steps(w http.ResponseWriter, r *http.Request, session HostingSession) {
+	name, task := r.PathValue("name"), r.PathValue("task")
+	var body hosting.StepsReport
+	if !assignedBody(w, r, session, name, hosting.MaxStepsBody, &body, func() error { return hosting.CheckSteps(task, body) }) {
+		return
+	}
+	watched, err := session.Place.ReportSteps(session.Instance, name, task, body)
+	if err != nil {
+		taken(w, err)
+		return
+	}
+	answer(w, http.StatusOK, hosting.StepsAnswer{Watched: watched})
+}
+
+// suggestion takes what an assigned Bot's harness suggests the person says after one of its messages
+// (SUGGEST-1).
+func (s *hostingServer) suggestion(w http.ResponseWriter, r *http.Request, session HostingSession) {
+	name, message := r.PathValue("name"), r.PathValue("message")
+	var body hosting.Suggestion
+	if !assignedBody(w, r, session, name, maxTaskBytes, &body, func() error { return hosting.CheckSuggestion(message, body) }) {
+		return
+	}
+	taken(w, session.Place.TakeSuggestion(session.Instance, name, message, body))
+}
+
 // environment answers the variables the place holds for one message of an assigned Bot, {} where it
 // holds none (ENV-1). Nothing of them reaches a log line or a refusal (ENV-2).
 func (s *hostingServer) environment(w http.ResponseWriter, r *http.Request, session HostingSession) {
@@ -402,11 +434,13 @@ func assignedBody(w http.ResponseWriter, r *http.Request, session HostingSession
 		refuseHost(w, http.StatusForbidden, hosting.CodeUnknownBot, "the place assigned the instance no such bot")
 		return false
 	}
-	err := decodeWhole(http.MaxBytesReader(w, r.Body, limit), body)
-	if err == nil {
-		err = check()
+	// The decoder's own words name a member the call does not take, which may be anything the body
+	// holds, so they are not repeated.
+	if err := decodeWhole(http.MaxBytesReader(w, r.Body, limit), body); err != nil {
+		refuseHost(w, http.StatusBadRequest, hosting.CodeInvalid, "the body is not what the call takes")
+		return false
 	}
-	if err != nil {
+	if err := check(); err != nil {
 		refuseHost(w, http.StatusBadRequest, hosting.CodeInvalid, "the body is not what the call takes: "+err.Error())
 		return false
 	}

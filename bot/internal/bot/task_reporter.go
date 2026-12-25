@@ -2,6 +2,7 @@ package bot
 
 import (
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // TaskReporter is told of a Bot's tasks, a task being one message handled: one TaskStarted as the
@@ -19,6 +20,13 @@ type TaskReporter interface {
 	// ITEM-2): its identifier, a DNS label; its summary, which names the subagent and never its
 	// prompt; its outcome, empty while it runs; and the tools it called so far, oldest first.
 	Item(id, summary string, outcome TaskOutcome, steps []string)
+	// Step is told of a step of the task in hand as it starts and as it ends, its secrets taken out
+	// (bot ADR 0117 decisions 3 and 4).
+	Step(step daemon.StepContent)
+	// Output is told a running step's output as it stands.
+	Output(step daemon.StepContent)
+	// Heard is told of each event of the task in hand.
+	Heard()
 	// Usage is told what the harness of the task in hand said of its account's usage limits (interface 9's
 	// USAGE-2).
 	Usage(said agent.Usage)
@@ -48,6 +56,9 @@ type noReports struct{}
 func (noReports) TaskStarted(string, string)                 {}
 func (noReports) TaskEnded(TaskOutcome, []TaskLink)          {}
 func (noReports) Item(string, string, TaskOutcome, []string) {}
+func (noReports) Step(daemon.StepContent)                    {}
+func (noReports) Output(daemon.StepContent)                  {}
+func (noReports) Heard()                                     {}
 func (noReports) Usage(agent.Usage)                          {}
 
 func taskOutcome(outcome agent.Outcome) TaskOutcome {

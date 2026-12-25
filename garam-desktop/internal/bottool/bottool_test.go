@@ -39,6 +39,10 @@ type messages struct {
 	given map[string][]string
 	// checked holds each call checked, as bot and connector.
 	checked [][2]string
+	// named holds each work name kept, as bot, task and name.
+	named [][3]string
+	// nameFails is what keeping a work name answers.
+	nameFails error
 	// used holds each tool use kept, as bot, task and tool.
 	used [][3]string
 	// recordFails is what keeping a tool use answers.
@@ -79,6 +83,11 @@ func (m *messages) RecordToolUse(_ context.Context, bot, task, tool string) erro
 	defer m.kept.Unlock()
 	m.used = append(m.used, [3]string{bot, task, tool})
 	return m.recordFails
+}
+
+func (m *messages) NameWork(_ context.Context, bot, task, name string, _, _ *int) error {
+	m.named = append(m.named, [3]string{bot, task, name})
+	return m.nameFails
 }
 
 func (m *messages) UseTool(_ context.Context, bot, tool string) error {

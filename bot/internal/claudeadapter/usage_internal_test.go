@@ -41,7 +41,7 @@ func TestReadStream_ReportsTheUsageTheHarnessNames(t *testing.T) {
 			line := `{"type":"rate_limit_event","rate_limit_info":{` + c.info + `},"uuid":"u","session_id":"s"}`
 			var got []v1alpha1.Event
 
-			end := readStream(strings.NewReader(line+"\n"+line+"\n"), slog.New(slog.DiscardHandler), true, func(e v1alpha1.Event) { got = append(got, e) })
+			end := readStream(strings.NewReader(line+"\n"+line+"\n"), slog.New(slog.DiscardHandler), true, func(e v1alpha1.Event) { got = append(got, e) }, nil)
 
 			assert.False(t, end.Answered, "it is no answer of the model's")
 			assert.Empty(t, end.Notices)
@@ -82,7 +82,7 @@ func TestReadStream_LiftsARefusalTheHarnessNoLongerSays(t *testing.T) {
 				lines += `{"type":"rate_limit_event","rate_limit_info":{` + info + "}}\n"
 			}
 
-			readStream(strings.NewReader(lines), slog.New(slog.DiscardHandler), true, func(e v1alpha1.Event) { last = e.Usage })
+			readStream(strings.NewReader(lines), slog.New(slog.DiscardHandler), true, func(e v1alpha1.Event) { last = e.Usage }, nil)
 
 			require.NotNil(t, last)
 			assert.Equal(t, c.want, last.Refused)

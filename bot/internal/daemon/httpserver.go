@@ -54,6 +54,8 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: h.getMessage, http.MethodPut: h.putMessage, http.MethodDelete: h.deleteMessage,
 	})
+	route(p+"/objects/Bot/{name}/messages/{id}/steps", map[string]http.HandlerFunc{http.MethodGet: h.stepsOwnerOnly(h.messageSteps)})
+	route(p+"/objects/Bot/{name}/messages/{id}/stop", map[string]http.HandlerFunc{http.MethodPost: h.stepsOwnerOnly(h.stopMessage)})
 	route(p+"/objects/Bot/{name}/forget-messages", map[string]http.HandlerFunc{http.MethodPost: h.forgetMessages})
 	route(p+"/objects/Bot/{name}/folders", map[string]http.HandlerFunc{http.MethodGet: h.folderOwner(owners, h.botFolderList)})
 	route(p+"/objects/Bot/{name}/folders/check", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.checkBotFolders)})
@@ -441,7 +443,7 @@ func (h *handler) putMessage(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, fmt.Errorf("%w: %v", ErrInvalidRequest, err))
 		return
 	}
-	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content, given.Environment, given.Files)
+	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content, given.Environment, given.Files, given.Suggest)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -470,6 +472,46 @@ func (h *handler) deleteMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// messageSteps answers a message's steps that changed after after, holding the request while after is
+// their revision (STEPS-1).
+func (h *handler) messageSteps(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	var after *int64
+	if raw := query.Get("after"); raw != "" {
+		revision, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || revision < 0 {
+			h.fail(w, r, fmt.Errorf("%w: after is a revision an answer gave", ErrInvalidRequest))
+			return
+		}
+		after = &revision
+	}
+	wait := v1alpha1.MaxWait
+	if raw := query.Get("wait"); raw != "" {
+		var err error
+		if wait, err = strconv.Atoi(raw); err != nil || wait < 0 || wait > v1alpha1.MaxWait {
+			h.fail(w, r, fmt.Errorf("%w: wait is from 0 to %d", ErrInvalidRequest, v1alpha1.MaxWait))
+			return
+		}
+	}
+	steps, err := h.svc.MessageSteps(r.Context(), r.PathValue("name"), r.PathValue("id"), after, time.Duration(wait)*time.Second)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	answer(w, http.StatusOK, steps)
+}
+
+// stopMessage stops the task of one message and answers the message as it now stands (STEPS-4).
+func (h *handler) stopMessage(w http.ResponseWriter, r *http.Request) {
+	message, err := h.svc.StopMessage(r.PathValue("name"), r.PathValue("id"))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	answer(w, http.StatusOK, message)
 }
 
 // forgetMessages removes what the daemon and the Bot's workspaces keep of messages and their tasks
@@ -633,6 +675,18 @@ func (h *handler) ownerOnly(owners []int, next http.HandlerFunc) http.HandlerFun
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !v1alpha1.Admitted(r.Context(), owners) {
 			answer(w, http.StatusForbidden, v1alpha1.Error{Error: v1alpha1.ErrLoginForbidden, Message: "the login is the place owner's"})
+			return
+		}
+		next(w, r)
+	}
+}
+
+// stepsOwnerOnly serves next to the place's owners alone: a step holds the commands a task ran and what
+// they printed, and another admitted peer reads and stops none of them (STEPS-1, STEPS-4).
+func (h *handler) stepsOwnerOnly(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !v1alpha1.Admitted(r.Context(), h.owners) {
+			answer(w, http.StatusForbidden, v1alpha1.Error{Error: v1alpha1.ErrStepsForbidden, Message: "a message's steps are the place owner's"})
 			return
 		}
 		next(w, r)

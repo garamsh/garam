@@ -103,10 +103,17 @@ func hostedPart(reports *reports, pc func() bool) func(*service, *v1alpha1.Bot) 
 		part.available = member.available
 		part.options.TaskHooks = func(BotRef) (TaskReporter, *Drain) { return member, member.drain }
 		part.options.Wake = &member.wake
+		part.options.Stops = &member.stops
+		part.options.Credentials = reports.client.credentials
 		part.options.Environments = func(BotRef) EnvironmentSource {
 			return messageEnvironments{client: reports.client, bot: bot.Name}
 		}
 		part.options.Files = func(BotRef) FileSource { return messageFiles{client: reports.client, bot: bot.Name} }
+		part.options.Suggestions = func(BotRef) func(context.Context, string, string) error {
+			return func(ctx context.Context, message, text string) error {
+				return reports.client.put(ctx, suggestionPath(bot.Name, message), hosting.Suggestion{Text: text})
+			}
+		}
 	}
 }
 
@@ -155,6 +162,7 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		drain      bool
 		resume     string
 		wake       int64
+		stops      []string
 		binding    json.RawMessage
 	}
 	want := map[string]wanted{}
@@ -175,7 +183,7 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		}
 		v := h.judge(file, b.Bot, claimed)
 		v.key = a.Namespace + "\n" + canonical(b.Bot) + "\n" + canonical(b.Binding)
-		w := wanted{verdict: v, generation: head.Metadata.Generation, drain: b.Drain, resume: b.Resume, wake: b.Wake, binding: b.Binding}
+		w := wanted{verdict: v, generation: head.Metadata.Generation, drain: b.Drain, resume: b.Resume, wake: b.Wake, stops: b.StopMessages, binding: b.Binding}
 		if validBotName(file) == nil {
 			w.name = file
 		}
@@ -198,6 +206,7 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 			reports.member(w.name).drain.Resume(w.resume)
 			reports.member(w.name).drain.Set(w.drain)
 			reports.member(w.name).wake.Set(w.wake)
+			reports.member(w.name).stops.Set(w.stops)
 		}
 		sl, present := h.slots[file]
 		if present && sl.key == w.key {
@@ -325,6 +334,11 @@ func (m messageFiles) Files(ctx context.Context, message string) ([]hosting.Mess
 // filesPath is the path of the files of the bot's message.
 func filesPath(bot, message string) string {
 	return hosting.BotsPath + url.PathEscape(bot) + hosting.MessagesSegment + url.PathEscape(message) + hosting.FilesSuffix
+}
+
+// suggestionPath is the path of the suggestion of the bot's message.
+func suggestionPath(bot, message string) string {
+	return hosting.BotsPath + url.PathEscape(bot) + hosting.MessagesSegment + url.PathEscape(message) + hosting.SuggestionSuffix
 }
 
 // environmentPath is the path of the environment of the bot's message.

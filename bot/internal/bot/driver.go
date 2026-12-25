@@ -73,6 +73,11 @@ type DriverConfig struct {
 	Records *MessageRecords
 	// Now is the clock a record's end is read from. Nil, it is time.Now.
 	Now func() time.Time
+	// Stops are the messages the place stopped (interface 9's STEPS-4). Nil, none is.
+	Stops *Stops
+	// Credentials answers the credentials the host holds now, which no step of a task may show. Nil,
+	// none is held.
+	Credentials func() []string
 	// Drain stops the driver taking messages while it is set. Nil, it never is. A Mailbox's last
 	// message done is not yet acknowledged while it is set (see Drain).
 	Drain *Drain
@@ -90,6 +95,9 @@ type DriverConfig struct {
 	Logger       *slog.Logger
 	// TracerProvider makes each task's span. Nil, it is the process's (otel.GetTracerProvider).
 	TracerProvider trace.TracerProvider
+	// Suggestions hands what a harness suggests the person says next to whoever gave the message, which
+	// its source does not answer itself. Nil, no message a daemon gave asks for one.
+	Suggestions func(ctx context.Context, message, text string) error
 }
 
 // EnvironmentSource answers the variables the task of the message whose identifier is message is
@@ -184,8 +192,14 @@ type Driver struct {
 	// items are the workers and subagents the current run's harness runs, oldest first (interface 9's
 	// ITEM-2).
 	items []*runItem
+	// steps are the current run's, and stopped says that the adapter was asked to end it.
+	steps   runSteps
+	stopped bool
 	// span is the current message's task's span, ended with it.
 	span trace.Span
+	// suggestion is what the current run's harness suggests the person says next. It is held here until
+	// the message ends, and is written to no record, status or log line.
+	suggestion string
 
 	mu     sync.Mutex
 	status SessionStatus
@@ -614,6 +628,10 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 			}
 		}
 	}
+	stops := d.cfg.Stops.next()
+	if d.steps.redactor == nil && (d.found || d.given) {
+		d.knowEnvironment(ctx)
+	}
 	if _, ended := d.ended[d.run]; d.found && !ended {
 		if err := d.catchUp(ctx); err != nil {
 			return err
@@ -633,6 +651,11 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		}
 		return d.settle(ctx, outcome)
 	}
+	// A stopped message is never begun (STEPS-4).
+	stop := d.cfg.Stops.has(d.current.ID)
+	if stop && !d.given {
+		return d.finish(ctx, agent.OutcomeStopped)
+	}
 	if !d.given && !d.outgrown {
 		if err := d.give(ctx); err != nil {
 			var refused *adapterRefusal
@@ -650,7 +673,20 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 	}
 	d.setState(agent.SessionWorking)
 	before := d.next
-	if err := d.read(ctx, agent.MaxWait); err != nil {
+	if stop && !d.stopped {
+		held, err := d.stopTask(ctx)
+		if err != nil {
+			return err
+		}
+		if !held {
+			return d.finish(ctx, agent.OutcomeStopped)
+		}
+		d.stopped = true
+	}
+	if d.stopped {
+		stops = nil
+	}
+	if err := d.readUntilStopped(ctx, stops, agent.MaxWait); err != nil {
 		return err
 	}
 	if d.next > before {
@@ -712,6 +748,9 @@ func (d *Driver) read(ctx context.Context, wait int) error {
 		return err
 	}
 	d.next = next
+	if d.steps.redactor != nil && d.cfg.Credentials != nil && len(events) > 0 {
+		d.steps.know(d.cfg.Credentials())
+	}
 	d.note(events)
 
 	return nil
@@ -733,8 +772,12 @@ func (d *Driver) note(events []agent.Event) {
 		}
 		if event.Task == d.run {
 			d.trackItem(event)
+			d.trackStep(event)
 			if event.Type == agent.EventUsage && event.Usage != nil {
 				d.cfg.Tasks.Usage(*event.Usage)
+			}
+			if event.Type == agent.EventSuggestion {
+				d.suggestion = event.Text
 			}
 		}
 		if event.Type == agent.EventConversationStarted {
@@ -884,6 +927,10 @@ func (d *Driver) settle(ctx context.Context, outcome agent.Outcome) error {
 		if again {
 			return nil
 		}
+		// A message stopped while its retry was awaited ends as stopped, not as the run before did.
+		if d.cfg.Stops.has(d.current.ID) {
+			outcome = agent.OutcomeStopped
+		}
 	}
 	return d.finish(ctx, outcome)
 }
@@ -900,6 +947,7 @@ func (d *Driver) askAgain(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	d.endItems()
+	d.endSteps()
 	d.cfg.Tasks.TaskEnded(TaskFailed, nil)
 	d.reported = true
 	deadline := d.cfg.Now().Add(d.cfg.RetryWait)
@@ -908,11 +956,16 @@ func (d *Driver) askAgain(ctx context.Context) (bool, error) {
 		if err != nil {
 			return false, err
 		}
+		// A stop ends the wait (STEPS-4).
+		if d.cfg.Stops.has(m.ID) {
+			return false, nil
+		}
 		if record.Retry == RetryRun {
 			d.attempt = record.Attempt
 			d.cfg.Logger.Info("task failed at an account; run again", "task", m.ID, "attempt", d.attempt)
-			d.run = taskRun(m.ID, d.attempt)
+			d.run, d.suggestion = taskRun(m.ID, d.attempt), ""
 			d.given, d.refused, d.reported = false, 0, false
+			d.steps, d.stopped = runSteps{}, false
 			d.cfg.Tasks.TaskStarted(summaryOf(m), m.ID)
 			return true, nil
 		}
@@ -997,11 +1050,14 @@ func (d *Driver) give(ctx context.Context) error {
 			d.setReason(ReasonSourceUnavailable)
 			return &messageUnavailable{what: "environment", err: err}
 		}
+		d.know(env)
 		if len(env) > 0 && !releaseAtLeast(d.release, 0, 8) {
 			d.cfg.Logger.Warn("the adapter takes no task environment, added in 0.8.0; message rejected", "task", d.current.ID)
 			return d.finish(ctx, OutcomeRejected)
 		}
 		task.Environment = env
+	} else {
+		d.know(nil)
 	}
 	if d.cfg.Files != nil && ValidTaskID(d.current.ID) {
 		put, err := d.cfg.Files.Files(ctx, d.current.ID)
@@ -1025,16 +1081,32 @@ func (d *Driver) give(ctx context.Context) error {
 		}
 		task.Model = model
 	}
+	// An adapter before 0.18.0 refuses the member (WIRE-1), and gives no suggestion.
+	if releaseAtLeast(d.release, 0, 18) {
+		var err error
+		if task.Suggest, err = d.asksSuggestion(); err != nil {
+			return err
+		}
+	}
 	body, err := json.Marshal(task)
 	if err != nil {
 		return err
 	}
 	_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
 	var refused *adapterRefusal
+	if errors.As(err, &refused) && refused.Code == agent.CodeConflict && releaseAtLeast(d.release, 0, 18) {
+		// An earlier process may have given the turn with the other answer to whether it asks for a
+		// suggestion, which is nothing else of the turn.
+		task.Suggest = !task.Suggest
+		if body, err = json.Marshal(task); err != nil {
+			return err
+		}
+		_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
+	}
 	if errors.As(err, &refused) && refused.Code == agent.CodeConflict && task.Conversation != "" {
 		// The adapter may hold the turn as an earlier process gave it, before garam or that process named
 		// conversations: it is the same turn, whose end is waited for as any other's.
-		task.Conversation = ""
+		task.Conversation, task.Suggest = "", false
 		if body, err = json.Marshal(task); err != nil {
 			return err
 		}
@@ -1053,6 +1125,31 @@ func (d *Driver) give(ctx context.Context) error {
 	d.given = true
 	d.cfg.Logger.Info("task given", "task", d.current.ID)
 	return nil
+}
+
+// know has the current run's steps reported, with the task's environment env and the host's
+// credentials taken out of them.
+func (d *Driver) know(env map[string]string) {
+	values := slices.Collect(maps.Values(env))
+	if d.cfg.Credentials != nil {
+		values = append(values, d.cfg.Credentials()...)
+	}
+	d.steps.know(values)
+}
+
+// knowEnvironment reads the environment of a run given before this driver, whose steps are reported
+// only once it is known.
+func (d *Driver) knowEnvironment(ctx context.Context) {
+	if d.cfg.Environments == nil || !ValidTaskID(d.current.ID) {
+		d.know(nil)
+		return
+	}
+	env, err := d.cfg.Environments.Environment(ctx, d.current.ID)
+	if err != nil {
+		d.cfg.Logger.Warn("the task's environment is not read; its steps are not reported", "task", d.current.ID, "error", err)
+		return
+	}
+	d.know(env)
 }
 
 // ErrKeepsNoConversation is an adapter that continues no conversation, so holds none to forget.
@@ -1182,6 +1279,8 @@ func (d *Driver) take(ctx context.Context) (Message, error) {
 // finish records the current message's end and acknowledges it to the source.
 func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	m := *d.current
+	// Before the record says the task is done, so a client that reads it done finds the suggestion.
+	d.handSuggestion(ctx, m, outcome)
 	if err := d.keep(m.ID, outcome); err != nil {
 		return err
 	}
@@ -1201,7 +1300,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	d.status.State = agent.SessionIdle
 	d.mu.Unlock()
 	if answerer, ok := d.cfg.Messages.(Answerer); ok {
-		m.renewed = d.anew[d.run]
+		m.renewed, m.stopped = d.anew[d.run], d.cfg.Stops.has(m.ID)
 		if err := answerer.Answer(ctx, m, outcome, strings.Join(d.said[d.run], "\n\n")); err != nil {
 			d.cfg.Logger.Error("message not answered", "task", m.ID, "error", err)
 		}
@@ -1212,6 +1311,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	d.cfg.Drain.finished(m.ID)
 	if !d.reported {
 		d.endItems()
+		d.endSteps()
 		d.cfg.Tasks.TaskEnded(taskOutcome(outcome), nil)
 	}
 	delete(d.said, d.run)
@@ -1220,8 +1320,48 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	d.told[d.run] = true
 	endTask(d.span, outcome)
 	d.current, d.span, d.given, d.refused, d.run, d.attempt, d.reported = nil, nil, false, 0, "", 0, false
-	d.called, d.cutAt = false, time.Time{}
+	d.called, d.cutAt, d.suggestion = false, time.Time{}, ""
+	d.steps, d.stopped = runSteps{}, false
 	return nil
+}
+
+// suggestionTaker is a source that posts the suggestion of its own message's task with the answer, and
+// answers whether m is one of its own.
+type suggestionTaker interface {
+	suggested(m Message, text string) bool
+}
+
+// asksSuggestion reports whether the current message asks for a suggestion: its source says so, or, for
+// a message a daemon gave, the message's record does.
+func (d *Driver) asksSuggestion() (bool, error) {
+	if d.current.suggest || d.cfg.Records == nil || d.cfg.Suggestions == nil || !ValidTaskID(d.current.ID) {
+		return d.current.suggest, nil
+	}
+	record, err := d.cfg.Records.Get(d.current.ID)
+	if errors.Is(err, ErrNoMessage) {
+		return false, nil
+	}
+	return record.Suggest, err
+}
+
+// handSuggestion hands on the suggestion of a completed task, to the source that answers the message or
+// to whoever gave it. One that cannot be handed on is dropped: nothing waits for it.
+func (d *Driver) handSuggestion(ctx context.Context, m Message, outcome agent.Outcome) {
+	text := d.suggestion
+	d.suggestion = ""
+	// An adapter is not trusted to hold to SUGG-1's bounds.
+	if outcome != agent.OutcomeCompleted || !agent.ShowableSuggestion(text) {
+		return
+	}
+	if taker, ok := d.cfg.Messages.(suggestionTaker); ok && taker.suggested(m, text) {
+		return
+	}
+	if d.cfg.Suggestions == nil {
+		return
+	}
+	if err := d.cfg.Suggestions(ctx, m.ID, text); err != nil {
+		d.cfg.Logger.Warn("the next-message suggestion was not handed on", "task", m.ID, "error", err)
+	}
 }
 
 // tracerName names the spans the driver makes.

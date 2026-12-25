@@ -21,6 +21,12 @@ type Message struct {
 	// renewed is set by the driver where the message's task began its conversation anew (interface 2's
 	// CONV-2).
 	renewed bool
+	// stopped is set by the driver where the place stopped the message, whose end needs no line said
+	// for the Bot.
+	stopped bool
+	// suggest is set by a source whose message asks for what the person might say next (interface 2's
+	// SUGG-1).
+	suggest bool
 }
 
 // Content is what a message gives its task: the owner's Instruction, or a message Received from

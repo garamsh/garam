@@ -12,6 +12,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 )
 
@@ -28,7 +29,7 @@ func InboxDir(stateDir string) string { return filepath.Join(stateDir, inboxName
 // MessagesDir is where the state directory stateDir holds the Bots' message records.
 func MessagesDir(stateDir string) string { return filepath.Join(stateDir, messagesName) }
 
-func (s *service) GiveMessage(name, id, content string, env map[string]string, files []v1alpha1.MessageFile) (v1alpha1.Message, error) {
+func (s *service) GiveMessage(name, id, content string, env map[string]string, files []v1alpha1.MessageFile, suggest bool) (v1alpha1.Message, error) {
 	switch {
 	case !bot.ValidTaskID(id):
 		return v1alpha1.Message{}, fmt.Errorf("%w: %q is not a message identifier", ErrInvalidRequest, id)
@@ -56,10 +57,15 @@ func (s *service) GiveMessage(name, id, content string, env map[string]string, f
 	} else if err != nil {
 		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
+	// The identifier was forgotten and given again.
+	s.forgetStepsLocked(name, id)
 	// The files come before the inbox file, so the host child never finds a message whose files are
 	// not kept (MSG-10).
 	inbox := filepath.Join(InboxDir(s.opts.StateDir), name)
 	err = s.keepFilesLocked(name, id, files)
+	if err == nil && suggest {
+		err = records.AsksSuggestion(id)
+	}
 	if err == nil {
 		err = os.MkdirAll(inbox, 0o770)
 	}
@@ -99,6 +105,13 @@ func (s *service) MessageEnvironment(name, id string) (map[string]string, error)
 		s.forgetEnvironmentLocked(name, id)
 		return nil, fmt.Errorf("%w: %s", ErrMessageDone, id)
 	}
+	// A message asked to stop begins no task again, a restarted host's included (STEPS-4).
+	if slices.Contains(s.stoppingLocked(name), id) {
+		if err := s.endStoppedLocked(records, name, id); err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%w: %s", ErrMessageDone, id)
+	}
 	if s.holding[name] > 0 {
 		return nil, fmt.Errorf("%w: %s begins no task while records of it are removed", ErrNotKept, name)
 	}
@@ -131,10 +144,14 @@ func (s *service) Message(name, id string) (v1alpha1.Message, error) {
 		return v1alpha1.Message{}, err
 	}
 	m := message(record)
+	m.NewsAt = s.newsLocked(records, name, id)
 	if bot, ok := s.botLocked(name); ok && record.Outcome == "" && !s.runsLocked(records, name, id) {
 		m.Reason = s.waitReasonLocked(bot)
 	}
 	m.MovedTo = s.movedToLocked(name, record.MovedTo)
+	if record.Outcome == agent.OutcomeCompleted && !record.Taken {
+		m.Suggestion = s.suggestions[name][id]
+	}
 	return m, nil
 }
 
@@ -185,12 +202,38 @@ func (s *service) TakeMessage(name, id string) error {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	s.forgetEnvironmentLocked(name, id)
+	delete(s.suggestions[name], id)
 	if err := s.dropFilesLocked(name, id); err != nil {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	if err := records.Take(id); err != nil {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
+	s.forgetStepsLocked(name, id)
+	return nil
+}
+
+// TakeSuggestion holds the suggestion of a message that asked for one and is not done yet.
+func (s *service) TakeSuggestion(instance, name, id string, said hosting.Suggestion) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.hostedLocked(instance, name); err != nil {
+		return err
+	}
+	_, record, err := s.recordLocked(name, id)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !record.Suggest || record.Outcome != "" {
+		return nil
+	}
+	if s.suggestions[name] == nil {
+		s.suggestions[name] = map[string]string{}
+	}
+	s.suggestions[name][id] = said.Text
 	return nil
 }
 
@@ -304,6 +347,7 @@ func (s *service) EndForgottenMessages(name string, ids []string) (runs []string
 		if err := bot.DropMessage(filepath.Join(InboxDir(s.opts.StateDir), name), record.ID); err != nil {
 			return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
 		}
+		delete(s.suggestions[name], record.ID)
 		runs = append(runs, records.RunsOf(record.ID)...)
 		if record.Outcome == "" {
 			if err := records.Finish(record.ID, agent.OutcomeStopped, "", s.clock()); err != nil {
@@ -392,6 +436,13 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 // directory stays, since a host part may still read it. s.mu is held.
 func (s *service) dropMessagesLocked(name string) {
 	delete(s.environments, name)
+	delete(s.stopping, name)
+	for key := range s.steps {
+		if of, id, _ := strings.Cut(key, "/"); of == name {
+			s.forgetStepsLocked(name, id)
+		}
+	}
+	delete(s.suggestions, name)
 	if err := os.RemoveAll(filepath.Join(AttachmentsDir(s.opts.StateDir), name)); err != nil {
 		s.log.Error("a deleted Bot's files are not dropped", "bot", name, "error", err)
 	}
@@ -431,6 +482,16 @@ func (s *service) sweepMessagesLocked() error {
 		files, err := os.ReadDir(filepath.Join(MessagesDir(s.opts.StateDir), name))
 		if err != nil {
 			return fmt.Errorf("read the messages of %s: %w", name, err)
+		}
+		stops, err := records.StopsAsked()
+		if err != nil {
+			return err
+		}
+		if len(stops) > 0 {
+			if s.stopping == nil {
+				s.stopping = map[string][]string{}
+			}
+			s.stopping[name] = stops
 		}
 		for _, file := range files {
 			id, ok := strings.CutSuffix(file.Name(), ".json")

@@ -14,11 +14,12 @@ import (
 	"time"
 	"unicode/utf8"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.10.0"
+const SpecRelease = "0.12.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
@@ -45,6 +46,10 @@ const (
 	ItemsSegment = "/items/"
 	// UsageSuffix follows a task's path (USAGE-1). Since 0.7.0.
 	UsageSuffix = "/usage"
+	// SuggestionSuffix follows a message's path (SUGGEST-1). Since 0.11.0.
+	SuggestionSuffix = "/suggestion"
+	// StepsSuffix follows a task's path (STEPS-1). Since 0.12.0.
+	StepsSuffix = "/steps"
 )
 
 // AttachmentsDir is the directory of the Bot's workspace a message's files are put in, a directory of
@@ -96,6 +101,8 @@ const (
 	MaxStep      = daemon.MaxStep
 	// MaxUsageLimits is the most limits a usage report names (USAGE-1). Since 0.7.0.
 	MaxUsageLimits = daemon.MaxUsageLimits
+	// MaxStepsBody is the most bytes of a report of steps (STEPS-1). Since 0.12.0.
+	MaxStepsBody = 1 << 20
 )
 
 // Code names a refusal (T-3).
@@ -163,6 +170,9 @@ type AssignedBot struct {
 	// Wake grows each time the login the Bot's workspace was last refused for has come back, and is 0
 	// while none has (ASSIGN-4). Since 0.8.0.
 	Wake int64 `json:"wake,omitempty"`
+	// StopMessages are the messages whose task the Bot is to stop, and never to begin (STEPS-4). Since
+	// 0.12.0.
+	StopMessages []string `json:"stopMessages,omitempty"`
 }
 
 // Report is one bot's availability, as its part reports it (REP-1).
@@ -239,6 +249,61 @@ type Usage struct {
 	// it takes them again, where the harness named it.
 	Refused   bool       `json:"refused,omitempty"`
 	ResumesAt *time.Time `json:"resumesAt,omitempty"`
+}
+
+// MaxSuggestionBytes is the longest suggestion a host hands on (SUGGEST-1).
+const MaxSuggestionBytes = 500
+
+// Suggestion is what a task's harness suggests the person says after a message (SUGGEST-1), as
+// interface 2's suggestion event carries it. It is what was said in a conversation: a place holds it in
+// memory alone and puts it in no log line, status or refusal. Since 0.11.0.
+type Suggestion struct {
+	Text string `json:"text"`
+}
+
+// CheckSuggestion refuses a suggestion, of the message named, that SUGGEST-1 does not take. No refusal
+// of it says the text.
+func CheckSuggestion(message string, s Suggestion) error {
+	switch {
+	case !ValidMessageID(message):
+		return errors.New("the message's identifier is not of MSG-1's form")
+	case s.Text == "" || len(s.Text) > MaxSuggestionBytes:
+		return fmt.Errorf("a suggestion is of 1 to %d bytes", MaxSuggestionBytes)
+	case !agent.ShowableSuggestion(s.Text):
+		return errors.New("a suggestion is one line of characters that show")
+	}
+	return nil
+}
+
+// StepsReport is what a task's steps became since the last report, each whole but for its output, which
+// stands where a report names none (STEPS-1). An empty one says only that the task's harness was heard
+// of. Since 0.12.0.
+type StepsReport struct {
+	Steps []daemon.StepContent `json:"steps"`
+}
+
+// StepsAnswer answers a report of steps: Watched is true while somebody reads the steps, so the host
+// reports the output of a running step (STEPS-3). Since 0.12.0.
+type StepsAnswer struct {
+	Watched bool `json:"watched"`
+}
+
+// CheckSteps refuses a report of steps, under its task's identifier, that STEPS-1 does not take.
+func CheckSteps(task string, r StepsReport) error {
+	switch {
+	case !taskIDForm.MatchString(task):
+		return fmt.Errorf("the task's identifier %q is not a DNS label", task)
+	case r.Steps == nil:
+		return errors.New("a report has steps, none where it has nothing to say of one")
+	case len(r.Steps) > daemon.MaxMessageSteps:
+		return fmt.Errorf("a report names at most %d steps", daemon.MaxMessageSteps)
+	}
+	for _, step := range r.Steps {
+		if err := daemon.CheckStep(step); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UsageLimit is one of an account's usage limits.

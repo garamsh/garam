@@ -199,7 +199,7 @@ export const botsEn = {
   "place.installDaemon":
     "Install the newer {package} package, the way you installed this one, and restart the service.",
   "place.installApp":
-    "Install the newer {package} package, the way you installed this one, and open garam again.",
+    "Install the newer {package} package, the way you installed this one, then close garam and open it again.",
   "place.checking": "Checking…",
   "place.checkAgain": "Check again",
   "place.details": "Details",

@@ -204,3 +204,20 @@ func TestGive_RefusesFilesTheDaemonWouldRefuse(t *testing.T) {
 	require.ErrorIs(t, err, message.ErrRefused)
 	assert.Empty(t, d.given())
 }
+
+func TestSteps_OfADaemonOlderThanStepsAreNone(t *testing.T) {
+	startDaemon(t, "0.38.0")
+
+	changes, err := daemon.New(place.New(nil)).Steps(t.Context(), "mira", "m1", 0)
+
+	require.NoError(t, err)
+	assert.Equal(t, message.StepChanges{}, changes)
+}
+
+func TestStop_OfADaemonOlderThanStopsSaysToUpdateIt(t *testing.T) {
+	startDaemon(t, "0.38.0")
+
+	err := daemon.New(place.New(nil)).Stop(t.Context(), "mira", "m1")
+
+	assert.ErrorIs(t, err, message.ErrNoStop)
+}

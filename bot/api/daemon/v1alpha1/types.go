@@ -378,6 +378,8 @@ type Link struct {
 // NewMessage is the body of a message's PUT (MSG-1).
 type NewMessage struct {
 	Content string `json:"content"`
+	// Suggest asks for what the person might say next once the task completes (MSG-14). Since 0.40.0.
+	Suggest bool `json:"suggest,omitempty"`
 	// Environment is the variables the harness of the message's task is given, by name, each a value
 	// the Bot's owner gave the Bot (MSG-9). The daemon holds it in memory alone and never answers it.
 	// Since 0.8.0.
@@ -413,6 +415,11 @@ type Message struct {
 	// MovedTo is the label of the engine account the Bot had gone on to by itself when the message's task
 	// ran (MSG-13). Since 0.35.0.
 	MovedTo string `json:"movedTo,omitempty"`
+	// Suggestion is what the harness suggests the person says next, of a completed message that asked
+	// for it, while the daemon that took it runs: it is kept in memory alone (MSG-14). Since 0.40.0.
+	Suggestion string `json:"suggestion,omitempty"`
+	// NewsAt is when the place last heard of anything the message's task did (STEPS-5). Since 0.41.0.
+	NewsAt *time.Time `json:"newsAt,omitempty"`
 }
 
 // MaxForgotten is the most messages one request forgets (MSG-13). Since 0.32.0.

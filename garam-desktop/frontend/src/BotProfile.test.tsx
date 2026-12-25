@@ -138,6 +138,8 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
     onRegistrationEnded: () => () => {},
     accessTrouble: async () => [],
     onOpenChat: () => () => {},
+    onLinkOpened: () => () => {},
+    takeLink: async () => null,
     copy: vi.fn(async () => {}),
     stop: vi.fn(async (_: string, mode: StopMode) => {
       if (tooOld && mode === StopMode.StopAfterCurrent) {

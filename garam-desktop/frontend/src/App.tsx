@@ -126,6 +126,7 @@ import { Toast, type Undoable } from "./Toast";
 import { MessageToasts } from "./MessageToasts";
 import { UpdateNotice } from "./UpdateNotice";
 import { UnsavedDialog } from "./UnsavedDialog";
+import { useLinkOpening } from "./useLinkOpening";
 import { UpdatesProvider } from "./updates";
 import { answeredInTime } from "./tasks";
 
@@ -584,6 +585,12 @@ function Screens({ core }: { core: Core }) {
         setOpenedChat({ ...chat });
       }),
     [onOpenChat],
+  );
+  // A garam:// address opens the Inbox and does nothing else
+  // (ADR-0426). It waits out a sign-in and the making of a bot, the
+  // first one included.
+  useLinkOpening(core, signingIn || view === "new" || shown === "first", () =>
+    setView("inbox"),
   );
 
   // Leaving for another screen forgets what a click or the search had

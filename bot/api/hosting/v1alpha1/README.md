@@ -12,6 +12,7 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
 - Tasks
 - Items
 - Usage
+- Steps
 - A message's environment
 - Drain
 - Limits
@@ -28,7 +29,7 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
 - **What the protocol carries:**
   - the Bots the place assigned to the calling host instance, each in interface 1's file form, with what the place gives for each;
   - each bot's availability, as its part sees it;
-  - each bot's tasks, as its part begins and ends them;
+  - each bot's tasks, as its part begins and ends them, and what each task does;
   - whether the place is a PC, and whether a Bot is to drain.
 
   It carries no credential of a bot, no token, and nothing of a workspace. A part obtains those through interfaces 6 and 7.
@@ -181,6 +182,19 @@ Since 0.7.0. What the harness of a Bot's task says of the usage limits of the ac
 - **USAGE-2.** The client MUST report what the adapter reports of the task in hand, in the one order of the bot's task reports, one at a time, as TASK-3 says, so that it is taken before the task's end, and MAY leave out a report still queued where the next one names each of its limits too. It adds nothing of its own. A client answered 404, as a server of an earlier release answers, MAY send no more usage reports for the instance's life.
 - **USAGE-3.** A place that keeps the accounts of the Bot's engine, as the daemon does (interface 12's ACCT-9), counts a report to the account the task started on, and none of a task that is not in hand. It takes the account as refused only where a limit whose window it knows is `limited` in the same report. A place that keeps none takes the reports and answers 204.
 
+## Steps
+
+Since 0.12.0. A step is a call of the task in hand, as interface 12's STEPS-2 has it, which the host reports so the place shows the person of the message what the task does (garam-bot ADR 0117).
+
+- **STEPS-1.** `PUT .../bots/{name}/tasks/{task}/steps` takes a `StepsReport` for a Bot assigned to the instance, and answers 200 with a `StepsAnswer`.
+  - **`{task}`** is the task in hand, as TASK-1 names it.
+  - **The members.** `steps`, at most 200, each a `StepContent` of interface 12, empty where the report says only that the task's harness was heard of. A step is whole but for its output: a report that names none leaves the output the place holds.
+  - **What is refused.** What `CheckSteps` refuses is answered 400 `invalid`, a body over `MaxStepsBody` among it, and nothing of it is taken. A name the place did not assign to the instance is answered 403 `unknown_bot`. Neither a refusal nor a log holds anything of a step.
+  - **The client** reports a step as it starts and as it ends, in the order of the bot's task reports, so that it is taken between the task's start and its end. It takes secrets out of a step before it reports it (garam-bot ADR 0117 decision 4) and holds it to interface 12's STEPS-4. One answered 404, as a server of an earlier release answers, sends no more reports of steps for the instance's life.
+- **STEPS-2.** A place that keeps a Bot's activity MUST keep the steps of the task in hand for its message (TASK-1's `message`), as interface 12's STEPS-2 and STEPS-4 say, and time them by its own clock. It drops the steps of a task that is not in hand, or that names no message, and answers 200. A step still running when its task ends, or as TASK-5 ends the task in hand, is `cancelled`.
+- **STEPS-3.** `watched` is true while somebody reads the message's steps (interface 12's STEPS-3). While it is false the client MAY hold back a running step's output; it reports the output whole at the step's end either way. While it is true it reports the output that came at most once in 2 seconds.
+- **STEPS-4.** Since 0.12.0, `AssignedBot`'s `stopMessages` names the messages whose task the Bot is to stop: a message that was stopped after its task began (interface 12's STEPS-4). The place names each until the message is done, and wakes a held read of the assignment when it adds one (ASSIGN-2). The client MUST end the task of a named message that runs, by interface 2's TASK-2, and MUST NOT begin one for it. A message that never began is ended by the place and not named.
+
 ## A message's environment
 
 The Bot's owner may give a Bot a value its own code reads, such as an API key, as an environment variable of its harness; the owner sees that use as not protected (garam-bot ADR 0066). The owner's client gives the variables with the message, over interface 12 (MSG-9), and the host takes them for that message's task alone.
@@ -200,6 +214,14 @@ A client of interface 12 may give a message files, each whole, that the Bot's ta
 - **FILES-3.** Before it gives the agent adapter a task of a message whose identifier it knows, the client MUST make this call, and MUST tell the harness in the task's input where each file answered is. It MUST give no task of the message while the call is answered 401, 429, 503 or another 5xx, or not answered, and MUST repeat it as AUTH-2 and REN-1 time it. It allows the call longer than other calls, since the place writes up to 25 MiB. A server of an earlier release answers 404, which the client reads as no file. A Bot with no workspace to put them in is answered 409 `no_home`, and the client ends the message rejected rather than run it without its files. It MUST refuse an answer whose `path` is not the one FILES-2 gives for its `name`, or whose `name` is no single path component.
 - **FILES-4.** Neither side may write a file's name or content to a log, a metric, an event, a status, a task report or a refusal: each MUST NOT. A place that no longer holds a message's files, because its task is done, the message is taken or the Bot is deleted, answers `{"files": []}`. The files the place put in a workspace are the Bot's own from then on: the place does not remove them, and the workspace's volume bounds them.
 
+## A suggestion
+
+Since 0.11.0. Some harnesses say, after a task, what the person might say next (interface 2's SUGG-1). The host hands it to the place, which shows it to the person who gave the message and keeps it nowhere (garam-bot ADR 0118).
+
+- **SUGGEST-1.** `PUT .../bots/{name}/messages/{message}/suggestion` takes a `Suggestion`, `{"text": <text>}`, for a Bot assigned to the instance, and answers 204. `{message}` is the message the task handled. `text` is one line of 1 to 500 bytes that interface 2's `ShowableSuggestion` takes. What `CheckSuggestion` refuses is answered 400 `invalid`, and a name the place did not assign to the instance 403 `unknown_bot`. The place MUST take it only for a message that asked for one and is not done, and answers 204 and drops it otherwise.
+- **SUGGEST-2.** The client MUST hand on a suggestion only of a task that completed, and before the task's message is done, so that a reader of a done message finds it. A failed call is not repeated, and a client answered 404, as a server of an earlier release answers, goes on as before.
+- **SUGGEST-3.** A suggestion is what was said in a conversation. The place MUST hold it in memory alone, and neither side may write it to a file, a log, a metric, an event, a status, a task report or a refusal: each MUST NOT.
+
 ## Drain
 
 - **DRAIN-1.** While a Bot's `drain` is true, its part MUST take no new message for the Bot, from any source, and MUST let the task in hand run to its end and report it (TASK-2). The part keeps running and reporting its availability. When `drain` is absent again, as after interface 12's STOP-8, it takes messages again.
@@ -208,7 +230,7 @@ A client of interface 12 may give a message files, each whole, that the Bot's ta
 
 ## Limits
 
-- **LIMIT-1.** The server MUST limit, for each host instance, every request it takes. The check comes right after the credential verifies against keys the server holds, and before anything else is read for it. A request past the limit is answered 429 `temporarily_unavailable` with `Retry-After`, refused requests among them. The limit is the server's to choose, and MUST leave room for REP-2's reports and TASK-2's task reports of every Bot assigned to the instance.
+- **LIMIT-1.** The server MUST limit, for each host instance, every request it takes. The check comes right after the credential verifies against keys the server holds, and before anything else is read for it. A request past the limit is answered 429 `temporarily_unavailable` with `Retry-After`, refused requests among them. The limit is the server's to choose, and MUST leave room for REP-2's reports and TASK-2's task reports of every Bot assigned to the instance. It SHOULD leave room beside them for a report of steps every 2 seconds of each task that runs at once (STEPS-3): the client sends again with the next one what was refused.
 - **REN-1.** A 429 or 503 carrying `Retry-After` MUST be waited at least that long, at most 60 seconds.
 
 ## Secrets
@@ -252,6 +274,10 @@ A client of interface 12 may give a message files, each whole, that the Bot's ta
 - **Release 0.9.0** adds the code `message_done` (ENV-4), so that a message removed while its client holds it never runs (garam-bot ADR 0113).
   - **A client of 0.8.0 at a server of 0.9.0** takes the refusal as a failure and asks again, so it gives the adapter no task of the message. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **Release 0.10.0** adds `AssignedBot`'s `resume` (DRAIN-3, garam ADR-0395). A client of 0.9.0 ignores it (T-2) and takes no message while it drains, so the server's stop then waits as interface 12's STOP-10 bounds it. The daemon serves this interface and runs its client in one binary, so the two move together.
+- **Release 0.11.0** adds a message's suggestion (SUGGEST-1 to SUGGEST-3), a call (garam-bot ADR 0118).
+  - **A client of 0.11.0 at a server of 0.10.0** is answered 404 for it and the Bot's message is done without a suggestion. The daemon serves this interface and runs its client in one binary, so the two move together.
+- **Release 0.12.0** adds the report of a task's steps (STEPS-1 to STEPS-3), a call, and `AssignedBot`'s `stopMessages` (STEPS-4).
+  - **A client of 0.12.0 at a server of 0.11.0** is answered 404 for a report of steps and sends no more (STEPS-1). **A client of 0.11.0 or earlier** reports none and ignores `stopMessages` (T-2), so a stopped message of its Bot runs on. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the daemon and the cluster connector.
 

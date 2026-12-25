@@ -23,6 +23,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `task start BOT SUMMARY [--message ID]` | Tells the daemon, as `BOT`'s host does, that a task began (ACT-1), handling the message `ID` where it is given (CALL-2). | `done` |
 | `task end BOT OUTCOME [--link URL] [--ago DURATION]` | Tells the daemon that `BOT`'s current task ended with `OUTCOME`, `DURATION` before now, now by default. | `done` |
 | `message BOT ID OUTCOME RESULT` | Ends the task of `BOT`'s waiting message `ID`, as `BOT`'s host does, with `OUTCOME` and `RESULT` (MSG-3, MSG-5). `RESULT` is every argument after `OUTCOME`, joined by single spaces. | `done` |
+| `step BOT STEP STATE [OUTPUT...]` | Tells the daemon, as `BOT`'s host does, that the step `STEP` of the task in hand, a call of the tool `Read`, is in `STATE` with `OUTPUT`, every argument after `STATE` joined by single spaces (STEPS-2). | `done` |
 | `tool call BOT TOOL NAME ARGUMENTS` | Calls the MCP tool `NAME` of `BOT`'s `garam`-mode entry `TOOL` with `ARGUMENTS`, a JSON object, as `BOT`'s harness does through the daemon's tool proxy, and waits for the call to end (CALL-1, DMN-9). `ARGUMENTS` of `-` reads the object from stdin, for one too large for a command line. A fixture process that is killed ends the harness's request (CALL-7). `result` is the `CallToolResult` the harness reads, and `rpcError` the JSON-RPC error's `code` and `message` where MCP answers one (CALL-10). | `result` or `rpcError` |
 | `tool pending BOT` | Names `BOT`'s open calls no poll has taken, oldest first, and changes nothing (CALL-3, CALL-5). | `ids` |
 | `tool lapse` | Has the `deadline` of every open call pass now (CALL-7). | `done` |
@@ -70,6 +71,11 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/stop/after-current-over-a-restart-is-cancelled-by-start` | STOP-10, STOP-8 |
 | `server/messages/gives-reads-and-takes-a-message` | MSG-1's 201 and 409, MSG-3, MSG-7, its 409 after a take included |
 | `server/messages/forgets-a-message` | MSG-13: a waiting message is forgotten and read no more, its identifier is not given again, forgetting it again or one never given answers the same, no identifier is 400, and an unknown Bot is 404 |
+| `server/steps/follow-a-task` | STEPS-1, STEPS-2, STEPS-5: a step is read as it runs and as it ends, a read after the current revision holds and answers no step, a task's end cancels the step it left running, ended steps and their output are kept across a restart, and `newsAt` is set once the host has reported |
+| `server/steps/go-with-their-message` | STEPS-5: the steps of a taken and of a forgotten message are 404 |
+| `server/steps/wake-no-watch` | STEPS-5: a report of a step changes no object of the watch |
+| `server/steps/refuses` | STEPS-1, STEPS-4: an unknown message is 404 for its steps and its stop, and a `wait` past 50 or an `after` that is no number is refused |
+| `server/steps/stops-a-waiting-message-alone` | STEPS-4: a stop of a waiting message ends it `cancelled` with no result, a repeated stop changes nothing, the next message waits on, and a message whose task began is left to its host |
 | `server/messages/refuses-a-message-it-cannot-take` | MSG-1's 404 and its identifier and content rules |
 | `server/messages/keeps-across-a-restart-and-drops-with-the-bot` | MSG-6, MSG-8 |
 | `server/folders/are-the-place-owners-alone` | DIR-1 |
@@ -158,6 +164,7 @@ What the suite does not hold, and why:
 - ACT-9 to ACT-12 need a host whose harness runs a subagent, which the reference daemon's fixture host does not: they are held by the daemon's own tests (`internal/daemon/activity_test.go`, `TestItems_*`), and the reference daemon answers no `items`, as ACT-9 lets a daemon whose host reports none.
 - ACCT-9's values come of an engine's words during a task, and are held by the daemon's own tests (`internal/daemon/accountusage_internal_test.go`).
 - ACCT-6's Bots that wait and MSG-12's reasons need a place of login folders and an engine whose login ends, and are held by the daemon's own tests (`internal/daemon/loginvalues_internal_test.go`, `internal/bot/driver_records_test.go`).
+- MSG-14's suggestion needs a harness that suggests one, and is held by the daemon's own tests (`internal/daemon/messages_test.go`, `internal/bot/driver_test.go`, `internal/bot/chat_test.go`).
 - MSG-13's account needs an engine whose account reached its limit, and is held by the daemon's own tests (`internal/daemon/accountinuse_internal_test.go`).
 - DIR-4, DIR-5 and what DIR-7 and DIR-8 answer of a folder need folders on a PC, and are held by the daemon's own tests (`internal/daemon/folders_internal_test.go`, `pkg/hostworkspace/folders_linux_test.go`, `pkg/trash`).
 - LOGIN-3's `timedOut` is not waited out, and is held by the daemon's own tests (`internal/daemon/botsignin_internal_test.go`).

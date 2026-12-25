@@ -225,3 +225,17 @@ func newHostingClient(o Options) (*hostingClient, error) {
 		now: o.Now, sleep: wait, trust: placeTrust{file: o.HostingTrustFile},
 	}, nil
 }
+
+// credentials is the host's credential as it is now, none where it cannot be read.
+func (c *hostingClient) credentials() []string {
+	return readCredential(c.credentialFile)
+}
+
+// readCredential is the credential the file at name holds, none where it cannot be read.
+func readCredential(name string) []string {
+	read, err := os.ReadFile(name)
+	if err != nil {
+		return nil
+	}
+	return []string{string(bytes.TrimSpace(read))}
+}

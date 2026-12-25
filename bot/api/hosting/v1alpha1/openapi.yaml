@@ -160,6 +160,39 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Retry" }
         "503": { $ref: "#/components/responses/Retry" }
+  /hosting/v1alpha1/bots/{name}/tasks/{task}/steps:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        description: The name of a Bot assigned to the host instance.
+        schema: { type: string, minLength: 1 }
+      - name: task
+        in: path
+        required: true
+        description: The identifier the host gave the task the steps are of.
+        schema: { type: string, pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" }
+      - $ref: "#/components/parameters/Proof"
+    put:
+      operationId: reportSteps
+      summary: Report what one bot's task did since the last report of it (STEPS-1). Since 0.12.0.
+      security: [{ credential: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StepsReport" }
+      responses:
+        "200":
+          description: The report is taken, and whether somebody reads the steps (STEPS-3).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StepsAnswer" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Retry" }
+        "503": { $ref: "#/components/responses/Retry" }
   /hosting/v1alpha1/bots/{name}/messages/{message}/environment:
     parameters:
       - name: name
@@ -216,6 +249,36 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Retry" }
+        "503": { $ref: "#/components/responses/Retry" }
+  /hosting/v1alpha1/bots/{name}/messages/{message}/suggestion:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        description: The name of a Bot assigned to the host instance.
+        schema: { type: string, minLength: 1 }
+      - name: message
+        in: path
+        required: true
+        description: The identifier of the message the task handles, interface 12's MSG-1 id.
+        schema: { type: string, pattern: "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$" }
+      - $ref: "#/components/parameters/Proof"
+    put:
+      operationId: messageSuggestion
+      summary: Hand on what a task's harness suggests the person says after one message of a bot (SUGGEST-1). Since 0.11.0.
+      security: [{ credential: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Suggestion" }
+      responses:
+        "204":
+          description: The suggestion is taken, or dropped where the place has no use for it.
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Retry" }
         "503": { $ref: "#/components/responses/Retry" }
 components:
@@ -276,6 +339,48 @@ components:
         drain: { type: boolean, description: "True while the bot is to take no new message and finish the one in hand. Absent otherwise." }
         resume: { type: string, description: "The message of the task in hand while drain is true, which the bot takes again where another host or part took it before (DRAIN-3). Absent where there is none." }
         wake: { type: integer, format: int64, minimum: 1, description: "Grows each time the login the bot's workspace was last refused for has come back, so its host asks again at once (ASSIGN-4). Absent while none has. Since 0.8.0." }
+        stopMessages:
+          type: array
+          items: { type: string, pattern: "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$" }
+          description: The messages whose task the Bot is to stop, and never to begin (STEPS-4). Absent while there is none. Since 0.12.0.
+    StepsReport:
+      type: object
+      required: [steps]
+      properties:
+        steps:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/StepContent" }
+          description: The steps that changed since the last report, none where the report says only that the harness was heard of. Since 0.12.0.
+    StepsAnswer:
+      type: object
+      required: [watched]
+      properties:
+        watched: { type: boolean, description: "True while somebody reads the steps (STEPS-3). Since 0.12.0." }
+    StepContent:
+      type: object
+      required: [id, state]
+      properties:
+        id: { type: string, pattern: "^[A-Za-z0-9_-][A-Za-z0-9._:|-]{0,127}$", description: "Names the step among its task's steps." }
+        parent: { type: string, pattern: "^[A-Za-z0-9_-][A-Za-z0-9._:|-]{0,127}$", description: "The step of the subagent this one is of." }
+        name: { type: string, maxLength: 128, description: "The tool's name." }
+        tool: { type: string, maxLength: 128, description: "The tool server's name." }
+        server: { type: boolean, description: "True for a tool of a tool server." }
+        kind: { type: string, pattern: "^[a-z][A-Za-z0-9]{0,31}$", description: "Interface 2's kind of a call, an open enumeration." }
+        label: { type: string, maxLength: 120 }
+        title: { type: string, maxLength: 120 }
+        subject: { type: string, maxLength: 200, description: "What the call acts on." }
+        command: { type: string, maxLength: 2048, description: "A command's own words, in subject's place." }
+        state: { type: string, enum: [running, done, failed, cancelled] }
+        output: { type: string, maxLength: 32768, description: "The step's output as it stands. Absent, the output a place holds stands." }
+        outputCut: { $ref: "#/components/schemas/Cut" }
+        exitCode: { type: integer }
+    Cut:
+      type: object
+      required: [at, bytes]
+      properties:
+        at: { type: integer, minimum: 0, description: "Where in the text the part left out was, in bytes." }
+        bytes: { type: integer, minimum: 0, description: "The size before the cut, in bytes." }
     Report:
       type: object
       required: [available, reason, since]
@@ -327,6 +432,11 @@ components:
         percent: { type: number, minimum: 0, maximum: 100, description: "How much of it is used, absent where the harness named none." }
         limited: { type: boolean, description: "True where the limit is reached." }
         resetsAt: { type: string, format: date-time, description: "When the window begins anew, absent where the harness named none." }
+    Suggestion:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 500 }
     MessageEnvironment:
       type: object
       required: [environment]

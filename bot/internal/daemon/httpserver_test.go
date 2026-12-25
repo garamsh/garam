@@ -141,7 +141,7 @@ type slowGive struct {
 	release chan struct{}
 }
 
-func (s slowGive) GiveMessage(string, string, string, map[string]string, []v1alpha1.MessageFile) (v1alpha1.Message, error) {
+func (s slowGive) GiveMessage(string, string, string, map[string]string, []v1alpha1.MessageFile, bool) (v1alpha1.Message, error) {
 	s.entered <- struct{}{}
 	<-s.release
 	return v1alpha1.Message{}, nil
@@ -227,4 +227,22 @@ func TestMessage_AnswersTheAccountItMovedToToThePlacesOwnerAlone_MSG13(t *testin
 			assert.Equal(t, tt.want, m.MovedTo)
 		})
 	}
+}
+
+func TestStepsAndStop_AreRefusedToAPeerThatIsNotThePlacesOwner(t *testing.T) {
+	f := newFixture(t)
+	svc := workingOn(t, f)
+	message := v1alpha1.Prefix + "/objects/Bot/reviewer/messages/m-1"
+	guest := daemon.NewHandler(svc, ownUID, nil, f.opts.Logger)
+
+	for method, path := range map[string]string{http.MethodGet: message + "/steps?wait=0", http.MethodPost: message + "/stop"} {
+		a := serve(t, guest, method, path, nil)
+
+		assert.Equal(t, http.StatusForbidden, a.status, "%s: %s", path, a.raw)
+		assert.Equal(t, v1alpha1.ErrStepsForbidden, a.body.Error)
+	}
+	assert.Equal(t, v1alpha1.MessageWaiting, messageNow(t, svc).State)
+	owner := daemon.NewHandler(svc, ownUID, []int{os.Geteuid()}, f.opts.Logger)
+	a := serve(t, owner, http.MethodGet, message+"/steps?wait=0", nil)
+	assert.Equal(t, http.StatusOK, a.status, "control: %s", a.raw)
 }

@@ -53,7 +53,7 @@ type rig struct {
 	spec       v1alpha1.SessionSpec
 }
 
-func newRig(t *testing.T) *rig {
+func newRig(t *testing.T, env ...string) *rig {
 	t.Helper()
 	r := &rig{t: t, token: "adapter-token", files: t.TempDir(), state: t.TempDir(), defaultDir: t.TempDir(), gateway: &claudetest.Gateway{}, tool: &claudetest.Server{}}
 	gateway := httptest.NewServer(r.gateway)
@@ -75,7 +75,7 @@ func newRig(t *testing.T) *rig {
 		Version:    "9.9.9",
 		DefaultDir: r.defaultDir,
 		StateDir:   r.state,
-		Env:        []string{fakeEnv + "=1"},
+		Env:        append([]string{fakeEnv + "=1"}, env...),
 	})
 	srv := httptest.NewServer(adapter)
 	t.Cleanup(srv.Close)
@@ -137,6 +137,13 @@ func (r *rig) runWith(session string, task v1alpha1.TaskRequest) []v1alpha1.Even
 	r.t.Helper()
 	status, body := r.do(http.MethodPost, "sessions/"+session+"/tasks", task)
 	require.Equal(r.t, http.StatusAccepted, status, string(body))
+
+	return r.ended(session, task.ID)
+}
+
+// ended returns the events of the session's task, once it ended.
+func (r *rig) ended(session, task string) []v1alpha1.Event {
+	r.t.Helper()
 	var events []v1alpha1.Event
 	var after uint64
 	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); {
@@ -146,15 +153,15 @@ func (r *rig) runWith(session string, task v1alpha1.TaskRequest) []v1alpha1.Even
 		require.NoError(r.t, json.Unmarshal(body, &page))
 		after = page.Next
 		for _, e := range page.Events {
-			if e.Task == task.ID {
+			if e.Task == task {
 				events = append(events, e)
 			}
-			if e.Task == task.ID && e.Type == v1alpha1.EventTaskDone {
+			if e.Task == task && e.Type == v1alpha1.EventTaskDone {
 				return events
 			}
 		}
 	}
-	r.t.Fatalf("task %s did not end; events %+v", task.ID, events)
+	r.t.Fatalf("task %s did not end; events %+v", task, events)
 
 	return nil
 }

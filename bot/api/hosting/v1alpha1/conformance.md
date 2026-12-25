@@ -61,6 +61,7 @@ Each case is a subtest of `TestServer`.
 | SUGGEST-1 to SUGGEST-3 | None: the reference keeps no message. The daemon's own tests hold them (`internal/daemon/messages_test.go`), and `TestCheckSuggestion_SUGGEST1` the rule for the text |
 | ENV-4 | None: the reference keeps no message's end. The daemon's own tests hold it (`internal/daemon/messages_test.go`) |
 | DRAIN-2 | `DRAIN-1/a pending stop marks the bot to drain, wakes a held read, and a start clears it`, `DRAIN-2/the end of the task in hand completes the pending stop` |
+| DRAIN-3 | `resume`, in `DRAIN-1/a pending stop marks the bot to drain, wakes a held read, and a start clears it`. What the client does with it is held by its own tests (`internal/bot/`) |
 | PLACE-1 | `PLACE-1/the assignment of a host at a PC says so, and no other does` |
 | LIMIT-1 | `LIMIT-1/an instance past its request limit is answered 429, refused requests counted`, with another instance as its control |
 | SEC-1 | `SEC-1/a refusal carries no credential`. What a server logs is the production servers' tests' |

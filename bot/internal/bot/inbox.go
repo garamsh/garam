@@ -95,6 +95,31 @@ func (b *Inbox) first() (Message, bool, error) {
 	return Message{}, false, nil
 }
 
+// Give answers the message id, and false where the inbox does not hold it or gives it no more.
+func (b *Inbox) Give(id string) (Message, bool, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if !ValidTaskID(id) || b.finished[id] {
+		return Message{}, false, nil
+	}
+	content, err := b.read(id)
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errTooLarge) {
+		return Message{}, false, nil
+	}
+	if err != nil {
+		return Message{}, false, err
+	}
+
+	return Message{ID: id, Content: Instruction(content)}, true, nil
+}
+
+// InboxHolds reports whether the inbox of dir holds the message id, or may.
+func InboxHolds(dir, id string) bool {
+	_, err := os.Lstat(filepath.Join(dir, id))
+
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
 var errTooLarge = errors.New("the message is larger than the inbox takes")
 
 func (b *Inbox) read(name string) ([]byte, error) {

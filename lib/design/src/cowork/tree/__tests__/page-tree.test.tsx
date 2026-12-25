@@ -46,8 +46,8 @@ describe("the tree of pages", () => {
   it("indents a row by its depth alone", () => {
     tree({ current: "a1" });
 
-    expect(row(/Alpha/).style.paddingLeft).toBe("20px");
-    expect(row(/Child/).style.paddingLeft).toBe("34px");
+    expect(row(/Alpha/).style.paddingLeft).toBe("12px");
+    expect(row(/Child/).style.paddingLeft).toBe("32px");
   });
 
   it("draws the icon the app gives a row's kind", () => {
@@ -146,12 +146,13 @@ describe("the tree of pages", () => {
     expect(screen.getAllByTitle("shareChanged")).toHaveLength(1);
   });
 
-  it("holds each page's four moves in its menu, with their keys", async () => {
+  it("holds a page inside and each page's four moves in its menu", async () => {
     tree({ current: "b" });
     await userEvent.click(
       screen.getAllByRole("button", { name: "pageMenu" })[1],
     );
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "block.subpage",
       "moveUpAlt ↑",
       "moveDownAlt ↓",
       "moveInAlt →",
@@ -199,7 +200,7 @@ describe("the tree of pages", () => {
   it("opens a row's menu from the keyboard with the menu key", () => {
     tree();
     fireEvent.keyDown(row(/Alpha/), { key: "ContextMenu" });
-    expect(screen.getAllByRole("menuitem")).toHaveLength(4);
+    expect(screen.getAllByRole("menuitem")).toHaveLength(5);
   });
 
   it("gives a reader no +, no menu and no move", () => {

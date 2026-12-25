@@ -25,7 +25,8 @@ func (s *Server) StartMessageTask(name, summary, message string) error {
 	if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; !ok {
 		return errors.New("no such Bot")
 	}
-	if s.stopped[name] || s.stopping[name] {
+	resumes := message != "" && s.awaited[name] == message && s.activityLocked(name).Current == nil
+	if s.stopped[name] || s.stopping[name] && !resumes {
 		return errors.New("a stopped or stopping Bot takes no new message")
 	}
 	s.endTaskLocked(name, v1alpha1.OutcomeCancelled, nil)

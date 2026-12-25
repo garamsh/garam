@@ -391,3 +391,62 @@ func TestAccountFailed_AnExhaustedClaudeFolderEndsTheRunAndTheRetryStartsOnTheNe
 	require.NoError(t, err)
 	assert.Equal(t, second, got.ID, "the next start runs on the next enabled folder")
 }
+
+func TestWorkspaceGoesOn_NoAccountChosenMeanwhileCutsItsTaskShort(t *testing.T) {
+	const harness = "claude-code"
+	for name, c := range map[string]struct {
+		works, reported bool
+		after           time.Duration
+		moves           bool
+	}{
+		"before its host reports the task":     {works: true},
+		"once its host reported it":            {works: true, reported: true},
+		"where it runs none":                   {moves: true},
+		"where its message came to no host":    {works: true, after: awaitedMost, moves: true},
+		"where a task that waits was reported": {reported: true, moves: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, store, recorder, now, second := accountPlace(t)
+			s.guard = &LoginGuard{}
+			require.NoError(t, store.Use(harness, second))
+			account, err := s.engineAccount("mira")
+			require.NoError(t, err)
+			require.Equal(t, second, account.ID)
+			// The workspace that runs is of the account of before.
+			s.WorkspaceGoesOn("mira", accounts.DefaultID, c.works)
+			if c.reported {
+				startTask(t, s, "mira", "m1")
+				assert.Equal(t, accounts.DefaultID, s.ranOn["mira"].account, "a limit it meets is that account's")
+			}
+			*now = now.Add(c.after)
+			move := func() []string {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				s.moveBotsLocked(harness)
+				return recorder.seen()
+			}
+			if c.moves {
+				assert.NotEmpty(t, move())
+				return
+			}
+			assert.Empty(t, move())
+			if !c.reported {
+				startTask(t, s, "mira", "m1")
+			}
+			require.NoError(t, s.ReportTask("instance-1", "mira", "t-m1", hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: "m1"}))
+			assert.NotEmpty(t, move(), "it moves once the task has ended")
+		})
+	}
+	t.Run("where its next workspace was refused as it runs", func(t *testing.T) {
+		s, _, _, _, _ := accountPlace(t)
+		s.guard = &LoginGuard{}
+		s.WorkspaceGoesOn("mira", accounts.DefaultID, true)
+		startTask(t, s, "mira", "m1")
+		s.mu.Lock()
+		s.heldLocked("mira", true)
+		s.mu.Unlock()
+		require.False(t, s.worksLocked("mira"))
+		s.WorkspaceGoesOn("mira", accounts.DefaultID, true)
+		assert.True(t, s.worksLocked("mira"))
+	})
+}

@@ -64,7 +64,10 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/activity/records-the-current-and-finished-tasks` | ACT-2, ACT-4's links, ACT-6's delete, ACT-7, ACT-8 |
 | `server/activity/keeps-24-hours` | ACT-5 |
 | `server/activity/keeps-200` | ACT-5 |
-| `server/activity/is-dropped-by-a-restart-which-completes-a-pending-stop` | ACT-6, STOP-10 |
+| `server/activity/is-dropped-by-a-restart-which-completes-a-pending-stop` | ACT-6, STOP-10 of a task of no message |
+| `server/stop/after-current-waits-for-a-messages-task-over-a-restart` | STOP-10, STOP-7 |
+| `server/stop/after-current-completes-over-a-restart-once-the-message-has-its-end` | STOP-10 |
+| `server/stop/after-current-over-a-restart-is-cancelled-by-start` | STOP-10, STOP-8 |
 | `server/messages/gives-reads-and-takes-a-message` | MSG-1's 201 and 409, MSG-3, MSG-7, its 409 after a take included |
 | `server/messages/forgets-a-message` | MSG-13: a waiting message is forgotten and read no more, its identifier is not given again, forgetting it again or one never given answers the same, no identifier is 400, and an unknown Bot is 404 |
 | `server/messages/refuses-a-message-it-cannot-take` | MSG-1's 404 and its identifier and content rules |

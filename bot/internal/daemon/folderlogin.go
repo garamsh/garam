@@ -324,7 +324,8 @@ func (s *service) loginWaits(ctx context.Context, name, account string) (why str
 	if err != nil {
 		return "the accounts of the engine cannot be read", false
 	}
-	if slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == account && a.State == accounts.StateExpired }) {
+	// One removed while its Bot's task ran on is asked nothing of, which would make its login folder again.
+	if !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == account && a.State != accounts.StateExpired }) {
 		return needsSignIn, true
 	}
 

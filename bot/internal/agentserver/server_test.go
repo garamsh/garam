@@ -3,6 +3,7 @@ package agentserver_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -89,5 +90,81 @@ func TestServer_ForgetsAConversationBetweenTheRunsBesideIt(t *testing.T) {
 
 		assert.Equal(t, http.StatusNoContent, <-forgotten)
 		assert.Equal(t, []string{"one begins", "one ends", "forget begins", "forget ends", "two begins", "two ends"}, h.did)
+	})
+}
+
+// chatty is a harness whose one run reports events.
+type chatty struct {
+	stepped
+
+	events []v1alpha1.Event
+}
+
+func (h *chatty) Start(v1alpha1.SessionSpec) (agentserver.Session, error) { return h, nil }
+
+func (h *chatty) Run(_ context.Context, _ v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string) {
+	for _, e := range h.events {
+		emit(e)
+	}
+
+	return v1alpha1.OutcomeCompleted, ""
+}
+
+func TestServer_ForgetsTheOldestInputsAndOutputsPastWhatASessionKeeps(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		output := strings.Repeat("a", 30<<10)
+		input := json.RawMessage(`{"content":"` + strings.Repeat("b", 30<<10) + `"}`)
+		h := &chatty{events: []v1alpha1.Event{
+			{Type: v1alpha1.EventMessage, Text: "said"},
+			{Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: "c", Input: input}},
+		}}
+		for range 150 {
+			h.events = append(h.events,
+				v1alpha1.Event{Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "c", Output: output}},
+				v1alpha1.Event{Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: "c", Input: input}})
+		}
+		server := agentserver.New(h, agentserver.Config{Token: func() ([]byte, error) { return []byte("token"), nil }})
+		do := func(method, path, body string) *httptest.ResponseRecorder {
+			r := httptest.NewRequest(method, v1alpha1.PathPrefix+path, strings.NewReader(body))
+			r.Header.Set("Authorization", "Bearer token")
+			w := httptest.NewRecorder()
+			server.ServeHTTP(w, r)
+
+			return w
+		}
+		require.Equal(t, http.StatusCreated, do(http.MethodPut, "sessions/s", `{"bot":{"name":"mira"},"model":{"userLogin":true}}`).Code)
+		require.Equal(t, http.StatusAccepted, do(http.MethodPost, "sessions/s/tasks", `{"id":"one","input":[{"text":"hello"}]}`).Code)
+		synctest.Wait()
+
+		var events []v1alpha1.Event
+		for after := uint64(0); ; {
+			var page v1alpha1.EventPage
+			require.NoError(t, json.Unmarshal(do(http.MethodGet, fmt.Sprintf("sessions/s/events?after=%d&wait=0", after), "").Body.Bytes(), &page))
+			if len(page.Events) == 0 {
+				break
+			}
+			events = append(events, page.Events...)
+			after = page.Next
+		}
+
+		require.Len(t, events, 303, "every event stays")
+		kept := 0
+		for i, e := range events {
+			require.Equal(t, uint64(i)+1, e.Seq)
+			if e.Call != nil {
+				kept += len(e.Call.Input)
+			}
+			if e.Result != nil {
+				kept += len(e.Result.Output)
+			}
+		}
+		assert.LessOrEqual(t, kept, 8<<20)
+		assert.Equal(t, "said", events[0].Text, "a message's words are forgotten")
+		assert.Empty(t, events[1].Call.Input)
+		assert.Equal(t, len(input), events[1].Call.InputBytes)
+		assert.Empty(t, events[2].Result.Output)
+		assert.Equal(t, &v1alpha1.Cut{Bytes: len(output)}, events[2].Result.OutputCut)
+		assert.Equal(t, output, events[300].Result.Output, "the newest output is not the one forgotten")
+		assert.JSONEq(t, string(input), string(events[301].Call.Input), "the newest input is not the one forgotten")
 	})
 }

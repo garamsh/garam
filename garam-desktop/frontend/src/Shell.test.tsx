@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import {
   act,
   cleanup,
@@ -14,7 +15,14 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { App } from "./App";
 import { LanguageProvider } from "./i18n";
 import { Kind, type Participant } from "./hub";
-import { spaceMenu, toMenu, toPeople, toOrg, toStore } from "./shellTesting";
+import {
+  leaveMenu,
+  spaceMenu,
+  toMenu,
+  toPeople,
+  toOrg,
+  toStore,
+} from "./shellTesting";
 import { orgColor, orgInitial } from "@garam/design/lib/org-color";
 import { stubCore } from "./stubCore";
 import { TASK_WAIT, taskCalls } from "./tasks";
@@ -321,13 +329,16 @@ test("folds a menu's list out under its row and back, the place marked either wa
   expect(docs.getAttribute("aria-current")).toBe("page");
   expect(docs.className).toContain("bg-sidebar-accent/60");
 
+  // The organization's Cowork is entered: its menu takes the column,
+  // and the way back returns to the rows.
   toMenu("Cowork");
-  expect(row("Cowork").getAttribute("aria-expanded")).toBe("true");
-  expect(row("My documents").getAttribute("aria-current")).toBeNull();
-  // Cowork's tree is the fold under its row, in the menu.
-  expect(
-    await within(spaceMenu()).findByRole("navigation", { name: "Acme" }),
-  ).toBeDefined();
+  expect(await within(spaceMenu()).findByRole("tree")).toBeDefined();
+  // One landmark holds it, named Cowork by the menu's own.
+  expect(within(spaceMenu()).queryByRole("navigation")).toBeNull();
+  expect(current()).toEqual(["Recent"]);
+
+  leaveMenu();
+  expect(row("My documents").getAttribute("aria-current")).toBe("page");
 });
 
 test("gives a menu with no list no fold, and keeps its list on its screen", async () => {
@@ -380,7 +391,7 @@ test("Cowork's column opens no Documents: its documents are pages there", async 
 
   toMenu("Cowork");
 
-  await within(spaceMenu()).findByRole("navigation", { name: "Acme" });
+  await within(spaceMenu()).findByRole("tree");
   expect(screen.queryByRole("button", { name: "Documents" })).toBeNull();
 });
 
@@ -472,7 +483,7 @@ test("shows one screen at a time, with no tabs and no key of theirs", async () =
   toMenu("My bots");
   toMenu("Cowork");
 
-  expect(current()).toEqual(["Cowork"]);
+  expect(current()).toEqual(["Recent"]);
   expect(screen.queryByRole("tablist", { name: "Open screens" })).toBeNull();
   expect(screen.queryByRole("button", { name: "New tab" })).toBeNull();
   for (const key of ["t", "w"]) {
@@ -487,7 +498,7 @@ test("shows one screen at a time, with no tabs and no key of theirs", async () =
     expect(typed.defaultPrevented).toBe(false);
   }
   expect(screen.queryByRole("menu")).toBeNull();
-  expect(current()).toEqual(["Cowork"]);
+  expect(current()).toEqual(["Recent"]);
 });
 
 // A space whose Cowork holds a page and whose members are named.
@@ -539,7 +550,7 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
 
   fireEvent.click(within(palette()).getByRole("option", { name: "Cowork" }));
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(current()).toEqual(["Cowork"]);
+  expect(current()).toEqual(["Recent"]);
 });
 
 test("Ctrl+K lists the person's schedules and to-dos by the group's name", async () => {
@@ -591,8 +602,10 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
       ["New chat roomCowork", "false"],
     ]);
   });
-  // A drawer is no page, so it is not found as one.
+  // A drawer is found too, as the menu shows it among the pages.
   typeIn("plans");
+  expect(options()).toEqual([["PlansCowork", "true"]]);
+  typeIn("zzz");
   expect(options()).toEqual([]);
   expect(within(palette()).getByText("Nothing found")).toBeDefined();
 
@@ -611,7 +624,8 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
         .getAttribute("aria-current"),
     ).toBe("page"),
   );
-  expect(current()).toEqual(["Cowork"]);
+  // The page is marked in the tree, and no row above it.
+  expect(current()).toEqual([]);
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
   await screen.findByRole("dialog", { name: "Find, go, create…" });
@@ -797,32 +811,110 @@ test("changes a screen on the next frame, with no fade", async () => {
   }
 });
 
-test("Cowork's row makes a page, and its menu goes home and to the trash", async () => {
+test("Cowork's menu makes a page and goes home, and its row to the trash", async () => {
   await show(searched());
   toMenu("Cowork");
   const tree = () => within(spaceMenu()).findByRole("tree");
   await tree();
 
-  // The home behind the menu offers one too.
+  // The title line's, outside the list below it.
   fireEvent.click(
-    within(spaceMenu()).getByRole("button", { name: "New page" }),
+    within(spaceMenu().parentElement!).getByRole("button", {
+      name: "New page",
+    }),
   );
   await screen.findByRole("textbox", { name: "Title" });
 
-  const choose = async (name: string) => {
-    const [more] = within(spaceMenu()).getAllByRole("button", {
-      name: "More",
-    });
-    fireEvent.keyDown(more!, { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name }));
-  };
-  await choose("Recent");
+  fireEvent.click(row("Recent"));
   expect(
     await screen.findByRole("heading", { level: 1, name: "Recent" }),
   ).toBeDefined();
-  await choose("Trash");
+
+  leaveMenu();
+  fireEvent.keyDown(
+    within(spaceMenu()).getByRole("button", { name: "Cowork menu" }),
+    { key: "Enter" },
+  );
+  expect(
+    (await screen.findAllByRole("menuitem")).map((one) => one.textContent),
+  ).toEqual(["New drawer", "Trash"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Trash" }));
   expect(await screen.findByText("The trash is empty")).toBeDefined();
 });
+
+const back = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+test("Cowork's way back leads to the screen it was entered from", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  toMenu("Teams");
+  toMenu("Cowork");
+
+  back();
+
+  expect(current()).toEqual(["Teams"]);
+});
+
+test("Cowork's way back leads to Chat once another organization is chosen", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  toMenu("Teams");
+  toMenu("Cowork");
+
+  leaveMenu();
+  toOrg("Globex");
+  await screen.findByRole("button", { name: "Globex, switch organization" });
+  toMenu("Cowork");
+  back();
+
+  await waitFor(() => expect(current()).toEqual(["Chat"]));
+});
+
+test("a window opened again leads Cowork's way back to the screen it opened on", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  const opened = current();
+  toMenu("Cowork");
+
+  back();
+
+  expect(current()).toEqual(opened);
+});
+
+test("Cowork's search finds its pages and nothing else", async () => {
+  await show(searched());
+  toMenu("Cowork");
+  await within(spaceMenu()).findByRole("tree");
+
+  fireEvent.click(screen.getByRole("button", { name: "Find in Cowork" }));
+  const found = await screen.findByRole("dialog", { name: "Find in Cowork" });
+  await within(found).findAllByRole("option");
+  expect(within(found).getByRole("option", { name: /Plans/ })).toBeDefined();
+  fireEvent.change(within(found).getByRole("combobox"), {
+    target: { value: "trash" },
+  });
+  expect(within(found).queryByRole("option", { name: /Trash/ })).toBeNull();
+});
+
+// What has the focus once the row's menu entered Cowork: the way back,
+// or the title of the drawer it made.
+test.each([
+  ["Trash", "button", "Back"],
+  ["New drawer", "textbox", "Title"],
+])(
+  "keeps the focus where the row's menu enters Cowork by %s",
+  async (item, role, name) => {
+    await show(searched());
+    const user = userEvent.setup();
+    await user.click(
+      within(spaceMenu()).getByRole("button", { name: "Cowork menu" }),
+    );
+
+    await user.click(await screen.findByRole("menuitem", { name: item }));
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole(role, { name })),
+    );
+  },
+);
 
 test("the search opened in Cowork lists pages before a word is typed", async () => {
   await show(searched());

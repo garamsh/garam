@@ -18,7 +18,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.10.0"
+const SpecRelease = "0.11.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
@@ -45,7 +45,7 @@ const (
 	ItemsSegment = "/items/"
 	// UsageSuffix follows a task's path (USAGE-1). Since 0.7.0.
 	UsageSuffix = "/usage"
-	// SuggestionSuffix follows a message's path (SUGGEST-1). Since 0.10.0.
+	// SuggestionSuffix follows a message's path (SUGGEST-1). Since 0.11.0.
 	SuggestionSuffix = "/suggestion"
 )
 
@@ -159,6 +159,9 @@ type AssignedBot struct {
 	Binding json.RawMessage `json:"binding,omitempty"`
 	// Drain is true while the bot is to take no new message and finish the one in hand (DRAIN-1).
 	Drain bool `json:"drain,omitempty"`
+	// Resume is, while Drain is true, the message of the task in hand, which the bot takes again where
+	// another part or host took it before (DRAIN-3). Since 0.10.0.
+	Resume string `json:"resume,omitempty"`
 	// Wake grows each time the login the Bot's workspace was last refused for has come back, and is 0
 	// while none has (ASSIGN-4). Since 0.8.0.
 	Wake int64 `json:"wake,omitempty"`
@@ -245,7 +248,7 @@ const MaxSuggestionBytes = 500
 
 // Suggestion is what a task's harness suggests the person says after a message (SUGGEST-1), as
 // interface 2's suggestion event carries it. It is what was said in a conversation: a place holds it in
-// memory alone and puts it in no log line, status or refusal. Since 0.10.0.
+// memory alone and puts it in no log line, status or refusal. Since 0.11.0.
 type Suggestion struct {
 	Text string `json:"text"`
 }

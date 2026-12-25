@@ -80,6 +80,9 @@ func TestServer(t *testing.T) {
 	t.Run("server/activity/keeps-24-hours", since020(activityExpires))
 	t.Run("server/activity/keeps-200", since020(activityBounded))
 	t.Run("server/activity/is-dropped-by-a-restart-which-completes-a-pending-stop", since020(activityRestart))
+	t.Run("server/stop/after-current-waits-for-a-messages-task-over-a-restart", since0380(stopOverRestart))
+	t.Run("server/stop/after-current-completes-over-a-restart-once-the-message-has-its-end", since0380(stopOverRestartEnds))
+	t.Run("server/stop/after-current-over-a-restart-is-cancelled-by-start", since0380(stopOverRestartStarted))
 	t.Run("server/messages/gives-reads-and-takes-a-message", since050(messagesGiveReadTake))
 	t.Run("server/messages/refuses-a-message-it-cannot-take", since050(messagesRefused))
 	t.Run("server/messages/keeps-across-a-restart-and-drops-with-the-bot", since050(messagesKeptAndDropped))
@@ -1218,6 +1221,64 @@ func activityRestart(t *testing.T) {
 	assert.False(t, entry.Stopping, "STOP-10")
 	assert.Nil(t, entry.Activity.Current, "ACT-6")
 	assert.Empty(t, entry.Activity.Finished, "ACT-6")
+}
+
+// since0380 skips a test of release 0.38.0 against a daemon that serves an earlier one.
+func since0380(test func(*testing.T)) func(*testing.T) {
+	return func(t *testing.T) {
+		var versions v1alpha1.Versions
+		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
+		for _, v := range versions.Versions {
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 37) {
+				t.Skipf("the daemon serves %s %s, before 0.38.0", v.Version, v.SpecRelease)
+			}
+		}
+		test(t)
+	}
+}
+
+// restartWhileStopping has a Bot's stop wait for the task of a message as the daemon restarts.
+func restartWhileStopping(t *testing.T) (bot, message string) {
+	t.Helper()
+	bot, message = unique("mira"), unique("work")
+	putBot(t, bot, "")
+	require.Equal(t, http.StatusCreated, give(t, bot, message, "one").status)
+	run(t, "task", "start", bot, "a-task", "--message", message)
+	require.True(t, stop(t, bot, "?mode=after-current").Stopping, "control: it waits for the task")
+	run(t, "restart")
+	entry := getEntry(t, "Bot", bot)
+	require.True(t, entry.Stopping, "STOP-10")
+	require.False(t, entry.Stopped, "STOP-10")
+	require.Nil(t, entry.Activity.Current, "ACT-6")
+	return bot, message
+}
+
+func stopOverRestart(t *testing.T) {
+	bot, message := restartWhileStopping(t)
+	run(t, "task", "start", bot, "a-task", "--message", message)
+	assert.True(t, getEntry(t, "Bot", bot).Stopping, "STOP-10: the task is in hand again")
+	run(t, "message", bot, message, v1alpha1.OutcomeDone, "it is done")
+	run(t, "task", "end", bot, v1alpha1.OutcomeDone)
+	entry := getEntry(t, "Bot", bot)
+	assert.True(t, entry.Stopped, "STOP-7")
+	assert.False(t, entry.Stopping, "STOP-7")
+	assert.Equal(t, "it is done", messageOf(t, bot, message).Result)
+}
+
+func stopOverRestartEnds(t *testing.T) {
+	bot, message := restartWhileStopping(t)
+	run(t, "message", bot, message, v1alpha1.OutcomeDone, "it is done")
+	require.Eventually(t, func() bool { return getEntry(t, "Bot", bot).Stopped }, 5*time.Second, 50*time.Millisecond, "STOP-10")
+	assert.False(t, getEntry(t, "Bot", bot).Stopping)
+}
+
+func stopOverRestartStarted(t *testing.T) {
+	bot, _ := restartWhileStopping(t)
+	got := api(t, http.MethodPost, "/objects/Bot/"+bot+"/start", nil)
+	require.Equal(t, http.StatusOK, got.status, got.raw)
+	entry := getEntry(t, "Bot", bot)
+	assert.False(t, entry.Stopping, "STOP-8")
+	assert.False(t, entry.Stopped, "STOP-8")
 }
 
 // since0150 skips a test of the login session that names a Bot, release 0.15.0's, against a daemon

@@ -120,12 +120,24 @@ export function unmappedRefusalCopy(message: string): string {
  * instead.
  */
 const BY_REASON: Record<string, () => string> = {
+  account_absent: () =>
+    "No account uses this address. Enter a name to create one.",
+  account_closing: () =>
+    "This account is set to be deleted. Sign in and keep it to go on.",
+  account_erasing: () => "This account is being deleted.",
+  account_exists: () => "An account already uses this address.",
+  age_unconfirmed: () =>
+    "Confirm that you are 14 or older to create an account.",
   bot_not_connected: () =>
     "The cluster this bot runs on isn't connected to garam right now. It reconnects by itself; try again in a moment.",
   change_not_applied: () =>
     "Your change is saved but not yet in effect. Wait a moment and check again; don't repeat the request.",
   change_refused: () =>
     "Your change is saved but the policy service refused it, so it will not take effect on its own. Don't repeat the request; ask whoever runs garam to look at it.",
+  code_rejected: () =>
+    "That code isn't right or is no longer good. Check it, or send another.",
+  email_required: () =>
+    "Create an account with an email address, Google or Apple.",
   invitation_accepted: () =>
     "This invitation has already been used. Ask an admin of the organization for a new one.",
   invitation_expired: () =>
@@ -151,6 +163,7 @@ const BY_REASON: Record<string, () => string> = {
     "This garam doesn't serve previews of a bot's ports. Whoever runs garam sets it up.",
   plugins_unsupported: () =>
     "This bot's cluster doesn't take workspace plugins yet: its definitions are older than interface 1 release 0.15.0, or garam can't tell which they are. Whoever runs the cluster upgrades them.",
+  sign_in_again: () => "Sign in again to do this.",
   suspend_self: () =>
     "You can't suspend yourself. Ask another owner or admin to do it.",
 };

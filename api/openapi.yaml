@@ -185,6 +185,8 @@ paths:
         with it by the callback that completes, and expires with it. It
         travels in the form body so a path that names an invitation
         reaches no URL (ADR-0006), and nothing in the answer repeats it.
+        `ageConfirmed` is held beside it, and only the callback that
+        would make a new account reads it.
       security: []
       parameters:
         - $ref: '#/components/parameters/provider'
@@ -224,6 +226,15 @@ paths:
         cannot carry a 503 a browser would show. The first request that
         needs the user in the policy service waits on it again
         (ADR-0165).
+
+        A sign-in that finds no account makes one only where the login
+        was started with `ageConfirmed` true. Otherwise nothing is made,
+        neither an account nor a session, and it redirects to the site's
+        `/register?age=required`, with the path the login was started
+        with in `continue` where there was one; the person confirms
+        their age there and starts the login again. An account whose
+        erasing has begun is not signed in, and is sent to the site's
+        `/login?error=account_erasing`.
       security: []
       parameters:
         - $ref: '#/components/parameters/provider'
@@ -308,7 +319,9 @@ paths:
         Public endpoint naming the sign-in providers the server has
         registered. A name absent from the list has no login route:
         `/v1/auth/login/{provider}` is generic and answers 404 for a
-        provider nothing registered.
+        provider nothing registered. `email` is not a provider: it is in
+        the list where this garam mails codes to sign up with
+        (`requestEmailCode`), and has no login route.
       security: []
       responses:
         '200':
@@ -337,6 +350,14 @@ paths:
         share, so this answers 429 under load rather than hashing
         (ADR-0030's shape). The account is a local one, distinct from
         any account the same person holds through a provider.
+
+        Without `ageConfirmed` true it is refused 400 `age_unconfirmed`,
+        and nothing is made. Where this garam mails codes, a new account
+        has an email address or a provider's, and this is refused 409
+        `email_required`, with an invitation as without one (ADR-0421).
+        A body that is not `application/json` is 415, and one another
+        site's page sent, by its `Origin`, is 403; a client that sends
+        no `Origin` is served.
       security: []
       requestBody:
         required: true
@@ -355,9 +376,13 @@ paths:
                 $ref: '#/components/schemas/PasswordRegistrationResult'
         '400':
           $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
         '409':
+          $ref: '#/components/responses/Error'
+        '415':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/Error'
@@ -365,7 +390,7 @@ paths:
     post:
       operationId: loginPassword
       tags: [auth]
-      summary: Sign in with a username and a password.
+      summary: Sign in with a username or an email address and a password.
       description: >-
         Verifies the password against the stored Argon2id verifier and
         sets the `garam_session` cookie. A wrong password and a username
@@ -373,6 +398,11 @@ paths:
         body — because telling them apart publishes the account list
         (ADR-0041). Verifications live at one time are bounded, so this
         answers 429 under load rather than hashing (ADR-0030's shape).
+        An account whose erasing has begun is refused 409
+        `account_erasing`, once its password was right. A body that is
+        not `application/json` is 415, and one another site's page sent,
+        by its `Origin`, is 403; a client that sends no `Origin` is
+        served.
       security: []
       requestBody:
         required: true
@@ -390,6 +420,127 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/auth/email/code:
+    post:
+      operationId: requestEmailCode
+      tags: [auth]
+      summary: Mail a code that proves an email address.
+      description: >-
+        Mails eight digits to the address and answers the `flow` that
+        `verifyEmailCode` takes with them (ADR-0421). It signs nobody in
+        and makes nothing.
+
+        **Whether the address has an account is in no answer**: this
+        does not look, so the answer, the mail and the time taken are
+        the same for one that has and one that has not. Only who holds
+        the mailbox learns it, from `verifyEmailCode`.
+
+        The address is ASCII; its letters are made small and the spaces
+        round it dropped before it is mailed to, and any other is 400.
+        Where this garam sends no mail it is 409 `mail_unconfigured`,
+        and an address that bounced or reported garam's mail as spam is
+        409 `mail_suppressed`. Codes are counted by address, by client
+        and for the deployment, and past a bound the answer is 429. A
+        mail the service refused or could not be reached for is 503
+        `mail_failed`. A body that is not `application/json` is 415, and
+        one another site's page sent, by its `Origin`, is 403; a client
+        that sends no `Origin` is served.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailCodeRequest'
+      responses:
+        '202':
+          description: The mail service took the mail.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailCodeSent'
+        '400':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/auth/email/verify:
+    post:
+      operationId: verifyEmailCode
+      tags: [auth]
+      summary: Make an account or replace its password with a mailed code, and sign in.
+      description: >-
+        With `nickname` it makes the account of the address, and without
+        one it replaces the password of the account there is; either
+        sets the `garam_session` cookie (ADR-0421). Replacing the
+        password ends every other sign-in of the account and every other
+        code of its address, and is told to the address by mail.
+
+        A code is good once, until its `expiresAt` and for five tries. A
+        wrong one, one that lapsed or is spent, another address and an
+        unknown `flow` are one refusal, 401 `code_rejected`. With a
+        right code, a `nickname` for an address that has an account is
+        409 `account_exists`, and none for an address that has no
+        account is 409 `account_absent`: nothing has changed then and
+        the code is still good, so a client asks the person and sends it
+        again the other way. An account whose erasing has begun is 409
+        `account_erasing`.
+
+        What the request says by itself is refused before the code is
+        looked at, which costs no try: an address or a password out of
+        bounds is 400, and a `nickname` without `ageConfirmed` true is
+        400 `age_unconfirmed`. Passwords hashed at one time are bounded,
+        so this answers 429 under load. A body that is not
+        `application/json` is 415, and one another site's page sent, by
+        its `Origin`, is 403; a client that sends no `Origin` is served.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailCodeVerification'
+      responses:
+        '200':
+          description: The password was replaced; the user, with the session cookie set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '201':
+          description: The account was made; the user, with the session cookie set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '415':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/Error'
@@ -944,6 +1095,81 @@ paths:
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
+  /v1/me/deletion:
+    get:
+      operationId: getMyDeletion
+      tags: [auth]
+      summary: Read what deleting the signed-in user's account would do, and whether it is due.
+      description: >-
+        Before a deletion was asked for it is what stands in its way and
+        what it ends; after, `dueAt` is when the account is erased
+        (ADR-0420). Only a browser session may call it: a CLI's or a
+        desktop's session answers 403, and a bot's token names no
+        session and answers 401.
+      responses:
+        '200':
+          description: The deletion of the account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletion'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: requestMyDeletion
+      tags: [auth]
+      summary: Ask for the signed-in user's account to be deleted.
+      description: >-
+        Cuts the account off now and erases it at the `dueAt` it answers
+        (ADR-0420). Every sign-in of the account ends, this one and its
+        cookie included, the person is suspended in every organization,
+        and the apps they connected for one are disconnected. Until it
+        is erased a new sign-in reaches this resource and `logout` alone;
+        any other route refuses it 403 `account_closing`. Asked again it
+        answers the same date.
+
+        Only a browser session whose person signed in within the last
+        ten minutes may ask, by whichever way they sign in: an older one
+        is refused 403 `sign_in_again`, and any other session as
+        `getMyDeletion` refuses it. The one active owner of an
+        organization is refused 409 `last_owner` with the
+        `organizations`, whether or not anybody else is in them: they
+        are handed over or deleted first. Nothing has changed then.
+      responses:
+        '200':
+          description: The account is cut off, with the session cookie cleared.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionDue'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: cancelMyDeletion
+      tags: [auth]
+      summary: Keep the signed-in user's account.
+      description: >-
+        Takes the deletion back until erasing begins, past its date as
+        well, and does nothing where none was asked for. The person has
+        their organizations again, except where an administrator
+        suspended them. The sign-ins and the app connections it ended do
+        not come back (ADR-0420). Once erasing has begun it is refused
+        409 `account_erasing`. It is called as `getMyDeletion` is.
+      responses:
+        '204':
+          description: The account is kept.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
   /v1/me/password:
     put:
       operationId: changeMyPassword
@@ -1080,7 +1306,10 @@ paths:
       operationId: createOrg
       tags: [org]
       summary: Create an organization.
-      description: The creator becomes the org's first `owner`.
+      description: >-
+        The creator becomes the org's first `owner`. An account whose
+        deletion was asked for makes none, also beside the request that
+        asks: 403 `account_closing`.
       requestBody:
         required: true
         content:
@@ -1097,6 +1326,8 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '403':
           $ref: '#/components/responses/Error'
     get:
       operationId: listOrgs
@@ -8372,6 +8603,8 @@ paths:
         not be reached for is answered 503 `mail_failed`, and the
         invitation it would have carried is deleted (garam-server
         ADR-0359).
+        An account whose deletion was asked for invites nobody: 403
+        `account_closing`.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -8479,6 +8712,8 @@ paths:
         another account holding a verified email is refused 403
         `invitation_other_account`; an account holding none accepts it
         as it would a link (garam-server ADR-0359).
+        An account whose deletion was asked for accepts none: 403
+        `account_closing`.
       parameters:
         - name: token
           in: path
@@ -16531,6 +16766,9 @@ components:
       properties:
         username:
           type: string
+          description: >-
+            The account's username, or the address of an account made
+            with an email address: a value with `@` is an address.
           example: alice
         password:
           type: string
@@ -16581,6 +16819,102 @@ components:
           description: >-
             At least 15 characters, at most 128 bytes. Handled as the
             login password is: never returned, logged, or echoed.
+        ageConfirmed:
+          $ref: '#/components/schemas/AgeConfirmed'
+    AgeConfirmed:
+      type: boolean
+      description: >-
+        Whether the person confirmed that they are of the age an account
+        takes, 14 or older. A request that makes an account is refused
+        400 `age_unconfirmed` unless it is true. It is not kept.
+    EmailCodeRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          example: alice@example.com
+    EmailCodeSent:
+      type: object
+      required: [flow, expiresAt]
+      properties:
+        flow:
+          type: string
+          description: >-
+            What `verifyEmailCode` takes with the code. A client keeps it
+            in memory alone: not in a URL, a cookie or a store.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the code is no longer good.
+    EmailCodeVerification:
+      type: object
+      required: [email, flow, code, password]
+      properties:
+        email:
+          type: string
+          description: The address `flow` was answered for.
+          example: alice@example.com
+        flow:
+          type: string
+        code:
+          type: string
+          description: The eight digits of the mail; spaces in it are dropped.
+          example: 1234 5678
+        password:
+          type: string
+          format: password
+          description: >-
+            The new password, bounded and handled as at registration.
+        nickname:
+          type: string
+          description: >-
+            The name of the account to make. Absent, the password of the
+            account there is is replaced.
+        ageConfirmed:
+          $ref: '#/components/schemas/AgeConfirmed'
+    AccountDeletion:
+      type: object
+      required: [handOver, connections]
+      properties:
+        dueAt:
+          type: string
+          format: date-time
+          description: >-
+            When the account is erased; absent where no deletion was
+            asked for. One that is past with `handOver` not empty is held
+            up by those organizations.
+        handOver:
+          type: array
+          description: >-
+            The organizations the person is the one active owner of. The
+            deletion waits until each is handed over or deleted.
+          items:
+            $ref: '#/components/schemas/OwnedOrganization'
+        connections:
+          type: integer
+          minimum: 0
+          description: >-
+            How many apps the person connected for an organization, which
+            asking disconnects.
+    AccountDeletionDue:
+      type: object
+      required: [dueAt]
+      properties:
+        dueAt:
+          type: string
+          format: date-time
+          description: When the account is erased.
+    OwnedOrganization:
+      type: object
+      required: [slug, name]
+      properties:
+        slug:
+          type: string
+          description: The organization's identifier, as its path names it.
+          example: acme
+        name:
+          type: string
     PasswordRegistrationResult:
       type: object
       description: >-
@@ -17543,6 +17877,12 @@ components:
             The path on the site to land on once signed in: a console
             path, or the issuer's authorization request the site's
             `/login` was sent to continue to (ADR-0340).
+        ageConfirmed:
+          type: boolean
+          description: >-
+            Whether the person confirmed on the page they come from that
+            they are of the age an account takes, 14 or older. It is not
+            kept, and changes nothing for an account there is.
     OAuthFormCallback:
       type: object
       properties:
@@ -21319,14 +21659,30 @@ components:
             sign-in email is another; `mail_unconfigured`, on the 409
             that refuses an `email` where this garam sends no mail;
             `mail_suppressed`, on the 409 that refuses an address that
-            bounced or reported garam's mail as spam;
+            bounced or reported garam's mail as spam, for a code to sign
+            in with as well;
             `mail_rate_limited`, on the 429 that refuses an
             organization's mail past its hourly bound; `mail_failed`,
             on the 503 that says the mail service refused the mail or
             could not be reached.
+            Accounts: `age_unconfirmed`, on the 400 that refuses making
+            an account for a person who did not confirm their age;
+            `email_required`, on the 409 that refuses making an account
+            with a username where this garam mails codes;
+            `code_rejected`, on the 401 that refuses a mailed code,
+            whatever is wrong with it; `account_exists` and
+            `account_absent`, on the 409s that say an address has an
+            account already or has none, to who gave its code;
+            `sign_in_again`, on the 403 that refuses deleting an account
+            to a sign-in older than ten minutes; `account_closing`, on
+            the 403 that refuses everything but `/v1/me/deletion` and
+            signing out to an account whose deletion was asked for;
+            `account_erasing`, on the 409 that refuses signing in to one
+            whose erasing has begun, or keeping it (ADR-0420, ADR-0421).
             Members: `last_owner`, on the 409 that refuses leaving,
             removing, demoting or suspending the organization's last
-            owner who is not suspended; `suspend_self`, on the 409 that
+            owner who is not suspended, and on the one that refuses
+            deleting the account of one, with `organizations`; `suspend_self`, on the 409 that
             refuses suspending the caller.
             Names: `name.unseen`, on the 400 that refuses the nickname
             of a person or the name of a bot, a group or a project for a
@@ -21391,6 +21747,13 @@ components:
             what the request changed. A client
             that cannot repeat the request reads from it what was
             stored and goes on. Present only with those reasons.
+        organizations:
+          type: array
+          description: >-
+            The organizations that stand in the way of deleting an
+            account. Present with `last_owner` from `requestMyDeletion`.
+          items:
+            $ref: '#/components/schemas/OwnedOrganization'
         limit:
           type: integer
           format: int64

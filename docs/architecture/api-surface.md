@@ -134,7 +134,8 @@ none joins nothing and takes a slot in the bound password sign-ins
 share, so it answers 429 under load (garam-server's ADR-0353, which
 supersedes [ADR-0041](./adr/0041-a-password-is-garams-own-credential-verified-by-argon2id.md)'s
 invitation-only registration).
-Decided, not built: `POST /v1/auth/email/code` and
+In the specification, and not built in garam-server until it pins the
+revision that carries it: `POST /v1/auth/email/code` and
 `POST /v1/auth/email/verify` carry no credential either, make an email
 account or replace its password by a mailed code, the first answering
 alike whether or not the address has an account; both take JSON alone,
@@ -146,6 +147,10 @@ to ask for the account's deletion, refuses who is the one active owner
 of an organization, and is the one route beside signing out that a
 session of an account so asked for reaches
 ([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)).
+An account is made only for a person who confirmed they are of the age
+it takes: a password registration, a code with a name and a provider's
+first sign-in each carry `ageConfirmed`, and the server refuses to make
+one without it, whatever a page asked. It is not kept.
 The same session is accepted as `Authorization: Bearer <token>` wherever
 the cookie is, which is how the CLI presents its own, and a request
 carrying an `Authorization` header is read by that header alone. The CLI

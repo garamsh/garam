@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // Profile is how the bridge runs one harness's ACP agent (ADR 0048 decision 2): its command, and
@@ -44,6 +46,16 @@ type Profile struct {
 	// agent starts, with the environment the agent is given. Nil, the agent reads the login where the
 	// daemon wrote it. Its error carries no part of a credential.
 	Prepare func(env []string) error
+	// Kinds is what each of the agent's own tools does, by its name (STEP-1). A tool not named here is
+	// of the kind other.
+	Kinds map[string]v1alpha1.ToolKind
+	// TitledTools says a call with no name carries the tool's name as its first title.
+	TitledTools bool
+	// WholeOutput says a running call's content is all the output so far.
+	WholeOutput bool
+	// ResultDirs are the directories the agent saves a large result in, of the environment it is
+	// given. Nil, they are not known.
+	ResultDirs func(env []string) []string
 	// ServerNamedTools says the agent names a tool of an MCP server <server>_<tool>, with no mark of
 	// its own that it is one (STEP-1).
 	ServerNamedTools bool
@@ -76,6 +88,7 @@ var codex = Profile{
 	Harness:   "codex",
 	Command:   []string{"codex-acp"},
 	LoginEnv:  []string{"CODEX_HOME"},
+	Kinds:     codexKinds,
 	ConfigDir: codexHome,
 	Records:   ".codex/sessions",
 	Gateway: func(home, base, _ string) ([]string, error) {
@@ -105,6 +118,10 @@ var codex = Profile{
 var opencode = Profile{
 	Harness:          "opencode",
 	ServerNamedTools: true,
+	Kinds:            opencodeKinds,
+	TitledTools:      true,
+	WholeOutput:      true,
+	ResultDirs:       opencodeResultDirs,
 	Command:          []string{"opencode", "acp"},
 	Prepare:          prepareOpencodeLogin,
 	ConfigDir:        opencodeConfigDir,

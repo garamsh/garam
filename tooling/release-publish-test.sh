@@ -188,6 +188,49 @@ run "$work/dist" "${free}https://dl.test/garam/index.json 404
 " "$work/pin-short"
 refused "a pin directory with no signature"
 
+# What an app updates itself from: signed by the public key it goes out
+# with the rest, and otherwise nothing does.
+mkdir -m 700 "$work/gpg"
+mkdir "$work/programs"
+for name in acp-adapter claude-adapter garam-bot garam-desktop sluice; do
+	echo "$name" >"$work/programs/$name"
+done
+printf '{"runnerProtocols":{"oldest":1,"newest":1},"data":{"app":{"writes":1,"oldestReader":1},"daemon":{"writes":1,"oldestReader":1}},"release":{"follows":"0.0.0","systemPart":1,"urgent":null}}' >"$work/facts"
+gpg --homedir "$work/gpg" --batch --quiet --passphrase '' --quick-generate-key 'test <test@example.invalid>' ed25519 sign 1d 2>/dev/null
+gpg --homedir "$work/gpg" --batch --quiet --armor --export >"$work/public.asc"
+PACKAGES_PUBLIC_KEY_FILE=$work/public.asc
+export PACKAGES_PUBLIC_KEY_FILE
+# update <dist> <version>: the packages beside an unsigned update.
+update() {
+	cp -r "$work/dist" "$1"
+	"$root/tooling/update-bundle.sh" make "$2" 2026-12-26T00:00:00Z "$work/facts" "$work/programs" "$1" >/dev/null
+}
+sign() {
+	gpg --homedir "$work/gpg" --batch --quiet --detach-sign --output "$1/update.json.sig" "$1/update.json"
+}
+printf '{"releases":[]}' >"$work/index-body"
+every="${free}https://dl.test/garam/0.1.0/garam-0.1.0-linux-amd64.tar.gz 404
+https://dl.test/garam/0.1.0/garam-0.1.1-linux-amd64.tar.gz 404
+https://dl.test/garam/0.1.0/update.json 404
+https://dl.test/garam/0.1.0/update.json.sig 404
+https://dl.test/garam/index.json 404
+"
+update "$work/dist-update" 0.1.0
+run "$work/dist-update" "$every"
+refused "an update nobody signed"
+sign "$work/dist-update"
+run "$work/dist-update" "$every"
+test "$status" -eq 0 || fail "a signed update was refused: $(tail -n 1 "$work/out")"
+test "$(grep -c 's3 cp' "$work/aws.log")" -eq 6 || fail "expected six uploads with an update"
+grep -q 's3://releases/garam/0.1.0/update.json.sig ' "$work/aws.log" || fail "the update's signature was not sent"
+rm "$work/dist-update/update.json"
+run "$work/dist-update" "$every"
+refused "an update without its update.json"
+update "$work/dist-other" 0.1.1
+sign "$work/dist-other"
+run "$work/dist-other" "$every"
+refused "the update of another version"
+
 if env -u AWS_SECRET_ACCESS_KEY PATH="$work/bin:$PATH" STUB_DIR="$work" \
 	RELEASES_ENDPOINT=x RELEASES_BUCKET=x RELEASES_PUBLIC=x AWS_ACCESS_KEY_ID=k \
 	"$script" 0.1.0 false "$work/dist" >/dev/null 2>&1; then

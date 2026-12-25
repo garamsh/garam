@@ -190,7 +190,8 @@ export function SkillPage({
                       name: changer ?? "",
                       when: when(skill.changedAt),
                     }) + " "}
-                  {t("skills.inUse", { version: String(version) })}
+                  {/* A skill switched off gives bots none. */}
+                  {skill.on && t("skills.inUse", { version: String(version) })}
                 </p>
               )}
             </div>
@@ -250,7 +251,8 @@ export function SkillPage({
                         </span>
                       }
                     >
-                      {may && (
+                      {/* A change may not leave the skill no team. */}
+                      {may && (teamIds.length > 1 || target.others) && (
                         <Button
                           variant="ghost"
                           size="icon-sm"

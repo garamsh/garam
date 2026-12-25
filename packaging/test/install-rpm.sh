@@ -16,6 +16,7 @@ fail() {
 	echo "install test: $*" >&2
 	exit 1
 }
+. "$(dirname "$0")/previous.sh"
 
 mode() {
 	got=$(stat -c '%a %U:%G' "$1")
@@ -93,11 +94,14 @@ rpm -q --recommends garam | grep -qx gstreamer1-plugin-libav || fail "the video 
 # An upgrade keeps the version it replaces, for the launcher to go back
 # to. rpm tells the script of the same version again as of an upgrade.
 rpm -U --replacepkgs "$bundle"
-[ -x /usr/lib/garam-previous/garam-bot ] || fail "the version replaced was not kept"
+[ -d /usr/lib/garam-previous ] && [ -z "$(ls -A /usr/lib/garam-previous)" ] || fail "the same version again was kept as the one before"
+rpm -q --scripts garam | sed -n '/^preinstall scriptlet/,/^postinstall scriptlet/p' | sed '1d;$d' >/tmp/pre
+upgrade() { sh /tmp/pre 2; }
+check_previous
 
 # The bundle also installs where none of them is present.
 rpm -e garam
-[ ! -e /usr/lib/garam ] && [ ! -e /usr/lib/garam-previous ] || fail "the removal left a version"
+[ ! -e /usr/lib/garam ] && [ ! -e /usr/lib/garam-previous ] && [ ! -e /var/lib/garam ] || fail "the removal left a version"
 [ ! -e /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] && [ ! -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is still enabled after the removal"
 dnf install -y -q --setopt=install_weak_deps=False $DNF_NET "$bundle"
 rpm -q garam >/dev/null || fail "the fresh install did not take"

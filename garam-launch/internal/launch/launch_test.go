@@ -2,7 +2,9 @@ package launch_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -31,6 +33,8 @@ type pc struct {
 	alive         map[int]bool
 	now           time.Time
 	after         func()
+	// waits is called where the launcher waits.
+	waits func()
 }
 
 func (p *pc) Boot() string    { return p.boot }
@@ -46,6 +50,8 @@ func newPC(t *testing.T) *pc {
 	p := &pc{t: t, boot: "boot 1", session: "1", pid: 100, alive: map[int]bool{}, now: time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)}
 	p.places = launch.SystemPlaces(filepath.Join(dir, "share"), filepath.Join(dir, "state"))
 	p.places.Package, p.places.Previous = filepath.Join(dir, "lib", "garam"), filepath.Join(dir, "lib", "garam-previous")
+	p.places.Passed = filepath.Join(dir, "passed")
+	require.NoError(t, os.Mkdir(p.places.Passed, 0o700))
 	p.places.Keys, p.places.Conf = filepath.Join(dir, "key.asc"), filepath.Join(dir, "update.conf")
 	p.key = versionstest.Key(t, p.now.Add(-time.Hour), 0)
 	versionstest.WriteKeys(t, p.places.Keys, p.key)
@@ -61,6 +67,9 @@ func (p *pc) launcher() *launch.Launcher {
 	l := launch.NewLauncher(p.places, p, func() time.Time { return p.now })
 	if p.after != nil {
 		l.AfterStep(p.after)
+	}
+	if p.waits != nil {
+		l.Sleep(p.waits)
 	}
 	return l
 }
@@ -83,16 +92,22 @@ func manifest(version string, edits []edit) versions.Manifest {
 	return m
 }
 
-// install puts a version of the package in place, and the one before in
-// the folder its preinstall links it to.
+// install puts a version of the package in place, as its scripts do: the
+// one before goes to a folder of its own, and those nobody needs away.
 func (p *pc) install(version string, edits ...edit) {
 	p.t.Helper()
-	if _, err := os.Stat(p.places.Package); err == nil {
-		require.NoError(p.t, os.RemoveAll(p.places.Previous))
-		require.NoError(p.t, os.Rename(p.places.Package, p.places.Previous))
+	was, err := versions.ReadManifest(p.places.Package)
+	if err == nil {
+		require.NoError(p.t, os.MkdirAll(p.places.Previous, 0o700))
+		require.NoError(p.t, os.RemoveAll(p.previous(was.Version)))
+		require.NoError(p.t, os.Rename(p.places.Package, p.previous(was.Version)))
+		require.NoError(p.t, os.WriteFile(filepath.Join(p.places.Previous, ".replaced"), []byte(was.Version+"\n"), 0o600))
 	}
 	versionstest.Write(p.t, p.places.Package, manifest(version, edits), "", nil)
+	require.NoError(p.t, launch.NewLauncher(p.places, p, time.Now).PrunePrevious())
 }
+
+func (p *pc) previous(version string) string { return filepath.Join(p.places.Previous, version) }
 
 // unpack puts a version in the person's folder, as a download does.
 func (p *pc) unpack(version string, edits ...edit) string {
@@ -166,11 +181,20 @@ func (r program) pass() {
 
 func (p *pc) state() launch.State {
 	p.t.Helper()
-	raw, err := os.ReadFile(filepath.Join(p.places.State, "state.json"))
-	require.NoError(p.t, err)
 	var s launch.State
-	require.NoError(p.t, json.Unmarshal(raw, &s))
+	for part, into := range map[launch.Part]*launch.PartState{launch.App: &s.App, launch.Daemon: &s.Daemon} {
+		raw, err := os.ReadFile(p.statePath(part))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		require.NoError(p.t, err)
+		require.NoError(p.t, json.Unmarshal(raw, into))
+	}
 	return s
+}
+
+func (p *pc) statePath(part launch.Part) string {
+	return filepath.Join(p.places.State, string(part), "state.json")
 }
 
 func TestStart_Chooses(t *testing.T) {
@@ -228,7 +252,7 @@ func TestStart_Chooses(t *testing.T) {
 		}, "1.0.0"},
 		{"the package's, where the state cannot be read", func(p *pc) {
 			p.press(launch.App, "1.1.0")
-			require.NoError(p.t, os.WriteFile(filepath.Join(p.places.State, "state.json"), []byte("{"), 0o600))
+			require.NoError(p.t, os.WriteFile(p.statePath(launch.App), []byte("{"), 0o600))
 		}, "1.0.0"},
 	}
 	for _, tt := range tests {
@@ -249,9 +273,9 @@ func (p *pc) edit(do func(*launch.State)) {
 	p.t.Helper()
 	s := p.state()
 	do(&s)
-	raw, err := json.Marshal(s)
+	raw, err := json.Marshal(s.App)
 	require.NoError(p.t, err)
-	require.NoError(p.t, os.WriteFile(filepath.Join(p.places.State, "state.json"), raw, 0o600))
+	require.NoError(p.t, os.WriteFile(p.statePath(launch.App), raw, 0o600))
 }
 
 func TestTurnOn_Refuses(t *testing.T) {
@@ -295,7 +319,14 @@ func TestTurnOn_Refuses(t *testing.T) {
 
 func TestStart_GoesBackAtTheSecondBadEnd(t *testing.T) {
 	die := func(r program) { r.die() }
+	readyDie := func(r program) { r.ready().die() }
 	late := func(r program) { r.quit(25 * time.Second) }
+	quit := func(after time.Duration) func(program) {
+		return func(r program) { r.ready().quit(after) }
+	}
+	// GNOME ends the screen before the app can tell that it ends.
+	signOut := func(r program) { r.ready().die(); r.session += "+" }
+	noPower := func(r program) { r.ready().die(); r.boot, r.session = r.boot+"+", r.session+"+" }
 	tests := []struct {
 		name string
 		part launch.Part
@@ -304,19 +335,29 @@ func TestStart_GoesBackAtTheSecondBadEnd(t *testing.T) {
 	}{
 		{"dead before it was ready", launch.Daemon, []func(program){die, die}, "1.0.0"},
 		{"told to end since it was not ready in time", launch.Daemon, []func(program){late, late}, "1.0.0"},
-		{"dead after it was ready", launch.Daemon, []func(program){func(r program) { r.ready().die() }, func(r program) { r.ready().die() }}, "1.0.0"},
+		{"dead after it was ready", launch.Daemon, []func(program){readyDie, readyDie}, "1.0.0"},
 		{"one bad end", launch.Daemon, []func(program){die}, "1.1.0"},
 		{"quits", launch.App, []func(program){
-			func(r program) { r.ready().quit(time.Minute) }, func(r program) { r.quit(time.Second) }, func(r program) { r.ready().quit(time.Hour) },
+			quit(time.Minute), func(r program) { r.quit(time.Second) }, quit(time.Hour),
 		}, "1.1.0"},
-		{"a quit between two bad ends", launch.App, []func(program){die, func(r program) { r.ready().quit(time.Minute) }, die}, "1.0.0"},
-		{"one bad end, its time, and another", launch.App, []func(program){die, func(r program) { r.ready().quit(10 * time.Minute) }, die, die}, "1.1.0"},
+		{"a quit between two bad ends", launch.App, []func(program){die, quit(time.Minute), die}, "1.1.0"},
+		{"two bad ends after a quit", launch.App, []func(program){quit(time.Minute), readyDie, readyDie}, "1.0.0"},
+		{"closed at once between two bad ends", launch.App, []func(program){die, func(r program) { r.quit(time.Second) }, die}, "1.0.0"},
+		{"one bad end, its time, and others", launch.App, []func(program){die, quit(10 * time.Minute), die, die}, "1.1.0"},
 		{"bad ends after it passed", launch.App, []func(program){func(r program) { r.ready().mark("passed", ""); r.die() }, die, die}, "1.1.0"},
-		{"signed out twice", launch.App, []func(program){
-			func(r program) { r.ready().die(); r.session = "2" }, func(r program) { r.ready().die(); r.session = "3" },
+		{"signed out twice", launch.App, []func(program){signOut, signOut}, "1.1.0"},
+		{"a sign-out between two bad ends", launch.App, []func(program){readyDie, signOut, readyDie}, "1.0.0"},
+		{"signed out before it was ready", launch.App, []func(program){
+			func(r program) { r.die(); r.session = "2" }, func(r program) { r.die(); r.session = "3" },
+		}, "1.0.0"},
+		{"dead where no sign-in is known", launch.App, []func(program){
+			func(r program) { r.ready().die(); r.session = "" }, readyDie, readyDie,
 		}, "1.1.0"},
-		{"no power twice", launch.App, []func(program){
-			func(r program) { r.ready().die(); r.boot, r.session = "boot 2", "2" }, func(r program) { r.ready().die(); r.boot, r.session = "boot 3", "3" },
+		{"no power twice", launch.App, []func(program){noPower, noPower}, "1.1.0"},
+		{"no power twice", launch.Daemon, []func(program){noPower, noPower}, "1.1.0"},
+		{"a daemon dead over a sign-out", launch.Daemon, []func(program){signOut, signOut}, "1.0.0"},
+		{"no power before it was ready, twice", launch.App, []func(program){
+			func(r program) { r.die(); r.boot += "+" }, func(r program) { r.die(); r.boot += "+" },
 		}, "1.0.0"},
 	}
 	for _, tt := range tests {
@@ -364,14 +405,50 @@ func TestStart_GoesBackTo(t *testing.T) {
 		fail(p, "1.2.0")
 		assert.Equal(t, "1.0.0", p.start(launch.App).Version)
 	})
-	t.Run("the newest on disk after two packages in a row", func(t *testing.T) {
+	t.Run("the one that passed, over packages that were never started", func(t *testing.T) {
 		p := newPC(t)
 		p.install("1.0.0")
 		p.start(launch.App).pass()
 		p.install("1.1.0")
 		p.install("1.2.0")
 		fail(p, "1.2.0")
-		assert.Equal(t, "1.1.0", p.start(launch.App).Version)
+		assert.Equal(t, "1.0.0", p.start(launch.App).Version)
+		assert.Equal(t, []string{"1.0.0", "1.1.0"}, names(t, p.places.Previous))
+	})
+	t.Run("the one that passed, over each package that failed since", func(t *testing.T) {
+		p := newPC(t)
+		p.install("1.0.0")
+		p.start(launch.App).pass()
+		for _, v := range []string{"1.1.0", "1.2.0", "1.3.0"} {
+			p.install(v)
+			fail(p, v)
+			r := p.start(launch.App)
+			assert.Equal(t, "1.0.0", r.Version, "after %s", v)
+			r.ready().quit(time.Minute)
+		}
+		assert.Equal(t, []string{"1.0.0", "1.2.0"}, names(t, p.places.Previous))
+	})
+	t.Run("a package an administrator went back to, though it failed", func(t *testing.T) {
+		p := newPC(t)
+		p.install("1.0.0")
+		p.start(launch.App).pass()
+		p.install("1.1.0")
+		fail(p, "1.1.0")
+		p.start(launch.App).ready().quit(time.Minute)
+		p.install("1.2.0")
+		p.start(launch.App).pass()
+		p.install("1.1.0")
+		fail(p, "1.1.0")
+		assert.Equal(t, "1.0.0", p.start(launch.App).Version, "none above the package")
+	})
+	t.Run("the newest there is, where none passed", func(t *testing.T) {
+		p := newPC(t)
+		p.install("1.0.0")
+		p.start(launch.App).ready().quit(time.Minute)
+		p.edit(func(s *launch.State) { s.App.Passed = "" })
+		p.install("1.1.0")
+		fail(p, "1.1.0")
+		assert.Equal(t, "1.0.0", p.start(launch.App).Version)
 	})
 	t.Run("a later one once there is one", func(t *testing.T) {
 		p := newPC(t)
@@ -441,31 +518,164 @@ func TestStart_TellsTheProgramOfItsTrial(t *testing.T) {
 	assert.Empty(t, r.env(launch.EnvBefore))
 }
 
-func TestStart_JoinsOneThatRuns(t *testing.T) {
+func TestStart_AnotherAppJoinsTheOneThatRuns(t *testing.T) {
 	p := newPC(t)
 	p.install("1.0.0")
 	p.start(launch.App).pass()
 	first := p.start(launch.App).ready()
 	p.write(launch.App, "of 1.0.0")
+	joins := func(want string, dir string) {
+		t.Helper()
+		r := p.start(launch.App)
+		assert.Equal(t, want, r.Version)
+		assert.Equal(t, filepath.Join(dir, versions.App), r.Path)
+		assert.Equal(t, []string{launch.EnvJoins + "=1"}, r.Env)
+		assert.Empty(t, p.state().App.Copies)
+		r.die()
+	}
 	p.install("1.1.0", forms(2, 2))
+	joins("1.0.0", p.previous("1.0.0"))
+	// Its version is on disk no more, and any other hands over to it.
+	require.NoError(t, os.RemoveAll(p.previous("1.0.0")))
+	joins("1.1.0", p.places.Package)
+	require.NoError(t, os.RemoveAll(p.launchLock(launch.App)))
+	require.NoError(t, os.Mkdir(p.launchLock(launch.App), 0o700))
+	joins("1.1.0", p.places.Package)
+	require.NoError(t, os.Remove(p.launchLock(launch.App)))
 
-	second := p.start(launch.App)
-	assert.Equal(t, "1.0.0", second.Version, "the one that writes the data")
-	assert.Equal(t, filepath.Join(p.places.Previous, versions.App), second.Path)
-	assert.Empty(t, second.env(launch.EnvRun))
-	assert.Empty(t, p.state().App.Copies)
 	first.quit(time.Hour)
-	third := p.start(launch.App)
-	assert.Equal(t, "1.0.0", third.Version, "the second still writes")
-	second.die()
+	r := p.start(launch.App)
+	assert.Equal(t, "1.1.0", r.Version)
+	assert.NotEmpty(t, r.env(launch.EnvRun))
+}
 
-	// Neither is on disk after another package, so nothing is started
-	// beside the one that runs.
-	p.install("1.2.0")
-	_, err := p.launcher().Start(launch.App)
-	require.ErrorIs(t, err, launch.ErrData)
-	third.die()
-	assert.Equal(t, "1.2.0", p.start(launch.App).Version)
+// launchLock is the file a start of part is alone by.
+func (p *pc) launchLock(part launch.Part) string {
+	return filepath.Join(p.places.State, string(part), "lock")
+}
+
+func TestStart_WaitsForAnAppThatIsEnding(t *testing.T) {
+	p := newPC(t)
+	p.install("1.0.0")
+	first := p.start(launch.App).ready()
+	first.mark("ended", "60")
+	waited := 0
+	p.waits = func() {
+		if waited++; waited == 3 {
+			first.die()
+		}
+	}
+	assert.NotEmpty(t, p.start(launch.App).env(launch.EnvRun), "a start of its own")
+	assert.Equal(t, 3, waited)
+}
+
+func TestStart_NobodyWaitsForTheOtherPart(t *testing.T) {
+	p := newPC(t)
+	p.install("1.0.0")
+	p.start(launch.App).pass()
+	p.write(launch.App, "of 1.0.0")
+	p.press(launch.App, "1.1.0")
+	other := make(chan error, 1)
+	p.after = func() {
+		// The app's data is being copied.
+		p.after = nil
+		l := launch.NewLauncher(p.places, launch.Linux{}, time.Now)
+		go func() {
+			_, one := l.Start(launch.Daemon)
+			_, two := l.Runner("1.0.0")
+			other <- errors.Join(one, two)
+		}()
+		select {
+		case err := <-other:
+			assert.NoError(t, err)
+		case <-time.After(10 * time.Second):
+			t.Error("the daemon and a runner wait for the app")
+		}
+	}
+	assert.Equal(t, "1.1.0", p.start(launch.App).Version)
+	assert.Nil(t, p.after, "nothing was copied")
+}
+
+// TestStart_WhereNothingCanBeWritten holds that a start goes on without
+// the launcher's record, on a version known to run on the data.
+func TestStart_WhereNothingCanBeWritten(t *testing.T) {
+	tests := []struct {
+		name string
+		do   func(*pc)
+		want string
+	}{
+		{"the package's, at its first start", func(*pc) {}, "1.0.0"},
+		{"not a package that was undone", func(p *pc) {
+			p.start(launch.App).pass()
+			p.install("1.1.0")
+			for range 2 {
+				p.start(launch.App).die()
+			}
+			p.start(launch.App).ready().quit(time.Minute)
+		}, "1.0.0"},
+		{"not a package whose second bad end was not read yet", func(p *pc) {
+			p.start(launch.App).pass()
+			p.install("1.1.0")
+			for range 2 {
+				p.start(launch.App).die()
+			}
+		}, "1.0.0"},
+		{"not a package that never ran", func(p *pc) {
+			p.start(launch.App).pass()
+			p.install("1.1.0")
+		}, "1.0.0"},
+		{"the one on trial, where no other reads its data", func(p *pc) {
+			p.start(launch.App).pass()
+			p.install("1.1.0", forms(5, 5))
+			p.start(launch.App).ready().quit(time.Minute)
+		}, "1.1.0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newPC(t)
+			p.install("1.0.0")
+			tt.do(p)
+			require.NoError(t, os.MkdirAll(filepath.Join(p.places.State, versions.App), 0o700))
+			require.NoError(t, os.RemoveAll(p.launchLock(launch.App)))
+			require.NoError(t, os.Mkdir(p.launchLock(launch.App), 0o700))
+			r := p.start(launch.App)
+			assert.Equal(t, tt.want, r.Version)
+			assert.Empty(t, r.Env)
+		})
+	}
+	t.Run("none, where the only one that reads the data was undone", func(t *testing.T) {
+		p := newPC(t)
+		p.install("1.0.0")
+		p.start(launch.App).pass()
+		p.edit(func(s *launch.State) {
+			s.App.Data = &versions.Form{OldestReader: 5, Writes: 5}
+		})
+		require.NoError(t, os.Remove(p.launchLock(launch.App)))
+		require.NoError(t, os.Mkdir(p.launchLock(launch.App), 0o700))
+		_, err := p.launcher().Start(launch.App)
+		require.ErrorIs(t, err, launch.ErrData)
+	})
+}
+
+func TestStart_ACutAfterAQuitIsNoFailure(t *testing.T) {
+	cut := 0
+	for nth := 1; ; nth++ {
+		p := newPC(t)
+		p.install("1.0.0")
+		p.start(launch.App).pass()
+		p.press(launch.App, "1.1.0")
+		p.start(launch.App).ready().quit(time.Minute)
+		was := p.cut(launch.App, nth)
+		// What the launcher began and did not become left no mark at all, and
+		// the version was ready once.
+		assert.Equal(t, "540", p.start(launch.App).env(launch.EnvTrial), "cut after step %d", nth)
+		assert.Zero(t, p.state().App.Trial.BadEnds, "cut after step %d", nth)
+		if !was {
+			break
+		}
+		cut++
+	}
+	assert.Positive(t, cut)
 }
 
 func TestSettle_EndsTheTrialOfAProgramThatRunsOn(t *testing.T) {
@@ -517,12 +727,13 @@ func TestTidy_KeepsWhatRunsAndWhatWaits(t *testing.T) {
 			p.start(part).pass()
 		}
 	}
-	p.unpack("1.3.5")
+	// The one that passed before the last stays as well.
+	p.unpack("1.2.5")
 	p.unpack("1.5.0")
 	require.NoError(t, os.MkdirAll(filepath.Join(p.places.Versions, ".1.6.0.part"), 0o700))
 	p.start(launch.App).pass()
 	p.start(launch.Daemon).pass()
-	assert.Equal(t, []string{".1.6.0.part", "1.2.0", "1.4.0", "1.5.0"}, names(t, p.places.Versions))
+	assert.Equal(t, []string{".1.6.0.part", "1.2.0", "1.3.0", "1.4.0", "1.5.0"}, names(t, p.places.Versions))
 }
 
 func TestRunner_RunsTheVersionItsDaemonNames(t *testing.T) {
@@ -542,12 +753,18 @@ func TestRunner_RunsTheVersionItsDaemonNames(t *testing.T) {
 		assert.Equal(t, want, got.Path)
 		assert.Empty(t, got.Env)
 	}
+	// It runs though that it does cannot be written down.
+	require.NoError(t, os.RemoveAll(filepath.Join(p.places.State, "running")))
+	require.NoError(t, os.WriteFile(filepath.Join(p.places.State, "running"), nil, 0o600))
+	got, err := p.launcher().Runner("1.1.0")
+	require.NoError(t, err)
+	assert.Equal(t, dir("1.1.0"), got.Path)
 	for _, version := range []string{"1.2.0", "1.3.0", "9.9.9", "../1.1.0"} {
 		_, err := p.launcher().Runner(version)
 		assert.Error(t, err, version)
 	}
 	p.install("1.0.1")
-	got, err := p.launcher().Runner("1.0.0")
+	got, err = p.launcher().Runner("1.0.0")
 	require.NoError(t, err)
-	assert.Equal(t, filepath.Join(p.places.Previous, versions.Daemon), got.Path)
+	assert.Equal(t, filepath.Join(p.previous("1.0.0"), versions.Daemon), got.Path)
 }

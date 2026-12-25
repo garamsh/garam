@@ -125,6 +125,11 @@ contents:
     dst: /usr/lib/tmpfiles.d/garam-bot.conf
     file_info:
       mode: 0644
+  # The folder in which a person's launcher says which version passed.
+  - src: packaging/tmpfiles/garam.conf
+    dst: /usr/lib/tmpfiles.d/garam.conf
+    file_info:
+      mode: 0644
   # Ubuntu 23.10 and later refuse bubblewrap a user namespace, which the
   # host sandbox makes for each workspace; this profile allows it. Only
   # the .deb carries it: AppArmor is a Debian-family default, and the

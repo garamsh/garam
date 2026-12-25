@@ -23,6 +23,10 @@ const (
 	// and its folder, whose runners it goes on starting.
 	EnvBefore    = "GARAM_LAUNCH_BEFORE"
 	EnvBeforeDir = "GARAM_LAUNCH_BEFORE_DIR"
+	// EnvJoins is set for an app that is opened while another runs. That
+	// one writes the data, so this one opens none: it hands over to it,
+	// or says on the screen that it cannot.
+	EnvJoins = "GARAM_LAUNCH_JOINS"
 )
 
 // The marks of a run, files in its folder. Each reaches the disk before

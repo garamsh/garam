@@ -17,12 +17,8 @@ fail() {
 	echo "install test: $*" >&2
 	exit 1
 }
+. "$(dirname "$0")/previous.sh"
 
-kept() {
-	for name in garam-desktop garam-bot claude-adapter acp-adapter sluice update.json; do
-		[ "/usr/lib/garam-previous/$name" -ef "/usr/lib/garam/$name" ] || fail "/usr/lib/garam-previous/$name is not the version replaced"
-	done
-}
 mode() {
 	got=$(stat -c '%a %U:%G' "$1")
 	[ "$got" = "$2" ] || fail "$1 is [$got], want [$2]"
@@ -128,14 +124,14 @@ done
 
 # An upgrade keeps the version it replaces, for the launcher to go back
 # to, and the same version again is no upgrade.
-upgrade() { (. "$(echo /var/lib/pacman/local/garam-*/install)" && pre_upgrade "$@"); }
-upgrade 0:0.1.0-1 0:0.1.0-1
+hook() { (. "$(echo /var/lib/pacman/local/garam-*/install)" && "$@"); }
+hook pre_upgrade 0:0.1.0-1 0:0.1.0-1
 [ ! -e /usr/lib/garam-previous ] || fail "the same version again was kept as the one before"
-upgrade 0:0.1.1-1 0:0.1.0-1
-kept
+upgrade() { hook pre_upgrade 0:0.1.1-1 0:0.1.0-1; }
+check_previous
 
 pacman -R --noconfirm garam
-[ ! -e /usr/lib/garam ] && [ ! -e /usr/lib/garam-previous ] || fail "the removal left a version"
+[ ! -e /usr/lib/garam ] && [ ! -e /usr/lib/garam-previous ] && [ ! -e /var/lib/garam ] || fail "the removal left a version"
 for file in /usr/bin/garam-desktop /usr/bin/garam-bot; do
 	[ ! -e "$file" ] || fail "$file is left after the removal"
 done

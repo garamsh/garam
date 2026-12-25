@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"iter"
 	"os"
 	"slices"
 	"strings"
@@ -36,13 +37,16 @@ func allowed(path string) bool {
 }
 
 // notePackage writes down the package's version. One that went down is
-// an administrator's choice, and turns off the person's above it.
+// an administrator's choice: it runs though it was undone before, the
+// person's above it is turned off, and none above it is gone back to
+// (reaches).
 func (p *PartState) notePackage(version string) {
 	if p.Package != "" && versions.Compare(version, p.Package) < 0 {
 		if p.On != "" && versions.Compare(p.On, version) > 0 {
 			p.On = ""
 		}
 		p.Highest = version
+		p.Refused = slices.DeleteFunc(p.Refused, func(r Refusal) bool { return r.Version == version })
 	}
 	p.Package = version
 }
@@ -90,25 +94,42 @@ func (p *PartState) choose(d *disk) (chosen installed, back *installed) {
 	return chosen, p.goBack(d, chosen.Version)
 }
 
-// goBack answers the version that last passed, or else the newest on
-// disk that ran or may run and was not undone, leaving out except.
+// goBack answers the version to go back to from except.
 func (p *PartState) goBack(d *disk, except string) *installed {
-	known := slices.Clone(p.EverOn)
-	known = append(known, d.pkg.Version)
-	if previous, err := ofPackage(d.places.Previous); err == nil {
-		known = append(known, previous.Version)
-	}
-	slices.SortFunc(known, func(a, b string) int { return versions.Compare(b, a) })
-	if p.Passed != "" {
-		known = slices.Insert(known, 0, p.Passed)
-	}
-	for _, v := range known {
-		if v == except || p.refused(v) {
-			continue
-		}
-		if found, err := d.find(v, p.EverOn); err == nil {
-			return &found
+	for v := range p.known(d) {
+		if v.Version != except {
+			return &v
 		}
 	}
 	return nil
+}
+
+// known are the versions on disk that this part can go back to: the one
+// that last passed, the one that passed before it, and then the newest
+// that ran or may run. One that was undone is none of them.
+func (p *PartState) known(d *disk) iter.Seq[installed] {
+	all := append(slices.Clone(p.EverOn), d.pkg.Version)
+	for _, one := range d.previous {
+		all = append(all, one.Version)
+	}
+	slices.SortFunc(all, func(a, b string) int { return versions.Compare(b, a) })
+	all = slices.Insert(all, 0, p.Passed, p.Before)
+	return func(yield func(installed) bool) {
+		seen := map[string]bool{"": true}
+		for _, v := range all {
+			if seen[v] || p.refused(v) || !p.reaches(v) {
+				continue
+			}
+			seen[v] = true
+			if found, err := d.find(v, p.EverOn); err == nil && !yield(found) {
+				return
+			}
+		}
+	}
+}
+
+// reaches says whether version is no higher than what ran or is
+// installed since the package last went down.
+func (p *PartState) reaches(version string) bool {
+	return versions.Compare(version, p.Package) <= 0 || p.Highest != "" && versions.Compare(version, p.Highest) <= 0
 }

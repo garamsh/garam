@@ -8,60 +8,76 @@ import (
 	"time"
 )
 
-func (l *Launcher) runDir(part Part) string { return filepath.Join(l.partDir(part), "run") }
-
 func (l *Launcher) partDir(part Part) string { return filepath.Join(l.places.State, string(part)) }
 
-// mark reads one mark of the part's last run.
-func (l *Launcher) mark(part Part, name string) (string, bool) {
-	raw, err := os.ReadFile(filepath.Join(l.runDir(part), name)) //nolint:gosec // the launcher's own folder
+// mark reads one mark that a run left.
+func (r *Run) mark(name string) (string, bool) {
+	raw, err := os.ReadFile(filepath.Join(r.Marks, name)) //nolint:gosec // the launcher's own folder
 	return strings.TrimSpace(string(raw)), err == nil
 }
 
 // notePassed ends the trial of a version that says it ran its time.
-func (l *Launcher) notePassed(part Part, p *PartState) {
+func (p *PartState) notePassed() {
 	if p.Trial == nil || p.Run == nil || p.Run.Version != p.Trial.Version {
 		return
 	}
-	if _, passed := l.mark(part, markPassed); passed {
-		p.pass()
+	if _, passed := p.Run.mark(markPassed); passed {
+		p.pass(p.Trial.Version)
 	}
 }
 
-func (p *PartState) pass() { p.Passed, p.Trial = p.Trial.Version, nil }
+// pass has version be the one that last passed.
+func (p *PartState) pass(version string) {
+	if p.Passed != version {
+		p.Before = p.Passed
+	}
+	p.Passed, p.Trial = version, nil
+}
 
 // endRun reads the marks of a run that is over, and adds it to the
-// trial of its version.
+// trial of its version. A version fails that ends before it was ready,
+// or that ends by itself after it. What ends with the PC or the sign-in
+// is no failure of one that was ready once.
 func (l *Launcher) endRun(part Part, p *PartState) {
-	l.notePassed(part, p)
+	p.notePassed()
 	run := p.Run
 	p.Run = nil
 	if run == nil || p.Trial == nil || p.Trial.Version != run.Version {
 		return
 	}
 	t := p.Trial
-	_, ready := l.mark(part, markReady)
+	_, ready := run.mark(markReady)
 	t.Ready = t.Ready || ready
-	said, ended := l.mark(part, markEnded)
+	said, ended := run.mark(markEnded)
 	seconds, _ := strconv.Atoi(said)
 	switch {
-	case ended && (ready || seconds < int(slowStart.Seconds())):
+	case ended && ready:
+		t.BadEnds = 0
 		if t.Seconds += seconds; t.ran() >= trialTime {
-			p.pass()
+			p.pass(t.Version)
 		}
-	case !ended && part == App && l.leftWithSession(run):
+	case ended && seconds < int(slowStart.Seconds()):
+		// Closed before it could tell: it says nothing of the version.
+	case t.Ready && l.cutOff(part, run):
 	default:
 		t.BadEnds++
 		t.Seconds = 0
 	}
 }
 
-// leftWithSession says whether the person signed out since the run
-// began and in again without a restart of the PC. The desktop takes the
-// screen away from an app before it could tell that it ends.
-func (l *Launcher) leftWithSession(run *Run) bool {
+// cutOff says whether what a run was in ended since it began: the PC's
+// start, and for the app the person's sign-in, with which a desktop
+// takes the screen from an app before it could tell that it ends. A
+// sign-in that is not known may have ended.
+func (l *Launcher) cutOff(part Part, run *Run) bool {
+	if run.Boot != l.system.Boot() {
+		return true
+	}
+	if part != App {
+		return false
+	}
 	now := l.system.Session()
-	return run.Boot == l.system.Boot() && run.Session != "" && now != "" && run.Session != now
+	return run.Session == "" || run.Session != now
 }
 
 // judge undoes the version on trial at its second bad end, and answers

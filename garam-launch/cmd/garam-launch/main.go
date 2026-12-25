@@ -74,7 +74,7 @@ func pick(l *launch.Launcher, name string, args []string, places launch.Places, 
 	case len(args) > 1 && args[1] == "workspace-runner":
 		// The daemon wrote it before it started the unit.
 		raw, _ := os.ReadFile(filepath.Join(flag(args[2:], "dir"), "version"))
-		return l.Runner(strings.TrimSpace(string(raw)))
+		picked, err = l.Runner(strings.TrimSpace(string(raw)))
 	default:
 		return program, nil
 	}
@@ -111,12 +111,16 @@ func become(p launch.Program, args []string) error {
 
 const usage = `takes one of
   settle                               write down a trial that passed, and tidy
-  turn-on garam-desktop|garam-bot <version>  run it from the next start on`
+  turn-on garam-desktop|garam-bot <version>  run it from the next start on
+  prune-previous                       for the package: drop the versions it
+                                       replaced that nobody goes back to`
 
 func verb(l *launch.Launcher, args []string) error {
 	switch {
 	case len(args) == 1 && args[0] == "settle":
 		return l.Settle()
+	case len(args) == 1 && args[0] == "prune-previous":
+		return l.PrunePrevious()
 	case len(args) == 3 && args[0] == "turn-on" && (args[1] == versions.App || args[1] == versions.Daemon):
 		return l.TurnOn(launch.Part(args[1]), args[2])
 	}

@@ -53,7 +53,7 @@ func TestPick(t *testing.T) {
 		args []string
 		own  bool
 		// picked says that a version was picked, whose run is watched.
-		picked, refused bool
+		picked bool
 	}{
 		{name: "the app", args: []string{"garam-desktop"}, own: true, picked: true},
 		{name: "the app as root", args: []string{"garam-desktop"}},
@@ -63,16 +63,12 @@ func TestPick(t *testing.T) {
 		{name: "a command", args: []string{"garam-bot", "status"}, own: true},
 		{name: "a command that names a daemon's flag", args: []string{"garam-bot", "admit", "--state-dir=" + places.DaemonData}, own: true},
 		{name: "nothing", args: []string{"garam-bot"}, own: true},
-		{name: "a runner of a version that is not there", args: []string{"garam-bot", "workspace-runner", "--dir", runner}, own: true, refused: true},
+		{name: "a runner of a version that is not there", args: []string{"garam-bot", "workspace-runner", "--dir", runner}, own: true},
 		{name: "a runner of none that is named", args: []string{"garam-bot", "workspace-runner", "--dir", dir}, own: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := pick(l, tt.args[0], tt.args, places, tt.own)
-			if tt.refused {
-				assert.Error(t, err)
-				return
-			}
 			require.NoError(t, err)
 			assert.Equal(t, filepath.Join(places.Package, tt.args[0]), got.Path)
 			assert.Equal(t, tt.picked, len(got.Env) > 0)

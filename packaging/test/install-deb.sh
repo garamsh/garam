@@ -16,15 +16,12 @@ fail() {
 	exit 1
 }
 
-kept() {
-	for name in garam-desktop garam-bot claude-adapter acp-adapter sluice update.json; do
-		[ "/usr/lib/garam-previous/$name" -ef "/usr/lib/garam/$name" ] || fail "/usr/lib/garam-previous/$name is not the version replaced"
-	done
-}
 mode() {
 	got=$(stat -c '%a %U:%G' "$1")
 	[ "$got" = "$2" ] || fail "$1 is [$got], want [$2]"
 }
+
+. "$(dirname "$0")/previous.sh"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
@@ -112,14 +109,12 @@ dpkg-query -W -f '${Recommends}' garam | grep -qw gstreamer1.0-libav || fail "th
 # to, and the same version again is no upgrade.
 /var/lib/dpkg/info/garam.preinst upgrade 0.1.0 0.1.0
 [ ! -e /usr/lib/garam-previous ] || fail "the same version again was kept as the one before"
-for _ in 1 2; do
-	/var/lib/dpkg/info/garam.preinst upgrade 0.1.0 0.1.1
-	kept
-done
+upgrade() { /var/lib/dpkg/info/garam.preinst upgrade 0.1.0 0.1.1; }
+check_previous
 
 # The bundle also installs where none of them is present.
 dpkg -r garam
-[ ! -e /usr/lib/garam ] && [ ! -e /usr/lib/garam-previous ] || fail "the removal left a version"
+[ ! -e /usr/lib/garam ] && [ ! -e /usr/lib/garam-previous ] && [ ! -e /var/lib/garam ] || fail "the removal left a version"
 [ ! -e /usr/lib/garam/bwrap ] || fail "the removal left garam's copy of bubblewrap"
 [ ! -e /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] && [ ! -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is still enabled after the removal"
 apt-get install -y -q --no-install-recommends "$bundle"

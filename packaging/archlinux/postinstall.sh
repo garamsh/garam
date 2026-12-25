@@ -7,7 +7,7 @@ set -eu
 
 systemctl --global enable garam-bot-daemon.service
 
-systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf
+systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf /usr/lib/tmpfiles.d/garam.conf
 
 if [ -d /run/systemd/system ]; then
 	systemctl daemon-reload

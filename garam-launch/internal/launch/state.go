@@ -19,10 +19,13 @@ const (
 	lockName  = "lock"
 )
 
-// State is what the launcher keeps of both parts.
+// State is what the launcher keeps of both parts. Each is a file of its
+// own under a lock of its own, so that no start of the daemon or of a
+// runner waits while the app's data is copied.
 type State struct {
-	App    PartState `json:"app"`
-	Daemon PartState `json:"daemon"`
+	App, Daemon PartState
+	// unread says that one of the files was there and was not read.
+	unread bool
 }
 
 func (s *State) part(p Part) *PartState {
@@ -40,11 +43,12 @@ type PartState struct {
 	EverOn []string `json:"everOn,omitempty"`
 	// Package is the package's version at the last start.
 	Package string `json:"package,omitempty"`
-	// Current ran last, Highest is the highest that ran, and Passed is
-	// the one that last passed its trial.
+	// Current ran last, Highest is the highest that ran, Passed is the
+	// one that last passed its trial, and Before passed before that one.
 	Current string    `json:"current,omitempty"`
 	Highest string    `json:"highest,omitempty"`
 	Passed  string    `json:"passed,omitempty"`
+	Before  string    `json:"before,omitempty"`
 	Refused []Refusal `json:"refused,omitempty"`
 	// Data is the form the data is in, nil where a version from before
 	// the launcher left it.
@@ -83,6 +87,8 @@ type Run struct {
 	Version string `json:"version"`
 	Boot    string `json:"boot"`
 	Session string `json:"session"`
+	// Marks is the folder it leaves its marks in, its alone.
+	Marks string `json:"marks"`
 }
 
 func (p *PartState) refused(version string) bool {
@@ -96,14 +102,30 @@ func (p *PartState) turnOn(version string) {
 	}
 }
 
-// locked runs do with the launcher's state, alone among the person's
-// launchers. do saves what it changes.
-func (l *Launcher) locked(do func(*State) error) error {
-	if err := os.MkdirAll(l.places.State, dirMode); err != nil {
+// locked runs do with the launcher's state, alone among the starts of
+// part. do saves what it changes of that part, and reads the other's as
+// it was.
+func (l *Launcher) locked(part Part, do func(*State) error) error {
+	return alone(l.partDir(part), func() error {
+		s := l.read()
+		if err := l.putAside(part); err != nil {
+			return err
+		}
+		return do(s)
+	})
+}
+
+// brief runs do alone among all the person's launchers. It is held for a
+// moment, over what one part may take from the other: the versions on
+// disk, and who runs from them.
+func (l *Launcher) brief(do func() error) error { return alone(l.places.State, do) }
+
+func alone(dir string, do func() error) error {
+	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return err
 	}
 	// The descriptor is closed as the launcher becomes the program.
-	f, err := os.OpenFile(filepath.Join(l.places.State, lockName), os.O_CREATE|os.O_RDWR, fileMode)
+	f, err := os.OpenFile(filepath.Join(dir, lockName), os.O_CREATE|os.O_RDWR, fileMode) //nolint:gosec // the launcher's own folder
 	if err != nil {
 		return err
 	}
@@ -115,41 +137,55 @@ func (l *Launcher) locked(do func(*State) error) error {
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("lock the launcher's state: %w", err)
+		return fmt.Errorf("lock %s: %w", dir, err)
 	}
-	s, err := l.load()
+	return do()
+}
+
+func (l *Launcher) statePath(part Part) string { return filepath.Join(l.partDir(part), stateName) }
+
+// read reads the state of both parts, and changes nothing. One that
+// cannot be read is begun anew, since the package's version can always
+// run.
+func (l *Launcher) read() *State {
+	var s State
+	for _, part := range []Part{App, Daemon} {
+		if err := readState(l.statePath(part), s.part(part)); err != nil {
+			*s.part(part), s.unread = PartState{}, true
+		}
+	}
+	return &s
+}
+
+func readState(path string, into *PartState) error {
+	raw, err := os.ReadFile(path) //nolint:gosec // the launcher's own file
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	return do(s)
+	return json.Unmarshal(raw, into)
 }
 
-// load reads the state. One that cannot be read is put aside and begun
-// anew, since the package's version can always run.
-func (l *Launcher) load() (*State, error) {
-	path := filepath.Join(l.places.State, stateName)
-	raw, err := os.ReadFile(path) //nolint:gosec // the launcher's own file
-	if errors.Is(err, fs.ErrNotExist) {
-		return &State{}, nil
+// putAside keeps a state that cannot be read from being written over.
+func (l *Launcher) putAside(part Part) error {
+	path := l.statePath(part)
+	err := readState(path, &PartState{})
+	if err == nil {
+		return nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	var s State
-	if err := json.Unmarshal(raw, &s); err != nil {
-		fmt.Fprintf(os.Stderr, "garam-launch: %s is put aside, since it cannot be read: %v\n", path, err)
-		return &State{}, os.Rename(path, path+".unread")
-	}
-	return &s, nil
+	fmt.Fprintf(os.Stderr, "garam-launch: %s is put aside, since it cannot be read: %v\n", path, err)
+	return os.Rename(path, path+".unread")
 }
 
-func (l *Launcher) save(s *State) error {
-	raw, err := json.MarshalIndent(s, "", "  ")
+func (l *Launcher) save(s *State, part Part) error {
+	raw, err := json.MarshalIndent(s.part(part), "", "  ")
 	if err != nil {
 		return err
 	}
 	defer l.step()
-	return replace(filepath.Join(l.places.State, stateName), raw)
+	return replace(l.statePath(part), raw)
 }
 
 // replace writes a file so that a loss of power leaves the old one or

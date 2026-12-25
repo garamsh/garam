@@ -113,7 +113,7 @@ func (l *Launcher) fit(s *State, part Part, chosen installed, undone *Refusal) e
 			p.Restore.Keep = &Kept{Name: fmt.Sprintf("%d-%s", l.now().Unix(), p.Current), Version: p.Current, From: c.Made, To: l.now()}
 		}
 		// The refusal and what follows from it are written at once.
-		if err := l.save(s); err != nil {
+		if err := l.save(s, part); err != nil {
 			return err
 		}
 		return l.finishRestore(s, part)
@@ -139,7 +139,7 @@ func (l *Launcher) finishRestore(s *State, part Part) error {
 		p.Kept = append(p.Kept, *p.Restore.Keep)
 	}
 	p.Restore = nil
-	return l.save(s)
+	return l.save(s, part)
 }
 
 func (l *Launcher) restore(s *State, part Part) error {
@@ -165,7 +165,7 @@ func (l *Launcher) restore(s *State, part Part) error {
 			l.step()
 		}
 		r.Prepared = true
-		if err := l.save(s); err != nil {
+		if err := l.save(s, part); err != nil {
 			return err
 		}
 	}
@@ -306,44 +306,64 @@ func copyFile(from, to string, mode fs.FileMode) error {
 	return errors.Join(err, out.Chmod(mode), out.Sync(), out.Close())
 }
 
-// tidy takes away the copies and the versions nothing needs any more.
-// What fails is taken away at a later start.
-func (l *Launcher) tidy(s *State) {
-	for _, part := range []Part{App, Daemon} {
-		p := s.part(part)
-		if p.Restore != nil {
-			continue
-		}
+// tidy takes away what the part and the versions on disk need no more,
+// and marks which of the package's versions this person needs. What
+// fails is done at a later start.
+func (l *Launcher) tidy(s *State, part Part) {
+	p := s.part(part)
+	if p.Restore == nil {
 		if p.Trial == nil && len(p.Copies) > 0 {
 			p.Copies = nil
-			if l.save(s) != nil {
+			if l.save(s, part) != nil {
 				return
 			}
 		}
 		_ = os.RemoveAll(filepath.Join(l.partDir(part), "undone"))
-		entries, _ := os.ReadDir(l.copyDir(part, ""))
-		for _, e := range entries {
-			if !slices.ContainsFunc(p.Copies, func(c Copy) bool { return c.ID == e.Name() }) {
-				_ = os.RemoveAll(l.copyDir(part, e.Name()))
-			}
+		empty(l.copyDir(part, ""), func(name string) bool {
+			return slices.ContainsFunc(p.Copies, func(c Copy) bool { return c.ID == name })
+		})
+	}
+	empty(filepath.Join(l.partDir(part), "runs"), func(name string) bool { return p.Run != nil && filepath.Base(p.Run.Marks) == name })
+	l.markPassed(part, p.Passed)
+	if err := l.brief(l.tidyVersions); err != nil {
+		fmt.Fprintf(os.Stderr, "garam-launch: the versions are not tidied: %v\n", err)
+	}
+}
+
+// empty removes from a folder what keep does not name.
+func empty(dir string, keep func(name string) bool) {
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if !keep(e.Name()) {
+			_ = os.RemoveAll(filepath.Join(dir, e.Name()))
 		}
 	}
-	l.tidyVersions(s)
 }
 
 // gone is the front of the name of a version's folder being deleted, so
 // that half of one is taken for no version.
 const gone = ".gone-"
 
-func (l *Launcher) tidyVersions(s *State) {
+func (l *Launcher) tidyVersions() error {
+	s := l.read()
+	if s.unread {
+		// What the other part needs is not known.
+		return nil
+	}
 	needed := map[string]bool{}
 	for _, r := range l.allRunning() {
 		needed[r.Version] = true
 	}
+	empty(l.runningDir(), func(name string) bool { return l.reads(name) != nil })
 	for _, p := range []*PartState{&s.App, &s.Daemon} {
-		needed[p.On], needed[p.Current], needed[p.Passed] = true, true, true
+		for _, v := range []string{p.On, p.Current, p.Passed, p.Before} {
+			needed[v] = true
+		}
 	}
-	entries, _ := os.ReadDir(l.places.Versions)
+	entries, err := os.ReadDir(l.places.Versions)
+	if err != nil {
+		return nil //nolint:nilerr // there is no version to tidy
+	}
 	for _, e := range entries {
 		v := e.Name()
 		path := filepath.Join(l.places.Versions, v)
@@ -359,6 +379,7 @@ func (l *Launcher) tidyVersions(s *State) {
 			_ = os.RemoveAll(to)
 		}
 	}
+	return nil
 }
 
 // isPast says whether the part is through with a version that it does

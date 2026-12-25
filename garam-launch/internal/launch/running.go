@@ -1,22 +1,25 @@
 package launch
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // System is what the launcher asks of the PC it runs on.
 type System interface {
 	// Boot is an identity of the PC's current start.
 	Boot() string
-	// Session is the person's sign-in the launcher runs in, "" where it
-	// runs in none.
+	// Session is the person's sign-in at the PC's screen, "" where none is
+	// known.
 	Session() string
 	// Self is the launcher's own process, which the program goes on in.
 	Self() (Process, error)
@@ -59,21 +62,27 @@ func (l *Launcher) register(part Part, version string) error {
 	return replace(filepath.Join(l.runningDir(), strconv.Itoa(self.PID)), raw)
 }
 
-// allRunning reads what runs, and forgets what ended.
+// allRunning reads what runs.
 func (l *Launcher) allRunning() []running {
 	entries, _ := os.ReadDir(l.runningDir())
 	var all []running
 	for _, e := range entries {
-		path := filepath.Join(l.runningDir(), e.Name())
-		raw, err := os.ReadFile(path) //nolint:gosec // the launcher's own folder
-		var r running
-		if errors.Join(err, json.Unmarshal(raw, &r)) != nil || !l.system.Alive(r.Process) {
-			_ = os.Remove(path)
-			continue
+		if r := l.reads(e.Name()); r != nil {
+			all = append(all, *r)
 		}
-		all = append(all, r)
 	}
 	return all
+}
+
+// reads answers the process a file of the folder names, nil where it
+// runs no more.
+func (l *Launcher) reads(name string) *running {
+	raw, err := os.ReadFile(filepath.Join(l.runningDir(), name))
+	var r running
+	if errors.Join(err, json.Unmarshal(raw, &r)) != nil || !l.system.Alive(r.Process) {
+		return nil
+	}
+	return &r
 }
 
 func (l *Launcher) running(part Part) []running {
@@ -90,8 +99,18 @@ func (Linux) Boot() string {
 	return strings.TrimSpace(string(raw))
 }
 
-// Session implements System.
-func (Linux) Session() string { return os.Getenv("XDG_SESSION_ID") }
+// Session implements System. It is logind that knows it: GNOME starts an
+// app in a unit of the user manager, which is in no session, and gives it
+// no XDG_SESSION_ID.
+func (Linux) Session() string {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "loginctl", "show-user", strconv.Itoa(os.Getuid()), "--property=Display", "--value").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
 
 // Self implements System.
 func (s Linux) Self() (Process, error) {

@@ -10,14 +10,14 @@ import (
 
 // installed says whether executable is an app that a package brought or
 // that the package's launcher runs (ADR-0395): the garam-desktop
-// package's, the garam package's, the one that package replaced, or a
+// package's, the garam package's, one that package replaced, or a
 // version in the person's folder. An AppImage or a build run from its
 // folder is none.
 func installed(executable string) bool {
 	const name = "/garam-desktop"
 	dir, ok := strings.CutSuffix(executable, name)
-	return ok && (slices.Contains([]string{"/usr/bin", "/usr/lib/garam", "/usr/lib/garam-previous"}, dir) ||
-		strings.HasSuffix(path.Dir(dir), "/garam/versions"))
+	return ok && (slices.Contains([]string{"/usr/bin", "/usr/lib/garam"}, dir) ||
+		path.Dir(dir) == "/usr/lib/garam-previous" || strings.HasSuffix(path.Dir(dir), "/garam/versions"))
 }
 
 // FromRepository returns the check of whether this PC takes the app's

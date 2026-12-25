@@ -47,12 +47,18 @@ connector's `garam-connector`, which no release builds any more
   (`garam-launch/`), which starts one of the versions on the PC
   (ADR-0395). `/usr/lib/garam/garam-launch` is a link to the second, for
   the launcher's own verbs.
-- `/usr/lib/garam-previous/` holds the version an upgrade replaced, as
-  hard links that `preinstall.sh` makes before the new files are
-  written. The launcher goes back to it where the new version fails.
-  Installing the same version again keeps the one before it, and a
-  removal deletes the folder. A package from before the launcher leaves
-  none.
+- `/usr/lib/garam-previous/<version>/` holds a version an upgrade
+  replaced, as hard links that `preinstall.sh` makes before the new
+  files are written. The launcher goes back to one where the new version
+  fails. After the files are in place the postinstall runs `garam-launch
+  prune-previous`, which keeps the version just replaced and those that
+  last passed for someone
+  ([desktop-update.md](../docs/architecture/desktop-update.md) §A
+  version that does not start). Installing the same version again
+  changes nothing there, and a removal deletes the folder. A package
+  from before the launcher leaves none.
+- `/var/lib/garam/passed/` is where each person's launcher says which
+  version passed for them, as the name of an empty file.
 
 ## What a release says of itself
 

@@ -101,6 +101,14 @@ unmade 'a version with a path' 'not a version' ../0.1.7 "$date" "$work/facts" "$
 unmade 'a date with an offset' 'not a UTC time' 0.1.7 2026-12-26T01:02:03+09:00 "$work/facts" "$work/programs"
 facts latest null >"$work/f"
 unmade 'a version to follow that is none' 'not a version' 0.1.7 "$date" "$work/f" "$work/programs"
+facts 9.0.0 null >"$work/f"
+unmade 'a version to follow above its own' 'not below 0.1.7' 0.1.7 "$date" "$work/f" "$work/programs"
+facts 0.1.7 null >"$work/f"
+unmade 'a version to follow that is its own' 'not below 0.1.7' 0.1.7 "$date" "$work/f" "$work/programs"
+unmade 'a version to follow above a candidate' 'not below 0.1.7-rc.10' 0.1.7-rc.10 "$date" "$work/f" "$work/programs"
+facts 0.1.7-rc.9 null >"$work/f"
+run make 0.1.7-rc.10 "$date" "$work/f" "$work/programs" "$work/rc"
+accepted 'a candidate after the ninth'
 facts 0.1.0 '{"version":"0.1.7","why":"two\nlines"}' >"$work/f"
 unmade 'a reason of two lines' 'no line of 1 to 200' 0.1.7 "$date" "$work/f" "$work/programs"
 sed 's/"systemPart":3/"systemPart":3,"more":1/' "$work/facts" >"$work/f"
@@ -220,6 +228,41 @@ changed 'a longer archive' "size or SHA-256"
 rm "$work/c/garam-0.1.7-linux-amd64.tar.gz"
 changed 'no archive' 'holds no garam-0.1.7'
 
+# otherwise <case> <what the log says> <script>: a manifest that <script>
+# changed, m, is signed by nobody.
+otherwise() {
+	rm -rf "$work/c"
+	cp -r "$work/out" "$work/c"
+	rm "$work/c/update.json.sig"
+	node -e '
+const { readFileSync, writeFileSync } = require("fs");
+const m = JSON.parse(readFileSync(process.argv[1], "utf8"));
+new Function("m", process.argv[2])(m);
+writeFileSync(process.argv[1], JSON.stringify(m));
+' "$work/c/update.json" "$3"
+	run sign "$work/c"
+	if test -n "$2"; then
+		refused "$1" "$2"
+		test ! -e "$work/c/update.json.sig" || fail "$1: signed"
+	else
+		accepted "$1"
+	fi
+}
+otherwise 'the same manifest' '' ''
+otherwise 'another product' 'the product is mvmd' 'm.product = "mvmd"'
+otherwise 'another system' 'the system is darwin' 'm.system = "darwin"'
+otherwise 'another architecture' 'the architecture is arm64' 'm.architecture = "arm64"'
+otherwise 'a member nobody knows' 'update.json holds' 'm.more = 1'
+otherwise 'a member of the archive nobody knows' 'the archive holds' 'm.archive.more = 1'
+otherwise 'a member of a file nobody knows' 'a file holds' 'm.files[0].more = 1'
+otherwise 'a member missing' 'update.json holds' 'delete m.systemPart'
+otherwise 'a system part that is no number' 'systemPart is 0' 'm.systemPart = 0'
+otherwise 'a date that is none' 'not a UTC time' 'm.date = "today"'
+otherwise 'protocols out of order' 'is above' 'm.runnerProtocols = { oldest: 3, newest: 2 }'
+otherwise 'a form of one part missing' 'the data forms holds' 'delete m.data.app'
+otherwise 'an urgent why of two lines' 'no line of 1 to 200' 'm.urgent = "a\nb"'
+otherwise 'a version to follow above its own' 'not below 0.1.7' 'm.follows = "9.0.0"'
+
 # unsigned <case> <what the log says> <tar argument>...: an archive made
 # otherwise, whose size and hash update.json names, is signed by nobody.
 unsigned() {
@@ -228,8 +271,11 @@ unsigned() {
 	rm -rf "$work/c"
 	cp -r "$work/out" "$work/c"
 	rm "$work/c/update.json.sig"
-	(cd "$work/t" && tar --create --gzip --format=ustar --sort=name --owner=0 --group=0 --numeric-owner \
-		--file "$work/c/garam-0.1.7-linux-amd64.tar.gz" "$@" 2>/dev/null)
+	(cd "$work/t" && tar --create --format=ustar --sort=name --owner=0 --group=0 --numeric-owner \
+		--file "$work/t.tar" "$@" 2>/dev/null)
+	${tail:-:} "$work/t.tar"
+	gzip -c "$work/t.tar" >"$work/c/garam-0.1.7-linux-amd64.tar.gz"
+	${after:-:} "$work/c/garam-0.1.7-linux-amd64.tar.gz"
 	node -e '
 const { createHash } = require("crypto");
 const { readFileSync, writeFileSync } = require("fs");
@@ -248,11 +294,30 @@ writeFileSync(manifest, JSON.stringify(m));
 		accepted "$name"
 	fi
 }
+record() { head -c 10240 /dev/zero | tr '\0' "$2" >>"$1"; }
+more() { record "$1" x; }
+zeros() { record "$1" '\0'; }
+garbage() { printf garbage >>"$1"; }
+member() { more "$work/m" && gzip -c "$work/m" >>"$1"; }
+# The last record's own zeros hold it.
+within() { printf x | dd of="$1" bs=1 seek="$(($(wc -c <"$1") - 1))" conv=notrunc 2>/dev/null; }
 five='acp-adapter claude-adapter garam-bot garam-desktop sluice'
 programs "$work/t" 500
 # shellcheck disable=SC2086 # the five are five arguments
 {
 	unsigned 'the same archive made here' '' $five
+	tail=more
+	unsigned 'data after the end' 'unpacks to 20480' $five
+	tail=zeros
+	unsigned 'zeros after the end' 'unpacks to 20480' $five
+	tail=within
+	unsigned 'data in the last record' 'data after its end' $five
+	unset tail
+	after=garbage
+	unsigned 'data after the compressed end' 'data after its end' $five
+	after=member
+	unsigned 'a second compressed part' 'unpacks to 20480' $five
+	unset after
 	unsigned 'a program listed and not there' 'holds 4 entries' acp-adapter claude-adapter garam-bot garam-desktop
 	echo more >"$work/t/more"
 	unsigned 'a program there and not listed' 'holds 6 entries' $five more

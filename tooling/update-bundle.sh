@@ -110,10 +110,12 @@ check_bundle() {
 		die 'update.json is signed by a subkey that expired or was revoked'
 	# Nothing is read of the archive before its hash holds.
 	archive=$(node "$here/update-manifest.mjs" archive "$1/update.json" "$1") || die 'the archive is not the one update.json names'
-	tar --list --gzip --verbose --numeric-owner --file "$1/$archive" >"$work/check/list" || die "$archive is no archive"
+	# gzip fails on data after its end, and tar reads none after its own.
+	gzip --decompress --stdout <"$1/$archive" >"$work/check/tar" || die "$archive is no archive, or holds data after its end"
+	tar --list --verbose --numeric-owner --file "$work/check/tar" >"$work/check/list" || die "$archive is no archive"
 	mkdir "$work/check/files"
-	tar --extract --gzip --no-same-owner --preserve-permissions --directory "$work/check/files" --file "$1/$archive"
-	node "$here/update-manifest.mjs" check "$1/update.json" "$work/check/files" "$work/check/list" || die 'the archive is not what update.json says'
+	tar --extract --no-same-owner --preserve-permissions --directory "$work/check/files" --file "$work/check/tar"
+	node "$here/update-manifest.mjs" check "$1/update.json" "$work/check/files" "$work/check/list" "$work/check/tar" || die 'the archive is not what update.json says'
 	test -z "${3:-}" || test "$archive" = "garam-$3-linux-amd64.tar.gz" || die "$archive is not $3's"
 	echo "update-bundle: $archive is what its signed update.json says"
 }

@@ -46,8 +46,9 @@ app's and the daemon's data are kept in, which `cmd/release-facts` of
 each module prints. What no code knows is in `release.json`:
 
 - **`follows`** is the oldest version whose app may take this one
-  directly. It goes up to the release that first reads a new form of the
-  data, in the release that first writes that form.
+  directly, and is below this one. It goes up to the release that
+  first reads a new form of the data, in the release that first writes
+  that form.
 - **`systemPart`** is the number of the part only the package can
   change. It goes up with a unit, an AppArmor profile, a polkit action,
   the launcher, the signing key or a library the package depends on.

@@ -83,6 +83,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "chatPanel.openInCowork": "Cowork에서 열기",
   "chatPanel.openInDocuments": "내 문서에서 열기",
   "chatPanel.earlier": "이전 것 더 보기",
+  "chatPanel.again": "다시 시도",
   "chatPanel.elsewhere": "이 화면에서는 볼 수 없습니다. Cowork에서 여세요.",
   "chatPanel.empty": "아직 내용이 없습니다.",
   "conversation.downloadFailed": "파일을 받지 못했습니다: {reason}",

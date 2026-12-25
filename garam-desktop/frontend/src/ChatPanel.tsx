@@ -6,14 +6,9 @@ import {
   PanelHead,
   PanelPage,
 } from "@garam/design/chat/panel";
+import { useEarlier, useMadeByBot } from "@garam/design/chat/use-panel-reads";
 import { Button } from "@garam/design/ui/button";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 import { type CoworkCore, NodeType } from "./coworkCore";
 import { bytesOf, download } from "./download";
@@ -74,8 +69,32 @@ export function ChatPanel({
     label: t("chatPanel.back"),
     back: () => show({ view: "chat" }),
   };
-  const read = useEarlier(said, earlier);
-  const made = useMadeByBot(madeIn(read.said, bot.id), cowork, space, bot.id);
+  const readEarlier = useMemo(
+    () =>
+      earlier &&
+      (async (token: string) => {
+        const page = await earlier(token);
+        return {
+          said: (page.messages ?? []).map((entry) => ({
+            id: entry.id,
+            sender: entry.sender,
+            sentAt: entry.sentAt,
+            text: entry.body,
+          })),
+          next: page.next,
+        };
+      }),
+    [earlier],
+  );
+  const authorOf = useMemo(
+    () =>
+      cowork &&
+      (async (page: string) =>
+        (await cowork.coworkSpace(space).node(page)).author),
+    [cowork, space],
+  );
+  const read = useEarlier(said, readEarlier);
+  const made = useMadeByBot(madeIn(read.said, bot.id), bot.id, authorOf);
   const [failure, setFailure] = useState<string>();
   if (view.view === "bot") {
     return (
@@ -94,7 +113,12 @@ export function ChatPanel({
           ),
       );
     });
-  const failed = failure ?? read.failure;
+  const failed =
+    failure ??
+    (read.failed &&
+      t("conversation.readFailed", {
+        reason: message(read.failed.error),
+      }));
   return (
     <Panel close={close} view={view.view === "page" ? view.id : ""}>
       {view.view === "page" && cowork ? (
@@ -142,7 +166,7 @@ export function ChatPanel({
             openFile={openFile}
             older={
               read.more && {
-                label: t("chatPanel.earlier"),
+                label: t(read.failed ? "chatPanel.again" : "chatPanel.earlier"),
                 busy: read.busy,
                 load: read.more,
               }
@@ -156,100 +180,6 @@ export function ChatPanel({
       )}
     </Panel>
   );
-}
-
-// Every message of the chat seen while the panel stands, so that none is
-// lost as the latest page moves on, with the way to read earlier ones
-// where there are more.
-function useEarlier(
-  said: readonly Said[],
-  earlier?: (token: string) => Promise<ChatPage>,
-) {
-  const t = useT();
-  const [seen, setSeen] = useState<ReadonlyMap<string, Said>>(new Map());
-  const [next, setNext] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string>();
-  const add = useCallback((more: readonly Said[]) => {
-    setSeen((now) => {
-      const fresh = more.filter((one) => !now.has(one.id));
-      if (!fresh.length) return now;
-      return new Map([...now, ...fresh.map((one) => [one.id, one] as const)]);
-    });
-  }, []);
-  useEffect(() => add(said), [add, said]);
-  const load = useCallback(
-    (token: string) => {
-      if (!earlier) return;
-      setBusy(true);
-      setFailure(undefined);
-      earlier(token)
-        .then(
-          (page) => {
-            add(
-              (page.messages ?? []).map((entry) => ({
-                id: entry.id,
-                sender: entry.sender,
-                sentAt: entry.sentAt,
-                text: entry.body,
-              })),
-            );
-            setNext(page.next);
-          },
-          (error) =>
-            setFailure(
-              t("conversation.readFailed", { reason: message(error) }),
-            ),
-        )
-        .finally(() => setBusy(false));
-    },
-    [earlier, add, t],
-  );
-  // The latest page is read once for where the earlier ones start.
-  const asked = useRef(false);
-  useEffect(() => {
-    if (asked.current) return;
-    asked.current = true;
-    load("");
-  }, [load]);
-  return {
-    said: [...seen.values()].sort(
-      (a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt),
-    ),
-    more: next ? () => load(next) : undefined,
-    busy,
-    failure,
-  };
-}
-
-// What of made the bot made itself: a page it only links is another's.
-function useMadeByBot(
-  made: readonly Made[],
-  cowork: CoworkCore | undefined,
-  space: string,
-  bot: string,
-) {
-  const [own, setOwn] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const asked = useRef(new Set<string>());
-  const unread = made
-    .flatMap((one) => (one.kind === "page" && !own.has(one.id) ? [one.id] : []))
-    .join(" ");
-  useEffect(() => {
-    if (!cowork) return;
-    for (const id of unread.split(" ")) {
-      if (!id || asked.current.has(id)) continue;
-      asked.current.add(id);
-      cowork
-        .coworkSpace(space)
-        .node(id)
-        .then(
-          (node) => setOwn((now) => new Map(now).set(id, node.author === bot)),
-          // Asked again when the list next changes.
-          () => asked.current.delete(id),
-        );
-    }
-  }, [cowork, space, bot, unread]);
-  return made.filter((one) => one.kind === "file" || own.get(one.id));
 }
 
 function Panel({

@@ -80,6 +80,7 @@ export const chatEn = {
   "chatPanel.openInCowork": "Open in Cowork",
   "chatPanel.openInDocuments": "Open in My documents",
   "chatPanel.earlier": "Show earlier",
+  "chatPanel.again": "Try again",
   "chatPanel.elsewhere": "This cannot be shown here. Open it in Cowork.",
   "chatPanel.empty": "Nothing is written yet.",
   "conversation.downloadFailed": "Could not download the file: {reason}",

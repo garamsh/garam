@@ -192,3 +192,17 @@ test("what was made before the latest page is read on asking", async () => {
   ).toBeDefined();
   expect(screen.queryByRole("button", { name: "Show earlier" })).toBeNull();
 });
+
+test("a first read of earlier messages that failed is asked again where it failed", async () => {
+  const earlier = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue({ messages: [], next: "" });
+  render(<Panel earlier={earlier} />);
+  expect((await screen.findByRole("alert")).textContent).toContain("offline");
+
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(earlier.mock.calls).toEqual([[""], [""]]);
+});

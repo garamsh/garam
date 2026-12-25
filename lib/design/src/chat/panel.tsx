@@ -243,7 +243,7 @@ export function PanelPage({
       />
       <div className="min-h-0 flex-1 overflow-y-auto p-7 text-read leading-page max-md:px-5 max-md:py-6 max-md:text-base">
         <h1 className="mb-3 text-2xl font-bold break-words">{title}</h1>
-        <p className="mb-6.5 flex items-center gap-2 text-sm text-muted-foreground">
+        <p className="mb-6.5 flex items-center gap-1.5 text-sm text-muted-foreground">
           {face}
           {author}
           {time}
@@ -341,7 +341,7 @@ export function ChatOverview({
                   <span className="min-w-0 flex-1 truncate">{one.name}</span>
                   <time
                     dateTime={one.at}
-                    className="shrink-0 text-xs text-muted-foreground"
+                    className="shrink-0 text-stamp text-muted-foreground"
                   >
                     {time(one.at)}
                   </time>

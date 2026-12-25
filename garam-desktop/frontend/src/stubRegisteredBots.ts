@@ -35,12 +35,22 @@ export const stubRegisteredBots: Pick<
   | "botSwitch"
   | "setBotOn"
   | "personalBotTrouble"
+  | "seats"
+  | "acceptSeat"
+  | "declineSeat"
+  | "acceptSeatTerms"
+  | "declineSeatTerms"
 > = {
   registrations: async () => [],
   offerBot: async (organization, name) =>
     registrationOf({ organization, name }),
   refreshRegistrations: async () => {},
   endRegistered: async () => {},
+  seats: async () => [],
+  acceptSeat: async () => {},
+  declineSeat: async () => {},
+  acceptSeatTerms: async () => {},
+  declineSeatTerms: async () => {},
   // garam holds no personal bot for this PC.
   botSwitch: async () => ({ declared: false, on: false }),
   setBotOn: async (_bot, on) => ({ declared: true, on }),

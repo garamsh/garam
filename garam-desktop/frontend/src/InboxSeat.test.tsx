@@ -1,0 +1,139 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { forgetHeld } from "@garam/design/hooks/use-held";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { Paused } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
+import { Inbox } from "./Inbox";
+import type { Core } from "./place";
+import type { SeatView } from "./registeredBots";
+import { stubCore } from "./stubCore";
+
+afterEach(() => {
+  cleanup();
+  forgetHeld();
+});
+
+const terms = (version: number, instructions: string) => ({
+  version,
+  name: "Support",
+  job: "Answers",
+  instructions,
+  hidden: false,
+  at: "2026-12-20T09:00:00Z",
+});
+
+const seat = (over: Partial<SeatView>): SeatView => ({
+  organization: "o1",
+  id: "s1",
+  state: "asked" as SeatView["state"],
+  terms: terms(2, "Answer the mail."),
+  accepted: null,
+  declined: 0,
+  keeper: "",
+  teams: [],
+  request: {
+    id: "r1",
+    byOrganization: true,
+    version: 2,
+    at: "2026-12-21T09:00:00Z",
+  },
+  slug: "",
+  pc: null,
+  since: "0001-01-01T00:00:00Z",
+  removedAt: "0001-01-01T00:00:00Z",
+  bot: "",
+  personal: "",
+  here: false,
+  paused: Paused.$zero,
+  ...over,
+});
+
+const account = (id: string, kind: string) => ({
+  id,
+  label: "sam@example.com",
+  kind,
+  state: "ready",
+});
+
+// The Inbox over a PC with a Codex subscription, opened at the seat's
+// request.
+async function open(one: SeatView, over: Partial<Core> = {}) {
+  const core = stubCore({
+    seats: async () => [one],
+    listAccounts: (async (harness: string) => ({
+      state: "read",
+      accounts: harness === "codex" ? [account("a1", "subscription")] : [],
+      detail: "",
+    })) as Core["listAccounts"],
+    ...over,
+  });
+  render(<Inbox core={core} seats={core} />);
+  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Support/ }));
+}
+
+test("accepts an organization's request with the account chosen", async () => {
+  const acceptSeat = vi.fn(async () => {});
+  await open(seat({}), { acceptSeat });
+  expect(screen.getByText("Answer the mail.")).toBeDefined();
+
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+  await screen.findByRole("dialog");
+  // The risk of a Codex subscription is said, and does not stop it.
+  expect(screen.getByText(/Codex subscription/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+
+  await waitFor(() =>
+    expect(acceptSeat).toHaveBeenCalledWith("o1", "r1", 2, {
+      engine: "codex",
+      account: "a1",
+      model: "",
+      workspaceKind: "",
+      personal: "",
+    }),
+  );
+});
+
+test("declines a request by the version read", async () => {
+  const declineSeat = vi.fn(async () => {});
+  await open(seat({}), { declineSeat });
+  fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+  await waitFor(() => expect(declineSeat).toHaveBeenCalledWith("o1", "r1", 2));
+});
+
+test("shows changed instructions before and after, and accepts them at once", async () => {
+  const acceptSeatTerms = vi.fn(async () => {});
+  await open(
+    seat({
+      state: "filled" as SeatView["state"],
+      request: null,
+      terms: terms(3, "Answer the calls."),
+      accepted: terms(2, "Answer the mail."),
+    }),
+    { acceptSeatTerms },
+  );
+  expect(screen.getByText("Answer the mail.")).toBeDefined();
+  expect(screen.getByText("Answer the calls.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+  await waitFor(() =>
+    expect(acceptSeatTerms).toHaveBeenCalledWith("o1", "s1", 3),
+  );
+});
+
+test("lists the other notifications where the seats could not be read", async () => {
+  const core = stubCore({
+    seats: async () => {
+      throw new Error("no seats");
+    },
+  });
+  render(<Inbox core={core} seats={core} />);
+  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+  expect(await screen.findByText(/no seats/)).toBeDefined();
+  expect(screen.getByText("Nothing needs you.")).toBeDefined();
+});

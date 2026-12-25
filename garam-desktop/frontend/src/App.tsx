@@ -1297,6 +1297,7 @@ function Screens({ core }: { core: Core }) {
                       orgMail={signedIn ? orgMailCore.list : undefined}
                       olderOrgMail={signedIn ? orgMailCore.older : undefined}
                       orgMailOf={signedIn ? orgMailCore.ofOrg : undefined}
+                      seats={signedIn ? core : undefined}
                       organizations={orgNames}
                       registrations={core.registrations}
                       cowork={core}

@@ -8,6 +8,8 @@ import type * as registeredbot from "../bindings/github.com/garamsh/garam/garam-
 // from the core's Go types (make -C garam-desktop gen); these are the
 // page's names for them.
 export type Registration = registeredbot.Registration;
+export type SeatView = registeredbot.SeatView;
+export type SeatChoice = registeredbot.Choice;
 export { State as RegistrationState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 
 // What the page asks of the core about the bots this PC runs for the
@@ -17,6 +19,24 @@ export const registeredBotCore = {
   // This PC's registrations in every state, with the state the
   // organization last answered.
   registrations: async () => (await RegisteredBotService.List()) ?? [],
+  // The seats of the organizations that wait on the owner or hold their
+  // bot (ADR-0394).
+  seats: async () => (await RegisteredBotService.Seats()) ?? [],
+  // Answers an organization's request, naming the version read. Accepting
+  // makes the seat's bot on this PC.
+  acceptSeat: async (
+    org: string,
+    request: string,
+    version: number,
+    choice: SeatChoice,
+  ) => await RegisteredBotService.AcceptSeat(org, request, version, choice),
+  declineSeat: async (org: string, request: string, version: number) =>
+    await RegisteredBotService.DeclineSeat(org, request, version),
+  // Answers later instructions of the seat the owner's bot is in.
+  acceptSeatTerms: async (org: string, seat: string, version: number) =>
+    await RegisteredBotService.AcceptSeatTerms(org, seat, version),
+  declineSeatTerms: async (org: string, seat: string, version: number) =>
+    await RegisteredBotService.DeclineSeatTerms(org, seat, version),
   // Offers a bot to the organization by its name and SOUL; an
   // administrator accepts or refuses it.
   offerBot: async (

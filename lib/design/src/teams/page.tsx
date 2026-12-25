@@ -89,7 +89,7 @@ export function TeamPage({
   ];
   const empty = roll.state === "read" && held.size === 0;
   return (
-    <div data-team-page className="flex grow flex-col gap-6 max-md:gap-5.5">
+    <div data-team-page className="flex grow flex-col gap-7 max-md:gap-5.5">
       {/* On a phone the way up is one bar, with the team's menu. */}
       <div
         data-own-bar={menu ? "" : undefined}
@@ -141,7 +141,7 @@ export function TeamPage({
             <h1
               ref={title}
               tabIndex={-1}
-              className="screen-title break-words outline-none focus-visible:ring-0 max-md:text-2xl"
+              className="screen-title break-words outline-none focus-visible:ring-0 max-md:text-2xl md:leading-8.75"
             >
               {team.name}
             </h1>
@@ -308,7 +308,7 @@ function SubteamCard({
   return (
     <li
       {...press}
-      className="group/card relative flex min-h-14 items-center gap-3 rounded-xl border bg-card px-4 py-2 select-none [--status-surface:var(--card)] hover:bg-muted hover:pr-12 has-focus-visible:pr-12 has-aria-expanded:pr-12 touch:pr-4 touch:[-webkit-touch-callout:none]"
+      className="group/card relative flex min-h-15.5 items-center gap-3 rounded-xl border bg-card px-4 py-2 select-none [--status-surface:var(--card)] hover:bg-muted hover:pr-12 has-focus-visible:pr-12 has-aria-expanded:pr-12 touch:pr-4 touch:[-webkit-touch-callout:none]"
     >
       <button
         type="button"

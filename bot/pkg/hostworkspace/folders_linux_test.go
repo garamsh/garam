@@ -101,6 +101,38 @@ func aFolder(t *testing.T) (dir, trashed string, write func(at, content string))
 	return dir, filepath.Join(root, "xdg/Trash/files/bot-helper"), write
 }
 
+// TestKeep_OpensNoLoginFileItRemoves holds that a login file is removed by its name alone. A file
+// that cannot be read would fail an open, its mode, seen through a second name, would show one that
+// made it readable first, and a link is removed while what it points at stays.
+func TestKeep_OpensNoLoginFileItRemoves(t *testing.T) {
+	dir, trashed, write := aFolder(t)
+	outside := filepath.Join(t.TempDir(), "outside")
+	require.NoError(t, os.Mkdir(outside, 0o700))
+	for _, name := range []string{".credentials.json", ".claude.json"} {
+		write("engine/"+name, "x")
+		require.NoError(t, os.Chmod(filepath.Join(dir, "engine", name), 0))
+		require.NoError(t, os.Link(filepath.Join(dir, "engine", name), filepath.Join(outside, name)))
+		target := filepath.Join(outside, "linked"+name)
+		require.NoError(t, os.WriteFile(target, []byte("x"), 0o000))
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, "home"), 0o700))
+		require.NoError(t, os.Symlink(target, filepath.Join(dir, "home", name)))
+	}
+
+	require.NoError(t, keep(dir, "helper", false))
+
+	for _, name := range []string{".credentials.json", ".claude.json"} {
+		for _, at := range []string{"engine/" + name, "home/" + name} {
+			_, err := os.Lstat(filepath.Join(trashed, at))
+			assert.ErrorIs(t, err, os.ErrNotExist, at)
+		}
+		for _, at := range []string{name, "linked" + name} {
+			info, err := os.Stat(filepath.Join(outside, at))
+			require.NoError(t, err)
+			assert.Zero(t, info.Mode().Perm(), at)
+		}
+	}
+}
+
 func TestKeep_TellsASecretByWhatItHolds(t *testing.T) {
 	dir, trashed, write := aFolder(t)
 	const key = "-----BEGIN OPENSSH PRIVATE KEY-----\nx\n"

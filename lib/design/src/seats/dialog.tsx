@@ -1,4 +1,10 @@
-import { type FormEvent, type ReactNode, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "../ui/button";
 import {
@@ -7,11 +13,14 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
 import { useEnv } from "./env";
-
-// The look of a select, as the other forms draw it.
-export const SELECT =
-  "h-9 rounded-md border bg-background px-2 text-sm font-normal";
 
 // The window every step of a seat is taken in. The platform decides who
 // may; its refusal is said here and the window stays.
@@ -37,6 +46,13 @@ export function SeatDialog({
   const { t, why } = useEnv();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!complete || busy) return;
@@ -45,6 +61,8 @@ export function SeatDialog({
     run().then(
       () => close(true),
       (error: unknown) => {
+        // A window closed on the way has the list read once more.
+        if (gone.current) return close(false);
         setFailure(why(error));
         setBusy(false);
       },
@@ -98,5 +116,44 @@ export function Field({
       {label}
       {children}
     </label>
+  );
+}
+
+// The radix select takes no empty value, which `none` stands for.
+const NONE = "-";
+
+export function Pick({
+  label,
+  value,
+  choose,
+  none,
+  placeholder,
+  options,
+}: {
+  label: string;
+  value: string;
+  choose: (value: string) => void;
+  // The words of the empty choice, where there is one.
+  none?: string;
+  placeholder?: string;
+  options: { id: string; name: string }[];
+}) {
+  return (
+    <Select
+      value={value || (none === undefined ? "" : NONE)}
+      onValueChange={(next) => choose(next === NONE ? "" : next)}
+    >
+      <SelectTrigger aria-label={label} className="w-full font-normal">
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent position="popper">
+        {none !== undefined && <SelectItem value={NONE}>{none}</SelectItem>}
+        {options.map((one) => (
+          <SelectItem key={one.id} value={one.id}>
+            {one.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

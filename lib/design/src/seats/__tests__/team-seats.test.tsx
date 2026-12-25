@@ -47,15 +47,27 @@ describe("useTeamSeats", () => {
       "seat.view",
       "seat.ask",
       "seat.terms",
+      "seat.teams",
       "seat.delete",
     ]);
   });
 
-  it("offers only the reading to who may not", async () => {
+  it("offers reading and applying to who may not", async () => {
     const given = port(false);
     const { result } = renderHook(() => useTeamSeats(env, given, "acme"));
     await waitFor(() => expect(result.current.seats.of(team)).toHaveLength(1));
     expect(result.current.seats.add).toBeUndefined();
-    expect(result.current.seats.of(team)[0].actions).toHaveLength(1);
+    expect(result.current.seats.of(team)[0].actions).toHaveLength(2);
+  });
+
+  it("says that the seats could not be read", async () => {
+    const given = {
+      seats: () => Promise.reject(new Error("no")),
+      mayKeep: () => Promise.resolve(true),
+    } as unknown as SeatsPort;
+    const { result } = renderHook(() => useTeamSeats(env, given, "acme"));
+    await waitFor(() =>
+      expect(result.current.seats.failure).toBe("seat.failed"),
+    );
   });
 });

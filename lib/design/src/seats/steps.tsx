@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { Button } from "../ui/button";
 import {
   Dialog,
   DialogContent,
@@ -9,7 +10,7 @@ import {
 import { Textarea } from "../ui/textarea";
 import { ConfirmSeatDialog } from "./confirm-dialog";
 import { Field, SeatDialog } from "./dialog";
-import { SeatDraftDialog } from "./draft-dialog";
+import { SeatDraftDialog, TeamsField } from "./draft-dialog";
 import { EndSeatDialog } from "./end-dialog";
 import { useEnv, useT } from "./env";
 import type { Choice, SeatTerms } from "./model";
@@ -18,12 +19,17 @@ import { Terms } from "./terms";
 
 export type SeatStepOf =
   | { kind: "create"; team?: string }
+  // A seat the caller writes the terms of and applies for.
+  | { kind: "applyNew" }
   | {
       kind:
         | "view"
         | "mail"
         | "terms"
         | "ask"
+        | "teams"
+        | "apply"
+        | "withdraw"
         | "takeBack"
         | "approve"
         | "refuse"
@@ -73,11 +79,16 @@ export function SeatStep({
 }) {
   if (step.kind === "create")
     return <Create port={port} org={org} team={step.team} close={close} />;
+  if (step.kind === "applyNew")
+    return <ApplyNew port={port} org={org} close={close} />;
   const Of = {
     view: View,
     mail: Mail,
     terms: ChangeTerms,
     ask: Ask,
+    teams: Teams,
+    apply: Apply,
+    withdraw: Withdraw,
     takeBack: TakeBack,
     approve: Approve,
     refuse: Refuse,
@@ -103,6 +114,25 @@ function Create({
   const t = useT();
   const read = useCallback(() => port.teams(org), [port, org]);
   const { data, failure } = useOnce<Choice[]>(read);
+  // Set where the seat was made and its teams' rights were not.
+  const short = useRef<string>(undefined);
+  const [said, setSaid] = useState<string>();
+  if (said !== undefined)
+    return (
+      <Dialog open onOpenChange={(open) => !open && close(true)}>
+        <DialogContent className="gap-4 p-6 sm:max-w-lg">
+          <DialogTitle className="text-xl font-bold break-words">
+            {said}
+          </DialogTitle>
+          <DialogDescription role="alert" className="text-sm text-foreground">
+            {t("seat.teams.failed", { name: said })}
+          </DialogDescription>
+          <div className="flex justify-end">
+            <Button onClick={() => close(true)}>{t("seat.teams.ok")}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
   // The form starts with the team it was opened from, so it waits for
   // the teams; ones that cannot be read leave the choice out.
   if (!data && !failure) return null;
@@ -111,7 +141,27 @@ function Create({
       title={t("seat.create.title")}
       action={t("seat.add")}
       making={{ teams: data ?? [], team }}
-      save={(draft) => port.create(org, draft)}
+      save={(draft) =>
+        port.create(org, draft).then(({ teamsFailed }) => {
+          if (teamsFailed) short.current = draft.terms.name;
+        })
+      }
+      close={(done) =>
+        done && short.current !== undefined
+          ? setSaid(short.current)
+          : close(done)
+      }
+    />
+  );
+}
+
+function ApplyNew({ port, org, close }: Omit<Of, "seat">) {
+  const t = useT();
+  return (
+    <SeatDraftDialog
+      title={t("seat.apply.new")}
+      action={t("seat.apply")}
+      save={(draft) => port.apply(org, { terms: draft.terms })}
       close={close}
     />
   );
@@ -220,6 +270,57 @@ function Ask({ port, org, seat, close }: Of) {
   );
 }
 
+function Teams({ port, org, seat, close }: Of) {
+  const t = useT();
+  const read = useCallback(() => port.teams(org), [port, org]);
+  const { data, failure } = useOnce<Choice[]>(read);
+  const [teams, setTeams] = useState(seat.teams);
+  return (
+    <SeatDialog
+      title={seat.name}
+      action={t("seat.teams")}
+      complete={data !== undefined}
+      run={() => port.setTeams(org, seat.id, teams)}
+      close={close}
+    >
+      {data && <TeamsField teams={data} chosen={teams} choose={setTeams} />}
+      <Unread failure={failure} />
+    </SeatDialog>
+  );
+}
+
+function Apply(props: Of) {
+  const t = useT();
+  const { port, org, seat, close } = props;
+  const { data, failure } = useTerms(props);
+  return (
+    <SeatDialog
+      title={t("seat.apply.title", { name: seat.name })}
+      action={t("seat.apply")}
+      // What is applied for was read.
+      complete={data !== undefined}
+      run={() => port.apply(org, { seat: seat.id, version: seat.version })}
+      close={close}
+    >
+      {data && <Terms terms={data} />}
+      <Unread failure={failure} />
+    </SeatDialog>
+  );
+}
+
+function Withdraw({ port, org, seat, close }: Of) {
+  const t = useT();
+  const request = seat.request!;
+  return (
+    <Plain
+      title={t("seat.withdraw.title", { name: seat.name })}
+      action={t("seat.withdraw")}
+      run={() => port.withdraw(org, request.id, request.version)}
+      close={close}
+    />
+  );
+}
+
 function Approve(props: Of) {
   const t = useT();
   const { port, org, seat, close } = props;
@@ -319,6 +420,7 @@ function Delete({ port, org, seat, close }: Of) {
       title={t("seat.delete.title", { name: seat.name })}
       action={t("seat.delete")}
       deletes
+      bot={seat.bot?.name}
       waiting={seat.waiting}
       run={() => port.deleteSeat(org, seat.id, seat.version, seat.bot?.grn)}
       close={close}

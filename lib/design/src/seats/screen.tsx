@@ -29,7 +29,8 @@ export function SeatsScreen({
 }) {
   const { t, why } = useEnv();
   const [seats, setSeats] = useState<Seat[]>();
-  const [mayKeep, setMayKeep] = useState(false);
+  // Unknown until answered, so neither side's action flashes by.
+  const [mayKeep, setMayKeep] = useState<boolean>();
   const [failure, setFailure] = useState<string>();
   const [step, setStep] = useState<SeatStepOf>();
   const read = useCallback(
@@ -58,9 +59,11 @@ export function SeatsScreen({
       className="flex w-full max-w-3xl flex-col gap-4"
     >
       <ScreenHead title={t("seat.title")} count={seats?.length} lead={lead}>
-        {mayKeep && (
-          <ScreenAction onClick={() => setStep({ kind: "create" })}>
-            {t("seat.add")}
+        {mayKeep !== undefined && (
+          <ScreenAction
+            onClick={() => setStep({ kind: mayKeep ? "create" : "applyNew" })}
+          >
+            {t(mayKeep ? "seat.add" : "seat.apply.new")}
           </ScreenAction>
         )}
       </ScreenHead>
@@ -79,7 +82,7 @@ export function SeatsScreen({
             <Row
               key={seat.id}
               seat={seat}
-              mayKeep={mayKeep}
+              mayKeep={mayKeep === true}
               open={setStep}
               show={shown}
             />
@@ -91,9 +94,12 @@ export function SeatsScreen({
           port={port}
           org={org}
           step={step}
-          close={(done) => {
-            setStep(undefined);
-            if (done) void read();
+          close={() => {
+            // A step that answers late leaves a newer window be. A
+            // refusal may mean what is listed is old, so every close
+            // reads again.
+            setStep((now) => (now === step ? undefined : now));
+            void read();
           }}
         />
       )}
@@ -127,14 +133,14 @@ export function standing(t: SeatsEnv["t"], seat: Seat) {
     .join(", ");
 }
 
-type Kind = Exclude<SeatStepOf["kind"], "create">;
+type Kind = Exclude<SeatStepOf["kind"], "create" | "applyNew">;
 
 // The steps from each state, after reading it, which anybody may.
 const STEPS: Record<Seat["state"], Kind[]> = {
-  open: ["ask", "terms", "delete"],
-  asked: ["takeBack", "terms", "delete"],
+  open: ["ask", "terms", "teams", "delete"],
+  asked: ["takeBack", "terms", "teams", "delete"],
   applied: ["approve", "refuse", "delete"],
-  filled: ["terms", "remove", "delete"],
+  filled: ["terms", "teams", "remove", "delete"],
 };
 
 export const LABEL: Record<Kind, Word> = {
@@ -142,6 +148,9 @@ export const LABEL: Record<Kind, Word> = {
   mail: "seat.mail",
   terms: "seat.terms",
   ask: "seat.ask",
+  teams: "seat.teams",
+  apply: "seat.apply",
+  withdraw: "seat.withdraw",
   takeBack: "seat.takeBack",
   approve: "seat.approve",
   refuse: "seat.refuse",
@@ -158,12 +167,15 @@ export function stepsOf(seat: Seat, mayKeep: boolean): Kind[] {
       : kind === "remove"
         ? seat.bot !== undefined
         : true;
-  return [
-    "view",
-    // Any member may write to a bot at its seat.
-    ...(seat.state === "filled" ? (["mail"] as const) : []),
-    ...(mayKeep ? STEPS[seat.state].filter(can) : []),
-  ];
+  const own: Kind[] = [];
+  // Any member may write to a bot at its seat.
+  if (seat.state === "filled") own.push("mail");
+  if (!mayKeep && seat.state === "open") own.push("apply");
+  if (seat.state === "applied" && seat.request?.mine) own.push("withdraw");
+  const kept = mayKeep ? STEPS[seat.state].filter(can) : [];
+  // A bot's owner takes it out without asking (decision 13).
+  if (!mayKeep && seat.bot?.mine) own.push("remove");
+  return ["view", ...own, ...kept];
 }
 
 function Row({
@@ -180,7 +192,7 @@ function Row({
   const { t } = useEnv();
   const steps = stepsOf(seat, mayKeep);
   return (
-    <li className="flex min-h-14.5 items-center gap-3 px-4 py-2">
+    <li className="flex min-h-16 items-center gap-3 px-4 py-2">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-semibold">{seat.name}</span>
         <span className="text-xs wrap-anywhere text-muted-foreground">

@@ -7,6 +7,7 @@ export function EndSeatDialog({
   title,
   action,
   deletes,
+  bot,
   waiting,
   run,
   close,
@@ -15,6 +16,8 @@ export function EndSeatDialog({
   action: string;
   // The seat itself goes, not the bot alone.
   deletes?: boolean;
+  // The bot in a seat that is deleted, which leaves with it.
+  bot?: string;
   // What the platform counts; absent where it told the caller none.
   waiting?: { tasks: number; messages: number };
   run: () => Promise<unknown>;
@@ -30,6 +33,7 @@ export function EndSeatDialog({
       run={run}
       close={close}
     >
+      {bot && <p className="text-sm">{t("seat.delete.bot", { bot })}</p>}
       {waiting && (
         <ul className="flex flex-col gap-1.5 text-sm">
           <li>

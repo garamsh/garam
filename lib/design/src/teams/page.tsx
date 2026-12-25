@@ -90,7 +90,10 @@ export function TeamPage({
   ];
   const waiting = seats?.of(team) ?? [];
   const empty =
-    roll.state === "read" && held.size === 0 && waiting.length === 0;
+    roll.state === "read" &&
+    held.size === 0 &&
+    waiting.length === 0 &&
+    seats?.failure === undefined;
   return (
     <div data-team-page className="flex grow flex-col gap-7 max-md:gap-5.5">
       {/* On a phone the way up is one bar, with the team's menu. */}
@@ -244,13 +247,19 @@ export function TeamPage({
           {seats?.add && (
             <Button
               variant="outline"
-              size="sm"
+              size="lg"
+              className="px-3.5 max-md:h-9"
               onClick={() => seats.add?.run(team)}
             >
               {seats.add.label}
             </Button>
           )}
         </div>
+        {seats?.failure && (
+          <p role="alert" className="text-xs text-danger">
+            {seats.failure}
+          </p>
+        )}
         {roll.state !== "read" && (
           <p
             role={roll.state === "unread" ? "alert" : "status"}

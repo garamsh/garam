@@ -12,20 +12,16 @@ export function Terms({ terms }: { terms: SeatTerms }) {
           <dd className="text-sm wrap-anywhere">{terms.job}</dd>
         </div>
       )}
-      <div className="flex flex-col gap-1">
-        <dt className="text-xs text-muted-foreground">
-          {t("seat.instructions")}
-        </dt>
-        {terms.instructions === undefined ? (
-          <dd className="text-sm text-muted-foreground">
-            {t("seat.instructionsHidden")}
-          </dd>
-        ) : (
+      {terms.instructions !== undefined && (
+        <div className="flex flex-col gap-1">
+          <dt className="text-xs text-muted-foreground">
+            {t("seat.instructions")}
+          </dt>
           <dd className="rounded-xl border bg-card px-4 py-3 text-sm leading-read whitespace-pre-wrap wrap-anywhere">
             {terms.instructions}
           </dd>
-        )}
-      </div>
+        </div>
+      )}
     </dl>
   );
 }

@@ -34,7 +34,10 @@ function port(seats: Seat[], mayKeep = true): SeatsPort {
     members: () => Promise.resolve([{ id: "u1", name: "Sam" }]),
     teams: () => Promise.resolve([]),
     mayKeep: () => Promise.resolve(mayKeep),
-    create: done,
+    create: vi.fn(() => Promise.resolve({ teamsFailed: false })),
+    setTeams: vi.fn(done),
+    apply: vi.fn(done),
+    withdraw: vi.fn(done),
     changeTerms: vi.fn(done),
     setShown: vi.fn(done),
     ask: vi.fn(done),
@@ -60,12 +63,12 @@ const items = () =>
   screen.getAllByRole("menuitem").map((one) => one.textContent);
 
 describe("the seats", () => {
-  it("offers who may not keep them nothing but reading one", async () => {
+  it("offers who may not keep them reading and applying", async () => {
     show(port([SEAT], false));
 
     await userEvent.setup().click(await more());
 
-    expect(items()).toEqual(["seat.view"]);
+    expect(items()).toEqual(["seat.view", "seat.apply"]);
     expect(
       screen.queryByRole("button", { name: "seat.add" }),
     ).not.toBeInTheDocument();
@@ -78,8 +81,8 @@ describe("the seats", () => {
 
     await user.click(await more());
     await user.click(screen.getByRole("menuitem", { name: "seat.ask" }));
-    await screen.findByRole("option", { name: "Sam" });
-    await user.selectOptions(screen.getByRole("combobox"), "u1");
+    await user.click(screen.getByRole("combobox"));
+    await user.click(await screen.findByRole("option", { name: "Sam" }));
     await user.click(screen.getByRole("button", { name: "seat.ask" }));
 
     expect(given.ask).toHaveBeenCalledWith("acme", "s1", "u1", 3, []);
@@ -141,5 +144,170 @@ describe("a filled seat", () => {
     await user.type(screen.getByRole("textbox"), "  Hello  ");
     await user.click(screen.getByRole("button", { name: "seat.mail.send" }));
     expect(given.mail).toHaveBeenCalledWith("acme", "s1", "Hello");
+  });
+});
+
+describe("a member's application", () => {
+  it("applies for an empty seat at the version read", async () => {
+    const given = port([SEAT], false);
+    show(given);
+    const user = userEvent.setup();
+
+    await user.click(await more());
+    await user.click(screen.getByRole("menuitem", { name: "seat.apply" }));
+    expect(await screen.findByText("Be kind.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "seat.apply" }));
+
+    expect(given.apply).toHaveBeenCalledWith("acme", {
+      seat: "s1",
+      version: 3,
+    });
+  });
+
+  it("applies for a new seat with the terms written", async () => {
+    const given = port([], false);
+    show(given);
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole("button", { name: "seat.apply.new" }),
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "seat.draft.name" }),
+      "Desk",
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "seat.draft.instructions" }),
+      "Help.",
+    );
+    await user.click(screen.getByRole("button", { name: "seat.apply" }));
+
+    expect(given.apply).toHaveBeenCalledWith("acme", {
+      terms: { name: "Desk", job: "", instructions: "Help." },
+    });
+  });
+
+  it("takes back the caller's own application alone", async () => {
+    const applied: Seat = {
+      ...SEAT,
+      state: "applied",
+      request: { id: "r1", member: "Sam", version: 2, mine: true },
+    };
+    const given = port([applied], false);
+    show(given);
+    const user = userEvent.setup();
+
+    await user.click(await more());
+    await user.click(screen.getByRole("menuitem", { name: "seat.withdraw" }));
+    await user.click(screen.getByRole("button", { name: "seat.withdraw" }));
+
+    expect(given.withdraw).toHaveBeenCalledWith("acme", "r1", 2);
+  });
+});
+
+describe("a seat's teams and its bot's owner", () => {
+  it("changes the teams of a seat", async () => {
+    const given = {
+      ...port([{ ...SEAT, teams: ["g1"] }]),
+      teams: () =>
+        Promise.resolve([
+          { id: "g1", name: "Sales" },
+          { id: "g2", name: "Care" },
+        ]),
+    };
+    show(given);
+    const user = userEvent.setup();
+
+    await user.click(await more());
+    await user.click(screen.getByRole("menuitem", { name: "seat.teams" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Care" }));
+    await user.click(screen.getByRole("button", { name: "seat.teams" }));
+
+    expect(given.setTeams).toHaveBeenCalledWith("acme", "s1", ["g1", "g2"]);
+  });
+
+  it("says a new seat's team rights were not all added", async () => {
+    const given = {
+      ...port([]),
+      create: () => Promise.resolve({ teamsFailed: true }),
+    };
+    show(given);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "seat.add" }));
+    await user.type(
+      await screen.findByRole("textbox", { name: "seat.draft.name" }),
+      "Desk",
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "seat.draft.instructions" }),
+      "Help.",
+    );
+    await user.click(screen.getByRole("button", { name: "seat.add" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "seat.teams.failed Desk",
+    );
+  });
+
+  it("lets a bot's owner take it out, and says it leaves a deletion", async () => {
+    const filled: Seat = {
+      ...SEAT,
+      state: "filled",
+      bot: {
+        grn: "b1",
+        name: "Jin",
+        owner: "Sam",
+        acceptedVersion: 3,
+        mine: true,
+      },
+    };
+    const user = userEvent.setup();
+    const own = show(port([filled], false));
+    await user.click(await more());
+    expect(items()).toEqual(["seat.view", "seat.mail", "seat.remove"]);
+    own.unmount();
+
+    show(port([filled]));
+    await user.click(await more());
+    await user.click(screen.getByRole("menuitem", { name: "seat.delete" }));
+    expect(screen.getByText("seat.delete.bot Jin")).toBeInTheDocument();
+  });
+});
+
+describe("closing a window", () => {
+  it("reads the list again, though nothing was done", async () => {
+    const seats = vi.fn(() => Promise.resolve([SEAT]));
+    show({ ...port([SEAT]), seats });
+    const user = userEvent.setup();
+
+    await user.click(await more());
+    await user.click(screen.getByRole("menuitem", { name: "seat.delete" }));
+    await user.click(screen.getByRole("button", { name: "seat.cancel" }));
+
+    expect(seats).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads once more when a step closed on the way answers", async () => {
+    const seats = vi.fn(() => Promise.resolve([SEAT]));
+    let answer = () => {};
+    show({
+      ...port([SEAT]),
+      seats,
+      deleteSeat: () =>
+        new Promise<void>((_, reject) => {
+          answer = () => reject(new Error("changed"));
+        }),
+    });
+    const user = userEvent.setup();
+
+    await user.click(await more());
+    await user.click(screen.getByRole("menuitem", { name: "seat.delete" }));
+    await user.click(screen.getByRole("button", { name: "seat.delete" }));
+    await user.click(screen.getByRole("button", { name: "seat.cancel" }));
+    expect(seats).toHaveBeenCalledTimes(2);
+    answer();
+
+    await vi.waitFor(() => expect(seats).toHaveBeenCalledTimes(3));
   });
 });

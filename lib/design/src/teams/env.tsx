@@ -39,6 +39,8 @@ export interface TeamsEnv {
   // the app reads them: a team's page lists them under its members, in
   // the app's words. `add` is absent for who may not make one.
   seats?: {
+    // Said where the seats could not be read.
+    failure?: string;
     of: (team: Team) => TeamSeat[];
     add?: { label: string; run: (team: Team) => void };
   };

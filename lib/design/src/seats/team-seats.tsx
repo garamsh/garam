@@ -7,19 +7,24 @@ import { LABEL, standing, stepsOf } from "./screen";
 import { SeatStep, type SeatStepOf } from "./steps";
 
 // The seats no bot is in, for the Teams screen: what `TeamsEnv.seats`
-// holds, and the dialog of the step pressed, which the app draws beside
-// the screen. A read that fails lists none; the seats' own screen says
-// what failed. `env`, `port` and `org` stay the same across draws.
+// the screen. A read that fails says so, and keeps what was last read.
+// `env`, `port` and `org` stay the same across draws.
+// the screen. A read that fails says so, and keeps what was last read. `env`, `port` and `org` stay the same across draws.
 export function useTeamSeats(env: SeatsEnv, port: SeatsPort, org: string) {
   const [seats, setSeats] = useState<Seat[]>([]);
   const [mayKeep, setMayKeep] = useState(false);
+  const [failure, setFailure] = useState<string>();
   const [step, setStep] = useState<SeatStepOf>();
   const read = useCallback(
     () =>
-      port.seats(org).then(setSeats, () => {
-        setSeats([]);
-      }),
-    [port, org],
+      port.seats(org).then(
+        (list) => {
+          setSeats(list);
+          setFailure(undefined);
+        },
+        (error: unknown) => setFailure(env.why(error)),
+      ),
+    [env, port, org],
   );
   useEffect(() => {
     void read();
@@ -27,6 +32,10 @@ export function useTeamSeats(env: SeatsEnv, port: SeatsPort, org: string) {
   }, [port, org, read]);
   const teams = useMemo<NonNullable<TeamsEnv["seats"]>>(
     () => ({
+      failure:
+        failure === undefined
+          ? undefined
+          : env.t("seat.failed", { reason: failure }),
       of: (team) =>
         seats
           .filter(
@@ -49,7 +58,7 @@ export function useTeamSeats(env: SeatsEnv, port: SeatsPort, org: string) {
           }
         : undefined,
     }),
-    [env, seats, mayKeep],
+    [env, seats, mayKeep, failure],
   );
   const dialog = step && (
     <SeatsProvider env={env}>
@@ -57,9 +66,9 @@ export function useTeamSeats(env: SeatsEnv, port: SeatsPort, org: string) {
         port={port}
         org={org}
         step={step}
-        close={(done) => {
-          setStep(undefined);
-          if (done) void read();
+        close={() => {
+          setStep((now) => (now === step ? undefined : now));
+          void read();
         }}
       />
     </SeatsProvider>

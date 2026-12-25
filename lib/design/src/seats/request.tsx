@@ -10,12 +10,14 @@ import { Terms, TermsChange } from "./terms";
 // the seat it is in, read in the Inbox. Only an app that runs bots can
 // accept: without `accept` the screen says where to.
 export function SeatRequest({
+  organization,
   when,
   terms,
   before,
   accept,
   decline,
 }: {
+  organization: string;
   // Who asks and when, as the app says it.
   when: ReactNode;
   terms: SeatTerms;
@@ -27,10 +29,14 @@ export function SeatRequest({
   decline?: () => Promise<unknown>;
 }) {
   const { t, why } = useEnv();
+  const subject = t(before ? "seat.request.changed" : "seat.request.subject", {
+    organization,
+    name: terms.name,
+  });
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   return (
-    <InboxLetter subject={terms.name} when={when}>
+    <InboxLetter subject={subject} when={when}>
       <div className="flex flex-col gap-4">
         {before ? (
           <TermsChange before={before} after={terms} />
@@ -71,9 +77,10 @@ export function SeatRequest({
             </Button>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            {t("seat.request.onDesktop")}
-          </p>
+          <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+            <p>{t("seat.accept.codex")}</p>
+            <p>{t("seat.request.onDesktop")}</p>
+          </div>
         )}
       </div>
     </InboxLetter>

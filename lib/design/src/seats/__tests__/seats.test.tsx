@@ -23,16 +23,33 @@ const TERMS = { name: "Support", job: "Answers", instructions: "Be kind." };
 
 describe("a seat's request", () => {
   it("shows the instructions whole and says where to accept", () => {
-    show(<SeatRequest when="Acme" terms={TERMS} />);
+    show(<SeatRequest organization="Acme" when="Acme" terms={TERMS} />);
 
     expect(screen.getByText("Be kind.")).toBeInTheDocument();
     expect(screen.getByText("seat.request.onDesktop")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByText("seat.accept.codex")).toBeInTheDocument();
+    expect(
+      screen.getByText("seat.request.subject Acme Support"),
+    ).toBeInTheDocument();
+  });
+
+  it("leaves out instructions that were not given", () => {
+    show(
+      <SeatRequest
+        organization="Acme"
+        when="Acme"
+        terms={{ name: "Support", job: "Answers" }}
+      />,
+    );
+
+    expect(screen.queryByText("seat.instructions")).not.toBeInTheDocument();
   });
 
   it("shows what changed before and after, and keeps a refusal's reason", async () => {
     show(
       <SeatRequest
+        organization="Acme"
         when="Acme"
         before={TERMS}
         terms={{ ...TERMS, instructions: "Be brief." }}
@@ -74,16 +91,15 @@ describe("accepting a seat", () => {
       />,
     );
     expect(screen.getByText("seat.accept.codex")).toBeInTheDocument();
+    expect(screen.getByText("seat.accept.reach")).toBeInTheDocument();
     const user = userEvent.setup();
 
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "seat.accept.bot" }),
-      "b1",
-    );
-    await user.selectOptions(
+    await user.click(screen.getByRole("combobox", { name: "seat.accept.bot" }));
+    await user.click(screen.getByRole("option", { name: "Jin" }));
+    await user.click(
       screen.getByRole("combobox", { name: "seat.accept.model" }),
-      "m1",
     );
+    await user.click(screen.getByRole("option", { name: "One" }));
     await user.click(
       screen.getByRole("button", { name: "seat.accept.action" }),
     );
@@ -141,7 +157,8 @@ describe("confirming a seat's rights", () => {
     await user.click(await screen.findByRole("checkbox", { name: /Shop/ }));
     expect(screen.getByRole("checkbox", { name: /Billing/ })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /Old/ })).toBeDisabled();
-    await user.selectOptions(screen.getByRole("combobox"), "u1");
+    await user.click(screen.getByRole("combobox"));
+    await user.click(screen.getByRole("option", { name: "Sam" }));
     await user.click(screen.getByRole("button", { name: "Send" }));
 
     expect(confirm).toHaveBeenCalledWith({ member: "u1", rights: ["r1"] });

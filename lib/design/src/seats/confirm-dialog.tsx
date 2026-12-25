@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { Field, SeatDialog, SELECT } from "./dialog";
+import { Field, Pick, SeatDialog } from "./dialog";
 import { useEnv } from "./env";
 import type { Choice, SeatRight, SeatTerms } from "./model";
 import { confirmed, RightsList } from "./rights";
@@ -57,18 +57,13 @@ export function ConfirmSeatDialog({
     >
       {members && (
         <Field label={t("seat.confirm.member")}>
-          <select
+          <Pick
+            label={t("seat.confirm.member")}
             value={member}
-            onChange={(event) => setMember(event.target.value)}
-            className={SELECT}
-          >
-            <option value="">{t("seat.confirm.choose")}</option>
-            {members.map((one) => (
-              <option key={one.id} value={one.id}>
-                {one.name}
-              </option>
-            ))}
-          </select>
+            choose={setMember}
+            placeholder={t("seat.confirm.choose")}
+            options={members}
+          />
         </Field>
       )}
       {terms && <Terms terms={terms} />}

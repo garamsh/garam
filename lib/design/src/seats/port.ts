@@ -24,9 +24,12 @@ export interface Seat {
     owner: string;
     acceptedVersion: number;
     declinedVersion?: number;
+    // The caller's own, which they may take out.
+    mine?: boolean;
   };
-  // The live request or application, and whom it names.
-  request?: { id: string; member: string; version: number };
+  // The live request or application, whom it names, and whether that
+  // is the caller.
+  request?: { id: string; member: string; version: number; mine?: boolean };
   // What waits for the next bot, where the caller is told.
   waiting?: { tasks: number; messages: number };
   // How many confirmed entries the bot was not given.
@@ -50,7 +53,21 @@ export interface SeatsPort {
       about: string;
       teams: string[];
     },
+    // A seat that was made whose teams' rights were not all added
+    // says so, since asking again would make another.
+  ) => Promise<{ teamsFailed: boolean }>;
+  // The seat's teams, by GRN, and with them what a team gives its bot.
+  // It refuses where either was not done.
+  setTeams: (org: string, seat: string, teams: string[]) => Promise<unknown>;
+  // A member's own application, for an empty seat at the version read
+  // or for one they write the terms of.
+  apply: (
+    org: string,
+    of:
+      | { seat: string; version: number }
+      | { terms: SeatTerms & { instructions: string } },
   ) => Promise<unknown>;
+  withdraw: (org: string, request: string, version: number) => Promise<unknown>;
   changeTerms: (
     org: string,
     seat: string,

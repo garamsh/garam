@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { Field, SeatDialog, SELECT } from "./dialog";
+import { Field, Pick, SeatDialog } from "./dialog";
 import { useT } from "./env";
 
 export interface SeatAccount {
@@ -53,55 +53,42 @@ export function AcceptSeatDialog({
       close={close}
     >
       <Field label={t("seat.accept.bot")}>
-        <select
+        <Pick
+          label={t("seat.accept.bot")}
           value={bot}
-          onChange={(event) => setBot(event.target.value)}
-          className={SELECT}
-        >
-          <option value="">{t("seat.accept.newBot")}</option>
-          {bots.map((one) => (
-            <option key={one.id} value={one.id}>
-              {one.name}
-            </option>
-          ))}
-        </select>
+          choose={setBot}
+          none={t("seat.accept.newBot")}
+          options={bots}
+        />
       </Field>
       <Field label={t("seat.accept.account")}>
-        <select
+        <Pick
+          label={t("seat.accept.account")}
           value={account}
-          onChange={(event) => {
-            setAccount(event.target.value);
+          choose={(next) => {
+            setAccount(next);
             setModel("");
           }}
-          className={SELECT}
-        >
-          {accounts.map((one) => (
-            <option key={one.id} value={one.id}>
-              {one.name}
-            </option>
-          ))}
-        </select>
+          options={accounts}
+        />
       </Field>
       {chosen && chosen.models.length > 0 && (
         <Field label={t("seat.accept.model")}>
-          <select
+          <Pick
+            label={t("seat.accept.model")}
             value={model}
-            onChange={(event) => setModel(event.target.value)}
-            className={SELECT}
-          >
-            <option value="">{t("seat.accept.modelDefault")}</option>
-            {chosen.models.map((one) => (
-              <option key={one.id} value={one.id}>
-                {one.name}
-              </option>
-            ))}
-          </select>
+            choose={setModel}
+            none={t("seat.accept.modelDefault")}
+            options={chosen.models}
+          />
         </Field>
       )}
       <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
         <li>{t("seat.accept.apart")}</li>
         <li>{t("seat.accept.seen")}</li>
         <li>{t("seat.accept.login")}</li>
+        {/* What a deceived bot reaches with the login (decision 8). */}
+        <li>{t("seat.accept.reach")}</li>
         {chosen?.subscription && <li>{t("seat.accept.codex")}</li>}
       </ul>
       {developerMode && (

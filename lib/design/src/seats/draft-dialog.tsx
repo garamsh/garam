@@ -94,37 +94,53 @@ export function SeatDraftDialog({
         />
       </Field>
       {making && making.teams.length > 0 && (
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="pb-1.5 text-sm font-medium">
-            {t("seat.draft.teams")}
-          </legend>
-          <div className="flex max-h-32 flex-col overflow-y-auto">
-            {making.teams.map((team) => (
-              <label
-                key={team.id}
-                className="flex min-h-8 items-center gap-3 text-sm"
-              >
-                <input
-                  type="checkbox"
-                  className="size-4 shrink-0 accent-primary"
-                  checked={teams.includes(team.id)}
-                  onChange={(event) =>
-                    setTeams(
-                      event.target.checked
-                        ? [...teams, team.id]
-                        : teams.filter((one) => one !== team.id),
-                    )
-                  }
-                />
-                {team.name}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <TeamsField teams={making.teams} chosen={teams} choose={setTeams} />
       )}
       {making && (
         <p className="text-xs text-muted-foreground">{t("seat.draft.keeps")}</p>
       )}
     </SeatDialog>
+  );
+}
+
+// Which teams the seat is in.
+export function TeamsField({
+  teams,
+  chosen,
+  choose,
+}: {
+  teams: Choice[];
+  chosen: string[];
+  choose: (chosen: string[]) => void;
+}) {
+  const t = useT();
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="pb-1.5 text-sm font-medium">
+        {t("seat.draft.teams")}
+      </legend>
+      <div className="flex max-h-32 flex-col overflow-y-auto">
+        {teams.map((team) => (
+          <label
+            key={team.id}
+            className="flex min-h-8 items-center gap-3 text-sm"
+          >
+            <input
+              type="checkbox"
+              className="size-4 shrink-0 accent-primary"
+              checked={chosen.includes(team.id)}
+              onChange={(event) =>
+                choose(
+                  event.target.checked
+                    ? [...chosen, team.id]
+                    : chosen.filter((one) => one !== team.id),
+                )
+              }
+            />
+            {team.name}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

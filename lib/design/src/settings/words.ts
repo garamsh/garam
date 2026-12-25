@@ -51,6 +51,7 @@ export type Word =
   | "prefs.signIn"
   | "prefs.signInFirst"
   | "prefs.signOut"
+  | "prefs.skills"
   | "prefs.team"
   | "prefs.theme"
   | "prefs.themeDark"

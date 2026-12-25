@@ -1,4 +1,4 @@
-import { lineDiff } from "./diff";
+import { lineDiff } from "../lib/line-diff";
 import { useT } from "./env";
 import type { SeatTerms } from "./model";
 

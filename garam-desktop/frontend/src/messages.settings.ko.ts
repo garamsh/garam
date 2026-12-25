@@ -383,6 +383,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "prefs.secrets": "비밀 값",
   "prefs.you": "나",
   "prefs.access": "접근 기록",
+  "prefs.skills": "스킬",
   "prefs.address": "주소",
   "prefs.ai": "AI 계정",
   "prefs.bots": "봇",

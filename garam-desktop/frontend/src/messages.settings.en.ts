@@ -381,6 +381,7 @@ export const settingsEn = {
   "prefs.secrets": "Secrets",
   "prefs.you": "You",
   "prefs.access": "Access log",
+  "prefs.skills": "Skills",
   "prefs.address": "Address",
   "prefs.ai": "AI accounts",
   "prefs.bots": "Bots",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lineDiff } from "../diff";
+import { lineDiff } from "../line-diff";
 
 const marked = (before: string, after: string) =>
   lineDiff(before, after).map(({ mark, line }) => mark + line);

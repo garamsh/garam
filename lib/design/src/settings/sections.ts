@@ -1,5 +1,6 @@
 import {
   BellIcon,
+  BookOpenIcon,
   BoxIcon,
   ContrastIcon,
   HouseIcon,
@@ -31,6 +32,7 @@ export const ORGANIZATION = [
   "members",
   "permissions",
   "access",
+  "skills",
   "org-connectors",
 ] as const;
 
@@ -50,6 +52,7 @@ export const SECTION_WORDS: Record<SettingsKey, Word> = {
   members: "prefs.members",
   permissions: "prefs.permissions",
   access: "prefs.access",
+  skills: "prefs.skills",
   "org-connectors": "prefs.connectors",
 };
 
@@ -65,6 +68,7 @@ export const SECTION_ICONS: Record<SettingsKey, LucideIcon> = {
   members: UserIcon,
   permissions: ShieldCheckIcon,
   access: ListIcon,
+  skills: BookOpenIcon,
   "org-connectors": PlugIcon,
 };
 

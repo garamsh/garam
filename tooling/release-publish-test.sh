@@ -11,9 +11,9 @@ script=$root/tooling/release-publish.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT INT TERM
 
-mkdir "$work/bin" "$work/dist"
-printf 'deb' >"$work/dist/garam_0.1.0_amd64.deb"
-printf 'arch' >"$work/dist/garam-0.1.0-x86_64.pkg.tar.zst"
+mkdir "$work/bin" "$work/packages"
+printf 'deb' >"$work/packages/garam_0.1.0_amd64.deb"
+printf 'arch' >"$work/packages/garam-0.1.0-x86_64.pkg.tar.zst"
 
 # The stand-in curl answers from $work/answers: "<url> <status>", the
 # body of an index from $work/index-body. Anything unlisted is a 500. A URL
@@ -56,6 +56,29 @@ echo "$*" >>"$STUB_DIR/aws.log"
 STUB
 chmod +x "$work/bin/curl" "$work/bin/aws" "$work/bin/sleep"
 
+# What an app updates itself from, which every release carries, signed by
+# a key made here.
+mkdir -m 700 "$work/gpg"
+mkdir "$work/programs"
+for name in acp-adapter claude-adapter garam-bot garam-desktop sluice; do
+	echo "$name" >"$work/programs/$name"
+done
+printf '{"runnerProtocols":{"oldest":1,"newest":1},"data":{"app":{"writes":1,"oldestReader":1},"daemon":{"writes":1,"oldestReader":1}},"release":{"follows":"0.0.0-0","systemPart":1,"urgent":null}}' >"$work/facts"
+gpg --homedir "$work/gpg" --batch --quiet --passphrase '' --quick-generate-key 'test <test@example.invalid>' ed25519 sign 1d 2>/dev/null
+gpg --homedir "$work/gpg" --batch --quiet --armor --export >"$work/public.asc"
+PACKAGES_PUBLIC_KEY_FILE=$work/public.asc
+export PACKAGES_PUBLIC_KEY_FILE
+# update <dist> <version>: the packages beside an unsigned update.
+update() {
+	cp -r "$work/packages" "$1"
+	"$root/tooling/update-bundle.sh" make "$2" 2026-12-26T00:00:00Z "$work/facts" "$work/programs" "$1" >/dev/null
+}
+sign() {
+	gpg --homedir "$work/gpg" --batch --quiet --detach-sign --output "$1/update.json.sig" "$1/update.json"
+}
+update "$work/dist" 0.1.0
+sign "$work/dist"
+
 cases=0
 failed=0
 fail() {
@@ -81,21 +104,26 @@ run() {
 	fi
 }
 
+parts='https://dl.test/garam/0.1.0/garam-0.1.0-linux-amd64.tar.gz 404
+https://dl.test/garam/0.1.0/update.json 404
+https://dl.test/garam/0.1.0/update.json.sig 404
+'
 free='https://dl.test/garam/0.1.0/garam_0.1.0_amd64.deb 404
 https://dl.test/garam/0.1.0/garam-0.1.0-x86_64.pkg.tar.zst 404
-'
+'"$parts"
 printf '{"releases":[]}' >"$work/index-body"
 
-# Control: files free, no index yet. Both files, then the index last.
+# Control: files free, no index yet. The two packages and the three files
+# of the update, then the index last.
 run "$work/dist" "${free}https://dl.test/garam/index.json 404
 "
 test "$status" -eq 0 || fail "the accepted release was refused"
-test "$(grep -c 's3 cp' "$work/aws.log")" -eq 3 || fail "expected three uploads"
+test "$(grep -c 's3 cp' "$work/aws.log")" -eq 6 || fail "expected six uploads"
 tail -n 1 "$work/aws.log" | grep -q 's3://releases/garam/index.json' || fail "the index was not last"
 grep -q -- '--endpoint-url https://s3.test' "$work/aws.log" || fail "the endpoint was not used"
 
-for f in garam_0.1.0_amd64.deb garam-0.1.0-x86_64.pkg.tar.zst; do
-	grep "garam/0.1.0/$f" "$work/aws.log" | grep -q -- "--cache-control public, max-age=31536000, immutable" ||
+for f in garam_0.1.0_amd64.deb garam-0.1.0-x86_64.pkg.tar.zst garam-0.1.0-linux-amd64.tar.gz update.json update.json.sig; do
+	grep "garam/0.1.0/$f " "$work/aws.log" | grep -q -- "--cache-control public, max-age=31536000, immutable" ||
 		fail "$f was not marked immutable"
 done
 tail -n 1 "$work/aws.log" | grep -q -- "--cache-control public, max-age=60" || fail "the index was not marked max-age=60"
@@ -108,7 +136,7 @@ printf 'sig' >"$work/pin/browser-pin.json.sig"
 run "$work/dist" "${free}https://dl.test/garam/index.json 404
 " "$work/pin"
 test "$status" -eq 0 || fail "a release with a pin was refused"
-test "$(grep -c 's3 cp' "$work/aws.log")" -eq 5 || fail "expected five uploads with a pin"
+test "$(grep -c 's3 cp' "$work/aws.log")" -eq 8 || fail "expected eight uploads with a pin"
 test "$(sed -n 1p "$work/aws.log" | grep -c 's3://releases/garam/browser/browser-pin.json.sig')" -eq 1 || fail "the signature was not first"
 test "$(sed -n 2p "$work/aws.log" | grep -c 's3://releases/garam/browser/browser-pin.json ')" -eq 1 || fail "the pin was not second"
 sed -n 1,2p "$work/aws.log" | grep -vc -- "--cache-control public, max-age=60" | grep -qx 0 || fail "the pin was not marked max-age=60"
@@ -137,9 +165,8 @@ refused() {
 	test "$status" -ne 0 || fail "$1: accepted"
 	test ! -s "$work/aws.log" || fail "$1: something was sent"
 }
-# Both files answer it, since which is asked first follows the locale.
-run "$work/dist" "$first 525
-https://dl.test/garam/0.1.0/garam-0.1.0-x86_64.pkg.tar.zst 525
+# Every file answers it, since which is asked first follows the locale.
+run "$work/dist" "$(printf '%s' "$free" | sed 's/404$/525/')
 "
 refused "a server error that lasts"
 test "$(grep -c . "$work/curl.log")" -eq 5 || fail "a lasting 525 was not asked five times"
@@ -147,12 +174,12 @@ test "$(tr '\n' ' ' <"$work/sleep.log")" = '1 2 4 8 ' || fail "the waits between
 grep -q 'answered 525: nothing published' "$work/out" || fail "a lasting 525 was not named"
 run "$work/dist" "https://dl.test/garam/0.1.0/garam_0.1.0_amd64.deb 200
 https://dl.test/garam/0.1.0/garam-0.1.0-x86_64.pkg.tar.zst 404
-https://dl.test/garam/index.json 404
+${parts}https://dl.test/garam/index.json 404
 "
 refused "a file already published"
 run "$work/dist" "https://dl.test/garam/0.1.0/garam_0.1.0_amd64.deb 403
 https://dl.test/garam/0.1.0/garam-0.1.0-x86_64.pkg.tar.zst 404
-https://dl.test/garam/index.json 404
+${parts}https://dl.test/garam/index.json 404
 "
 refused "an unanswerable name"
 test "$(grep -cxF "$first" "$work/curl.log")" -eq 1 || fail "a 403 was asked again"
@@ -173,7 +200,7 @@ refused "a 200 index that is not JSON"
 # and its signature sends nothing.
 run "$work/dist" "https://dl.test/garam/0.1.0/garam_0.1.0_amd64.deb 200
 https://dl.test/garam/0.1.0/garam-0.1.0-x86_64.pkg.tar.zst 404
-https://dl.test/garam/index.json 404
+${parts}https://dl.test/garam/index.json 404
 " "$work/pin"
 refused "a file already published beside a pin"
 mkdir "$work/pin-extra" "$work/pin-short"
@@ -187,6 +214,24 @@ printf '{}' >"$work/pin-short/browser-pin.json"
 run "$work/dist" "${free}https://dl.test/garam/index.json 404
 " "$work/pin-short"
 refused "a pin directory with no signature"
+
+printf '{"releases":[]}' >"$work/index-body"
+every="${free}https://dl.test/garam/0.1.0/garam-0.1.1-linux-amd64.tar.gz 404
+https://dl.test/garam/index.json 404
+"
+update "$work/dist-unsigned" 0.1.0
+run "$work/dist-unsigned" "$every"
+refused "an update nobody signed"
+cp -r "$work/dist" "$work/dist-short"
+rm "$work/dist-short/update.json"
+run "$work/dist-short" "$every"
+refused "an update without its update.json"
+run "$work/packages" "$every"
+refused "a release without an update"
+update "$work/dist-other" 0.1.1
+sign "$work/dist-other"
+run "$work/dist-other" "$every"
+refused "the update of another version"
 
 if env -u AWS_SECRET_ACCESS_KEY PATH="$work/bin:$PATH" STUB_DIR="$work" \
 	RELEASES_ENDPOINT=x RELEASES_BUCKET=x RELEASES_PUBLIC=x AWS_ACCESS_KEY_ID=k \

@@ -1232,6 +1232,10 @@ makes from `bot/browser/chrome-for-testing.json`,
 signs with the packages key and purges from the edge
 ([ADR-0368](./adr/0368-the-browser-targets-pin-is-made-from-a-version-file-in-the-repository-signed-by-each-release-tag-and-is-the-one-path-the-release-storage-overwrites.md));
 the package installs the public key at `/usr/share/garam/packages-key.asc`.
+The tag also publishes, under `garam/<version>/`, what an app will
+update itself from, an archive of the programs and a signed
+`update.json` ([desktop-update.md](./desktop-update.md) §What is
+downloaded and what is checked).
 The same tag then publishes apt, dnf and pacman repositories under
 `garam/apt/`, `garam/rpm/` and `garam/arch/`, their listings signed with
 the packages key, so a PC registered once takes releases with its system

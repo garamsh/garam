@@ -4,7 +4,6 @@ export type Word =
   | "seat.accept.account"
   | "seat.accept.action"
   | "seat.accept.apart"
-  | "seat.accept.apiKey"
   | "seat.accept.bot"
   | "seat.accept.codex"
   | "seat.accept.developer"

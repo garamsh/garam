@@ -38,12 +38,15 @@ contents:
 # embeds none of its Chinese, Japanese or Korean letters draws them
 # blank, and the GStreamer plugins the web view plays a video with. No
 # host connector's package is recommended: none is built (ADR-0331).
+# Depends on the .deb and .rpm also: desktop-file-utils, which records
+# the garam:// addresses the desktop entry takes (ADR-0426).
 overrides:
   deb:
     depends:
       - libgtk-4-1
       - libwebkitgtk-6.0-4
       - libsoup-3.0-0
+      - desktop-file-utils
     recommends:
       - garam-bot-daemon
       - fonts-noto-cjk
@@ -54,6 +57,7 @@ overrides:
       - gtk4
       - webkitgtk6.0
       - libsoup3
+      - desktop-file-utils
     recommends:
       - garam-bot-daemon
       - google-noto-sans-cjk-fonts

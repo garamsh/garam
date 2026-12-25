@@ -3,7 +3,10 @@
 > Status: accepted; amended by
 > [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
 > (an automation of a bot signed in with a subscription is kept and does
-> not run)
+> not run) and by
+> [ADR-0428](./0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)
+> (a request from outside may start one in place of a schedule; not
+> built)
 > Date: 2026-12-15
 
 Drafted for #2950, under the decision of #2465 (section 2 of its

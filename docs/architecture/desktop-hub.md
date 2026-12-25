@@ -870,6 +870,13 @@ hub decides is how a bot reaches them:
   garam carried here that meets their condition, kept as markdown
   files whose head is the spec, held to an allow list (ADR-0320, which
   supersedes decision 17; ADR-0321 offers them the messages).
+- **Decided, not built: a request from outside starts an automation** in
+  place of a schedule
+  ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)),
+  for a personal bot on an API key. garam-server takes it and checks its
+  signature, and the PC fetches one at a time for each bot. A confined
+  Bot of its own reads it as material, with the outputs the automation
+  allows and no other tool.
 - A bot's own permissions are the Bots screen's Permissions tab, served
   by `BotPermissionService` over `internal/permission/`: who holds a
   standing allow to chat with, mail and wake the bot, made or taken back

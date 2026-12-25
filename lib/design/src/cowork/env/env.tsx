@@ -58,6 +58,9 @@ interface ScreenEnv {
   // The person's own ID.
   viewer: string;
   people: Person[];
+  // `people` holds every member of the organization, so a person not
+  // among them has left it.
+  everyMember?: boolean;
   teams: Team[];
   design?: Design;
   // The app's port, for what @ and # offer; without it they are letters.
@@ -131,14 +134,17 @@ export const useT = () => {
 
 export const useDesign = () => useEnv().design ?? DEFAULT_DESIGN;
 
-// The name of a person, a bot or a team; an ID nobody knows shows as it
-// is.
+// An account's GRN, which a page keeps after the person left.
+const PERSON = /^grn:[^/]+\/iam\/user\//;
+
+// The name of a person, a bot or a team. A person who left is said as
+// that; any other ID nobody knows shows as it is.
 export function useName() {
-  const { people, teams } = useEnv();
+  const { people, teams, everyMember, t } = useEnv();
   return (id: string) =>
     people.find((p) => p.id === id)?.name ??
     teams.find((x) => x.id === id)?.name ??
-    id;
+    (everyMember && PERSON.test(id) ? t("formerMember") : id);
 }
 
 export function usePerson() {

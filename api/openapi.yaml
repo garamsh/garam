@@ -16930,8 +16930,14 @@ components:
           $ref: '#/components/schemas/AgeConfirmed'
     AccountDeletion:
       type: object
-      required: [handOver, connections]
+      required: [nickname, handOver, connections]
       properties:
+        nickname:
+          type: string
+          description: >-
+            The name of the account, by which its person sees which of
+            their accounts this is.
+          example: Ada
         dueAt:
           type: string
           format: date-time

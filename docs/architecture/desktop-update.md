@@ -429,7 +429,12 @@ pressed.
 4. The launcher copies the data and starts the new version, which
    migrates it, opens its window on the same view and confirms over the
    same pair. Then the old one exits, and only then does the new core
-   begin to deliver, share and fire automations.
+   begin to deliver, share and fire automations. The app is one to a
+   session bus
+   ([ADR-0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)):
+   the new version, started with the pair, does not take the app's name
+   until the old one has exited, and a self-check of a version is
+   answered before the name is looked at.
 5. The new version records itself as turned on for the daemon and asks
    the user manager to restart it. An app that finds this step not done,
    because the PC went off, does it at its next start.

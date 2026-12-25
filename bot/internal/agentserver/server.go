@@ -50,6 +50,12 @@ type Session interface {
 	Close()
 }
 
+// ResultSaver is a Session that knows where its harness saves what calls answered.
+type ResultSaver interface {
+	// ResultDirs are those directories, absolute and clean (STEP-2).
+	ResultDirs() []string
+}
+
 // Config is what a Server is made of besides its harness.
 type Config struct {
 	// Token returns the content of the file holding the adapter's bearer token. It is called for
@@ -81,6 +87,10 @@ type session struct {
 	// last is closed when the most recent run has ended, so the next waits for it.
 	last   chan struct{}
 	events []v1alpha1.Event
+	// held is how many bytes of calls' inputs and outputs events hold, and forgotten how many of the
+	// oldest events hold none any more.
+	held      int
+	forgotten int
 }
 
 // New returns a Server running harness.
@@ -356,11 +366,7 @@ func (a *Server) events(w http.ResponseWriter, r *http.Request, id string) {
 			a.mu.Unlock()
 			return
 		}
-		page := v1alpha1.EventPage{Events: []v1alpha1.Event{}, Next: after}
-		if after < uint64(len(s.events)) {
-			page.Events = append(page.Events, s.events[after:]...)
-			page.Next = uint64(len(s.events))
-		}
+		page := v1alpha1.PageAfter(s.events, after)
 		changed := a.changed
 		a.mu.Unlock()
 		if len(page.Events) > 0 || wait == 0 {
@@ -404,11 +410,83 @@ func (a *Server) find(w http.ResponseWriter, id string) *session {
 	return a.session
 }
 
-// add numbers e and appends it to s's events. The caller holds a.mu.
+// add appends e to s's events, numbered, as the events it is told in (STEP-3). The caller holds
+// a.mu.
 func (a *Server) add(s *session, e v1alpha1.Event) {
-	e.Seq = uint64(len(s.events)) + 1
-	s.events = append(s.events, e)
+	for _, e := range v1alpha1.Fit(e) {
+		e.Seq = uint64(len(s.events)) + 1
+		s.events = append(s.events, e)
+		s.held += heldBy(e)
+	}
+	s.forget()
 	a.wake()
+}
+
+// maxHeld bounds the calls' inputs and outputs a session keeps in memory, over all its events.
+const maxHeld = 8 << 20
+
+// heldBy is how many bytes of a call's input and output e holds.
+func heldBy(e v1alpha1.Event) int {
+	switch {
+	case e.Call != nil:
+		return len(e.Call.Input)
+	case e.Result != nil:
+		return len(e.Result.Output)
+	case e.Update != nil:
+		return len(e.Update.Input) + len(e.Update.Output)
+	}
+
+	return 0
+}
+
+// forget leaves out the oldest calls' inputs and outputs while the session holds more than maxHeld
+// of them. The events, their order and their words stay, and each says the size of what it held. An
+// event already read by a page is not changed under it: the member is replaced.
+func (s *session) forget() {
+	for ; s.held > maxHeld && s.forgotten < len(s.events); s.forgotten++ {
+		e := &s.events[s.forgotten]
+		size := heldBy(*e)
+		if size == 0 {
+			continue
+		}
+		s.held -= size
+		switch {
+		case e.Call != nil:
+			call := *e.Call
+			call.Input, call.InputBytes = nil, sizeBefore(call.Input, call.InputBytes)
+			e.Call = &call
+		case e.Result != nil:
+			result := *e.Result
+			result.Output, result.OutputCut = "", leftOut(result.Output, result.OutputCut)
+			e.Result = &result
+		default:
+			update := *e.Update
+			update.Input, update.InputBytes = nil, sizeBefore(update.Input, update.InputBytes)
+			update.Output, update.OutputCut = "", leftOut(update.Output, update.OutputCut)
+			e.Update = &update
+		}
+	}
+}
+
+// sizeBefore is the size an input had before anything of it was left out.
+func sizeBefore(input json.RawMessage, before int) int {
+	if before > 0 {
+		return before
+	}
+
+	return len(input)
+}
+
+// leftOut says that the whole of output is left out, or leaves cut as it is where there is none.
+func leftOut(output string, cut *v1alpha1.Cut) *v1alpha1.Cut {
+	switch {
+	case cut != nil:
+		return &v1alpha1.Cut{Bytes: cut.Bytes}
+	case output == "":
+		return nil
+	}
+
+	return &v1alpha1.Cut{Bytes: len(output)}
 }
 
 func (a *Server) wake() {
@@ -422,7 +500,12 @@ func (s *session) answer() v1alpha1.Session {
 		state = v1alpha1.SessionWorking
 	}
 
-	return v1alpha1.Session{ID: s.id, Spec: s.spec, State: state, Task: s.running}
+	var results []string
+	if saving, ok := s.harness.(ResultSaver); ok {
+		results = saving.ResultDirs()
+	}
+
+	return v1alpha1.Session{ID: s.id, Spec: s.spec, State: state, Task: s.running, ResultDirs: results}
 }
 
 // decode reads the body into v, refusing a member v does not name, or answers 400 and reports
@@ -445,7 +528,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 func answer(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
+	encoder := json.NewEncoder(w)
+	// A page is bounded as encoded (EVT-3), and HTML's characters would have six bytes each.
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(body)
 }
 
 func refuse(w http.ResponseWriter, status int, code v1alpha1.Code, message string) {

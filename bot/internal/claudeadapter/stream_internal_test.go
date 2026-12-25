@@ -2,6 +2,7 @@ package claudeadapter
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -173,4 +174,62 @@ func TestReadStream_LogsOutputThatBreaksOff(t *testing.T) {
 	assert.Equal(t, []string{"the answer"}, said)
 	assert.False(t, end.Seen)
 	assert.Contains(t, logged, "the pipe broke")
+}
+
+// TestReadStream_SaysWhatACallOfTheHarnessesOwnToolDoes holds STEP-1's kind, label and subject for
+// Claude Code, read off the tool's name.
+func TestReadStream_SaysWhatACallOfTheHarnessesOwnToolDoes(t *testing.T) {
+	for _, c := range []struct {
+		name, input    string
+		kind           v1alpha1.ToolKind
+		label, subject string
+	}{
+		{"Read", `{"file_path":"/w/a.go"}`, v1alpha1.ToolKindRead, "", "/w/a.go"},
+		{"Edit", `{"file_path":"/w/a.go","old_string":"a","new_string":"b"}`, v1alpha1.ToolKindEdit, "", "/w/a.go"},
+		{"MultiEdit", `{"file_path":"/w/a.go"}`, v1alpha1.ToolKindEdit, "", "/w/a.go"},
+		{"NotebookEdit", `{"notebook_path":"/w/a.ipynb"}`, v1alpha1.ToolKindEdit, "", "/w/a.ipynb"},
+		{"Write", `{"file_path":"/w/b.go","content":"words"}`, v1alpha1.ToolKindCreate, "", "/w/b.go"},
+		{"Glob", `{"pattern":"**/*.go"}`, v1alpha1.ToolKindSearch, "", "**/*.go"},
+		{"Grep", `{"pattern":"TODO","path":"/w"}`, v1alpha1.ToolKindSearch, "", "TODO"},
+		{"Bash", `{"command":"go test ./...","description":"Run the tests"}`, v1alpha1.ToolKindCommand, "Run the tests", "go test ./..."},
+		{"WebFetch", `{"url":"https://example.com","prompt":"words"}`, v1alpha1.ToolKindFetch, "", "https://example.com"},
+		{"WebSearch", `{"query":"a question"}`, v1alpha1.ToolKindWebSearch, "", "a question"},
+		{"Task", `{"description":"Look around","prompt":"words"}`, v1alpha1.ToolKindSubagent, "Look around", ""},
+		{"Agent", `{"description":"Look around"}`, v1alpha1.ToolKindSubagent, "Look around", ""},
+		{"Skill", `{"skill":"review"}`, v1alpha1.ToolKindSkill, "", "review"},
+		{"TodoWrite", `{"description":"words","command":"words"}`, v1alpha1.ToolKindOther, "", ""},
+		{"Read", `"not an object"`, v1alpha1.ToolKindRead, "", ""},
+		{"mcp__garam__Read", `{"file_path":"/w/a.go"}`, v1alpha1.ToolKindOther, "", ""},
+	} {
+		t.Run(c.name+" "+c.input, func(t *testing.T) {
+			e, ok := block{Type: "tool_use", ID: "toolu_1", Name: c.name, Input: json.RawMessage(c.input)}.event("assistant")
+
+			require.True(t, ok)
+			assert.Equal(t, c.kind, e.Call.Kind)
+			assert.Equal(t, c.label, e.Call.Label)
+			assert.Equal(t, c.subject, e.Call.Subject)
+			assert.Equal(t, strings.HasPrefix(c.name, "mcp__"), e.Call.Server)
+		})
+	}
+}
+
+// TestReadStream_CarriesTheWordsACallAnswered holds STEP-1's output: the text of a result's content,
+// in either shape the harness gives it, and nothing of its other blocks.
+func TestReadStream_CarriesTheWordsACallAnswered(t *testing.T) {
+	for _, c := range []struct{ content, output string }{
+		{`"one\ntwo"`, "one\ntwo"},
+		{`[{"type":"text","text":"one"},{"type":"image","source":{"data":"aaaa"}},{"type":"text","text":"two"}]`, "one\ntwo"},
+		{`{"unknown":"shape"}`, ""},
+		{`null`, ""},
+	} {
+		t.Run(c.content, func(t *testing.T) {
+			var got []v1alpha1.Event
+			line := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":` + c.content + `}]}}`
+
+			readStream(strings.NewReader(line), slog.New(slog.DiscardHandler), false, func(e v1alpha1.Event) { got = append(got, e) })
+
+			require.Len(t, got, 1)
+			assert.Equal(t, &v1alpha1.ToolResult{ID: "toolu_1", Output: c.output}, got[0].Result)
+		})
+	}
 }

@@ -74,6 +74,8 @@ type block struct {
 	Input     json.RawMessage `json:"input"`
 	ToolUseID string          `json:"tool_use_id"`
 	IsError   bool            `json:"is_error"`
+	// Content is a tool_result block's.
+	Content json.RawMessage `json:"content"`
 }
 
 // outcome is how a run of the harness ended, read from its `result` line.
@@ -279,14 +281,16 @@ func (b block) event(line string) (v1alpha1.Event, bool) {
 		call := &v1alpha1.ToolCall{ID: b.ID, Tool: server, Name: name, Input: b.Input}
 		if server != "" {
 			call.Server, call.Kind = true, v1alpha1.ToolKindOther
-		}
-		if server == "" && subagentTools[name] {
-			call.Agent = subagentOf(b.Input)
+		} else {
+			describe(call)
+			if subagentTools[name] {
+				call.Agent = subagentOf(b.Input)
+			}
 		}
 
 		return v1alpha1.Event{Type: v1alpha1.EventToolCall, Call: call}, true
 	case line == "user" && b.Type == "tool_result":
-		return v1alpha1.Event{Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: b.ToolUseID, IsError: b.IsError}}, true
+		return v1alpha1.Event{Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: b.ToolUseID, IsError: b.IsError, Output: resultText(b.Content)}}, true
 	}
 
 	return v1alpha1.Event{}, false

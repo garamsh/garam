@@ -81,6 +81,10 @@ func TestSteps_ReportsNothingOfAResultOfNoCallNorOfTheCallThatNamesTheWork(t *te
 
 	assert.Empty(t, told.steps)
 	assert.Empty(t, told.outputs)
+
+	called(d, agent.ToolCall{ID: "unknown", Name: "Bash"})
+	answered(d, agent.ToolResult{ID: "unknown"})
+	assert.Len(t, told.steps, 2, "the same result of a call that was told")
 }
 
 func TestSteps_WithholdsTheWholeOutputOfACallThatReadsAFileOfSecrets(t *testing.T) {
@@ -167,6 +171,9 @@ func TestSteps_ReportsNoStepWhileTheTasksSecretsAreNotKnown(t *testing.T) {
 	called(d, agent.ToolCall{ID: "c1", Name: "Bash"})
 	answered(d, agent.ToolResult{ID: "c1", Output: "anything"})
 	d.endSteps()
-
 	assert.Empty(t, told.steps)
+
+	d.know(nil)
+	called(d, agent.ToolCall{ID: "c2", Name: "Bash"})
+	assert.Len(t, told.steps, 1, "the same call once they are known")
 }

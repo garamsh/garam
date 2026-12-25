@@ -59,8 +59,9 @@ export function SeatsScreen({
   );
   useEffect(() => {
     void read();
-    // A question that fails offers nothing to do.
-    port.mayKeep(org).then(setMayKeep, () => setMayKeep(false));
+    // A question that fails is no refusal: the steps are offered, and
+    // the platform refuses what may not be done.
+    port.mayKeep(org).then(setMayKeep, () => setMayKeep(true));
   }, [port, org, read]);
   const shown = (seat: Seat) =>
     port
@@ -95,7 +96,7 @@ export function SeatsScreen({
             <Row
               key={seat.id}
               seat={seat}
-              mayKeep={mayKeep === true}
+              mayKeep={mayKeep}
               open={setStep}
               show={shown}
             />
@@ -177,7 +178,7 @@ export const LABEL: Record<Kind, Word> = {
 
 // The steps offered of a seat. One that names a request or a bot waits
 // for it to be told.
-export function stepsOf(seat: Seat, mayKeep: boolean): Kind[] {
+export function stepsOf(seat: Seat, mayKeep: boolean | undefined): Kind[] {
   const can = (kind: Kind) =>
     kind === "approve" || kind === "refuse" || kind === "takeBack"
       ? seat.request !== undefined
@@ -187,11 +188,13 @@ export function stepsOf(seat: Seat, mayKeep: boolean): Kind[] {
   const own: Kind[] = [];
   // Any member may write to a bot at its seat.
   if (seat.state === "filled") own.push("mail");
-  if (!mayKeep && seat.state === "open") own.push("apply");
+  // Neither side's steps flash by before the answer.
+  const member = mayKeep === false;
+  if (member && seat.state === "open") own.push("apply");
   if (seat.state === "applied" && seat.request?.mine) own.push("withdraw");
   const kept = mayKeep ? STEPS[seat.state].filter(can) : [];
   // A bot's owner takes it out without asking (decision 13).
-  if (!mayKeep && seat.bot?.mine) own.push("remove");
+  if (member && seat.bot?.mine) own.push("remove");
   return ["view", ...own, ...kept];
 }
 
@@ -202,7 +205,7 @@ function Row({
   show,
 }: {
   seat: Seat;
-  mayKeep: boolean;
+  mayKeep: boolean | undefined;
   open: (step: SeatStepOf) => void;
   show: (seat: Seat) => void;
 }) {

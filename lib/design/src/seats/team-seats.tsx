@@ -30,7 +30,7 @@ export function useTeamSeats(env: SeatsEnv, port: SeatsPort, org: string) {
   );
   useEffect(() => {
     void read();
-    port.mayKeep(org).then(setMayKeep, () => setMayKeep(false));
+    port.mayKeep(org).then(setMayKeep, () => setMayKeep(true));
   }, [port, org, read]);
   const teams = useMemo<NonNullable<TeamsEnv["seats"]>>(
     () => ({
@@ -47,7 +47,7 @@ export function useTeamSeats(env: SeatsEnv, port: SeatsPort, org: string) {
             id: seat.id,
             name: seat.name,
             says: standing(env.t, seat),
-            actions: stepsOf(seat, mayKeep === true).map((kind) => ({
+            actions: stepsOf(seat, mayKeep).map((kind) => ({
               label: env.t(LABEL[kind]),
               destructive: kind === "delete",
               run: () => setStep({ kind, seat }),

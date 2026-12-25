@@ -22,6 +22,10 @@ import {
 } from "../ui/select";
 import { useEnv } from "./env";
 
+// The button that takes a step is ink, as the Teams screen's is: the
+// desktop's primary is its blue.
+export const INK = "bg-foreground text-background hover:bg-foreground/85";
+
 // The window every step of a seat is taken in. The platform decides who
 // may; its refusal is said here and the window stays.
 export function SeatDialog({
@@ -93,6 +97,7 @@ export function SeatDialog({
             <Button
               type="submit"
               variant={destroys ? "destructive" : "default"}
+              className={destroys ? undefined : INK}
               disabled={!complete || busy}
             >
               {action}

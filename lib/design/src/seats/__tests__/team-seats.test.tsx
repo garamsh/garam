@@ -62,6 +62,17 @@ describe("useTeamSeats", () => {
     expect(result.current.seats.of(team)[0].actions).toHaveLength(2);
   });
 
+  it("takes a question that failed for no refusal", async () => {
+    const given = {
+      ...port(true),
+      mayKeep: () => Promise.reject(new Error("no")),
+    };
+    const { result } = renderHook(() => useTeamSeats(env, given, "acme"));
+    await waitFor(() =>
+      expect(result.current.seats.add?.label).toBe("seat.add"),
+    );
+  });
+
   it("says that the seats could not be read", async () => {
     const given = {
       seats: () => Promise.reject(new Error("no")),

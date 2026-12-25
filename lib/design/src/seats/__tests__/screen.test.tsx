@@ -74,6 +74,25 @@ describe("the seats", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("takes a question that failed for no refusal", async () => {
+    show({ ...port([SEAT]), mayKeep: () => Promise.reject(new Error("no")) });
+
+    expect(
+      await screen.findByRole("button", { name: "seat.add" }),
+    ).toBeInTheDocument();
+    await userEvent.setup().click(await more());
+    expect(items()).toContain("seat.ask");
+    expect(items()).not.toContain("seat.apply");
+  });
+
+  it("offers neither side's steps before the answer", async () => {
+    show({ ...port([SEAT]), mayKeep: () => new Promise(() => {}) });
+
+    await userEvent.setup().click(await more());
+
+    expect(items()).toEqual(["seat.view"]);
+  });
+
   it("asks a member for an empty seat at the version read", async () => {
     const given = port([SEAT]);
     show(given);

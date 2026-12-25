@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 
 import { InboxLetter } from "../inbox/reading";
 import { Button } from "../ui/button";
+import { INK } from "./dialog";
 import { useEnv } from "./env";
 import type { SeatTerms } from "./model";
 import { Terms, TermsChange } from "./terms";
@@ -52,6 +53,7 @@ export function SeatRequest({
           <div className="flex gap-2">
             <Button
               size="lg"
+              className={INK}
               disabled={busy}
               onClick={(event) => accept(event.currentTarget)}
             >

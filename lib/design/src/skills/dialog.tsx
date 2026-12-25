@@ -1,4 +1,10 @@
-import { type FormEvent, type ReactNode, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { INK } from "../seats/dialog";
 import { Button } from "../ui/button";
@@ -20,6 +26,7 @@ export function SkillDialog({
   run,
   refused,
   close,
+  late,
   children,
 }: {
   title: string;
@@ -31,18 +38,27 @@ export function SkillDialog({
   // Words for a failure the window handles itself.
   refused?: (error: unknown) => string | undefined;
   close: (done: boolean) => void;
+  // The step was taken after the window was left, which moves nobody.
+  late?: () => void;
   children: ReactNode;
 }) {
   const { t, why } = useEnv();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (busy || !complete) return;
     setBusy(true);
     setFailure(undefined);
     run().then(
-      () => close(true),
+      () => (shown.current ? close(true) : late?.()),
       (error: unknown) => {
         setFailure(
           refused?.(error) ?? t("skills.failed", { reason: why(error) }),
@@ -54,7 +70,7 @@ export function SkillDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && close(false)}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto p-6 sm:max-w-2xl">
-        <DialogTitle className="text-xl font-bold break-words">
+        <DialogTitle className="text-xl font-bold break-words break-keep">
           {title}
         </DialogTitle>
         <DialogDescription className="sr-only">{title}</DialogDescription>

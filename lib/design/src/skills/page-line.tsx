@@ -65,7 +65,9 @@ export function SkillPageLine({
           org={org}
           skill={{ ...skill, draft }}
           next={Math.max(0, ...versions.map((one) => one.version)) + 1}
+          // Only a first application chooses teams, and this is none.
           teams={undefined}
+          teamsFailed={false}
           reload={reload}
           close={(done) => {
             setApplying(false);

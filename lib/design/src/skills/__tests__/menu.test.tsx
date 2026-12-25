@@ -99,6 +99,7 @@ describe("accepting", () => {
     ).toHaveFocus();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(document.activeElement?.hasAttribute("data-waiting")).toBe(true);
     expect(port.accept).toHaveBeenCalledTimes(1);
     expect(port.accept).toHaveBeenCalledWith("o1", "b1", {
       skill: "s2",

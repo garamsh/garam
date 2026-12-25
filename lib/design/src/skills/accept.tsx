@@ -65,7 +65,12 @@ export function SeatSkills({
         count: String(waiting?.length ?? 0),
       })}
     >
-      <div className="flex flex-col gap-4">
+      {/* An accepted skill leaves with its button: the focus stays. */}
+      <div
+        data-waiting
+        tabIndex={-1}
+        className="flex flex-col gap-4 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         {failure && (
           <p role="alert" className="text-sm text-danger">
             {failure}
@@ -119,7 +124,12 @@ export function SeatSkills({
               <Button
                 className={cn("h-9.5 self-start", INK)}
                 disabled={busy}
-                onClick={() => accept(one)}
+                onClick={(event) => {
+                  event.currentTarget
+                    .closest<HTMLElement>("[data-waiting]")
+                    ?.focus();
+                  accept(one);
+                }}
               >
                 {t("skills.accept")}
               </Button>

@@ -31,11 +31,11 @@ export function SkillsStart({
       </SettingsPage>
       {making && (
         <NewSkill
-          create={async (title) => {
-            const { id } = await port.create(org, title);
-            openPage(id);
-          }}
+          create={(title) => port.create(org, title)}
+          made={openPage}
           close={() => setMaking(false)}
+          // Nothing here lists it: the tree reads its pages itself.
+          late={() => {}}
         />
       )}
     </div>

@@ -1,5 +1,7 @@
 import {
+  act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -275,10 +277,14 @@ describe("one skill", () => {
     });
   });
 
-  test("keeps the last team", async () => {
-    show(one({ target: { teams: ["t1"] } }), "s1");
-    await button("skills.who.change");
-    gone("skills.who.remove Sales");
+  test("takes the last team away too", async () => {
+    const of = one({ target: { teams: ["t1"] } });
+    show(of, "s1");
+    await press("skills.who.remove Sales");
+    expect(of.change).toHaveBeenCalledWith("o1", "s1", {
+      seen: 4,
+      target: { teams: [] },
+    });
   });
 
   test("goes back to an older version", async () => {
@@ -331,4 +337,224 @@ describe("one skill", () => {
     await press("skills.open");
     expect(to.openPage).toHaveBeenCalledWith("s1");
   });
+});
+
+const never = () => new Promise<never>(() => {});
+const fails = (reason: string) => async () => {
+  throw new Error(reason);
+};
+
+describe("teams that are not read", () => {
+  test.each([
+    ["while they are read", never],
+    ["where they cannot be read", fails("offline")],
+  ])("none is called deleted or removable %s", async (_, teams) => {
+    show(one({ target: { teams: ["t1"] } }, { teams }), "s1");
+    await screen.findByRole("region", { name: "skills.who" });
+    expect(screen.queryByText("skills.unknownTeam")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /skills\.who\.remove/ }),
+    ).toBeNull();
+    gone("skills.who.change");
+  });
+
+  test("says that they could not be read", async () => {
+    show(one({ target: { teams: ["t1"] } }, { teams: fails("off") }), "s1");
+    await screen.findByText("skills.teams.unread");
+  });
+
+  test("the list calls none deleted while they are read", async () => {
+    show(port([skill({ target: { teams: ["t1"] } })], { teams: never }));
+    await button("refunds");
+    expect(screen.queryByText("skills.unknownTeam")).toBeNull();
+  });
+
+  test("a team read and not found is called deleted", async () => {
+    show(one({ target: { teams: ["gone"] } }), "s1");
+    await button("skills.who.remove skills.unknownTeam");
+  });
+
+  test("an organization without teams says so", async () => {
+    show(
+      one(
+        { version: undefined, target: undefined, versions: [], on: false },
+        { teams: async () => [] },
+      ),
+      "s1",
+    );
+    await press("skills.review");
+    await userEvent.click(screen.getByLabelText("skills.who.teams"));
+    expect(screen.getByText("skills.teams.none")).toBeTruthy();
+  });
+});
+
+describe("what may not be done", () => {
+  test("nothing is applied before the version in use is read", async () => {
+    show(one({ changed: true }, { version: never }), "s1");
+    await press("skills.review");
+    expect(
+      (await button("skills.apply.action 5")).hasAttribute("disabled"),
+    ).toBe(true);
+    expect(screen.getByText("skills.apply.reading")).toBeTruthy();
+  });
+
+  test("a version that could not be read is read again", async () => {
+    const version = vi.fn().mockRejectedValue(new Error("off"));
+    show(one({ changed: true }, { version }), "s1");
+    await press("skills.review");
+    await press("skills.retry");
+    await waitFor(() => expect(version).toHaveBeenCalledTimes(2));
+  });
+
+  test("who may not apply has nothing to change", async () => {
+    show(one({ versions: undefined, changed: true }), "s1");
+    await button("skills.open");
+    gone("skills.who.change");
+    gone("skills.review");
+    expect(
+      screen.queryByRole("button", { name: /skills\.who\.remove/ }),
+    ).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  test("who may not apply removes no team", async () => {
+    show(one({ versions: undefined, target: { teams: ["t1"] } }), "s1");
+    await screen.findByText("Sales");
+    gone("skills.who.remove Sales");
+  });
+
+  test("no team past twenty", async () => {
+    const teams = Array.from({ length: 21 }, (_, at) => ({
+      id: `t${at}`,
+      name: `team ${at}`,
+    }));
+    show(
+      one(
+        { target: { teams: teams.slice(0, 20).map((team) => team.id) } },
+        { teams: async () => teams },
+      ),
+      "s1",
+    );
+    await press("skills.who.change");
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByRole("checkbox", { name: "team 20" }),
+    ).toBeDisabled();
+    expect(
+      within(dialog).getByRole("checkbox", { name: "team 0" }),
+    ).toBeEnabled();
+  });
+});
+
+describe("the teams the caller may not read", () => {
+  test("stay through every choice", async () => {
+    show(one({ target: { teams: ["t1"], others: true } }), "s1");
+    await press("skills.who.change");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Sales" }));
+    expect(await button("skills.save")).toBeEnabled();
+    await userEvent.click(screen.getByLabelText("skills.who.allBots"));
+    await userEvent.click(screen.getByLabelText("skills.who.teams"));
+    expect(await button("skills.save")).toBeEnabled();
+  });
+});
+
+describe("a step", () => {
+  test("is read again and shown once taken", async () => {
+    const of = one({ target: { teams: ["t1"] } });
+    show(of, "s1");
+    await press("skills.who.remove Sales");
+    await waitFor(() => expect(of.skill).toHaveBeenCalledTimes(2));
+  });
+
+  test("refused is said", async () => {
+    show(
+      one({ target: { teams: ["t1"] } }, { change: fails("too many") }),
+      "s1",
+    );
+    await press("skills.who.remove Sales");
+    await screen.findByText("skills.failed too many");
+  });
+
+  test("leaves the focus on its section", async () => {
+    show(one({ target: { teams: ["t1"] } }, { change: never }), "s1");
+    await press("skills.who.remove Sales");
+    expect(screen.getByRole("region", { name: "skills.who" })).toHaveFocus();
+  });
+
+  test("is taken once however often it is pressed", async () => {
+    const apply = vi.fn(never);
+    show(one({ changed: true }, { apply }), "s1");
+    await press("skills.review");
+    const press5 = await button("skills.apply.action 5");
+    await waitFor(() => expect(press5).toBeEnabled());
+    await userEvent.click(press5);
+    expect(press5).toBeDisabled();
+    fireEvent.submit(press5.closest("form")!);
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  test("the switch is pressed once", async () => {
+    const change = vi.fn(never);
+    show(port([skill()], { change }));
+    const flip = await screen.findByRole("switch");
+    await userEvent.click(flip);
+    await userEvent.click(flip);
+    expect(change).toHaveBeenCalledTimes(1);
+  });
+
+  test("who gets it is saved on the version read anew", async () => {
+    const change = vi
+      .fn()
+      .mockRejectedValueOnce(new Stale())
+      .mockResolvedValue(0);
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce(skill({ target: { teams: ["t1"] } }))
+      .mockResolvedValue(skill({ version: 5, target: { teams: ["t2"] } }));
+    show(port([], { skill: read, change }), "s1");
+    await press("skills.who.change");
+    await press("skills.save");
+    await screen.findByText("skills.apply.moved");
+    const dialog = screen.getByRole("dialog");
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole("checkbox", { name: "Support" }),
+      ).toBeChecked(),
+    );
+    await press("skills.save");
+    expect(change).toHaveBeenLastCalledWith("o1", "s1", {
+      seen: 5,
+      target: { teams: ["t2"] },
+    });
+  });
+
+  test("done after its window was left moves nowhere", async () => {
+    let done = () => {};
+    const create = vi.fn(
+      () =>
+        new Promise<{ id: string }>((resolve) => {
+          done = () => resolve({ id: "new" });
+        }),
+    );
+    const of = port([], { create });
+    const to = show(of);
+    await press("skills.new");
+    await userEvent.type(screen.getByRole("textbox"), "x");
+    await press("skills.create");
+    await press("skills.cancel");
+    await act(async () => done());
+    expect(to.openPage).not.toHaveBeenCalled();
+    await waitFor(() => expect(of.skills).toHaveBeenCalledTimes(2));
+  });
+});
+
+test("what was read stays where reading again fails", async () => {
+  const skills = vi
+    .fn()
+    .mockResolvedValueOnce({ mayApply: true, items: [skill()] })
+    .mockRejectedValue(new Error("offline"));
+  show(port([], { skills }));
+  await userEvent.click(await screen.findByRole("switch"));
+  await screen.findByText("skills.failed offline");
+  await button("refunds");
 });

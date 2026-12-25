@@ -46,7 +46,7 @@ export function SkillList({
   const read = useRead(load);
   const loadTeams = useCallback(() => port.teams(org), [port, org]);
   const teams = useRead(loadTeams);
-  const { words } = useTargetWords(teams.data);
+  const { words } = useTargetWords(teams.data, teams.failure !== undefined);
   const [making, setMaking] = useState(false);
   const flip = useSwitch(port, org, read.reload);
   const skills = read.data?.items;
@@ -84,7 +84,10 @@ export function SkillList({
             </>
           }
         >
-          <span className="max-w-60 truncate text-xs text-muted-foreground max-md:hidden">
+          <span
+            title={target}
+            className="max-w-60 truncate text-xs text-muted-foreground max-md:hidden"
+          >
             {target}
           </span>
           {/* Only an applied skill has a switch. */}
@@ -109,7 +112,6 @@ export function SkillList({
   return (
     <SettingsPage
       title={t("skills.title")}
-      count={skills?.length}
       action={
         may && (
           <SettingsButton onClick={() => setMaking(true)}>
@@ -149,11 +151,10 @@ export function SkillList({
       </div>
       {making && (
         <NewSkill
-          create={async (title) => {
-            const { id } = await port.create(org, title);
-            openPage(id);
-          }}
+          create={(title) => port.create(org, title)}
+          made={openPage}
           close={() => setMaking(false)}
+          late={read.reload}
         />
       )}
     </SettingsPage>

@@ -26,7 +26,7 @@ import { Button } from "../ui/button";
 import { ApplyDialog } from "./apply-dialog";
 import { SkillDialog } from "./dialog";
 import { useEnv, useRead } from "./env";
-import type { SkillsPort, SkillTarget } from "./port";
+import type { Named, SkillsPort, SkillTarget } from "./port";
 import { chosen, sent, TargetPicker, useTargetWords } from "./target";
 import { useSwitch } from "./use-switch";
 
@@ -44,7 +44,7 @@ export function SkillPage({
   back: () => void;
   openPage: (skill: string) => void;
 }) {
-  const { t, why, when } = useEnv();
+  const { t, why, when, stale } = useEnv();
   const load = useCallback(() => port.skill(org, id), [port, org, id]);
   const read = useRead(load);
   const loadTeams = useCallback(() => port.teams(org), [port, org]);
@@ -52,7 +52,8 @@ export function SkillPage({
   // A name that cannot be read is left out, so no failure is said.
   const loadMembers = useCallback(() => port.members(org), [port, org]);
   const members = useRead(loadMembers);
-  const { words, name } = useTargetWords(teams.data);
+  const teamsFailed = teams.failure !== undefined;
+  const { words, name } = useTargetWords(teams.data, teamsFailed);
   const [open, setOpen] = useState<"apply" | "delete" | "who">();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string>();
@@ -75,7 +76,7 @@ export function SkillPage({
     </div>
   );
   const crumbs = (
-    <Breadcrumb className="mb-3">
+    <Breadcrumb className="mb-3.5">
       <BreadcrumbList>
         <BreadcrumbItem>
           <button
@@ -90,7 +91,7 @@ export function SkillPage({
           <>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <BreadcrumbPage className="wrap-anywhere">
+              <BreadcrumbPage className="text-muted-foreground wrap-anywhere">
                 {skill.name}
               </BreadcrumbPage>
             </BreadcrumbItem>
@@ -133,8 +134,6 @@ export function SkillPage({
   const waiting =
     may && skill.page === "here" && draft && (!applied || skill.changed);
   const teamIds = target?.teams ?? [];
-  // The last team goes only where others stay.
-  const removable = teamIds.length > 1 || !!target?.others;
   const changer = who(skill.changedBy);
   return (
     <div className="mx-auto w-full max-w-220">
@@ -205,11 +204,16 @@ export function SkillPage({
         )}
         {target && (
           <SettingsSection
+            id="skill-who"
             title={t("skills.who")}
             action={
               may &&
               teams.data && (
-                <SettingsButton disabled={busy} onClick={() => setOpen("who")}>
+                <SettingsButton
+                  className="h-8"
+                  disabled={busy}
+                  onClick={() => setOpen("who")}
+                >
                   {t("skills.who.change")}
                 </SettingsButton>
               )
@@ -223,7 +227,16 @@ export function SkillPage({
               </SettingsList>
             ) : (
               <SettingsList label={t("skills.who")}>
-                {teamIds.map((team) => (
+                {!teams.data && !!teamIds.length && (
+                  <li>
+                    {teamsFailed ? (
+                      <SettingsRow title={t("skills.teams.unread")} />
+                    ) : (
+                      <Rows label={t("skills.teams.reading")} rows={1} />
+                    )}
+                  </li>
+                )}
+                {(teams.data ? teamIds : []).map((team) => (
                   <li key={team}>
                     <SettingsRow
                       leading={
@@ -237,7 +250,7 @@ export function SkillPage({
                         </span>
                       }
                     >
-                      {may && removable && (
+                      {may && (
                         <Button
                           variant="ghost"
                           size="icon-sm"
@@ -245,13 +258,14 @@ export function SkillPage({
                             name: name(team),
                           })}
                           disabled={busy}
-                          onClick={() =>
+                          onClick={(event) => {
+                            stay(event.currentTarget);
                             change({
                               target: {
                                 teams: teamIds.filter((one) => one !== team),
                               },
-                            })
-                          }
+                            });
+                          }}
                         >
                           <XIcon aria-hidden />
                         </Button>
@@ -276,7 +290,7 @@ export function SkillPage({
           </SettingsSection>
         )}
         {!!skill.versions?.length && (
-          <SettingsSection title={t("skills.versions")}>
+          <SettingsSection id="skill-versions" title={t("skills.versions")}>
             <SettingsList label={t("skills.versions")}>
               {[...skill.versions]
                 .sort((a, b) => b.version - a.version)
@@ -301,7 +315,10 @@ export function SkillPage({
                           <SettingsButton
                             disabled={busy}
                             aria-label={`${t("skills.use")} v${number}`}
-                            onClick={() => change({ version: one.version })}
+                            onClick={(event) => {
+                              stay(event.currentTarget);
+                              change({ version: one.version });
+                            }}
                           >
                             {t("skills.use")}
                           </SettingsButton>
@@ -321,6 +338,7 @@ export function SkillPage({
           skill={{ ...skill, draft }}
           next={next}
           teams={teams.data}
+          teamsFailed={teamsFailed}
           reload={read.reload}
           close={(done) => {
             setOpen(undefined);
@@ -332,6 +350,12 @@ export function SkillPage({
         <WhoDialog
           target={target}
           teams={teams.data}
+          refused={(error) => {
+            if (!stale(error)) return;
+            read.reload();
+            return t("skills.apply.moved");
+          }}
+          late={read.reload}
           run={(next) =>
             port.change(org, id, { seen: version, target: sent(next) })
           }
@@ -348,6 +372,7 @@ export function SkillPage({
           destroys
           complete
           run={() => port.remove(org, id)}
+          late={read.reload}
           close={(done) => {
             setOpen(undefined);
             if (done) back();
@@ -360,11 +385,16 @@ export function SkillPage({
   );
 }
 
+// A step that takes its own button away leaves the focus on its section.
+function stay(from: HTMLElement) {
+  from.closest<HTMLElement>("[data-setting]")?.focus();
+}
+
 // One child, so the box draws no line between what is in it.
 function Box({ children }: { children: ReactNode }) {
   return (
     <div className={SETTINGS_BOX}>
-      <div className="flex flex-wrap items-center gap-3 px-4.5 py-4">
+      <div className="flex flex-wrap items-center gap-3 px-4.5 py-3">
         {children}
       </div>
     </div>
@@ -375,30 +405,42 @@ function WhoDialog({
   target,
   teams,
   run,
+  refused,
   close,
+  late,
 }: {
+  // As last read: a reading anew replaces what was picked.
   target: SkillTarget;
-  teams: Parameters<typeof TargetPicker>[0]["teams"];
+  teams: readonly Named[];
   run: (target: SkillTarget) => Promise<unknown>;
+  refused: (error: unknown) => string | undefined;
   close: () => void;
+  late: () => void;
 }) {
   const { t } = useEnv();
-  const [value, setValue] = useState(target);
+  const [picked, setPicked] = useState({ of: target, value: target });
+  const value = picked.of === target ? picked.value : target;
   return (
     <SkillDialog
       title={t("skills.who")}
       action={t("skills.save")}
       complete={chosen(value)}
       run={() => run(value)}
+      refused={refused}
       close={close}
+      late={late}
     >
       <TargetPicker
         value={value}
         // Teams the caller may not read stay whatever they pick.
         choose={(next) =>
-          setValue(next.all ? next : { ...next, others: target.others })
+          setPicked({
+            of: target,
+            value: next.all ? next : { ...next, others: target.others },
+          })
         }
         teams={teams}
+        failed={false}
       />
     </SkillDialog>
   );

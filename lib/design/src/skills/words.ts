@@ -54,4 +54,9 @@ export type Word =
   | "skills.toBots"
   | "skills.inbox"
   | "skills.accept"
-  | "skills.accept.about";
+  | "skills.accept.about"
+  | "skills.teams.reading"
+  | "skills.teams.unread"
+  | "skills.teams.none"
+  | "skills.apply.reading"
+  | "skills.failed";

@@ -67,6 +67,7 @@ const mail: Automation = {
     error: "",
     held: false,
     unchecked: false,
+    restart: false,
   },
 };
 

@@ -235,14 +235,18 @@ The app around them is [desktop-app.md](./desktop-app.md).
   and one whose send fails is not sent again. A schedule newly set or
   turned on is due only from then. A firing sends only where
   `place.Client.RunsUnattended` answers that the bot runs on an API key
-  at that moment (ADR 0377); a held automation
-  stays on, its due time passes, and its row says why it does not run,
-  a sign-in that could not be read apart from one that is no API key,
-  and shows no next firing. An automation starts on its schedule
-  alone: no message starts one. Signals are CloudEvents envelopes, and
-  a file may hold the condition that says which messages would wake its
-  automation, which is read and kept for a later release (ADR-0320
-  §Errata).
+  at that moment (ADR 0377), and `message.Service` asks again as the
+  task is to begin: one whose bot came to run on a login by then is not
+  run, and its chat says why, until the owner runs it again. A bot that
+  was given a key and has not started on it, as just after the daemon
+  starts, keeps its automation due, and the row says to restart the bot.
+  Any other held automation stays on, its due time passes, and its row
+  says why it does not run, a sign-in that could not be read apart from
+  one that is no API key, and shows no next firing. An automation starts
+  on its schedule alone: no message starts one. Signals are CloudEvents
+  envelopes, and a file may hold the condition that says which messages
+  would wake its automation, which is read and kept for a later release
+  (ADR-0320 §Errata).
 - `internal/document/` holds the documents, with its SQLite code in
   `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
   the folder it is in, the participant that created it and the one
@@ -958,8 +962,9 @@ hub decides is how a bot reaches them:
   platform), which only it writes and the owner reads. No write wakes a
   bot it mentions or names (ADR 0377 decision 12). `MeetingWakes` sweeps
   the tree every 30 seconds and wakes the bots a meeting names when it
-  starts, by a chat sent as the owner and not marked as the owner's
-  own, only those
+  starts, where the owner made the meeting and changed it last, since no
+  bot wakes a bot (ADR 0321, ADR 0295 §Errata), by a chat sent as the
+  owner and not marked as the owner's own, only those
   `place.Client.RunsUnattended` answers run on an API key then (ADR
   0377); the platform wakes its own.
 - **The personal Cowork keeps tasks** (`document.TaskService`, ADR

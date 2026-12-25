@@ -65,7 +65,15 @@ type hub struct {
 	// kept is the hub's store, for what a bot sent before ADR-0321.
 	kept  *sqlite.Repository
 	close func()
+	// onKey and givenKey are what the bot's engine runs on and was given.
+	onKey, givenKey bool
+	// stops counts the stops asked of the daemon.
+	stops int
 }
+
+func (h *hub) RunsUnattended(context.Context, string) (bool, error) { return h.onKey, nil }
+
+func (h *hub) GivenKey(context.Context, string) (bool, error) { return h.givenKey, nil }
 
 // Give gives through the daemon, and answers as one whose answer was
 // lost on the way back while lost lasts.
@@ -109,6 +117,7 @@ func (h *hub) Stop(ctx context.Context, bot, id string) error {
 	if h.cut {
 		return message.ErrUnreachable
 	}
+	h.stops++
 	err := daemon.New(place.New(nil)).Stop(ctx, bot, id)
 	if h.lostStops > 0 {
 		h.lostStops--
@@ -130,7 +139,8 @@ func (h *hub) start(t *testing.T) {
 	h.kept = kept
 	h.participants = participants
 	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, time.Now)
-	h.Service = message.NewService(kept, participants, h.permissions, h, time.Now, message.WithRegistrar(&h.applications))
+	h.Service = message.NewService(kept, participants, h.permissions, h, time.Now, message.WithRegistrar(&h.applications),
+		message.WithEngines(h))
 	all, err := participants.List(t.Context())
 	require.NoError(t, err)
 	if len(all) == 1 {
@@ -171,7 +181,7 @@ func newHub(t *testing.T) *hub {
 // newHubOf is a hub at a daemon whose place owner is the user owner.
 func newHubOf(t *testing.T, owner int) *hub {
 	t.Helper()
-	h := &hub{path: filepath.Join(t.TempDir(), "hub.db")}
+	h := &hub{path: filepath.Join(t.TempDir(), "hub.db"), onKey: true}
 	h.api, h.socket = listen(t, owner)
 	t.Setenv(v1alpha1.SocketEnv, h.socket)
 	h.start(t)
@@ -606,4 +616,91 @@ func (h *hub) fail(t *testing.T, id string) {
 	h.deliver(t)
 	require.NoError(t, h.api.FinishMessage("mira", id, v1alpha1.OutcomeFailed, ""))
 	h.deliver(t)
+}
+
+// fire is a firing of an automation.
+func (h *hub) fire(t *testing.T) message.Message {
+	t.Helper()
+	m, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "report", Automation: "daily",
+	})
+	require.NoError(t, err)
+	return m
+}
+
+// whyOf is the state and the reason of the message id's task.
+func (h *hub) whyOf(t *testing.T, id string) [2]string {
+	t.Helper()
+	all, err := h.Conversation(t.Context(), participant.OwnerID, "mira")
+	require.NoError(t, err)
+	for _, e := range all {
+		if e.ID == id {
+			return [2]string{string(e.Task), e.Reason}
+		}
+	}
+	require.FailNow(t, "no message "+id)
+	return [2]string{}
+}
+
+var notRun = [2]string{string(message.TaskFailed), message.ReasonAutomationOnLogin}
+
+func TestDeliver_RunsNoAutomationsTaskOfABotThatCameToRunOnALogin(t *testing.T) {
+	h := newHub(t)
+	h.givenKey = true
+	first := h.send(t, "one")
+	queued := h.fire(t)
+	h.deliver(t)
+	h.onKey, h.givenKey = false, false
+	require.NoError(t, h.api.FinishMessage("mira", first.ID, v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.Equal(t, notRun, h.whyOf(t, queued.ID))
+	_, given := h.inputs.Load(queued.ID)
+	assert.False(t, given)
+
+	// The owner's own word runs it.
+	again, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Again: queued.ID,
+	})
+	require.NoError(t, err)
+	h.deliver(t)
+	assert.True(t, h.waiting(t, again.ID))
+}
+
+func TestDeliver_StopsAGivenAutomationsTaskThatHasNotBegunOnceTheBotRunsOnALogin(t *testing.T) {
+	h := newHub(t)
+	m := h.fire(t)
+	h.deliver(t)
+	require.True(t, h.waiting(t, m.ID))
+	h.onKey = false
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.Equal(t, notRun, h.whyOf(t, m.ID))
+}
+
+func TestDeliver_LeavesAnAutomationsTaskThatBegan(t *testing.T) {
+	h := newHub(t)
+	m := h.fire(t)
+	h.deliver(t)
+	require.NoError(t, h.api.StartMessageTask("mira", "report", m.ID))
+	h.onKey = false
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.True(t, h.waiting(t, m.ID))
+	assert.Zero(t, h.stops)
+}
+
+func TestDeliver_HoldsAnAutomationsTaskUntilTheBotStartsOnItsKey(t *testing.T) {
+	h := newHub(t)
+	h.onKey, h.givenKey = false, true
+	m := h.fire(t)
+	h.deliver(t)
+	assert.Equal(t, [2]string{string(message.TaskPending), ""}, h.whyOf(t, m.ID))
+
+	h.onKey = true
+	h.deliver(t)
+	assert.True(t, h.waiting(t, m.ID))
 }

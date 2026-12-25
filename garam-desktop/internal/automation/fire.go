@@ -24,7 +24,7 @@ func (s *service) Fire(ctx context.Context) error {
 		if !r.Spec.On {
 			continue
 		}
-		if err := s.fire(ctx, r.ID); err != nil {
+		if err := s.fire(ctx, r); err != nil {
 			failed = append(failed, errorx.Wrap(err, fmt.Sprintf("fire the automation %s to %s", r.ID, r.Spec.Bot)))
 		}
 	}
@@ -33,9 +33,15 @@ func (s *service) Fire(ctx context.Context) error {
 
 // fire claims the automation's due time, where it has one, and then
 // sends it. The claim reads the automation again, so a change made since the
-// list counts, and another process claims no due time twice.
-func (s *service) fire(ctx context.Context, id string) error {
-	claimed := false
+// list counts, and another process claims no due time twice. One whose
+// bot has yet to start on its model key is not claimed: a daemon that
+// just started knows what the bot runs on once its workspace is asked
+// for.
+func (s *service) fire(ctx context.Context, listed Resource) error {
+	if waits, err := s.startsOnKey(ctx, listed); err != nil || waits {
+		return err
+	}
+	id, claimed := listed.ID, false
 	r, err := s.repository.Update(ctx, id, func(r *Resource) bool {
 		if !r.Spec.On || r.Spec.Schedule == nil {
 			return false
@@ -59,6 +65,22 @@ func (s *service) fire(ctx context.Context, id string) error {
 		return err
 	}
 	return s.send(ctx, r)
+}
+
+// startsOnKey says whether r is due and its bot was given a model key
+// its engine does not run on yet. A sign-in that cannot be read is
+// left to send.
+func (s *service) startsOnKey(ctx context.Context, r Resource) (bool, error) {
+	if r.Spec.Schedule == nil {
+		return false, nil
+	}
+	if _, due := r.Spec.Schedule.due(r.Since, s.now()); !due {
+		return false, nil
+	}
+	if runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot); err != nil || runs {
+		return false, nil
+	}
+	return s.engines.GivenKey(ctx, r.Spec.Bot)
 }
 
 // send chats r's instruction to its bot as the owner, in a task marked

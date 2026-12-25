@@ -229,8 +229,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			return err == nil && k.Kind == secret.KindModel, err
 		}))
 	applications := &Applications{}
+	runs := engines{Client: parts.Daemon, participants: participants, keys: secretRepository, grants: permissions}
 	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon), parts.Now,
-		message.WithRegistrar(applications))
+		message.WithRegistrar(applications), message.WithEngines(runs))
 	platform2 := parts.Registered
 	if platform2 == nil {
 		platform2 = signedOutPlatform{}
@@ -299,7 +300,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			}),
 			secret.WithErrands(errandBots(workspaces)),
 			secret.WithClock(parts.Now))...)
-	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, parts.Daemon, parts.Now)
+	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, runs, parts.Now)
 	if err != nil {
 		return Hub{}, err
 	}

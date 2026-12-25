@@ -28,6 +28,9 @@ type Sender interface {
 // anything (ADR-0377). place.Client is it.
 type Engines interface {
 	RunsUnattended(ctx context.Context, bot string) (bool, error)
+	// GivenKey says whether the owner gave bot a model key. Its engine
+	// runs on the key once the bot is started again.
+	GivenKey(ctx context.Context, bot string) (bool, error)
 }
 
 // Service is what the hub does with automations, the resource the page
@@ -51,7 +54,8 @@ type Service interface {
 	// owner, in a task marked as the automation's, where the bot's engine
 	// runs on an API key then; otherwise it sends nothing. A due time is
 	// recorded as claimed before it is sent, so it is sent once at most,
-	// and one that fails to send or is held is not sent again.
+	// and one that fails to send or is held is not sent again. One whose
+	// bot was given a model key and has not started on it stays due.
 	Fire(ctx context.Context) error
 	// Permits says whether the task a firing of the automation id gave
 	// may call the tool named tool: what its allow list says, and
@@ -147,10 +151,14 @@ func sameSchedule(a, b *Schedule) bool {
 // held because its bot does not run on an API key. A sign-in that
 // cannot be read holds it too, and a held one has no next firing.
 func (s *service) shown(ctx context.Context, r Resource) Resource {
-	r.Status.NextAt, r.Status.Held, r.Status.Unchecked = nil, false, false
+	r.Status.NextAt, r.Status.Held, r.Status.Unchecked, r.Status.Restart = nil, false, false, false
 	if r.Spec.On && r.Spec.Bot != "" {
 		runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot)
 		r.Status.Held, r.Status.Unchecked = err != nil || !runs, err != nil
+		if err == nil && !runs {
+			given, err := s.engines.GivenKey(ctx, r.Spec.Bot)
+			r.Status.Restart = err == nil && given
+		}
 	}
 	if r.Spec.On && !r.Status.Held && r.Spec.Schedule != nil {
 		next := r.Spec.Schedule.upcoming(r.Since, s.now())

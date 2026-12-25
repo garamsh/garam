@@ -172,6 +172,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "automations.none": "아직 자동화가 없습니다.",
   "automations.off": "꺼짐",
   "automations.held": "API 키로 도는 봇이 아니라서 저절로 실행하지 않습니다.",
+  "automations.restart":
+    "봇이 받은 API 키로 아직 돌고 있지 않습니다. 봇을 다시 시작하면 실행합니다.",
   "automations.unchecked":
     "봇의 로그인 방식을 확인하지 못해 저절로 실행하지 않습니다.",
   "automations.lastFired": "마지막 실행",

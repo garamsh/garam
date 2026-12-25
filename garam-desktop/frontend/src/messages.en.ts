@@ -111,6 +111,8 @@ export const en = {
   "aiAccounts.retry": "Try again",
   "aiAccounts.openRecords": "Open the records that could not be moved",
   "aiAccounts.openRecordsFailed": "Could not open the folder.",
+  "transcript.automationOnLogin":
+    "Not run: the bot runs on a login now, and an automation needs an API key",
   "transcript.signInLost": "The login was lost, so this stopped",
   "transcript.keysUnread": "Waiting: the keys can’t be read yet",
   "transcript.keyNotFound": "Waiting: the saved key can’t be found",

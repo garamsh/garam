@@ -55,7 +55,12 @@ type noDaemon struct{ participant.Bots }
 // engines are the bots whose engine runs on an API key.
 type engines struct {
 	apiKey map[string]bool
+	given  map[string]bool
 	err    error
+}
+
+func (e *engines) GivenKey(_ context.Context, bot string) (bool, error) {
+	return e.given[bot], nil
 }
 
 func (e *engines) RunsUnattended(_ context.Context, bot string) (bool, error) {
@@ -606,6 +611,34 @@ func TestFireHoldsABotThatDoesNotRunOnAnAPIKey(t *testing.T) {
 	}
 	if got.Status.Held || got.Status.LastFiredAt == nil {
 		t.Fatalf("held %v, last fired %v", got.Status.Held, got.Status.LastFiredAt)
+	}
+}
+
+// A bot given a model key runs on it once it is started again, as the
+// daemon knows once it asked for the bot's workspace: until then its
+// automation stays due.
+func TestFireKeepsDueTheAutomationOfABotThatStartsOnItsKey(t *testing.T) {
+	h := newHub(t)
+	h.engines.apiKey["mira"], h.engines.given = false, map[string]bool{"mira": true}
+	a := h.create(automation.Schedule{Every: automation.EveryMinutes, Interval: 15})
+
+	if sent := h.fireAt(start.Add(16 * time.Minute)); sent != 0 {
+		t.Fatalf("a held automation sent %d", sent)
+	}
+	got, err := h.Get(context.Background(), a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Status.Held || !got.Status.Restart || got.Status.Unchecked {
+		t.Fatalf("held %v, restart %v, unchecked %v", got.Status.Held, got.Status.Restart, got.Status.Unchecked)
+	}
+
+	h.engines.apiKey["mira"] = true
+	if sent := h.fireAt(start.Add(17 * time.Minute)); sent != 1 {
+		t.Fatalf("the due time kept sent %d", sent)
+	}
+	if got, err = h.Get(context.Background(), a.ID); err != nil || got.Status.Held || got.Status.Restart {
+		t.Fatalf("held %v, restart %v, error %v", got.Status.Held, got.Status.Restart, err)
 	}
 }
 

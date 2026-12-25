@@ -38,6 +38,9 @@ type Status struct {
 	// Unchecked says it is held because how its bot signs in could not
 	// be read, not because the bot does not run on an API key.
 	Unchecked bool `json:"unchecked"`
+	// Restart says it is held until its bot is started again: the bot
+	// was given a model key, and its engine still runs on a login.
+	Restart bool `json:"restart"`
 }
 
 // Resource is one automation: its spec, its status, and the instruction

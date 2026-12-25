@@ -90,6 +90,13 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		if task.StopAsked {
 			return nil, nil
 		}
+		runs, waits, err := s.mayBegin(ctx, task)
+		if err != nil || waits {
+			return nil, err
+		}
+		if !runs {
+			return nil, s.notRun(ctx, id)
+		}
 		unread, err := s.repository.Unread(ctx, task.Bot)
 		if err != nil {
 			return nil, err
@@ -127,6 +134,19 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	}
 	if !reasonWord.MatchString(result.Reason) {
 		result.Reason = ""
+	}
+	// One the daemon holds and has not begun is judged again, and one it
+	// ended for that says why.
+	if !task.StopAsked && !task.Started && result.Started.IsZero() && (!result.Ended || result.Cancelled) {
+		runs, waits, err := s.mayBegin(ctx, task)
+		switch {
+		case err != nil:
+			return nil, err
+		case !runs && !waits && !result.Ended:
+			return nil, s.bots.Stop(ctx, task.Bot, id)
+		case !runs && !waits:
+			result.Failed, result.Reason = true, ReasonAutomationOnLogin
+		}
 	}
 	if !task.Started && !result.Started.IsZero() {
 		if err := s.repository.Started(ctx, id, result.Started); err != nil {
@@ -189,6 +209,32 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		return nil, err
 	}
 	return reply, nil
+}
+
+// mayBegin says whether the task may begin now. An automation's may
+// where its bot's engine runs on an API key (ADR-0377), and waits where
+// the bot was given one that it has not started on. One the owner
+// runs again is the owner's press, and may.
+func (s *service) mayBegin(ctx context.Context, task Task) (runs, waits bool, err error) {
+	if s.engines == nil || task.Message.Automation == "" || task.Message.RepliedTo != "" {
+		return true, false, nil
+	}
+	runs, err = s.engines.RunsUnattended(ctx, task.Bot)
+	if err != nil || runs {
+		return runs, false, err
+	}
+	waits, err = s.engines.GivenKey(ctx, task.Bot)
+	return false, waits, err
+}
+
+// notRun ends the automation's task id, which was given to nobody, as
+// its bot runs on a login.
+func (s *service) notRun(ctx context.Context, id string) error {
+	if err := s.repository.Ended(ctx, id, s.now()); err != nil {
+		return err
+	}
+	_, err := s.repository.Finish(ctx, id, TaskFailed, ReasonAutomationOnLogin, nil)
+	return err
 }
 
 // uploads reads the bytes of the files m carries, in the order they

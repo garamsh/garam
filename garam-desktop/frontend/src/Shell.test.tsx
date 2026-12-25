@@ -14,7 +14,14 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { App } from "./App";
 import { LanguageProvider } from "./i18n";
 import { Kind, type Participant } from "./hub";
-import { spaceMenu, toMenu, toPeople, toOrg, toStore } from "./shellTesting";
+import {
+  leaveMenu,
+  spaceMenu,
+  toMenu,
+  toPeople,
+  toOrg,
+  toStore,
+} from "./shellTesting";
 import { orgColor, orgInitial } from "@garam/design/lib/org-color";
 import { stubCore } from "./stubCore";
 import { TASK_WAIT, taskCalls } from "./tasks";
@@ -321,13 +328,16 @@ test("folds a menu's list out under its row and back, the place marked either wa
   expect(docs.getAttribute("aria-current")).toBe("page");
   expect(docs.className).toContain("bg-sidebar-accent/60");
 
+  // The organization's Cowork is entered: its menu takes the column,
+  // and the way back returns to the rows.
   toMenu("Cowork");
-  expect(row("Cowork").getAttribute("aria-expanded")).toBe("true");
-  expect(row("My documents").getAttribute("aria-current")).toBeNull();
-  // Cowork's tree is the fold under its row, in the menu.
   expect(
     await within(spaceMenu()).findByRole("navigation", { name: "Acme" }),
   ).toBeDefined();
+  expect(current()).toEqual(["Recent"]);
+
+  leaveMenu();
+  expect(row("My documents").getAttribute("aria-current")).toBe("page");
 });
 
 test("gives a menu with no list no fold, and keeps its list on its screen", async () => {
@@ -472,7 +482,7 @@ test("shows one screen at a time, with no tabs and no key of theirs", async () =
   toMenu("My bots");
   toMenu("Cowork");
 
-  expect(current()).toEqual(["Cowork"]);
+  expect(current()).toEqual(["Recent"]);
   expect(screen.queryByRole("tablist", { name: "Open screens" })).toBeNull();
   expect(screen.queryByRole("button", { name: "New tab" })).toBeNull();
   for (const key of ["t", "w"]) {
@@ -487,7 +497,7 @@ test("shows one screen at a time, with no tabs and no key of theirs", async () =
     expect(typed.defaultPrevented).toBe(false);
   }
   expect(screen.queryByRole("menu")).toBeNull();
-  expect(current()).toEqual(["Cowork"]);
+  expect(current()).toEqual(["Recent"]);
 });
 
 // A space whose Cowork holds a page and whose members are named.
@@ -539,7 +549,7 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
 
   fireEvent.click(within(palette()).getByRole("option", { name: "Cowork" }));
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(current()).toEqual(["Cowork"]);
+  expect(current()).toEqual(["Recent"]);
 });
 
 test("Ctrl+K lists the person's schedules and to-dos by the group's name", async () => {
@@ -611,7 +621,8 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
         .getAttribute("aria-current"),
     ).toBe("page"),
   );
-  expect(current()).toEqual(["Cowork"]);
+  // The page is marked in the tree, and no row above it.
+  expect(current()).toEqual([]);
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
   await screen.findByRole("dialog", { name: "Find, go, create…" });
@@ -797,30 +808,30 @@ test("changes a screen on the next frame, with no fade", async () => {
   }
 });
 
-test("Cowork's row makes a page, and its menu goes home and to the trash", async () => {
+test("Cowork's menu makes a page and goes home, and its row to the trash", async () => {
   await show(searched());
   toMenu("Cowork");
   const tree = () => within(spaceMenu()).findByRole("tree");
   await tree();
 
-  // The home behind the menu offers one too.
+  // The title line's, outside the list below it.
   fireEvent.click(
-    within(spaceMenu()).getByRole("button", { name: "New page" }),
+    within(spaceMenu().parentElement!).getByRole("button", {
+      name: "New page",
+    }),
   );
   await screen.findByRole("textbox", { name: "Title" });
 
-  const choose = async (name: string) => {
-    const [more] = within(spaceMenu()).getAllByRole("button", {
-      name: "More",
-    });
-    fireEvent.keyDown(more!, { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name }));
-  };
-  await choose("Recent");
+  fireEvent.click(row("Recent"));
   expect(
     await screen.findByRole("heading", { level: 1, name: "Recent" }),
   ).toBeDefined();
-  await choose("Trash");
+
+  leaveMenu();
+  fireEvent.keyDown(within(spaceMenu()).getByRole("button", { name: "More" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Trash" }));
   expect(await screen.findByText("The trash is empty")).toBeDefined();
 });
 

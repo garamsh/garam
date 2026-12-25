@@ -695,6 +695,7 @@ function Screens({ core }: { core: Core }) {
   };
   // The chosen organization's Cowork, from its row in the menu.
   const askOrgCowork = (ask: "drawer" | "trash") => {
+    if (!orgId) return;
     enter(coworkOf(orgId));
     setOpening({ ask });
   };

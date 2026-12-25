@@ -126,6 +126,7 @@ const GENERIC: Partial<Record<RefusalKey, string>> = {
   "404 not_found": REFUSAL_COPY.notFound,
   "409 already_exists": REFUSAL_COPY.alreadyExists,
   "429 resource_exhausted": REFUSAL_COPY.tooManyRequests,
+  "503 unavailable": REFUSAL_COPY.unreachable,
 };
 
 /** What a person reads when garam could not be reached at all. */
@@ -158,8 +159,7 @@ const BY_REASON: Record<string, () => string> = {
     "Your change is saved but the policy service refused it, so it will not take effect on its own. Don't repeat the request; ask whoever runs garam to look at it.",
   code_rejected: () =>
     "That code isn't right or is no longer good. Check it, or send another.",
-  email_required: () =>
-    "Create an account with an email address, Google or Apple.",
+  email_required: () => "Sign up with an email address, Google or Apple.",
   invitation_accepted: () =>
     "This invitation has already been used. Ask an admin of the organization for a new one.",
   invitation_expired: () =>

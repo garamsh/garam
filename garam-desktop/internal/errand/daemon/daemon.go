@@ -155,7 +155,7 @@ func (p *Place) Give(ctx context.Context, name, id, text string) error {
 	if _, err := p.client.Start(ctx, name); err != nil {
 		return err
 	}
-	if err := p.client.GiveMessage(ctx, name, id, text, nil); err != nil && !errors.Is(err, place.ErrMessageHeld) {
+	if err := p.client.GiveMessage(ctx, name, id, text, nil, false); err != nil && !errors.Is(err, place.ErrMessageHeld) {
 		return err
 	}
 	return nil

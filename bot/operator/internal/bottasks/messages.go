@@ -12,7 +12,7 @@ import (
 
 // place is what the tools of hubtool reach as the bot, whose posts in a room are signed name.
 func (t tasks) place(name string) hubtool.Place {
-	return hubtool.Place{Messages: messages{t}, Contacts: contacts{t}, Cowork: cowork{as: t, name: name}, Comments: comments{t}}
+	return hubtool.Place{Messages: messages{t}, Contacts: contacts{t}, Skills: skills{t}, Cowork: cowork{as: t, name: name}, Comments: comments{t}}
 }
 
 // path is route below the organization's, with each {} the next of ids as one segment.

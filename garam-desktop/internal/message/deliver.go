@@ -190,7 +190,22 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	if err != nil || !kept {
 		return nil, err
 	}
+	if reply != nil && reply.Recipient == participant.OwnerID && reply.Kind == KindChat {
+		if err := s.holdSuggestion(ctx, task.Bot, reply.ID, result.Suggestion); err != nil {
+			return nil, err
+		}
+	}
 	return reply, nil
+}
+
+// asks reports whether the task's answer is to come with a suggestion:
+// that of a chat the owner wrote, to a bot they did not turn it off for.
+func (s *service) asks(ctx context.Context, task Task) (bool, error) {
+	m := task.Message
+	if m.Kind != KindChat || m.Sender != participant.OwnerID || !m.Own {
+		return false, nil
+	}
+	return s.repository.Suggestions(ctx, task.Bot)
 }
 
 // giveNext gives bot its oldest pending task that waits for no key.
@@ -240,7 +255,11 @@ func (s *service) give(ctx context.Context, task Task, runs bool) error {
 	if err != nil {
 		return err
 	}
-	err = s.bots.Give(ctx, task.Bot, id, content, files)
+	suggest, err := s.asks(ctx, task)
+	if err != nil {
+		return err
+	}
+	err = s.bots.Give(ctx, task.Bot, id, content, files, suggest)
 	switch {
 	// A given identifier is one an earlier run gave and did not
 	// record.

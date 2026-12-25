@@ -133,7 +133,10 @@ type service struct {
 	// contacts is whom the registered bots can write to; nil answers
 	// none.
 	contacts Contacts
-	remotes  Remotes
+	// skills is the skills the registered bots are given; nil gives
+	// none.
+	skills  Skills
+	remotes Remotes
 	// held keeps what a bot sends another in a task until the owner
 	// approves it; nil has the hub refuse it.
 	held *HeldTasks

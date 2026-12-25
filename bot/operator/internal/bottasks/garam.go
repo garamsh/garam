@@ -33,6 +33,9 @@ var scopeContacts = []string{
 	"iam:org.member-list", "iam:bot.read", scopeGroups, "iam:group.member-list", "iam:presence.read", scopeSend,
 }
 
+// scopeSkills is what reading the skills a bot is given needs.
+const scopeSkills = "iam:bot.read"
+
 // pageSize is the query that says how many a list answers at most.
 const pageSize = "pageSize"
 
@@ -73,6 +76,8 @@ type call struct {
 	// absent is what a garam that serves no such route is told as, nil where every garam does. One of before the
 	// route refuses its scope first.
 	absent error
+	// told answers what a refusal of a status is told as instead, and false for one told as any other.
+	told func(status int) (error, bool)
 }
 
 // tokens are the delegated tokens of one tool call, by their scope. A tool call that reads many pages asks for
@@ -156,23 +161,33 @@ func (s *Service) send(ctx context.Context, bot string, held tokens, c call, out
 		}
 		return nil
 	default:
-		var problem struct {
-			Kind   string `json:"kind"`
-			Reason string `json:"reason"`
-			Detail string `json:"detail"`
-		}
-		_ = json.Unmarshal(read, &problem)
-		// Only a route garam serves answers what it could not find.
-		if c.absent != nil && response.StatusCode == http.StatusNotFound && problem.Kind == "" {
-			return c.absent
-		}
-		why := hubtool.Refused(c.by, response.StatusCode, problem.Reason, problem.Detail)
-		// Only a refusal says nothing was written.
-		if writes && (response.StatusCode < http.StatusBadRequest || response.StatusCode >= http.StatusInternalServerError) {
-			return fmt.Errorf("%w\n\n%w", why, c.unsure)
-		}
-		return why
+		return c.refused(response.StatusCode, read)
 	}
+}
+
+// refused is what an answer of status that is no success, its body read, is told as.
+func (c call) refused(status int, read []byte) error {
+	var problem struct {
+		Kind   string `json:"kind"`
+		Reason string `json:"reason"`
+		Detail string `json:"detail"`
+	}
+	_ = json.Unmarshal(read, &problem)
+	// Only a route garam serves answers what it could not find.
+	if c.absent != nil && status == http.StatusNotFound && problem.Kind == "" {
+		return c.absent
+	}
+	if c.told != nil {
+		if said, ok := c.told(status); ok {
+			return said
+		}
+	}
+	why := hubtool.Refused(c.by, status, problem.Reason, problem.Detail)
+	// Only a refusal says nothing was written.
+	if c.method != http.MethodGet && (status < http.StatusBadRequest || status >= http.StatusInternalServerError) {
+		return fmt.Errorf("%w\n\n%w", why, c.unsure)
+	}
+	return why
 }
 
 // token is bot's delegated token for scope, bound to the connector's key. A token is asked for each tool call, so

@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -203,9 +202,10 @@ func madeSeats(rights int) func(w http.ResponseWriter, r *http.Request) {
 			}
 			reply(w, rights, `{"id":"new","kind":"team","resource":"g","givable":true}`)
 		case strings.HasSuffix(r.URL.Path, "/rights"):
-			reply(w, http.StatusOK, `{"rights":[{"id":"dev-right","kind":"team","resource":"`+devTeam+`","givable":true},`+
-				`{"id":"other","kind":"team","resource":"grn:acme/iam/group/old","givable":true},`+
-				`{"id":"role","kind":"role","resource":"`+devTeam+`","givable":true}]}`)
+			reply(w, http.StatusOK, `{"rights":[{"id":"dev-right","kind":"team","resource":"`+devTeam+`","name":"Dev","givable":true},`+
+				`{"id":"old-right","kind":"team","resource":"grn:acme/iam/group/old","name":"Old","givable":true},`+
+				`{"id":"unread","kind":"team","resource":"grn:acme/iam/group/ops","givable":false},`+
+				`{"id":"role","kind":"role","resource":"`+devTeam+`","name":"Dev","givable":true}]}`)
 		case r.Method == http.MethodDelete:
 			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodPost:
@@ -258,18 +258,18 @@ func TestSeatAdmin_MakesASeatWithItsTeamsRights(t *testing.T) {
 }
 
 func TestSeatAdmin_SetsTheSeatsTeamsAndTheirRights(t *testing.T) {
-	read := seatCall{"GET", "seats/s1", "", ""}
 	list := seatCall{"GET", "seats/s1/rights", "", ""}
 	offDev := seatCall{"DELETE", "seats/s1/rights/dev-right", "", ""}
+	offOld := seatCall{"DELETE", "seats/s1/rights/old-right", "", ""}
 	write := func(teams string) seatCall { return seatCall{"PATCH", "seats/s1", "", `{"teams":` + teams + `}`} }
 	for name, step := range map[string]struct {
 		teams []string
 		want  []seatCall
 	}{
 		"add one": {[]string{devTeam, qaTeam},
-			[]seatCall{read, write(`["` + devTeam + `","` + qaTeam + `"]`), addRight(devTeam), addRight(qaTeam)}},
-		"swap": {[]string{qaTeam}, []seatCall{read, write(`["` + qaTeam + `"]`), list, offDev, addRight(qaTeam)}},
-		"none": {nil, []seatCall{read, write(`[]`), list, offDev}},
+			[]seatCall{write(`["` + devTeam + `","` + qaTeam + `"]`), list, offOld, addRight(devTeam), addRight(qaTeam)}},
+		"swap": {[]string{qaTeam}, []seatCall{write(`["` + qaTeam + `"]`), list, offDev, offOld, addRight(qaTeam)}},
+		"none": {nil, []seatCall{write(`[]`), list, offDev, offOld}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			admin, calls := seatAdminFake(t, madeSeats(http.StatusCreated))
@@ -286,7 +286,51 @@ func TestSeatAdmin_SetsTheSeatsTeamsAndTheirRights(t *testing.T) {
 		err := admin.SetSeatTeams(t.Context(), kim, "acme", "s1", []string{qaTeam})
 
 		assert.Equal(t, errorx.KindPermissionDenied, errorx.KindOf(err))
+		assert.NotErrorIs(t, err, organization.ErrRightsLeft)
 	})
+}
+
+// A right of a team the seat is not in that stays listed would be given
+// with the seat, so the call does not say it is done, and the next one,
+// of an app that remembers nothing, takes it off.
+func TestSeatAdmin_SaysRightsAreLeftUntilTheyAreOff(t *testing.T) {
+	for _, failing := range []string{http.MethodGet, http.MethodDelete} {
+		t.Run(failing, func(t *testing.T) {
+			broken := true
+			rest := madeSeats(http.StatusCreated)
+			answer := func(w http.ResponseWriter, r *http.Request) {
+				if broken && r.Method == failing {
+					reply(w, http.StatusForbidden, `{"type":"about:blank","title":"no","status":403,"detail":"not yours"}`)
+					return
+				}
+				rest(w, r)
+			}
+			admin, _ := seatAdminFake(t, answer)
+
+			err := admin.SetSeatTeams(t.Context(), kim, "acme", "s1", []string{qaTeam})
+
+			require.ErrorIs(t, err, organization.ErrRightsLeft)
+			code, _, _ := errorx.CodeOf(err)
+			assert.Equal(t, "organization.rights_left", code)
+
+			broken = false
+			again, calls := seatAdminFake(t, answer)
+			require.NoError(t, again.SetSeatTeams(t.Context(), kim, "acme", "s1", []string{qaTeam}))
+			assert.Contains(t, *calls, seatCall{"DELETE", "seats/s1/rights/dev-right", "", ""})
+		})
+	}
+}
+
+func TestSeatAdmin_TakesNothingOffWhereTheTeamsAreNotWritten(t *testing.T) {
+	admin, calls := seatAdminFake(t, func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, http.StatusForbidden, `{"type":"about:blank","title":"no","status":403,"detail":"not yours"}`)
+	})
+
+	err := admin.SetSeatTeams(t.Context(), kim, "acme", "s1", []string{qaTeam})
+
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, organization.ErrRightsLeft)
+	assert.Len(t, *calls, 1)
 }
 
 func TestSeatAdmin_PassesTheServersRefusalOn(t *testing.T) {
@@ -311,7 +355,7 @@ func TestSeatAdmin_PassesTheServersRefusalOn(t *testing.T) {
 		assert.Equal(t, errorx.KindPermissionDenied, errorx.KindOf(err))
 		assert.ErrorContains(t, err, "not yours")
 	}
-	assert.Len(t, *calls, 3, "a seat that could not be read is not written")
+	assert.Len(t, *calls, 3, "a refused step asks nothing more")
 }
 
 func TestSeatAdmin_IsSignedOutWithoutAnAccount(t *testing.T) {
@@ -409,69 +453,4 @@ func TestSeatAdmin_PassesACodedConflictOn(t *testing.T) {
 
 	assert.Equal(t, errorx.KindFailedPrecondition, errorx.KindOf(err))
 	assert.ErrorContains(t, err, "the seat was changed")
-}
-
-// movingSeat answers a seat that is in the teams last written, dev
-// until then. fail names the step that is not done, once: the write of
-// the teams refused or its answer lost after it was made, or the
-// removal of a right.
-func movingSeat(fail *string) http.HandlerFunc {
-	moved := false
-	problem := func(w http.ResponseWriter) {
-		reply(w, http.StatusForbidden, `{"type":"about:blank","title":"no","status":403,"detail":"not yours"}`)
-	}
-	rest := madeSeats(http.StatusCreated)
-	return func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.Method == http.MethodPatch && *fail == "write refused":
-			*fail = ""
-			problem(w)
-		case r.Method == http.MethodPatch:
-			moved = true
-			if *fail == "write unanswered" {
-				*fail = ""
-				panic(http.ErrAbortHandler)
-			}
-			reply(w, http.StatusOK, adminSeat)
-		case r.Method == http.MethodDelete && *fail == "removal":
-			*fail = ""
-			problem(w)
-		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/orgs/acme/seats/s1" && moved:
-			reply(w, http.StatusOK, strings.Replace(adminSeat, devTeam, qaTeam, 1))
-		default:
-			rest(w, r)
-		}
-	}
-}
-
-func TestSeatAdmin_TakesOffTheRightsOfATeamLeftOnlyOnceItIsLeft(t *testing.T) {
-	offDev := seatCall{"DELETE", "seats/s1/rights/dev-right", "", ""}
-	took := func(calls []seatCall) bool {
-		return slices.ContainsFunc(calls, func(c seatCall) bool { return c.path == offDev.path })
-	}
-	for name, step := range map[string]struct {
-		fail string
-		// first says the call that failed took the right off.
-		first bool
-	}{
-		"the write is refused":  {"write refused", false},
-		"the write is not told": {"write unanswered", false},
-		"the removal fails":     {"removal", true},
-	} {
-		t.Run(name, func(t *testing.T) {
-			fail := step.fail
-			admin, calls := seatAdminFake(t, movingSeat(&fail))
-
-			require.Error(t, admin.SetSeatTeams(t.Context(), kim, "acme", "s1", []string{qaTeam}))
-			assert.Equal(t, step.first, took(*calls))
-
-			*calls = nil
-			require.NoError(t, admin.SetSeatTeams(t.Context(), kim, "acme", "s1", []string{qaTeam}))
-			assert.True(t, took(*calls), "the same call again takes the right off")
-
-			*calls = nil
-			require.NoError(t, admin.SetSeatTeams(t.Context(), kim, "acme", "s1", []string{qaTeam}))
-			assert.False(t, took(*calls), "once off, it is not taken off again")
-		})
-	}
 }

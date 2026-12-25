@@ -1174,10 +1174,13 @@ hub decides is how a bot reaches them:
   - Who keeps the organization's seats reads and changes them through
     `SeatAdminService`, whose port is `organization.SeatDirectory` and
     adapter `account.SeatAdmin`. It decides nothing: the platform's
-    refusal is the error. A seat's teams are set as one list, the
-    rights of a team left are taken off before it is written and those
-    of each team in it added after. A seat made while adding them fails
-    is answered as made, with `teamsFailed`.
+    refusal is the error. A seat's teams are set as one list, and after
+    it is written the listed rights of every team not in it, whose name
+    the account may read, are taken off and those of each team in it
+    added. A right left listed would be given with the seat, so failing
+    to take one off is `organization.rights_left`, which the same call
+    finishes. A seat made while adding them fails is answered as made,
+    with `teamsFailed`.
   - **Not built:** the screens; a seat on an engine by API key.
 - A joined organization is shown a registered bot and no other: a
   registered bot is a second local bot made from a SOUL, and the

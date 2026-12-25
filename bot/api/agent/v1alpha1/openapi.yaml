@@ -305,7 +305,7 @@ components:
           type: boolean
           description: >-
             Asks for what the person might say next, as a suggestion event where the harness offers
-            one with its answer (SUGG-1). Added in release 0.16.0.
+            one with its answer (SUGG-1). Added in release 0.18.0.
     Input:
       type: object
       required: [text]
@@ -314,7 +314,7 @@ components:
         from: { type: string, description: "Who sent it, as the bot's mailbox records them." }
     EventType:
       type: string
-      enum: [message, toolCall, toolResult, conversationStarted, usage, suggestion, taskDone]
+      enum: [message, toolCall, toolResult, conversationStarted, usage, toolUpdate, suggestion, taskDone]
       description: What an Event reports. A caller skips a type it does not know (VER-2).
     Outcome:
       type: string
@@ -330,6 +330,7 @@ components:
         text: { type: string, description: "A message's or a suggestion's text." }
         call: { $ref: "#/components/schemas/ToolCall" }
         result: { $ref: "#/components/schemas/ToolResult" }
+        update: { $ref: "#/components/schemas/ToolUpdate" }
         outcome: { $ref: "#/components/schemas/Outcome" }
         reason: { type: string, description: "A taskDone's reason, for an outcome failed or stopped." }
         parent: { type: string, description: "The ID of the call that started the subagent whose event this is, absent for an event of the harness's own (SUB-1). Since 0.10.0." }
@@ -362,12 +363,27 @@ components:
         name: { type: string }
         input: { description: "The call's arguments, any JSON." }
         agent: { type: string, description: "Set on a call that starts one of the harness's subagents: the subagent's name, never its prompt. The call's result ends it (SUB-1). Since 0.10.0." }
+        kind: { type: string, description: "What the call does: read, edit, create, search, command, fetch, webSearch, subagent, skill or other, an open enumeration (STEP-1). Since 0.16.0." }
+        server: { type: boolean, description: "True for a call of a tool of an MCP server (STEP-1). Since 0.16.0." }
+        label: { type: string, description: "The phrase the model wrote for the call. Since 0.16.0." }
+        title: { type: string, description: "The tool's own title, which decides no kind. Since 0.16.0." }
+        subject: { type: string, description: "What the call acts on, such as a file or a command. Since 0.16.0." }
+    ToolUpdate:
+      type: object
+      required: [id]
+      description: What became known of a call while it runs (STEP-1). Since 0.16.0.
+      properties:
+        id: { type: string, description: "The identifier of the call." }
+        input: { description: "The call's arguments as they are now known, any JSON." }
+        output: { type: string, description: "What the call wrote since the update before." }
     ToolResult:
       type: object
       required: [id, isError]
       properties:
         id: { type: string, description: "The identifier of the call it answers." }
         isError: { type: boolean }
+        output: { type: string, description: "What the call answered, the whole of it (STEP-1). Since 0.16.0." }
+        exitCode: { type: integer, description: "A command's exit code, absent where the harness gives none (STEP-1). Since 0.16.0." }
     EventPage:
       type: object
       required: [events, next]

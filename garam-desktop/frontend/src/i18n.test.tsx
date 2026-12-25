@@ -65,7 +65,9 @@ test("a word takes the values it names and leaves the rest as written", () => {
   expect(translate("en", "here.leaveMembership", { name: "Chat" })).toBe(
     "Leave Chat",
   );
-  expect(translate("en", "shell.home", {})).toBe("{name} home");
+  expect(translate("en", "shell.switchOrg", {})).toBe(
+    "{name}, switch organization",
+  );
 });
 
 test("what is not a language is the system's", () => {

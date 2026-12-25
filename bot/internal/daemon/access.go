@@ -181,13 +181,17 @@ type accessServer struct {
 	dials     *dials
 	handler   http.Handler
 	// place is the daemon's own, where Run reports the provider.
-	place           func(v1alpha1.Provider)
+	place func(v1alpha1.Provider)
+	// keeps is Service.KeepsWorkspace of the daemon's own place, nil where Run stops no other's workspace.
+	keeps           func(name, uid string) bool
 	providerTimeout time.Duration
 	// tools serves the Bots' controller-mode tools at sockets, and is nil where the daemon serves none.
 	tools *toolSockets
 
 	mu        sync.Mutex
 	botLimits map[string]*rate.Limiter
+	// moves are the workspaces to be made anew once the task in hand has ended (keepWorking).
+	moves map[workspace.Name]*move
 	// seen is each instance and Bot a pin or a limit is held for, until it is gone.
 	seen map[seenCaller]bool
 }
@@ -262,7 +266,7 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 	s := &accessServer{
 		places: opts.Places, providers: map[string]*WorkspaceProvider{}, log: opts.Logger, now: opts.Now, auth: auth,
 		dials: newDials(opts.MaxDials, opts.Now), botLimits: map[string]*rate.Limiter{},
-		seen: map[seenCaller]bool{}, providerTimeout: providerTimeout,
+		seen: map[seenCaller]bool{}, providerTimeout: providerTimeout, moves: map[workspace.Name]*move{},
 	}
 	for _, p := range opts.Workspaces {
 		if p.Name == "" || s.providers[p.Name] != nil {
@@ -291,7 +295,7 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 		answerRefusal(w, refuse(http.StatusNotFound, access.CodeNotFound, "no such call"))
 	})
 	if own, ok := opts.Places.(hostWorkspaces); ok {
-		s.place = own.svc.SetProvider
+		s.place, s.keeps = own.svc.SetProvider, own.svc.KeepsWorkspace
 	}
 	s.handler = s.recovering(mux)
 	return s, nil

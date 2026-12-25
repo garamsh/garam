@@ -41,6 +41,7 @@ export function PauseDialog({
         const waits = mode === "after-current" && bot.activity.current;
         paused({
           name: bot.name,
+          icon: "pause",
           says: waits
             ? t("pause.willPause", { name: bot.name })
             : t("pause.isPaused", { name: bot.name }),

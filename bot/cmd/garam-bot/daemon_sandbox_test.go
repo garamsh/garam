@@ -372,3 +372,37 @@ func TestGaramFolders_AreShownToNoWorkspace(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", "")
 	assert.Contains(t, garamFolders(), filepath.Join(home, ".local", "share", "garam", "versions"))
 }
+
+func TestHostSandboxOf_TakesTheRunnersUnitAndFolderTogether(t *testing.T) {
+	for name, c := range map[string]struct{ unit, dir, want string }{
+		"a unit alone":     {"garam-bot-runner@.service", "", "given together"},
+		"a folder alone":   {"", "/run/user/1000/garam-bot-runners", "given together"},
+		"no template":      {"garam-bot-runner.service", "/run/user/1000/garam-bot-runners", "no template"},
+		"an instance":      {"garam-bot-runner@one.service", "/run/user/1000/garam-bot-runners", "no template"},
+		"an option":        {"--force@.service", "/run/user/1000/garam-bot-runners", "no template"},
+		"another's folder": {"../garam-bot-runner@.service", "/run/user/1000/garam-bot-runners", "no template"},
+	} {
+		cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
+		cfg.sandbox.runnerUnit, cfg.sandbox.runnersDir = c.unit, c.dir
+		_, _, err := hostSandboxOf(cfg)
+		require.ErrorContains(t, err, c.want, name)
+	}
+	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
+	cfg.sandbox.runnerUnit, cfg.sandbox.runnersDir = "garam-bot-runner@.service", "/run/user/1000/garam-bot-runners"
+	_, _, err := hostSandboxOf(cfg)
+	require.NoError(t, err)
+}
+
+func TestRunnerStarter_StartsTheInstanceInPlaceOfOneThatEnds(t *testing.T) {
+	assert.Nil(t, runnerStarter(""), "with no unit a runner is the daemon's child")
+	dir := t.TempDir()
+	asked := filepath.Join(dir, "asked")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "systemctl"), []byte("#!/bin/sh\necho \"$*\" >> "+asked+"\ncase $* in *bad*) echo 'Unit not found.' >&2; exit 5;; esac\n"), 0o700)) //nolint:gosec // it is run
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	start := runnerStarter("garam-bot-runner@.service")
+	require.NoError(t, start(t.Context(), "0123456789abcdef"))
+	got, err := os.ReadFile(asked)
+	require.NoError(t, err)
+	assert.Equal(t, "--user restart -- garam-bot-runner@0123456789abcdef.service\n", string(got))
+	require.ErrorContains(t, start(t.Context(), "bad"), "Unit not found.")
+}

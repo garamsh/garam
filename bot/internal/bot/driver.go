@@ -20,6 +20,7 @@ import (
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/botsession"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -27,8 +28,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// sessionID is the one session the bot's process opens (ADR 0043 decision 7).
-const sessionID = "bot"
+// sessionID is the one session the bot's process opens.
+const sessionID = botsession.ID
 
 // The session's reasons, as the status names why no task runs.
 const (
@@ -822,8 +823,8 @@ func (d *Driver) give(ctx context.Context) error {
 		}
 		task.Model = model
 	}
-	// An adapter before 0.16.0 refuses the member (WIRE-1), and gives no suggestion.
-	if releaseAtLeast(d.release, 0, 16) {
+	// An adapter before 0.18.0 refuses the member (WIRE-1), and gives no suggestion.
+	if releaseAtLeast(d.release, 0, 18) {
 		var err error
 		if task.Suggest, err = d.asksSuggestion(); err != nil {
 			return err

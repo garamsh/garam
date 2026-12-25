@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useT } from "./i18n";
-import { type Notice, Notices } from "./Notices";
+import { type Notice, Notices, withoutSecrets } from "./Notices";
 import type { AccessTrouble, Core } from "./place";
 import { YOU } from "./shellMenu";
 
@@ -63,7 +63,8 @@ export function AppNotices({
   keyringLocked: boolean;
 }) {
   const t = useT();
-  const [accessed, setAccessed] = useState<string>();
+  // The organizations that can see an inbox was opened.
+  const [accessed, setAccessed] = useState<ReadonlySet<string>>(new Set());
   const [troubles, setTroubles] = useState<AccessTrouble[]>([]);
   const [ended, setEnded] = useState<{ organization: string; name: string }[]>(
     [],
@@ -72,7 +73,10 @@ export function AppNotices({
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
 
   const { onAccessNotice, accessTrouble, onRegistrationEnded } = core;
-  useEffect(() => onAccessNotice(setAccessed), [onAccessNotice]);
+  useEffect(
+    () => onAccessNotice((one) => setAccessed((all) => new Set([...all, one]))),
+    [onAccessNotice],
+  );
   useEffect(() => {
     let live = true;
     const read = () =>
@@ -132,7 +136,6 @@ export function AppNotices({
       key: "account",
       tone: "problem",
       text: t(account.word),
-      detail: account.reason,
       dismiss: dismissAccount,
     });
   if (account && signInLasting)
@@ -140,7 +143,6 @@ export function AppNotices({
       key: "sign-in",
       tone: "problem",
       text: t(account.word),
-      detail: account.reason,
       dismiss: hide("sign-in"),
     });
   if (personLasting && !personSaid)
@@ -148,7 +150,6 @@ export function AppNotices({
       key: "person",
       tone: "problem",
       text: t("shell.readPersonFailed"),
-      detail: personFailure,
       dismiss: hide("person"),
     });
   if (undo)
@@ -156,7 +157,6 @@ export function AppNotices({
       key: "undo",
       tone: "problem",
       text: t("shell.undoFailed", { name: undo.name }),
-      detail: undo.reason,
       dismiss: dismissUndo,
     });
   for (const one of troubles) {
@@ -177,26 +177,27 @@ export function AppNotices({
               : "shell.accessTroubleUnnamed",
             { name: one.name },
           ),
-      detail: [
-        ...(organization ? [] : [one.organization]),
-        ...(full ? [] : [t("shell.accessFailures", { count: one.failures })]),
-        ...(one.error ? [one.error] : []),
-      ].join(" · "),
+      detail: full
+        ? undefined
+        : t("shell.accessFailures", { count: one.failures }),
       dismiss: hide(troubleKey(one)),
     });
   }
 
   const news: Notice[] = [];
-  if (accessed !== undefined && here(accessed)) {
-    const organization = names.current.get(accessed);
+  for (const one of accessed) {
+    if (!here(one)) continue;
+    const organization = names.current.get(one);
     news.push({
-      key: "accessed",
+      key: `accessed:${one}`,
       tone: "news",
       text: organization
         ? t("shell.accessNotice", { organization })
         : t("shell.accessNoticeUnnamed"),
-      detail: organization ? undefined : accessed,
-      dismiss: () => setAccessed(undefined),
+      dismiss: () =>
+        setAccessed(
+          (all) => new Set([...all].filter((other) => other !== one)),
+        ),
     });
   }
   for (const one of ended) {
@@ -208,10 +209,25 @@ export function AppNotices({
       text: organization
         ? t("shell.registrationEnded", { organization, name: one.name })
         : t("shell.registrationEndedUnnamed", { name: one.name }),
-      detail: organization ? undefined : one.organization,
       dismiss: () => setEnded((all) => all.filter((other) => other !== one)),
     });
   }
+
+  // What was returned, and the IDs, are kept for whoever looks into it
+  // and are not shown.
+  const returned = [
+    ...(account ? [`${account.word}: ${account.reason}`] : []),
+    ...(personFailure !== undefined ? [`person: ${personFailure}`] : []),
+    ...(undo ? [`undo ${undo.name}: ${undo.reason}`] : []),
+    ...troubles.map(
+      (one) => `access ${one.organization}/${one.name}: ${one.error}`,
+    ),
+  ]
+    .map(withoutSecrets)
+    .join("\n");
+  useEffect(() => {
+    if (returned) console.warn(returned);
+  }, [returned]);
 
   return (
     <Notices

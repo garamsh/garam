@@ -87,6 +87,21 @@ test("opens a team’s ⋯ menu on a right click on its card", async () => {
   expect(await screen.findByRole("menuitem", { name: "Rename" })).toBeDefined();
 });
 
+test("opens the menu of a team under another on a long press", async () => {
+  show(acme([team("eng"), team("web", "eng")], {}), "teams");
+  fireEvent.click(await screen.findByRole("button", { name: "eng" }));
+  const under = (await screen.findByRole("button", { name: "web" })).closest(
+    "li",
+  )!;
+  vi.useFakeTimers();
+
+  fireEvent.pointerDown(under, { pointerType: "touch" });
+  act(() => vi.advanceTimersByTime(500));
+  vi.useRealTimers();
+
+  expect(await screen.findByRole("menuitem", { name: "Rename" })).toBeDefined();
+});
+
 test("opens a team’s ⋯ menu on a right click on its row in the list", async () => {
   show(acme([team("dev")], { dev: [] }), "teams");
   const row = (await screen.findByRole("button", { name: "dev" })).closest(

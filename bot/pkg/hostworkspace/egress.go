@@ -12,6 +12,7 @@ import (
 	"net/http/httputil"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -164,8 +165,8 @@ type egressProxy struct {
 	closeOnce sync.Once
 
 	mu sync.Mutex
-	// narrowed, where set, are rules a destination is held to beside rules (narrow).
-	narrowed *egressRules
+	// narrowed are rules a destination is held to beside rules, each of them (narrow).
+	narrowed []egressRules
 	// open are the connections that the rules over addresses let through.
 	open map[*ruledConn]struct{}
 }
@@ -195,12 +196,14 @@ func (c *ruledConn) CloseWrite() error {
 	return errors.ErrUnsupported
 }
 
-// narrow holds every destination to rules too, in place of those of an earlier call, and closes each open
-// connection to one they do not allow. The proxy's own rules stay, so none it refused is let through. The
-// engine's login hosts and what the PC's egress gateway serves are held to neither.
+// narrow holds every destination to rules too, and closes each open connection to one they do not allow. The
+// proxy's own rules and those of earlier calls stay, so none that was refused is let through. The engine's
+// login hosts and what the PC's egress gateway serves are held to none of them.
 func (e *egressProxy) narrow(rules egressRules) {
 	e.mu.Lock()
-	e.narrowed = &rules
+	if !slices.ContainsFunc(e.narrowed, func(held egressRules) bool { return digest(held.told()) == digest(rules.told()) }) {
+		e.narrowed = append(e.narrowed, rules)
+	}
 	var closed []*ruledConn
 	for conn := range e.open {
 		if !rules.allows(conn.to.Addr(), conn.to.Port()) {
@@ -220,7 +223,12 @@ func (e *egressProxy) allows(addr netip.Addr, port uint16) bool {
 	narrowed := e.narrowed
 	e.mu.Unlock()
 
-	return e.rules.allows(addr, port) && (narrowed == nil || narrowed.allows(addr, port))
+	return e.rules.allows(addr, port) && !slices.ContainsFunc(narrowed, func(r egressRules) bool { return !r.allows(addr, port) })
+}
+
+// told are the rules over addresses as a runner is told them.
+func (r egressRules) told() runnerEgressRules {
+	return runnerEgressRules{Rules: r.rules, Public: r.public}
 }
 
 // ruled keeps conn among the open ones, or closes it where the rules were narrowed while it was opened.

@@ -8,6 +8,7 @@ export type Word =
   | "bots.ai"
   | "bots.clear"
   | "bots.everywhere"
+  | "bots.menu"
   | "bots.name"
   | "bots.pick"
   | "bots.pickAll"

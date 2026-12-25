@@ -2286,7 +2286,7 @@ test("counts the unread of this PC's chats and of the organizations' bots togeth
   });
   const { result } = renderHook(() => useUnreadChats(core, undefined, "acme"));
 
-  await waitFor(() => expect(result.current).toBe(5));
+  await waitFor(() => expect(result.current.count).toBe(5));
 });
 
 const acmeRead = {

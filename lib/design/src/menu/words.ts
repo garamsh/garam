@@ -8,10 +8,12 @@ export type Word =
   | "menu.inbox"
   | "menu.mybots"
   | "menu.teams"
-  | "shell.home"
+  | "shell.back"
   | "shell.joinOrg"
   | "shell.menu"
   | "shell.mine"
+  | "shell.newOrg"
   | "shell.organization"
+  | "shell.resizeMenu"
   | "shell.search"
   | "shell.switchOrg";

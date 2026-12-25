@@ -34,10 +34,12 @@ export const en = {
   "shell.organization": "Organization",
   "shell.you": "You",
   "shell.joinOrg": "Join or create an organization",
+  "shell.newOrg": "New organization",
+  "shell.back": "Back",
+  "shell.resizeMenu": "Menu width",
   "shell.settings": "Settings",
   "shell.menu": "Menu",
-  "shell.home": "{name} home",
-  "shell.switchOrg": "Switch organization",
+  "shell.switchOrg": "{name}, switch organization",
   "shell.search": "Find",
   "commands.title": "Commands",
   "commands.viewAs": "View: {view}",
@@ -71,7 +73,7 @@ export const en = {
   "aiAccounts.old": "Claude Code needs an update",
   "aiAccounts.oldHow":
     "Run claude update in a terminal, and the bot goes on with its answer.",
-  "aiAccounts.settingsNeeded": "Settings, sign-in needed",
+  "aiAccounts.settingsNeeded": "sign-in needed",
   "aiAccounts.add": "Add an account",
   "aiAccounts.ofPc": "This PC's login",
   "aiAccounts.risk":

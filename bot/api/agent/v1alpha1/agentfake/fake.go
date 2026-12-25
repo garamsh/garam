@@ -372,6 +372,11 @@ func (a *Adapter) work(s *session, task, text string, suggest bool) {
 		return
 	}
 	s.running = ""
+	for _, tool := range s.spec.Tools {
+		if err == nil && a.tools != nil {
+			a.serverCall(s, task, tool.Name)
+		}
+	}
 	if text == BuiltinToolText {
 		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: "call-1", Name: "Bash"}})
 		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "call-1"}})
@@ -397,6 +402,14 @@ func (a *Adapter) completed(s *session, task string, suggest bool) {
 		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventSuggestion, Text: Suggestion})
 	}
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeCompleted})
+}
+
+// serverCall adds the events of a call of the server's tool echo to task (STEP-1). a.mu is held.
+func (a *Adapter) serverCall(s *session, task, server string) {
+	id := "call-" + server
+	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: id, Tool: server, Name: "echo", Kind: v1alpha1.ToolKindOther, Server: true, Title: "Echo"}})
+	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolUpdate, Update: &v1alpha1.ToolUpdate{ID: id, Input: json.RawMessage(`{"text":"ready"}`)}})
+	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: id, Output: "ready"}})
 }
 
 // subagent adds the events of SubagentText's subagent to task (SUB-1). a.mu is held.

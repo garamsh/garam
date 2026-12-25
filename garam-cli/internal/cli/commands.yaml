@@ -16,6 +16,11 @@ exclude:
   loginPassword: the CLI never sees a password (ADR-0120)
   registerPassword: the CLI never sees a password (ADR-0120)
   changeMyPassword: the CLI never sees a password, and only a browser session may call it
+  requestEmailCode: the first step of a browser's sign-in; the CLI signs in by the device grant (ADR-0120, ADR-0421)
+  verifyEmailCode: the CLI never sees a password (ADR-0120)
+  getMyDeletion: only a browser session may call it (ADR-0420)
+  requestMyDeletion: only a browser session may call it (ADR-0420)
+  cancelMyDeletion: only a browser session may call it (ADR-0420)
   watchBot: a server-sent event stream the console renders, not an answer a command prints
   streamCoworkLive: a server-sent event stream the editor renders, not an answer a command prints
   streamPresence: a server-sent event stream the apps draw, not an answer a command prints

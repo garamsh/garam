@@ -21,6 +21,8 @@ type AccessBot struct {
 	Attachments []declaration.WorkspaceAttachment
 	// Egress reports whether the Bot declares any of permissions.egress.
 	Egress bool
+	// EgressHosts are the hosts it declares there, in order and each once.
+	EgressHosts []string
 	// ServerTools reports whether the Bot declares a tools entry with a server, which the daemon has
 	// no tool proxy for, and ControllerTools names its controller-mode entries, which it serves at sockets.
 	ServerTools     bool
@@ -97,6 +99,7 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 		Egress:      len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
 		Subscription: bot.Spec.Agent.Auth == declaration.AuthSubscription, APIKey: bot.Spec.Agent.Auth == declaration.AuthAPIKey,
 		SandboxRequired: sandboxRequired(bot), Confined: bot.Spec.Agent.Confined,
+		EgressHosts: slices.Compact(slices.Sorted(slices.Values(egressHosts(bot.Spec.Permissions.Egress)))),
 	}
 	for _, c := range strings.Split(bot.Annotations[ForbidAnnotation], ",") {
 		if c = strings.TrimSpace(c); c != "" {
@@ -148,4 +151,15 @@ func (s *service) SetProvider(provider v1alpha1.Provider) {
 		s.providers[provider.Name] = provider
 		s.changed(v1alpha1.ChangePlace, v1alpha1.ChangePlace)
 	}
+}
+
+func (s *service) KeepsWorkspace(name, uid string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stops[name] == stopDone {
+		return false
+	}
+	_, held := s.objects[v1alpha1.KindBot+"/"+name]
+
+	return s.unread || held && s.botUIDs[name] == uid
 }

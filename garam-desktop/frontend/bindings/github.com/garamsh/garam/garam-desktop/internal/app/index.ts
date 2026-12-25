@@ -21,6 +21,7 @@ import * as DocumentAskService from "./documentaskservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
+import * as LinkService from "./linkservice.js";
 import * as LoginService from "./loginservice.js";
 import * as MakerService from "./makerservice.js";
 import * as MaterialService from "./materialservice.js";
@@ -64,6 +65,7 @@ export {
     DocumentService,
     EngineAccountService,
     EngineService,
+    LinkService,
     LoginService,
     MakerService,
     MaterialService,
@@ -131,6 +133,7 @@ export type {
     PersonalBotSwitch,
     PersonalBotTrouble,
     ScreenActivity,
+    SeatLink,
     SecretAnswer,
     Sender,
     StopAnswer,

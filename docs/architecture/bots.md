@@ -81,6 +81,13 @@ How garam-server stores, wakes and judges these is garam-server's
   name and its owner on what it wrote. It keeps its role, instructions
   and skills and uses no memory. An organization can refuse this in its
   settings or by a policy.
+- **Decided, not built: an organization gives its bots skills**
+  ([ADR-0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)).
+  A skill is a Cowork page. An administrator applies a version of its
+  text to every bot or to teams, and bots are given that version and
+  never the page. A bot reads its skills through `hub`, at garam, each
+  time, so nothing is installed and no Pod is replaced. A seat's bot is
+  given a version after its owner accepted it, and a personal bot none.
 - **Decided, not built: a bot is online, working or offline**, by what
   runs it: a PC for its bots, a process for a cluster's. That tells a
   change and a sign of life, and without the sign the bot is offline

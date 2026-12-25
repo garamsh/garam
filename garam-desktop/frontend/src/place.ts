@@ -8,6 +8,7 @@ import {
   LoginService,
   MemoryService,
   ParticipantService,
+  LinkService,
   PlaceService,
   RegisteredBotService,
   ScreenService,
@@ -94,6 +95,9 @@ const REGISTRATION_ENDED = "registeredbot:ended";
 // The event the core sends when a chat's notification is clicked, with
 // an OpenedChat.
 const OPEN_CHAT = "open-chat";
+// The event the core emits when a garam:// address is opened;
+// internal/app/link.go spells it too.
+const LINK_OPENED = "link:opened";
 
 // The chat a clicked notification names: the participant whose chat
 // with the owner it is, and the message in it told of.
@@ -201,6 +205,13 @@ export const core = {
       const chat = openedChat(event.data);
       if (chat) open(chat);
     }),
+  // Calls opened when a garam:// address is opened while the page is
+  // up, and answers what ends that.
+  onLinkOpened: (opened: () => void) => Events.On(LINK_OPENED, () => opened()),
+  // The seat request an address named and the page has not taken, or
+  // null. Any web page can have made it: the Inbox only matches it
+  // against what it read, and sends neither value anywhere.
+  takeLink: async () => await LinkService.Take(),
   copy: (text: string) => Clipboard.SetText(text),
   stop: async (name: string, mode: place.StopMode) =>
     await PlaceService.Stop(name, mode),

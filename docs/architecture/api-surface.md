@@ -235,9 +235,9 @@ token that proves nothing leaves its request with none and the reason
 beside it; every operation but ten refuses a request that carries none.
 Which operations opt out is read from `api/machine.yaml` rather than
 remembered. `pollBotMailbox`, `ackBotMailbox`, `pollBotChat`,
-`replyBotChat`, `listBotChatForgets`, `ackBotChatForget` and
-`reportBotPresence` take a bot's token bound to its process's key,
-under `botDPoP`
+`replyBotChat`, `listBotChatForgets`, `ackBotChatForget`,
+`reportBotPresence`, `reportBotChatWork` and `watchBotChatTurn` take a
+bot's token bound to its process's key, under `botDPoP`
 ([ADR-0191](./adr/0191-every-token-garam-issues-to-a-bots-process-is-bound-to-that-processs-key-by-dpop.md)).
 `getMessageSigningKeys` carries `security: []` and is authenticated by
 nothing, because what it answers is

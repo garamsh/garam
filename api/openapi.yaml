@@ -5388,6 +5388,97 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/me/work-names:
+    put:
+      operationId: reportMyWorkNames
+      tags: [presence]
+      summary: Tell the names the bots of the caller's PC gave their works.
+      description: >-
+        The names alone, for their owner alone (garam ADR-0417 decision
+        10, garam-server ADR-0418 decision 11). The PC is the session's
+        device. It sends at most once in 2 seconds and only as a name
+        comes, changes or ends. An entry holds no message, step, command
+        or output, and no word of a chat.
+
+
+        The body is read strictly: a member the schema does not name, and
+        a name of more than 60 characters or of more than one line, are
+        refused 400, and the refusal quotes no part of either.
+
+
+        The PC counts its changes in `revision`, as `reportMyRunner`
+        does. A request with `changes` or `removed` is the one after the
+        revision garam holds. Any other revision is not kept, and the
+        answer's `revision` tells the PC to send `all`, which replaces
+        all that garam holds of the PC. It does so also as it starts, as
+        it signs in and after a report that failed. An `all` with no
+        entry, sent as the PC signs out, removes everything.
+
+
+        The caller must own each bot: its personal record is theirs, or
+        its registration names them as its owner. Holding
+        `iam:bot.pc-host` is not enough. A bot that fails this is named
+        in `refused` and the rest is kept. garam keeps 200 entries of a
+        PC, its oldest ended going first, each while its work runs and
+        for one hour after garam first took its end, and for one hour
+        after the PC was last heard. A garam of before answers 404; a PC
+        answered 404 asks again after an hour.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkNamesReport'
+      responses:
+        '200':
+          description: What garam holds of the PC.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkNamesState'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: listMyWorkNames
+      tags: [presence]
+      summary: List the names the works of the caller's own bots have.
+      description: >-
+        What the caller's PCs told by `reportMyWorkNames`, to the session
+        of the caller alone: no organization is named and no policy
+        asked, and a bot's token and a delegated one are refused. A
+        `bot` the caller does not own is answered 404, as one that does
+        not exist. A running work whose PC has been silent for 90 seconds
+        is left out until the PC is heard again. A screen reads it every
+        15 seconds while it shows it, and counts times from `now`. A
+        garam of before answers 404.
+      parameters:
+        - name: bot
+          in: query
+          required: false
+          description: The GRN of one bot; absent is every bot of the caller's.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The names.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyWorkNames'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/me/chats:
     get:
       operationId: listMyChats
@@ -9028,6 +9119,158 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/chat/works:
+    get:
+      operationId: listChatWorks
+      tags: [chat]
+      summary: List the works of one conversation. Requires `iam:chat.read`.
+      description: >-
+        What a bot does for one message is a work (garam ADR-0417). The
+        works of the caller's chat with the bot `with`, the latest first,
+        50 to a page, without their steps: the work record of the chat,
+        and what stands above each answer. A chat with no work answers
+        none. A `with` the caller has no chat with is answered 404. A
+        garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/chatWith'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The works.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatWorkList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/chat/works/{message}:
+    get:
+      operationId: getChatWork
+      tags: [chat]
+      summary: Read one work with its steps. Requires `iam:chat.read` and `iam:bot.chat`.
+      description: >-
+        The work the bot did for the caller's own message, with its steps
+        and the output that is still kept. Output is removed after 7
+        days. A caller who may no longer chat with the bot is refused
+        403. A message that is not the caller's, one of another member's
+        chat and one with no work are answered 404, alike.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: message
+          in: path
+          required: true
+          description: The `message` of the work, the caller's own chat message it is for.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The work.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatWorkDetail'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/chat/works/{message}/stop:
+    post:
+      operationId: stopChatWork
+      tags: [chat]
+      summary: Stop the work of one message. Requires `iam:chat.read`.
+      description: >-
+        Stops the work for the caller's own message and no other
+        (garam ADR-0417, garam-server ADR-0418). One that waits never
+        begins. One in hand is `stopped` at once, and its process has 30
+        seconds to send what the bot had said. The bot goes on with what
+        waits, and no message is written in its name. A work that ended
+        is left as it is and answered 204. `iam:bot.chat` is not asked,
+        so one who lost it can still stop. A message that is not the
+        caller's and one with no turn are answered 404. A garam of before
+        answers 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: message
+          in: path
+          required: true
+          description: The `message` of the work, the caller's own chat message it is for.
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Stopped, or ended before.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/chat/work-stream:
+    get:
+      operationId: followChatWork
+      tags: [chat]
+      summary: Follow the works of an opened conversation. Requires `iam:chat.read` and `iam:bot.chat`.
+      description: >-
+        A `text/event-stream` that begins with one `works` event, a
+        `ChatWorkSnapshot` of the work in hand, whole with its steps,
+        those that wait and those that ended within the last hour, and
+        then sends a `change` event, a `ChatWorkDetail` holding a work
+        and the steps of it that changed, gathered for 2 seconds. A work
+        that ends is sent once whole. garam writes a comment line every
+        30 seconds besides, so a caller that hears nothing for 90 seconds
+        opens it again, which begins with a new snapshot.
+
+
+        While it is held, and for 15 seconds after it was last heard of,
+        the turn in hand is watched, which is when its process sends the
+        output of a running step. A caller holds it only while the
+        conversation is on screen. Both permissions and the session are
+        asked again each minute, and the stream ends where one does not
+        hold.
+
+
+        Another member's conversation, an administrator asking among
+        them, is answered 404 as one that is not there. A caller holds at
+        most 8 of these streams of one organization and 64 of all; one
+        more is answered 429. A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/chatWith'
+      responses:
+        '200':
+          description: The stream, for as long as the caller holds it.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -22318,6 +22561,15 @@ components:
           type: string
           description: >-
             Of a `gone` bot, the name it had, absent where none was kept.
+        works:
+          type: array
+          description: >-
+            To the person of a conversation with a bot: the work in hand,
+            those that wait, which have no name, and those that ended
+            within the last hour. None holds a step. Absent where there
+            is none, and from a garam of before.
+          items:
+            $ref: '#/components/schemas/ChatWork'
     ChatSettings:
       type: object
       additionalProperties: false
@@ -22413,6 +22665,15 @@ components:
           type: integer
           minimum: 0
           description: How many more there are of those on which the caller holds `iam:group.read`.
+        works:
+          type: array
+          description: >-
+            To the person of a conversation with a bot: the work in hand,
+            those that wait, which have no name, and those that ended
+            within the last hour. None holds a step. Absent where there
+            is none, and from a garam of before.
+          items:
+            $ref: '#/components/schemas/ChatWork'
     MyChatTeam:
       type: object
       required: [grn, name]
@@ -22483,6 +22744,262 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ChatBot'
+    ChatWork:
+      type: object
+      description: >-
+        What a bot does for one message (garam ADR-0417). Its words are
+        absent where the organization's key could not be had.
+      required: [message, state, startedAt]
+      properties:
+        message:
+          type: string
+          description: The person's chat message the work is for, which names the work.
+        answer:
+          type: string
+          description: The bot's chat message that answered it, where one did.
+        name:
+          type: string
+          description: The name the bot gave it.
+        state:
+          type: string
+          enum: [running, waiting, done, failed, stopped]
+          x-enum-varnames: [ChatWorkRunning, ChatWorkWaiting, ChatWorkDone, ChatWorkFailed, ChatWorkStopped]
+        startedAt:
+          type: string
+          format: date-time
+          description: When it began, or of one that waits when its message was sent.
+        endedAt:
+          type: string
+          format: date-time
+        newsAt:
+          type: string
+          format: date-time
+          description: When the engine last sent anything.
+        progress:
+          type: object
+          description: How many are done of how many, where the bot said.
+          required: [done, count]
+          properties:
+            done:
+              type: integer
+              minimum: 0
+            count:
+              type: integer
+              minimum: 1
+        stepCount:
+          type: integer
+          minimum: 0
+          description: >-
+            How many steps the work had, those no longer kept among them.
+            Absent in a list of conversations.
+    ChatStep:
+      type: object
+      description: One tool call of a work.
+      required: [id, state, startedAt]
+      properties:
+        id:
+          type: string
+          description: Names the step among its work's steps.
+        parent:
+          type: string
+          description: The step of the subagent this one is of.
+        kind:
+          type: string
+          description: >-
+            What the call does, an open enumeration: read, edit, create,
+            search, command, fetch, webSearch, subagent, skill or other.
+        server:
+          type: boolean
+          description: True for a tool of a tool server.
+        name:
+          type: string
+          description: The tool's name.
+        tool:
+          type: string
+          description: The tool server's name.
+        label:
+          type: string
+          description: The phrase the model wrote for the call.
+        title:
+          type: string
+          description: The title the tool gives itself.
+        subject:
+          type: string
+          description: What the call acts on.
+        command:
+          type: string
+          description: A command's own words, in `subject`'s place.
+        state:
+          type: string
+          enum: [running, done, failed, cancelled]
+          x-enum-varnames: [ChatStepRunning, ChatStepDone, ChatStepFailed, ChatStepCancelled]
+        startedAt:
+          type: string
+          format: date-time
+          description: By the clock of the place that runs the bot, as `endedAt` is.
+        endedAt:
+          type: string
+          format: date-time
+        output:
+          type: string
+        outputCut:
+          type: object
+          description: >-
+            The size the output had and where its middle was left out. One
+            with no `output` is of an output that is no longer kept.
+          required: [bytes]
+          properties:
+            at:
+              type: integer
+              minimum: 0
+            bytes:
+              type: integer
+              format: int64
+              minimum: 0
+        outputWithheld:
+          type: boolean
+          description: True where the bot's process did not send the output.
+        exitCode:
+          type: integer
+    ChatWorkDetail:
+      type: object
+      required: [work, steps]
+      properties:
+        work:
+          $ref: '#/components/schemas/ChatWork'
+        steps:
+          type: array
+          description: Its steps, or in a `change` event those that changed.
+          items:
+            $ref: '#/components/schemas/ChatStep'
+    ChatWorkSnapshot:
+      type: object
+      description: What the `works` event of `followChatWork` holds.
+      required: [works]
+      properties:
+        works:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatWorkDetail'
+    ChatWorkList:
+      type: object
+      required: [works]
+      properties:
+        works:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatWork'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    WorkNamesReport:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: >-
+            The PC's count of its changes: with `changes` or `removed`,
+            the count these make it; with `all`, the one it is at.
+        changes:
+          type: array
+          maxItems: 200
+          description: The works that came, changed or ended, or with `all` every one the PC has.
+          items:
+            $ref: '#/components/schemas/WorkName'
+        removed:
+          type: array
+          maxItems: 200
+          description: The `id`s of works to take back, as those of a deleted chat are.
+          items:
+            type: string
+        all:
+          type: boolean
+          default: false
+          description: True where `changes` replaces all that garam holds of the PC.
+    WorkName:
+      type: object
+      additionalProperties: false
+      description: >-
+        One named work of a bot of the PC. A work with no name is not
+        sent.
+      required: [bot, id, name, state, startedSecondsAgo]
+      properties:
+        bot:
+          type: string
+          description: The bot's GRN.
+        id:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{16,64}$"
+          description: Drawn at random by the PC, and derived from nothing.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: The name the bot gave the work, one line.
+        state:
+          type: string
+          enum: [running, done, failed, stopped]
+          x-enum-varnames: [WorkNameRunning, WorkNameDone, WorkNameFailed, WorkNameStopped]
+        startedSecondsAgo:
+          type: integer
+          format: int64
+          minimum: 0
+          description: How long before this request the work began.
+        endedSecondsAgo:
+          type: integer
+          format: int64
+          minimum: 0
+          description: How long before this request it ended; absent while it runs.
+    WorkNamesState:
+      type: object
+      required: [revision, refused]
+      properties:
+        revision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The revision garam holds of the PC; 0 where it holds none.
+        refused:
+          type: array
+          description: The GRNs of the bots the caller does not own, whose entries were not kept.
+          items:
+            type: string
+    MyWorkNames:
+      type: object
+      required: [now, works]
+      properties:
+        now:
+          type: string
+          format: date-time
+          description: garam's present time, which the times beside it are of.
+        works:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyWorkName'
+    MyWorkName:
+      type: object
+      required: [bot, id, name, state, startedAt]
+      properties:
+        bot:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        state:
+          type: string
+          enum: [running, done, failed, stopped]
+          x-enum-varnames: [MyWorkNameRunning, MyWorkNameDone, MyWorkNameFailed, MyWorkNameStopped]
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
     CoworkNodeType:
       deprecated: true
       type: string

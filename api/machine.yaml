@@ -1504,6 +1504,160 @@ paths:
                 $ref: '#/components/schemas/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /bots/{bot}/chat/turns/{turn}/work:
+    put:
+      operationId: reportBotChatWork
+      tags: [message]
+      security:
+        - botDPoP: []
+      summary: Tell what the bot is doing for a chat turn.
+      description: >-
+        What the bot does for one message is the turn's work, and one
+        tool call of it a step (garam ADR-0417, garam-server ADR-0418).
+        The process reports the work of the turn it runs in batches: a
+        step as it starts and ends, and the output of a running step only
+        while the turn is watched, at most once in 2 seconds. It sends the
+        last report before the turn's answer. It takes secrets and what
+        tool servers answered out before it sends a word (bot ADR-0117
+        decisions 4 and 10).
+
+        A report names the `claim_id` the turn was handed out under, and
+        is taken while that is the turn's, its lease run out or not. One
+        of a turn handed out again since is 409 `failed_precondition` and
+        nothing of it is kept; the new hand-out begins the work anew. Of
+        a turn to be stopped, reports are taken for 30 seconds from the
+        stop and are 409 after.
+
+        garam refuses no report for a size. It cuts a label and a title
+        to 120 characters, a subject to 200 and a command to 2 KiB, keeps
+        32 KiB of a step's output, its beginning and its end, and 256 KiB
+        of output and 200 steps of a work, the oldest ended going first,
+        and counts every step the work had.
+
+        A turn that went with its chat's deletion is answered 200 with
+        `gone`. A turn the bot was never handed, or one of another bot,
+        is 404. A garam of before answers 404 too; a process answered 404
+        asks again after an hour. A bot has 60 of these reports a minute,
+        counted apart from its polls and replies. The token and the proof
+        are sent, refused and limited as `pollBotChat` takes them.
+      parameters:
+        - $ref: '#/components/parameters/bot'
+        - name: turn
+          in: path
+          required: true
+          description: The `id` of the turn's `turn`, as a chat poll handed it out.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotChatWorkReport'
+      responses:
+        '200':
+          description: The report is taken, and what the turn's state is.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotChatTurnState'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BotTokenRefused'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          description: Too many reports of this bot; try again after `Retry-After`.
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /bots/{bot}/chat/turns/{turn}/watch:
+    get:
+      operationId: watchBotChatTurn
+      tags: [message]
+      security:
+        - botDPoP: []
+      summary: Wait until a running chat turn is watched, unwatched or to be stopped.
+      description: >-
+        The process holds one of these for the turn it runs, and none
+        while it has no turn in hand (garam-server ADR-0418). It names
+        the `claim_id` the turn was handed out under and what it last
+        heard of `watched`. garam answers as soon as `watched` is other
+        than that, the turn is to be stopped, or it went with its chat's
+        deletion, and after 25 seconds otherwise. A client reads it for
+        at least 35 seconds and then asks again.
+
+        A turn is watched while the person of its conversation has its
+        work open. A process told `stop` stops the task, sends its last
+        report and replies with what the bot had said, if anything,
+        within 30 seconds of the stop. One told `gone` stops the task and
+        sends nothing.
+
+        A `claim_id` that is no longer the turn's is 409
+        `failed_precondition`. A turn the bot was never handed, or one of
+        another bot, is 404, as is a garam of before. These requests are
+        counted apart from the polls and the reports. The token and the
+        proof are sent, refused and limited as `pollBotChat` takes them.
+      parameters:
+        - $ref: '#/components/parameters/bot'
+        - name: turn
+          in: path
+          required: true
+          description: The `id` of the turn's `turn`, as a chat poll handed it out.
+          schema:
+            type: string
+        - name: claim_id
+          in: query
+          required: true
+          description: The `claim_id` the turn was handed out with.
+          schema:
+            type: string
+        - name: watched
+          in: query
+          required: false
+          description: What the process last heard; absent is false.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: The turn's state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotChatTurnState'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BotTokenRefused'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          description: Too many chat calls of this bot held or sent; try again after `Retry-After`.
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /bots/{bot}/chat/turns/{turn}/reply:
     post:
       operationId: replyBotChat
@@ -1524,7 +1678,11 @@ paths:
 
         A turn the bot was never handed, or one of another bot, is
         404. A body that is empty, longer than 32 KiB or holds a
-        control character other than a tab or a line end is 400. The
+        control character other than a tab or a line end is 400.
+        A turn a person stopped takes its reply for 30 seconds from the
+        stop and is 409 `failed_precondition` after, as is a `claim_id`
+        that is no longer the turn's. A reply without `claim_id` is taken
+        by its turn alone. The
         token and the proof are sent, refused and limited as
         `pollBotChat` takes them; a reply takes none of the two polls
         held at once.
@@ -1562,6 +1720,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '429':
           description: Too many chat calls of this bot; try again after `Retry-After`.
@@ -3101,6 +3261,12 @@ components:
           description: >-
             Which hand-out of this turn this is: delivery is
             at-least-once, so this tells a first delivery from a repeat.
+        claim_id:
+          type: string
+          description: >-
+            Names this hand-out, which the reports of the turn's work, the
+            held request and the reply name. Absent from a garam of
+            before.
         turn:
           $ref: '#/components/schemas/BotChatTurn'
     BotChatTurn:
@@ -3194,6 +3360,9 @@ components:
             was said in a conversation: garam stores it nowhere, logs it
             nowhere and shows it to that person alone. A reply that names one
             no turn asked for is taken and the suggestion dropped.
+        claim_id:
+          type: string
+          description: The `claim_id` the turn was handed out with.
     BotChatReply:
       type: object
       description: The chat message a bot's answer to a turn is.
@@ -3205,6 +3374,141 @@ components:
         sentAt:
           type: string
           format: date-time
+    BotChatTurnState:
+      type: object
+      required: [watched, stop, gone]
+      properties:
+        watched:
+          type: boolean
+          description: True while the person of the conversation has the work open.
+        stop:
+          type: boolean
+          description: True where the person stopped the turn.
+        gone:
+          type: boolean
+          description: True where the turn went with its chat's deletion.
+    BotChatWorkReport:
+      type: object
+      description: >-
+        What changed of a turn's work since the last report. A member left
+        out stands as garam holds it. A report with no step and no other
+        member but `claim_id` changes nothing.
+      required: [claim_id]
+      properties:
+        claim_id:
+          type: string
+          description: The `claim_id` the turn was handed out with.
+        name:
+          type: string
+          description: >-
+            The short name the bot gave the work, one line. garam cuts it
+            to 60 characters.
+        progress:
+          $ref: '#/components/schemas/BotChatWorkProgress'
+        newsAt:
+          type: string
+          format: date-time
+          description: When the engine last sent anything, by the process's clock.
+        failed:
+          type: boolean
+          description: >-
+            True where the task failed. Absent, a turn that takes its
+            answer is done.
+        steps:
+          type: array
+          description: The steps that changed since the last report.
+          items:
+            $ref: '#/components/schemas/BotChatStep'
+    BotChatWorkProgress:
+      type: object
+      description: How many are done of how many, where the bot said.
+      required: [done, count]
+      properties:
+        done:
+          type: integer
+          minimum: 0
+        count:
+          type: integer
+          minimum: 1
+    BotChatStep:
+      type: object
+      description: >-
+        One tool call, whole but for its output: where a report names no
+        output, the output garam holds stands.
+      required: [id, state, startedAt]
+      properties:
+        id:
+          type: string
+          pattern: "^[A-Za-z0-9_-][A-Za-z0-9._:|-]{0,127}$"
+          description: Names the step among its work's steps.
+        parent:
+          type: string
+          pattern: "^[A-Za-z0-9_-][A-Za-z0-9._:|-]{0,127}$"
+          description: The step of the subagent this one is of.
+        kind:
+          type: string
+          pattern: "^[a-z][A-Za-z0-9]{0,31}$"
+          description: >-
+            What the call does, an open enumeration: read, edit, create,
+            search, command, fetch, webSearch, subagent, skill or other.
+        server:
+          type: boolean
+          description: True for a tool of a tool server.
+        name:
+          type: string
+          description: The tool's name.
+        tool:
+          type: string
+          description: The tool server's name.
+        label:
+          type: string
+          description: The phrase the model wrote for the call.
+        title:
+          type: string
+          description: The title the tool gives itself.
+        subject:
+          type: string
+          description: What the call acts on.
+        command:
+          type: string
+          description: A command's own words, in `subject`'s place.
+        state:
+          type: string
+          enum: [running, done, failed, cancelled]
+          x-enum-varnames: [BotChatStepRunning, BotChatStepDone, BotChatStepFailed, BotChatStepCancelled]
+        startedAt:
+          type: string
+          format: date-time
+          description: By the process's clock, as `endedAt` is.
+        endedAt:
+          type: string
+          format: date-time
+        output:
+          type: string
+          description: >-
+            The step's output as it stands. Sent for the kinds command,
+            read, edit, create and search alone.
+        outputCut:
+          $ref: '#/components/schemas/BotChatOutputCut'
+        outputWithheld:
+          type: boolean
+          description: True where the process does not send the output, which the step says.
+        exitCode:
+          type: integer
+    BotChatOutputCut:
+      type: object
+      description: The middle of an output was left out.
+      required: [at, bytes]
+      properties:
+        at:
+          type: integer
+          minimum: 0
+          description: Where in the output the part left out was, in bytes.
+        bytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The size the output had, in bytes.
     MessageSigningKeySet:
       type: object
       description: A JWK Set (RFC 7517) of the keys garam signs messages with.

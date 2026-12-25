@@ -638,6 +638,57 @@ func (e ChatMessageKind) Valid() bool {
 	}
 }
 
+// Defines values for ChatStepState.
+const (
+	ChatStepCancelled ChatStepState = "cancelled"
+	ChatStepDone      ChatStepState = "done"
+	ChatStepFailed    ChatStepState = "failed"
+	ChatStepRunning   ChatStepState = "running"
+)
+
+// Valid indicates whether the value is a known member of the ChatStepState enum.
+func (e ChatStepState) Valid() bool {
+	switch e {
+	case ChatStepCancelled:
+		return true
+	case ChatStepDone:
+		return true
+	case ChatStepFailed:
+		return true
+	case ChatStepRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChatWorkState.
+const (
+	ChatWorkDone    ChatWorkState = "done"
+	ChatWorkFailed  ChatWorkState = "failed"
+	ChatWorkRunning ChatWorkState = "running"
+	ChatWorkStopped ChatWorkState = "stopped"
+	ChatWorkWaiting ChatWorkState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ChatWorkState enum.
+func (e ChatWorkState) Valid() bool {
+	switch e {
+	case ChatWorkDone:
+		return true
+	case ChatWorkFailed:
+		return true
+	case ChatWorkRunning:
+		return true
+	case ChatWorkStopped:
+		return true
+	case ChatWorkWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ClusterRouteLlmProvider.
 const (
 	ClusterRouteLlmProviderAnthropic ClusterRouteLlmProvider = "anthropic"
@@ -2342,6 +2393,30 @@ func (e MyErrandState) Valid() bool {
 	}
 }
 
+// Defines values for MyWorkNameState.
+const (
+	MyWorkNameDone    MyWorkNameState = "done"
+	MyWorkNameFailed  MyWorkNameState = "failed"
+	MyWorkNameRunning MyWorkNameState = "running"
+	MyWorkNameStopped MyWorkNameState = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the MyWorkNameState enum.
+func (e MyWorkNameState) Valid() bool {
+	switch e {
+	case MyWorkNameDone:
+		return true
+	case MyWorkNameFailed:
+		return true
+	case MyWorkNameRunning:
+		return true
+	case MyWorkNameStopped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OAuthErrorError.
 const (
 	AccessDenied         OAuthErrorError = "access_denied"
@@ -3215,6 +3290,30 @@ const (
 func (e TokenExchangeResponseIssuedTokenType) Valid() bool {
 	switch e {
 	case TokenExchangeResponseIssuedTokenTypeUrnIetfParamsOauthTokenTypeAccessToken:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkNameState.
+const (
+	WorkNameDone    WorkNameState = "done"
+	WorkNameFailed  WorkNameState = "failed"
+	WorkNameRunning WorkNameState = "running"
+	WorkNameStopped WorkNameState = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the WorkNameState enum.
+func (e WorkNameState) Valid() bool {
+	switch e {
+	case WorkNameDone:
+		return true
+	case WorkNameFailed:
+		return true
+	case WorkNameRunning:
+		return true
+	case WorkNameStopped:
 		return true
 	default:
 		return false
@@ -4520,6 +4619,111 @@ type ChatSettings struct {
 	Suggest *bool `json:"suggest,omitempty"`
 }
 
+// ChatStep One tool call of a work.
+type ChatStep struct {
+	// Command A command's own words, in `subject`'s place.
+	Command  *string    `json:"command,omitempty"`
+	EndedAt  *time.Time `json:"endedAt,omitempty"`
+	ExitCode *int       `json:"exitCode,omitempty"`
+
+	// Id Names the step among its work's steps.
+	Id string `json:"id"`
+
+	// Kind What the call does, an open enumeration: read, edit, create, search, command, fetch, webSearch, subagent, skill or other.
+	Kind *string `json:"kind,omitempty"`
+
+	// Label The phrase the model wrote for the call.
+	Label *string `json:"label,omitempty"`
+
+	// Name The tool's name.
+	Name   *string `json:"name,omitempty"`
+	Output *string `json:"output,omitempty"`
+
+	// OutputCut The size the output had and where its middle was left out. One with no `output` is of an output that is no longer kept.
+	OutputCut *struct {
+		At    *int  `json:"at,omitempty"`
+		Bytes int64 `json:"bytes"`
+	} `json:"outputCut,omitempty"`
+
+	// OutputWithheld True where the bot's process did not send the output.
+	OutputWithheld *bool `json:"outputWithheld,omitempty"`
+
+	// Parent The step of the subagent this one is of.
+	Parent *string `json:"parent,omitempty"`
+
+	// Server True for a tool of a tool server.
+	Server *bool `json:"server,omitempty"`
+
+	// StartedAt By the clock of the place that runs the bot, as `endedAt` is.
+	StartedAt time.Time     `json:"startedAt"`
+	State     ChatStepState `json:"state"`
+
+	// Subject What the call acts on.
+	Subject *string `json:"subject,omitempty"`
+
+	// Title The title the tool gives itself.
+	Title *string `json:"title,omitempty"`
+
+	// Tool The tool server's name.
+	Tool *string `json:"tool,omitempty"`
+}
+
+// ChatStepState defines model for ChatStep.State.
+type ChatStepState string
+
+// ChatWork What a bot does for one message (garam ADR-0417). Its words are absent where the organization's key could not be had.
+type ChatWork struct {
+	// Answer The bot's chat message that answered it, where one did.
+	Answer  *string    `json:"answer,omitempty"`
+	EndedAt *time.Time `json:"endedAt,omitempty"`
+
+	// Message The person's chat message the work is for, which names the work.
+	Message string `json:"message"`
+
+	// Name The name the bot gave it.
+	Name *string `json:"name,omitempty"`
+
+	// NewsAt When the engine last sent anything.
+	NewsAt *time.Time `json:"newsAt,omitempty"`
+
+	// Progress How many are done of how many, where the bot said.
+	Progress *struct {
+		Count int `json:"count"`
+		Done  int `json:"done"`
+	} `json:"progress,omitempty"`
+
+	// StartedAt When it began, or of one that waits when its message was sent.
+	StartedAt time.Time     `json:"startedAt"`
+	State     ChatWorkState `json:"state"`
+
+	// StepCount How many steps the work had, those no longer kept among them. Absent in a list of conversations.
+	StepCount *int `json:"stepCount,omitempty"`
+}
+
+// ChatWorkState defines model for ChatWork.State.
+type ChatWorkState string
+
+// ChatWorkDetail defines model for ChatWorkDetail.
+type ChatWorkDetail struct {
+	// Steps Its steps, or in a `change` event those that changed.
+	Steps []ChatStep `json:"steps"`
+
+	// Work What a bot does for one message (garam ADR-0417). Its words are absent where the organization's key could not be had.
+	Work ChatWork `json:"work"`
+}
+
+// ChatWorkList defines model for ChatWorkList.
+type ChatWorkList struct {
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string    `json:"nextPageToken,omitempty"`
+	Works         []ChatWork `json:"works"`
+}
+
+// ChatWorkSnapshot What the `works` event of `followChatWork` holds.
+type ChatWorkSnapshot struct {
+	Works []ChatWorkDetail `json:"works"`
+}
+
 // ClientRefreshTokenRequest RFC 6749's refresh request of a native client (ADR-0340).
 type ClientRefreshTokenRequest struct {
 	// ClientId The native client the session was opened for.
@@ -4831,6 +5035,9 @@ type Conversation struct {
 
 	// WithName Of a `gone` bot, the name it had, absent where none was kept.
 	WithName *string `json:"withName,omitempty"`
+
+	// Works To the person of a conversation with a bot: the work in hand, those that wait, which have no name, and those that ended within the last hour. None holds a step. Absent where there is none, and from a garam of before.
+	Works *[]ChatWork `json:"works,omitempty"`
 }
 
 // CoworkActionItem defines model for CoworkActionItem.
@@ -7948,6 +8155,9 @@ type MyChat struct {
 
 	// WithName Their name in that organization, or of a `gone` bot the name it had; absent where there is none to show.
 	WithName *string `json:"withName,omitempty"`
+
+	// Works To the person of a conversation with a bot: the work in hand, those that wait, which have no name, and those that ended within the last hour. None holds a step. Absent where there is none, and from a garam of before.
+	Works *[]ChatWork `json:"works,omitempty"`
 }
 
 // MyChatList defines model for MyChatList.
@@ -7998,6 +8208,26 @@ type MyErrandState string
 // MyErrandList defines model for MyErrandList.
 type MyErrandList struct {
 	Errands []MyErrand `json:"errands"`
+}
+
+// MyWorkName defines model for MyWorkName.
+type MyWorkName struct {
+	Bot       string          `json:"bot"`
+	EndedAt   *time.Time      `json:"endedAt,omitempty"`
+	Id        string          `json:"id"`
+	Name      string          `json:"name"`
+	StartedAt time.Time       `json:"startedAt"`
+	State     MyWorkNameState `json:"state"`
+}
+
+// MyWorkNameState defines model for MyWorkName.State.
+type MyWorkNameState string
+
+// MyWorkNames defines model for MyWorkNames.
+type MyWorkNames struct {
+	// Now garam's present time, which the times beside it are of.
+	Now   time.Time    `json:"now"`
+	Works []MyWorkName `json:"works"`
 }
 
 // Notifications Which desktop notifications are raised.
@@ -9818,6 +10048,52 @@ type WorkItemList struct {
 	Items []WorkItem `json:"items"`
 }
 
+// WorkName One named work of a bot of the PC. A work with no name is not sent.
+type WorkName struct {
+	// Bot The bot's GRN.
+	Bot string `json:"bot"`
+
+	// EndedSecondsAgo How long before this request it ended; absent while it runs.
+	EndedSecondsAgo *int64 `json:"endedSecondsAgo,omitempty"`
+
+	// Id Drawn at random by the PC, and derived from nothing.
+	Id string `json:"id"`
+
+	// Name The name the bot gave the work, one line.
+	Name string `json:"name"`
+
+	// StartedSecondsAgo How long before this request the work began.
+	StartedSecondsAgo int64         `json:"startedSecondsAgo"`
+	State             WorkNameState `json:"state"`
+}
+
+// WorkNameState defines model for WorkName.State.
+type WorkNameState string
+
+// WorkNamesReport defines model for WorkNamesReport.
+type WorkNamesReport struct {
+	// All True where `changes` replaces all that garam holds of the PC.
+	All *bool `json:"all,omitempty"`
+
+	// Changes The works that came, changed or ended, or with `all` every one the PC has.
+	Changes *[]WorkName `json:"changes,omitempty"`
+
+	// Removed The `id`s of works to take back, as those of a deleted chat are.
+	Removed *[]string `json:"removed,omitempty"`
+
+	// Revision The PC's count of its changes: with `changes` or `removed`, the count these make it; with `all`, the one it is at.
+	Revision int64 `json:"revision"`
+}
+
+// WorkNamesState defines model for WorkNamesState.
+type WorkNamesState struct {
+	// Refused The GRNs of the bots the caller does not own, whose entries were not kept.
+	Refused []string `json:"refused"`
+
+	// Revision The revision garam holds of the PC; 0 where it holds none.
+	Revision int64 `json:"revision"`
+}
+
 // WorkState defines model for WorkState.
 type WorkState string
 
@@ -10233,6 +10509,12 @@ type ListMyTeamRepliesParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// ListMyWorkNamesParams defines parameters for ListMyWorkNames.
+type ListMyWorkNamesParams struct {
+	// Bot The GRN of one bot; absent is every bot of the caller's.
+	Bot *string `form:"bot,omitempty" json:"bot,omitempty"`
+}
+
 // ListOrgsParams defines parameters for ListOrgs.
 type ListOrgsParams struct {
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -10333,6 +10615,24 @@ type ReadChatParams struct {
 type SetChatSettingsParams struct {
 	// With The GRN of the other member or bot, or of the group.
 	With ChatWith `form:"with" json:"with"`
+}
+
+// FollowChatWorkParams defines parameters for FollowChatWork.
+type FollowChatWorkParams struct {
+	// With The GRN of the other member or bot, or of the group.
+	With ChatWith `form:"with" json:"with"`
+}
+
+// ListChatWorksParams defines parameters for ListChatWorks.
+type ListChatWorksParams struct {
+	// With The GRN of the other member or bot, or of the group.
+	With ChatWith `form:"with" json:"with"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // ListContactsParams defines parameters for ListContacts.
@@ -10972,6 +11272,9 @@ type UpdateMyPreferencesJSONRequestBody = PreferencesPatch
 
 // ReportMyRunnerJSONRequestBody defines body for ReportMyRunner for application/json ContentType.
 type ReportMyRunnerJSONRequestBody = RunnerReport
+
+// ReportMyWorkNamesJSONRequestBody defines body for ReportMyWorkNames for application/json ContentType.
+type ReportMyWorkNamesJSONRequestBody = WorkNamesReport
 
 // CreateOrgJSONRequestBody defines body for CreateOrg for application/json ContentType.
 type CreateOrgJSONRequestBody = OrganizationCreate
@@ -12564,6 +12867,43 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
 	ListMyTeamReplies(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMyWorkNames List the names the works of the caller's own bots have.
+	//
+	// What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
+	//
+	// Corresponds with GET /v1/me/work-names (the `ListMyWorkNames` operationId).
+	ListMyWorkNames(ctx context.Context, params *ListMyWorkNamesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportMyWorkNamesWithBody Tell the names the bots of the caller's PC gave their works.
+	//
+	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
+	//
+	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+	//
+	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
+	//
+	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
+	ReportMyWorkNamesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportMyWorkNames Tell the names the bots of the caller's PC gave their works.
+	//
+	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
+	//
+	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+	//
+	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
+	//
+	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
+	ReportMyWorkNames(ctx context.Context, body ReportMyWorkNamesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListOrgs List organizations the caller belongs to.
 	//
 	// Corresponds with GET /v1/orgs (the `ListOrgs` operationId).
@@ -13003,6 +13343,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
 	SetChatSettings(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FollowChatWork Follow the works of an opened conversation. Requires `iam:chat.read` and `iam:bot.chat`.
+	//
+	// A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A work that ends is sent once whole. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
+	//
+	// While it is held, and for 15 seconds after it was last heard of, the turn in hand is watched, which is when its process sends the output of a running step. A caller holds it only while the conversation is on screen. Both permissions and the session are asked again each minute, and the stream ends where one does not hold.
+	//
+	// Another member's conversation, an administrator asking among them, is answered 404 as one that is not there. A caller holds at most 8 of these streams of one organization and 64 of all; one more is answered 429. A garam of before answers 404.
+	//
+	// Corresponds with GET /v1/orgs/{org}/chat/work-stream (the `FollowChatWork` operationId).
+	FollowChatWork(ctx context.Context, org Org, params *FollowChatWorkParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListChatWorks List the works of one conversation. Requires `iam:chat.read`.
+	//
+	// What a bot does for one message is a work (garam ADR-0417). The works of the caller's chat with the bot `with`, the latest first, 50 to a page, without their steps: the work record of the chat, and what stands above each answer. A chat with no work answers none. A `with` the caller has no chat with is answered 404. A garam of before answers 404.
+	//
+	// Corresponds with GET /v1/orgs/{org}/chat/works (the `ListChatWorks` operationId).
+	ListChatWorks(ctx context.Context, org Org, params *ListChatWorksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetChatWork Read one work with its steps. Requires `iam:chat.read` and `iam:bot.chat`.
+	//
+	// The work the bot did for the caller's own message, with its steps and the output that is still kept. Output is removed after 7 days. A caller who may no longer chat with the bot is refused 403. A message that is not the caller's, one of another member's chat and one with no work are answered 404, alike.
+	//
+	// Corresponds with GET /v1/orgs/{org}/chat/works/{message} (the `GetChatWork` operationId).
+	GetChatWork(ctx context.Context, org Org, message string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StopChatWork Stop the work of one message. Requires `iam:chat.read`.
+	//
+	// Stops the work for the caller's own message and no other (garam ADR-0417, garam-server ADR-0418). One that waits never begins. One in hand is `stopped` at once, and its process has 30 seconds to send what the bot had said. The bot goes on with what waits, and no message is written in its name. A work that ended is left as it is and answered 204. `iam:bot.chat` is not asked, so one who lost it can still stop. A message that is not the caller's and one with no turn are answered 404. A garam of before answers 404.
+	//
+	// Corresponds with POST /v1/orgs/{org}/chat/works/{message}/stop (the `StopChatWork` operationId).
+	StopChatWork(ctx context.Context, org Org, message string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListConnectionProviders List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
 	//
@@ -18746,6 +19118,73 @@ func (c *Client) ListMyTeamReplies(ctx context.Context, params *ListMyTeamReplie
 	return c.Client.Do(req)
 }
 
+// ListMyWorkNames List the names the works of the caller's own bots have.
+//
+// What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
+//
+// Corresponds with GET /v1/me/work-names (the `ListMyWorkNames` operationId).
+func (c *Client) ListMyWorkNames(ctx context.Context, params *ListMyWorkNamesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyWorkNamesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportMyWorkNamesWithBody Tell the names the bots of the caller's PC gave their works.
+//
+// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
+//
+// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+//
+// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
+//
+// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
+func (c *Client) ReportMyWorkNamesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportMyWorkNamesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportMyWorkNames Tell the names the bots of the caller's PC gave their works.
+//
+// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
+//
+// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+//
+// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
+//
+// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
+func (c *Client) ReportMyWorkNames(ctx context.Context, body ReportMyWorkNamesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportMyWorkNamesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListOrgs List organizations the caller belongs to.
 //
 // Corresponds with GET /v1/orgs (the `ListOrgs` operationId).
@@ -19725,6 +20164,78 @@ func (c *Client) SetChatSettingsWithBody(ctx context.Context, org Org, params *S
 // Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
 func (c *Client) SetChatSettings(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetChatSettingsRequest(c.Server, org, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FollowChatWork Follow the works of an opened conversation. Requires `iam:chat.read` and `iam:bot.chat`.
+//
+// A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A work that ends is sent once whole. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
+//
+// While it is held, and for 15 seconds after it was last heard of, the turn in hand is watched, which is when its process sends the output of a running step. A caller holds it only while the conversation is on screen. Both permissions and the session are asked again each minute, and the stream ends where one does not hold.
+//
+// Another member's conversation, an administrator asking among them, is answered 404 as one that is not there. A caller holds at most 8 of these streams of one organization and 64 of all; one more is answered 429. A garam of before answers 404.
+//
+// Corresponds with GET /v1/orgs/{org}/chat/work-stream (the `FollowChatWork` operationId).
+func (c *Client) FollowChatWork(ctx context.Context, org Org, params *FollowChatWorkParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFollowChatWorkRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListChatWorks List the works of one conversation. Requires `iam:chat.read`.
+//
+// What a bot does for one message is a work (garam ADR-0417). The works of the caller's chat with the bot `with`, the latest first, 50 to a page, without their steps: the work record of the chat, and what stands above each answer. A chat with no work answers none. A `with` the caller has no chat with is answered 404. A garam of before answers 404.
+//
+// Corresponds with GET /v1/orgs/{org}/chat/works (the `ListChatWorks` operationId).
+func (c *Client) ListChatWorks(ctx context.Context, org Org, params *ListChatWorksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListChatWorksRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetChatWork Read one work with its steps. Requires `iam:chat.read` and `iam:bot.chat`.
+//
+// The work the bot did for the caller's own message, with its steps and the output that is still kept. Output is removed after 7 days. A caller who may no longer chat with the bot is refused 403. A message that is not the caller's, one of another member's chat and one with no work are answered 404, alike.
+//
+// Corresponds with GET /v1/orgs/{org}/chat/works/{message} (the `GetChatWork` operationId).
+func (c *Client) GetChatWork(ctx context.Context, org Org, message string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetChatWorkRequest(c.Server, org, message)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StopChatWork Stop the work of one message. Requires `iam:chat.read`.
+//
+// Stops the work for the caller's own message and no other (garam ADR-0417, garam-server ADR-0418). One that waits never begins. One in hand is `stopped` at once, and its process has 30 seconds to send what the bot had said. The bot goes on with what waits, and no message is written in its name. A work that ended is left as it is and answered 204. `iam:bot.chat` is not asked, so one who lost it can still stop. A message that is not the caller's and one with no turn are answered 404. A garam of before answers 404.
+//
+// Corresponds with POST /v1/orgs/{org}/chat/works/{message}/stop (the `StopChatWork` operationId).
+func (c *Client) StopChatWork(ctx context.Context, org Org, message string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStopChatWorkRequest(c.Server, org, message)
 	if err != nil {
 		return nil, err
 	}
@@ -31372,6 +31883,100 @@ func NewListMyTeamRepliesRequest(server string, params *ListMyTeamRepliesParams)
 	return req, nil
 }
 
+// NewListMyWorkNamesRequest constructs an http.Request for the ListMyWorkNames method
+func NewListMyWorkNamesRequest(server string, params *ListMyWorkNamesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/work-names"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Bot != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "bot", *params.Bot, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReportMyWorkNamesRequest calls the generic ReportMyWorkNames builder with application/json body
+func NewReportMyWorkNamesRequest(server string, body ReportMyWorkNamesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportMyWorkNamesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReportMyWorkNamesRequestWithBody constructs an http.Request for the ReportMyWorkNames method, with any body, and a specified content type
+func NewReportMyWorkNamesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/work-names"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListOrgsRequest constructs an http.Request for the ListOrgs method
 func NewListOrgsRequest(server string, params *ListOrgsParams) (*http.Request, error) {
 	var err error
@@ -33641,6 +34246,226 @@ func NewSetChatSettingsRequestWithBody(server string, org Org, params *SetChatSe
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewFollowChatWorkRequest constructs an http.Request for the FollowChatWork method
+func NewFollowChatWorkRequest(server string, org Org, params *FollowChatWorkParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/chat/work-stream"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "with", params.With, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListChatWorksRequest constructs an http.Request for the ListChatWorks method
+func NewListChatWorksRequest(server string, org Org, params *ListChatWorksParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/chat/works"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "with", params.With, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetChatWorkRequest constructs an http.Request for the GetChatWork method
+func NewGetChatWorkRequest(server string, org Org, message string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "message", message, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/chat/works/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStopChatWorkRequest constructs an http.Request for the StopChatWork method
+func NewStopChatWorkRequest(server string, org Org, message string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "message", message, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/chat/works/" + pathParam1 + "/stop"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -50750,6 +51575,45 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
 	ListMyTeamRepliesWithResponse(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*ListMyTeamRepliesResponse, error)
 
+	// ListMyWorkNamesWithResponse List the names the works of the caller's own bots have.
+	//
+	// What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/work-names (the `ListMyWorkNames` operationId).
+	ListMyWorkNamesWithResponse(ctx context.Context, params *ListMyWorkNamesParams, reqEditors ...RequestEditorFn) (*ListMyWorkNamesResponse, error)
+
+	// ReportMyWorkNamesWithBodyWithResponse Tell the names the bots of the caller's PC gave their works.
+	//
+	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
+	//
+	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+	//
+	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
+	//
+	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
+	ReportMyWorkNamesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportMyWorkNamesResponse, error)
+
+	// ReportMyWorkNamesWithResponse Tell the names the bots of the caller's PC gave their works.
+	//
+	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
+	//
+	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+	//
+	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
+	//
+	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
+	ReportMyWorkNamesWithResponse(ctx context.Context, body ReportMyWorkNamesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportMyWorkNamesResponse, error)
+
 	// ListOrgsWithResponse List organizations the caller belongs to.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -51255,6 +52119,46 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
 	SetChatSettingsWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error)
+
+	// FollowChatWorkWithResponse Follow the works of an opened conversation. Requires `iam:chat.read` and `iam:bot.chat`.
+	//
+	// A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A work that ends is sent once whole. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
+	//
+	// While it is held, and for 15 seconds after it was last heard of, the turn in hand is watched, which is when its process sends the output of a running step. A caller holds it only while the conversation is on screen. Both permissions and the session are asked again each minute, and the stream ends where one does not hold.
+	//
+	// Another member's conversation, an administrator asking among them, is answered 404 as one that is not there. A caller holds at most 8 of these streams of one organization and 64 of all; one more is answered 429. A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/chat/work-stream (the `FollowChatWork` operationId).
+	FollowChatWorkWithResponse(ctx context.Context, org Org, params *FollowChatWorkParams, reqEditors ...RequestEditorFn) (*FollowChatWorkResponse, error)
+
+	// ListChatWorksWithResponse List the works of one conversation. Requires `iam:chat.read`.
+	//
+	// What a bot does for one message is a work (garam ADR-0417). The works of the caller's chat with the bot `with`, the latest first, 50 to a page, without their steps: the work record of the chat, and what stands above each answer. A chat with no work answers none. A `with` the caller has no chat with is answered 404. A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/chat/works (the `ListChatWorks` operationId).
+	ListChatWorksWithResponse(ctx context.Context, org Org, params *ListChatWorksParams, reqEditors ...RequestEditorFn) (*ListChatWorksResponse, error)
+
+	// GetChatWorkWithResponse Read one work with its steps. Requires `iam:chat.read` and `iam:bot.chat`.
+	//
+	// The work the bot did for the caller's own message, with its steps and the output that is still kept. Output is removed after 7 days. A caller who may no longer chat with the bot is refused 403. A message that is not the caller's, one of another member's chat and one with no work are answered 404, alike.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/chat/works/{message} (the `GetChatWork` operationId).
+	GetChatWorkWithResponse(ctx context.Context, org Org, message string, reqEditors ...RequestEditorFn) (*GetChatWorkResponse, error)
+
+	// StopChatWorkWithResponse Stop the work of one message. Requires `iam:chat.read`.
+	//
+	// Stops the work for the caller's own message and no other (garam ADR-0417, garam-server ADR-0418). One that waits never begins. One in hand is `stopped` at once, and its process has 30 seconds to send what the bot had said. The bot goes on with what waits, and no message is written in its name. A work that ended is left as it is and answered 204. `iam:bot.chat` is not asked, so one who lost it can still stop. A message that is not the caller's and one with no turn are answered 404. A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/chat/works/{message}/stop (the `StopChatWork` operationId).
+	StopChatWorkWithResponse(ctx context.Context, org Org, message string, reqEditors ...RequestEditorFn) (*StopChatWorkResponse, error)
 
 	// ListConnectionProvidersWithResponse List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
 	//
@@ -60272,6 +61176,144 @@ func (r ListMyTeamRepliesResponse) ContentType() string {
 	return ""
 }
 
+type ListMyWorkNamesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MyWorkNames
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyWorkNamesResponse) GetJSON200() *MyWorkNames {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyWorkNamesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyWorkNamesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListMyWorkNamesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMyWorkNamesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyWorkNamesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyWorkNamesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyWorkNamesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyWorkNamesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyWorkNamesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReportMyWorkNamesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkNamesState
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReportMyWorkNamesResponse) GetJSON200() *WorkNamesState {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReportMyWorkNamesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReportMyWorkNamesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ReportMyWorkNamesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportMyWorkNamesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportMyWorkNamesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportMyWorkNamesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportMyWorkNamesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListOrgsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -63372,6 +64414,289 @@ func (r SetChatSettingsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetChatSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FollowChatWorkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r FollowChatWorkResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r FollowChatWorkResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r FollowChatWorkResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r FollowChatWorkResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r FollowChatWorkResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r FollowChatWorkResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r FollowChatWorkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FollowChatWorkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FollowChatWorkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FollowChatWorkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListChatWorksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatWorkList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListChatWorksResponse) GetJSON200() *ChatWorkList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListChatWorksResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListChatWorksResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListChatWorksResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListChatWorksResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListChatWorksResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListChatWorksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListChatWorksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListChatWorksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListChatWorksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetChatWorkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatWorkDetail
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetChatWorkResponse) GetJSON200() *ChatWorkDetail {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetChatWorkResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetChatWorkResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetChatWorkResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetChatWorkResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetChatWorkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetChatWorkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetChatWorkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetChatWorkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StopChatWorkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r StopChatWorkResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r StopChatWorkResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r StopChatWorkResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r StopChatWorkResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r StopChatWorkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StopChatWorkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StopChatWorkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StopChatWorkResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -87814,6 +89139,63 @@ func (c *ClientWithResponses) ListMyTeamRepliesWithResponse(ctx context.Context,
 	return ParseListMyTeamRepliesResponse(rsp)
 }
 
+// ListMyWorkNamesWithResponse List the names the works of the caller's own bots have.
+//
+// What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/work-names (the `ListMyWorkNames` operationId).
+func (c *ClientWithResponses) ListMyWorkNamesWithResponse(ctx context.Context, params *ListMyWorkNamesParams, reqEditors ...RequestEditorFn) (*ListMyWorkNamesResponse, error) {
+	rsp, err := c.ListMyWorkNames(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyWorkNamesResponse(rsp)
+}
+
+// ReportMyWorkNamesWithBodyWithResponse Tell the names the bots of the caller's PC gave their works.
+//
+// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
+//
+// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+//
+// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
+//
+// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
+func (c *ClientWithResponses) ReportMyWorkNamesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportMyWorkNamesResponse, error) {
+	rsp, err := c.ReportMyWorkNamesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportMyWorkNamesResponse(rsp)
+}
+
+// ReportMyWorkNamesWithResponse Tell the names the bots of the caller's PC gave their works.
+//
+// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
+//
+// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+//
+// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
+//
+// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
+func (c *ClientWithResponses) ReportMyWorkNamesWithResponse(ctx context.Context, body ReportMyWorkNamesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportMyWorkNamesResponse, error) {
+	rsp, err := c.ReportMyWorkNames(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportMyWorkNamesResponse(rsp)
+}
+
 // ListOrgsWithResponse List organizations the caller belongs to.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -88648,6 +90030,70 @@ func (c *ClientWithResponses) SetChatSettingsWithResponse(ctx context.Context, o
 		return nil, err
 	}
 	return ParseSetChatSettingsResponse(rsp)
+}
+
+// FollowChatWorkWithResponse Follow the works of an opened conversation. Requires `iam:chat.read` and `iam:bot.chat`.
+//
+// A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A work that ends is sent once whole. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
+//
+// While it is held, and for 15 seconds after it was last heard of, the turn in hand is watched, which is when its process sends the output of a running step. A caller holds it only while the conversation is on screen. Both permissions and the session are asked again each minute, and the stream ends where one does not hold.
+//
+// Another member's conversation, an administrator asking among them, is answered 404 as one that is not there. A caller holds at most 8 of these streams of one organization and 64 of all; one more is answered 429. A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/chat/work-stream (the `FollowChatWork` operationId).
+func (c *ClientWithResponses) FollowChatWorkWithResponse(ctx context.Context, org Org, params *FollowChatWorkParams, reqEditors ...RequestEditorFn) (*FollowChatWorkResponse, error) {
+	rsp, err := c.FollowChatWork(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFollowChatWorkResponse(rsp)
+}
+
+// ListChatWorksWithResponse List the works of one conversation. Requires `iam:chat.read`.
+//
+// What a bot does for one message is a work (garam ADR-0417). The works of the caller's chat with the bot `with`, the latest first, 50 to a page, without their steps: the work record of the chat, and what stands above each answer. A chat with no work answers none. A `with` the caller has no chat with is answered 404. A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/chat/works (the `ListChatWorks` operationId).
+func (c *ClientWithResponses) ListChatWorksWithResponse(ctx context.Context, org Org, params *ListChatWorksParams, reqEditors ...RequestEditorFn) (*ListChatWorksResponse, error) {
+	rsp, err := c.ListChatWorks(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListChatWorksResponse(rsp)
+}
+
+// GetChatWorkWithResponse Read one work with its steps. Requires `iam:chat.read` and `iam:bot.chat`.
+//
+// The work the bot did for the caller's own message, with its steps and the output that is still kept. Output is removed after 7 days. A caller who may no longer chat with the bot is refused 403. A message that is not the caller's, one of another member's chat and one with no work are answered 404, alike.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/chat/works/{message} (the `GetChatWork` operationId).
+func (c *ClientWithResponses) GetChatWorkWithResponse(ctx context.Context, org Org, message string, reqEditors ...RequestEditorFn) (*GetChatWorkResponse, error) {
+	rsp, err := c.GetChatWork(ctx, org, message, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetChatWorkResponse(rsp)
+}
+
+// StopChatWorkWithResponse Stop the work of one message. Requires `iam:chat.read`.
+//
+// Stops the work for the caller's own message and no other (garam ADR-0417, garam-server ADR-0418). One that waits never begins. One in hand is `stopped` at once, and its process has 30 seconds to send what the bot had said. The bot goes on with what waits, and no message is written in its name. A work that ended is left as it is and answered 204. `iam:bot.chat` is not asked, so one who lost it can still stop. A message that is not the caller's and one with no turn are answered 404. A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/chat/works/{message}/stop (the `StopChatWork` operationId).
+func (c *ClientWithResponses) StopChatWorkWithResponse(ctx context.Context, org Org, message string, reqEditors ...RequestEditorFn) (*StopChatWorkResponse, error) {
+	rsp, err := c.StopChatWork(ctx, org, message, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStopChatWorkResponse(rsp)
 }
 
 // ListConnectionProvidersWithResponse List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
@@ -99225,6 +100671,114 @@ func ParseListMyTeamRepliesResponse(rsp *http.Response) (*ListMyTeamRepliesRespo
 	return response, nil
 }
 
+// ParseListMyWorkNamesResponse parses an HTTP response from a ListMyWorkNamesWithResponse call
+func ParseListMyWorkNamesResponse(rsp *http.Response) (*ListMyWorkNamesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyWorkNamesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MyWorkNames
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReportMyWorkNamesResponse parses an HTTP response from a ReportMyWorkNamesWithResponse call
+func ParseReportMyWorkNamesResponse(rsp *http.Response) (*ReportMyWorkNamesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportMyWorkNamesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkNamesState
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListOrgsResponse parses an HTTP response from a ListOrgsWithResponse call
 func ParseListOrgsResponse(rsp *http.Response) (*ListOrgsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -101664,6 +103218,232 @@ func ParseSetChatSettingsResponse(rsp *http.Response) (*SetChatSettingsResponse,
 			return nil, err
 		}
 		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFollowChatWorkResponse parses an HTTP response from a FollowChatWorkWithResponse call
+func ParseFollowChatWorkResponse(rsp *http.Response) (*FollowChatWorkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FollowChatWorkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListChatWorksResponse parses an HTTP response from a ListChatWorksWithResponse call
+func ParseListChatWorksResponse(rsp *http.Response) (*ListChatWorksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListChatWorksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatWorkList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetChatWorkResponse parses an HTTP response from a GetChatWorkWithResponse call
+func ParseGetChatWorkResponse(rsp *http.Response) (*GetChatWorkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetChatWorkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatWorkDetail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStopChatWorkResponse parses an HTTP response from a StopChatWorkWithResponse call
+func ParseStopChatWorkResponse(rsp *http.Response) (*StopChatWorkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StopChatWorkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error

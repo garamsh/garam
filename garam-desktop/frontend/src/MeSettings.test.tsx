@@ -383,3 +383,25 @@ test("notifications offer the sign-in where no account is signed in", async () =
   expect(screen.queryByRole("checkbox")).toBeNull();
   expect(notifications).not.toHaveBeenCalled();
 });
+
+test("the profile opens where the account is deleted, and says why it could not", async () => {
+  const deleteAccount = vi.fn(async () => {});
+  render(
+    <Profile
+      signedIn
+      person={sam}
+      signIn={() => {}}
+      signOut={() => {}}
+      deleteAccount={deleteAccount}
+    />,
+  );
+  const button = screen.getByRole("button", { name: "Delete account" });
+
+  fireEvent.click(button);
+  expect(deleteAccount).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  deleteAccount.mockRejectedValueOnce(new Error("no browser"));
+  fireEvent.click(button);
+  expect((await screen.findByRole("alert")).textContent).toBe("no browser");
+});

@@ -73,6 +73,8 @@ export function useTaskScreenEnv({
     tasks,
     comments,
     people: people.map(({ id, name, bot }) => ({ id, name, bot })),
+    // They are read whole or not at all, and the person is among them.
+    everyMember: space !== "" && people.some((one) => one.you),
     teams: [],
   };
 }

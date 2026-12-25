@@ -277,3 +277,29 @@ func TestPersonalBotService_SwitchesOnlyAPersonalBotOfThisPC(t *testing.T) {
 	assert.Error(t, err)
 	assert.Empty(t, i.off, "a bot of another PC is not switched from here")
 }
+
+// The person's account was deleted, which ended the session, and they
+// signed in with another (ADR-0420).
+func TestPersonalBotService_KeepsTheBotsOfThisPCAndDeclaresThemAnewUnderAnotherAccount(t *testing.T) {
+	was := &identity{held: map[string]string{"pat": "grn:root/iam/bot/p1"}}
+	bots := []place.Bot{{Name: "pat"}, {Name: "ann-local"}}
+	removed := OpenPersonalRemovals(filepath.Join(t.TempDir(), "removals.json"))
+	s := personalServiceOver(was, localPlace(bots), removed)
+	s.Retry(t.Context())
+	require.Equal(t, []string{"pat"}, was.declared)
+
+	was.down = errorx.New(errorx.KindUnauthenticated, "signed out")
+	s.Retry(t.Context())
+	assert.Empty(t, removed.names(), "an ended session deletes no bot")
+
+	now := &identity{held: map[string]string{}, serial: 1}
+	s = personalServiceOver(now, localPlace(bots), removed)
+	s.Retry(t.Context())
+
+	assert.Equal(t, []string{"pat"}, now.declared)
+	bound, err := s.personal.PersonalBots(t.Context())
+	require.NoError(t, err)
+	require.Len(t, bound, 1)
+	assert.Equal(t, "grn:root/iam/bot/pat-2", bound[0].GRN, "the bot has a GRN of the new account, and not the old one")
+	assert.Empty(t, now.removed)
+}

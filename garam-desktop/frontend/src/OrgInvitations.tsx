@@ -161,10 +161,13 @@ export function OrgInvitations({
 }) {
   const t = useT();
   const { date, dateTime } = useFormat();
-  // Who invited is told by name, where they are still a member.
+  // Who invited is told by name, and as a former member once they left.
   const people = useRead(useCallback(() => core.members(org), [core, org]));
-  const inviter = (grn: string) =>
-    people.data?.find((one) => one.id === grn)?.name || "—";
+  const inviter = (grn: string) => {
+    if (!people.data) return "—";
+    const one = people.data.find((member) => member.id === grn);
+    return one ? one.name || "—" : t("cowork.ui.formerMember");
+  };
   const roleOf = (i: Invitation) => (ROLES[i.role] ? t(ROLES[i.role]) : i.role);
   const { data, failure, refresh } = useRead(
     useCallback(() => core.orgInvitations(org), [core, org]),

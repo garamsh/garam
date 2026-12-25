@@ -371,6 +371,23 @@ test("disconnecting this device empties the account and asks to sign in again", 
   ).toBeNull();
 });
 
+test("deleting the account opens the page of garam that does it, in the browser", async () => {
+  const openLink = vi.fn();
+  const web = async () => "https://garam.example";
+  render(<App core={{ ...coreOf(async () => []), web, openLink }} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Delete account" }),
+  );
+
+  await waitFor(() =>
+    expect(openLink).toHaveBeenCalledExactlyOnceWith(
+      "https://garam.example/console/sessions",
+    ),
+  );
+});
+
 test("opens the chat with no account, where this PC holds no bot", async () => {
   render(
     <App core={{ ...coreOf(async () => []), signedIn: async () => false }} />,

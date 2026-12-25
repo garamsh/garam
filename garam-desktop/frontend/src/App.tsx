@@ -38,7 +38,7 @@ import {
   useState,
 } from "react";
 
-import type { Person } from "./account";
+import { DELETE_ACCOUNT, type Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
 import { type AccountFailure, AppNotices } from "./AppNotices";
 import { KeyringNotice } from "./KeyringNotice";
@@ -1500,6 +1500,8 @@ function Screens({ core }: { core: Core }) {
                         disconnect,
                         disconnected,
                         rename,
+                        deleteAccount: async () =>
+                          core.openLink((await core.web()) + DELETE_ACCOUNT),
                       }}
                     />
                   ) : shown === undefined && state.read ? (

@@ -3,6 +3,7 @@ import {
   ReferenceText,
 } from "@garam/design/components/reference-text";
 import { ReferenceTextarea } from "@garam/design/components/reference-textarea";
+import { useName } from "@garam/design/cowork/env/env";
 import { Button } from "@garam/design/ui/button";
 import {
   Dialog,
@@ -46,9 +47,15 @@ type References = ReturnType<typeof useReferences>;
 const initial = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
 
 // Who someone is by their ID, among the room's people and those who
-// may join it; one who is neither shows the end of their ID.
-const nameOf = (people: RoomMember[], id: string) =>
-  people.find((p) => p.id === id)?.name || id.slice(id.lastIndexOf("/") + 1);
+// may join it. One who is neither is said as the shared screens say
+// them, or by the end of an ID they have no word for.
+function useNameIn(people: RoomMember[]) {
+  const other = useName();
+  return (id: string) => {
+    const said = people.find((p) => p.id === id)?.name || other(id);
+    return said === id ? id.slice(id.lastIndexOf("/") + 1) : said;
+  };
+}
 
 function Avatar({ member, small }: { member: RoomMember; small?: boolean }) {
   return (
@@ -112,6 +119,7 @@ export function CoworkRoom({
     ],
     [r],
   );
+  const nameOf = useNameIn(people);
   // Whom @ mentions: the space's people and bots, and anyone the room
   // holds besides.
   const mentionable = useMemo(
@@ -245,7 +253,7 @@ export function CoworkRoom({
             {shown.map((m) => {
               const who = people.find((p) => p.id === m.sender) ?? {
                 id: m.sender,
-                name: nameOf(people, m.sender),
+                name: nameOf(m.sender),
                 bot: false,
               };
               return (
@@ -468,6 +476,7 @@ function MeetingPanel({
   write: <T>(work: Promise<T>) => Promise<T>;
 }) {
   const t = useT();
+  const nameOf = useNameIn(people);
   const format = useFormat();
   const read = useCallback(
     () => cowork.node(meeting.page),
@@ -477,9 +486,7 @@ function MeetingPanel({
   const [editing, setEditing] = useState<string>();
   const [item, setItem] = useState("");
   const n = page.data;
-  const taker = meeting.noteTaker
-    ? nameOf(people, meeting.noteTaker)
-    : undefined;
+  const taker = meeting.noteTaker ? nameOf(meeting.noteTaker) : undefined;
   const fields: [string, ReactNode][] = [
     [
       t("cowork.room.date"),

@@ -153,3 +153,21 @@ test("a meeting started in the room keeps its notes in its page, and its action 
   expect(panel().getByText("Launch sync")).toBeTruthy();
   expect(screen.queryByText(/Meeting on now/)).toBeNull();
 });
+
+test("a message of somebody who left is said to be a former member's", async () => {
+  const space = sample();
+  const room = space.nodes.find((n) => n.name === "Launch room")!;
+  await space.setRoomMembers(room.id, [people[1].id]);
+  space.rooms.get(room.id)?.messages.push({
+    id: "m-0",
+    sender: "grn:root/iam/user/u-left",
+    body: "See you",
+    sentAt: "2026-12-15T10:01:00Z",
+  });
+  show(space);
+
+  const region = within(await openRoom());
+
+  expect(await region.findByText("Former member")).toBeTruthy();
+  expect(region.queryByText("u-left")).toBeNull();
+});

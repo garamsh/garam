@@ -174,6 +174,23 @@ const record = (id: number, action: string) => ({
   lastAt: "2026-12-13T09:00:00Z",
 });
 
+test("an invitation of somebody who left names a former member", async () => {
+  const core = stubCore({
+    orgInvitations: async () => [
+      {
+        id: "i1",
+        role: "member",
+        createdBy: "grn:root/iam/user/u-left",
+        createdAt: "2026-12-11T09:00:00Z",
+        expiresAt: "2026-12-18T09:00:00Z",
+      },
+    ],
+  });
+  render(<OrgInvitations core={core} org="o1" />);
+
+  expect(await screen.findByText(/Former member/)).toBeDefined();
+});
+
 test("an invitation is made with a role, its token shown once, and revoked while unused", async () => {
   const invite = vi.fn(async (_org: string, role: string) => ({
     token: "tok-123",

@@ -41,6 +41,10 @@ func TestReadStream_NamesASubagentAndTheEventsOfItsRun(t *testing.T) {
 	assert.Equal(t, "general-purpose", got[5].Call.Agent, "a call that names no kind runs the default")
 	// Control: a tool of an MCP server that happens to be called Task starts no subagent.
 	assert.Empty(t, got[6].Call.Agent)
+	// STEP-1: a tool server's call says so, and a tool of Claude Code's own does not.
+	assert.True(t, got[6].Call.Server)
+	assert.Equal(t, v1alpha1.ToolKindOther, got[6].Call.Kind)
+	assert.False(t, got[1].Call.Server)
 }
 
 // The lines Claude Code 2.1.329 and 2.1.354 wrote for a subagent they ran in the background.

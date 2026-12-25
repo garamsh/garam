@@ -141,6 +141,10 @@ type sessionUpdate struct {
 	Name          string          `json:"name"`
 	Status        string          `json:"status"`
 	RawInput      json.RawMessage `json:"rawInput"`
+	// Meta is the agent's own, of which codex-acp's mark of an MCP server's call is read.
+	Meta struct {
+		IsMCPToolCall bool `json:"is_mcp_tool_call"`
+	} `json:"_meta"`
 }
 
 type permissionParams struct {

@@ -277,6 +277,9 @@ func (b block) event(line string) (v1alpha1.Event, bool) {
 	case line == "assistant" && b.Type == "tool_use":
 		server, name := splitTool(b.Name)
 		call := &v1alpha1.ToolCall{ID: b.ID, Tool: server, Name: name, Input: b.Input}
+		if server != "" {
+			call.Server, call.Kind = true, v1alpha1.ToolKindOther
+		}
 		if server == "" && subagentTools[name] {
 			call.Agent = subagentOf(b.Input)
 		}

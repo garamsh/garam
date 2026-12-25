@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { useLongPress } from "../hooks/use-long-press";
 import { Button } from "../ui/button";
 import {
   Select,
@@ -34,6 +35,9 @@ export type Row = {
   // The same place in words, which the list is filtered and sorted by.
   where?: string;
   pickable?: boolean;
+  // The row's own menu, at its end. Its trigger is marked `data-more`,
+  // which a right click or a long press on the row opens.
+  menu?: ReactNode;
 };
 
 export type Group = { label?: string; rows: Row[] };
@@ -84,6 +88,28 @@ function Name({
     >
       {inside}
     </button>
+  );
+}
+
+// One bot's line. Where it has a menu, a right click or a finger held
+// on the line opens that same menu.
+function Line({
+  menu,
+  className,
+  children,
+}: {
+  menu: boolean;
+  className: string;
+  children: ReactNode;
+}) {
+  const press = useLongPress();
+  return (
+    <tr
+      {...(menu ? press : {})}
+      className={`${className} ${menu ? "touch:select-none touch:[-webkit-touch-callout:none]" : ""}`}
+    >
+      {children}
+    </tr>
   );
 }
 
@@ -177,6 +203,10 @@ export function BotsTable({
     "bots.where",
   ];
   const withAI = columns.length === 4;
+  // An empty end column gives way below a wide window; one holding a
+  // menu only where the rows stack.
+  const menus = listed.some((row) => row.menu);
+  const end = menus ? "max-md:hidden" : "max-xl:hidden";
   // Some picked and not all: the box over the list says so.
   const pickAll = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -306,7 +336,13 @@ export function BotsTable({
               </th>
             ))}
             {/* The end of each row, where a row's own menu stands. */}
-            <th aria-hidden className="w-12 max-xl:hidden" />
+            {menus ? (
+              <th className={`w-12 ${end}`}>
+                <span className="sr-only">{t("bots.menu")}</span>
+              </th>
+            ) : (
+              <th aria-hidden className={`w-12 ${end}`} />
+            )}
           </tr>
         </thead>
         {shown.map((group) => (
@@ -323,9 +359,10 @@ export function BotsTable({
               </tr>
             )}
             {group.rows.map((row) => (
-              <tr
+              <Line
                 key={row.id}
-                className={`h-13 border-b max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:px-3 max-md:pt-3.5 max-md:pb-2.75 ${row.id === chosen ? "bg-muted/50" : ""}`}
+                menu={!!row.menu}
+                className={`h-13 border-b max-md:relative max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:px-3 max-md:pt-3.5 max-md:pb-2.75 ${row.id === chosen ? "bg-muted/50" : ""}`}
               >
                 {selection && (
                   <td className="px-2 sm:px-3 max-md:w-10 max-md:shrink-0 max-md:px-0">
@@ -341,7 +378,7 @@ export function BotsTable({
                   </td>
                 )}
                 <td
-                  className={`px-2 sm:px-3 md:w-full md:max-w-0 md:whitespace-nowrap max-md:min-w-0 max-md:px-0 ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
+                  className={`px-2 sm:px-3 md:w-full md:max-w-0 md:whitespace-nowrap max-md:min-w-0 max-md:px-0 ${row.menu ? "max-md:pr-10" : ""} ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
                 >
                   <span className="flex min-w-0 items-center">
                     <Name row={row} chosen={chosen} choose={choose} />
@@ -376,8 +413,16 @@ export function BotsTable({
                       but a letter of it. */}
                   <div className="flex max-w-56 md:w-max">{row.place}</div>
                 </td>
-                <td aria-hidden className="max-xl:hidden" />
-              </tr>
+                {row.menu ? (
+                  // On a narrow screen it stands beside the name.
+                  <td className="px-2 text-right max-md:absolute max-md:top-3.5 max-md:right-1 max-md:flex max-md:h-9 max-md:items-center max-md:p-0">
+                    {row.menu}
+                  </td>
+                ) : (
+                  // Under a heading it is still a cell of that column.
+                  <td aria-hidden={!menus || undefined} className={end} />
+                )}
+              </Line>
             ))}
           </tbody>
         ))}

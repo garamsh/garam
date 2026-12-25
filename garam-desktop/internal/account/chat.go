@@ -51,13 +51,39 @@ type ChatMessage struct {
 	Body      string
 	// RepliedTo is the message this one answers, empty for none.
 	RepliedTo string
-	SentAt    time.Time
+	// Quoted is the message RepliedTo names, nil where the platform gives
+	// none.
+	Quoted *ChatQuote
+	SentAt time.Time
+}
+
+// ChatQuote is the message a reply answers: who wrote it, how it
+// starts, and whether the reply only says it again.
+type ChatQuote struct {
+	Sender string
+	Body   string
+	Again  bool
+	// Quoted is what the message said again quotes, nil where it quotes
+	// nothing or the platform gives none.
+	Quoted *ChatSaid
+}
+
+// ChatSaid is who wrote a quoted message and how it starts.
+type ChatSaid struct {
+	Sender string
+	Body   string
 }
 
 func chatMessage(m platformsdk.ChatMessage) ChatMessage {
 	out := ChatMessage{ID: m.Id, Sender: m.Sender, Recipient: m.Recipient, Body: m.Body, SentAt: m.SentAt}
 	if m.RepliedTo != nil {
 		out.RepliedTo = *m.RepliedTo
+	}
+	if q := m.Quoted; q != nil {
+		out.Quoted = &ChatQuote{Sender: q.Sender, Body: q.Body, Again: q.Again}
+		if said := q.Quoted; said != nil {
+			out.Quoted.Quoted = &ChatSaid{Sender: said.Sender, Body: said.Body}
+		}
 	}
 	return out
 }

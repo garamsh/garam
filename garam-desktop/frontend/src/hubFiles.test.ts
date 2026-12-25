@@ -32,6 +32,7 @@ describe("hubCore attachments", () => {
     expect(service.SendMessageWithFiles).toHaveBeenCalledWith(
       "mira",
       "look",
+      "",
       files,
     );
   });

@@ -366,3 +366,13 @@ func TestSend_AgainRefusesAMessageTheOwnerDidNotSendThatBot(t *testing.T) {
 
 	assert.ErrorIs(t, err, message.ErrUnknown)
 }
+
+func TestSend_RefusesToQuoteWhatWasSaidToAnotherBot(t *testing.T) {
+	h := team(t)
+	first, err := h.post(t, message.KindChat, participant.OwnerID, "mira", "report", "")
+	require.NoError(t, err)
+
+	_, err = h.post(t, message.KindChat, participant.OwnerID, "noor", "and you?", first.ID)
+
+	assert.ErrorIs(t, err, message.ErrUnknown)
+}

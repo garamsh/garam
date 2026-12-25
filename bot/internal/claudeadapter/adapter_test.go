@@ -393,7 +393,7 @@ func TestAdapter_ReportsToolCallsAndTheirResults(t *testing.T) {
 		types = append(types, e.Type)
 	}
 	assert.Equal(t, []v1alpha1.EventType{v1alpha1.EventToolCall, v1alpha1.EventToolCall, v1alpha1.EventToolResult, v1alpha1.EventToolResult, v1alpha1.EventMessage, v1alpha1.EventTaskDone}, types)
-	assert.Equal(t, &v1alpha1.ToolCall{ID: "toolu_1", Tool: "stub", Name: "echo", Input: json.RawMessage(`{"text":"hello"}`)}, events[0].Call)
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "toolu_1", Tool: "stub", Name: "echo", Input: json.RawMessage(`{"text":"hello"}`), Kind: v1alpha1.ToolKindOther, Server: true}, events[0].Call)
 	assert.Equal(t, &v1alpha1.ToolCall{ID: "toolu_2", Name: "Bash", Input: json.RawMessage(`{"command":"ls"}`)}, events[1].Call)
 	assert.Equal(t, &v1alpha1.ToolResult{ID: "toolu_1"}, events[2].Result)
 	assert.Equal(t, &v1alpha1.ToolResult{ID: "toolu_2", IsError: true}, events[3].Result)

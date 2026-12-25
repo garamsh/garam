@@ -688,11 +688,30 @@ func (s *session) update(a *agent, n sessionNotification) {
 			name = u.Title
 		}
 		server, tool := splitTool(name)
-		s.emit(v1alpha1.Event{Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: u.ToolCallID, Tool: server, Name: tool, Input: input(u.RawInput)}})
+		call := &v1alpha1.ToolCall{ID: u.ToolCallID, Tool: server, Name: tool, Input: input(u.RawInput)}
+		if server != "" || u.Meta.IsMCPToolCall || s.namesAServersTool(name) {
+			call.Server, call.Kind = true, v1alpha1.ToolKindOther
+		}
+		s.emit(v1alpha1.Event{Type: v1alpha1.EventToolCall, Call: call})
 		s.end(u)
 	case updateToolCallUpdate:
 		s.end(u)
 	}
+}
+
+// namesAServersTool answers whether name is a tool of one of the session's MCP servers, where the
+// agent names such a tool after its server.
+func (s *session) namesAServersTool(name string) bool {
+	if !s.cfg.Profile.ServerNamedTools {
+		return false
+	}
+	for server := range s.tools {
+		if strings.HasPrefix(name, server+"_") {
+			return true
+		}
+	}
+
+	return false
 }
 
 // end reports a tool call's result once, when its status is completed or failed. s.mu is held.

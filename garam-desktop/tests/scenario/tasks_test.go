@@ -139,7 +139,7 @@ func TestTasks_ABotToldToCheckItsTasksIsNotAskedByItsOwner(t *testing.T) {
 	assert.Empty(t, theirs.Tasks)
 	s.end(t, mira.ID, task.id, "")
 
-	_, err = page.SendMessage(ctx, mira.ID, "Have noor pay the bill.")
+	_, err = page.SendMessage(ctx, mira.ID, "Have noor pay the bill.", "")
 	require.NoError(t, err)
 	task = s.wake(t, mira.ID)
 	given = s.call(t, mira.ID, tasktool.GiveTask, arguments)

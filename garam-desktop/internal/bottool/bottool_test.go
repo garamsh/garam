@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
@@ -28,6 +29,7 @@ import (
 // owner for any other.
 type messages struct {
 	exchanged []message.Mail
+	inbox     []message.Mail
 	// kept guards what calls at once record.
 	kept   sync.Mutex
 	drafts []message.Draft
@@ -96,7 +98,7 @@ func (m *messages) Send(_ context.Context, d message.Draft) (message.Message, er
 	return message.Message{ID: "m1", State: message.StateSent}, nil
 }
 
-func (m *messages) Inbox(context.Context, string) ([]message.Mail, error) { return nil, nil }
+func (m *messages) Inbox(context.Context, string) ([]message.Mail, error) { return m.inbox, nil }
 
 func (m *messages) Exchanged(context.Context, string) ([]message.Mail, error) {
 	return m.exchanged, nil
@@ -658,4 +660,17 @@ func TestCall_ARestrictedBotsServedCallsAreTracedAndRefusedOnesAreNot(t *testing
 	assert.True(t, s.Call(t.Context(), withTask(bottool.ListConnectors)).Failed)
 
 	assert.Equal(t, [][3]string{{"mira", "task-1", bottool.ListInbox}}, recorded.used)
+}
+
+// A seat's bot is told of a mail what to do with a request (ADR-0394
+// decision 17), and the owner's own bot that it is material.
+func TestCall_ASeatsBotIsToldAMailIsARequestToActOnOnlyAsItsOwnerSaid(t *testing.T) {
+	for limited, note := range map[bool]string{true: bottool.SeatNote, false: hubtool.Material} {
+		held := &messages{inbox: []message.Mail{{ID: "m1", Sender: "org:acme", Body: "Do it."}}}
+		s := bottool.NewService(held, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil,
+			func(context.Context, string) (bool, error) { return limited, nil })
+		a := s.Call(t.Context(), call(bottool.ReadMail, `{"id":"m1"}`))
+		require.False(t, a.Failed, a.Text)
+		assert.Contains(t, a.Text, note)
+	}
 }

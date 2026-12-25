@@ -175,7 +175,11 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	}
 	limited, err := s.isRestricted(ctx, c.Bot)
 	if hubtool.IsMessage(c.Name) {
-		return s.callHub(ctx, c, limited, err)
+		a := s.callHub(ctx, c, limited, err)
+		if limited {
+			return seatNoted(a)
+		}
+		return a
 	}
 	if err != nil {
 		return failed(fmt.Sprintf("the hub could not tell what %q is served: %v", c.Bot, err))
@@ -186,7 +190,11 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		// its own.
 		return s.callHub(ctx, c, limited, nil)
 	case tasktool.Is(c.Name):
-		return coworkAnswer(s.callTask(ctx, c, limited))
+		a := coworkAnswer(s.callTask(ctx, c, limited))
+		if limited {
+			return seatNoted(a)
+		}
+		return a
 	case limited && !isBoardTool(c.Name):
 		return failed(fmt.Sprintf("the hub does not serve %q to a bot registered with an organization", c.Name))
 	case !limited && isBoardTool(c.Name):

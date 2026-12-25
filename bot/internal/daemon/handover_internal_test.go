@@ -18,6 +18,7 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/harnessproxy"
 	"github.com/garamsh/garam/bot/pkg/screen"
 )
 
@@ -141,6 +142,115 @@ func TestToolSockets_ACallWaitsForTheTaskThatRunsOnToBeReported(t *testing.T) {
 	assert.Equal(t, "m-1", taken[0].Task)
 	require.NoError(t, svc.AnswerToolCall(taken[0].ID, v1alpha1.ToolAnswer{Content: []json.RawMessage{}}))
 	<-answers
+}
+
+func TestToolSockets_OnlyAnAdmittedCallWaitsForTheTaskAndSoManyAtOnce(t *testing.T) {
+	_, svc, socket, token := hubSocket(t)
+	s := svc.(*service)
+	svc.WorkspaceGoesOn("ada", "", true)
+	waiting := func(n int) func() bool {
+		return func() bool {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			w := s.awaiting["ada"]
+			return n == 0 && w == nil || w != nil && w.calls == n
+		}
+	}
+	status, _ := rpc(t, socket, "of nobody", "tools/list", nil)
+	assert.Equal(t, http.StatusUnauthorized, status, "at once")
+	assert.True(t, waiting(0)())
+
+	answers := make([]<-chan string, v1alpha1.MaxOpenToolCalls)
+	for i := range answers {
+		answers[i] = echo(t, socket, token)
+	}
+	require.Eventually(t, waiting(len(answers)), 10*time.Second, time.Millisecond)
+	status, _ = rpc(t, socket, token, "tools/list", nil)
+	assert.Equal(t, http.StatusTooManyRequests, status)
+	reportTask(t, svc)
+	require.Eventually(t, waiting(0), 10*time.Second, time.Millisecond)
+	for left := len(answers); left > 0; {
+		taken := svc.TakeToolCalls(t.Context(), 10*time.Second)
+		require.NotEmpty(t, taken)
+		for _, call := range taken {
+			require.NoError(t, svc.AnswerToolCall(call.ID, v1alpha1.ToolAnswer{Content: []json.RawMessage{}}))
+		}
+		left -= len(taken)
+	}
+	for _, answer := range answers {
+		<-answer
+	}
+}
+
+func TestAwaitTask_EndsWithItsCallerItsBotAndItsTime(t *testing.T) {
+	assert.Greater(t, harnessproxy.SocketCallLimit, 2*awaitedMost, "a call's body is offered for as long")
+	_, svc, _, _ := hubSocket(t)
+	s := svc.(*service)
+	require.NoError(t, svc.AwaitTask(t.Context(), "ada"), "no task runs on")
+
+	await := func(ctx context.Context) <-chan error {
+		ended := make(chan error, 1)
+		go func() { ended <- svc.AwaitTask(ctx, "ada") }()
+		require.Eventually(t, func() bool {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			return s.awaiting["ada"] != nil || len(ended) > 0
+		}, 10*time.Second, time.Millisecond)
+		return ended
+	}
+	svc.WorkspaceGoesOn("ada", "", true)
+	ctx, cancel := context.WithCancel(t.Context())
+	gone := await(ctx)
+	cancel()
+	require.ErrorIs(t, <-gone, context.Canceled)
+	require.ErrorIs(t, svc.AwaitTask(ctx, "eve"), context.Canceled, "its caller is gone, though nothing is awaited")
+
+	s.mu.Lock()
+	s.goesOn["ada"] = time.Now().Add(50*time.Millisecond - awaitedMost)
+	s.mu.Unlock()
+	require.NoError(t, <-await(t.Context()), "the task is reported no more")
+
+	svc.WorkspaceGoesOn("ada", "", true)
+	deleted := await(t.Context())
+	s.mu.Lock()
+	s.forgetLocked("ada")
+	s.mu.Unlock()
+	require.NoError(t, <-deleted)
+}
+
+func TestCallTool_ACallOfJustBeforeAHandoverWaitsForTheNextClient(t *testing.T) {
+	_, svc, socket, token := hubSocket(t)
+	s := svc.(*service)
+	reportTask(t, svc)
+	svc.TakeToolCalls(t.Context(), 0) // one serves
+	answers := echo(t, socket, token)
+	require.Eventually(t, func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return len(s.tools.queue) == 1
+	}, 10*time.Second, time.Millisecond)
+	svc.HandOverTools()
+	select {
+	case got := <-answers:
+		t.Fatalf("the call ended before the next client served: %s", got)
+	case <-time.After(v1alpha1.ToolClaimWindow + time.Second):
+	}
+	taken := svc.TakeToolCalls(t.Context(), 10*time.Second)
+	require.Len(t, taken, 1)
+	require.NoError(t, svc.AnswerToolCall(taken[0].ID, v1alpha1.ToolAnswer{Content: []json.RawMessage{}}))
+	<-answers
+}
+
+func TestScreenSource_GrantedTakesNoConfirmationOfTheNextTask(t *testing.T) {
+	_, place, _, svc := socketAccess(t, v1alpha1.PlacePC, screenBot("true"))
+	svc.SetHost(v1alpha1.HostRunning, "child-1", "")
+	src := screenSource{place: svc, bot: "ada", uid: place.uid, confirms: newTaskConfirms()}
+	src.confirms.confirm(place.uid, "")
+	assert.Empty(t, src.Granted(t.Context()), "no task is in hand")
+	reportTask(t, svc)
+	assert.Empty(t, src.Granted(t.Context()), "the task asked for no screen yet")
+	assert.True(t, src.Confirmed(t.Context()), "the confirmation is still there for its first call")
+	assert.Equal(t, "m-1", src.Granted(t.Context()))
 }
 
 func TestReturnToolCalls_AreTheNextPolls(t *testing.T) {

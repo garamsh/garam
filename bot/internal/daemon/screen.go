@@ -102,6 +102,18 @@ func (c *taskConfirms) confirmed(uid, task string) bool {
 	return false
 }
 
+// granted reports whether the Bot's task was confirmed, and gives it no confirmation made ahead.
+func (c *taskConfirms) granted(uid, task string) bool {
+	if c == nil {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, ok := c.tasks[[2]string{uid, task}]
+
+	return ok
+}
+
 // confirm confirms the task now in hand of the Bot, and ahead confirms its next one instead where it
 // has none in hand.
 func (c *taskConfirms) confirm(uid, task string) {
@@ -153,13 +165,11 @@ func (s screenSource) Confirmed(context.Context) bool {
 	return s.confirms.confirmed(bot.UID, taskOf(bot))
 }
 
-// Granted is the task that Confirmed answers for.
-func (s screenSource) Granted(ctx context.Context) string {
-	if !s.Confirmed(ctx) {
-		return ""
-	}
+// Granted is the task in hand where the owner has confirmed it. It is read as notes are written, so it takes no
+// confirmation of a next task: that is for the task's own first call (Confirmed).
+func (s screenSource) Granted(context.Context) string {
 	bot, ok, err := s.place.AccessBot(s.bot)
-	if err != nil || !ok || bot.UID != s.uid {
+	if err != nil || !ok || bot.UID != s.uid || !s.confirms.granted(s.uid, taskOf(bot)) {
 		return ""
 	}
 	return taskOf(bot)
@@ -338,7 +348,17 @@ func (h *ScreenHub) Close() {
 // the workspace may reach (SOCK-1): the socket is the Bot's own, as its directory is. A target is
 // started at its first call, and a round closes the one the declaration no longer keeps on.
 func (t *toolSockets) listenScreen(set *socketSet, place Service) (*toolServer, error) {
-	return listenOn(filepath.Join(set.dir, ScreenEntry), set.knowing(t.screens.manager(place, set.bot, set.uid).Handler()), screenMode(t.screenPeers), screenAllowed(t.screenPeers))
+	screens := t.screens.manager(place, set.bot, set.uid).Handler()
+	// An admitted call waits for its task as the controller-mode tools' do (controllerSink.AwaitTask).
+	knowing := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := place.AwaitTask(r.Context(), set.bot); err != nil {
+			http.Error(w, err.Error(), http.StatusTooManyRequests)
+			return
+		}
+		screens.ServeHTTP(w, r)
+	})
+
+	return listenOn(filepath.Join(set.dir, ScreenEntry), knowing, screenMode(t.screenPeers), screenAllowed(t.screenPeers))
 }
 
 // screenMode is the mode of the screen socket: the daemon's account alone reaches it where no other

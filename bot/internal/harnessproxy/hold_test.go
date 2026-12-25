@@ -190,3 +190,70 @@ func TestStartSocket_TellsTheCallerOfNoContinueItDidNotAskFor(t *testing.T) {
 	assert.Equal(t, http.StatusOK, answered(t, s.send(ctx, t, time.Minute)).status)
 	assert.Empty(t, told)
 }
+
+// slow is a server that asks for a call's body only so long after it took the call, and counts the bodies it was
+// sent and those it was sent unasked.
+func (s *tool) slow(t *testing.T, asks time.Duration) (sent, unasked *atomic.Int32) {
+	t.Helper()
+	listener, err := net.Listen("unix", s.socket)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = listener.Close() })
+	sent, unasked = &atomic.Int32{}, &atomic.Int32{}
+	answer := func(conn net.Conn) {
+		defer conn.Close()
+		buf := make([]byte, 4096)
+		if _, err := conn.Read(buf); err != nil {
+			return
+		}
+		_ = conn.SetReadDeadline(time.Now().Add(asks))
+		if n, _ := conn.Read(buf); n > 0 {
+			unasked.Add(1)
+			return
+		}
+		_ = conn.SetReadDeadline(time.Time{})
+		_, _ = io.WriteString(conn, "HTTP/1.1 100 Continue\r\n\r\n")
+		if n, _ := conn.Read(buf); n > 0 {
+			sent.Add(1)
+			_, _ = io.WriteString(conn, "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
+		}
+	}
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go answer(conn)
+		}
+	}()
+
+	return sent, unasked
+}
+
+func TestStartSocket_TheBodyWaitsForAServerThatAsksLate(t *testing.T) {
+	s := newTool(t)
+	sent, unasked := s.slow(t, 300*time.Millisecond)
+	answers := s.send(t.Context(), t, time.Minute)
+	waits(t, answers)
+	assert.Equal(t, http.StatusNoContent, answered(t, answers).status)
+	assert.EqualValues(t, 1, sent.Load())
+	assert.Zero(t, unasked.Load())
+}
+
+func TestHolder_SendsNoBodyThatWasNotAskedFor(t *testing.T) {
+	s := newTool(t)
+	sent, unasked := s.slow(t, 300*time.Millisecond)
+	h := newHolder(s.socket, s.token, slog.New(slog.DiscardHandler))
+	h.limit = 50 * time.Millisecond
+	h.base.(*http.Transport).ExpectContinueTimeout = 100 * time.Millisecond
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://tool/", strings.NewReader("call"))
+	require.NoError(t, err)
+	response, err := h.RoundTrip(r)
+	if err == nil {
+		_ = response.Body.Close()
+	}
+	require.ErrorIs(t, err, errNotAsked)
+	time.Sleep(400 * time.Millisecond)
+	assert.Zero(t, sent.Load())
+	assert.Zero(t, unasked.Load())
+}

@@ -121,6 +121,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/tools/delivers-a-call-once-and-takes-its-answer", since060(toolsDeliverOnce))
 	t.Run("server/tools/ends-a-call-no-client-takes", since060(toolsNoClient))
 	t.Run("server/tools/holds-a-call-for-the-client-that-serves-next", since0390(toolsHandedOver))
+	t.Run("server/tools/holds-a-call-of-before-the-handover", since0390(toolsHandedOverLate))
 	t.Run("server/tools/ends-a-call-unanswered-by-its-deadline", since060(toolsDeadline))
 	t.Run("server/tools/holds-no-call-without-a-task-or-a-tool", since060(toolsNoTaskOrTool))
 	t.Run("server/tools/holds-16-open-calls-of-a-bot", since060(toolsHold16))

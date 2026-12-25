@@ -21,8 +21,6 @@ const (
 	holdLimit = 5 * time.Minute
 	// holdPoll is how often a request that waits is tried.
 	holdPoll = 200 * time.Millisecond
-	// bodyWait is how long a server that took a request may take to ask for its body.
-	bodyWait = time.Minute
 )
 
 // SocketCallLimit is longer than any call of a tool at a socket takes: it waits for its server up to holdLimit,
@@ -47,21 +45,28 @@ func newHolder(path, tokenFile string, log *slog.Logger) *holder {
 	base.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "unix", path)
 	}
-	base.ExpectContinueTimeout = bodyWait
+	// The body is sent where the server asks for it alone (offered), however long that takes it.
+	base.ExpectContinueTimeout = SocketCallLimit
 	// A server that ends closes a connection it waits on, whatever is on its way there.
 	base.DisableKeepAlives = true
 
 	return &holder{tokenFile: tokenFile, base: base, log: log, limit: holdLimit, poll: holdPoll}
 }
 
-// offered is a request's body in one try. The caller's request closes it, not a try that failed.
+// errNotAsked ends a try whose server let the wait for its word pass.
+var errNotAsked = errors.New("the server did not ask for the request's body")
+
+// offered is a request's body in one try, which is read once the server asked for it: asked is set then. The
+// caller's request closes it, not a try that failed.
 type offered struct {
 	io.Reader
-	taken *atomic.Bool
+	asked *atomic.Bool
 }
 
 func (o offered) Read(p []byte) (int, error) {
-	o.taken.Store(true)
+	if !o.asked.Load() {
+		return 0, errNotAsked
+	}
 	return o.Reader.Read(p)
 }
 
@@ -83,7 +88,7 @@ func (h *holder) try(r *http.Request) (response *http.Response, taken bool, err 
 	out := r.Clone(httptrace.WithClientTrace(unseen{r.Context()}, &httptrace.ClientTrace{Got100Continue: func() { took.Store(true) }}))
 	out.Header.Set("Authorization", "Bearer "+string(bytes.TrimSpace(token)))
 	if r.Body != nil && r.Body != http.NoBody {
-		out.Body = offered{Reader: r.Body, taken: &took}
+		out.Body = offered{Reader: r.Body, asked: &took}
 		out.Header.Set("Expect", "100-continue")
 	}
 	response, err = h.base.RoundTrip(out)

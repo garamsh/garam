@@ -191,19 +191,10 @@ func (t *toolSockets) add(set *socketSet, entry string, listen func() (*toolServ
 	return nil
 }
 
-// knowing has a call wait until the place knows of the task in hand that makes it: a workspace that ran on since
-// a daemon before may call sooner than its host reports the task.
-func (s *socketSet) knowing(serve http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.place.AwaitTask(r.Context(), s.bot)
-		serve.ServeHTTP(w, r)
-	})
-}
-
 // listen serves entry's surface at its socket in the directory of set, which any account of the workspace may
 // connect to (SOCK-1): the tool token, not the socket, is what admits a call (CTRL-2).
 func (t *toolSockets) listen(g *toolproxy.Controller, set *socketSet, entry string) (*toolServer, error) {
-	return listenOn(filepath.Join(set.dir, entry), set.knowing(g.Socket(entry)), 0o666, nil)
+	return listenOn(filepath.Join(set.dir, entry), g.Socket(entry), 0o666, nil)
 }
 
 // issue is a tool token of the caller's controller-mode entry, issued by the place's own issuer (interface

@@ -100,8 +100,9 @@ type Service interface {
 	// HandOverTools has the calls no poll takes wait for the client that serves next (CALL-11).
 	HandOverTools()
 	// AwaitTask returns once the task that the Bot's workspace runs on since a daemon before has been reported,
-	// at once where there is none, and by the end of ctx.
-	AwaitTask(ctx context.Context, name string)
+	// at once where there is none. It answers ctx's error where that ends first, and ErrTooManyCalls where as
+	// many wait for the Bot as it may hold calls open.
+	AwaitTask(ctx context.Context, name string) error
 	// AnswerToolCall ends a taken call with the client's answer (CALL-5).
 	AnswerToolCall(id string, answer v1alpha1.ToolAnswer) error
 	// Tools is the list a Bot's harness is told of for its controller-mode entry tool, nil where the client
@@ -335,6 +336,8 @@ type service struct {
 	// goesOn is since when each Bot is known to have a task that its workspace runs on and that no host has
 	// reported yet, as after a restart of the daemon.
 	goesOn map[string]time.Time
+	// awaiting are the calls that wait for the report of such a task, by Bot (AwaitTask).
+	awaiting map[string]*taskAwaited
 	// loginWaiters are the Bots whose workspaces were last refused because of a login, and wakes how
 	// often each Bot's came back (interface 9's ASSIGN-4).
 	loginWaiters map[string]bool
@@ -417,6 +420,7 @@ func NewService(opts Options) (Service, error) {
 		using:         map[string]string{},
 		ranOn:         map[string]taskAccount{},
 		goesOn:        map[string]time.Time{},
+		awaiting:      map[string]*taskAwaited{},
 		held:          map[string]bool{},
 		loginWaiters:  map[string]bool{},
 		wakes:         map[string]int64{},

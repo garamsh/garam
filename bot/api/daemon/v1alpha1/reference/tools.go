@@ -324,16 +324,20 @@ func (s *Server) CallTool(ctx context.Context, bot, tool, name string, arguments
 	s.tools.queue = append(s.tools.queue, c)
 	close(s.tools.arrived)
 	s.tools.arrived = make(chan struct{})
-	claim := max(v1alpha1.ToolClaimWindow, s.tools.awaited.Sub(s.now()))
-	s.mu.Unlock()
-
-	unclaimed := time.AfterFunc(claim, func() {
+	var unclaimed *time.Timer
+	unclaimed = time.AfterFunc(max(v1alpha1.ToolClaimWindow, s.tools.awaited.Sub(s.now())), func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if !c.taken {
-			s.endCallLocked(c, v1alpha1.ToolError(v1alpha1.ToolErrNoClient, "no client serves this tool"))
+		if c.taken || s.tools.calls[c.ID] != c {
+			return
 		}
+		if left := s.tools.awaited.Sub(s.now()); left > 0 {
+			unclaimed.Reset(left) // a client handed over since the call arrived
+			return
+		}
+		s.endCallLocked(c, v1alpha1.ToolError(v1alpha1.ToolErrNoClient, "no client serves this tool"))
 	})
+	s.mu.Unlock()
 	defer unclaimed.Stop()
 	deadline := time.AfterFunc(v1alpha1.ToolCallTimeout, func() { s.lapse(c) })
 	defer deadline.Stop()

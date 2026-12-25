@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -117,6 +118,106 @@ func TestBrowserRunners_ABrowserRunsOnAndTellsTheNextPlaceWhatItWaitsWith(t *tes
 	assert.Empty(t, running)
 }
 
+// toldAnew has a browser held by nobody say messages, and answers what the next caller is told until a word of its
+// own.
+func toldAnew(t *testing.T, messages ...string) []string {
+	t.Helper()
+	r, _ := browserRunners(t)
+	// It says each line of the file once it has read a command, and then whatever it is sent.
+	spec := browserSpec(t)
+	script := filepath.Join(spec.Profile, "says")
+	require.NoError(t, os.WriteFile(script, []byte(strings.Join(messages, "\x00")+"\x00"), 0o600))
+	before, err := r.start(t.Context(), "ada", spec, json.RawMessage(`{}`),
+		[]string{"sh", "-c", "sleep 0.3; cat " + browserProfilePath + "/says >&4; cat <&3 >&4"})
+	require.NoError(t, err)
+	before.Leave()
+	b := taken(t, r)
+	time.Sleep(time.Second) // it says them meanwhile
+	require.NoError(t, b.Attach(t.Context()))
+	_, err = b.Write([]byte(`{"id":7}` + "\x00"))
+	require.NoError(t, err)
+	require.NoError(t, b.pipe.SetReadDeadline(time.Now().Add(20*time.Second)))
+	from := bufio.NewReader(b)
+	var told []string
+	for {
+		message, err := from.ReadString(0)
+		require.NoError(t, err)
+		if message = message[:len(message)-1]; message == `{"id":7}` {
+			return told
+		}
+		told = append(told, message)
+	}
+}
+
+func TestBrowserRunners_ARequestItsPageCancelledIsNotToldAgain(t *testing.T) {
+	held := func(request, network string) string {
+		return fmt.Sprintf(`{"method":"Fetch.requestPaused","sessionId":"one","params":{"requestId":%q,"networkId":%q}}`, request, network)
+	}
+	assert.Equal(t, []string{attached("one"), held("b", "2"), paused("one", "c")}, toldAnew(
+		t, attached("one"), held("a", "1"), held("b", "2"), paused("one", "c"),
+		`{"method":"Network.loadingFailed","sessionId":"one","params":{"requestId":"1","canceled":true}}`,
+		`{"method":"Network.loadingFailed","sessionId":"one","params":{"requestId":"","canceled":true}}`,
+	))
+}
+
+func TestBrowserRunners_ARequestPastWhatIsKeptFails(t *testing.T) {
+	messages := []string{attached("one")}
+	for i := range maxHeldRequests + 2 {
+		messages = append(messages, paused("one", strconv.Itoa(i)))
+	}
+	// The browser of the test says the runner's own command back.
+	failed := func(request string) string {
+		return fmt.Sprintf(`{"id":2147483647,"method":"Fetch.failRequest","params":{"errorReason":"BlockedByClient","requestId":%q},"sessionId":"one"}`, request)
+	}
+	told := toldAnew(t, messages...)
+	assert.Equal(t, messages[:maxHeldRequests+1], told[:maxHeldRequests+1])
+	for _, late := range told[maxHeldRequests+1:] { // where the caller came before they were said back
+		assert.Contains(t, []string{failed("1000"), failed("1001")}, late)
+	}
+}
+
+func TestHeldPipe_KeepsSoManyRequestsAndSoMuchOfThem(t *testing.T) {
+	h := &heldPipe{}
+	hear := func(message string) (bool, string) {
+		theirs, refusal := h.heard([]byte(message + "\x00"))
+		return theirs, string(refusal)
+	}
+	for i := range maxHeldRequests {
+		theirs, refusal := hear(paused("one", strconv.Itoa(i)))
+		require.True(t, theirs)
+		require.Empty(t, refusal)
+	}
+	theirs, refusal := hear(paused("one", "over"))
+	assert.False(t, theirs)
+	assert.JSONEq(t, `{"id":2147483647,"sessionId":"one","method":"Fetch.failRequest","params":{"requestId":"over","errorReason":"BlockedByClient"}}`, strings.TrimSuffix(refusal, "\x00"))
+	theirs, _ = hear(`{"id":2147483647,"result":{},"sessionId":"one"}`)
+	assert.False(t, theirs, "the answer is the runner's")
+	theirs, _ = hear(`{"id":8,"result":{}}`)
+	assert.True(t, theirs)
+	h.answered("one", "0")
+	_, refusal = hear(paused("one", "next"))
+	assert.Empty(t, refusal, "one was answered")
+	hear(`{"method":"Target.detachedFromTarget","params":{"sessionId":"one"}}`)
+	assert.Zero(t, h.requests)
+	assert.Zero(t, h.size)
+
+	long := func(request, field string) string {
+		return fmt.Sprintf(`{"method":"Fetch.requestPaused","sessionId":"one","params":{"requestId":%q,"request":{"url":"http://allowed.test/",%q:%q}}}`,
+			request, field, strings.Repeat("0", maxHeldBytes/2))
+	}
+	for i := range 4 {
+		_, refusal = hear(long(strconv.Itoa(i), "postData"))
+		require.Empty(t, refusal, "a body is not kept")
+	}
+	assert.Less(t, h.size, 1<<10)
+	assert.JSONEq(t, `{"method":"Fetch.requestPaused","sessionId":"one","params":{"requestId":"0","request":{"url":"http://allowed.test/"}}}`,
+		strings.TrimSuffix(string(h.told[0].raw), "\x00"))
+	_, refusal = hear(long("a", "headers"))
+	require.Empty(t, refusal)
+	_, refusal = hear(long("b", "headers"))
+	assert.NotEmpty(t, refusal)
+}
+
 func TestBrowserRunners_ACallerThatHangsKeepsThePipeFromNoOther(t *testing.T) {
 	r, _ := browserRunners(t)
 	before, err := r.start(t.Context(), "ada", browserSpec(t), json.RawMessage(`{}`), echoing)
@@ -188,6 +289,11 @@ func testSite() string {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/tick":
+		case "/cancels":
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<h1>cancels</h1><script>
+setInterval(() => { const c = new AbortController(); fetch("/tick?cancelled", {signal: c.signal}).catch(() => {}); setTimeout(() => c.abort(), 20); }, 50);
+</script>`)
 		case "/away":
 			http.Redirect(w, r, "http://other.test/", http.StatusFound)
 		default:
@@ -250,4 +356,32 @@ func TestBrowserRunners_TheRealBrowsersPageGoesOn(t *testing.T) {
 	require.NoError(t, second.Navigate(t.Context(), tab.ID, "http://"+publicName+"/"))
 	load, _ = page(second)
 	assert.Equal(t, "load 2", load)
+}
+
+// TestBrowserRunners_TheRealBrowsersCancelledRequestsAreNotToldAgain has a page start and cancel requests while
+// nobody drives its browser.
+func TestBrowserRunners_TheRealBrowsersCancelledRequestsAreNotToldAgain(t *testing.T) {
+	build := os.Getenv(browserBuildVariable)
+	if build == "" {
+		t.Skipf("%s names no chrome-headless-shell build", browserBuildVariable)
+	}
+	r, _ := browserRunners(t)
+	spec := browserSpec(t, publicName)
+	spec.Executable = build
+	before, err := r.StartBrowser(t.Context(), "ada", spec, json.RawMessage(`{}`))
+	require.NoError(t, err)
+	first, err := screen.NewBrowser(t.Context(), before, before.Hosts())
+	require.NoError(t, err)
+	_, err = first.Open(t.Context(), "http://"+publicName+"/cancels")
+	require.NoError(t, err)
+	before.Leave()
+	time.Sleep(2 * time.Second) // some forty requests
+
+	b := taken(t, r)
+	require.NoError(t, b.Attach(t.Context()))
+	require.NoError(t, b.pipe.SetReadDeadline(time.Now().Add(300*time.Millisecond)))
+	said, _ := io.ReadAll(b)
+	held := strings.Count(string(said), `"Fetch.requestPaused"`)
+	assert.Positive(t, held)
+	assert.Less(t, held, 15, "those of the moment alone")
 }

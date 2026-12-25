@@ -252,3 +252,13 @@ func TestBrowser_ANavigationWhoseRedirectWentToAForbiddenSchemeIsRefused(t *test
 		t.Fatal("the navigation did not end")
 	}
 }
+
+// TestAdoptBrowser_TheBrowserMaySpeakAtOnce is of -race: an event that comes first finds the client made.
+func TestAdoptBrowser_TheBrowserMaySpeakAtOnce(t *testing.T) {
+	d, end := newDevtools(t)
+	d.paused("s1", "1", "http://allowed.test/", "Document")
+	b, err := AdoptBrowser(context.Background(), end, []string{"allowed.test"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = b.Close() })
+	assert.Equal(t, "1", d.waitFor("Fetch.continueRequest", 1)[0]["requestId"])
+}

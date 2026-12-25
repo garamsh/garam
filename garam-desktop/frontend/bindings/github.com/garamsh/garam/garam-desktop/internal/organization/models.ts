@@ -141,6 +141,168 @@ export interface Presence {
 }
 
 /**
+ * Seat is a place an organization keeps for a member's bot (ADR-0394),
+ * as who keeps seats reads it.
+ */
+export interface Seat {
+    /**
+     * ID is what the organization's paths name the seat by.
+     */
+    "id": string;
+    "state": SeatState;
+
+    /**
+     * Version is the last version of its terms.
+     */
+    "version": number;
+    "name": string;
+    "job": string;
+
+    /**
+     * Shown says every member may read the instructions while the seat
+     * is open.
+     */
+    "shown": boolean;
+
+    /**
+     * Teams are the GRNs of its teams that the account may read.
+     */
+    "teams": string[] | null;
+
+    /**
+     * TeamsApart names each team that a filled seat or its bot is in
+     * and the other is not.
+     */
+    "teamsApart": string[] | null;
+    "bot"?: SeatBot | null;
+    "request"?: SeatRequest | null;
+    "waiting"?: SeatWaiting | null;
+
+    /**
+     * LeftOut is how many confirmed rights the bot was not given.
+     */
+    "leftOut": number;
+}
+
+/**
+ * SeatBot is the bot in a seat.
+ */
+export interface SeatBot {
+    "grn": string;
+    "name": string;
+
+    /**
+     * Owner names the member who owns it.
+     */
+    "owner": string;
+    "acceptedVersion": number;
+
+    /**
+     * DeclinedVersion is the later version the owner declined, 0 for
+     * none.
+     */
+    "declinedVersion"?: number;
+
+    /**
+     * Mine says the signed-in account owns it.
+     */
+    "mine"?: boolean;
+}
+
+/**
+ * SeatDraft is a seat to make.
+ */
+export interface SeatDraft {
+    "terms": SeatTerms;
+
+    /**
+     * About is its introduction, one line, or empty.
+     */
+    "about": string;
+
+    /**
+     * Teams are the GRNs of the teams it is in.
+     */
+    "teams": string[] | null;
+}
+
+/**
+ * SeatMade is how making a seat went beside the seat.
+ */
+export interface SeatMade {
+    /**
+     * TeamsFailed says the seat was made and not every team's rights
+     * were added to what its bot may be given.
+     */
+    "teamsFailed": boolean;
+}
+
+/**
+ * SeatRequest is the live request or application of a seat.
+ */
+export interface SeatRequest {
+    "id": string;
+
+    /**
+     * Member names who is asked or applies.
+     */
+    "member": string;
+    "version": number;
+
+    /**
+     * Mine says it names the signed-in account.
+     */
+    "mine"?: boolean;
+}
+
+/**
+ * SeatRight is one entry of what a seat's bot may be given.
+ */
+export interface SeatRight {
+    "id": string;
+    "kind": string;
+
+    /**
+     * Name is what the resource is called, empty where the account may
+     * not read it.
+     */
+    "name"?: string;
+    "role"?: string;
+
+    /**
+     * Givable says the account may give it now.
+     */
+    "givable": boolean;
+}
+
+/**
+ * SeatState is who a seat waits for, or that a bot is in it.
+ */
+export type SeatState = string;
+
+/**
+ * SeatTerms is one version of what a seat's bot is named, is for and
+ * is told.
+ */
+export interface SeatTerms {
+    "name": string;
+    "job": string;
+
+    /**
+     * Instructions is empty where the account may not read them.
+     */
+    "instructions"?: string;
+}
+
+/**
+ * SeatWaiting is how much waits for the next bot of a seat.
+ */
+export interface SeatWaiting {
+    "tasks": number;
+    "messages": number;
+}
+
+/**
  * Team is one of an organization's teams, which the platform calls a
  * group. It is no group of this PC's hub.
  */

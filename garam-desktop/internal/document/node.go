@@ -340,6 +340,32 @@ type MemoryStore interface {
 	Forget(ctx context.Context, bot, id string) error
 }
 
+// Adopted is a page of a bot's memory brought to this PC from where it
+// was kept, under the identifier it had there.
+type Adopted struct {
+	ID string
+	// Under is the identifier of the adopted drawer it goes in, empty
+	// for the bot's own.
+	Under string
+	Name  string
+	Type  NodeType
+	Body  string
+	// Moved says it was adopted before.
+	Moved bool
+}
+
+// ErrForgotten is a page adopted before that is held no more.
+var ErrForgotten = errorx.New(errorx.KindNotFound, "the page was forgotten")
+
+// MemoryAdopter takes over pages of a bot's memory.
+type MemoryAdopter interface {
+	// AdoptMemory writes a in the bot's memory, where it may be written
+	// already. One whose copy here and there both changed since is
+	// ErrConflict, and one adopted before and forgotten since is
+	// ErrForgotten and written no more.
+	AdoptMemory(ctx context.Context, bot string, a Adopted) error
+}
+
 // NodeName checks a name the person gives a node.
 func NodeName(s string) (string, error) {
 	s = strings.TrimSpace(s)

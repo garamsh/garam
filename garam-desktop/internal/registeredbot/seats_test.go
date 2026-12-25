@@ -65,6 +65,22 @@ type server struct {
 	moved     []registeredbot.PC
 	// atAccept runs as the server takes an acceptance.
 	atAccept func()
+	// removed holds the bots taken out, and removeErr refuses it.
+	removed   []string
+	removeErr error
+}
+
+func (s *server) Remove(_ context.Context, _, _, slug string) error {
+	if s.removeErr != nil {
+		return s.removeErr
+	}
+	s.removed = append(s.removed, slug)
+	for i := range s.seats {
+		if s.seats[i].Slug == slug {
+			s.seats[i].State = registeredbot.SeatRemoved
+		}
+	}
+	return nil
 }
 
 func (s *server) Seats(context.Context) ([]registeredbot.Seat, error) {
@@ -474,4 +490,64 @@ func TestSync_TakesTheOwnersConnectorsFromABotAndKeepsTellingThemUntilSeen(t *te
 	assert.Equal(t, []registeredbot.Given{mail}, repository.all["r1"].Withheld, "it was not on the screen")
 	require.NoError(t, service.SeenWithheld(t.Context(), "r1", []registeredbot.Given{mail}))
 	assert.Empty(t, repository.all["r1"].Withheld)
+}
+
+func TestBotDeleted_TakesTheBotOutOfItsSeatOrTheNextSyncDoes(t *testing.T) {
+	for name, down := range map[string]error{"at once": nil, "once garam is reached": errors.New("unreachable")} {
+		t.Run(name, func(t *testing.T) {
+			repository, h := keeping(inSeat()), &pc{}
+			s := &server{seats: []registeredbot.Seat{filled(&thisPC)}, removeErr: down}
+			service := seats(repository, s, h)
+
+			err := service.BotDeleted(t.Context(), "b1")
+			assert.Equal(t, down != nil, err != nil)
+			assert.True(t, repository.all["r1"].Gone)
+			if down != nil {
+				require.Error(t, service.Sync(t.Context()))
+				assert.Equal(t, registeredbot.StateActive, repository.all["r1"].State)
+				assert.Empty(t, h.named, "nothing is done for a bot that is gone")
+				s.removeErr = nil
+			}
+
+			// The first may give the seat up, and the next reads it so.
+			require.NoError(t, service.Sync(t.Context()))
+			require.NoError(t, service.Sync(t.Context()))
+			assert.Equal(t, []string{"bot-s1"}, s.removed)
+			assert.Equal(t, registeredbot.StateEnded, repository.all["r1"].State)
+		})
+	}
+}
+
+func TestBotDeleted_LeavesTheSeatsOfOtherBots(t *testing.T) {
+	repository := keeping(inSeat())
+	s := &server{seats: []registeredbot.Seat{filled(&thisPC)}}
+
+	require.NoError(t, seats(repository, s, &pc{}).BotDeleted(t.Context(), "another"))
+
+	assert.Empty(t, s.removed)
+	assert.False(t, repository.all["r1"].Gone)
+}
+
+func TestBotDeleted_LeavesASeatThatRunsOnAnotherPC(t *testing.T) {
+	elsewhere := registeredbot.PC{ID: "pc-2", Name: "laptop"}
+	for name, paused := range map[string]registeredbot.Paused{"known": registeredbot.PausedElsewhere, "not yet read": ""} {
+		t.Run(name, func(t *testing.T) {
+			r := inSeat()
+			r.Paused = paused
+			repository := keeping(r)
+			s := &server{seats: []registeredbot.Seat{filled(&elsewhere)}}
+			service := seats(repository, s, &pc{})
+			if paused == "" {
+				s.removeErr = errors.New("unreachable")
+				require.Error(t, service.BotDeleted(t.Context(), "b1"))
+				s.removeErr = nil
+			} else {
+				require.NoError(t, service.BotDeleted(t.Context(), "b1"))
+			}
+
+			require.NoError(t, service.Sync(t.Context()))
+
+			assert.Empty(t, s.removed)
+		})
+	}
 }

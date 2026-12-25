@@ -136,3 +136,5 @@ func subject(t *testing.T, garam http.Handler) hubtooltest.Subject {
 }
 
 func (c *carried) Given(context.Context, string) ([]registeredbot.Given, error) { return nil, nil }
+
+func (c *carried) KeepsMemory() bool { return false }

@@ -44,6 +44,13 @@ type Hub interface {
 	Given(ctx context.Context, bot string) ([]Given, error)
 	// TakeBack takes g from bot.
 	TakeBack(ctx context.Context, bot string, g Given) error
+	// KeepsMemory says whether this PC keeps a place for the memory of
+	// bots.
+	KeepsMemory() bool
+	// KeepMemory writes p in bot's memory, where it may be written
+	// already. One changed both here and at garam since it was written
+	// is an error of KindAborted.
+	KeepMemory(ctx context.Context, bot string, p KeptPage) error
 	// Tag shows bot to organization as one of its registered bots.
 	Tag(ctx context.Context, organization, bot string) error
 	// Contain has the bot declare no egress until its organization's

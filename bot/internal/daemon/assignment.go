@@ -297,9 +297,14 @@ func (s *service) hostEndedLocked() {
 	}
 	now := s.clock()
 	for name, a := range s.activity {
+		task, message := "", a.message()
+		if a.busy() {
+			task = a.currentID
+		}
 		if !a.cancel(now) {
 			continue
 		}
+		s.endStepsLocked(name, message, func(of string) bool { return of == task })
 		s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
 		if s.stops[name] == stopPending {
 			s.completeStopLocked(name)
@@ -313,7 +318,7 @@ func (s *service) forgetLocked(name string) {
 	delete(s.stops, name)
 	delete(s.awaited, name)
 	delete(s.reports, name)
-	delete(s.goesOn, name)
+	s.endUnreportedLocked(name)
 	delete(s.activity, name)
 	// A Bot made again under the same name is another one, with new workspaces (interface 7's WS-1).
 	s.forgetUIDLocked(name)

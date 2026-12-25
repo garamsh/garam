@@ -101,6 +101,13 @@ func (s *service) MessageEnvironment(name, id string) (map[string]string, error)
 		s.forgetEnvironmentLocked(name, id)
 		return nil, fmt.Errorf("%w: %s", ErrMessageDone, id)
 	}
+	// A message asked to stop begins no task again, a restarted host's included (STEPS-4).
+	if slices.Contains(s.stoppingLocked(name), id) {
+		if err := s.endStoppedLocked(records, name, id); err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%w: %s", ErrMessageDone, id)
+	}
 	if s.holding[name] > 0 {
 		return nil, fmt.Errorf("%w: %s begins no task while records of it are removed", ErrNotKept, name)
 	}

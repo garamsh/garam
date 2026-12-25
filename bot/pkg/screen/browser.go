@@ -40,9 +40,31 @@ func NewBrowser(ctx context.Context, pipe io.ReadWriteCloser, hosts []string) (*
 		loaded: map[string]chan struct{}{}, refused: map[string]string{},
 	}
 	b.c = newCDP(pipe, b.onEvent)
+	go b.c.read() // a browser that ran on speaks at once
 	if err := b.c.call(ctx, "", "Target.setAutoAttach", autoAttach, nil); err != nil {
 		_ = b.c.close()
 		return nil, err
+	}
+
+	return b, nil
+}
+
+// AdoptBrowser is NewBrowser for a browser that another drove before, whose pipe tells again which pages it is
+// attached to and which requests it holds. It returns once each of its tabs can be worked.
+func AdoptBrowser(ctx context.Context, pipe io.ReadWriteCloser, hosts []string) (*Browser, error) {
+	b, err := NewBrowser(ctx, pipe, hosts)
+	if err != nil {
+		return nil, err
+	}
+	tabs, err := b.Tabs(ctx)
+	for _, tab := range tabs {
+		if err == nil {
+			err = b.waitReady(ctx, tab.ID)
+		}
+	}
+	if err != nil {
+		_ = b.Close()
+		return nil, fmt.Errorf("the browser's tabs: %w", err)
 	}
 
 	return b, nil
@@ -82,6 +104,8 @@ func (b *Browser) onEvent(session, method string, params json.RawMessage) {
 			_ = b.c.call(ctx, "", "Target.closeTarget", map[string]any{"targetId": e.TargetInfo.TargetID}, nil)
 			return
 		}
+		// What holds the pipe learns so of a held request that its page cancelled (Network.loadingFailed).
+		_ = b.c.call(ctx, e.SessionID, "Network.enable", map[string]int{"maxTotalBufferSize": 0, "maxResourceBufferSize": 0}, nil)
 		_ = b.c.call(ctx, e.SessionID, "Target.setAutoAttach", autoAttach, nil)
 		if e.TargetInfo.Type == "page" {
 			_ = b.c.call(ctx, e.SessionID, "Page.enable", map[string]any{}, nil)

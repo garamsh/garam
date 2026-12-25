@@ -421,11 +421,13 @@ func assignedBody(w http.ResponseWriter, r *http.Request, session HostingSession
 		refuseHost(w, http.StatusForbidden, hosting.CodeUnknownBot, "the place assigned the instance no such bot")
 		return false
 	}
-	err := decodeWhole(http.MaxBytesReader(w, r.Body, limit), body)
-	if err == nil {
-		err = check()
+	// The decoder's own words name a member the call does not take, which may be anything the body
+	// holds, so they are not repeated.
+	if err := decodeWhole(http.MaxBytesReader(w, r.Body, limit), body); err != nil {
+		refuseHost(w, http.StatusBadRequest, hosting.CodeInvalid, "the body is not what the call takes")
+		return false
 	}
-	if err != nil {
+	if err := check(); err != nil {
 		refuseHost(w, http.StatusBadRequest, hosting.CodeInvalid, "the body is not what the call takes: "+err.Error())
 		return false
 	}

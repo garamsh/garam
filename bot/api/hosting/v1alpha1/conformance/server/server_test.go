@@ -67,6 +67,7 @@ func TestServer(t *testing.T) {
 		{"USAGE-1/a usage report is taken, a body that is none is refused, and another host's bot is unknown_bot", usageTaken},
 		{"STEPS-1/a report of the task in hand is kept for its message, and a bad one or another host's bot is refused", stepsTaken},
 		{"STEPS-2/an ended step changes no more, and the task's end cancels a running one", stepsEnded},
+		{"STEPS-2/a task keeps 200 steps and 256 KiB of output, running steps among them", stepsBounded},
 		{"STEPS-3/a report is answered watched while the message's steps are read", stepsWatched},
 		{"STEPS-4/a stopped message whose task began is named in its Bot's assignment", stepsStopped},
 		{"ENV-1/a message's environment is answered to its bot alone, and {} for one the place holds none for", environmentAnswered},

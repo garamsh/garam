@@ -2,7 +2,10 @@ package daemon_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -144,4 +147,206 @@ func TestStopMessage_NamesTheMessageInTheAssignmentAcrossARestartAndNoOther(t *t
 		require.Len(t, assignment.Bots, 1, name)
 		assert.Equal(t, []string{"m-1"}, assignment.Bots[0].StopMessages, name)
 	}
+}
+
+// stepsFile is where the state directory keeps the steps of reviewer's m-1.
+func stepsFile(f *fixture) string {
+	return filepath.Join(daemon.MessagesDir(f.opts.StateDir), "reviewer", "m-1.steps")
+}
+
+func messageNow(t *testing.T, svc daemon.Service) v1alpha1.Message {
+	t.Helper()
+	m, err := svc.Message("reviewer", "m-1")
+	require.NoError(t, err)
+	return m
+}
+
+func TestStopMessage_AStoppedMessageBeginsNoTaskAfterARestart(t *testing.T) {
+	f := newFixture(t)
+	svc := workingOn(t, f)
+	_, err := svc.MessageEnvironment("reviewer", "m-1")
+	require.NoError(t, err)
+	_, err = svc.StopMessage("reviewer", "m-1")
+	require.NoError(t, err)
+
+	svc = f.start(t)
+	_, err = svc.MessageEnvironment("reviewer", "m-1")
+
+	require.ErrorIs(t, err, daemon.ErrMessageDone)
+	assert.Equal(t, v1alpha1.OutcomeCancelled, messageNow(t, svc).Outcome)
+}
+
+func TestStopMessage_EndsAtOnceABegunMessageOfAStoppedBot(t *testing.T) {
+	f := newFixture(t)
+	svc := workingOn(t, f)
+	_, err := svc.MessageEnvironment("reviewer", "m-1")
+	require.NoError(t, err)
+	reportSteps(t, svc, "t-1", step("s-1", v1alpha1.StepRunning, ""))
+	_, err = svc.SetStopped("reviewer", true)
+	require.NoError(t, err)
+
+	stopped, err := svc.StopMessage("reviewer", "m-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.OutcomeCancelled, stopped.Outcome)
+	assert.Equal(t, v1alpha1.StepCancelled, readSteps(t, svc).Steps[0].State)
+}
+
+func TestStopMessage_EndsAMessageThatWaits(t *testing.T) {
+	f := newFixture(t)
+	svc := f.start(t)
+	putBot(t, svc, "reviewer", "", "Reviews")
+	_, err := svc.GiveMessage("reviewer", "m-1", "review", nil, nil)
+	require.NoError(t, err)
+
+	stopped, err := svc.StopMessage("reviewer", "m-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.MessageDone, stopped.State)
+	assert.Equal(t, v1alpha1.OutcomeCancelled, stopped.Outcome)
+	_, err = svc.MessageEnvironment("reviewer", "m-1")
+	assert.ErrorIs(t, err, daemon.ErrMessageDone)
+}
+
+func TestSteps_TheHostsEndCancelsTheStepItLeftRunning(t *testing.T) {
+	f := newFixture(t)
+	svc := workingOn(t, f)
+	reportSteps(t, svc, "t-1", step("s-1", v1alpha1.StepRunning, ""))
+
+	svc.SetHost(v1alpha1.HostFailed, "", "gone")
+
+	assert.Equal(t, v1alpha1.StepCancelled, readSteps(t, svc).Steps[0].State)
+}
+
+// unwritable keeps the Bot's records from being written until the func it answers is called.
+func unwritable(t *testing.T, f *fixture) func() {
+	t.Helper()
+	dir := filepath.Dir(stepsFile(f))
+	require.NoError(t, os.Chmod(dir, 0o500))
+	restore := func() { require.NoError(t, os.Chmod(dir, 0o700)) }
+	t.Cleanup(restore)
+	return restore
+}
+
+func TestSteps_AReportSentAgainAfterAFailedWriteIsKept(t *testing.T) {
+	f := newFixture(t)
+	svc := workingOn(t, f)
+	done := hosting.StepsReport{Steps: []v1alpha1.StepContent{step("s-1", v1alpha1.StepDone, "output")}}
+	restore := unwritable(t, f)
+	_, err := svc.ReportSteps("child-1", "reviewer", "t-1", done)
+	require.ErrorIs(t, err, daemon.ErrNotKept)
+	_, err = svc.ReportSteps("child-1", "reviewer", "t-1", done)
+	require.ErrorIs(t, err, daemon.ErrNotKept, "a report that changes nothing owes the write still")
+	restore()
+
+	_, err = svc.ReportSteps("child-1", "reviewer", "t-1", done)
+
+	require.NoError(t, err)
+	got := readSteps(t, f.start(t)).Steps
+	require.Len(t, got, 1)
+	assert.Equal(t, "output", got[0].Output)
+}
+
+func TestSteps_AReadWritesWhatAFailedWriteOwes(t *testing.T) {
+	f := newFixture(t)
+	svc := workingOn(t, f)
+	restore := unwritable(t, f)
+	_, err := svc.ReportSteps("child-1", "reviewer", "t-1",
+		hosting.StepsReport{Steps: []v1alpha1.StepContent{step("s-1", v1alpha1.StepDone, "output")}})
+	require.ErrorIs(t, err, daemon.ErrNotKept)
+	require.Len(t, readSteps(t, svc).Steps, 1, "the read answers what is held")
+	restore()
+
+	readSteps(t, svc)
+
+	assert.Len(t, readSteps(t, f.start(t)).Steps, 1)
+}
+
+// sweeping runs the place's clock-driven work until the test ends.
+func sweeping(t *testing.T, svc daemon.Service) {
+	t.Helper()
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		svc.Run(ctx)
+	}()
+	t.Cleanup(func() {
+		stop()
+		<-done
+	})
+}
+
+func keptSteps(t *testing.T, f *fixture) string {
+	t.Helper()
+	data, err := os.ReadFile(stepsFile(f))
+	if errors.Is(err, os.ErrNotExist) {
+		return ""
+	}
+	require.NoError(t, err)
+	return string(data)
+}
+
+func TestSteps_AnOutputPastItsTimeLeavesTheDiskWithoutARead(t *testing.T) {
+	f := newFixture(t)
+	svc := workingOn(t, f)
+	reportSteps(t, svc, "t-1", step("s-1", v1alpha1.StepDone, "secret words"))
+	require.Contains(t, keptSteps(t, f), "secret words")
+
+	f.clock.Add(v1alpha1.StepOutputKept)
+	sweeping(t, f.start(t))
+
+	require.Eventually(t, func() bool { return !strings.Contains(keptSteps(t, f), "secret words") },
+		10*time.Second, 50*time.Millisecond)
+}
+
+func TestSteps_GoFromTheDiskWithTheirMessage(t *testing.T) {
+	for name, gone := range map[string]func(svc daemon.Service) error{
+		"taken": func(svc daemon.Service) error { return svc.TakeMessage("reviewer", "m-1") },
+		"forgotten": func(svc daemon.Service) error {
+			_, _, err := svc.EndForgottenMessages("reviewer", []string{"m-1"})
+			if err != nil {
+				return err
+			}
+			return svc.TakeMessage("reviewer", "m-1")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			svc := workingOn(t, f)
+			reportSteps(t, svc, "t-1", step("s-1", v1alpha1.StepDone, "output"))
+			_, err := svc.StopMessage("reviewer", "m-1")
+			require.NoError(t, err)
+			svc.SetHost(v1alpha1.HostFailed, "", "gone")
+			_, err = svc.MessageEnvironment("reviewer", "m-1")
+			require.ErrorIs(t, err, daemon.ErrMessageDone)
+			require.FileExists(t, stepsFile(f))
+
+			require.NoError(t, gone(svc))
+
+			assert.NoFileExists(t, stepsFile(f))
+		})
+	}
+}
+
+func TestSteps_OfATaskNotInHandAreDropped(t *testing.T) {
+	f := newFixture(t)
+	svc := workingOn(t, f)
+
+	reportSteps(t, svc, "t-9", step("s-9", v1alpha1.StepDone, "output"))
+
+	assert.Empty(t, readSteps(t, svc).Steps)
+}
+
+func TestSteps_RunningStepsLoseTheirOutputPastWhatAMessageKeeps(t *testing.T) {
+	svc := workingOn(t, newFixture(t))
+	full := strings.Repeat("a", v1alpha1.MaxStepOutput)
+	for i := range v1alpha1.MaxStepsOutput/v1alpha1.MaxStepOutput + 1 {
+		reportSteps(t, svc, "t-1", step(fmt.Sprintf("s-%d", i), v1alpha1.StepRunning, full))
+	}
+
+	got := readSteps(t, svc).Steps
+
+	assert.Empty(t, got[0].Output)
+	assert.Equal(t, full, got[1].Output)
 }

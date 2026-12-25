@@ -41,6 +41,8 @@ type stepLog struct {
 	Steps    []keptStep `json:"steps"`
 	Dropped  []string   `json:"dropped,omitempty"`
 
+	// unsaved says the state directory has yet to be written with what l holds.
+	unsaved bool
 	// readers counts the reads in hand, read is when the last one began or ended, and changed closes on
 	// the next change.
 	readers int
@@ -180,6 +182,17 @@ func (s *service) forgetStepsLocked(name, id string) {
 	}
 }
 
+// saveStepsLocked writes the steps of the message id to the state directory. A write that fails is owed,
+// so the next report, read or sweep writes it, whether or not it changes anything itself. s.mu is held.
+func saveStepsLocked(records *bot.MessageRecords, id string, l *stepLog) error {
+	l.unsaved = true
+	if err := records.KeepSteps(id, l.kept()); err != nil {
+		return fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+	l.unsaved = false
+	return nil
+}
+
 // settleStepsLocked settles the steps of the record's message, cancelling every running one once the
 // message is done, and keeps what changed. s.mu is held.
 func (s *service) settleStepsLocked(records *bot.MessageRecords, record bot.MessageRecord, l *stepLog, cancels func(keptStep) bool) error {
@@ -187,14 +200,12 @@ func (s *service) settleStepsLocked(records *bot.MessageRecords, record bot.Mess
 	if record.DoneAt != nil {
 		at = record.DoneAt.Truncate(time.Second)
 	}
-	if !l.settle(s.clock(), at, func(k keptStep) bool { return record.Outcome != "" || cancels != nil && cancels(k) }) {
+	if l.settle(s.clock(), at, func(k keptStep) bool { return record.Outcome != "" || cancels != nil && cancels(k) }) {
+		l.wake()
+	} else if !l.unsaved {
 		return nil
 	}
-	l.wake()
-	if err := records.KeepSteps(record.ID, l.kept()); err != nil {
-		return fmt.Errorf("%w: %v", ErrNotKept, err)
-	}
-	return nil
+	return saveStepsLocked(records, record.ID, l)
 }
 
 // ReportSteps takes the host instance's report of the steps of one Bot's task (STEPS-1, STEPS-2) and
@@ -223,14 +234,16 @@ func (s *service) ReportSteps(instance, name, task string, body hosting.StepsRep
 	}
 	now := s.opts.Now().UTC()
 	l.NewsAt = &now
+	before := l.Revision
 	if len(body.Steps) > 0 {
-		before := l.Revision
 		l.take(task, body.Steps, now)
-		if l.Revision != before {
-			l.wake()
-			if err := records.KeepSteps(record.ID, l.kept()); err != nil {
-				return false, fmt.Errorf("%w: %v", ErrNotKept, err)
-			}
+	}
+	if l.Revision != before {
+		l.wake()
+	}
+	if l.Revision != before || l.unsaved {
+		if err := saveStepsLocked(records, record.ID, l); err != nil {
+			return false, err
 		}
 	}
 	return l.watched(s.opts.Now()), nil
@@ -268,8 +281,9 @@ func (s *service) MessageSteps(ctx context.Context, name, id string, after *int6
 	if err != nil {
 		return v1alpha1.Steps{}, err
 	}
+	// The read answers what is held, whether or not the state directory takes it yet.
 	if err := s.settleStepsLocked(records, record, l, nil); err != nil {
-		return v1alpha1.Steps{}, err
+		s.log.Error("a message's steps are not kept", "bot", name, "message", id, "error", err)
 	}
 	if wait > 0 && after != nil && *after == l.Revision {
 		if s.waiters >= maxWaiters {
@@ -337,15 +351,13 @@ func (s *service) StopMessage(name, id string) (v1alpha1.Message, error) {
 	if err != nil {
 		return v1alpha1.Message{}, err
 	}
+	// A stopped Bot has no host for its task and none in hand, so no host is there to end it.
+	noHost := s.stops[name] == stopDone && s.activity[name].message() != id
 	switch {
 	case record.Outcome != "":
-	case record.StartedAt == nil:
-		if err := bot.DropMessage(filepath.Join(InboxDir(s.opts.StateDir), name), id); err != nil {
-			return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrNotKept, err)
-		}
-		s.forgetEnvironmentLocked(name, id)
-		if err := errors.Join(s.dropFilesLocked(name, id), records.Finish(id, agent.OutcomeStopped, "", s.clock())); err != nil {
-			return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrNotKept, err)
+	case record.StartedAt == nil || noHost:
+		if err := s.endStoppedLocked(records, name, id); err != nil {
+			return v1alpha1.Message{}, err
 		}
 		if record, err = records.Get(id); err != nil {
 			return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrNotKept, err)
@@ -367,6 +379,20 @@ func (s *service) StopMessage(name, id string) (v1alpha1.Message, error) {
 	m := message(record)
 	m.NewsAt = s.newsLocked(records, name, id)
 	return m, nil
+}
+
+// endStoppedLocked ends the message id of the Bot name as stopped, so its task never begins, or begins
+// no more. s.mu is held.
+func (s *service) endStoppedLocked(records *bot.MessageRecords, name, id string) error {
+	if err := bot.DropMessage(filepath.Join(InboxDir(s.opts.StateDir), name), id); err != nil {
+		return fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+	s.forgetEnvironmentLocked(name, id)
+	if err := errors.Join(s.dropFilesLocked(name, id), records.Finish(id, agent.OutcomeStopped, "", s.clock())); err != nil {
+		return fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+	s.endStepsLocked(name, id, func(string) bool { return true })
+	return nil
 }
 
 // stoppingLocked are the messages of the Bot name whose task the host is to stop, those done since let
@@ -429,7 +455,13 @@ func (s *service) sweepStepsLocked() {
 	for key, l := range s.steps {
 		name, id, _ := strings.Cut(key, "/")
 		records, record, err := s.recordLocked(name, id)
-		if l.watched(now) || err == nil && (records == nil || record.Outcome == "") {
+		// A log whose first write failed is in no file the walk above reads.
+		if err == nil && l.unsaved {
+			if failed := s.settleStepsLocked(records, record, l, nil); failed != nil {
+				s.log.Error("a message's steps are not kept", "bot", name, "message", id, "error", failed)
+			}
+		}
+		if err == nil && l.unsaved || l.watched(now) || err == nil && (records == nil || record.Outcome == "") {
 			continue
 		}
 		delete(s.steps, key)

@@ -61,7 +61,7 @@ Each case is a subtest of `TestServer`.
 | USAGE-1 | `USAGE-1/a usage report is taken, a body that is none is refused, and another host's bot is unknown_bot`. `TestCheckUsage_USAGE1` holds the rule for a report's members |
 | USAGE-3 | None: the reference keeps no accounts. The daemon's own tests hold it (`internal/daemon/accountusage_internal_test.go`) |
 | STEPS-1 | `STEPS-1/a report of the task in hand is kept for its message, and a bad one or another host's bot is refused`. The client's part is its own tests' |
-| STEPS-2 | `STEPS-2/an ended step changes no more, and the task's end cancels a running one`. The sizes of interface 12's STEPS-4 are the daemon's own tests' (`internal/daemon/`) |
+| STEPS-2 | `STEPS-2/an ended step changes no more, and the task's end cancels a running one`. `STEPS-2/a task keeps 200 steps and 256 KiB of output, running steps among them` holds the sizes of interface 12's STEPS-4 |
 | STEPS-3 | `STEPS-3/a report is answered watched while the message's steps are read` |
 | STEPS-4 | `STEPS-4/a stopped message whose task began is named in its Bot's assignment`. That the host stops it is the host client's own tests' |
 | ENV-4 | None: the reference keeps no message's end. The daemon's own tests hold it (`internal/daemon/messages_test.go`) |

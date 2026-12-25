@@ -10,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { useEnv } from "./env";
+import { type SeatsEnv, useEnv } from "./env";
 import type { Seat, SeatsPort } from "./port";
 import { SeatStep, type SeatStepOf } from "./steps";
 import type { Word } from "./words";
@@ -102,32 +102,29 @@ export function SeatsScreen({
 }
 
 // Where a seat stands, in the words of the app.
-export function useStanding() {
-  const { t } = useEnv();
-  return (seat: Seat) => {
-    const { bot, request, waiting } = seat;
-    return [
-      seat.job,
-      seat.state === "filled" && bot
-        ? t("seat.state.filled", { bot: bot.name, owner: bot.owner })
-        : seat.state === "asked" || seat.state === "applied"
-          ? t(`seat.state.${seat.state}`, { member: request?.member ?? "" })
-          : t("seat.state.open"),
-      bot?.declinedVersion !== undefined && t("seat.declined"),
-      seat.teamsApart.length > 0 &&
-        t("seat.teamsApart", { teams: seat.teamsApart.join(", ") }),
-      seat.state !== "filled" &&
-        waiting &&
-        waiting.tasks + waiting.messages > 0 &&
-        t("seat.waits", {
-          tasks: String(waiting.tasks),
-          messages: String(waiting.messages),
-        }),
-      seat.leftOut > 0 && t("seat.leftOut", { count: String(seat.leftOut) }),
-    ]
-      .filter(Boolean)
-      .join(", ");
-  };
+export function standing(t: SeatsEnv["t"], seat: Seat) {
+  const { bot, request, waiting } = seat;
+  return [
+    seat.job,
+    seat.state === "filled" && bot
+      ? t("seat.state.filled", { bot: bot.name, owner: bot.owner })
+      : seat.state === "asked" || seat.state === "applied"
+        ? t(`seat.state.${seat.state}`, { member: request?.member ?? "" })
+        : t("seat.state.open"),
+    bot?.declinedVersion !== undefined && t("seat.declined"),
+    seat.teamsApart.length > 0 &&
+      t("seat.teamsApart", { teams: seat.teamsApart.join(", ") }),
+    seat.state !== "filled" &&
+      waiting &&
+      waiting.tasks + waiting.messages > 0 &&
+      t("seat.waits", {
+        tasks: String(waiting.tasks),
+        messages: String(waiting.messages),
+      }),
+    seat.leftOut > 0 && t("seat.leftOut", { count: String(seat.leftOut) }),
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 type Kind = Exclude<SeatStepOf["kind"], "create">;
@@ -140,7 +137,7 @@ const STEPS: Record<Seat["state"], Kind[]> = {
   filled: ["terms", "remove", "delete"],
 };
 
-const LABEL: Record<Kind, Word> = {
+export const LABEL: Record<Kind, Word> = {
   view: "seat.view",
   terms: "seat.terms",
   ask: "seat.ask",
@@ -150,6 +147,18 @@ const LABEL: Record<Kind, Word> = {
   remove: "seat.remove",
   delete: "seat.delete",
 };
+
+// The steps offered of a seat. One that names a request or a bot waits for
+// it to be told.
+export function stepsOf(seat: Seat, mayKeep: boolean): Kind[] {
+  const can = (kind: Kind) =>
+    kind === "approve" || kind === "refuse" || kind === "takeBack"
+      ? seat.request !== undefined
+      : kind === "remove"
+        ? seat.bot !== undefined
+        : true;
+  return ["view", ...(mayKeep ? STEPS[seat.state].filter(can) : [])];
+}
 
 function Row({
   seat,
@@ -163,24 +172,13 @@ function Row({
   show: (seat: Seat) => void;
 }) {
   const { t } = useEnv();
-  const standing = useStanding();
-  // A step that names a request or a bot waits for it to be told.
-  const can = (kind: Kind) =>
-    kind === "approve" || kind === "refuse" || kind === "takeBack"
-      ? seat.request !== undefined
-      : kind === "remove"
-        ? seat.bot !== undefined
-        : true;
-  const steps: Kind[] = [
-    "view",
-    ...(mayKeep ? STEPS[seat.state].filter(can) : []),
-  ];
+  const steps = stepsOf(seat, mayKeep);
   return (
     <li className="flex min-h-14.5 items-center gap-3 px-4 py-2">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-semibold">{seat.name}</span>
         <span className="text-xs wrap-anywhere text-muted-foreground">
-          {standing(seat)}
+          {standing(t, seat)}
         </span>
       </div>
       <DropdownMenu>

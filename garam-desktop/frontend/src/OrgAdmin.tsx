@@ -19,14 +19,12 @@ import type { Joined } from "./organization";
 import type { Core } from "./place";
 import { RegistrationState } from "./registeredBots";
 import { Permissions } from "./Permissions";
-import { Seats } from "./Seats";
 import { useRead } from "./useRead";
 
 export const SECTIONS = {
   overview: "admin.overview",
   members: "settings.members",
   bots: "admin.bots",
-  seats: "seat.title",
   products: "menu.products",
   requests: "admin.requests",
   access: "admin.access",
@@ -130,7 +128,6 @@ export function OrgAdmin({
         {section === "bots" && (
           <Computers core={core} org={org.id} orgBots={orgBots} />
         )}
-        {section === "seats" && <Seats core={core} org={org.id} />}
         {section === "products" && <OProducts core={core} org={org.id} />}
         {section === "requests" && <OrgRequests core={core} org={org.id} />}
         {section === "access" && (

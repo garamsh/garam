@@ -9,11 +9,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { OrgAdmin } from "./OrgAdmin";
 import type { Core } from "./place";
 import { seatsPort } from "./seatsPort";
 import { stubCore } from "./stubCore";
-import { Teams } from "./Teams";
+import { Teams, useSeatList } from "./Teams";
 
 afterEach(cleanup);
 
@@ -36,17 +35,23 @@ const seat = (over: Record<string, unknown> = {}) =>
     ...over,
   }) as unknown as Seat;
 
+// The list of the organization's bots, as the Teams screen shows it,
+// with its seats above.
+function Bots() {
+  return <>{useSeatList()}</>;
+}
+
 const manage = (core: Core) =>
   render(
-    <OrgAdmin
+    <Teams
       core={core}
-      org={{ id: "o1", name: "Acme", joinedAt: "", registered: [] }}
-      role="admin"
-      section="seats"
+      org="o1"
+      part="bots"
       show={() => {}}
-      orgBots={() => {}}
-      changed={() => {}}
-    />,
+      showMember={() => {}}
+    >
+      <Bots />
+    </Teams>,
   );
 
 // Picks a step from the menu of the one seat listed.

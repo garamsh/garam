@@ -20,6 +20,7 @@ import { botStateWord, clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
 import { usePolled } from "./usePolled";
 import { useRead } from "./useRead";
+import { useSeatList } from "./Teams";
 
 type OrgBotsProps = {
   core: Core;
@@ -91,6 +92,7 @@ function Bots({
     );
   }, [core, org.id]);
   const placed = useRead(readPlaced);
+  const seatList = useSeatList();
   const [chosen, setChosen] = useHeld<string | undefined>(
     { org: org.id, screen: "bots", id: "open" },
     undefined,
@@ -263,6 +265,7 @@ function Bots({
   };
   const above = (
     <>
+      {seatList}
       <BotUsage core={core} org={org.id} />
       {/* One line, for the first read that failed; what the other
           read is listed. */}

@@ -13,8 +13,6 @@ export const seatsEn = {
   "seat.accept.model": "Model",
   "seat.accept.modelDefault": "Default model",
   "seat.accept.newBot": "A new bot",
-  "seat.accept.seen":
-    "The organization sees the bot's and owner's names, the AI's company and model, how it is isolated, whether it is on, when you opened its chat for the organization, and what it writes there. Which account you chose is not sent",
   "seat.accept.title": "Accept the seat of {organization}",
   "seat.add": "Add seat",
   "seat.approve": "Approve",
@@ -22,8 +20,6 @@ export const seatsEn = {
   "seat.ask": "Ask",
   "seat.ask.title": "Ask for the {name} seat",
   "seat.cancel": "Cancel",
-  "seat.change.after": "After",
-  "seat.change.before": "Before",
   "seat.confirm.choose": "Choose a member",
   "seat.confirm.member": "Member",
   "seat.create.title": "Add a seat",
@@ -31,10 +27,8 @@ export const seatsEn = {
   "seat.declined": "declined the changed instructions",
   "seat.delete": "Delete seat",
   "seat.delete.title": "Delete the {name} seat?",
-  "seat.draft.about": "About",
   "seat.draft.instructions": "Instructions",
   "seat.draft.job": "Job",
-  "seat.draft.keeps": "The organization does not collect what the bot learns",
   "seat.draft.name": "Name",
   "seat.draft.teams": "Teams",
   "seat.failed": "It could not be done: {reason}",
@@ -51,8 +45,6 @@ export const seatsEn = {
   "seat.refuse": "Refuse application",
   "seat.refuse.title": "Refuse {member}'s application?",
   "seat.remove": "Remove bot",
-  "seat.remove.title": "Remove {bot} from the seat?",
-  "seat.request.onDesktop": "Accept in the desktop app",
   "seat.rights": "Rights",
   "seat.rights.app_connection": "Connector",
   "seat.rights.byHand": "Policy, written by hand",
@@ -79,13 +71,10 @@ export const seatsEn = {
   "seat.waiting.next": "{count} open tasks go to the next bot",
   "seat.waits": "{tasks} tasks and {messages} messages waiting",
   "inbox.reasonSeat": "Seat",
-  "seat.accept.reach":
-    "A bot that is deceived can use the AI sign-in and reach what that account has connected, such as connectors",
   "seat.apply": "Apply",
   "seat.apply.new": "Apply for a new seat",
   "seat.apply.seat": "Apply for a seat",
   "seat.apply.title": "Apply for the {name} seat",
-  "seat.delete.bot": "{bot} leaves the seat",
   "seat.request.changed":
     "{organization} changed the instructions of the '{name}' seat",
   "seat.request.subject": "{organization} asks you to take the '{name}' seat",
@@ -101,4 +90,21 @@ export const seatsEn = {
   "error.registeredbot.developer_mode":
     "A PC in developer mode accepts no seat",
   "error.registeredbot.personal": "That bot can’t be connected to the seat",
+  "seat.accept.seen":
+    "The organization sees this bot's name, owner, AI, whether it is on, and what it writes there",
+  "seat.accept.reach":
+    "A bot deceived by what it reads may reach whatever is connected to this AI account",
+  "seat.accept.more": "Details",
+  "seat.accept.seenAll":
+    "The organization sees the bot's and owner's names, the AI company and model, whether it is isolated, whether it is on or off, when a chat for the organization was opened, and what it writes to the organization",
+  "seat.accept.notSent": "Which account you chose is not sent",
+  "seat.vacant": "Empty seats {count}",
+  "seat.change.added": "Added",
+  "seat.change.removed": "Removed",
+  "seat.request.onDesktop": "You can accept in the PC app",
+  "seat.request.onApp": "Accept in the app",
+  "seat.request.download": "Download it if the app does not open",
+  "seat.applied.subject": "{member} applied for the '{name}' seat",
+  "seat.delete.bot": "'{bot}' leaves the seat",
+  "seat.remove.title": "Take {bot} out of the seat?",
 } as const;

@@ -102,7 +102,6 @@ test("Admin opens its sections from its menu and its cards, Products among them"
     "Overview",
     "Members",
     "Bot clusters",
-    "Seats",
     "Products",
     "Requests",
     "Access log",

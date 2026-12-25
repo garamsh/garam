@@ -168,3 +168,47 @@ test("lists a request by what it asks, among what waits on the person", async ()
     asked.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
 });
+
+test("answers an application for a seat the person keeps", async () => {
+  const refuseSeatApplication = vi.fn(async () => {});
+  const applied = seat({
+    organization: undefined,
+    state: "applied" as SeatView["state"],
+    name: "Support",
+    job: "Answers",
+    version: 2,
+    request: {
+      id: "r7",
+      member: "grn:iam:acme:user/mina",
+      byOrganization: false,
+      version: 2,
+      at: "2026-12-21T09:00:00Z",
+    },
+  } as Partial<SeatView>);
+  const core = stubCore({
+    checkPermissions: (async (_org: string, checks: object[]) =>
+      checks.map((check) => ({ ...check, decision: "allow" }))) as never,
+    seats: async () => [],
+    orgSeats: (async () => [applied]) as never,
+    members: (async () => [
+      { id: "grn:iam:acme:user/mina", name: "Mina" },
+    ]) as never,
+    refuseSeatApplication,
+  });
+  render(
+    <Inbox
+      core={core}
+      seats={core}
+      keeper={core}
+      organizations={new Map([["o1", "Acme"]])}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Support/ }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Refuse application" }),
+  );
+  await waitFor(() =>
+    expect(refuseSeatApplication).toHaveBeenCalledWith("o1", "r7", 2),
+  );
+});

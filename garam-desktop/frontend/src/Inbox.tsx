@@ -1,4 +1,5 @@
 import { InboxGroupHeading, InboxRule } from "@garam/design/components/inbox";
+import { SeatApplication } from "@garam/design/seats/application";
 import { InboxTabs } from "@garam/design/inbox/heading";
 import { InboxEmpty, NoticeList } from "@garam/design/inbox/notice-list";
 import {
@@ -65,6 +66,12 @@ import {
   seatWaits,
 } from "./InboxSeat";
 import {
+  type Application,
+  readApplications,
+  SEATS_CHANGED,
+} from "./applications";
+import { seatsPort, useSeatsEnv } from "./seatsPort";
+import {
   ChatRow,
   Compose,
   type Counterpart,
@@ -110,6 +117,9 @@ import { usePolled } from "./usePolled";
 // Without a read of the registrations no bot is an organization's.
 const noRegistrations = async (): Promise<Registration[]> => [];
 const noSeats = async (): Promise<SeatView[]> => [];
+const noApplications = async (): ReturnType<typeof readApplications> => ({
+  list: [],
+});
 
 // The participant standing for an organization's members, as the core
 // names it (ADR-0258).
@@ -145,7 +155,8 @@ type Notice =
   | { answer: Conversation }
   | { cowork: document.TaskNotice }
   | { orgMail: OrgMail }
-  | { seat: SeatView };
+  | { seat: SeatView }
+  | { application: Application };
 
 const noticeKey = (notice: Notice) =>
   "ask" in notice
@@ -162,9 +173,11 @@ const noticeKey = (notice: Notice) =>
               ? `orgMail:${notice.orgMail.id}`
               : "seat" in notice
                 ? `seat:${seatKey(notice.seat)}`
-                : "cowork" in notice
-                  ? `cowork:${notice.cowork.org ?? ""}/${notice.cowork.id}`
-                  : `answer:${notice.answer.with}`;
+                : "application" in notice
+                  ? `application:${notice.application.org}/${notice.application.seat.id}`
+                  : "cowork" in notice
+                    ? `cowork:${notice.cowork.org ?? ""}/${notice.cowork.id}`
+                    : `answer:${notice.answer.with}`;
 
 const needsYou = (notice: Notice) =>
   !("answer" in notice) && !("orgMail" in notice) && !("cowork" in notice);
@@ -203,7 +216,7 @@ const reasonOf = (notice: Notice): Reason =>
           ? "orgMail"
           : "cowork" in notice
             ? "cowork"
-            : "seat" in notice
+            : "seat" in notice || "application" in notice
               ? "seat"
               : "answer";
 
@@ -348,6 +361,7 @@ function InboxOf({
   olderOrgMail = noOrgMail,
   orgMailOf,
   seats,
+  keeper,
   registrations = noRegistrations,
   cowork,
   account,
@@ -376,6 +390,9 @@ function InboxOf({
   // The seats of the organizations, and their answers; without it no
   // request for one is shown.
   seats?: SeatCore;
+  // Reads and answers the applications for the seats the person keeps;
+  // without it none is shown.
+  keeper?: Core;
   // This PC's registrations, which say whose bot each registered one is.
   registrations?: () => Promise<Registration[]>;
   // The organizations this PC joined, for the organization of a message.
@@ -409,6 +426,18 @@ function InboxOf({
   const connectors = usePolled(core.connectors).data;
   const orgMailRead = usePolled(orgMail);
   const seatsRead = usePolled(seats ? seats.seats : noSeats);
+  const keptOrgs = [...organizations.keys()].join(" ");
+  const applications = usePolled(
+    useCallback(
+      () =>
+        keeper
+          ? readApplications(keeper, keptOrgs ? keptOrgs.split(" ") : [])
+          : noApplications(),
+      [keeper, keptOrgs],
+    ),
+  );
+  const seatsEnv = useSeatsEnv();
+  const seatPort = useMemo(() => keeper && seatsPort(keeper), [keeper]);
   const calls = cowork?.tasks;
   const alone = useOrgsAlone(
     useCallback(
@@ -542,6 +571,9 @@ function InboxOf({
         ...(seatsRead.data ?? [])
           .filter(seatWaits)
           .map((one) => ({ seat: one })),
+        ...(applications.data?.list ?? []).map((one) => ({
+          application: one,
+        })),
         // A bot's answer in Chat: the chat's last word is the bot's.
         ...(chats.data ?? [])
           .filter((one) => isBot(one.with) && one.last.sender === one.with)
@@ -630,7 +662,8 @@ function InboxOf({
         (one) =>
           ("cowork" in one && one.cowork.org === only) ||
           ("orgMail" in one && one.orgMail.organization === only) ||
-          ("seat" in one && one.seat.organization === only),
+          ("seat" in one && one.seat.organization === only) ||
+          ("application" in one && one.application.org === only),
       )
     : notices;
   const retry = (org: string) => {
@@ -756,9 +789,11 @@ function InboxOf({
                 ? one.orgMail.organization
                 : "seat" in one
                   ? one.seat.organization
-                  : "cowork" in one
-                    ? one.cowork.by.id
-                    : one.answer.with;
+                  : "application" in one
+                    ? one.application.org
+                    : "cowork" in one
+                      ? one.cowork.by.id
+                      : one.answer.with;
   const noticeFrom = (one: Notice) => {
     const id = noticeSender(one);
     if ("cowork" in one) {
@@ -775,7 +810,7 @@ function InboxOf({
         ),
       };
     }
-    if ("seat" in one) {
+    if ("seat" in one || "application" in one) {
       const name = organizations.get(id) ?? id;
       return {
         sender: name,
@@ -950,6 +985,11 @@ function InboxOf({
   const unread = tasks.open.data?.orgsUnread || tasks.done.data?.orgsUnread;
   const task =
     found ?? (unread && seen && selected === taskKey(seen) ? seen : undefined);
+  const applicationsFailure =
+    applications.failure ??
+    (applications.data?.failure === undefined
+      ? undefined
+      : message(applications.data.failure, t));
   const readFailure =
     failure ??
     (mine
@@ -963,7 +1003,8 @@ function InboxOf({
         grants.failure ??
         chats.failure ??
         orgMails.failure ??
-        seatsRead.failure)
+        seatsRead.failure ??
+        applicationsFailure)
       : undefined);
   const shown: Tab = mine ? tab : "notifications";
   const noticesRead = !!(
@@ -976,6 +1017,7 @@ function InboxOf({
     orgMails.data &&
     // Seats that cannot be read hold back nothing else.
     (seatsRead.data || seatsRead.failure) &&
+    (applications.data || applications.failure) &&
     (!calls || pageNotices.data)
   );
   // A list not yet read has no number: its none is not known.
@@ -1010,9 +1052,12 @@ function InboxOf({
                   ? one.orgMail.sentAt
                   : "seat" in one
                     ? seatAt(one.seat)
-                    : "cowork" in one
-                      ? one.cowork.at
-                      : one.answer.last.sentAt;
+                    : "application" in one
+                      ? // The platform says no time of an application.
+                        ""
+                      : "cowork" in one
+                        ? one.cowork.at
+                        : one.answer.last.sentAt;
     return (
       <Row
         current={selected === noticeKey(one) && !composing}
@@ -1059,20 +1104,25 @@ function InboxOf({
                       })
                     : "orgMail" in one
                       ? one.orgMail.subject
-                      : "seat" in one
-                        ? t(
-                            one.seat.state === "filled"
-                              ? "seat.request.changed"
-                              : "seat.request.subject",
-                            {
-                              organization:
-                                shownAs.sender ?? one.seat.organization,
-                              name: one.seat.terms.name,
-                            },
-                          )
-                        : "cowork" in one
-                          ? one.cowork.title || t("inbox.untitled")
-                          : firstLine(one.answer.last.body)
+                      : "application" in one
+                        ? t("seat.applied.subject", {
+                            member: one.application.seat.request!.member,
+                            name: one.application.seat.name,
+                          })
+                        : "seat" in one
+                          ? t(
+                              one.seat.state === "filled"
+                                ? "seat.request.changed"
+                                : "seat.request.subject",
+                              {
+                                organization:
+                                  shownAs.sender ?? one.seat.organization,
+                                name: one.seat.terms.name,
+                              },
+                            )
+                          : "cowork" in one
+                            ? one.cowork.title || t("inbox.untitled")
+                            : firstLine(one.answer.last.body)
         }
         sender={shownAs.sender}
         organization={shownAs.organization}
@@ -1083,12 +1133,14 @@ function InboxOf({
               ? one.orgMail.organization
               : "seat" in one
                 ? one.seat.organization
-                : undefined
+                : "application" in one
+                  ? one.application.org
+                  : undefined
         }
         note={shownAs.note}
         reason={t(reasonWord(one))}
         sentAt={at}
-        when={sentWhen(at, new Date(), format)}
+        when={at ? sentWhen(at, new Date(), format) : ""}
         dot={
           needsYou(one)
             ? t("inbox.needs")
@@ -1536,6 +1588,23 @@ function InboxOf({
                 />
               )}
               {"orgMail" in notice && <OrgMailRead mail={notice.orgMail} />}
+              {"application" in notice && seatPort && (
+                <SeatApplication
+                  key={noticeKey(notice)}
+                  env={seatsEnv}
+                  port={seatPort}
+                  org={notice.application.org}
+                  organization={
+                    organizations.get(notice.application.org) ??
+                    notice.application.org
+                  }
+                  seat={notice.application.seat}
+                  done={() => {
+                    applications.refresh();
+                    dispatchEvent(new Event(SEATS_CHANGED));
+                  }}
+                />
+              )}
               {"seat" in notice && seats && (
                 <InboxSeat
                   key={seatKey(notice.seat)}
@@ -1548,6 +1617,7 @@ function InboxOf({
                   bots={ownBots}
                   done={() => {
                     seatsRead.refresh();
+                    dispatchEvent(new Event(SEATS_CHANGED));
                     // The count beside the menu is read again with it.
                     dispatchEvent(new Event(TASK_CHANGED));
                   }}

@@ -45,7 +45,8 @@ export function seatsPort(core: Core): SeatsPort {
       );
       return answer?.decision !== "deny";
     },
-    create: (org, draft) => core.createSeat(org, draft),
+    // What the seat is for serves as its introduction too.
+    create: (org, draft) => core.createSeat(org, { ...draft, about: "" }),
     setTeams: (org, seat, teams) => core.setSeatTeams(org, seat, teams),
     apply: (org, of) =>
       core.applyForSeat(

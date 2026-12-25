@@ -359,7 +359,11 @@ function Screens({ core }: { core: Core }) {
   const [yoursPartial, setYoursPartial] = useState(false);
   const yours = useYoursCount(core.tasks, shown, setYoursPartial);
   const held = useHeldCount(core, shown);
-  const seatsAsking = useSeatCount(signedIn ? core : undefined, shown);
+  const seatsAsking = useSeatCount(
+    signedIn ? core : undefined,
+    shown,
+    orgs.map((one) => one.id).join(" "),
+  );
   const { count: unread, read: unreadChats } = useUnreadChats(
     core,
     shown,
@@ -1300,6 +1304,7 @@ function Screens({ core }: { core: Core }) {
                       olderOrgMail={signedIn ? orgMailCore.older : undefined}
                       orgMailOf={signedIn ? orgMailCore.ofOrg : undefined}
                       seats={signedIn ? core : undefined}
+                      keeper={signedIn ? core : undefined}
                       organizations={orgNames}
                       registrations={core.registrations}
                       cowork={core}

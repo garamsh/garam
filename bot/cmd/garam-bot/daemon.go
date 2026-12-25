@@ -325,6 +325,12 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	if err != nil {
 		return fmt.Errorf("start the place: %w", err)
 	}
+	// Before the socket, through which a Bot could be made: only the Bots the place already holds
+	// take the browser folders named after theirs.
+	launcher := newBrowserLauncher(cfg)
+	if err := launcher.Adopt(svc.Identities()); err != nil {
+		return fmt.Errorf("take over the Bots' browser folders: %w", err)
+	}
 	if cfg.admitDir != "" {
 		if err := daemon.UnshareSocketDir(cfg.apiSocket, cfg.socketGroup >= 0); err != nil {
 			return err
@@ -370,7 +376,6 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	// The browser of a Bot's screen target runs in a sandbox of the host sandbox's own kind, so it is
 	// offered where that provider is linked; the pin's manager is given it once the pin is read.
 	var screens *daemon.ScreenHub
-	launcher := newBrowserLauncher(cfg)
 	if slices.ContainsFunc(workspaces, func(p daemon.WorkspaceProvider) bool { return p.Name == hostProvider }) {
 		screens = daemon.NewScreenHub(launcher, daemon.DefaultScreenRound)
 		defer screens.Close()
@@ -402,11 +407,9 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		<-hosted
 	}()
 	go svc.Run(ctx)
-	pin, err := startBrowserPin(ctx, cfg.browser, svc, cfg.options.Logger)
-	if err != nil {
+	if err := startBrowserPin(ctx, launcher, svc); err != nil {
 		return errors.Join(err, listener.Close())
 	}
-	launcher.pin.Store(pin)
 	admission := daemon.NewAdmission(daemon.AdmissionOptions{
 		Dir:         cfg.admitDir,
 		Static:      append([]int{os.Geteuid()}, cfg.admitUIDs...),
@@ -419,7 +422,8 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	go admission.Run(ctx)
 	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
 		daemon.WithMemory(daemon.NewMemory(svc, workspaces)),
-		daemon.WithRunRecords(daemon.NewRunRecords(svc, workspaces)), daemon.WithScreens(screens)))
+		daemon.WithRunRecords(daemon.NewRunRecords(svc, workspaces)), daemon.WithScreens(screens),
+		daemon.WithFolders(daemon.NewFolders(svc, workspaces, launcher, screens))))
 }
 
 // stopRenewals is how long a stop waits for a login that is being renewed, longer than any engine takes to

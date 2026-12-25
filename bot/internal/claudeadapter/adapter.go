@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/agenthome"
@@ -56,7 +57,8 @@ type Config struct {
 
 // harness is the claude-code harness an agentserver.Server runs.
 type harness struct {
-	cfg Config
+	cfg     Config
+	suggest *suggestions
 }
 
 type session struct {
@@ -72,6 +74,7 @@ type session struct {
 	// resumable is whether the harness's own session of claude has a turn to continue. Runs are one
 	// at a time, so only the running one reads or writes it.
 	resumable bool
+	suggest   *suggestions
 }
 
 // New returns the adapter: agent/v1alpha1 served for one workspace, running Claude Code.
@@ -89,7 +92,7 @@ func New(cfg Config) *agentserver.Server {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
 
-	return agentserver.New(&harness{cfg: cfg}, agentserver.Config{Token: cfg.Token, Log: cfg.Log})
+	return agentserver.New(&harness{cfg: cfg, suggest: &suggestions{}}, agentserver.Config{Token: cfg.Token, Log: cfg.Log})
 }
 
 func (h *harness) Info() v1alpha1.Info {
@@ -115,7 +118,7 @@ func (h *harness) Start(spec v1alpha1.SessionSpec) (agentserver.Session, error) 
 	if err != nil {
 		return nil, err
 	}
-	s := &session{cfg: h.cfg, spec: spec, dir: dir, tools: map[string]*harnessproxy.Proxy{}, claude: uuid()}
+	s := &session{cfg: h.cfg, spec: spec, dir: dir, tools: map[string]*harnessproxy.Proxy{}, claude: uuid(), suggest: h.suggest}
 	if err := s.start(); err != nil {
 		s.Close()
 		return nil, err
@@ -266,6 +269,10 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 	if instructions != "" {
 		args = append(args, "--append-system-prompt", instructions)
 	}
+	asks := task.Suggest && s.suggest.supported(ctx, s.cfg.Command, s.harnessEnv(nil))
+	if asks {
+		args = append(args, suggestFlag, "true")
+	}
 	runs, release := loginrenewal.After(ctx)
 	defer release()
 	cmd := exec.CommandContext(runs, s.cfg.Command, args...)
@@ -282,8 +289,22 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 	if err := cmd.Start(); err != nil {
 		return failed("the harness cannot start: " + err.Error())
 	}
-	end := readStream(out, s.cfg.Log.With("task", task.ID), task.Conversation != "", emit)
+	var late *time.Timer
+	var reported func()
+	if asks {
+		// The harness exits once it has made its suggestion, so the task's end waits for that no longer
+		// than suggestWait.
+		reported = func() {
+			if late == nil {
+				late = time.AfterFunc(suggestWait, func() { _ = run.stop() })
+			}
+		}
+	}
+	end := readStream(out, s.cfg.Log.With("task", task.ID), task.Conversation != "", emit, reported)
 	werr := cmd.Wait()
+	if late != nil {
+		late.Stop()
+	}
 	close(run.ended)
 	if ctx.Err() != nil || !end.Seen {
 		// A harness that did not end by itself may have left a command running, which would write in the
@@ -291,6 +312,10 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 		run.kill()
 	}
 	if end.Seen {
+		if asks && end.Suggestion != "" && ctx.Err() == nil {
+			emit(v1alpha1.Event{Type: v1alpha1.EventSuggestion, Text: end.Suggestion})
+		}
+
 		return end
 	}
 	end.Silent, end.Killed = true, bySignal(werr)

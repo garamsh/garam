@@ -105,6 +105,11 @@ func hostedPart(reports *reports, pc func() bool) func(*service, *v1alpha1.Bot) 
 			return messageEnvironments{client: reports.client, bot: bot.Name}
 		}
 		part.options.Files = func(BotRef) FileSource { return messageFiles{client: reports.client, bot: bot.Name} }
+		part.options.Suggestions = func(BotRef) func(context.Context, string, string) error {
+			return func(ctx context.Context, message, text string) error {
+				return reports.client.put(ctx, suggestionPath(bot.Name, message), hosting.Suggestion{Text: text})
+			}
+		}
 	}
 }
 
@@ -317,6 +322,11 @@ func (m messageFiles) Files(ctx context.Context, message string) ([]hosting.Mess
 // filesPath is the path of the files of the bot's message.
 func filesPath(bot, message string) string {
 	return hosting.BotsPath + url.PathEscape(bot) + hosting.MessagesSegment + url.PathEscape(message) + hosting.FilesSuffix
+}
+
+// suggestionPath is the path of the suggestion of the bot's message.
+func suggestionPath(bot, message string) string {
+	return hosting.BotsPath + url.PathEscape(bot) + hosting.MessagesSegment + url.PathEscape(message) + hosting.SuggestionSuffix
 }
 
 // environmentPath is the path of the environment of the bot's message.

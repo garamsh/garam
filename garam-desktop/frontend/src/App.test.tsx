@@ -37,6 +37,7 @@ import {
   MemoryState,
   type OpenedChat,
   StartOutcome,
+  DeleteStep,
 } from "./place";
 
 stubLocalStorage();
@@ -146,7 +147,26 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},
   restart: async () => {},
-  deleteBot: async () => ({ deleted: true, afterCurrentUnsupported: false }),
+  deleteBot: async () => ({
+    deleted: true,
+    afterCurrentUnsupported: false,
+    trashUnavailable: false,
+    left: DeleteStep.$zero,
+    mounted: false,
+    kept: { keptBy: "", botRemoved: false },
+  }),
+  openBotFolders: async () => {},
+  leftFolders: async () => [],
+  checkDelete: async () => ({
+    tooOld: false,
+    trashUnavailable: false,
+    mounted: false,
+  }),
+  leftFolderSize: async () => 0,
+  removeLeftFolders: async () => ({
+    trashUnavailable: false,
+    mounted: false,
+  }),
   memory: async () => ({ state: MemoryState.MemoryRead, lines: [], files: [] }),
   forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
   screenTargets: async () => [],

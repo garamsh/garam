@@ -9901,6 +9901,8 @@ export interface components {
             messages: components["schemas"]["ChatMessage"][];
             /** @description Whether the other participant is still one, or the group still the caller's, so that a message to them is accepted. The caller's own `iam:chat.post` is separate. */
             canPost: boolean;
+            /** @description What the bot's harness suggests the caller says after its newest answer, one line, on the latest page of the caller's own conversation with a bot. It is stored nowhere, so it may be absent at any later read, and no other person reads it. */
+            suggestion?: string;
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };

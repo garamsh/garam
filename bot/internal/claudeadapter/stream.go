@@ -37,6 +37,8 @@ type streamLine struct {
 	ParentToolUseID string `json:"parent_tool_use_id"`
 	// RateLimit is a `rate_limit_event` line's.
 	RateLimit rateLimit `json:"rate_limit_info"`
+	// Suggestion is a `prompt_suggestion` line's.
+	Suggestion string `json:"suggestion"`
 }
 
 // noticeModel is the model a line of the harness's own names: a notice of what stopped the turn, such
@@ -67,6 +69,8 @@ type outcome struct {
 	// Silent is whether the harness started and ended without reporting an end, and Killed whether a
 	// signal ended it then.
 	Silent, Killed bool
+	// Suggestion is what the harness suggests the person says next. No log holds it.
+	Suggestion string
 }
 
 // readStream turns the harness's output into events, calling emit for each in order, until the
@@ -75,9 +79,10 @@ type outcome struct {
 // its length and what is wrong with it, never by its words, and the lines after it are read.
 //
 // With hold the harness's own notices are kept in the outcome instead, for a caller that may run the
-// task again.
-func readStream(r io.Reader, log *slog.Logger, hold bool, emit func(v1alpha1.Event)) outcome {
-	s := stream{hold: hold}
+// task again. reported, where it is not nil, is called at the `result` line, after which the stream
+// may still carry a suggestion.
+func readStream(r io.Reader, log *slog.Logger, hold bool, emit func(v1alpha1.Event), reported func()) outcome {
+	s := stream{hold: hold, reported: reported}
 	lines := bufio.NewReader(r)
 	for {
 		raw, err := lines.ReadBytes('\n')
@@ -93,6 +98,9 @@ func readStream(r io.Reader, log *slog.Logger, hold bool, emit func(v1alpha1.Eve
 			}
 
 			end := s.end
+			if end.Outcome == v1alpha1.OutcomeCompleted {
+				end.Suggestion = s.suggestion
+			}
 			end.Notices, end.Answered = s.notices, s.answered
 
 			return end
@@ -114,6 +122,9 @@ type stream struct {
 	hold     bool
 	notices  []v1alpha1.Event
 	answered bool
+
+	reported   func()
+	suggestion string
 }
 
 // read reads one line and emits its events.
@@ -126,12 +137,12 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 	if err := json.Unmarshal(raw, &kind); err != nil {
 		return err
 	}
-	if kind.Type != "assistant" && kind.Type != "user" && kind.Type != "result" && kind.Type != usageLine {
+	if kind.Type != "assistant" && kind.Type != "user" && kind.Type != "result" && kind.Type != usageLine && kind.Type != suggestionLine {
 		return nil
 	}
 	var line streamLine
 	if err := json.Unmarshal(raw, &line); err != nil {
-		if kind.Type == usageLine {
+		if kind.Type == usageLine || kind.Type == suggestionLine {
 			// It says nothing of the task, so nothing of the answer is missing with it.
 			return nil
 		}
@@ -145,8 +156,16 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 
 		return nil
 	}
+	if line.Type == suggestionLine {
+		s.suggestion = suggestion(line.Suggestion)
+
+		return nil
+	}
 	if line.Type == "result" {
 		s.end = outcome{Seen: true, Outcome: v1alpha1.OutcomeCompleted}
+		if s.reported != nil {
+			defer s.reported()
+		}
 		if line.IsError || line.Subtype != "success" {
 			s.end.Outcome, s.end.Reason = v1alpha1.OutcomeFailed, failure(line)
 		} else if s.skipped && line.Result != "" && line.Result != s.said {

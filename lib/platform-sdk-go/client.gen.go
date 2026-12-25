@@ -4447,6 +4447,9 @@ type ChatMessageList struct {
 
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// Suggestion What the bot's harness suggests the caller says after its newest answer, one line, on the latest page of the caller's own conversation with a bot. It is stored nowhere, so it may be absent at any later read, and no other person reads it.
+	Suggestion *string `json:"suggestion,omitempty"`
 }
 
 // ChatQuote The message `repliedTo` names, given with the reply so that a reader of one page needs no other. Present where `repliedTo` is and that message is still kept.

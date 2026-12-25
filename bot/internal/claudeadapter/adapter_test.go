@@ -52,7 +52,7 @@ type rig struct {
 	spec       v1alpha1.SessionSpec
 }
 
-func newRig(t *testing.T) *rig {
+func newRig(t *testing.T, env ...string) *rig {
 	t.Helper()
 	r := &rig{t: t, token: "adapter-token", files: t.TempDir(), state: t.TempDir(), defaultDir: t.TempDir(), gateway: &claudetest.Gateway{}, tool: &claudetest.Server{}}
 	gateway := httptest.NewServer(r.gateway)
@@ -74,7 +74,7 @@ func newRig(t *testing.T) *rig {
 		Version:    "9.9.9",
 		DefaultDir: r.defaultDir,
 		StateDir:   r.state,
-		Env:        []string{fakeEnv + "=1"},
+		Env:        append([]string{fakeEnv + "=1"}, env...),
 	})
 	srv := httptest.NewServer(adapter)
 	t.Cleanup(srv.Close)

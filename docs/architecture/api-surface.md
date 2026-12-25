@@ -208,6 +208,11 @@ dates and record again for their decision. An operator reaches the
 listener on the same terms a bot does
 ([ADR-0015](./adr/0015-operator-identity.md)).
 
+A chat turn of `pollBotChat` may ask with `suggest` for what the
+person might say next, and `replyBotChat` then takes it as
+`suggestion`, which garam stores nowhere and shows to that person alone
+([ADR-0424](./adr/0424-a-chats-next-message-suggestion-is-the-engines-own-shown-to-the-person-of-the-conversation-and-stored-nowhere.md)).
+
 Beside the token, a fenced bot's execution token travels in a
 `Garam-Execution` header of its own, and an operation authority or
 reference in a `Garam-Operation` header, since the token takes

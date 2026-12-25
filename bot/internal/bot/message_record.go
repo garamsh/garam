@@ -30,6 +30,9 @@ type MessageRecord struct {
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 	DoneAt    *time.Time `json:"doneAt,omitempty"`
 	Taken     bool       `json:"taken,omitempty"`
+	// Suggest is set where the client asked for what the person might say next. The suggestion itself is
+	// kept in no record.
+	Suggest bool `json:"suggest,omitempty"`
 	// LoginEnded is set where the end of its engine's login cut the task short after it called a tool.
 	LoginEnded bool `json:"loginEnded,omitempty"`
 	// MovedTo is the engine account the Bot had gone on to by itself when the message's task ran (MSG-13).
@@ -85,6 +88,19 @@ func (r *MessageRecords) Create(id string, givenAt time.Time) error {
 		return ErrMessageHeld
 	}
 	if err != nil {
+		return fmt.Errorf("keep the message %s: %w", id, err)
+	}
+	return nil
+}
+
+// AsksSuggestion records that the client of the message id asked for a suggestion.
+func (r *MessageRecords) AsksSuggestion(id string) error {
+	record, err := r.Get(id)
+	if err != nil {
+		return err
+	}
+	record.Suggest = true
+	if err := r.replace(record); err != nil {
 		return fmt.Errorf("keep the message %s: %w", id, err)
 	}
 	return nil

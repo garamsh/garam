@@ -10,7 +10,9 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,10 +60,10 @@ func TestTheDaemonsHostChildReadsItsAssignment(t *testing.T) {
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key},
 		(&jose.SignerOptions{EmbedJWK: true}).WithType("dpop+jwt"))
 	require.NoError(t, err)
-	get := func(credential, path string, out any) (int, http.Header) {
+	call := func(method, credential, path string, body io.Reader, out any) (int, http.Header) {
 		digest := sha256.Sum256([]byte(credential))
 		claims, err := json.Marshal(map[string]any{
-			"htm": http.MethodGet, "htu": origin + path, "iat": time.Now().Unix(),
+			"htm": method, "htu": origin + path, "iat": time.Now().Unix(),
 			"jti": rand.Text(), "ath": base64.RawURLEncoding.EncodeToString(digest[:]),
 		})
 		require.NoError(t, err)
@@ -69,15 +71,20 @@ func TestTheDaemonsHostChildReadsItsAssignment(t *testing.T) {
 		require.NoError(t, err)
 		proof, err := signed.CompactSerialize()
 		require.NoError(t, err)
-		request, err := http.NewRequestWithContext(ctx, http.MethodGet, origin+path, nil)
+		request, err := http.NewRequestWithContext(ctx, method, origin+path, body)
 		require.NoError(t, err)
 		request.Header.Set("Authorization", "Bearer "+credential)
 		request.Header.Set(hosting.HeaderProof, proof)
 		response, err := client.Do(request)
 		require.NoError(t, err)
 		defer func() { assert.NoError(t, response.Body.Close()) }()
-		require.NoError(t, json.NewDecoder(response.Body).Decode(out))
+		if out != nil {
+			require.NoError(t, json.NewDecoder(response.Body).Decode(out))
+		}
 		return response.StatusCode, response.Header
+	}
+	get := func(credential, path string, out any) (int, http.Header) {
+		return call(http.MethodGet, credential, path, nil, out)
 	}
 	read := func(credential string) (int, hosting.Assignment) {
 		var assignment hosting.Assignment
@@ -98,7 +105,7 @@ func TestTheDaemonsHostChildReadsItsAssignment(t *testing.T) {
 	assert.True(t, assignment.PC)
 
 	// The host child reads a message's environment for its task, and no other message's (interface 9's ENV-1).
-	_, err = svc.GiveMessage("reviewer", "task-1", "hello", map[string]string{"API_KEY": "granted-value"}, nil)
+	_, err = svc.GiveMessage("reviewer", "task-1", "hello", map[string]string{"API_KEY": "granted-value"}, nil, false)
 	require.NoError(t, err)
 	environment := func(id string) (int, http.Header, map[string]string) {
 		var answer hosting.MessageEnvironment
@@ -113,6 +120,14 @@ func TestTheDaemonsHostChildReadsItsAssignment(t *testing.T) {
 	require.Equal(t, http.StatusOK, status)
 	assert.Empty(t, env, "a message given no variables")
 	assert.NotContains(t, f.logs.String(), "granted-value", "the call's log holds no value")
+
+	// The host child hands on the suggestion after a message (SUGGEST-1).
+	_, err = svc.GiveMessage("reviewer", "task-3", "hello", nil, nil, true)
+	require.NoError(t, err)
+	status, _ = call(http.MethodPut, ours, hosting.BotsPath+"reviewer"+hosting.MessagesSegment+"task-3"+hosting.SuggestionSuffix,
+		strings.NewReader(`{"text":"suggested-words"}`), nil)
+	assert.Equal(t, http.StatusNoContent, status)
+	assert.NotContains(t, f.logs.String(), "suggested-words", "the call's log holds no text")
 	_, _, err = svc.EndForgottenMessages("reviewer", []string{"task-1"})
 	require.NoError(t, err)
 	status, _, env = environment("task-1")

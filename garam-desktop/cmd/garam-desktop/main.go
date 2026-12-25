@@ -169,7 +169,9 @@ func main() {
 		// A quit that closes no window first is held the same way.
 		ShouldQuit: func() bool { return !closing.Hold() },
 		Services: []application.Service{
-			app.Bound(app.NewPlaceService(local, personalBots, app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent))),
+			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
+				return wails.Env.OpenFileManager(folder, false)
+			}, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent))),
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),

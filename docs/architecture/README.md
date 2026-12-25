@@ -3084,3 +3084,8 @@ ADRs:
   — the panel beside a chat says what the bot made in it, opens pages
   and settings in the same place and keeps its dragged width; adds to
   0365; accepted
+- [0424](./adr/0424-a-chats-next-message-suggestion-is-the-engines-own-shown-to-the-person-of-the-conversation-and-stored-nowhere.md)
+  — what a bot's engine suggests the person says next is shown faintly in
+  the empty composer and taken with Tab, asked turn by turn, held in
+  memory at most and read by the person of the conversation alone;
+  accepted

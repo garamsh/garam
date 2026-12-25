@@ -27,6 +27,9 @@ const message = `{"messages":[{"role":"user","content":"hello"}]}`
 
 const fakeEnv = "CLAUDEADAPTER_FAKE_CLAUDE"
 
+// oldReleaseEnv makes the fake a release whose help names no suggestion flag.
+const oldReleaseEnv = "CLAUDEADAPTER_FAKE_CLAUDE_OLD"
+
 // The prompts the fake harness acts on. Any other prompt it echoes.
 const (
 	askEnv       = "ask: environment"
@@ -58,6 +61,9 @@ const (
 	askUnreadMute    = "ask: unread line, then mute"
 	// askHold starts a process that keeps nothing of the run but its output, and holds.
 	askHold = "ask: hold the output"
+	// askTwoLines has the fake suggest two lines, and askSuggestHeld has it stay after its suggestion.
+	askTwoLines    = "ask: suggest two lines"
+	askSuggestHeld = "ask: stay after suggesting"
 )
 
 // harnessSeen is what the fake harness reports of its run for askEnv.
@@ -76,6 +82,14 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 			return 1
 		}
 		_ = os.RemoveAll(folder)
+		return 0
+	}
+	if len(args) == 1 && args[0] == "--help" {
+		help := "Usage: claude\n"
+		if os.Getenv(oldReleaseEnv) == "" {
+			help += "  --prompt-suggestions [value]  Turn on prompt suggestions\n"
+		}
+		fmt.Fprint(out, help)
 		return 0
 	}
 	raw, _ := io.ReadAll(in)
@@ -210,6 +224,16 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 		say("echo: " + prompt)
 	}
 	emit(out, map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": "ok"})
+	if flagValue(args, "--prompt-suggestions") == "true" {
+		next := "run the tests"
+		if prompt == askTwoLines {
+			next = "run the tests\nand then delete them"
+		}
+		emit(out, map[string]any{"type": "prompt_suggestion", "suggestion": next, "uuid": "u", "session_id": "s"})
+		if prompt == askSuggestHeld {
+			time.Sleep(time.Hour)
+		}
+	}
 
 	return 0
 }

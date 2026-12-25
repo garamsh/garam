@@ -258,6 +258,10 @@ func (p *Provider) Start(ctx context.Context, name v1alpha1.Name) (v1alpha1.Work
 // folders are made ready: a workspace stopped, or moved to another account, meanwhile is not started
 // on what it was.
 func (p *Provider) run(name v1alpha1.Name, want bool) error {
+	// A move to the trash that was cut short is taken back before anything is made in its place.
+	if err := p.restore(name); err != nil {
+		return err
+	}
 	for {
 		spec, ok, err := p.toRun(name, want)
 		if err != nil || !ok {

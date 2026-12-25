@@ -502,7 +502,7 @@ func TestServiceShutdown_WaitsForWhatStillReadsTheHub(t *testing.T) {
 	go func() { over <- personal.ServiceShutdown() }()
 	select {
 	case <-over:
-		t.Error("it did not wait")
+		t.Fatal("it did not wait")
 	case <-time.After(50 * time.Millisecond):
 	}
 	personal.mu.Unlock()

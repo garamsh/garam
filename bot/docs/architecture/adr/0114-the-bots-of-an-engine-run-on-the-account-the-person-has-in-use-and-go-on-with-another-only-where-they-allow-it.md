@@ -22,7 +22,7 @@ It replaces decision 3 of ADR 0070, the choice of an account, and the move to th
 6. **A usage limit alone moves a Bot by itself.** A refused login, an engine that did not answer and any other failure do not.
 7. **A paid key is never the account in use,** since a Bot spends money only where its own `paidKeys` allows it.
 8. **A move takes nothing from a Bot.** Its workspace, its memory and the records of its runs are its own and not the account's (ADR 0109), so all stay where they are. What a task is given of the conversation before it is the same with a move as without one.
-9. **A move the Bot made by itself is said once, in the chat.** The first message that runs on the other account names it, and so does the first one back. The daemon keeps with each Bot what its last message ran on, so a restart says nothing twice. A move the person made is not said: they made it.
+9. **A move the Bot made by itself is said once, in the chat.** The first message that runs on the other account names it, and so does the first one that completes back on the account in use: a try there that meets the limit again is not a return, so a limit of no named time, tried again and again (ADR 0070), says nothing each time. The daemon keeps with each Bot what its last message ran on, so a restart says nothing twice. A move the person made is not said: they made it.
 
 ## Consequences
 

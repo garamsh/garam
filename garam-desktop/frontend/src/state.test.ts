@@ -36,6 +36,7 @@ test("a Bot whose accounts all wait says why in the app's words", () => {
   expect(says("auth exhausted, resumes 2030-01-02T06:04:00Z")).toBe(
     "Usage limit reached. Goes on: the day of 2030-01-02T06:04:00Z",
   );
+  expect(says("auth exhausted, reset unknown")).toBe("Usage limit reached");
   expect(says("auth expired, the account needs a new sign-in")).toBe(
     "Sign in again under AI accounts in Settings",
   );

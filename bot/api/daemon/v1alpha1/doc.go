@@ -268,6 +268,9 @@ const (
 	ReasonEngineUnanswered = "engineUnanswered"
 	// ReasonUsageLimit is that of a Bot whose accounts all rest at a usage limit. Since 0.33.0.
 	ReasonUsageLimit = "usageLimit"
+	// ReasonBalanceEmpty is that of a task that failed as its engine said the key's balance is spent.
+	// Since 0.42.0.
+	ReasonBalanceEmpty = "balanceEmpty"
 	// ReasonPlanNotPersonal is that of a confined Bot none of whose accounts is on a personal plan, and
 	// ReasonEngineManaged that of one at a PC whose administrator set its engine up. Since 0.36.0.
 	ReasonPlanNotPersonal = "planNotPersonal"

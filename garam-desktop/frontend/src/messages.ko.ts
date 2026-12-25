@@ -102,6 +102,7 @@ export const ko: Record<Word, string> = {
   "aiAccounts.week": "주간",
   "aiAccounts.resets": "{time} 풀림",
   "aiAccounts.asOf": "{time} 기준",
+  "aiAccounts.limited": "한도에 닿음",
   "aiAccounts.command": "이 PC의 터미널에서 “{command}”로 로그인하세요.",
   "aiAccounts.loadFailed": "계정을 불러오지 못했어요",
   "aiAccounts.changeFailed": "바꾸지 못했어요. 다시 해 주세요.",
@@ -110,6 +111,8 @@ export const ko: Record<Word, string> = {
   "aiAccounts.openRecordsFailed": "폴더를 열지 못했어요.",
   "transcript.automationOnLogin": "봇이 이제 로그인으로 돌아 자동화를 멈췄어요",
   "transcript.signInLost": "로그인이 끊겨 멈췄어요",
+  "transcript.balanceEmpty":
+    "이 키의 잔액이 부족해요. 충전한 뒤 다시 보내 주세요.",
   "transcript.keysUnread": "아직 키를 읽지 못해 기다리고 있어요",
   "transcript.keyNotFound": "저장한 키를 찾지 못해 기다리고 있어요",
   "transcript.keyNotUsable": "지금 이 봇이 쓸 수 없는 키라서 기다리고 있어요",

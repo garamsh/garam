@@ -1115,3 +1115,29 @@ func TestBounded_KeepsTheFirstBytesAndTakesAll(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "abca", string(written.Bytes()))
 }
+
+// TestLogins_AnotherAccountLeavesTheConversationAndTheMemory moves a Bot's workspace to another account
+// between two tasks: what its engine kept of the conversation and the Bot's memory stay as they were, and
+// the engine finds the other login.
+func TestLogins_AnotherAccountLeavesTheConversationAndTheMemory(t *testing.T) {
+	requireSandbox(t)
+	e := engines[ClaudeHarness]
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	running(t, p, "w", engineSpec(ClaudeHarness, DefaultAccount))
+	conversation, memory := homePath+"/"+e.folder+"/"+e.conversation, homePath+"/MEMORY.md"
+	code, out := run(t, p, "w", "sh", "-c", "mkdir -p $(dirname "+conversation+") && echo 'the word is plum' > "+conversation+" && echo '- likes tea' > "+memory)
+	require.Zero(t, code, out)
+
+	moved, err := p.SwitchAccount(t.Context(), "a", "second")
+	require.NoError(t, err)
+	require.Equal(t, 1, moved)
+	waitPhase(t, p, "w", v1alpha1.PhaseStopped)
+	_, err = p.Start(t.Context(), "w")
+	require.NoError(t, err)
+	waitPhase(t, p, "w", v1alpha1.PhaseRunning)
+
+	_, out = run(t, p, "w", "cat", e.login)
+	assert.Equal(t, "claude-second", out)
+	_, out = run(t, p, "w", "cat", conversation, memory)
+	assert.Equal(t, "the word is plum\n- likes tea\n", out)
+}

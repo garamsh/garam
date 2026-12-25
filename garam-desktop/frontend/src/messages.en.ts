@@ -102,6 +102,7 @@ export const en = {
   "aiAccounts.week": "Week",
   "aiAccounts.resets": "Back at {time}",
   "aiAccounts.asOf": "As of {time}",
+  "aiAccounts.limited": "Limit reached",
   "aiAccounts.command": "Sign in with “{command}” in a terminal on this PC.",
   "aiAccounts.loadFailed": "Could not load the accounts",
   "aiAccounts.changeFailed": "Could not change it. Try again.",
@@ -111,6 +112,8 @@ export const en = {
   "transcript.automationOnLogin":
     "Stopped: the bot runs on a login now, and an automation needs an API key",
   "transcript.signInLost": "The login was lost, so this stopped",
+  "transcript.balanceEmpty":
+    "This key has too little credit. Top it up, then send again.",
   "transcript.keysUnread": "Waiting: the keys can’t be read yet",
   "transcript.keyNotFound": "Waiting: the saved key can’t be found",
   "transcript.keyNotUsable": "Waiting: this bot can’t use its key now",

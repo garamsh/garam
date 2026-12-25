@@ -14,6 +14,7 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 )
 
 // The directories of the state directory that hold the Bots' messages, one directory per Bot in each:
@@ -148,7 +149,7 @@ func (s *service) Message(name, id string) (v1alpha1.Message, error) {
 	if bot, ok := s.botLocked(name); ok && record.Outcome == "" && !s.runsLocked(records, name, id) {
 		m.Reason = s.waitReasonLocked(bot)
 	}
-	m.MovedTo = s.movedToLocked(name, record.MovedTo)
+	m.MovedTo = s.movedToLocked(name, record.Moved())
 	if record.Outcome == agent.OutcomeCompleted && !record.Taken {
 		m.Suggestion = s.suggestions[name][id]
 	}
@@ -423,6 +424,8 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 		m.Outcome = v1alpha1.OutcomeFailed
 		if r.LoginEnded {
 			m.Reason = v1alpha1.ReasonSignInLost
+		} else if accounts.EmptyBalance(r.Result) {
+			m.Reason = v1alpha1.ReasonBalanceEmpty
 		}
 	}
 	if r.DoneAt != nil {

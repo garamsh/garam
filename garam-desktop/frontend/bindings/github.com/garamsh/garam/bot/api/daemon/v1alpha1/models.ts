@@ -25,6 +25,12 @@ export interface Account {
     "restUntil"?: string | null;
 
     /**
+     * RestGuessed is true where no engine named RestUntil, so it is only when the account is tried again.
+     * Since 0.42.0.
+     */
+    "restGuessed"?: boolean;
+
+    /**
      * SignIn is SignInNeeded or SignInMayBeNeeded, and absent where the person is asked for nothing
      * (ACCT-6). Since 0.28.0.
      */

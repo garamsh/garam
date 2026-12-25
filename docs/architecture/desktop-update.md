@@ -5,11 +5,16 @@ its bots go on working: where versions are kept, who starts which, what
 keeps a bot running while the daemon is replaced, and how a version that
 does not start is undone.
 
-**Not built.** What an installed garam does today is
+**Not built, but for one part.** What an installed garam does today is
 [desktop-app.md](./desktop-app.md) §Packaging: the app says a newer
 version exists, a package manager installs it, and the package's
 postinstall restarts each person's daemon, which ends every bot's
-workspace. Each section below describes what
+workspace. Built so far is a part of §A bot's runner and §What the
+runner keeps closed: a process for each workspace that holds its
+sandbox, egress proxy and log, with the lease, the narrower rule and the
+paths no workspace is shown. The daemon still starts it as its own
+child, so it ends with the daemon, and it saves no events and does not
+have `finish` yet. Each section below describes what
 [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
 decides, in the present tense of the finished design.
 

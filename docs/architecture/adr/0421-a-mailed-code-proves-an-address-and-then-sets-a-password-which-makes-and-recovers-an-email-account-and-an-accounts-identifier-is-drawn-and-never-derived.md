@@ -244,3 +244,16 @@ This is the whole decision, garam-server's part included (garam#2510).
 - **A list of identifiers used, with the old derivation.** A person who
   comes back with the same Google account would be refused for good.
 - **Joining accounts of one verified address.** See decision 3.
+
+## Errata
+
+- **2026-12-25, decisions 10 and 11.** They take an IPv6 /64 for all
+  that one customer has. A network may hand a customer a /56 or a /48,
+  whose holder has a /64 for each try. The bounds stand, and a /48 has
+  ones of its own beside each client's, five times as many: 50 codes an
+  hour and 150 a day, and in ten minutes 500 wrong passwords and 50 at
+  one username, so that no /48 fills a username's 500 alone.
+- **2026-12-25, decision 11.** It takes a session for one sign-in. A web
+  client's session is opened from a sign-in, which may open many, so a
+  change of a password is counted by the sign-in, ten in ten minutes,
+  and by the account, 100 (garam-server ADR-0415).

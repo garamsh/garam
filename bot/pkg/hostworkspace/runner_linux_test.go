@@ -381,7 +381,7 @@ func TestSandbox_ReachesNothingOfGaramsOwnFolders(t *testing.T) {
 	requireSandbox(t)
 	cfg := testConfig(t)
 	root := outsideTmp(t)
-	cfg.StateDir, cfg.RuntimeDir = filepath.Join(root, "state"), filepath.Join(root, "run")
+	cfg.StateDir, cfg.RuntimeDir, cfg.RunnersDir = filepath.Join(root, "state"), filepath.Join(root, "run"), filepath.Join(root, "runners")
 	versions, launcher, gateways := filepath.Join(root, "garam", "versions"), filepath.Join(root, "garam", "launcher"), filepath.Join(root, "egress")
 	cfg.Hidden = []string{versions, launcher, gateways}
 	writeFiles(t, versions, map[string]string{"1.0/garam-desktop": "app", ".partial/2.0": "half"})
@@ -396,7 +396,7 @@ func TestSandbox_ReachesNothingOfGaramsOwnFolders(t *testing.T) {
 	running(t, p, "one", v1alpha1.Spec{})
 
 	folders := map[string]string{ // each with a file in it
-		cfg.RuntimeDir:                          filepath.Base(cfg.controlSocket("one")),
+		cfg.RunnersDir:                          filepath.Join(filepath.Base(cfg.runnerDir("one")), runnerGuestName),
 		cfg.runnerDir("one"):                    runnerSocketName,
 		cfg.StateDir:                            cfg.Place + "/one/" + recordFile,
 		versions:                                "1.0/claude-adapter",
@@ -579,7 +579,7 @@ func TestRunner_GoesOnForOneThatTakesTheLeaseAsItRunsOut(t *testing.T) {
 	}, 5*time.Second, time.Millisecond)
 	assert.GreaterOrEqual(t, time.Since(lost), lease, "a lease that ran out before is not this one's")
 	_, err = takeLease(t.Context(), run.runner.calls.socket)
-	require.Error(t, err, "one that ends gives no lease")
+	require.ErrorIs(t, err, errRunnerEnds, "one that ends gives no lease")
 	require.Eventually(t, func() bool { return left(processes) == 0 }, 5*time.Second, 5*time.Millisecond)
 }
 

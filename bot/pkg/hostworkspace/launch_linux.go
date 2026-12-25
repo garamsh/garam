@@ -3,7 +3,9 @@ package hostworkspace
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,12 +55,23 @@ func (p *Provider) startRunner(name v1alpha1.Name) (*runnerClient, error) {
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		return nil, err
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), runnerStarts)
+	defer cancel()
+	if p.cfg.StartRunner != nil {
+		if err := os.WriteFile(filepath.Join(dir, runnerVersionName), []byte(p.cfg.RunnerVersion+"\n"), 0o600); err != nil {
+			return nil, err
+		}
+		if err := p.cfg.StartRunner(ctx, p.cfg.runnerID(name)); err != nil {
+			return nil, fmt.Errorf("start the workspace's runner: %w", err)
+		}
+
+		// One that nobody reaches ends by itself, and before that another is started in its place.
+		return connectRunner(ctx, dir, runnerProcess{})
+	}
 	process, err := p.spawn(p.cfg.RunnerArgs, dir)
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), runnerStarts)
-	defer cancel()
 	runner, err := connectRunner(ctx, dir, process)
 	if err != nil {
 		process.kill()
@@ -84,6 +97,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (runnerLaunch,
 	}
 	launch := runnerLaunch{
 		Workspace:        name,
+		runnerMade:       runnerMade{Spec: digest(spec), Settings: p.settings, Version: p.cfg.RunnerVersion, Unsandboxed: p.cfg.Unsandboxed},
 		Guest:            hostText(l.control),
 		Log:              hostText(filepath.Join(dir, "log")),
 		Placeholders:     sb.placeholders,
@@ -106,16 +120,21 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (runnerLaunch,
 func (p *Provider) begin(name v1alpha1.Name, proc *process, launch runnerLaunch) {
 	ctx, cancel := context.WithTimeout(context.Background(), runnerStarts)
 	defer cancel()
-	state, err := proc.runner.start(ctx, launch)
+	_, err := proc.runner.start(ctx, launch)
+	if proc.runner.left() {
+		return
+	}
 	if err != nil {
 		proc.runner.close()
 		proc.runner.process.kill()
 		<-proc.runner.process.gone
+		// Its answer may have come too late alone, its sandbox on the way.
+		awaitSandbox(string(launch.Guest))
 		launch.removeLeftovers()
 		p.failed(name, proc, err)
 		return
 	}
-	go p.follow(proc, launch, state.PID)
+	go p.follow(proc, launch)
 	go p.awaitReady(name, proc)
 }
 
@@ -139,16 +158,26 @@ func (p *Provider) egress(name v1alpha1.Name, spec v1alpha1.Spec, sb sandboxSpec
 	return e
 }
 
-// follow notes the end of the run. A runner that ended without a word took its sandbox, whose process
-// group is group, with it: what it left on the host is then removed here.
-func (p *Provider) follow(proc *process, launch runnerLaunch, group int) {
+// follow notes the end of the run. A runner that ended without a word took its sandbox with it: what it left
+// on the host is then removed here.
+func (p *Provider) follow(proc *process, launch runnerLaunch) {
 	state, err := proc.runner.wait()
+	if proc.runner.left() {
+		return
+	}
 	proc.runner.close()
+	if err == nil {
+		// Another is started in its place once it is gone.
+		select {
+		case <-proc.runner.process.gone:
+		case <-time.After(2 * runnerAnswers):
+		}
+	}
+	proc.runner.process.kill()
+	<-proc.runner.process.gone
 	switch {
 	case err != nil:
-		proc.runner.process.kill()
-		<-proc.runner.process.gone
-		awaitGroup(group)
+		awaitSandbox(string(launch.Guest))
 		launch.removeLeftovers()
 		proc.err = errors.New("its runner ended")
 	case state.Error != "":
@@ -157,12 +186,16 @@ func (p *Provider) follow(proc *process, launch runnerLaunch, group int) {
 	close(proc.done)
 }
 
-// awaitGroup waits for the killed process group to be gone, no longer than runnerAnswers: one that its
-// new parent did not wait for yet stays.
-func awaitGroup(group int) {
+// awaitSandbox waits, no longer than runnerAnswers, until nothing of the killed sandbox whose helper's socket
+// is guest works on the host's files: what lays them out, and then its helper, hold the socket's listener.
+func awaitSandbox(guest string) {
 	for end := time.Now().Add(runnerAnswers); time.Now().Before(end); time.Sleep(lockPoll) {
-		if errors.Is(syscall.Kill(-group, 0), syscall.ESRCH) {
+		conn, err := net.DialTimeout("unix", guest, runnerAnswers)
+		if errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, fs.ErrNotExist) {
 			return
+		}
+		if err == nil {
+			_ = conn.Close()
 		}
 	}
 }
@@ -216,6 +249,8 @@ func (p *Provider) awaitReady(name v1alpha1.Name, proc *process) {
 		}
 		select {
 		case <-proc.done:
+			return
+		case <-proc.runner.here.Done():
 			return
 		case <-tick.C:
 		}

@@ -4,6 +4,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,9 +22,19 @@ import (
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
-// RunnerProtocol is the number of what a workspace's runner is asked on its control socket. Within one
-// number members and calls are only added. The version and the lease keep their form whatever the number is.
+// RunnerProtocol is the number of what a workspace's runner is asked on its control socket, and of what its
+// sandbox's helper is. Within one number members and calls are only added. The version, the lease and the
+// finish keep their form whatever the number is.
 const RunnerProtocol = 1
+
+// oldestRunnerProtocol is the oldest number a provider still speaks: the one before RunnerProtocol, once
+// there is one.
+const oldestRunnerProtocol = 1
+
+// speaks reports whether this provider speaks the protocol, and can do more with its runner than have it finish.
+func speaks(protocol int) bool {
+	return oldestRunnerProtocol <= protocol && protocol <= RunnerProtocol
+}
 
 // The calls of a runner, HTTP on its control socket.
 const (
@@ -33,10 +46,17 @@ const (
 	runnerStopPath    = "/stop"    // POST ?grace=
 	runnerKillPath    = "/kill"    // POST
 	runnerEgressPath  = "/egress"  // PUT runnerEgressRules
+	runnerFinishPath  = "/finish"  // POST: the runner ends once its Bot has no task in hand
 )
 
-// runnerSocketName is the control socket in a runner's folder.
-const runnerSocketName = "control"
+// The names in a runner's folder: the control socket, the version of the program to run, and what the
+// runner makes, the helper's socket and the folder of the egress proxy's.
+const (
+	runnerSocketName  = "control"
+	runnerVersionName = "version"
+	runnerGuestName   = "guest"
+	runnerEgressName  = "egress"
+)
 
 // runnerVersion is what a runner speaks.
 type runnerVersion struct {
@@ -46,6 +66,7 @@ type runnerVersion struct {
 // runnerLaunch is the one sandbox a runner runs: what the provider laid out for it, and what it reaches.
 type runnerLaunch struct {
 	Workspace v1alpha1.Name `json:"workspace"`
+	runnerMade
 	// Argv is the sandbox's command, and Options the inner bubblewrap's, which it reads at optionsFD: they
 	// hold the workspace's environment, and any account of the host may read a command line.
 	Argv    hostTexts `json:"argv"`
@@ -61,6 +82,29 @@ type runnerLaunch struct {
 	LoginLock hostText `json:"loginLock,omitempty"`
 	// Egress is nil for a sandbox that sends nothing out.
 	Egress *runnerEgress `json:"egress,omitempty"`
+}
+
+// runnerMade is what a run was made from, which its runner keeps for a provider that takes it over.
+type runnerMade struct {
+	// Spec and Settings are digests of the workspace's spec and of what the place decided about its sandbox.
+	Spec     string `json:"spec"`
+	Settings string `json:"settings"`
+	// Version is the program's that the runner was asked to run.
+	Version string `json:"version,omitempty"`
+	// Unsandboxed is set for one of developer mode.
+	Unsandboxed bool `json:"unsandboxed,omitempty"`
+}
+
+// digest tells one value from another without saying it.
+func digest(value any) string {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		// No other run is of it then.
+		return rand.Text()
+	}
+	sum := sha256.Sum256(raw)
+
+	return hex.EncodeToString(sum[:])
 }
 
 // runnerEgressRules are a workspace's rules over addresses. With no rule and Public off it reaches none.
@@ -144,13 +188,19 @@ type runnerState struct {
 	Error string `json:"error,omitempty"`
 	// Renewing is set while its engine may be renewing the login.
 	Renewing bool `json:"renewing,omitempty"`
+	// Workspace and what it was made from, empty before the start.
+	Workspace v1alpha1.Name `json:"workspace,omitempty"`
+	runnerMade
 }
 
-// runnerProcess is the process of a runner, as what started it holds it.
+// runnerProcess is the process of a runner, as what started it or took it over holds it.
 type runnerProcess struct {
 	gone <-chan struct{}
 	kill func()
 }
+
+// known reports whether the process is held.
+func (r runnerProcess) known() bool { return r.gone != nil }
 
 // runnerClient calls one workspace's runner on its control socket.
 type runnerClient struct {
@@ -158,15 +208,37 @@ type runnerClient struct {
 	process runnerProcess
 	// lease is the connection the runner goes on for.
 	lease net.Conn
+	// here ends once the runner is left to run on (leave).
+	here context.Context //nolint:containedctx // it is the client's life
+	quit context.CancelFunc
 }
+
+func newRunnerClient(dir string, process runnerProcess) *runnerClient {
+	c := &runnerClient{calls: newGuestClient(filepath.Join(dir, runnerSocketName)), process: process}
+	c.here, c.quit = context.WithCancel(context.Background())
+
+	return c
+}
+
+// leave gives the lease back and asks the runner nothing more, its sandbox running on.
+func (c *runnerClient) leave() {
+	c.quit()
+	c.close()
+}
+
+// left reports whether the runner was left to run on.
+func (c *runnerClient) left() bool { return c.here.Err() != nil }
+
+// leaseGrace is how long the workspace has to end its work once its runner ends it.
+const leaseGrace = 10 * time.Second
 
 // runnerAnswers bounds a call that a runner answers at once.
 const runnerAnswers = 5 * time.Second
 
 // connectRunner waits for the runner in dir to answer, checks that it speaks this protocol and takes its
-// lease.
+// lease. process is the runner's, not known where another than this process started it.
 func connectRunner(ctx context.Context, dir string, process runnerProcess) (*runnerClient, error) {
-	c := &runnerClient{calls: newGuestClient(filepath.Join(dir, runnerSocketName)), process: process}
+	c := newRunnerClient(dir, process)
 	var version runnerVersion
 	for {
 		err := c.ask(ctx, http.MethodGet, runnerVersionPath, nil, nil, &version)
@@ -184,14 +256,29 @@ func connectRunner(ctx context.Context, dir string, process runnerProcess) (*run
 	if version.Protocol != RunnerProtocol {
 		return nil, fmt.Errorf("the workspace's runner speaks protocol %d, not %d", version.Protocol, RunnerProtocol)
 	}
+
+	return c, c.take(ctx)
+}
+
+// take takes the runner's lease, and holds its process where nobody here does.
+func (c *runnerClient) take(ctx context.Context) error {
 	lease, err := takeLease(ctx, c.calls.socket)
 	if err != nil {
-		return nil, err
+		return err
+	}
+	if !c.process.known() {
+		if c.process, err = runnerOf(lease, func() error { return c.ask(ctx, http.MethodGet, runnerVersionPath, nil, nil, nil) }); err != nil {
+			_ = lease.Close()
+			return fmt.Errorf("the runner's process: %w", err)
+		}
 	}
 	c.lease = lease
 
-	return c, nil
+	return nil
 }
+
+// errRunnerEnds is answered for the lease of a runner that ends whoever holds it.
+var errRunnerEnds = errors.New("the runner ends")
 
 // takeLease opens the connection that keeps the runner at socket going.
 func takeLease(ctx context.Context, socket string) (net.Conn, error) {
@@ -211,7 +298,11 @@ func takeLease(ctx context.Context, socket string) (net.Conn, error) {
 	if err == nil {
 		res, err = http.ReadResponse(bufio.NewReader(conn), req) //nolint:bodyclose // the connection is held open
 	}
-	if err == nil && res.StatusCode != http.StatusOK {
+	switch {
+	case err != nil:
+	case res.StatusCode == http.StatusConflict:
+		err = errRunnerEnds
+	case res.StatusCode != http.StatusOK:
 		err = fmt.Errorf("the runner answered %s", res.Status)
 	}
 	if err != nil {
@@ -259,25 +350,39 @@ func (c *runnerClient) start(ctx context.Context, launch runnerLaunch) (runnerSt
 	return state, err
 }
 
-// renewing reports whether the sandbox's engine may be renewing its login. A runner that lives and does
-// not answer may have one that does.
-func (c *runnerClient) renewing(ctx context.Context) bool {
+func (c *runnerClient) state(ctx context.Context) (runnerState, error) {
 	ctx, cancel := context.WithTimeout(ctx, runnerAnswers)
 	defer cancel()
 	var state runnerState
-	if err := c.ask(ctx, http.MethodGet, runnerStatePath, nil, nil, &state); err != nil {
-		return true
-	}
-
-	return state.Renewing
-}
-
-// wait answers once the sandbox ended, with an error where the runner ended without saying so.
-func (c *runnerClient) wait() (runnerState, error) {
-	var state runnerState
-	err := c.ask(context.Background(), http.MethodGet, runnerWaitPath, nil, nil, &state)
+	err := c.ask(ctx, http.MethodGet, runnerStatePath, nil, nil, &state)
 
 	return state, err
+}
+
+// renewing reports whether the sandbox's engine may be renewing its login. A runner that lives and does
+// not answer may have one that does.
+func (c *runnerClient) renewing(ctx context.Context) bool {
+	state, err := c.state(ctx)
+
+	return err != nil || state.Renewing
+}
+
+// wait answers once the sandbox ended, with an error where the runner ended without saying so or was left.
+func (c *runnerClient) wait() (runnerState, error) {
+	var state runnerState
+	err := c.ask(c.here, http.MethodGet, runnerWaitPath, nil, nil, &state)
+
+	return state, err
+}
+
+// narrow holds the sandbox to rules too, beside those it is held to already.
+func (c *runnerClient) narrow(ctx context.Context, rules runnerEgressRules) error {
+	return c.ask(ctx, http.MethodPut, runnerEgressPath, nil, rules, nil)
+}
+
+// finish has the runner end by itself once the Bot's task in hand has.
+func (c *runnerClient) finish(ctx context.Context) error {
+	return c.ask(ctx, http.MethodPost, runnerFinishPath, nil, nil, nil)
 }
 
 // stop asks the runner to end the sandbox within grace, and past it to kill it.

@@ -413,9 +413,15 @@ export interface Quoted {
 
     /**
      * Again says the reply says this message's words again, and quotes
-     * nothing.
+     * what it quoted.
      */
     "again": boolean;
+
+    /**
+     * Quoted is what the message said again quotes, nil where it quotes
+     * nothing.
+     */
+    "quoted"?: Said | null;
 }
 
 /**
@@ -447,6 +453,14 @@ export enum RequestState {
     RequestGranted = "granted",
     RequestRefused = "refused",
 };
+
+/**
+ * Said is who wrote a quoted message and how it starts.
+ */
+export interface Said {
+    "sender": string;
+    "body": string;
+}
 
 /**
  * Standing is the mark the message server puts on a message it hands

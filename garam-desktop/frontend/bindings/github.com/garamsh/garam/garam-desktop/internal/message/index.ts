@@ -25,5 +25,6 @@ export type {
     Offer,
     Quoted,
     Request,
+    Said,
     Upload
 } from "./models.js";

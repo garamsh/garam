@@ -12,27 +12,29 @@ export interface Quotable {
 /** A reply, with what its server says of the message it answers. */
 export interface Quoting extends Quotable {
   repliedTo?: string;
-  quoted?: (Quotable & { again: boolean }) | null;
+  quoted?: (Quotable & { again: boolean; quoted?: Quotable | null }) | null;
 }
 
 /**
- * What `message` quotes: nothing, the message it answers, or `gone` where
- * neither the loaded messages nor the server have that one any more. One
- * that only says the other's words again quotes nothing. `find` answers
- * a loaded message by its identifier.
+ * What `message` quotes: nothing, the message it answers, or `unknown`
+ * where that one is not loaded and the server does not say it. One that
+ * only says the other's words again quotes what the other quotes.
+ * `find` answers a loaded message by its identifier.
  */
-export function quoteOf(
+export function quoteOf<Loaded extends Quoting>(
   message: Quoting,
-  find: (id: string) => Quotable | undefined,
-): Quotable | "gone" | undefined {
+  find: (id: string) => Loaded | undefined,
+): Loaded | Quotable | "unknown" | undefined {
   if (!message.repliedTo) return undefined;
   const loaded = find(message.repliedTo);
-  const said = loaded ?? message.quoted;
-  if (!said) return "gone";
-  const again = loaded
-    ? loaded.sender === message.sender && loaded.body === message.body
-    : message.quoted?.again;
-  return again ? undefined : said;
+  if (loaded) {
+    const again =
+      loaded.sender === message.sender && loaded.body === message.body;
+    return again ? quoteOf(loaded, find) : loaded;
+  }
+  const said = message.quoted;
+  if (!said) return "unknown";
+  return said.again ? (said.quoted ?? undefined) : said;
 }
 
 /**
@@ -45,7 +47,7 @@ export function ChatQuote({
   remove,
   className,
 }: {
-  // Absent for a message that is gone, whose text says so.
+  // Absent where the quoted message is unknown.
   author?: string;
   text: string;
   remove?: { label: string; press: () => void };
@@ -54,7 +56,7 @@ export function ChatQuote({
   return (
     <div
       className={cn(
-        "flex min-w-0 items-center gap-2 border-l-2 border-input pl-2.5 text-caption text-muted-foreground",
+        "flex min-w-0 items-center gap-2 border-l-2 border-input pl-2.5 text-xs text-muted-foreground",
         className,
       )}
     >

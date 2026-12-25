@@ -186,11 +186,16 @@ func clusterMessage(m account.ChatMessage, bot string) message.Message {
 		RepliedTo: m.RepliedTo, SentAt: m.SentAt, State: message.StateSent,
 	}
 	if q := m.Quoted; q != nil {
-		writer := participant.OwnerID
-		if q.Sender == bot {
-			writer = bot
+		writer := func(sender string) string {
+			if sender == bot {
+				return bot
+			}
+			return participant.OwnerID
 		}
-		out.Quoted = &message.Quoted{Sender: writer, Body: q.Body, Again: q.Again}
+		out.Quoted = &message.Quoted{Sender: writer(q.Sender), Body: q.Body, Again: q.Again}
+		if said := q.Quoted; said != nil {
+			out.Quoted.Quoted = &message.Said{Sender: writer(said.Sender), Body: said.Body}
+		}
 	}
 	return out
 }

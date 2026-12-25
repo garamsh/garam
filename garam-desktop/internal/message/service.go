@@ -485,12 +485,19 @@ const maxQuoted = 2000
 
 // quoting is body as a task's input has it where the owner's message m
 // quotes another of its chat: the quoted words first, so the bot knows
-// what m is about. One that says the same words again quotes nothing.
+// what m is about. One that says the same words again quotes what the
+// words said again quoted.
 func (s *service) quoting(ctx context.Context, m Message) (string, error) {
 	if m.Kind != KindChat || m.Sender != participant.OwnerID || m.RepliedTo == "" {
 		return m.Body, nil
 	}
 	said, err := s.repository.Message(ctx, m.RepliedTo)
+	for err == nil && said.Sender == m.Sender && said.Recipient == m.Recipient && said.Body == m.Body {
+		if said.RepliedTo == "" {
+			return m.Body, nil
+		}
+		said, err = s.repository.Message(ctx, said.RepliedTo)
+	}
 	if errors.Is(err, ErrUnknown) {
 		return m.Body, nil
 	}
@@ -499,7 +506,7 @@ func (s *service) quoting(ctx context.Context, m Message) (string, error) {
 	}
 	own := said.Sender == m.Sender && said.Recipient == m.Recipient
 	answer := said.Sender == m.Recipient && said.Recipient == m.Sender
-	if !own && !answer || own && said.Body == m.Body {
+	if !own && !answer {
 		return m.Body, nil
 	}
 	whose := "your earlier answer"

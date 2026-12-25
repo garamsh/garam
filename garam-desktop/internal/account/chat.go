@@ -63,6 +63,15 @@ type ChatQuote struct {
 	Sender string
 	Body   string
 	Again  bool
+	// Quoted is what the message said again quotes, nil where it quotes
+	// nothing or the platform gives none.
+	Quoted *ChatSaid
+}
+
+// ChatSaid is who wrote a quoted message and how it starts.
+type ChatSaid struct {
+	Sender string
+	Body   string
 }
 
 func chatMessage(m platformsdk.ChatMessage) ChatMessage {
@@ -72,6 +81,9 @@ func chatMessage(m platformsdk.ChatMessage) ChatMessage {
 	}
 	if q := m.Quoted; q != nil {
 		out.Quoted = &ChatQuote{Sender: q.Sender, Body: q.Body, Again: q.Again}
+		if said := q.Quoted; said != nil {
+			out.Quoted.Quoted = &ChatSaid{Sender: said.Sender, Body: said.Body}
+		}
 	}
 	return out
 }

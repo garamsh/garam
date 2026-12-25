@@ -68,7 +68,7 @@ export const chatEn = {
   "transcript.said": "{name} said",
   "transcript.copy": "Copy",
   "transcript.reply": "Reply",
-  "transcript.quoteGone": "Deleted message",
+  "transcript.quoteUnknown": "Reply",
   "conversation.unreply": "Do not reply",
   "transcript.actions": "Message actions",
   "transcript.failed": "{name} couldn’t answer this.",

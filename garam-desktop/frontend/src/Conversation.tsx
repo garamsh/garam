@@ -28,6 +28,7 @@ import { type Entry, type HubCore, type Participant, type Upload } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { useT } from "./i18n";
 import { MessagesLoading } from "./Loading";
+import { plainText } from "./Markdown";
 import { message } from "./message";
 import { StarButton } from "./StarButton";
 import { DoneActivity, LiveActivity } from "./TaskActivity";
@@ -161,7 +162,8 @@ export function Conversation({
   // The files chosen to go with the next message.
   const [files, setFiles] = useState<File[]>([]);
   // The message the next one quotes, in the chat it was chosen in.
-  const [chosen, setChosen] = useState<{ chat: string; id: string }>();
+  // It is held with its words, which stay where it leaves the latest page.
+  const [chosen, setChosen] = useState<{ chat: string; entry: Entry }>();
   const box = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -287,12 +289,10 @@ export function Conversation({
   const nameOf = (id: string) => (id === other.id ? other.name : id);
   const writer = (id: string) =>
     id === other.id ? other.name : t("conversation.you");
-  const quoting =
-    chosen?.chat === other.id
-      ? entries?.find((entry) => entry.id === chosen.id)
-      : undefined;
+  const quoting = chosen?.chat === other.id ? chosen.entry : undefined;
   const reply = (id: string) => {
-    setChosen({ chat: other.id, id });
+    const entry = entries?.find((one) => one.id === id);
+    if (entry) setChosen({ chat: other.id, entry });
     box.current?.querySelector("textarea")?.focus();
   };
   const work = activity(entries ?? [], events ?? [], other.id, working);
@@ -445,7 +445,7 @@ export function Conversation({
                     {quoting && (
                       <ChatQuote
                         author={writer(quoting.sender)}
-                        text={quoting.body}
+                        text={plainText(quoting.body)}
                         className="mt-0.5 mb-2.5"
                         remove={{
                           label: t("conversation.unreply"),

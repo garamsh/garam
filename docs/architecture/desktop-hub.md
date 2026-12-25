@@ -90,7 +90,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   topics kept into it), and a bot's `send_chat` answers it. The
   owner's chat may quote an earlier one of the same chat, theirs or the
   bot's, which the task's input then holds before the words; one in the
-  same words as the owner's own says it again
+  same words as the owner's own says it again, and quotes what that
+  one quoted
   ([ADR 0418](./adr/0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md)).
   `internal/app/` binds sending, conversations, the inbox, held
   messages, grant requests and the settings to the page. A chat a bot

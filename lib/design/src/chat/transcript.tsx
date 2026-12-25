@@ -179,7 +179,7 @@ export function ChatTranscript({
                         {line.quote && (
                           <ChatQuote
                             {...line.quote}
-                            className="mb-2 max-w-115"
+                            className="mb-1.75 max-w-115"
                           />
                         )}
                         {line.body}
@@ -197,7 +197,7 @@ export function ChatTranscript({
                         {line.quote && (
                           <ChatQuote
                             {...line.quote}
-                            className="mb-2 max-w-115"
+                            className="mb-1.75 max-w-115"
                           />
                         )}
                         {line.body}

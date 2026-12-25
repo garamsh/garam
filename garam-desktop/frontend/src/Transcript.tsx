@@ -8,7 +8,7 @@ import { accountLabel } from "./accounts";
 import type { MessageTasks } from "./ChatTasks";
 import type { Entry } from "./hub";
 import { useFormat, useT } from "./i18n";
-import { Markdown } from "./Markdown";
+import { Markdown, plainText } from "./Markdown";
 import type { Names } from "./names";
 import { dayClock } from "./dayClock";
 import type { Unanswered } from "./unanswered";
@@ -98,8 +98,8 @@ export function Transcript({
   const quoted = (entry: Entry): ChatLine["quote"] => {
     if (entry.sender === left) return undefined;
     const said = quoteOf(entry, (id) => byId.get(id));
-    if (said === "gone") return { text: t("transcript.quoteGone") };
-    return said && { author: names(said.sender), text: said.body };
+    if (said === "unknown") return { text: t("transcript.quoteUnknown") };
+    return said && { author: names(said.sender), text: plainText(said.body) };
   };
   const lines = entries.map((entry): ChatLine => {
     const theirs = entry.sender === left;

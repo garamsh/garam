@@ -3161,9 +3161,9 @@ components:
       description: >-
         The earlier message of the chat the person's message quotes, so
         that the bot knows what they mean. It is something to read, not
-        part of the instruction. Absent where the message replies to
-        none, and where it only says that one's words again (garam
-        ADR-0418).
+        part of the instruction. Absent where there is none. A message
+        that says an earlier one's words again quotes what that one
+        quoted (garam ADR-0418).
       required: [sender, body]
       properties:
         sender:

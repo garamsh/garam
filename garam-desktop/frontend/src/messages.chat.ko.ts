@@ -71,7 +71,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "transcript.said": "{name}의 말",
   "transcript.copy": "복사",
   "transcript.reply": "답장",
-  "transcript.quoteGone": "지워진 메시지",
+  "transcript.quoteUnknown": "답장",
   "conversation.unreply": "답장 취소",
   "transcript.actions": "메시지 메뉴",
   "transcript.failed": "{name}이(가) 이 메시지에 답하지 못했습니다.",

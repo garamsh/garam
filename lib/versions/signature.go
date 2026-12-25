@@ -21,6 +21,9 @@ const KeysPath = "/usr/share/garam/packages-key.asc"
 // ErrSignature is an `update.json` that no key of the PC's signed.
 var ErrSignature = errorx.New(errorx.KindPermissionDenied, "its update.json is not signed by the packages key")
 
+// ErrExpired is a manifest new to the PC whose key is good no more.
+var ErrExpired = errorx.New(errorx.KindFailedPrecondition, "the key that signed its update.json has expired or was replaced")
+
 // ReadKeys reads a file of armored public keys.
 func ReadKeys(path string) (openpgp.EntityList, error) {
 	f, err := os.Open(path) //nolint:gosec // the caller names the package's own
@@ -42,8 +45,23 @@ func ReadKeys(path string) (openpgp.EntityList, error) {
 // says it was stolen signs nothing, whatever the date.
 //
 // The date is the signer's word, so a version that is new to the PC is
-// not held to this alone.
+// held to CheckNew.
 func CheckSigned(manifest, signatures []byte, keys openpgp.EntityList) error {
+	return checkSigned(manifest, signatures, keys, func(s *packet.Signature) time.Time { return s.CreationTime })
+}
+
+// CheckNew holds a manifest that is new to this PC to keys as they are
+// now. The date of a signature is its signer's word, so whoever holds a
+// key that expired could date one back: such a one is ErrExpired.
+func CheckNew(manifest, signatures []byte, keys openpgp.EntityList, now time.Time) error {
+	err := checkSigned(manifest, signatures, keys, func(*packet.Signature) time.Time { return now })
+	if err != nil && CheckSigned(manifest, signatures, keys) == nil {
+		return fmt.Errorf("%w: %w", ErrExpired, err)
+	}
+	return err
+}
+
+func checkSigned(manifest, signatures []byte, keys openpgp.EntityList, at func(*packet.Signature) time.Time) error {
 	packets := packet.NewReader(bytes.NewReader(signatures))
 	why := errors.New("it holds no signature")
 	for {
@@ -58,18 +76,17 @@ func CheckSigned(manifest, signatures []byte, keys openpgp.EntityList) error {
 		if !ok {
 			return fmt.Errorf("%w: it holds something else than signatures", ErrSignature)
 		}
-		if why = check(manifest, signature, keys); why == nil {
+		if why = check(manifest, signature, keys, at(signature)); why == nil {
 			return nil
 		}
 	}
 }
 
-func check(manifest []byte, signature *packet.Signature, keys openpgp.EntityList) error {
+func check(manifest []byte, signature *packet.Signature, keys openpgp.EntityList, at time.Time) error {
 	var raw bytes.Buffer
 	if err := signature.Serialize(&raw); err != nil {
 		return err
 	}
-	made := func() time.Time { return signature.CreationTime }
-	_, err := openpgp.CheckDetachedSignature(keys, bytes.NewReader(manifest), &raw, &packet.Config{Time: made})
+	_, err := openpgp.CheckDetachedSignature(keys, bytes.NewReader(manifest), &raw, &packet.Config{Time: func() time.Time { return at }})
 	return err
 }

@@ -5,8 +5,10 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,7 +38,7 @@ func run(name string, args []string) error {
 		}
 		return become(program, args)
 	}
-	return verb(l, args[1:])
+	return verb(l, args[1:], os.Stdout)
 }
 
 // places are the installed ones of the person the environment names, and
@@ -67,6 +69,9 @@ func pick(l *launch.Launcher, name string, args []string, places launch.Places, 
 	var picked launch.Program
 	var err error
 	switch {
+	case len(args) > 1 && args[1] == "--version":
+		// It says its version and runs nothing that a trial counts.
+		return program, nil
 	case name == versions.App:
 		picked, err = l.Start(launch.App)
 	case len(args) > 1 && args[1] == "daemon" && flag(args[2:], "state-dir") == places.DaemonData:
@@ -110,19 +115,29 @@ func become(p launch.Program, args []string) error {
 }
 
 const usage = `takes one of
+  state                                print what the app goes by, as JSON
   settle                               write down a trial that passed, and tidy
   turn-on garam-desktop|garam-bot <version>  run it from the next start on
+  try-again garam-desktop|garam-bot <version>  forget that it was undone
   prune-previous                       for the package: drop the versions it
                                        replaced that nobody goes back to`
 
-func verb(l *launch.Launcher, args []string) error {
+func verb(l *launch.Launcher, args []string, out io.Writer) error {
 	switch {
+	case len(args) == 1 && args[0] == "state":
+		report, err := l.Report()
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(out).Encode(report)
 	case len(args) == 1 && args[0] == "settle":
 		return l.Settle()
 	case len(args) == 1 && args[0] == "prune-previous":
 		return l.PrunePrevious()
 	case len(args) == 3 && args[0] == "turn-on" && (args[1] == versions.App || args[1] == versions.Daemon):
 		return l.TurnOn(launch.Part(args[1]), args[2])
+	case len(args) == 3 && args[0] == "try-again" && (args[1] == versions.App || args[1] == versions.Daemon):
+		return l.TryAgain(launch.Part(args[1]), args[2])
 	}
 	return errors.New(usage)
 }

@@ -324,7 +324,7 @@ func (l *Launcher) tidy(s *State, part Part) {
 		})
 	}
 	empty(filepath.Join(l.partDir(part), "runs"), func(name string) bool { return p.Run != nil && filepath.Base(p.Run.Marks) == name })
-	l.markPassed(part, p.Passed)
+	l.markPassed(s, part)
 	if err := l.brief(l.tidyVersions); err != nil {
 		fmt.Fprintf(os.Stderr, "garam-launch: the versions are not tidied: %v\n", err)
 	}

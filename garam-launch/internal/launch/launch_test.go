@@ -35,6 +35,8 @@ type pc struct {
 	after         func()
 	// waits is called where the launcher waits.
 	waits func()
+	// gone are the accounts there are no more.
+	gone map[int]bool
 }
 
 func (p *pc) Boot() string    { return p.boot }
@@ -42,6 +44,7 @@ func (p *pc) Session() string { return p.session }
 func (p *pc) Self() (launch.Process, error) {
 	return launch.Process{PID: p.pid, Start: "1", Boot: p.boot}, nil
 }
+func (p *pc) Gone([]int) map[int]bool     { return p.gone }
 func (p *pc) Alive(r launch.Process) bool { return p.alive[r.PID] && r.Boot == p.boot }
 
 func newPC(t *testing.T) *pc {
@@ -276,6 +279,97 @@ func (p *pc) edit(do func(*launch.State)) {
 	raw, err := json.Marshal(s.App)
 	require.NoError(p.t, err)
 	require.NoError(p.t, os.WriteFile(p.statePath(launch.App), raw, 0o600))
+}
+
+func TestReport(t *testing.T) {
+	p := newPC(t)
+	p.install("1.0.0")
+	p.start(launch.App).ready().quit(time.Minute)
+	p.press(launch.App, "1.1.0")
+	p.edit(func(s *launch.State) { s.App.Refused = []launch.Refusal{{Version: "1.0.5"}} })
+	got, err := p.launcher().Report()
+	require.NoError(t, err)
+	assert.Equal(t, versions.Report{
+		Allowed: true, Folder: p.places.Versions, Package: "1.0.0", SystemPart: 1,
+		App:    versions.PartReport{On: "1.1.0", Highest: "1.0.0", Refused: []string{"1.0.5"}},
+		Daemon: versions.PartReport{Refused: []string{}},
+	}, got)
+
+	require.NoError(t, os.WriteFile(p.places.Conf, []byte("in-app-updates = off\n"), 0o600))
+	got, err = p.launcher().Report()
+	require.NoError(t, err)
+	assert.False(t, got.Allowed)
+}
+
+func TestTryAgain(t *testing.T) {
+	undone := func(p *pc) string {
+		t.Helper()
+		got, err := p.launcher().Report()
+		require.NoError(t, err)
+		return got.App.Undone
+	}
+	for name, bring := range map[string]func(p *pc, version string){
+		"the package's version": func(p *pc, v string) { p.install(v) },
+		"one of the person's":   func(p *pc, v string) { p.press(launch.App, v) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPC(t)
+			p.install("1.0.0")
+			p.start(launch.App).pass()
+			bring(p, "1.1.0")
+			p.start(launch.App).die()
+			assert.Empty(t, undone(p), "one bad end undoes nothing")
+			p.start(launch.App).die()
+			p.start(launch.App).ready()
+			require.Equal(t, "1.0.0", p.state().App.Current)
+			assert.Equal(t, "1.1.0", undone(p))
+
+			require.NoError(t, p.launcher().TryAgain(launch.App, "1.1.0"))
+			assert.Empty(t, undone(p))
+			p.alive = map[int]bool{}
+			again := p.start(launch.App)
+			assert.Equal(t, "1.1.0", again.Version)
+			assert.Equal(t, "600", again.env(launch.EnvTrial), "the trial is a new one")
+			require.Len(t, p.state().App.Copies, 1, "on a copy of the data of its own")
+			again.die()
+			assert.Equal(t, "1.1.0", p.start(launch.App).Version, "no failure of before is counted")
+			p.alive = map[int]bool{}
+			assert.Equal(t, "1.0.0", p.start(launch.App).Version)
+			assert.Equal(t, "1.1.0", undone(p), "it failed again")
+		})
+	}
+	t.Run("a later version is the repair", func(t *testing.T) {
+		p := newPC(t)
+		p.install("1.0.0")
+		p.start(launch.App).pass()
+		p.install("1.1.0")
+		p.start(launch.App).die()
+		p.start(launch.App).die()
+		p.start(launch.App).quit(time.Minute)
+		p.install("1.2.0")
+		assert.Empty(t, undone(p))
+	})
+	t.Run("and so is a later package over one of the person's", func(t *testing.T) {
+		p := newPC(t)
+		p.install("1.0.0")
+		p.start(launch.App).pass()
+		p.press(launch.App, "1.1.0")
+		p.start(launch.App).die()
+		p.start(launch.App).die()
+		p.start(launch.App).quit(time.Minute)
+		require.Equal(t, "1.1.0", undone(p))
+		p.install("1.2.0")
+		require.Equal(t, "1.2.0", p.start(launch.App).Version)
+		assert.Empty(t, undone(p))
+	})
+	t.Run("a version that was not undone stays as it is", func(t *testing.T) {
+		p := newPC(t)
+		p.install("1.0.0")
+		p.start(launch.App).pass()
+		before := p.state()
+		require.NoError(t, p.launcher().TryAgain(launch.App, "1.0.0"))
+		assert.Equal(t, before, p.state())
+	})
 }
 
 func TestTurnOn_Refuses(t *testing.T) {

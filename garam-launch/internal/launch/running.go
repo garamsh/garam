@@ -25,6 +25,9 @@ type System interface {
 	Self() (Process, error)
 	// Alive says whether a process still runs.
 	Alive(Process) bool
+	// Gone answers those of the uids that are no account's any more. One
+	// it cannot tell of is none of them.
+	Gone(uids []int) map[int]bool
 }
 
 // Process names a process so that no later one is taken for it.
@@ -123,6 +126,41 @@ func (s Linux) Self() (Process, error) {
 func (s Linux) Alive(p Process) bool {
 	state, start, err := stat(p.PID)
 	return err == nil && start == p.Start && s.Boot() == p.Boot && state != "Z" && state != "X"
+}
+
+// Gone implements System. getent asks every source of accounts the PC
+// has, and not /etc/passwd alone. It exits with 2 where one of the uids
+// is in none (getent(1)).
+func (Linux) Gone(uids []int) map[int]bool {
+	if len(uids) == 0 {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	args := []string{"passwd"}
+	for _, uid := range uids {
+		args = append(args, strconv.Itoa(uid))
+	}
+	out, err := exec.CommandContext(ctx, "getent", args...).Output() //nolint:gosec // numbers
+	const notFound = 2
+	if exit := (*exec.ExitError)(nil); !errors.As(err, &exit) || exit.ExitCode() != notFound {
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "garam-launch: whose accounts are left is not known: %v\n", err)
+		}
+		return nil
+	}
+	gone := map[int]bool{}
+	for _, uid := range uids {
+		gone[uid] = true
+	}
+	for line := range strings.Lines(string(out)) {
+		if fields := strings.Split(line, ":"); len(fields) > 2 {
+			if uid, err := strconv.Atoi(fields[2]); err == nil {
+				delete(gone, uid)
+			}
+		}
+	}
+	return gone
 }
 
 // stat reads a process's state and when it started, which an exec keeps

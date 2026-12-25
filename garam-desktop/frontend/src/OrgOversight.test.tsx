@@ -8,9 +8,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { type AdminSection, OrgAdmin } from "./OrgAdmin";
+import { OrgAdmin } from "./OrgAdmin";
 import { InviteMember, OrgInvitations } from "./OrgInvitations";
 import { OrgRequests } from "./OrgRequests";
+import { Settings } from "./Settings";
 import { stubCore } from "./stubCore";
 
 afterEach(cleanup);
@@ -21,18 +22,31 @@ Element.prototype.scrollIntoView = () => {};
 
 const acme = { id: "o1", name: "Acme", joinedAt: "", registered: [] };
 
-// The Admin of Acme at one section.
-const admin = (core: ReturnType<typeof stubCore>, section: AdminSection) => (
-  <OrgAdmin
-    core={core}
-    org={acme}
-    role="admin"
-    section={section}
-    show={() => {}}
-    orgBots={() => {}}
-    changed={() => {}}
-  />
-);
+// Acme's screen: the applications, or one of its settings.
+const admin = (
+  core: ReturnType<typeof stubCore>,
+  section: "requests" | "access" | "members",
+) =>
+  section === "requests" ? (
+    <OrgAdmin core={core} org={acme.id} />
+  ) : (
+    <Settings
+      core={core}
+      section={section}
+      show={() => {}}
+      changed={() => {}}
+      org={acme}
+      role={{ role: "admin" }}
+      finding={false}
+      setFinding={() => {}}
+      account={{
+        signedIn: true,
+        signIn: () => {},
+        signOut: () => {},
+        rename: async () => {},
+      }}
+    />
+  );
 
 const opening = (over: Record<string, unknown> = {}) => ({
   id: "a1",
@@ -201,10 +215,12 @@ test("an invitation is made with a role, its token shown once, and revoked while
     </>,
   );
 
-  const list = await screen.findByRole("table", {
-    name: "Pending invitations",
+  const list = await screen.findByRole("group", {
+    name: "Waiting invitations",
   });
-  expect(within(list).getByRole("cell", { name: "Member" })).toBeDefined();
+  expect(
+    within(list).getByText("Invitation to join as a member"),
+  ).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Invite a member" }));
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Role" }), {
     key: "Enter",
@@ -232,69 +248,6 @@ test("an invitation is made with a role, its token shown once, and revoked while
   await waitFor(() =>
     expect(revokeInvitation).toHaveBeenCalledWith("o1", "i1"),
   );
-});
-
-test("the overview says what waits and what happened last, from one read of the log", async () => {
-  const show = vi.fn();
-  const botAccess = vi.fn(async () => ({
-    entries: [
-      opening({ target: "chat" }),
-      opening({
-        id: "a2",
-        actor: "personal_bot",
-        target: "credential",
-        openedAt: "2026-12-13T09:10:00Z",
-      }),
-    ],
-  }));
-  const core = stubCore({
-    orgRegistrations: async () => [registration()],
-    orgInvitations: async () => [
-      {
-        id: "i1",
-        role: "member",
-        createdBy: "",
-        createdAt: "2026-12-11T09:00:00Z",
-        expiresAt: "2026-12-18T09:00:00Z",
-      },
-    ],
-    botAccess,
-  });
-  render(
-    <OrgAdmin
-      core={core}
-      org={{ id: "o1", name: "Acme", joinedAt: "", registered: [] }}
-      role="admin"
-      section="overview"
-      show={show}
-      orgBots={() => {}}
-      changed={() => {}}
-    />,
-  );
-
-  expect(await screen.findByText("Invitations waiting: 1")).toBeDefined();
-  expect(screen.getByText("Mina applied to register Painter")).toBeDefined();
-  expect(screen.getByText("The owner opened Painter’s chat")).toBeDefined();
-  expect(
-    screen.getByText("The owner’s bot opened Painter’s key"),
-  ).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Review" }));
-  expect(show).toHaveBeenCalledWith("requests");
-  expect(botAccess).toHaveBeenCalledTimes(1);
-});
-
-test("the Overview and the Access log share one read of the log", async () => {
-  const botAccess = vi.fn(async () => ({ entries: [opening()] }));
-  const core = stubCore({ botAccess });
-  const { rerender } = render(admin(core, "overview"));
-  await screen.findByText("The owner opened Painter’s Inbox");
-
-  rerender(admin(core, "access"));
-
-  expect(
-    await screen.findByText("The owner opened Painter’s Inbox"),
-  ).toBeDefined();
-  expect(botAccess).toHaveBeenCalledTimes(1);
 });
 
 test.each([

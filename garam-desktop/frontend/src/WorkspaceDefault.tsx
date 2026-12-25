@@ -1,4 +1,9 @@
 import { Button } from "@garam/design/ui/button";
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
+} from "@garam/design/settings/frame";
 import { useEffect, useId, useState } from "react";
 
 import { useT } from "./i18n";
@@ -75,45 +80,44 @@ export function WorkspaceDefault({
   const restarts = change?.restarts?.length ?? 0;
   const pending = picked !== undefined && picked !== kept;
   return (
-    <section className="flex flex-col gap-4 pt-2">
-      <h2 className="text-lg font-semibold">{t("workspace.where")}</h2>
-      {offered.length < 2 ? (
-        <p className="max-w-prose text-sm">{t("workspace.only")}</p>
-      ) : (
-        <div className="flex flex-col gap-1">
-          <label htmlFor={id} className="text-sm font-semibold">
-            {t("workspace.default")}
-          </label>
-          <select
-            id={id}
-            aria-describedby={hint}
-            value={picked ?? kept ?? ""}
-            disabled={kept === undefined || saving}
-            onChange={(event) => choose(event.target.value as WorkspaceKind)}
-            className="h-8 max-w-xs rounded-md border bg-background px-2 text-sm"
+    <SettingsSection title={t("workspace.where")}>
+      <SettingsGroup>
+        {offered.length < 2 ? (
+          <SettingsRow title={t("workspace.only")} />
+        ) : (
+          <SettingsRow
+            title={<label htmlFor={id}>{t("workspace.default")}</label>}
+            detail={<span id={hint}>{t("workspace.defaultHint")}</span>}
+            wrap
           >
-            {offered.map((kind) => {
-              const status = kinds.find((one) => one.kind === kind);
-              const lacks = status && !status.ready && kind !== kept;
-              return (
-                <option key={kind} value={kind} disabled={lacks}>
-                  {lacks
-                    ? status.message
-                      ? t("workspace.cannotRunWhy", {
-                          kind: kindName(t, kind),
-                          reason: status.message,
-                        })
-                      : t("workspace.cannotRun", { kind: kindName(t, kind) })
-                    : kindName(t, kind)}
-                </option>
-              );
-            })}
-          </select>
-          <p id={hint} className="max-w-prose text-xs text-muted-foreground">
-            {t("workspace.defaultHint")}
-          </p>
-        </div>
-      )}
+            <select
+              id={id}
+              aria-describedby={hint}
+              value={picked ?? kept ?? ""}
+              disabled={kept === undefined || saving}
+              onChange={(event) => choose(event.target.value as WorkspaceKind)}
+              className="h-8 max-w-xs rounded-md border bg-background px-2 text-sm"
+            >
+              {offered.map((kind) => {
+                const status = kinds.find((one) => one.kind === kind);
+                const lacks = status && !status.ready && kind !== kept;
+                return (
+                  <option key={kind} value={kind} disabled={lacks}>
+                    {lacks
+                      ? status.message
+                        ? t("workspace.cannotRunWhy", {
+                            kind: kindName(t, kind),
+                            reason: status.message,
+                          })
+                        : t("workspace.cannotRun", { kind: kindName(t, kind) })
+                      : kindName(t, kind)}
+                  </option>
+                );
+              })}
+            </select>
+          </SettingsRow>
+        )}
+      </SettingsGroup>
       {pending && change && (
         <div className="flex flex-col items-start gap-2" aria-live="polite">
           <p role="status" className="text-sm">
@@ -145,6 +149,6 @@ export function WorkspaceDefault({
           {failure}
         </p>
       )}
-    </section>
+    </SettingsSection>
   );
 }

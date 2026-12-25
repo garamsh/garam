@@ -1,0 +1,72 @@
+import {
+  BellIcon,
+  BoxIcon,
+  ContrastIcon,
+  HouseIcon,
+  KeyIcon,
+  ListIcon,
+  type LucideIcon,
+  MonitorIcon,
+  PlugIcon,
+  ShieldCheckIcon,
+  UserIcon,
+} from "lucide-react";
+
+import type { Word } from "./words";
+
+// The person's own screens, in the menu's order.
+export const MINE = [
+  "profile",
+  "ai",
+  "notifications",
+  "look",
+  "connectors",
+  "computer",
+] as const;
+
+// The chosen organization's screens, in the menu's order.
+export const ORGANIZATION = [
+  "general",
+  "products",
+  "members",
+  "permissions",
+  "access",
+  "org-connectors",
+] as const;
+
+export type MineKey = (typeof MINE)[number];
+export type OrganizationKey = (typeof ORGANIZATION)[number];
+export type SettingsKey = MineKey | OrganizationKey;
+
+export const SECTION_WORDS: Record<SettingsKey, Word> = {
+  profile: "prefs.profile",
+  ai: "prefs.ai",
+  notifications: "prefs.notifications",
+  look: "prefs.look",
+  connectors: "prefs.connectors",
+  computer: "prefs.computer",
+  general: "prefs.general",
+  products: "prefs.products",
+  members: "prefs.members",
+  permissions: "prefs.permissions",
+  access: "prefs.access",
+  "org-connectors": "prefs.connectors",
+};
+
+export const SECTION_ICONS: Record<SettingsKey, LucideIcon> = {
+  profile: UserIcon,
+  ai: KeyIcon,
+  notifications: BellIcon,
+  look: ContrastIcon,
+  connectors: PlugIcon,
+  computer: MonitorIcon,
+  general: HouseIcon,
+  products: BoxIcon,
+  members: UserIcon,
+  permissions: ShieldCheckIcon,
+  access: ListIcon,
+  "org-connectors": PlugIcon,
+};
+
+export const ofOrganization = (key: SettingsKey): key is OrganizationKey =>
+  (ORGANIZATION as readonly string[]).includes(key);

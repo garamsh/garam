@@ -105,7 +105,7 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
         className={`flex items-center gap-4 ${bot === undefined ? "justify-between pt-2" : "justify-end"}`}
       >
         {bot === undefined && (
-          <h2 className="text-lg font-semibold">{t("automations.title")}</h2>
+          <h2 className="text-name font-semibold">{t("automations.title")}</h2>
         )}
         {/* With no bot, the line below says what comes first. */}
         {bots?.length !== 0 && (

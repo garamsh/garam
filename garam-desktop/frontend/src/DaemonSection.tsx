@@ -1,3 +1,9 @@
+import {
+  SettingsFailure,
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
+} from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useContext, useEffect, useState } from "react";
 
@@ -10,7 +16,7 @@ import { PlaceStateContext, whyNot } from "./PlaceState";
 const START_READS = 6;
 const START_READ_GAP = 1000;
 
-// Settings › This PC › Advanced › Daemon: what the PC's daemon says of
+// Settings › This computer › Daemon: what the PC's daemon says of
 // itself, and a way to start it where it is down.
 export function DaemonSection({
   core,
@@ -58,49 +64,57 @@ export function DaemonSection({
   };
 
   return (
-    <section
-      aria-label={t("advanced.daemon")}
-      className="flex flex-col items-start gap-2"
-    >
-      <h2 className="text-sm font-semibold">{t("advanced.daemon")}</h2>
-      {failure !== undefined ? (
-        <p role="alert" className="text-xs text-danger">
-          {t("advanced.daemonDown", { reason: failure })}
-        </p>
-      ) : status === undefined ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("advanced.daemonReading")}
-        </p>
-      ) : (
-        <Answer status={status} />
-      )}
-      {status?.state === ListingState.ListingRead && (
-        <DeveloperMode
-          known={status.status.developerModeKnown}
-          on={status.status.developerMode}
-          core={core}
-          read={setStatus}
-        />
-      )}
-      {status?.state === ListingState.ListingDown && !starting && (
-        <Button disabled={starting} onClick={() => void start()}>
-          {t("advanced.daemonStart")}
-        </Button>
-      )}
-      {starting && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("advanced.daemonStarting")}
-        </p>
-      )}
+    <SettingsSection title={t("advanced.daemon")}>
+      <SettingsGroup>
+        <SettingsRow
+          id="daemon"
+          title={
+            <div className="flex flex-col gap-1">
+              {failure !== undefined ? (
+                <p role="alert" className="text-xs text-danger">
+                  {t("advanced.daemonDown", { reason: failure })}
+                </p>
+              ) : status === undefined ? (
+                <p role="status" className="text-muted-foreground">
+                  {t("advanced.daemonReading")}
+                </p>
+              ) : (
+                <Answer status={status} />
+              )}
+              {starting && (
+                <p role="status" className="text-muted-foreground">
+                  {t("advanced.daemonStarting")}
+                </p>
+              )}
+            </div>
+          }
+        >
+          <div className="flex gap-2">
+            {status?.state === ListingState.ListingDown && !starting && (
+              <Button onClick={() => void start()}>
+                {t("advanced.daemonStart")}
+              </Button>
+            )}
+            <Button variant="outline" onClick={read}>
+              {t("advanced.daemonRefresh")}
+            </Button>
+          </div>
+        </SettingsRow>
+        {status?.state === ListingState.ListingRead && (
+          <DeveloperMode
+            known={status.status.developerModeKnown}
+            on={status.status.developerMode}
+            core={core}
+            read={setStatus}
+          />
+        )}
+      </SettingsGroup>
       {startFailure && (
-        <p role="alert" className="text-xs text-danger">
+        <SettingsFailure>
           {t("advanced.daemonStartFailed", { reason: startFailure })}
-        </p>
+        </SettingsFailure>
       )}
-      <Button variant="outline" onClick={read}>
-        {t("advanced.daemonRefresh")}
-      </Button>
-    </section>
+    </SettingsSection>
   );
 }
 

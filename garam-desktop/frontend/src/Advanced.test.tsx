@@ -91,7 +91,7 @@ it("asks nothing once the check is turned off, and keeps it off", async () => {
   const { unmount } = render(withCheck(c, <Advanced core={c} />));
   await screen.findByText(/is available/);
   fireEvent.click(
-    screen.getByRole("checkbox", { name: "Check garam.sh for a new version" }),
+    screen.getByRole("switch", { name: "Check garam.sh for a new version" }),
   );
   expect(screen.queryByText(/is available/)).toBeNull();
   const calls = c.checkUpdate.mock.calls.length;
@@ -122,7 +122,7 @@ it("sends one request for the bar and Advanced together, and turning it off reac
   ).toBeDefined();
   expect(c.checkUpdate).toHaveBeenCalledTimes(1);
   fireEvent.click(
-    screen.getByRole("checkbox", { name: "Check garam.sh for a new version" }),
+    screen.getByRole("switch", { name: "Check garam.sh for a new version" }),
   );
   expect(screen.queryByText("New version 0.1.1")).toBeNull();
 });

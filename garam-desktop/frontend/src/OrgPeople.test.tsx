@@ -1,13 +1,6 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { OrgAdmin } from "./OrgAdmin";
 import { OrgPeople } from "./OrgPeople";
 import type { Bot } from "./place";
 import { RegistrationState } from "./registeredBots";
@@ -78,43 +71,6 @@ test("People shows an administrator the way to manage the members", async () => 
     await screen.findByRole("button", { name: "Invite or manage members ›" }),
   );
   expect(manage).toHaveBeenCalled();
-});
-
-test("Admin opens its sections from its menu and its cards, Products among them", async () => {
-  const show = vi.fn();
-  render(
-    <OrgAdmin
-      core={stubCore({ members })}
-      org={acme}
-      role="admin"
-      section="overview"
-      show={show}
-      orgBots={() => {}}
-      changed={() => {}}
-    />,
-  );
-  const nav = screen.getByRole("navigation", { name: "Admin of Acme" });
-  expect(
-    within(nav)
-      .getAllByRole("button")
-      .map((b) => b.textContent),
-  ).toEqual([
-    "Overview",
-    "Members",
-    "Bot clusters",
-    "Products",
-    "Requests",
-    "Access log",
-    "Settings",
-  ]);
-  // The count holds its place until it is read, and opens Members.
-  const people = screen.getByRole("button", { name: /^People/ });
-  expect(people.querySelector("[data-slot=skeleton]")).not.toBeNull();
-  expect(await within(people).findByText("2")).toBeDefined();
-  fireEvent.click(people);
-  expect(show).toHaveBeenCalledWith("members");
-  fireEvent.click(within(nav).getByRole("button", { name: "Settings" }));
-  expect(show).toHaveBeenCalledWith("settings");
 });
 
 test("People tells an administrator how many invitations wait, and a member nothing", async () => {

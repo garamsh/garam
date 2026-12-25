@@ -1,3 +1,4 @@
+import { PendingInvitations } from "@garam/design/settings/members";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -18,23 +19,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@garam/design/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@garam/design/ui/table";
 import { UserPlusIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import type { Invitation, Invited } from "./administration";
 import { useFormat, useT } from "./i18n";
+import { InSettings } from "./InSettings";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
 import { useRead } from "./useRead";
+
+// What a pending invitation is called, by the role it gives.
+const AS: Record<string, Word> = {
+  member: "invitations.as.member",
+  admin: "invitations.as.admin",
+  owner: "invitations.as.owner",
+};
 
 const ROLES: Record<string, Word> = {
   admin: "members.admin",
@@ -88,7 +89,7 @@ export function InviteMember({
       }}
     >
       <DialogTrigger asChild>
-        <Button>
+        <Button variant="outline">
           <UserPlusIcon aria-hidden />
           {t("invitations.open")}
         </Button>
@@ -152,12 +153,9 @@ export function InviteMember({
 export function OrgInvitations({
   core,
   org,
-  counted,
 }: {
   core: Pick<Core, "members" | "orgInvitations" | "revokeInvitation">;
   org: string;
-  // Told how many wait, once they are read.
-  counted?: (count: number) => void;
 }) {
   const t = useT();
   const { date, dateTime } = useFormat();
@@ -173,10 +171,6 @@ export function OrgInvitations({
   const [problem, setProblem] = useState<string>();
   // The invitation waiting for its cancelling to be confirmed.
   const [asked, setAsked] = useState<Invitation>();
-  const length = data?.length;
-  useEffect(() => {
-    if (length !== undefined) counted?.(length);
-  }, [length, counted]);
   const revoke = (id: string) => {
     setWorking(true);
     setProblem(undefined);
@@ -194,75 +188,30 @@ export function OrgInvitations({
     );
   };
   return (
-    <section
-      aria-label={t("invitations.title")}
-      className="flex flex-col gap-3 pt-2"
-    >
-      <h2 className="flex items-baseline gap-2 text-base font-semibold">
-        {t("invitations.title")}
-        {!!data?.length && (
-          <span className="text-sm font-normal text-muted-foreground">
-            {data.length}
-          </span>
-        )}
-      </h2>
-      {(failure || problem) && (
-        <p role="alert" className="text-xs text-danger">
-          {problem ?? t("invitations.readFailed", { reason: failure ?? "" })}
-        </p>
-      )}
-      {data && !data.length && (
-        <p className="text-sm text-muted-foreground">{t("invitations.none")}</p>
-      )}
-      {!!data?.length && (
-        <Table aria-label={t("invitations.title")}>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="text-muted-foreground">
-                {t("members.roleColumn")}
-              </TableHead>
-              <TableHead className="text-muted-foreground">
-                {t("invitations.by")}
-              </TableHead>
-              <TableHead className="text-muted-foreground">
-                {t("invitations.sent")}
-              </TableHead>
-              <TableHead className="text-muted-foreground">
-                {t("invitations.expires")}
-              </TableHead>
-              <TableHead className="w-24">
-                <span className="sr-only">{t("members.actions")}</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data.map((i) => (
-              <TableRow key={i.id}>
-                <TableCell className="py-2!">{roleOf(i)}</TableCell>
-                <TableCell className="max-w-0 truncate py-2!">
-                  {inviter(i.createdBy)}
-                </TableCell>
-                <TableCell className="py-2!">{date(i.createdAt)}</TableCell>
-                <TableCell className="py-2!">{date(i.expiresAt)}</TableCell>
-                <TableCell className="py-2! text-right">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={working}
-                    aria-label={t("invitations.revokeOf", {
-                      role: roleOf(i),
-                      sent: dateTime(i.createdAt),
-                    })}
-                    onClick={() => setAsked(i)}
-                  >
-                    {t("invitations.revoke")}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+    <InSettings>
+      <PendingInvitations
+        invitations={data?.map((i) => ({
+          id: i.id,
+          title: AS[i.role] ? t(AS[i.role]) : i.role,
+          detail: t("invitations.row", {
+            by: inviter(i.createdBy),
+            sent: date(i.createdAt),
+            expires: date(i.expiresAt),
+          }),
+          revokeLabel: t("invitations.revokeOf", {
+            role: roleOf(i),
+            sent: dateTime(i.createdAt),
+          }),
+        }))}
+        failure={
+          problem ??
+          (failure
+            ? t("invitations.readFailed", { reason: failure })
+            : undefined)
+        }
+        busy={working}
+        revoke={(id) => setAsked(data?.find((one) => one.id === id))}
+      />
       {asked && (
         <AlertDialog
           open
@@ -297,6 +246,6 @@ export function OrgInvitations({
           </AlertDialogContent>
         </AlertDialog>
       )}
-    </section>
+    </InSettings>
   );
 }

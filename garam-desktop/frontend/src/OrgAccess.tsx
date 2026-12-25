@@ -1,3 +1,10 @@
+import {
+  SettingsFailure,
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
+  SettingsSection,
+} from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useState } from "react";
 
@@ -40,44 +47,43 @@ export function OrgAccess({
 }: {
   core: Core;
   org: string;
-  // The shell of the Admin reads the log once for this screen and the
-  // overview.
+  // The log of openings, as its read stands.
   opened: AccessRead;
 }) {
   const t = useT();
   const { dateTime } = useFormat();
   return (
-    <section
-      aria-label={t("admin.access")}
-      className="flex max-w-3xl flex-col gap-4"
-    >
-      <h1 className="screen-title">{t("admin.access")}</h1>
-      <p className="text-sm text-muted-foreground">{t("access.desc")}</p>
-      {opened.failure && (
-        <p role="alert" className="text-xs text-danger">
-          {t("access.readFailed", { reason: opened.failure })}
-        </p>
-      )}
-      {opened.data && !opened.data.entries.length && (
-        <p className="text-sm text-muted-foreground">{t("access.none")}</p>
-      )}
-      {!!opened.data?.entries.length && (
-        <ul className="divide-y rounded-xl border bg-card">
-          {opened.data.entries.map((e) => (
-            <li key={e.id} className="flex items-center gap-3 px-4 py-3">
-              <span className="min-w-0 flex-1 text-sm">{accessLine(t, e)}</span>
-              <time
-                dateTime={e.openedAt}
-                className="text-xs text-muted-foreground"
+    <SettingsPage title={t("admin.access")}>
+      <SettingsSection>
+        <p className="text-sm text-muted-foreground">{t("access.desc")}</p>
+        {opened.failure && (
+          <SettingsFailure>
+            {t("access.readFailed", { reason: opened.failure })}
+          </SettingsFailure>
+        )}
+        {opened.data && !opened.data.entries.length && (
+          <p className="text-sm text-muted-foreground">{t("access.none")}</p>
+        )}
+        {!!opened.data?.entries.length && (
+          <SettingsGroup>
+            {opened.data.entries.map((e) => (
+              <SettingsRow
+                key={e.id}
+                title={<span className="font-normal">{accessLine(t, e)}</span>}
               >
-                {dateTime(e.openedAt)}
-              </time>
-            </li>
-          ))}
-        </ul>
-      )}
+                <time
+                  dateTime={e.openedAt}
+                  className="text-xs text-muted-foreground"
+                >
+                  {dateTime(e.openedAt)}
+                </time>
+              </SettingsRow>
+            ))}
+          </SettingsGroup>
+        )}
+      </SettingsSection>
       <Audit core={core} org={org} />
-    </section>
+    </SettingsPage>
   );
 }
 
@@ -112,39 +118,40 @@ function Audit({ core, org }: { core: Core; org: string }) {
   // The first page is read when the section opens.
   useEffect(() => load(""), [load]);
   return (
-    <div className="flex flex-col gap-1">
-      <h2 className="text-xs font-semibold text-muted-foreground">
-        {t("access.audit")}
-      </h2>
+    <SettingsSection title={t("access.audit")}>
       {failure && (
-        <p role="alert" className="text-xs text-danger">
+        <SettingsFailure>
           {t("access.readFailed", { reason: failure })}
-        </p>
+        </SettingsFailure>
       )}
       {loaded && !pages.length && (
         <p className="text-sm text-muted-foreground">{t("access.auditNone")}</p>
       )}
       {!!pages.length && (
-        <ul className="divide-y rounded-xl border bg-card">
+        <SettingsGroup>
           {pages.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 px-4 py-3">
-              <span className="min-w-0 flex-1 truncate text-sm">
-                {t("access.auditLine", {
-                  subject: r.subject,
-                  action: r.action,
-                  outcome: r.outcome,
-                })}
-                {r.count > 1 && ` ×${r.count}`}
-              </span>
+            <SettingsRow
+              key={r.id}
+              title={
+                <span className="min-w-0 truncate font-normal">
+                  {t("access.auditLine", {
+                    subject: r.subject,
+                    action: r.action,
+                    outcome: r.outcome,
+                  })}
+                  {r.count > 1 && ` ×${r.count}`}
+                </span>
+              }
+            >
               <time
                 dateTime={r.lastAt}
                 className="text-xs text-muted-foreground"
               >
                 {dateTime(r.lastAt)}
               </time>
-            </li>
+            </SettingsRow>
           ))}
-        </ul>
+        </SettingsGroup>
       )}
       {next && (
         <Button
@@ -157,6 +164,6 @@ function Audit({ core, org }: { core: Core; org: string }) {
           {t("access.more")}
         </Button>
       )}
-    </div>
+    </SettingsSection>
   );
 }

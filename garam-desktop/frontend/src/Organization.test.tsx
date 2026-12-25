@@ -69,6 +69,8 @@ function show(
         show={shown}
         overview={overview}
         changed={changed}
+        finding={false}
+        setFinding={() => {}}
         account={{
           signedIn: true,
           person: { id: "grn:user:sam", name: "Sam", orgs: [] },
@@ -82,8 +84,8 @@ function show(
   return { core, changed, shown };
 }
 
-const navItems = () =>
-  within(screen.getByRole("navigation", { name: "Settings" }))
+const menuRows = () =>
+  within(screen.getByRole("list", { name: "My settings" }))
     .getAllByRole("button")
     .map((button) => button.textContent);
 
@@ -366,24 +368,26 @@ test("opens joining an organization, on a page of its own, from the list of orga
       name: "Join or create an organization",
     }),
   ).toBeDefined();
-  expect(screen.queryByRole("heading", { name: "Advanced" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "This computer" })).toBeNull();
 });
 
-test("lists seven sections, the rest under Advanced, and opens AI accounts", async () => {
+test("lists a person's own settings and opens AI accounts", async () => {
   show("ai");
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "AI accounts" }),
   ).toBeDefined();
-  expect(navItems()).toEqual([
+  expect(menuRows()).toEqual([
     "Profile",
     "AI accounts",
     "Notifications",
     "Look and language",
     "Connectors",
-    "Groups on this PC",
-    "Advanced",
+    "This computer",
   ]);
+  expect(
+    screen.queryByRole("list", { name: "Organization settings" }),
+  ).toBeNull();
 });
 
 test("offers a locked keyring its unlock in place of the sign-in", async () => {

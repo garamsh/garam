@@ -1,3 +1,10 @@
+import {
+  SettingsFailure,
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
+  SettingsSection,
+} from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
 import { useCallback } from "react";
 
@@ -58,60 +65,44 @@ export function Permissions({
     may.refresh();
   };
   return (
-    <section
-      aria-label={t("settings.permissions")}
-      className="flex flex-col rounded-xl border bg-card"
-    >
-      <div className="flex items-center gap-3 border-b px-4 py-2.5">
-        <h2 className="text-base font-semibold">{t("settings.permissions")}</h2>
-        <Button
-          variant="outline"
-          size="sm"
-          className="ml-auto"
-          onClick={reload}
-        >
+    <SettingsPage
+      title={t("settings.permissions")}
+      action={
+        <Button variant="outline" size="sm" onClick={reload}>
           {t("permissions.reload")}
         </Button>
-      </div>
-      <section
-        aria-label={t("permissions.mayTitle")}
-        className="flex flex-col gap-2 p-4"
-      >
-        <h2 className="text-sm font-semibold">{t("permissions.mayTitle")}</h2>
+      }
+    >
+      <SettingsSection title={t("permissions.mayTitle")}>
         {may.failure && (
-          <p role="alert" className="text-xs text-danger">
+          <SettingsFailure>
             {t("permissions.mayFailed", { reason: may.failure })}
-          </p>
+          </SettingsFailure>
         )}
         {may.data && (
-          <ul className="divide-y rounded-xl border bg-card text-sm">
+          <SettingsGroup>
             {may.data.map((one) => (
-              <li
+              <SettingsRow
                 key={one.action}
-                className="flex justify-between gap-3 px-4 py-2.5"
-              >
-                <span>
-                  {LABELS.has(one.action)
+                title={
+                  LABELS.has(one.action)
                     ? t(LABELS.get(one.action) as Word)
-                    : one.action}
-                </span>
-                <span className="font-medium">
+                    : one.action
+                }
+              >
+                <span className="text-sm text-muted-foreground">
                   {t(DECISIONS[one.decision] ?? "permissions.unknown")}
                 </span>
-              </li>
+              </SettingsRow>
             ))}
-          </ul>
+          </SettingsGroup>
         )}
-      </section>
-      <section
-        aria-label={t("permissions.rulesTitle")}
-        className="flex flex-col gap-2 px-4 pb-4"
-      >
-        <h2 className="text-sm font-semibold">{t("permissions.rulesTitle")}</h2>
+      </SettingsSection>
+      <SettingsSection title={t("permissions.rulesTitle")}>
         {rules.failure && (
-          <p role="alert" className="text-xs text-danger">
+          <SettingsFailure>
             {t("permissions.rulesFailed", { reason: rules.failure })}
-          </p>
+          </SettingsFailure>
         )}
         {rules.data?.length === 0 && (
           <p className="text-sm text-muted-foreground">
@@ -119,25 +110,23 @@ export function Permissions({
           </p>
         )}
         {rules.data && rules.data.length > 0 && (
-          <ul className="divide-y rounded-xl border bg-card text-sm">
+          <SettingsGroup>
             {rules.data.map((rule) => (
-              <li key={rule.id} className="flex items-center gap-3 px-4 py-2.5">
-                <span className="font-medium">{rule.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {t(KINDS[rule.kind] ?? "permissions.kindPermit")}
-                  {" · "}
-                  {t("permissions.version", { version: String(rule.version) })}
-                </span>
-                <span className="ml-auto text-xs text-muted-foreground">
+              <SettingsRow
+                key={rule.id}
+                title={rule.name}
+                detail={`${t(KINDS[rule.kind] ?? "permissions.kindPermit")} · ${t("permissions.version", { version: String(rule.version) })}`}
+              >
+                <span className="text-sm text-muted-foreground">
                   {rule.status === "active"
                     ? t("permissions.active")
                     : t("permissions.draft")}
                 </span>
-              </li>
+              </SettingsRow>
             ))}
-          </ul>
+          </SettingsGroup>
         )}
-      </section>
-    </section>
+      </SettingsSection>
+    </SettingsPage>
   );
 }

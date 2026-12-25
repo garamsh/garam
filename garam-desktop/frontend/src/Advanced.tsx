@@ -1,3 +1,9 @@
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
+  SettingsSwitch,
+} from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
 
 import { DaemonSection } from "./DaemonSection";
@@ -25,69 +31,68 @@ export function Advanced({
   const t = useT();
   const { checks, setChecks, checked, checkNow } = useUpdates();
   const found = checked?.state === "found" ? checked.update : undefined;
+  const status =
+    checked?.state === "checking"
+      ? t("advanced.checking")
+      : found && !found.current
+        ? t("advanced.devBuild")
+        : found?.current && !found.available
+          ? t("advanced.newest", { version: found.current })
+          : found?.available
+            ? t("advanced.available", {
+                latest: found.latest,
+                current: found.current,
+              })
+            : undefined;
   return (
-    <section className="flex flex-col gap-4 pt-2">
-      <h2 className="text-lg font-semibold">{t("advanced.updates")}</h2>
-      <label className="flex items-center gap-2 text-sm font-medium">
-        <input
-          type="checkbox"
-          checked={checks}
-          onChange={(event) => setChecks(event.target.checked)}
-          className="size-4 accent-primary"
-        />
-        {t("advanced.checks")}
-      </label>
-      {checks && (
-        <div className="flex flex-col items-start gap-2" aria-live="polite">
-          {checked?.state === "checking" && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("advanced.checking")}
-            </p>
-          )}
-          {checked?.state === "failed" && (
-            <p role="alert" className="text-xs text-danger">
-              {t("advanced.checkFailed", { reason: checked.reason })}
-            </p>
-          )}
-          {found && !found.current && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("advanced.devBuild")}
-            </p>
-          )}
-          {found?.current && !found.available && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("advanced.newest", { version: found.current })}
-            </p>
-          )}
-          {found?.available && (
-            <>
-              <p role="status" className="text-sm font-medium">
-                {t("advanced.available", {
-                  latest: found.latest,
-                  current: found.current,
-                })}
-              </p>
-              {!found.viaSystem && (
-                <Button onClick={() => core.openLink(found.downloadUrl)}>
-                  {t("advanced.download")}
+    <div className="flex flex-col gap-8">
+      <SettingsSection title={t("advanced.updates")}>
+        <SettingsGroup>
+          <SettingsRow id="updates" title={t("advanced.checks")}>
+            <SettingsSwitch
+              label={t("advanced.checks")}
+              checked={checks}
+              onChange={setChecks}
+            />
+          </SettingsRow>
+          {checks && (
+            <SettingsRow
+              title={
+                <div aria-live="polite">
+                  {status && <p role="status">{status}</p>}
+                  {checked?.state === "failed" && (
+                    <p role="alert" className="text-xs text-danger">
+                      {t("advanced.checkFailed", { reason: checked.reason })}
+                    </p>
+                  )}
+                </div>
+              }
+              detail={
+                found?.available &&
+                t(found.viaSystem ? "update.system" : "update.verify")
+              }
+              wrap
+            >
+              <div className="flex gap-2">
+                {found?.available && !found.viaSystem && (
+                  <Button onClick={() => core.openLink(found.downloadUrl)}>
+                    {t("advanced.download")}
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  disabled={checked?.state === "checking"}
+                  onClick={() => checkNow()}
+                >
+                  {t("advanced.checkNow")}
                 </Button>
-              )}
-              <p className="max-w-prose text-xs text-muted-foreground">
-                {t(found.viaSystem ? "update.system" : "update.verify")}
-              </p>
-            </>
+              </div>
+            </SettingsRow>
           )}
-          <Button
-            variant="outline"
-            disabled={checked?.state === "checking"}
-            onClick={() => checkNow()}
-          >
-            {t("advanced.checkNow")}
-          </Button>
-        </div>
-      )}
+        </SettingsGroup>
+      </SettingsSection>
       <DaemonSection core={core} />
       <LeftFolders core={core} />
-    </section>
+    </div>
   );
 }

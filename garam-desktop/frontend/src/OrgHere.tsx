@@ -5,6 +5,12 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@garam/design/ui/alert-dialog";
+import {
+  SettingsFailure,
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
+} from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
 import {
   DropdownMenu,
@@ -16,6 +22,7 @@ import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useT } from "./i18n";
+import { InSettings } from "./InSettings";
 import { message } from "./message";
 import type { Joined } from "./organization";
 import type { Core } from "./place";
@@ -25,11 +32,14 @@ export function OrgHere({
   core,
   org,
   changed,
+  inSettings = false,
 }: {
   core: Core;
   org: Joined;
   // Called once the core has changed what the organization keeps.
   changed: () => void;
+  // Drawn as the settings draw theirs: a named box of one row.
+  inSettings?: boolean;
 }) {
   const t = useT();
   const [failure, setFailure] = useState<string>();
@@ -84,49 +94,37 @@ export function OrgHere({
       (error) => setFailure(message(error)),
     );
 
-  return (
-    <section
-      aria-label={t("here.title")}
-      className="flex shrink-0 flex-col rounded-xl border border-destructive/40 bg-card"
-    >
-      <h2 className="border-b border-destructive/40 px-4 py-3 text-base font-semibold text-danger">
-        {t("here.title")}
-      </h2>
-      {failure && (
-        <p role="alert" className="px-4 pt-3 text-xs text-danger">
-          {failure}
-        </p>
+  const buttons = (
+    <>
+      {!left && (
+        <Button
+          variant={inSettings ? "outline" : "destructive"}
+          size="sm"
+          onClick={() => setLeavingMembership(true)}
+        >
+          {t("here.leaveMembership", { name: org.name })}
+        </Button>
       )}
-      {/* Leaving is the one button; this PC forgetting the organization
-          while the person stays a member waits behind ⋯. */}
-      <div className="flex items-center justify-end gap-2 p-4">
-        <p className="mr-auto min-w-0 text-sm">{t("here.line")}</p>
-        {!left && (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
           <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => setLeavingMembership(true)}
+            variant="outline"
+            size="icon-sm"
+            aria-label={t("here.more", { name: org.name })}
           >
-            {t("here.leaveMembership", { name: org.name })}
+            <EllipsisIcon aria-hidden />
           </Button>
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label={t("here.more", { name: org.name })}
-            >
-              <EllipsisIcon aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-max">
-            <DropdownMenuItem onSelect={() => setLeaving(true)}>
-              {t("here.leaveOrg")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-max">
+          <DropdownMenuItem onSelect={() => setLeaving(true)}>
+            {t("here.leaveOrg")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  );
+  const dialogs = (
+    <>
       {leavingMembership && (
         <AlertDialog
           open
@@ -178,6 +176,43 @@ export function OrgHere({
           </AlertDialogContent>
         </AlertDialog>
       )}
+    </>
+  );
+  if (inSettings) {
+    return (
+      <InSettings>
+        <SettingsSection title={t("here.section")}>
+          {failure && <SettingsFailure>{failure}</SettingsFailure>}
+          <SettingsGroup>
+            <SettingsRow id="leave" title={org.name} detail={t("here.line")}>
+              <div className="flex items-center gap-2">{buttons}</div>
+            </SettingsRow>
+          </SettingsGroup>
+        </SettingsSection>
+        {dialogs}
+      </InSettings>
+    );
+  }
+  return (
+    <section
+      aria-label={t("here.title")}
+      className="flex shrink-0 flex-col rounded-xl border border-destructive/40 bg-card"
+    >
+      <h2 className="border-b border-destructive/40 px-4 py-3 text-base font-semibold text-danger">
+        {t("here.title")}
+      </h2>
+      {failure && (
+        <p role="alert" className="px-4 pt-3 text-xs text-danger">
+          {failure}
+        </p>
+      )}
+      {/* Leaving is the one button; this PC forgetting the organization
+          while the person stays a member waits behind ⋯. */}
+      <div className="flex items-center justify-end gap-2 p-4">
+        <p className="mr-auto min-w-0 text-sm">{t("here.line")}</p>
+        {buttons}
+      </div>
+      {dialogs}
     </section>
   );
 }

@@ -70,27 +70,30 @@ test("Notifications is in Korean", async () => {
     />,
   );
 
-  expect(await screen.findByRole("checkbox", { name: /채팅/ })).toBeTruthy();
-  expect(screen.getByRole("checkbox", { name: /봇 문제/ })).toBeTruthy();
-  expect(screen.getByText("알림을 받을 때")).toBeTruthy();
+  expect(await screen.findByRole("switch", { name: /채팅/ })).toBeTruthy();
+  expect(screen.getByRole("switch", { name: /봇 문제/ })).toBeTruthy();
 });
 
 test("Look and language is in Korean", async () => {
   korean(<Look />);
 
   expect(screen.getByRole("heading", { name: "화면과 언어" })).toBeTruthy();
-  expect(screen.getByRole("group", { name: "테마" })).toBeTruthy();
-  expect(screen.getByLabelText("다크")).toBeTruthy();
+  expect(screen.getByRole("combobox", { name: "테마" })).toBeTruthy();
+  expect(screen.getByRole("combobox", { name: "테마" }).textContent).toBe(
+    "시스템",
+  );
   expect(screen.getByText("언어")).toBeTruthy();
 });
 
-test("the seven sections of Settings are named in Korean", () => {
+test("the settings' menu is named in Korean", () => {
   korean(
     <Settings
       core={stubCore()}
       section="profile"
       show={() => {}}
       changed={() => {}}
+      finding={false}
+      setFinding={() => {}}
       account={{
         signedIn: true,
         person: { id: "grn:user:sam", name: "새봄", orgs: [] },
@@ -101,7 +104,7 @@ test("the seven sections of Settings are named in Korean", () => {
     />,
   );
 
-  const nav = screen.getByRole("navigation", { name: "설정" });
+  const nav = screen.getByRole("list", { name: "내 설정" });
   expect(
     within(nav)
       .getAllByRole("button")
@@ -112,7 +115,6 @@ test("the seven sections of Settings are named in Korean", () => {
     "알림",
     "화면과 언어",
     "커넥터",
-    "이 PC의 그룹",
-    "고급",
+    "이 컴퓨터",
   ]);
 });

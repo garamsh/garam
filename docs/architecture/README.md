@@ -3095,3 +3095,7 @@ ADRs:
   which stays until closed where there is something to do; a failure of
   a field or inside one screen is said beside it; no failure in both;
   supersedes in part 0103; accepted
+- [0427](./adr/0427-the-settings-are-one-menu-of-the-persons-and-the-organizations-screens-and-the-administration-has-no-menu-of-its-own.md)
+  — Settings is the menu entered, holding the person's screens and the
+  chosen organization's; a member sees its products alone; no overview;
+  supersedes in part 0269 and 0397; accepted

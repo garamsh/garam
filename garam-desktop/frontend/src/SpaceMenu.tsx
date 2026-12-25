@@ -28,7 +28,6 @@ export function SpaceMenu({
   home,
   items,
   current,
-  administers,
   open,
   fold,
   pick,
@@ -53,15 +52,12 @@ export function SpaceMenu({
   home: () => void;
   items: MenuKey[];
   current?: MenuKey;
-  // Whether the person administers the organization, without which
-  // Manage keeps no list.
-  administers: boolean;
   // Whether the list of the menu shown is folded out.
   open: boolean;
   fold: (open: boolean) => void;
   pick: (item: MenuKey) => void;
-  // How many items wait in the organization's products, shown beside
-  // Manage.
+  // How many items wait in the organization's products, marked on
+  // Settings, which holds them.
   waiting: number;
   // How many tasks wait for the person, shown beside Inbox.
   yours: number;
@@ -74,7 +70,8 @@ export function SpaceMenu({
   action?: React.ReactNode;
   search: () => void;
   account: React.ReactNode;
-  settings: () => void;
+  // Opens Settings, on the screen given where one asks for attention.
+  settings: (section?: "products") => void;
   settingsCurrent: boolean;
   // A screen with a menu of its own, which puts its list in the menu's
   // place.
@@ -89,9 +86,8 @@ export function SpaceMenu({
 
   const row = (item: MenuKey): MenuRow => {
     const shown = item === current;
-    // Manage keeps a list only for whoever administers the organization.
-    const nests = NESTS.has(item) && (item !== "admin" || administers);
-    const count = item === "admin" ? waiting : item === "inbox" ? yours : 0;
+    const nests = NESTS.has(item);
+    const count = item === "inbox" ? yours : 0;
     return {
       key: item,
       current: shown,
@@ -117,12 +113,8 @@ export function SpaceMenu({
           : undefined,
       count: count
         ? {
-            text:
-              item === "inbox" && yoursPartial ? `${count}+` : String(count),
-            label: t(
-              item === "admin" ? "store.waitingCount" : "inbox.yoursCount",
-              { count },
-            ),
+            text: yoursPartial ? `${count}+` : String(count),
+            label: t("inbox.yoursCount", { count }),
           }
         : undefined,
       unread:
@@ -169,10 +161,16 @@ export function SpaceMenu({
           <SettingsRow
             label={t("shell.settings")}
             attention={
-              signInNeeded ? t("aiAccounts.settingsNeeded") : undefined
+              signInNeeded
+                ? t("aiAccounts.settingsNeeded")
+                : waiting > 0
+                  ? t("store.waitingCount", { count: waiting })
+                  : undefined
             }
             aria-current={settingsCurrent || undefined}
-            onClick={settings}
+            onClick={() =>
+              settings(!signInNeeded && waiting > 0 ? "products" : undefined)
+            }
           />
         }
       />

@@ -2,6 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 
 import { sizeOf } from "@garam/design/cowork/files/size";
 import {
+  SettingsFailure,
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
+} from "@garam/design/settings/frame";
+import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
@@ -70,46 +76,31 @@ export function LeftFolders({
   };
   if (left.length === 0 && !failure && !unread) return null;
   return (
-    <section
-      aria-label={t("left.title")}
-      className="flex flex-col gap-2 border-t pt-4"
-    >
-      <h2 className="text-lg font-semibold">{t("left.title")}</h2>
-      {unread && (
-        <p role="alert" className="text-xs text-danger">
-          {t("left.unread")}
-        </p>
-      )}
+    <SettingsSection title={t("left.title")}>
+      {unread && <SettingsFailure>{t("left.unread")}</SettingsFailure>}
       {left.length > 0 && (
         <p className="text-xs text-muted-foreground">{t("delete.secrets")}</p>
       )}
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          {failure}
-        </p>
-      )}
-      <ul className="flex flex-col divide-y">
-        {left.map((folder) => (
-          <li
-            key={folder.uid}
-            className="flex flex-wrap items-center gap-3 py-2"
-          >
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">
-              {folder.bot}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {folder.uid in sizes && sizeOf(sizes[folder.uid])}
-            </span>
-            <Button
-              variant="outline"
-              disabled={working !== undefined}
-              onClick={() => remove(folder, false)}
+      {failure && <SettingsFailure>{failure}</SettingsFailure>}
+      {left.length > 0 && (
+        <SettingsGroup>
+          {left.map((folder) => (
+            <SettingsRow
+              key={folder.uid}
+              title={folder.bot}
+              detail={folder.uid in sizes && sizeOf(sizes[folder.uid])}
             >
-              {t("left.toTrash")}
-            </Button>
-          </li>
-        ))}
-      </ul>
+              <Button
+                variant="outline"
+                disabled={working !== undefined}
+                onClick={() => remove(folder, false)}
+              >
+                {t("left.toTrash")}
+              </Button>
+            </SettingsRow>
+          ))}
+        </SettingsGroup>
+      )}
       {asking && (
         <AlertDialog
           open
@@ -139,6 +130,6 @@ export function LeftFolders({
           </AlertDialogContent>
         </AlertDialog>
       )}
-    </section>
+    </SettingsSection>
   );
 }

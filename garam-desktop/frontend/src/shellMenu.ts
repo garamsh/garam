@@ -16,13 +16,8 @@ export const UPPER: readonly MenuKey[] = ["chat", "inbox", "bots", "documents"];
 export const LOWER: readonly MenuKey[] = ["teams", "cowork", "admin"];
 
 // The menus whose screen keeps a list, which folds out under the
-// menu's row; the others open straight onto their screen. Manage keeps
-// one only for whoever administers the organization.
-export const NESTS: ReadonlySet<MenuKey> = new Set([
-  "chat",
-  "documents",
-  "admin",
-]);
+// menu's row; the others open straight onto their screen.
+export const NESTS: ReadonlySet<MenuKey> = new Set(["chat", "documents"]);
 
 // The menu: the person's four, and under them the organization's three
 // where the person is in one.

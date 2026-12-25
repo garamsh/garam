@@ -88,6 +88,14 @@ func private(path string) error {
 	return nil
 }
 
+// Form is the number of the form this version keeps the database in,
+// which is the user_version it leaves, and the oldest form whose version
+// still opens it: step refuses any database newer than its own.
+func Form() (writes, oldestReader int, err error) {
+	files, err := fs.Glob(migrations, "migrations/*.sql")
+	return len(files), len(files), err
+}
+
 // migrate applies, in the order of their names, the migrations after
 // the database's user_version, each in a transaction of its own.
 func migrate(ctx context.Context, db *sql.DB) error {

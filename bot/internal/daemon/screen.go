@@ -352,6 +352,7 @@ func (t *toolSockets) listenScreen(set *socketSet, place Service) (*toolServer, 
 	// An admitted call waits for its task as the controller-mode tools' do (controllerSink.AwaitTask).
 	knowing := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := place.AwaitTask(r.Context(), set.bot); err != nil {
+			w.Header().Set("Retry-After", "1")
 			http.Error(w, err.Error(), http.StatusTooManyRequests)
 			return
 		}

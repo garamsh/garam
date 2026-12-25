@@ -182,6 +182,22 @@ func TestToolSockets_OnlyAnAdmittedCallWaitsForTheTaskAndSoManyAtOnce(t *testing
 	}
 }
 
+func TestScreenSocket_SaysWhenACallMayComeAgainWhereAsManyWaitAsMay(t *testing.T) {
+	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, screenBot("true"))
+	s.tools.screens = hubOf(t, &screenLauncher{}, time.Hour)
+	socket := screenSocketOf(t, s, place, provider)
+	svc.WorkspaceGoesOn("ada", "", true)
+	svc.(*service).awaiting["ada"] = &taskAwaited{calls: v1alpha1.MaxOpenToolCalls, reported: make(chan struct{})}
+	client := http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+	}}}
+	response, err := client.Get("http://garam/")
+	require.NoError(t, err)
+	require.NoError(t, response.Body.Close())
+	assert.Equal(t, http.StatusTooManyRequests, response.StatusCode)
+	assert.Equal(t, "1", response.Header.Get("Retry-After"))
+}
+
 func TestAwaitTask_EndsWithItsCallerItsBotAndItsTime(t *testing.T) {
 	assert.Greater(t, harnessproxy.SocketCallLimit, 2*awaitedMost, "a call's body is offered for as long")
 	_, svc, _, _ := hubSocket(t)

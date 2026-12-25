@@ -14,8 +14,8 @@ export interface Seat {
   job: string;
   // Whether every member may read the instructions while it is open.
   shown: boolean;
-  // Its teams, and those it or its bot is in and the other is not, by
-  // name.
+  // Its teams, by GRN, and by name those it or its bot is in and the
+  // other is not.
   teams: string[];
   teamsApart: string[];
   bot?: {

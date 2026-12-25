@@ -16,6 +16,15 @@ import (
 // stateFile is the file of the state directory the place is kept in.
 const stateFile = "state.json"
 
+// StateForm is the number of the form the daemon keeps its state in, stateFile and the message records, and
+// OldestStateReader the oldest form whose daemon still reads it (garam ADR-0395). A member that is added is no
+// new form, since a reader passes over what it does not know. A form changes over two releases: the first
+// reads both and writes the old one.
+const (
+	StateForm         = 1
+	OldestStateReader = 1
+)
+
 // kept is what DMN-4 keeps across a restart: the place's id (PLACE-1), the objects and bindings of
 // origin api, and the stop flags. It holds no registration and no key (REG-6, CRED-3), and interface
 // 1 names a secret only by reference (SEC-1), so it holds no secret value.

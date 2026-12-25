@@ -39,6 +39,7 @@ for file in \
 	/usr/lib/garam-bot/claude-adapter \
 	/usr/lib/garam-bot/acp-adapter \
 	/usr/lib/garam/sluice \
+	/usr/lib/garam/update.json \
 	/usr/share/garam/packages-key.asc \
 	"$daemon_unit" \
 	"$runner_unit" \
@@ -77,6 +78,7 @@ done
 mode /usr/lib/garam-bot/claude-adapter "755 root:root"
 mode /usr/lib/garam-bot/acp-adapter "755 root:root"
 mode /usr/lib/garam/sluice "755 root:root"
+mode /usr/lib/garam/update.json "644 root:root"
 mode /usr/share/garam/packages-key.asc "644 root:root"
 # The daemon trusts a browser pin by this key and only this key (ADR-0368): a public block, no secret.
 head -n 1 /usr/share/garam/packages-key.asc | grep -qx -- '-----BEGIN PGP PUBLIC KEY BLOCK-----' ||

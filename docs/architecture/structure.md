@@ -197,6 +197,8 @@ reach the site, and then a package `main.go` calls
 - **`garam-cli/`**: `garam-cli/internal/cli`, whose tree
   `garam-cli/cmd/garam/main.go` executes.
 - **`garam-desktop/`**: `garam-desktop/cmd/garam-desktop/main.go`.
+  `cmd/release-facts` beside it prints what a release says of the app
+  and is no part of one.
 - **`bot/`**: each binary under `bot/cmd/`, and the operator's under
   `bot/operator/cmd/`, as garam-bot's own documents state.
 

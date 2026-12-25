@@ -5,7 +5,7 @@ its bots go on working: where versions are kept, who starts which, what
 keeps a bot running while the daemon is replaced, and how a version that
 does not start is undone.
 
-**Not built, but for two parts.** What an installed garam does today is
+**Not built, but for three parts.** What an installed garam does today is
 [desktop-app.md](./desktop-app.md) §Packaging: the app says a newer
 version exists, a package manager installs it, and the package's
 postinstall restarts each person's daemon. Built so far is a part of
@@ -16,8 +16,10 @@ runners over, the daemon starts each runner through the user manager,
 takes it over at its next start and moves a workspace once its bot is
 idle. The packages install the runners' unit and slice, so an update by
 the package manager ends no workspace, and the daemon's unit is of
-`Type=notify` with a watchdog. There is no launcher, no version beside
-the package's and no button. Each section below describes what
+`Type=notify` with a watchdog. Of §What is downloaded and what is
+checked, a release tag publishes the signed files and the package holds
+its own `update.json`; nothing on a PC reads either yet. There is no
+launcher, no version beside the package's and no button. Each section below describes what
 [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
 decides, in the present tense of the finished design.
 
@@ -311,8 +313,11 @@ is, and is not checked again.
 
 A release tag publishes, beside the packages and under the same
 immutable `garam/<version>/` path, one archive of the version's files
-and `update.json` with a detached signature by the packages key.
-`update.json` names:
+and `update.json` with a detached signature by the packages key,
+`update.json.sig`. The archive is `garam-<version>-linux-amd64.tar.gz`
+and holds the five programs of §Versions on disk and no folder.
+`tooling/update-bundle.sh` makes, signs and checks the three, and is
+authoritative for their form. `update.json` names:
 
 - the product `garam`, the system and the architecture, since the same
   key signs mvmd's packages and the browser target's pin;
@@ -323,8 +328,12 @@ and `update.json` with a detached signature by the packages key.
   form whose readers can still read it;
 - a line of text where it closes a hole that is urgent.
 
-The package carries the same facts of its own version, so the launcher
-reads one form for both.
+The package carries the same `update.json`, unsigned as all of a
+package's files are, at `/usr/lib/garam/update.json`, so the launcher
+reads one form for both. The protocols and the data forms are read off
+the code as a release is made (`cmd/release-facts` in `bot/` and in
+`garam-desktop/`). The version it may follow, the system part and the
+urgent line are what a person sets in `packaging/release.json`.
 
 - **Today's signatures do not reach the app.** The `.deb`, `.rpm` and
   Arch signatures and the repositories' are checked by a package manager
@@ -385,6 +394,8 @@ garam.
    asked for once.
 2. Until the old subkey expires, `update.json` carries a signature by
    each. One that verifies is enough.
+   [packaging/README.md](../../packaging/README.md) §Replacing the
+   signing key has the steps of the release itself.
 3. After it, the new one signs alone. A PC that took no release in those
    six months cannot check what it is offered. The app says so and
    offers the package's update.
@@ -523,8 +534,8 @@ was cut off before it does anything else.
 - **A package's version falls back too** (§A version that does not
   start). The link its preinstall makes costs no space until the files
   differ.
-- **The system part has a number,** `/usr/share/garam/system-version`,
-  raised only when a unit, a profile, a polkit action, the launcher, the
+- **The system part has a number,** `systemPart` in the installed
+  `/usr/lib/garam/update.json`, raised only when a unit, a profile, a polkit action, the launcher, the
   signing key or a library dependency changes. A version that needs a
   higher one asks for the password once, through a polkit action whose
   text says what changes. The new version waits for it and is not turned

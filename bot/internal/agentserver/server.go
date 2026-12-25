@@ -87,6 +87,10 @@ type session struct {
 	// last is closed when the most recent run has ended, so the next waits for it.
 	last   chan struct{}
 	events []v1alpha1.Event
+	// output is how many bytes of calls' output events hold, and forgotten how many of the oldest
+	// events hold none any more.
+	output    int
+	forgotten int
 }
 
 // New returns a Server running harness.
@@ -362,11 +366,7 @@ func (a *Server) events(w http.ResponseWriter, r *http.Request, id string) {
 			a.mu.Unlock()
 			return
 		}
-		page := v1alpha1.EventPage{Events: []v1alpha1.Event{}, Next: after}
-		if after < uint64(len(s.events)) {
-			page.Events = append(page.Events, s.events[after:]...)
-			page.Next = uint64(len(s.events))
-		}
+		page := v1alpha1.PageAfter(s.events, after)
 		changed := a.changed
 		a.mu.Unlock()
 		if len(page.Events) > 0 || wait == 0 {
@@ -410,11 +410,62 @@ func (a *Server) find(w http.ResponseWriter, id string) *session {
 	return a.session
 }
 
-// add numbers e and appends it to s's events. The caller holds a.mu.
+// add appends e to s's events, numbered, as the events it is told in (STEP-3). The caller holds
+// a.mu.
 func (a *Server) add(s *session, e v1alpha1.Event) {
-	e.Seq = uint64(len(s.events)) + 1
-	s.events = append(s.events, e)
+	for _, e := range v1alpha1.Fit(e) {
+		e.Seq = uint64(len(s.events)) + 1
+		s.events = append(s.events, e)
+		s.output += len(outputOf(e))
+	}
+	s.forgetOutput()
 	a.wake()
+}
+
+// maxOutput bounds the output a session keeps in memory, over all its events.
+const maxOutput = 8 << 20
+
+func outputOf(e v1alpha1.Event) string {
+	switch {
+	case e.Result != nil:
+		return e.Result.Output
+	case e.Update != nil:
+		return e.Update.Output
+	}
+
+	return ""
+}
+
+// forgetOutput leaves out the oldest outputs while the session holds more than maxOutput of them.
+// The events and their order stay, and each says the size of what it held. An event already read by
+// a page is not changed under it: the member is replaced.
+func (s *session) forgetOutput() {
+	for ; s.output > maxOutput && s.forgotten < len(s.events); s.forgotten++ {
+		e := &s.events[s.forgotten]
+		output := outputOf(*e)
+		if output == "" {
+			continue
+		}
+		s.output -= len(output)
+		if e.Result != nil {
+			result := *e.Result
+			result.Output, result.OutputCut = "", leftOut(output, result.OutputCut)
+			e.Result = &result
+		} else {
+			update := *e.Update
+			update.Output, update.OutputCut = "", leftOut(output, update.OutputCut)
+			e.Update = &update
+		}
+	}
+}
+
+func leftOut(output string, cut *v1alpha1.Cut) *v1alpha1.Cut {
+	size := len(output)
+	if cut != nil {
+		size = cut.Bytes
+	}
+
+	return &v1alpha1.Cut{Bytes: size}
 }
 
 func (a *Server) wake() {
@@ -456,7 +507,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 func answer(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
+	encoder := json.NewEncoder(w)
+	// A page is bounded as encoded (EVT-3), and HTML's characters would have six bytes each.
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(body)
 }
 
 func refuse(w http.ResponseWriter, status int, code v1alpha1.Code, message string) {

@@ -3,6 +3,7 @@ package agentserver_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -89,5 +90,66 @@ func TestServer_ForgetsAConversationBetweenTheRunsBesideIt(t *testing.T) {
 
 		assert.Equal(t, http.StatusNoContent, <-forgotten)
 		assert.Equal(t, []string{"one begins", "one ends", "forget begins", "forget ends", "two begins", "two ends"}, h.did)
+	})
+}
+
+// chatty is a harness whose one run reports events.
+type chatty struct {
+	stepped
+
+	events []v1alpha1.Event
+}
+
+func (h *chatty) Start(v1alpha1.SessionSpec) (agentserver.Session, error) { return h, nil }
+
+func (h *chatty) Run(_ context.Context, _ v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string) {
+	for _, e := range h.events {
+		emit(e)
+	}
+
+	return v1alpha1.OutcomeCompleted, ""
+}
+
+func TestServer_ForgetsTheOldestOutputsPastWhatASessionKeeps(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		output := strings.Repeat("a", 30<<10)
+		h := &chatty{}
+		for range 300 {
+			h.events = append(h.events, v1alpha1.Event{Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "c", Output: output}})
+		}
+		server := agentserver.New(h, agentserver.Config{Token: func() ([]byte, error) { return []byte("token"), nil }})
+		do := func(method, path, body string) *httptest.ResponseRecorder {
+			r := httptest.NewRequest(method, v1alpha1.PathPrefix+path, strings.NewReader(body))
+			r.Header.Set("Authorization", "Bearer token")
+			w := httptest.NewRecorder()
+			server.ServeHTTP(w, r)
+
+			return w
+		}
+		require.Equal(t, http.StatusCreated, do(http.MethodPut, "sessions/s", `{"bot":{"name":"mira"},"model":{"userLogin":true}}`).Code)
+		require.Equal(t, http.StatusAccepted, do(http.MethodPost, "sessions/s/tasks", `{"id":"one","input":[{"text":"hello"}]}`).Code)
+		synctest.Wait()
+
+		var events []v1alpha1.Event
+		for after := uint64(0); ; {
+			var page v1alpha1.EventPage
+			require.NoError(t, json.Unmarshal(do(http.MethodGet, fmt.Sprintf("sessions/s/events?after=%d&wait=0", after), "").Body.Bytes(), &page))
+			if len(page.Events) == 0 {
+				break
+			}
+			events = append(events, page.Events...)
+			after = page.Next
+		}
+
+		require.Len(t, events, 301, "every event stays")
+		kept := 0
+		for i, e := range events[:300] {
+			require.Equal(t, uint64(i)+1, e.Seq)
+			kept += len(e.Result.Output)
+		}
+		assert.LessOrEqual(t, kept, 8<<20)
+		assert.Empty(t, events[0].Result.Output)
+		assert.Equal(t, &v1alpha1.Cut{Bytes: len(output)}, events[0].Result.OutputCut)
+		assert.Equal(t, output, events[299].Result.Output, "the newest output is not the one forgotten")
 	})
 }

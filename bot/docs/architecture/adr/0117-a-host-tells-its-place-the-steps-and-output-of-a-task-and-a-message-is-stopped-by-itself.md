@@ -22,6 +22,7 @@
    - `toolResult` gains `output` and `exitCode`;
    - a new event `toolUpdate` carries what became known of a call while it runs: its input, or the next piece of its output.
    A caller skips an event it does not know (VER-2).
+   An events answer is at most 48 KiB as encoded, and every event fits in one: the adapter cuts a long output, input and subject to their beginning and end and says the size before, and parts a long message into several, which the caller joins (EVT-3, STEP-3). The Bot reads at most 64 KiB of an answer, and one cut short stops its work, so a larger limit in the Bot alone would leave a Bot of an earlier release stopped. The adapter holds at most 8 MiB of output in a session and forgets the oldest past it.
 2. **Claude Code's output comes at the end of its call.** Its live file is not read: the engine does not document it. A later change may read it, inside the Bot's workspace alone, following no link, and with no output and no error where it is not a regular file at the place that was measured.
 3. **The host makes a task's steps,** with an identifier, the word parts of decision 1, a state (`running`, `done`, `failed`, `cancelled`), its subagent's step where it has one, and the output. A command whose exit code is not 0 failed, whatever the engine called it. A background subagent runs until the engine says that it ended. The place's clock times them.
 4. **The host takes secrets out before it reports,** in one package both kinds of place use:
@@ -52,6 +53,7 @@
     - Output that comes in pieces has its last 23 characters, counted so, held back until the next piece or the end.
     - The work's name and a step's label, title, subject and command are held to the same rule. A name that has such a run is dropped, and a step is shown as its kind alone.
     - It keeps fingerprints and no words, in at most 64 MiB of memory, about 4 million characters of answers. Past that it sends no output, label, title, subject, command or name of any conversation until it ends, and forgets none to make room.
+    - A cut answer of a tool server is not whole (STEP-3), so from then it sends what it sends past the 64 MiB: nothing of any conversation. A call whose input came cut has its output withheld, since the directory of saved results may be what was left out.
     - It gathers what changed and sends it at most once in 2 seconds, and sends the last of it before the turn's answer. Reports are counted by garam apart from the answer, so one refused for its rate costs no answer. It keeps what was refused and sends it with the next.
     - It holds one request for the turn it runs, which answers whether the turn is watched and whether to stop it. A stopped turn is answered with what the Bot said, and with nothing where it said nothing: the line for a task that ended without an answer is not posted for it.
     - A garam that answers 404 is asked again after an hour, and the Bot works as it did.

@@ -532,7 +532,12 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		d.cfg.Logger.Info("event", "task", event.Task, "type", event.Type)
 		// A subagent's words are its own, not the task's answer (interface 2's SUB-1).
 		if event.Type == agent.EventMessage && d.keepsSaid() && event.Parent == "" {
-			d.said[event.Task] = append(d.said[event.Task], event.Text)
+			// A long message comes as several events, and is one (interface 2's STEP-3).
+			if said := d.said[event.Task]; event.Continued && len(said) > 0 {
+				said[len(said)-1] += event.Text
+			} else {
+				d.said[event.Task] = append(said, event.Text)
+			}
 		}
 		if event.Task == d.run {
 			d.trackItem(event)

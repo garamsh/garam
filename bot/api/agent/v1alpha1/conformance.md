@@ -28,6 +28,8 @@ The tests of `README.md`'s requirements: what each one is, and how a new adapter
 | TASK-1 | `TASK-1/a task is idempotent by identifier and one runs at a time` |
 | TASK-2 | `TASK-2/a stopped task ends stopped` |
 | EVT-1 | `EVT-1/events are numbered from 1 and read after a sequence number`, `EVT-1/an events read holds until an event is added` |
+| EVT-3 | `EVT-3/an events answer is bounded and read on from`, for an adapter whose `info` answers 0.17.0 or later; skipped otherwise. It asks the harness to repeat a long text, so a harness that answers briefly leaves the bound easily kept, and each implementation's own tests hold its cutting |
+| STEP-3 | None. The suite cannot make a harness's tool answer at length, so `api/agent/v1alpha1`'s own tests and the adapters' server's hold the cutting and the splitting |
 | EVT-2 | `EVT-2/a task's last event is its one taskDone` |
 | MEM-1 | `MEM-1/the harness's answer is a message event`. Tool call events are not asserted yet: `mcpfake` answers a call, but no case asks the harness for one and reads its events |
 | STEP-1 | `STEP-1/a call of a tool server says so, and an update is of a call that runs`, for an adapter whose `info` answers 0.16.0 or later, where the subject gives `Tools` and a session naming a tool; skipped otherwise. It asks the harness to call each tool and reads the task's events: where the stub took a `tools/call`, a `toolCall` carries `server`; one that does has no `kind` but `other`; each `toolUpdate` and `toolResult` names a call that is running. A harness that calls no tool leaves only the last of these to assert, so each adapter's own tests hold that its MCP calls carry `server` |

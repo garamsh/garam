@@ -468,11 +468,7 @@ func (a *Adapter) events(w http.ResponseWriter, r *http.Request, id string) {
 			a.mu.Unlock()
 			return
 		}
-		page := v1alpha1.EventPage{Events: []v1alpha1.Event{}, Next: after}
-		if after < uint64(len(s.events)) {
-			page.Events = append(page.Events, s.events[after:]...)
-			page.Next = uint64(len(s.events))
-		}
+		page := v1alpha1.PageAfter(s.events, after)
 		changed := a.changed
 		a.mu.Unlock()
 		if len(page.Events) > 0 || wait == 0 {
@@ -518,8 +514,10 @@ func (a *Adapter) find(w http.ResponseWriter, id string) *session {
 
 // add numbers e and appends it to s's events. The caller holds a.mu.
 func (a *Adapter) add(s *session, e v1alpha1.Event) {
-	e.Seq = uint64(len(s.events)) + 1
-	s.events = append(s.events, e)
+	for _, e := range v1alpha1.Fit(e) {
+		e.Seq = uint64(len(s.events)) + 1
+		s.events = append(s.events, e)
+	}
 	a.wake()
 }
 
@@ -557,7 +555,9 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 func answer(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
+	encoder := json.NewEncoder(w)
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(body)
 }
 
 func refuse(w http.ResponseWriter, status int, code v1alpha1.Code, message string) {

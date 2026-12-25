@@ -324,6 +324,7 @@ components:
         task: { type: string }
         type: { $ref: "#/components/schemas/EventType" }
         text: { type: string, description: "A message's text." }
+        continued: { type: boolean, description: "True where the text goes on from the message event before it of the same task and parent (STEP-3). Since 0.17.0." }
         call: { $ref: "#/components/schemas/ToolCall" }
         result: { $ref: "#/components/schemas/ToolResult" }
         update: { $ref: "#/components/schemas/ToolUpdate" }
@@ -364,6 +365,8 @@ components:
         label: { type: string, description: "The phrase the model wrote for the call. Since 0.16.0." }
         title: { type: string, description: "The tool's own title, which decides no kind. Since 0.16.0." }
         subject: { type: string, description: "What the call acts on, such as a file or a command. Since 0.16.0." }
+        inputBytes: { type: integer, description: "The size input had, where it was cut (STEP-3). Since 0.17.0." }
+        subjectBytes: { type: integer, description: "The size subject had, where it was cut (STEP-3). Since 0.17.0." }
     ToolUpdate:
       type: object
       required: [id]
@@ -372,14 +375,24 @@ components:
         id: { type: string, description: "The identifier of the call." }
         input: { description: "The call's arguments as they are now known, any JSON." }
         output: { type: string, description: "What the call wrote since the update before." }
+        inputBytes: { type: integer, description: "The size input had, where it was cut (STEP-3). Since 0.17.0." }
+        outputCut: { $ref: "#/components/schemas/Cut" }
     ToolResult:
       type: object
       required: [id, isError]
       properties:
         id: { type: string, description: "The identifier of the call it answers." }
         isError: { type: boolean }
-        output: { type: string, description: "What the call answered, the whole of it (STEP-1). Since 0.16.0." }
+        output: { type: string, description: "What the call answered (STEP-1), its beginning and end where it is long (STEP-3). Since 0.16.0." }
+        outputCut: { $ref: "#/components/schemas/Cut" }
         exitCode: { type: integer, description: "A command's exit code, absent where the harness gives none (STEP-1). Since 0.16.0." }
+    Cut:
+      type: object
+      required: [bytes, at]
+      description: An output is not the whole of what there was (STEP-3). Since 0.17.0.
+      properties:
+        bytes: { type: integer, minimum: 0, description: "The size before it was cut." }
+        at: { type: integer, minimum: 0, description: "The byte of the kept output where the left-out part was." }
     EventPage:
       type: object
       required: [events, next]

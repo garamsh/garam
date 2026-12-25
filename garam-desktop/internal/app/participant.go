@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
 // ParticipantService is the hub's participants.
@@ -12,13 +14,19 @@ type ParticipantService struct {
 	// personal keeps garam's record of the personal bots as they are
 	// made; nil keeps none.
 	personal personalRecord
+	// seats is nil where no bot fills a seat.
+	seats SeatBots
 }
 
 // NewParticipantService returns the service over participants. A bot it
 // makes is declared to garam as the person's own through personal,
 // which is nil where this PC has no account.
-func NewParticipantService(participants participant.Service, personal personalRecord) *ParticipantService {
-	return &ParticipantService{participants: participants, personal: personal}
+func NewParticipantService(participants participant.Service, personal personalRecord, seats ...SeatBots) *ParticipantService {
+	s := &ParticipantService{participants: participants, personal: personal}
+	if len(seats) > 0 {
+		s.seats = seats[0]
+	}
+	return s
 }
 
 // Participants lists the owner and the bots.
@@ -50,6 +58,15 @@ func (s *ParticipantService) CreateBot(ctx context.Context, bot participant.NewB
 // SetEngine has the bot run on engine, a catalog ID, after its current
 // task, and answers the bot. Its SOUL and its memory stay.
 func (s *ParticipantService) SetEngine(ctx context.Context, bot, engine string) (participant.Participant, error) {
+	if s.seats != nil && !slices.Contains(seatEngines, engine) {
+		seated, err := s.seats.Seated(ctx, bot)
+		if err != nil {
+			return participant.Participant{}, err
+		}
+		if seated {
+			return participant.Participant{}, registeredbot.ErrSeatEngine
+		}
+	}
 	return s.participants.SetEngine(ctx, bot, engine)
 }
 

@@ -71,7 +71,7 @@ func TestDeliver_KeepsWhoWroteEachMailAndTheTeamThatAnswers(t *testing.T) {
 		{ID: "m3", Person: "refunds", Team: team, Closed: true, Body: "The team is gone"},
 	}}
 	hub := &inbox{}
-	service := registeredbot.NewService(repository, platform, hub, nil, time.Now)
+	service := registeredbot.NewService(repository, platform, hub, noOrganizations{}, time.Now, registeredbot.PC{})
 
 	require.NoError(t, service.Deliver(t.Context()))
 

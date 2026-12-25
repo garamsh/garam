@@ -1,0 +1,46 @@
+package place_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+)
+
+func TestStart_IsRefusedByTheGuardBeforeTheDaemonIsAsked(t *testing.T) {
+	client := place.New(nil)
+	refused := errors.New("no sandbox")
+	client.GuardStarts(func(_ context.Context, name string) error {
+		if name == "mira" {
+			return refused
+		}
+		return nil
+	})
+	t.Setenv("GARAM_BOT_DAEMON_SOCKET", t.TempDir()+"/absent.sock")
+
+	_, err := client.Start(t.Context(), "mira")
+	assert.ErrorIs(t, err, refused)
+	_, err = client.Start(t.Context(), "nova")
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, refused)
+}
+
+func TestSetSoul_LeavesTheRestOfTheBotAsItIs(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.Create(t.Context(), botDeclaring("mira", "Reviewer"))
+	require.NoError(t, err)
+	require.NoError(t, client.SetModel(t.Context(), "mira", "sonnet"))
+
+	require.NoError(t, client.SetSoul(t.Context(), "mira", "You review."))
+
+	read, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, "You review.", read.Settings.Definition.Soul)
+	assert.Equal(t, "sonnet", read.Settings.Definition.Model)
+	assert.Equal(t, "Reviewer", read.Settings.Definition.Role)
+}

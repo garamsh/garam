@@ -70,6 +70,13 @@ type Registration struct {
 	// once: its owner may start it again while the rest of the end is
 	// repeated.
 	Halted bool `json:"-"`
+	// Seat is the seat the bot fills or filled, empty for a registration
+	// the organization has not answered as a seat.
+	Seat string `json:"seat"`
+	// Personal is the owner's bot this one is shown as one with.
+	Personal string `json:"personal"`
+	// Paused is why this PC does not carry for the bot.
+	Paused Paused `json:"paused"`
 }
 
 // AI is what a bot runs on (ADR-0394 decision 19).

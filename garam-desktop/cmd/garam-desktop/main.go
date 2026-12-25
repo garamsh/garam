@@ -78,6 +78,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	local.GuardStarts(hub.Registered.MayStart)
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	var window *application.WebviewWindow
@@ -171,7 +172,8 @@ func main() {
 		Services: []application.Service{
 			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
-			}, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent))),
+			}, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent),
+				app.WithSeats(hub.Registered))),
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
@@ -183,7 +185,7 @@ func main() {
 				wails.Event.Emit(event, data)
 			})),
 			app.Bound(accountService),
-			app.Bound(app.NewParticipantService(hub.Participants, personalBots)),
+			app.Bound(app.NewParticipantService(hub.Participants, personalBots, hub.Registered)),
 			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
 			app.Bound(chats),
 			app.Bound(app.NewSettingsService(hub.Permissions)),
@@ -354,7 +356,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: garam, Errands: garam.Errands(), Notify: notify.opened, NotifyEnded: notify.ended,
-		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,
+		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,
 		EgressDir: egresssocket.DefaultDir(), TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 	})

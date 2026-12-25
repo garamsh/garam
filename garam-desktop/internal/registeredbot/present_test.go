@@ -39,7 +39,7 @@ func TestPresent_OneBotsRefusedReportDoesNotStopTheOthers(t *testing.T) {
 		"r6": {ID: "r6", Organization: "acme", Slug: "six", Name: "Six", State: registeredbot.StateRequested},
 	}}
 	platform := &telling{refuse: map[string]bool{"one": true}}
-	service := registeredbot.NewService(repository, platform, nil, nil, time.Now)
+	service := registeredbot.NewService(repository, platform, nil, noOrganizations{}, time.Now, registeredbot.PC{})
 
 	err := service.Present(t.Context())
 

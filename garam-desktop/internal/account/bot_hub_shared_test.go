@@ -34,7 +34,7 @@ func toolsAndMail(t *testing.T, garam http.Handler) (func(name, arguments string
 	})
 	bots := account.RegisteredBots{Client: client}
 	here := &carried{remotes: map[string]string{}}
-	registered := registeredbot.NewService(here, bots, here, nil, time.Now)
+	registered := registeredbot.NewService(here, bots, here, noOrganizations{}, time.Now, registeredbot.PC{})
 	s := bottool.NewService(here, nil, nil, nil, bottool.Coworks{
 		Organization: bots.Cowork(keeper{}), OrganizationTasks: bots.Tasks(keeper{}), OrganizationComments: bots.Comments(keeper{}),
 	}, nil, nil, func(context.Context, string) (bool, error) { return true, nil },

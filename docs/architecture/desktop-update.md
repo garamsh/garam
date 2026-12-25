@@ -349,7 +349,7 @@ garam.
 ## The button
 
 The download is in the background and says nothing until it is ready.
-Then the bar shows **Update** and nothing else changes until it is
+Then the notice shows **Update** and nothing else changes until it is
 pressed.
 
 1. The app stops taking tool calls and messages and finishes those in

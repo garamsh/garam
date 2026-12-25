@@ -1,3 +1,4 @@
+import { Toaster } from "@garam/design/ui/toast";
 import { KeptNotices } from "./KeptNotices";
 import { orgMailCore } from "./orgMail";
 import { MENU_ICONS } from "@garam/design/menu/space-menu";
@@ -28,7 +29,14 @@ import {
   ZapIcon,
 } from "lucide-react";
 import { Skeleton } from "@garam/design/ui/skeleton";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
@@ -120,6 +128,7 @@ import { useFormat, useLanguage, useT } from "./i18n";
 import { LinkOpener } from "./linkOpener";
 import { moveStored } from "./stored";
 import { Toast, type Undoable } from "./Toast";
+import { MessageToasts } from "./MessageToasts";
 import { UpdateNotice } from "./UpdateNotice";
 import { UnsavedDialog } from "./UnsavedDialog";
 import { UpdatesProvider } from "./updates";
@@ -167,10 +176,18 @@ export function App({ core }: { core: Core }) {
   return (
     <LinkOpener.Provider value={core.openLink}>
       <KeptNotices>
-        <Screens core={core} />
+        <Toasts>
+          <Screens core={core} />
+        </Toasts>
       </KeptNotices>
     </LinkOpener.Provider>
   );
+}
+
+// Where every notice of the window stands.
+function Toasts({ children }: { children: ReactNode }) {
+  const t = useT();
+  return <Toaster closeLabel={t("toast.close")}>{children}</Toaster>;
 }
 
 function Screens({ core }: { core: Core }) {
@@ -1371,6 +1388,7 @@ function Screens({ core }: { core: Core }) {
                     setOpen={setCommandsOpen}
                     cowork={inCowork}
                   />
+                  <MessageToasts core={core} open={chatWith} />
                   {undo && (
                     <Toast done={undo} undo={takeBack} dismiss={dismiss} />
                   )}

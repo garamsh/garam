@@ -25,3 +25,13 @@ afterAll(() => {
   for (const id of intervals) clearInterval(id);
   intervals.clear();
 });
+
+// jsdom has no matchMedia, which the app's toaster asks for the screen's
+// width. A test that needs another answer stubs its own over this one.
+window.matchMedia ??= (media: string) =>
+  ({
+    matches: false,
+    media,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }) as unknown as MediaQueryList;

@@ -10,11 +10,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.disconnectFailed":
     "이 기기가 아직 연결되어 있습니다. 인터넷 연결을 확인하고 다시 끊어 주세요.",
   "notice.details": "자세히",
-  "notice.more": "외 {count}건",
-  "notice.less": "접기",
   "shell.accessNotice":
     "내 봇이 {organization}에 등록된 봇의 받은 편지함을 열었습니다. 해당 조직에서 이 기록을 볼 수 있습니다.",
-  "shell.accessNoticeDismiss": "닫기",
   "shell.registrationEnded":
     "{name}과(와) {organization}의 연결이 끝났습니다. 봇은 일시정지되었고, 기억과 파일, 내 대화는 이 PC에 남아 있습니다. 계속 쓰거나 지울 수 있습니다.",
   "shell.accessNoticeUnnamed":
@@ -50,13 +47,14 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.reading": "읽는 중",
 
   "toast.undo": "되돌리기",
+  "toast.close": "닫기",
 
-  "update.available": "garam {latest} 버전이 나왔습니다.",
+  "update.available": "새 버전 {latest}",
   "update.system": "시스템 업데이트로 받으세요.",
   "update.verify":
     "설치하기 전에 내려받기 페이지에 표시된 키 지문과 패키지를 대조해 주세요. signing-key.asc에 gpg --show-keys를 실행해 지문을 비교한 다음, 패키지의 서명에 gpg --verify를 실행합니다.",
   "update.download": "내려받기",
-  "update.later": "나중에",
+  "update.cuts": "설치하면 봇이 하던 일이 끊깁니다.",
 
   "signIn.continueTitle": "브라우저에서 계속해 주세요",
   "signIn.inBrowser":

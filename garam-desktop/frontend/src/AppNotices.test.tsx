@@ -3,14 +3,23 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
+  render as bare,
   screen,
 } from "@testing-library/react";
+import { Toaster } from "@garam/design/ui/toast";
+import type { ReactElement, ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { AppNotices, QUIET_MS } from "./AppNotices";
 import { withoutSecrets } from "./Notices";
 import { YOU } from "./shellMenu";
+
+// The window's notices stand in the app's one stack, which names their
+// close button.
+const Stack = ({ children }: { children: ReactNode }) => (
+  <Toaster closeLabel="Dismiss">{children}</Toaster>
+);
+const render = (ui: ReactElement) => bare(ui, { wrapper: Stack });
 
 afterEach(() => {
   cleanup();
@@ -122,7 +131,7 @@ test("a dismissed trouble is said again once what is wrong differs", async () =>
   expect(screen.getByRole("alert")).toBeDefined();
 });
 
-test("several problems are one line with the rest behind a count", () => {
+test("each problem stands as its own notice, three at once", () => {
   render(
     <AppNotices
       {...nothing}
@@ -130,10 +139,6 @@ test("several problems are one line with the rest behind a count", () => {
       undo={{ name: "Scout", reason: "daemon down" }}
     />,
   );
-  expect(screen.getAllByRole("alert")).toHaveLength(1);
-
-  fireEvent.click(screen.getByRole("button", { name: "1 more" }));
-
   expect(screen.getAllByRole("alert")).toHaveLength(2);
   expect(screen.getByText(/Scout is still paused/)).toBeDefined();
 });
@@ -188,7 +193,7 @@ test("an organization with no name known is told without its ID, which is under 
   act(() => ended({ organization: "af4eee092b3c595b", name: "Scout" }));
 
   const notice = screen.getByRole("status");
-  expect(notice.querySelector("p")!.textContent).toBe(
+  screen.getByText(
     "Scout’s connection to an organization has ended. The bot is paused, and its memory, files and your chats stay on this PC. You can go on using it or delete it.",
   );
   expect(notice.querySelector("details")!.textContent).toContain(

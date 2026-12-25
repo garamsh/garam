@@ -1268,14 +1268,24 @@ update
   (`internal/app.Version`). A release is told of releases only, a
   release candidate of any later one, and a build without a release
   version, such as a development build, asks nothing. It sends only
-  the request for the list. A new version shows a bar with Download
-  (`GARAM_DOWNLOAD_URL`, default `https://garam.sh/download`) and how to check the package against the
-  fingerprint shown there; Settings › This PC › Advanced turns the check
-  off, kept in the webview's storage, and runs it on request. The bar
-  and Advanced read the one check the app makes. On a PC whose package
+  the request for the list. A new version shows a notice with Download
+  (`GARAM_DOWNLOAD_URL`, default `https://garam.sh/download`) that says
+  installing it stops what the bots are doing. Settings › This PC ›
+  Advanced says the same version with how to check the package against
+  the fingerprint shown on that page, turns the check off, kept in the
+  webview's storage, and runs it on request. The notice and Advanced
+  read the one check the app makes. On a PC whose package
   manager names one of garam's repositories, the running program being
   the package's, both say to get the release through the system update
   and offer no download (ADR-0376).
+- What the app tells apart from a screen (a new version, a failure of
+  the whole app, a message a chat not on screen got, a change that can
+  be taken back) stands in one stack of notices, `Toaster` of the design
+  package: at the bottom right over whatever is there, at most three,
+  and one at the top of a narrow screen, so that nothing on the screen
+  moves for it. One with something to do stays until it is closed; the
+  others, a change to take back among them, leave by themselves, not
+  while a pointer or the focus is on them. An error in a field stays beside the field.
 - Settings › This PC › Advanced also shows what the PC's daemon says of
   itself (`PlaceService.Daemon`): its release and how each workspace
   provider stands, or why it says nothing (down, this account not

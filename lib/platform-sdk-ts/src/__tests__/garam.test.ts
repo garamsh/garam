@@ -288,6 +288,36 @@ describe("refusal", () => {
     });
   });
 
+  it("says what an outage names, for the operation that met it", async () => {
+    const refused = async () => {
+      try {
+        await garamFetch("/me", User);
+      } catch (error) {
+        return refusal(error, "requestEmailCode").message;
+      }
+      return "nothing was refused";
+    };
+    server.use(
+      http.get(`${API_URL}/v1/me`, () =>
+        problem(503, "unavailable", "server text", { reason: "mail_failed" }),
+      ),
+    );
+    await expect(refused()).resolves.toBe(
+      "The email couldn't be sent. Try again in a moment.",
+    );
+
+    // The control: a reason no sentence is written for reads as the
+    // outage it is, with none of the server's text.
+    server.use(
+      http.get(`${API_URL}/v1/me`, () =>
+        problem(503, "unavailable", "server text", { reason: "other" }),
+      ),
+    );
+    await expect(refused()).resolves.toBe(
+      "garam can't be reached right now. Try again in a moment.",
+    );
+  });
+
   it("throws anything else on unchanged", () => {
     const broken = new GaramContractError("/orgs");
     const bug = new TypeError("undefined is not a function");

@@ -37,8 +37,10 @@ type Chatter interface {
 // MeetingWakes wakes, while the app runs, each bot of this PC that a
 // meeting of the personal Cowork names when the meeting starts, by a
 // chat from the owner as an automation's firing is (ADR-0295), where
-// the bot's engine runs on an API key when it starts (ADR-0377). A
-// meeting that started while the app was closed wakes nobody late, and
+// the bot's engine runs on an API key when it starts (ADR-0377). Only a
+// meeting the owner made and changed last wakes them, since no bot
+// wakes a bot (ADR-0321) and the chat speaks as the owner. A meeting
+// that started while the app was closed wakes nobody late, and
 // nothing is kept of what was woken: the sweeps follow each other.
 type MeetingWakes struct {
 	meetings     Meetings
@@ -85,7 +87,7 @@ func (m *MeetingWakes) Sweep(ctx context.Context) error {
 	}
 	var failed []error
 	for _, mt := range meetings {
-		if !mt.Starts.After(m.since) || mt.Starts.After(now) {
+		if !mt.Starts.After(m.since) || mt.Starts.After(now) || !owners(mt) {
 			continue
 		}
 		for _, who := range mt.Calls {
@@ -99,6 +101,12 @@ func (m *MeetingWakes) Sweep(ctx context.Context) error {
 	}
 	m.since = now
 	return errors.Join(failed...)
+}
+
+// owners says whether the owner made mt and changed it last. One
+// whose author or editor is not known is not the owner's.
+func owners(mt disk.Meeting) bool {
+	return mt.Author == participant.OwnerID && mt.Editor == participant.OwnerID
 }
 
 // bots are the bots of this PC.

@@ -175,6 +175,7 @@ type service struct {
 	participants Participants
 	permission   Permission
 	bots         Bots
+	engines      Engines
 	// registrar sends an application the owner confirmed; nil sends
 	// none.
 	registrar Registrar
@@ -188,6 +189,23 @@ type Option func(*service)
 // owner confirms.
 func WithRegistrar(r Registrar) Option {
 	return func(s *service) { s.registrar = r }
+}
+
+// Engines says what a bot's engine runs on, for a task nobody pressed
+// anything for (ADR-0377).
+type Engines interface {
+	// RunsUnattended says whether bot's engine runs on an API key now. A
+	// daemon that cannot be asked is ErrUnreachable.
+	RunsUnattended(ctx context.Context, bot string) (bool, error)
+	// GivenKey says whether the owner gave bot a model key. Its engine
+	// runs on the key once the bot is started again.
+	GivenKey(ctx context.Context, bot string) (bool, error)
+}
+
+// WithEngines has an automation's task begin only where e says its bot
+// runs on an API key as the task is to begin.
+func WithEngines(e Engines) Option {
+	return func(s *service) { s.engines = e }
 }
 
 // NewService returns the Service over its parts, which tells the time

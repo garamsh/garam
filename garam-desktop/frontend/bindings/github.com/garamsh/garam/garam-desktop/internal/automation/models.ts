@@ -94,7 +94,9 @@ export interface Spec {
     "on": boolean;
 
     /**
-     * When is the condition a message has to meet to wake it.
+     * When is the condition a message would have to meet to wake it. It
+     * is read and kept, and no message is offered to it in the first
+     * release (ADR-0320 §Errata).
      */
     "when": Condition;
 
@@ -140,4 +142,16 @@ export interface Status {
      * be read, not because the bot does not run on an API key.
      */
     "unchecked": boolean;
+
+    /**
+     * Restart says it is held until its bot is started again: the bot
+     * was given a model key, and its engine still runs on a login.
+     */
+    "restart": boolean;
+
+    /**
+     * CheckKey says it is held as the bot cannot run on the model key it
+     * was given: the key allows no model, or its value is gone.
+     */
+    "checkKey": boolean;
 }

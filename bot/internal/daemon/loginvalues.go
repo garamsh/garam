@@ -26,6 +26,21 @@ func (s *service) usesLoginLocked(bot *declaration.Bot) bool {
 	return err == nil && !key
 }
 
+// runsOnModelKeyLocked reports whether it is known that the Bot runs on a model key and on no login: the
+// place lists one for it, its workspace is where the keys are put in, and was last asked for with the key. A
+// Bot given a key goes on with the login its workspace has until the workspace is asked for again, so it is
+// not on the key before that, nor before its workspace is first asked for since the daemon started. s.mu is
+// held.
+func (s *service) runsOnModelKeyLocked(bot *declaration.Bot) bool {
+	if s.modelKeys == "" || !s.onKey[bot.Name] || s.worksElsewhere(s.providerLocked(bot)) {
+		return false
+	}
+	agent := bot.Spec.Agent
+	_, key, err := modelKeyOf(s.modelKeys, bot.Name, agent.Harness, agent.Model)
+
+	return err == nil && key
+}
+
 // waitsForEngineLocked reports whether the Bot waits for its engine, which has not said for long whose the
 // login of the account it would run on is. s.mu is held.
 func (s *service) waitsForEngineLocked(bot *declaration.Bot) bool {

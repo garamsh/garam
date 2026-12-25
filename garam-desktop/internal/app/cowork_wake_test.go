@@ -157,3 +157,51 @@ func TestMeetingWakes_WakesTheBotsAloneAndLosesNoMeetingToAFailedRead(t *testing
 	require.Len(t, sent.sent, 1)
 	assert.Equal(t, "mira", sent.sent[0].Recipient)
 }
+
+// TestMeetingWakes_WakesForTheOwnersMeetingsAlone holds that a meeting
+// a bot made, or whose title or attendees a bot changed last, wakes
+// nobody, and so does one whose writer is not known.
+func TestMeetingWakes_WakesForTheOwnersMeetingsAlone(t *testing.T) {
+	at := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	called := &document.Schedule{Start: at.Add(time.Minute), Attendees: []string{"mira", "bo"}}
+	changed := &document.Schedule{Start: called.Start, Attendees: []string{"mira"}}
+	title := "Renamed"
+	for name, tt := range map[string]struct {
+		author  string
+		editor  string
+		edit    document.NodeChange
+		renames bool
+		wakes   bool
+	}{
+		"the owner's":                          {author: participant.OwnerID, wakes: true},
+		"the owner's, changed by the owner":    {author: participant.OwnerID, editor: participant.OwnerID, edit: document.NodeChange{Schedule: changed}, wakes: true},
+		"a bot's":                              {author: "mira"},
+		"a bot's, changed by the owner":        {author: "mira", editor: participant.OwnerID, edit: document.NodeChange{Schedule: changed}},
+		"the owner's, attendees set by a bot":  {author: participant.OwnerID, editor: "bo", edit: document.NodeChange{Schedule: changed}},
+		"the owner's, its title set by a bot":  {author: participant.OwnerID, editor: "bo", renames: true},
+		"one whose writer nobody can tell now": {author: "garam"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+			require.NoError(t, err)
+			n, err := store.CreateNode(t.Context(), tt.author, document.NodeDraft{Name: "Standup", Type: document.NodeSchedule, Schedule: called})
+			require.NoError(t, err)
+			switch {
+			case tt.renames:
+				_, err = store.ChangePage(t.Context(), tt.editor, n.ID, document.CoworkPageEdit{Title: &title, Version: n.Version})
+			case tt.editor != "":
+				tt.edit.Version = n.Version
+				_, err = store.ChangeNode(t.Context(), tt.editor, n.ID, tt.edit)
+			}
+			require.NoError(t, err)
+
+			sent := &chats{}
+			now := at
+			wakes := app.NewMeetingWakes(store, sent, mira{}, apiKeys{"mira": true}, func() time.Time { return now }, nil)
+			now = at.Add(2 * time.Minute)
+			require.NoError(t, wakes.Sweep(t.Context()))
+
+			assert.Equal(t, tt.wakes, len(sent.sent) == 1)
+		})
+	}
+}

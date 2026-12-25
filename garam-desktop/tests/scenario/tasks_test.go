@@ -3,6 +3,7 @@ package scenario_test
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
@@ -21,6 +23,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
 // taskOf is the ID of the task a task tool answered.
@@ -156,12 +159,11 @@ type unattended struct{}
 
 func (unattended) RunsUnattended(context.Context, string) (bool, error) { return true, nil }
 
-// TestTasks_WhatABotWroteInAMeetingIsNotTheOwnerAsking holds over the
-// whole hub that a bot an automation runs cannot have another give
-// tasks as their owner: the bot its meeting wakes reads the bot's words
-// in the title, and what it gives another waits for the owner
+// TestTasks_AMeetingsStartIsNotTheOwnerAsking holds over the whole hub
+// that a meeting a bot of an automation made wakes nobody, and that
+// what a bot the owner's meeting woke gives another waits for the owner
 // (garam#3306).
-func TestTasks_WhatABotWroteInAMeetingIsNotTheOwnerAsking(t *testing.T) {
+func TestTasks_AMeetingsStartIsNotTheOwnerAsking(t *testing.T) {
 	cowork, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	s := beginWith(t, func(p *app.HubParts) { p.Cowork, p.Tasks, p.HeldTasks = cowork, cowork, cowork })
@@ -195,6 +197,17 @@ func TestTasks_WhatABotWroteInAMeetingIsNotTheOwnerAsking(t *testing.T) {
 	require.NoError(t, wakes.Sweep(ctx))
 	s.clock.advance(2 * time.Minute)
 	require.NoError(t, wakes.Sweep(ctx))
+	said, err := s.hub.Messages.Conversation(ctx, participant.OwnerID, mira.ID)
+	require.NoError(t, err)
+	assert.Empty(t, said, "a bot's meeting wakes nobody")
+
+	_, err = cowork.CreateNode(ctx, participant.OwnerID, document.NodeDraft{
+		Name: "Bills", Type: document.NodeSchedule,
+		Schedule: &document.Schedule{Start: s.clock.Now().Add(time.Minute), Attendees: []string{mira.ID}},
+	})
+	require.NoError(t, err)
+	s.clock.advance(2 * time.Minute)
+	require.NoError(t, wakes.Sweep(ctx))
 	task = s.wake(t, mira.ID)
 	given := s.call(t, mira.ID, tasktool.GiveTask, map[string]string{"to": noor.ID, "title": "Pay the bill"})
 	require.False(t, given.IsError, text(t, given))
@@ -210,4 +223,43 @@ func TestTasks_WhatABotWroteInAMeetingIsNotTheOwnerAsking(t *testing.T) {
 	assert.Equal(t, mira.ID, kept.RequestedBy.ID, "the owner asked for nothing")
 	assert.Empty(t, kept.Origin)
 	s.end(t, mira.ID, task.id, "")
+}
+
+// TestAutomations_ABotGivenItsEnginesKeySaysToStartItAgain holds that an
+// automation held for a bot on a login says to start the bot again only
+// once the bot was given a key its own engine runs on, and to check a
+// key whose value is gone.
+func TestAutomations_ABotGivenItsEnginesKeySaysToStartItAgain(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+	s := beginWith(t, func(p *app.HubParts) { p.Values, p.EgressDir = &keyring{values: map[string]secret.Value{}}, dir })
+	ctx := t.Context()
+	mira, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "mira", SOUL: "You help."})
+	require.NoError(t, err)
+	s.serve(t)
+	a, err := s.hub.Automations.Create(ctx, automation.Draft{
+		Spec:        automation.Spec{Bot: mira.ID, Schedule: &automation.Schedule{Every: automation.EveryMinutes, Interval: 15}, On: true},
+		Instruction: "Plan the day.",
+	})
+	require.NoError(t, err)
+	require.True(t, a.Status.Held)
+	assert.False(t, a.Status.Restart)
+
+	for provider, restart := range map[secret.Provider]bool{secret.ProviderOpenAI: false, secret.ProviderAnthropic: true} {
+		key, err := s.hub.Secrets.Add(ctx, secret.NewSecret{
+			Name: string(provider), Kind: secret.KindModel, Provider: provider, Value: "sk-1", AllowedModels: []string{"a-model"},
+		})
+		require.NoError(t, err)
+		require.NoError(t, s.hub.Secrets.Give(ctx, key.ID, mira.ID))
+		a, err = s.hub.Automations.Get(ctx, a.ID)
+		require.NoError(t, err)
+		assert.Equal(t, restart, a.Status.Restart, provider)
+
+		require.NoError(t, egresssocket.WriteModels(dir, mira.ID, []egresssocket.Model{{Provider: string(provider), Missing: egresssocket.MissingValue}}))
+		a, err = s.hub.Automations.Get(ctx, a.ID)
+		require.NoError(t, err)
+		assert.False(t, a.Status.Restart, provider)
+		assert.Equal(t, restart, a.Status.CheckKey, "%s: its value is gone", provider)
+		require.NoError(t, s.hub.Secrets.TakeBack(ctx, key.ID, mira.ID))
+	}
 }

@@ -1,8 +1,8 @@
 // Package automation owns the owner's automations: resources with a spec
 // and a status, each kept as a markdown file whose head is the spec and
 // whose body is the instruction in plain words, firing as chat from the
-// owner to its bot when a signal wakes it while the app runs (ADR-0320,
-// which replaces ADR-0219 decision 17).
+// owner to its bot on its schedule while the app runs (ADR-0320, which
+// replaces ADR-0219 decision 17).
 package automation
 
 import (

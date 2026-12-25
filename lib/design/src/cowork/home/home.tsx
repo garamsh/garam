@@ -5,8 +5,9 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { Rows } from "../../components/rows-loading";
 import { ScreenAction, ScreenHead } from "../../components/screen-head";
+import { cn } from "../../lib/utils";
 import { Button } from "../../ui/button";
-import { daysBefore, edited } from "./edited";
+import { daysBefore, edited, saysYear } from "./edited";
 
 /** A page of the list of what changed last. */
 export interface HomeRow {
@@ -29,7 +30,6 @@ export interface HomeWords {
   yesterday: string;
   week: string;
   earlier: string;
-  find: string;
 }
 
 /** Draws what opens a row, as the app opens pages: a link or a button. */
@@ -71,10 +71,11 @@ export function CoworkHome({
   /** The read failed, which the app says above; nothing is waited for. */
   failed?: boolean;
   /**
-   * Given where the list stopped before it saw every page, so that no
-   * row does not mean no page: opens the way to look further.
+   * Given where the list stopped before it saw every page, so that what
+   * it holds is not all: the way to look further, offered in place of the
+   * empty line or at the list's end.
    */
-  more?: () => void;
+  more?: { label: string; run: () => void };
   /** Reads the rows again, asked as the reader returns to the window. */
   again?: () => void;
   /** Makes a page, offered in the bar of a narrow screen. */
@@ -111,6 +112,9 @@ export function CoworkHome({
     const days = daysBefore(row.at, now, timeZone);
     groups[spans.findIndex((span) => days <= span.upTo)].rows.push(row);
   }
+  // A date of another year says its year and needs the wider column,
+  // which every row then takes so that the columns stay in line.
+  const dated = latest.some((row) => saysYear(row.at, now, timeZone));
   return (
     <div className="flex min-h-full flex-1 flex-col gap-6 px-10 py-7.5 max-md:gap-4 max-md:px-4 max-md:pt-0 max-md:pb-4">
       <ScreenHead title={title} lead={lead}>
@@ -125,8 +129,8 @@ export function CoworkHome({
       ) : rows.length === 0 ? (
         <div className="flex flex-1 items-center justify-center py-12">
           {more ? (
-            <Button variant="outline" size="lg" onClick={more}>
-              {words.find}
+            <Button variant="outline" size="lg" onClick={more.run}>
+              {more.label}
             </Button>
           ) : (
             <p className="text-sm text-muted-foreground">{words.empty}</p>
@@ -167,7 +171,12 @@ export function CoworkHome({
                               {row.who}
                             </span>
                           )}
-                          <span className="flex w-14 shrink-0 justify-end text-[0.8125rem] whitespace-nowrap text-muted-foreground">
+                          <span
+                            className={cn(
+                              "flex shrink-0 justify-end text-[0.8125rem] whitespace-nowrap text-muted-foreground",
+                              dated ? "w-24" : "w-14",
+                            )}
+                          >
                             {edited(
                               row.at,
                               now,
@@ -183,6 +192,16 @@ export function CoworkHome({
                 </ul>
               </section>
             ))}
+          {more && (
+            <Button
+              variant="ghost"
+              size="lg"
+              className="self-start text-muted-foreground"
+              onClick={more.run}
+            >
+              {more.label}
+            </Button>
+          )}
         </div>
       )}
     </div>

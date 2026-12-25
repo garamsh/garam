@@ -51,8 +51,8 @@ must not ask the policy service about every page to find a few.
 7. **The list asks about a bounded number of pages**, however many the
    organization holds. A caller who may read few of the latest is
    answered fewer rows rather than asked about every page, and the
-   answer says `partial`. An empty list so marked offers the way to find
-   a page instead of saying there is none.
+   answer says `partial`. A list so marked offers the way to find a
+   page, at its end, or in place of saying there is none.
 
 ## Consequences
 

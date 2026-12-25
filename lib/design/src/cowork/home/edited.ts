@@ -22,6 +22,17 @@ const dayParts = (timeZone?: string) =>
     day: "2-digit",
   });
 
+/** Whether edited() writes a change as a date with its year. */
+export function saysYear(
+  at: string | number,
+  now: Date,
+  timeZone?: string,
+): boolean {
+  const parts = dayParts(timeZone);
+  const year = (d: Date) => parts.format(d).slice(0, 4);
+  return daysBefore(at, now, timeZone) >= 7 && year(new Date(at)) !== year(now);
+}
+
 /**
  * How long ago a page was changed, in the reader's language: the minutes
  * or hours of the same day, then yesterday, the weekday within a week and
@@ -36,9 +47,7 @@ export function edited(
   timeZone?: string,
 ): string {
   const then = new Date(at);
-  const parts = dayParts(timeZone);
   const days = daysBefore(at, now, timeZone);
-  const year = (d: Date) => parts.format(d).slice(0, 4);
   const ago = new Intl.RelativeTimeFormat(locale, {
     numeric: "auto",
     style: "narrow",
@@ -57,7 +66,7 @@ export function edited(
       : {
           month: "short",
           day: "numeric",
-          year: year(then) === year(now) ? undefined : "numeric",
+          year: saysYear(at, now, timeZone) ? "numeric" : undefined,
           timeZone,
         },
   ).format(then);

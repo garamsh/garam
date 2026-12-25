@@ -67,7 +67,6 @@ export function HomePane({
         yesterday: t("cowork.yesterday"),
         week: t("cowork.pastWeek"),
         earlier: t("cowork.earlier"),
-        find: t("cowork.findPage"),
       }}
       rows={read ? rows : undefined}
       failed={failed}

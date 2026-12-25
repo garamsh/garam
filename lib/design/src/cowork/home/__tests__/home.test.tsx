@@ -15,7 +15,6 @@ const words: HomeWords = {
   yesterday: "Yesterday",
   week: "Past 7 days",
   earlier: "Earlier",
-  find: "Find a page",
 };
 
 const now = new Date(2026, 11, 24, 12, 0);
@@ -130,12 +129,39 @@ describe("CoworkHome", () => {
 
   it("offers to look further where an unfinished list holds nothing", async () => {
     const more = vi.fn();
-    draw({ rows: [], more });
+    draw({ rows: [], more: { label: "Find a page", run: more } });
 
-    await userEvent.click(screen.getByRole("button", { name: words.find }));
+    await userEvent.click(screen.getByRole("button", { name: "Find a page" }));
 
     expect(more).toHaveBeenCalledOnce();
     expect(screen.queryByText(words.empty)).toBeNull();
+  });
+
+  it("offers to look further at the end of an unfinished list with rows", async () => {
+    const run = vi.fn();
+    draw({
+      rows: [{ id: "a", icon: FileTextIcon, title: "Seen", at: now.getTime() }],
+      more: { label: "Find a page", run },
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Find a page" }));
+
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("widens the time column of every row where one says its year", () => {
+    const row = (id: string, at: string) => ({
+      id,
+      icon: FileTextIcon,
+      title: id,
+      at,
+    });
+    draw({
+      rows: [row("New", now.toISOString()), row("Old", "2025-12-18T02:00:00Z")],
+    });
+
+    expect(screen.getByText(/2025/).classList).toContain("w-24");
+    expect(screen.getByText("just now").classList).toContain("w-24");
   });
 
   it("waits for nothing once the read failed", () => {

@@ -49,7 +49,6 @@ export const coworkEn = {
   "cowork.yesterday": "Yesterday",
   "cowork.pastWeek": "Past 7 days",
   "cowork.earlier": "Earlier",
-  "cowork.findPage": "Find a page",
   "cowork.drawerDefault": "This drawer’s default",
   "cowork.tooDeep": "Drawers nest at most {max} deep",
   "cowork.type": "Type",

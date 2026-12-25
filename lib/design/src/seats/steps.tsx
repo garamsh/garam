@@ -1,0 +1,302 @@
+import { useCallback, useEffect, useState } from "react";
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "../ui/dialog";
+import { ConfirmSeatDialog } from "./confirm-dialog";
+import { SeatDialog } from "./dialog";
+import { SeatDraftDialog } from "./draft-dialog";
+import { EndSeatDialog } from "./end-dialog";
+import { useEnv, useT } from "./env";
+import type { Choice, SeatTerms } from "./model";
+import type { Seat, SeatsPort } from "./port";
+import { Terms } from "./terms";
+
+export type SeatStepOf =
+  | { kind: "create"; team?: string }
+  | {
+      kind:
+        | "view"
+        | "terms"
+        | "ask"
+        | "takeBack"
+        | "approve"
+        | "refuse"
+        | "remove"
+        | "delete";
+      seat: Seat;
+    };
+
+// Read once for as long as the window stands.
+function useOnce<T>(read: () => Promise<T>) {
+  const { why } = useEnv();
+  const [data, setData] = useState<T>();
+  const [failure, setFailure] = useState<string>();
+  useEffect(() => {
+    let gone = false;
+    read().then(
+      (value) => !gone && setData(value),
+      (error: unknown) => !gone && setFailure(why(error)),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [read, why]);
+  return { data, failure };
+}
+
+function Unread({ failure }: { failure?: string }) {
+  const t = useT();
+  return failure ? (
+    <p role="alert" className="text-xs text-danger">
+      {t("seat.failed", { reason: failure })}
+    </p>
+  ) : null;
+}
+
+// The window of one step of a seat's, which a screen opens and closes.
+export function SeatStep({
+  port,
+  org,
+  step,
+  close,
+}: {
+  port: SeatsPort;
+  org: string;
+  step: SeatStepOf;
+  close: (done: boolean) => void;
+}) {
+  if (step.kind === "create")
+    return <Create port={port} org={org} team={step.team} close={close} />;
+  const Of = {
+    view: View,
+    terms: ChangeTerms,
+    ask: Ask,
+    takeBack: TakeBack,
+    approve: Approve,
+    refuse: Refuse,
+    remove: Remove,
+    delete: Delete,
+  }[step.kind];
+  return <Of port={port} org={org} seat={step.seat} close={close} />;
+}
+
+interface Of {
+  port: SeatsPort;
+  org: string;
+  seat: Seat;
+  close: (done: boolean) => void;
+}
+
+function Create({
+  port,
+  org,
+  team,
+  close,
+}: Omit<Of, "seat"> & { team?: string }) {
+  const t = useT();
+  const read = useCallback(() => port.teams(org), [port, org]);
+  const { data, failure } = useOnce<Choice[]>(read);
+  // The form starts with the team it was opened from, so it waits for
+  // the teams; ones that cannot be read leave the choice out.
+  if (!data && !failure) return null;
+  return (
+    <SeatDraftDialog
+      title={t("seat.create.title")}
+      action={t("seat.add")}
+      making={{ teams: data ?? [], team }}
+      save={(draft) => port.create(org, draft)}
+      close={close}
+    />
+  );
+}
+
+function useTerms({ port, org, seat }: Of) {
+  const read = useCallback(
+    () => port.terms(org, seat.id),
+    [port, org, seat.id],
+  );
+  return useOnce<SeatTerms>(read);
+}
+
+function View(props: Of) {
+  const { data, failure } = useTerms(props);
+  return (
+    <Dialog open onOpenChange={(open) => !open && props.close(false)}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto p-6 sm:max-w-lg">
+        <DialogTitle className="text-xl font-bold break-words">
+          {props.seat.name}
+        </DialogTitle>
+        <DialogDescription className="sr-only">
+          {props.seat.name}
+        </DialogDescription>
+        {data && <Terms terms={data} />}
+        <Unread failure={failure} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ChangeTerms(props: Of) {
+  const t = useT();
+  const { port, org, seat, close } = props;
+  const { data, failure } = useTerms(props);
+  // Instructions that were not read are not written over.
+  if (!data)
+    return failure ? (
+      <SeatDialog
+        title={seat.name}
+        action={t("seat.terms")}
+        complete={false}
+        run={() => Promise.resolve()}
+        close={close}
+      >
+        <Unread failure={failure} />
+      </SeatDialog>
+    ) : null;
+  return (
+    <SeatDraftDialog
+      title={t("seat.terms")}
+      action={t("seat.terms")}
+      initial={data}
+      save={(draft) =>
+        port.changeTerms(org, seat.id, seat.version, draft.terms)
+      }
+      close={close}
+    />
+  );
+}
+
+function Ask({ port, org, seat, close }: Of) {
+  const t = useT();
+  const read = useCallback(
+    () => port.rights(org, seat.id),
+    [port, org, seat.id],
+  );
+  const members = useCallback(() => port.members(org), [port, org]);
+  const { data, failure } = useOnce<Choice[]>(members);
+  return (
+    <>
+      <ConfirmSeatDialog
+        title={t("seat.ask.title", { name: seat.name })}
+        action={t("seat.ask")}
+        members={data ?? []}
+        read={read}
+        confirm={({ member, rights }) =>
+          port.ask(org, seat.id, member, seat.version, rights)
+        }
+        close={close}
+      />
+      <Unread failure={failure} />
+    </>
+  );
+}
+
+function Approve(props: Of) {
+  const t = useT();
+  const { port, org, seat, close } = props;
+  const read = useCallback(
+    () => port.rights(org, seat.id),
+    [port, org, seat.id],
+  );
+  const { data, failure } = useTerms(props);
+  const request = seat.request!;
+  // What is approved was read, so the window waits for the text.
+  if (!data && !failure) return null;
+  return (
+    <ConfirmSeatDialog
+      title={t("seat.approve.title", { member: request.member })}
+      action={t("seat.approve")}
+      terms={data}
+      read={read}
+      confirm={({ rights }) =>
+        data
+          ? port.approve(org, request.id, request.version, rights)
+          : Promise.reject(new Error(failure))
+      }
+      close={close}
+    />
+  );
+}
+
+function Plain({
+  title,
+  action,
+  run,
+  close,
+}: {
+  title: string;
+  action: string;
+  run: () => Promise<unknown>;
+  close: (done: boolean) => void;
+}) {
+  return (
+    <SeatDialog
+      title={title}
+      action={action}
+      destroys
+      complete
+      run={run}
+      close={close}
+    >
+      {null}
+    </SeatDialog>
+  );
+}
+
+function TakeBack({ port, org, seat, close }: Of) {
+  const t = useT();
+  const request = seat.request!;
+  return (
+    <Plain
+      title={t("seat.takeBack.title", { member: request.member })}
+      action={t("seat.takeBack")}
+      run={() => port.takeBack(org, request.id, request.version)}
+      close={close}
+    />
+  );
+}
+
+function Refuse({ port, org, seat, close }: Of) {
+  const t = useT();
+  const request = seat.request!;
+  return (
+    <Plain
+      title={t("seat.refuse.title", { member: request.member })}
+      action={t("seat.refuse")}
+      run={() => port.refuse(org, request.id, request.version)}
+      close={close}
+    />
+  );
+}
+
+function Remove({ port, org, seat, close }: Of) {
+  const t = useT();
+  const bot = seat.bot!;
+  return (
+    <EndSeatDialog
+      title={t("seat.remove.title", { bot: bot.name })}
+      action={t("seat.remove")}
+      waiting={seat.waiting}
+      run={() => port.removeBot(org, seat.id, bot.grn)}
+      close={close}
+    />
+  );
+}
+
+function Delete({ port, org, seat, close }: Of) {
+  const t = useT();
+  return (
+    <EndSeatDialog
+      title={t("seat.delete.title", { name: seat.name })}
+      action={t("seat.delete")}
+      deletes
+      waiting={seat.waiting}
+      run={() => port.deleteSeat(org, seat.id, seat.version, seat.bot?.grn)}
+      close={close}
+    />
+  );
+}

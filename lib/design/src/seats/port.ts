@@ -1,0 +1,83 @@
+// What an organization's seats are read and changed by (ADR-0394). Each
+// app answers these its own way; who may take a step is the platform's
+// answer alone, and its refusal is said where the step was taken.
+import type { Choice, SeatRight, SeatTerms } from "./model";
+
+export type SeatState = "open" | "asked" | "applied" | "filled";
+
+export interface Seat {
+  id: string;
+  state: SeatState;
+  // The last version of its terms, which every step names.
+  version: number;
+  name: string;
+  job: string;
+  // Whether every member may read the instructions while it is open.
+  shown: boolean;
+  // Its teams, and those it or its bot is in and the other is not, by
+  // name.
+  teams: string[];
+  teamsApart: string[];
+  bot?: {
+    grn: string;
+    name: string;
+    owner: string;
+    acceptedVersion: number;
+    declinedVersion?: number;
+  };
+  // The live request or application, and whom it names.
+  request?: { id: string; member: string; version: number };
+  // What waits for the next bot, where the caller is told.
+  waiting?: { tasks: number; messages: number };
+  // How many confirmed entries the bot was not given.
+  leftOut: number;
+}
+
+export interface SeatsPort {
+  seats: (org: string) => Promise<Seat[]>;
+  // A seat's terms as the caller may read them.
+  terms: (org: string, seat: string) => Promise<SeatTerms>;
+  rights: (org: string, seat: string) => Promise<SeatRight[]>;
+  members: (org: string) => Promise<Choice[]>;
+  teams: (org: string) => Promise<Choice[]>;
+  // Whether the account may make seats and take the organization's steps.
+  mayKeep: (org: string) => Promise<boolean>;
+  create: (
+    org: string,
+    draft: {
+      terms: SeatTerms & { instructions: string };
+      about: string;
+      teams: string[];
+    },
+  ) => Promise<unknown>;
+  changeTerms: (
+    org: string,
+    seat: string,
+    version: number,
+    terms: SeatTerms & { instructions: string },
+  ) => Promise<unknown>;
+  setShown: (org: string, seat: string, shown: boolean) => Promise<unknown>;
+  ask: (
+    org: string,
+    seat: string,
+    member: string,
+    version: number,
+    rights: string[],
+  ) => Promise<unknown>;
+  takeBack: (org: string, request: string, version: number) => Promise<unknown>;
+  approve: (
+    org: string,
+    request: string,
+    version: number,
+    rights: string[],
+  ) => Promise<unknown>;
+  refuse: (org: string, request: string, version: number) => Promise<unknown>;
+  removeBot: (org: string, seat: string, bot: string) => Promise<unknown>;
+  // Names what was read, the bot too where one is in it.
+  deleteSeat: (
+    org: string,
+    seat: string,
+    version: number,
+    bot?: string,
+  ) => Promise<unknown>;
+}

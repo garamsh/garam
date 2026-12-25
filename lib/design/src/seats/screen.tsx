@@ -1,0 +1,216 @@
+import { EllipsisIcon } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+
+import { Rows } from "../components/rows-loading";
+import { ScreenAction, ScreenHead } from "../components/screen-head";
+import { Button } from "../ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
+import { useEnv } from "./env";
+import type { Seat, SeatsPort } from "./port";
+import { SeatStep, type SeatStepOf } from "./steps";
+import type { Word } from "./words";
+
+// The organization's seats: what each is, who is in it, and the steps
+// that may be taken from where it stands.
+export function SeatsScreen({
+  port,
+  org,
+  lead,
+}: {
+  port: SeatsPort;
+  org: string;
+  // The button that opens the app's menu on a narrow screen.
+  lead?: ReactNode;
+}) {
+  const { t, why } = useEnv();
+  const [seats, setSeats] = useState<Seat[]>();
+  const [mayKeep, setMayKeep] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const [step, setStep] = useState<SeatStepOf>();
+  const read = useCallback(
+    () =>
+      port.seats(org).then(
+        (list) => {
+          setSeats(list);
+          setFailure(undefined);
+        },
+        (error: unknown) => setFailure(why(error)),
+      ),
+    [port, org, why],
+  );
+  useEffect(() => {
+    void read();
+    // A question that fails offers nothing to do.
+    port.mayKeep(org).then(setMayKeep, () => setMayKeep(false));
+  }, [port, org, read]);
+  const shown = (seat: Seat) =>
+    port
+      .setShown(org, seat.id, !seat.shown)
+      .then(read, (error: unknown) => setFailure(why(error)));
+  return (
+    <section
+      aria-label={t("seat.title")}
+      className="flex w-full max-w-3xl flex-col gap-4"
+    >
+      <ScreenHead title={t("seat.title")} count={seats?.length} lead={lead}>
+        {mayKeep && (
+          <ScreenAction onClick={() => setStep({ kind: "create" })}>
+            {t("seat.add")}
+          </ScreenAction>
+        )}
+      </ScreenHead>
+      {failure && (
+        <p role="alert" className="text-xs text-danger">
+          {t("seat.failed", { reason: failure })}
+        </p>
+      )}
+      {!seats && !failure && <Rows label={t("seat.title")} avatar={false} />}
+      {seats?.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t("seat.none")}</p>
+      )}
+      {!!seats?.length && (
+        <ul className="divide-y rounded-xl border bg-card">
+          {seats.map((seat) => (
+            <Row
+              key={seat.id}
+              seat={seat}
+              mayKeep={mayKeep}
+              open={setStep}
+              show={shown}
+            />
+          ))}
+        </ul>
+      )}
+      {step && (
+        <SeatStep
+          port={port}
+          org={org}
+          step={step}
+          close={(done) => {
+            setStep(undefined);
+            if (done) void read();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+// Where a seat stands, in the words of the app.
+export function useStanding() {
+  const { t } = useEnv();
+  return (seat: Seat) => {
+    const { bot, request, waiting } = seat;
+    return [
+      seat.job,
+      seat.state === "filled" && bot
+        ? t("seat.state.filled", { bot: bot.name, owner: bot.owner })
+        : seat.state === "asked" || seat.state === "applied"
+          ? t(`seat.state.${seat.state}`, { member: request?.member ?? "" })
+          : t("seat.state.open"),
+      bot?.declinedVersion !== undefined && t("seat.declined"),
+      seat.teamsApart.length > 0 &&
+        t("seat.teamsApart", { teams: seat.teamsApart.join(", ") }),
+      seat.state !== "filled" &&
+        waiting &&
+        waiting.tasks + waiting.messages > 0 &&
+        t("seat.waits", {
+          tasks: String(waiting.tasks),
+          messages: String(waiting.messages),
+        }),
+      seat.leftOut > 0 && t("seat.leftOut", { count: String(seat.leftOut) }),
+    ]
+      .filter(Boolean)
+      .join(", ");
+  };
+}
+
+type Kind = Exclude<SeatStepOf["kind"], "create">;
+
+// The steps from each state, after reading it, which anybody may.
+const STEPS: Record<Seat["state"], Kind[]> = {
+  open: ["ask", "terms", "delete"],
+  asked: ["takeBack", "terms", "delete"],
+  applied: ["approve", "refuse", "delete"],
+  filled: ["terms", "remove", "delete"],
+};
+
+const LABEL: Record<Kind, Word> = {
+  view: "seat.view",
+  terms: "seat.terms",
+  ask: "seat.ask",
+  takeBack: "seat.takeBack",
+  approve: "seat.approve",
+  refuse: "seat.refuse",
+  remove: "seat.remove",
+  delete: "seat.delete",
+};
+
+function Row({
+  seat,
+  mayKeep,
+  open,
+  show,
+}: {
+  seat: Seat;
+  mayKeep: boolean;
+  open: (step: SeatStepOf) => void;
+  show: (seat: Seat) => void;
+}) {
+  const { t } = useEnv();
+  const standing = useStanding();
+  // A step that names a request or a bot waits for it to be told.
+  const can = (kind: Kind) =>
+    kind === "approve" || kind === "refuse" || kind === "takeBack"
+      ? seat.request !== undefined
+      : kind === "remove"
+        ? seat.bot !== undefined
+        : true;
+  const steps: Kind[] = [
+    "view",
+    ...(mayKeep ? STEPS[seat.state].filter(can) : []),
+  ];
+  return (
+    <li className="flex min-h-14.5 items-center gap-3 px-4 py-2">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-semibold">{seat.name}</span>
+        <span className="text-xs wrap-anywhere text-muted-foreground">
+          {standing(seat)}
+        </span>
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("seat.more", { name: seat.name })}
+            className="max-md:size-11"
+          >
+            <EllipsisIcon aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {steps.map((kind) => (
+            <DropdownMenuItem
+              key={kind}
+              variant={kind === "delete" ? "destructive" : "default"}
+              onSelect={() => open({ kind, seat })}
+            >
+              {t(LABEL[kind])}
+            </DropdownMenuItem>
+          ))}
+          {mayKeep && seat.state !== "applied" && (
+            <DropdownMenuItem onSelect={() => show(seat)}>
+              {t(seat.shown ? "seat.hide" : "seat.show")}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </li>
+  );
+}

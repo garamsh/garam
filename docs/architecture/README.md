@@ -3054,6 +3054,10 @@ ADRs:
   work's name leaves a PC, for the bot's owner alone;
   supersedes in part 0398 (decision 6: never in words) and 0413
   (decision 7); accepted, not built
+- [0418](./adr/0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md)
+  — a person's reply quotes the message it names unless it says the
+  same words again; the browser API and a cluster bot's turn carry the
+  quote; adds to 0274 and 0413; accepted
 - [0419](./adr/0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)
   — an errand is done by a confined Bot of its own that no list shows,
   with its bot's role, skills and engine, and that bot's model keys and
@@ -3076,6 +3080,12 @@ ADRs:
   signed in on; an account's identifier is drawn,
   and a way to sign in is a row that leads to it; accounts of one
   address are not joined; supersedes 0041 in part; accepted, not built
+- [0423](./adr/0423-the-menu-column-is-as-wide-as-a-person-drags-it-and-a-screen-with-a-menu-of-its-own-takes-its-place.md)
+  — the column is dragged from 240 to 480 pixels, 300 at first, and kept
+  on the device; the organization's name opens the organizations and a
+  new one alone; the settings are a row above the person's name; a
+  screen with a menu of its own puts it in the column's place, with a way
+  back; supersedes in part 0362 and 0398; accepted
 - [0425](./adr/0425-a-failure-of-the-whole-app-is-said-in-a-notice-and-one-of-a-field-or-a-screen-beside-it.md)
   — a failure of the whole app is said in a notice at the bottom right,
   which stays until closed where there is something to do; a failure of

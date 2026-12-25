@@ -138,6 +138,13 @@ export interface Entry {
      */
     "repliedTo": string;
     "sentAt": string;
+
+    /**
+     * Quoted is the message RepliedTo names, as a chat on a platform
+     * gives it with the reply, so that one page of the chat needs no
+     * other. A message the hub keeps has none: its chat is read whole.
+     */
+    "quoted"?: Quoted | null;
     "state": State;
 
     /**
@@ -302,6 +309,13 @@ export interface Mail {
      */
     "repliedTo": string;
     "sentAt": string;
+
+    /**
+     * Quoted is the message RepliedTo names, as a chat on a platform
+     * gives it with the reply, so that one page of the chat needs no
+     * other. A message the hub keeps has none: its chat is read whole.
+     */
+    "quoted"?: Quoted | null;
     "state": State;
 
     /**
@@ -346,6 +360,13 @@ export interface Message {
      */
     "repliedTo": string;
     "sentAt": string;
+
+    /**
+     * Quoted is the message RepliedTo names, as a chat on a platform
+     * gives it with the reply, so that one page of the chat needs no
+     * other. A message the hub keeps has none: its chat is read whole.
+     */
+    "quoted"?: Quoted | null;
     "state": State;
 
     /**
@@ -383,6 +404,27 @@ export interface Offer {
 }
 
 /**
+ * Quoted is the message a reply answers, as ChatQuote of the browser
+ * API has it.
+ */
+export interface Quoted {
+    "sender": string;
+    "body": string;
+
+    /**
+     * Again says the reply says this message's words again, and quotes
+     * what it quoted.
+     */
+    "again": boolean;
+
+    /**
+     * Quoted is what the message said again quotes, nil where it quotes
+     * nothing.
+     */
+    "quoted"?: Said | null;
+}
+
+/**
  * Request asks the owner for the grant a bot's tool call, or its use of
  * a secret, lacked.
  */
@@ -411,6 +453,14 @@ export enum RequestState {
     RequestGranted = "granted",
     RequestRefused = "refused",
 };
+
+/**
+ * Said is who wrote a quoted message and how it starts.
+ */
+export interface Said {
+    "sender": string;
+    "body": string;
+}
 
 /**
  * Standing is the mark the message server puts on a message it hands

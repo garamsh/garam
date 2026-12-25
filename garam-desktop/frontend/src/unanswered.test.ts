@@ -64,3 +64,12 @@ test("keeps the mark of a message a later one only words alike", () => {
     ["1", "failed"],
   ]);
 });
+
+test("keeps the mark of a message a later one quotes in other words", () => {
+  const failed = { ...mine("1"), task: TaskState.TaskFailed };
+  const quoting = entry("2", "owner", "1");
+
+  expect([...unanswered([failed, quoting], false, at).marks]).toEqual([
+    ["1", "failed"],
+  ]);
+});

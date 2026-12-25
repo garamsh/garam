@@ -38,7 +38,9 @@ type Registrations interface {
 
 // Chats sends the owner's chat to a bot with files attached.
 type Chats interface {
-	SendMessageWithFiles(ctx context.Context, bot, body string, files []message.Upload) (message.Message, error)
+	SendMessageWithFiles(
+		ctx context.Context, bot, body, repliedTo string, files []message.Upload,
+	) (message.Message, error)
 }
 
 // OrgReader reads an organization's page as a file, as the signed-in
@@ -197,7 +199,7 @@ func (s *Service) send(ctx context.Context, bot, question string, file document.
 	if len(file.Content) > message.MaxFileBytes {
 		return message.Message{}, message.ErrFiles
 	}
-	return s.chats.SendMessageWithFiles(ctx, bot, question, []message.Upload{{
+	return s.chats.SendMessageWithFiles(ctx, bot, question, "", []message.Upload{{
 		Name: file.Name, Type: file.MediaType, Data: []byte(file.Content),
 	}})
 }

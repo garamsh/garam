@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -12,13 +13,17 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
 // serveFolders serves the reference daemon with the folders' answers
 // given here, since it keeps no folder of its own: a removal that is not
 // for good finds no trash, and every Bot has one folder.
-func serveFolders(t *testing.T) {
+func serveFolders(t *testing.T) { serveFolderDaemon(t, true) }
+
+// serveFolderDaemon is serveFolders, or without noTrash a daemon whose folders go.
+func serveFolderDaemon(t *testing.T, noTrash bool) {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "app-")
 	require.NoError(t, err)
@@ -35,6 +40,10 @@ func serveFolders(t *testing.T) {
 		case "folders":
 			_, _ = w.Write([]byte(`{"folders":[{"path":"/state/mira/data"}]}`))
 		case "remove":
+			if !noTrash {
+				daemon.Handler().ServeHTTP(w, r)
+				return
+			}
 			w.WriteHeader(http.StatusConflict)
 			_, _ = w.Write([]byte(`{"error":"` + v1alpha1.ErrTrashUnavailable + `","message":"no trash"}`))
 		default:
@@ -92,4 +101,46 @@ func TestBotFolders_LeftOnesOfADaemonThatIsNotThereAreAFailure(t *testing.T) {
 	_, err := app.NewPlaceService(place.New(nil), nil, nil).LeftFolders(t.Context())
 
 	require.ErrorIs(t, err, place.ErrUnreachable)
+}
+
+// endedChats records what a delete does with the Bot's chat.
+type endedChats struct{ did []string }
+
+func (c *endedChats) DeleteChat(_ context.Context, bot string) (message.Deletion, error) {
+	c.did = append(c.did, "delete "+bot)
+	return message.Deletion{}, nil
+}
+
+func (c *endedChats) SetChat(_ context.Context, bot string, change message.ChatChange) error {
+	if change.Archived != nil && *change.Archived {
+		c.did = append(c.did, "archive "+bot)
+	}
+	return nil
+}
+
+func TestBotFolders_TheDeleteEndsTheChatAsItWasAsked(t *testing.T) {
+	for name, test := range map[string]struct {
+		conversations bool
+		want          string
+	}{
+		"deleting the conversations too": {true, "delete mira"},
+		"keeping them":                   {false, "archive mira"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			serveFolderDaemon(t, false)
+			ended := &endedChats{}
+			service := app.WithChats(app.NewPlaceService(place.New(nil), nil, nil), ended)
+			require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
+				Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
+				Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
+			}))
+
+			deleted, err := service.DeleteAfterTask(t.Context(), "mira",
+				place.FolderRemoval{Permanent: true, Conversations: test.conversations})
+
+			require.NoError(t, err)
+			assert.True(t, deleted.Deleted)
+			assert.Equal(t, []string{test.want}, ended.did)
+		})
+	}
 }

@@ -4,12 +4,29 @@ import { Button } from "@garam/design/ui/button";
 
 import { AskDialog } from "./AskDialog";
 import { useT } from "./i18n";
+import type { Word } from "./messages.en";
 import { message } from "./message";
-import type { Bot } from "./place";
+import { type Bot, DeleteStep } from "./place";
 
-// What a delete came to: done, or left because the daemon is too old or
-// the PC has no trash for the bot's folders.
-export type Removed = "done" | "tooOld" | "noTrash";
+// A delete that failed once the bot had stopped: the step it failed in,
+// and whether that was for something mounted in its folders.
+export interface Failed {
+  left: DeleteStep;
+  mounted: boolean;
+  withChat: boolean;
+}
+
+// What a delete came to: done, left because the daemon is too old or the
+// PC has no trash for the bot's folders, or failed part way.
+export type Removed = "done" | "tooOld" | "noTrash" | Failed;
+
+// What a failed delete leaves, and what to do.
+function failedWords({ left, mounted, withChat }: Failed): Word {
+  if (left === DeleteStep.StepFolders)
+    return mounted ? "delete.mounted" : "delete.foldersKept";
+  if (left === DeleteStep.StepChat) return "delete.chatKept";
+  return withChat ? "delete.botKept" : "delete.botKeptArchived";
+}
 
 // Asks before a bot is deleted, which waits for its task in hand, and
 // whether its chat goes with it, as it does unless unticked. Its folders
@@ -43,7 +60,9 @@ export function DeleteDialog({
           return;
         }
         if (removed === "noTrash") setNoTrash(true);
-        else setFailure(t("delete.tooOld", { name: bot.name }));
+        else if (removed === "tooOld")
+          setFailure(t("delete.tooOld", { name: bot.name }));
+        else setFailure(t(failedWords(removed)));
         setWorking(false);
       },
       (error: unknown) => {

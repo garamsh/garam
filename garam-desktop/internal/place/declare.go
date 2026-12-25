@@ -581,11 +581,15 @@ const (
 // wait for the task, or to remove folders, is ErrUnsupported and the
 // Bot is left alone. The Bot's folders go as removal says before it is
 // deleted, so one whose folders stayed where they were is not deleted.
-func (c *Client) DeleteAfterTask(ctx context.Context, name string, removal FolderRemoval) (Deletion, error) {
+//
+// Once it has stopped, its folders go, then chat is run, then the Bot is
+// deleted; a failure there is a StepError. chat may be nil.
+func (c *Client) DeleteAfterTask(ctx context.Context, name string, removal FolderRemoval,
+	chat func(context.Context) error) (Deletion, error) {
 	if err := c.requires(ctx, foldersSince); err != nil {
 		return "", err
 	}
-	return c.deleteWhenStopped(ctx, name, StopAfterCurrent, &removal)
+	return c.deleteWhenStopped(ctx, name, StopAfterCurrent, &removal, chat)
 }
 
 // DeleteNow stops the Bot name at once, ending its task, and deletes it.
@@ -594,7 +598,7 @@ func (c *Client) DeleteAfterTask(ctx context.Context, name string, removal Folde
 // as one whose registration with an organization ended. Nobody was
 // asked about its folders, so they stay.
 func (c *Client) DeleteNow(ctx context.Context, name string) error {
-	switch outcome, err := c.deleteWhenStopped(ctx, name, StopNow, nil); {
+	switch outcome, err := c.deleteWhenStopped(ctx, name, StopNow, nil, nil); {
 	case errors.Is(err, ErrNotFound):
 		return nil
 	case err != nil:
@@ -606,7 +610,7 @@ func (c *Client) DeleteNow(ctx context.Context, name string) error {
 }
 
 func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMode,
-	removal *FolderRemoval) (Deletion, error) {
+	removal *FolderRemoval, chat func(context.Context) error) (Deletion, error) {
 	// A change of the Bot that runs now ends first; one asked after
 	// this is refused rather than starting the Bot again.
 	defer c.guard.deletes(name)()
@@ -637,7 +641,7 @@ func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMo
 		switch {
 		case bot.Stopping:
 		case bot.Stopped:
-			return c.deleteStopped(ctx, bot, removal)
+			return c.deleteStopped(ctx, bot, removal, chat)
 		default:
 			return Undone, nil
 		}
@@ -647,14 +651,20 @@ func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMo
 	}
 }
 
-func (c *Client) deleteStopped(ctx context.Context, bot Described, removal *FolderRemoval) (Deletion, error) {
+func (c *Client) deleteStopped(ctx context.Context, bot Described, removal *FolderRemoval,
+	chat func(context.Context) error) (Deletion, error) {
 	if removal != nil {
 		if err := c.removeBotFolders(ctx, bot.Name, *removal); err != nil {
-			return "", err
+			return "", &StepError{Step: StepFolders, Err: err}
+		}
+	}
+	if chat != nil {
+		if err := chat(ctx); err != nil {
+			return "", &StepError{Step: StepChat, Err: err}
 		}
 	}
 	if err := c.Delete(ctx, bot.Owner, v1alpha1.KindBot, bot.Name); err != nil {
-		return "", err
+		return "", &StepError{Step: StepBot, Err: err}
 	}
 	return Deleted, nil
 }

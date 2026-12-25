@@ -23,6 +23,32 @@ const foldersSince = "0.37.0"
 var ErrTrashUnavailable = errorx.New(errorx.KindFailedPrecondition,
 	"the folders cannot be moved to the trash")
 
+// ErrFolderMounted is a folder with something mounted inside it, such as
+// another disk, which the daemon does not reach into (DIR-4).
+var ErrFolderMounted = errorx.New(errorx.KindFailedPrecondition,
+	"something is mounted inside a bot's folder")
+
+// DeleteStep is the step a delete ended in, once the Bot had stopped.
+type DeleteStep string
+
+// The steps of a delete after the stop, in their order.
+const (
+	StepFolders DeleteStep = "folders"
+	StepChat    DeleteStep = "chat"
+	StepBot     DeleteStep = "bot"
+)
+
+// StepError is a delete that failed in Step: the Bot stays stopped, what
+// the steps before it removed is gone, and it can be asked again.
+type StepError struct {
+	Step DeleteStep
+	Err  error
+}
+
+func (e *StepError) Error() string { return "delete: " + string(e.Step) + ": " + e.Err.Error() }
+
+func (e *StepError) Unwrap() error { return e.Err }
+
 // ErrFoldersKept is a removal the daemon could not carry out: the folders
 // and the Bot stay, and it can be asked again.
 var ErrFoldersKept = errorx.NewWithCode(errorx.KindUnavailable,
@@ -82,7 +108,7 @@ func kept(err error) error {
 	if err == nil {
 		return nil
 	}
-	for _, known := range []error{ErrTrashUnavailable, ErrUnsupported, ErrNotAdmitted, ErrUnreachable, ErrNotFound} {
+	for _, known := range []error{ErrTrashUnavailable, ErrFolderMounted, ErrUnsupported, ErrNotAdmitted, ErrUnreachable, ErrNotFound} {
 		if errors.Is(err, known) {
 			return err
 		}

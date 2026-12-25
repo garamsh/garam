@@ -343,6 +343,16 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "delete.withChat": "대화도 함께 삭제",
   "delete.tooOld":
     "garam 봇 서비스가 오래되어 {name} 봇을 그대로 두었습니다. 서비스를 업데이트해 주세요.",
+  "delete.foldersKept":
+    "봇은 멈췄고 대화는 남았습니다. 폴더를 지우지 못했으니 다시 삭제하세요.",
+  "delete.mounted":
+    "봇은 멈췄고 지운 것은 없습니다. 폴더에 붙은 디스크를 빼고 다시 삭제하세요.",
+  "delete.chatKept":
+    "봇은 멈췄고 폴더는 지웠습니다. 대화와 봇이 남았으니 다시 삭제하세요.",
+  "delete.botKept":
+    "폴더와 대화는 지웠습니다. 멈춘 봇이 남았으니 다시 삭제하세요.",
+  "delete.botKeptArchived":
+    "폴더는 지우고 대화는 보관했습니다. 멈춘 봇이 남았으니 다시 삭제하세요.",
   "delete.openFolder": "폴더 열기",
   "delete.secrets": "로그인과 키는 영구히 삭제됩니다.",
   "delete.noTrash": "이 PC에서는 휴지통을 쓸 수 없습니다. 영구히 삭제할까요?",
@@ -351,5 +361,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "left.toTrash": "휴지통으로 옮기기",
   "left.unread":
     "지운 봇의 폴더를 읽지 못했습니다. garam 봇 서비스를 확인해 주세요.",
-  "left.noTrash": "휴지통을 쓸 수 없습니다.",
+  "left.noTrash": "휴지통을 쓸 수 없어 영구히 삭제합니다.",
+  "left.askPermanent": "{name} 폴더를 영구히 삭제할까요?",
+  "left.mounted": "지우지 않았습니다. 폴더에 붙은 디스크를 빼고 다시 하세요.",
 };

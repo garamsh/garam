@@ -284,7 +284,7 @@ func TestUpdateBot_DuringADeleteIsRefusedAndTheDeleteGoesOn(t *testing.T) {
 	deleted := make(chan place.Deletion, 1)
 	deleteErr := make(chan error, 1)
 	go func() {
-		outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{})
+		outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 		deleted <- outcome
 		deleteErr <- err
 	}()
@@ -427,7 +427,7 @@ func TestDeleteAfterTask_DeletesAnIdleBotAtOnce(t *testing.T) {
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
 
-	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{})
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, place.Deleted, outcome)
@@ -449,7 +449,7 @@ func TestDeleteAfterTask_WaitsForTheTaskToEndAndNotLonger(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
 
-	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{})
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, place.Deleted, outcome)
@@ -469,7 +469,7 @@ func TestDeleteAfterTask_IsUndoneByAStart(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
 
-	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{})
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, place.Undone, outcome)
@@ -486,7 +486,7 @@ func TestDeleteAfterTask_LeavesTheBotPausedWhereTheAppQuitsFirst(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
 
-	_, err = client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{})
+	_, err = client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.ErrorIs(t, err, context.Canceled)
 	kept, err := client.Describe(t.Context(), "mira")
@@ -500,7 +500,7 @@ func TestDeleteAfterTask_RefusesABotReadFromAFile(t *testing.T) {
 	before, err := place.New(nil).Describe(t.Context(), "kai")
 	require.NoError(t, err)
 
-	_, err = place.New(nil).DeleteAfterTask(t.Context(), "kai", place.FolderRemoval{})
+	_, err = place.New(nil).DeleteAfterTask(t.Context(), "kai", place.FolderRemoval{}, nil)
 
 	require.ErrorIs(t, err, place.ErrReadOnly)
 	after, err := place.New(nil).Describe(t.Context(), "kai")

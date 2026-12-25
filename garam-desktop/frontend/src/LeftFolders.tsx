@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { sizeOf } from "@garam/design/cowork/files/size";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@garam/design/ui/alert-dialog";
 import { Button } from "@garam/design/ui/button";
 
 import { useT } from "./i18n";
@@ -18,9 +25,10 @@ export function LeftFolders({
   const [left, setLeft] = useState<LeftFolder[]>([]);
   const [sizes, setSizes] = useState<Record<string, number>>({});
   const [unread, setUnread] = useState(false);
-  // The one being removed, and the one there is no trash for.
+  // The one being removed, and the one there is no trash for, which is
+  // asked about before it is removed for good.
   const [working, setWorking] = useState<string>();
-  const [noTrash, setNoTrash] = useState<string>();
+  const [asking, setAsking] = useState<LeftFolder>();
   const [failure, setFailure] = useState<string>();
   const read = useCallback(
     () =>
@@ -41,17 +49,22 @@ export function LeftFolders({
     [core],
   );
   useEffect(() => void read(), [read]);
-  const remove = (uid: string, permanent: boolean) => {
+  const remove = (folder: LeftFolder, permanent: boolean) => {
+    const { uid } = folder;
     setWorking(uid);
     setFailure(undefined);
     core
       .removeLeftFolders(uid, permanent)
       .then(
-        async ({ trashUnavailable }) => {
-          if (trashUnavailable) setNoTrash(uid);
-          else await read();
+        async ({ trashUnavailable, mounted }) => {
+          setAsking(trashUnavailable ? folder : undefined);
+          if (mounted) setFailure(t("left.mounted"));
+          if (!trashUnavailable) await read();
         },
-        (error: unknown) => setFailure(message(error, t)),
+        (error: unknown) => {
+          setAsking(undefined);
+          setFailure(message(error, t));
+        },
       )
       .finally(() => setWorking(undefined));
   };
@@ -76,39 +89,56 @@ export function LeftFolders({
         </p>
       )}
       <ul className="flex flex-col divide-y">
-        {left.map(({ bot, uid }) => (
-          <li key={uid} className="flex flex-wrap items-center gap-3 py-2">
+        {left.map((folder) => (
+          <li
+            key={folder.uid}
+            className="flex flex-wrap items-center gap-3 py-2"
+          >
             <span className="min-w-0 flex-1 truncate text-sm font-medium">
-              {bot}
+              {folder.bot}
             </span>
             <span className="text-xs text-muted-foreground">
-              {uid in sizes && sizeOf(sizes[uid])}
+              {folder.uid in sizes && sizeOf(sizes[folder.uid])}
             </span>
-            {noTrash === uid ? (
-              <>
-                <span role="alert" className="text-xs text-danger">
-                  {t("left.noTrash")}
-                </span>
-                <Button
-                  variant="destructive"
-                  disabled={working !== undefined}
-                  onClick={() => remove(uid, true)}
-                >
-                  {t("delete.permanent")}
-                </Button>
-              </>
-            ) : (
-              <Button
-                variant="outline"
-                disabled={working !== undefined}
-                onClick={() => remove(uid, false)}
-              >
-                {t("left.toTrash")}
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              disabled={working !== undefined}
+              onClick={() => remove(folder, false)}
+            >
+              {t("left.toTrash")}
+            </Button>
           </li>
         ))}
       </ul>
+      {asking && (
+        <AlertDialog
+          open
+          onOpenChange={(open) =>
+            !open && working === undefined && setAsking(undefined)
+          }
+        >
+          <AlertDialogContent className="gap-3 p-6">
+            <AlertDialogTitle className="text-xl font-bold">
+              {t("left.askPermanent", { name: asking.bot })}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-danger">
+              {t("left.noTrash")}
+            </AlertDialogDescription>
+            <div className="flex justify-end gap-2">
+              <AlertDialogCancel disabled={working !== undefined}>
+                {t("ask.cancel")}
+              </AlertDialogCancel>
+              <Button
+                variant="destructive"
+                disabled={working !== undefined}
+                onClick={() => remove(asking, true)}
+              >
+                {t("delete.permanent")}
+              </Button>
+            </div>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </section>
   );
 }

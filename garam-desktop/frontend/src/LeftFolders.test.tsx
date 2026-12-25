@@ -1,7 +1,15 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { LeftFolders } from "./LeftFolders";
+
+afterEach(cleanup);
 
 const old = { bot: "reviewer", uid: "uid-1" };
 const leftFolderSize = async () => 3 * 1024 * 1024;
@@ -13,7 +21,10 @@ test("shows nothing where nothing is left", async () => {
       core={{
         leftFolderSize,
         leftFolders,
-        removeLeftFolders: async () => ({ trashUnavailable: false }),
+        removeLeftFolders: async () => ({
+          trashUnavailable: false,
+          mounted: false,
+        }),
       }}
     />,
   );
@@ -28,7 +39,10 @@ test("moves a deleted bot's folders to the trash", async () => {
     .fn()
     .mockResolvedValueOnce([old])
     .mockResolvedValue([]);
-  const removeLeftFolders = vi.fn(async () => ({ trashUnavailable: false }));
+  const removeLeftFolders = vi.fn(async () => ({
+    trashUnavailable: false,
+    mounted: false,
+  }));
   render(
     <LeftFolders core={{ leftFolders, leftFolderSize, removeLeftFolders }} />,
   );
@@ -40,9 +54,10 @@ test("moves a deleted bot's folders to the trash", async () => {
   expect(removeLeftFolders).toHaveBeenCalledWith("uid-1", false);
 });
 
-test("removes for good only where asked again for want of a trash", async () => {
+test("removes for good only once confirmed for want of a trash", async () => {
   const removeLeftFolders = vi.fn(async (_: string, permanent: boolean) => ({
     trashUnavailable: !permanent,
+    mounted: false,
   }));
   render(
     <LeftFolders
@@ -54,8 +69,16 @@ test("removes for good only where asked again for want of a trash", async () => 
     />,
   );
   await screen.findByText("reviewer");
-  fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
+  const toTrash = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
 
+  toTrash();
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(removeLeftFolders).not.toHaveBeenCalledWith("uid-1", true);
+
+  toTrash();
   fireEvent.click(
     await screen.findByRole("button", { name: "Delete for good" }),
   );
@@ -65,13 +88,36 @@ test("removes for good only where asked again for want of a trash", async () => 
   );
 });
 
+test("says so where a disk is mounted in the folders", async () => {
+  render(
+    <LeftFolders
+      core={{
+        leftFolders: async () => [old],
+        leftFolderSize,
+        removeLeftFolders: async () => ({
+          trashUnavailable: false,
+          mounted: true,
+        }),
+      }}
+    />,
+  );
+  await screen.findByText("reviewer");
+
+  fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
+
+  await screen.findByText(/Unmount the disk/);
+});
+
 test("names a bot before its folders are measured", async () => {
   render(
     <LeftFolders
       core={{
         leftFolders: async () => [old],
         leftFolderSize: () => new Promise<number>(() => {}),
-        removeLeftFolders: async () => ({ trashUnavailable: false }),
+        removeLeftFolders: async () => ({
+          trashUnavailable: false,
+          mounted: false,
+        }),
       }}
     />,
   );
@@ -88,7 +134,10 @@ test("says so where the folders cannot be read", async () => {
           throw new Error("POST /daemon/v1alpha1/folders: 503");
         },
         leftFolderSize,
-        removeLeftFolders: async () => ({ trashUnavailable: false }),
+        removeLeftFolders: async () => ({
+          trashUnavailable: false,
+          mounted: false,
+        }),
       }}
     />,
   );

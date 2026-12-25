@@ -68,8 +68,10 @@ export function Daemon(): $CancellablePromise<$models.DaemonStatus> {
 
 /**
  * DeleteAfterTask deletes the Bot name once its current task has ended,
- * and returns then. Start undoes it until it has been deleted. Its
- * folders go first, as removal says.
+ * and returns then. Start undoes it until it has been deleted. Once it
+ * has stopped, its folders go, as removal says, then its chat, deleted
+ * where removal takes the conversations and archived, to be read only,
+ * where it does not (ADR-0413), then the Bot.
  */
 export function DeleteAfterTask(name: string, removal: place$0.FolderRemoval): $CancellablePromise<$models.DeleteAnswer> {
     return $Call.ByID(3322718380, name, removal);

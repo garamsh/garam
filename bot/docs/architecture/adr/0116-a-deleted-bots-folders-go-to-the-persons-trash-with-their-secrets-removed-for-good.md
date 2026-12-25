@@ -11,6 +11,8 @@ A Bot's workspaces on a PC keep its memory, its instructions, the files it made 
 
 Interface 12 has the place owner see and remove them (DIR-1 to DIR-8). A client first asks whether the trash takes them (DIR-7), so that it deletes nothing, the chat included, of a Bot it then has to keep. It then removes a stopped Bot's folders before it deletes the Bot, so that a removal that fails leaves a Bot that can be asked again. The daemon sees every workspace stopped, asks of each whether its folder can go to the trash before it changes any, and then, for each, renames its data, HOME and engine folders into one folder named after the Bot, removes the secrets in it for good and moves it to the trash of the freedesktop.org Trash specification. The question is answered by renaming an empty file into the trash, since one device is no promise of a rename: two bind mounts of one filesystem refuse it. Every rename that can be taken back comes before the first removal for good, and a move cut short is taken back before the workspace starts again. Where the person deletes the conversations too, the engines' records of them go for good first, and the Bot's memory among them stays.
 
+A folder is a Bot's by the identity it was kept for, never by its name, the browser's among them: a browser folder that names no identity is nobody's and is listed for the person. A Bot with no identity yet has none. A folder with another filesystem mounted inside it is not removed at all, since a removal would reach what is not the Bot's.
+
 Where a folder has no trash it can be renamed into, nothing is removed and the daemon says so; only a request that says `permanent` removes for good. It copies nothing to another filesystem, which could fail half way through a large folder and leave two.
 
 What counts as a secret is one list, `pkg/hostworkspace/secrets.go`: the folders of SSH, cloud and GPG keys, the files engines and tools keep a login, a key or an environment in, MCP configurations, which carry tokens, an `.npmrc` that names a token or a password, and a `.pem` or `id_*` file that begins as a private key. A file of those names whose extension says it is an example stays. The logins the place keeps for an account (ADR 0109) are outside every workspace and are not touched. The browser profile the Bot signed in with (ADR 0106) is a secret and goes for good; what it downloaded goes to the trash.
@@ -21,6 +23,7 @@ Folders of Bots deleted before this, or by a removal of the declaration alone, a
 
 ## Consequences
 
+- A browser folder made before folders named an identity is not taken over: a Bot signs in again, and the old folder waits in the list.
 - The trash holds what the person can restore: restoring it gives the files back, not the Bot, its logins or its sandbox.
 - A secret a Bot wrote into a file of another name goes to the trash with it. The list is by name, since reading every file to find tokens would still miss them and would read what the person did not ask the daemon to.
 - The place's deletion of a Bot by another client, or of a Bot's declaration file, keeps the folders, which the person then finds in the list.

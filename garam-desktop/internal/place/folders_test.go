@@ -1,6 +1,8 @@
 package place_test
 
 import (
+	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -67,7 +69,7 @@ func TestDeleteAfterTask_RemovesTheFoldersAsAskedBeforeTheBot(t *testing.T) {
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
 
-	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{Conversations: true})
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{Conversations: true}, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, place.Deleted, outcome)
@@ -81,13 +83,13 @@ func TestDeleteAfterTask_KeepsTheBotWhereThereIsNoTrash(t *testing.T) {
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
 
-	_, err = client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{})
+	_, err = client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.ErrorIs(t, err, place.ErrTrashUnavailable)
 	_, err = client.Describe(t.Context(), "mira")
 	require.NoError(t, err, "a bot whose folders stayed is not deleted")
 
-	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{Permanent: true})
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{Permanent: true}, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, place.Deleted, outcome)
@@ -111,7 +113,7 @@ func TestDeleteAfterTask_KeepsTheBotWhereTheMoveFails(t *testing.T) {
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
 
-	_, err = client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{})
+	_, err = client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.ErrorIs(t, err, place.ErrFoldersKept)
 	_, err = client.Describe(t.Context(), "mira")
@@ -129,4 +131,43 @@ func TestCheckRemoval_StopsNothing(t *testing.T) {
 	bot, err := client.Describe(t.Context(), "mira")
 	require.NoError(t, err)
 	assert.False(t, bot.Stopped || bot.Stopping)
+}
+
+func TestDeleteAfterTask_EndsTheChatAfterTheFoldersAndBeforeTheBot(t *testing.T) {
+	daemon := serveKeeping(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	failing := func(ctx context.Context) error {
+		assert.Len(t, daemon.asked, 1, "the folders went first")
+		_, err := client.Describe(ctx, "mira")
+		assert.NoError(t, err, "the bot is still there")
+		return errors.New("no")
+	}
+
+	_, err = client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, failing)
+
+	var step *place.StepError
+	require.ErrorAs(t, err, &step)
+	assert.Equal(t, place.StepChat, step.Step)
+	bot, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.True(t, bot.Stopped)
+}
+
+func TestDeleteAfterTask_LeavesTheChatWhereTheFoldersStayed(t *testing.T) {
+	daemon := serveKeeping(t)
+	daemon.broken = true
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+
+	_, err = client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, func(context.Context) error {
+		t.Error("the chat was touched")
+		return nil
+	})
+
+	var step *place.StepError
+	require.ErrorAs(t, err, &step)
+	assert.Equal(t, place.StepFolders, step.Step)
 }

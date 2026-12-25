@@ -37,6 +37,7 @@ export {
   StartOutcome,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export {
+  DeleteStep,
   Fault,
   StopMode,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";

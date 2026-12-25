@@ -33,6 +33,7 @@ import {
   MemoryState,
   StartOutcome,
   StopMode,
+  DeleteStep,
 } from "./place";
 
 // jsdom implements neither, and the menu calls both while opening.
@@ -151,11 +152,7 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
       bot = busy;
     }),
     restart: vi.fn(async () => {}),
-    deleteBot: vi.fn(async () => ({
-      deleted: true,
-      afterCurrentUnsupported: false,
-      trashUnavailable: false,
-    })),
+    deleteBot: vi.fn(async () => deleted()),
     openBotFolders: vi.fn(async () => {}),
     leftFolders: async () => [],
     checkDelete: vi.fn(async () => ({
@@ -163,7 +160,10 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
       trashUnavailable: false,
     })),
     leftFolderSize: async () => 0,
-    removeLeftFolders: async () => ({ trashUnavailable: false }),
+    removeLeftFolders: async () => ({
+      trashUnavailable: false,
+      mounted: false,
+    }),
     memory: async () => ({
       state: MemoryState.MemoryRead,
       lines: [],
@@ -186,6 +186,21 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
     openLink: vi.fn(),
   } satisfies Core;
   return core;
+}
+
+// What a delete answers, the changes over one that went through.
+function deleted(
+  changes: Partial<Awaited<ReturnType<Core["deleteBot"]>>> = {},
+) {
+  return {
+    deleted: true,
+    afterCurrentUnsupported: false,
+    trashUnavailable: false,
+    left: DeleteStep.$zero,
+    mounted: false,
+    kept: { keptBy: "", botRemoved: false },
+    ...changes,
+  };
 }
 
 // Opens the bot's profile from the list of Bots.
@@ -763,9 +778,7 @@ test("starts again a workspace stopped for a full disk, as for its network use",
 
 test("deletes the bot's chat with it unless unticked", async () => {
   const core = fake(busy);
-  const deleteChat = vi.fn(async () => ({ keptBy: "", botRemoved: false }));
-  const setChat = vi.fn(async () => {});
-  await openBot({ ...core, deleteChat, setChat });
+  await openBot(core);
   await choose("Delete…");
 
   expect(
@@ -775,47 +788,15 @@ test("deletes the bot's chat with it unless unticked", async () => {
   ).toBe(true);
   await press("Delete");
 
-  expect(deleteChat).toHaveBeenCalledWith("reviewer");
-  expect(setChat).not.toHaveBeenCalled();
-  expect(core.deleteBot).toHaveBeenCalledTimes(1);
-});
-
-test("says where the engine keeps a record of the chat deleted with the bot", async () => {
-  const core = fake(busy);
-  await openBot({
-    ...core,
-    deleteChat: async () => ({ keptBy: "codex", botRemoved: false }),
+  expect(core.deleteBot).toHaveBeenCalledWith("reviewer", {
+    conversations: true,
+    permanent: false,
   });
-  await choose("Delete…");
-  await press("Delete");
-
-  await screen.findByText(/codex still keeps its record/);
 });
 
-test("says what stayed once the delete dialog is gone, however often it was asked", async () => {
+test("keeps the chat of a deleted bot where unticked", async () => {
   const core = fake(busy);
-  core.deleteBot.mockRejectedValueOnce(new Error("the daemon does not answer"));
-  const deleteChat = vi
-    .fn()
-    .mockResolvedValueOnce({ keptBy: "codex", botRemoved: false })
-    .mockResolvedValue({ keptBy: "", botRemoved: false });
-  await openBot({ ...core, deleteChat });
-  await choose("Delete…");
-  await press("Delete");
-  await screen.findByText(/the daemon does not answer/);
-  expect(screen.queryByText(/codex still keeps its record/)).toBeNull();
-
-  await press("Delete");
-
-  await screen.findByText(/codex still keeps its record/);
-  expect(deleteChat).toHaveBeenCalledTimes(2);
-});
-
-test("archives the chat of a deleted bot where it is kept", async () => {
-  const core = fake(busy);
-  const deleteChat = vi.fn(async () => ({ keptBy: "", botRemoved: false }));
-  const setChat = vi.fn(async () => {});
-  await openBot({ ...core, deleteChat, setChat });
+  await openBot(core);
   await choose("Delete…");
 
   fireEvent.click(
@@ -823,8 +804,59 @@ test("archives the chat of a deleted bot where it is kept", async () => {
   );
   await press("Delete");
 
-  expect(setChat).toHaveBeenCalledWith("reviewer", { archived: true });
-  expect(deleteChat).not.toHaveBeenCalled();
+  expect(core.deleteBot).toHaveBeenCalledWith("reviewer", {
+    conversations: false,
+    permanent: false,
+  });
+});
+
+test("says where the engine keeps a record of the chat deleted with the bot", async () => {
+  const core = fake(busy);
+  core.deleteBot.mockResolvedValueOnce(
+    deleted({ kept: { keptBy: "codex", botRemoved: false } }),
+  );
+  await openBot(core);
+  await choose("Delete…");
+  await press("Delete");
+
+  await screen.findByText(/codex still keeps its record/);
+});
+
+test("says what is left where a delete fails part way, and what stayed once done", async () => {
+  const core = fake(busy);
+  core.deleteBot.mockResolvedValueOnce(
+    deleted({
+      deleted: false,
+      left: DeleteStep.StepBot,
+      kept: { keptBy: "codex", botRemoved: false },
+    }),
+  );
+  await openBot(core);
+  await choose("Delete…");
+  await press("Delete");
+  await screen.findByText(
+    "Its folders and chat are gone. The stopped bot remains; delete it again.",
+  );
+  expect(screen.queryByText(/codex still keeps its record/)).toBeNull();
+
+  await press("Delete");
+
+  await screen.findByText(/codex still keeps its record/);
+});
+
+test("says why nothing went where a disk is mounted in the bot's folder", async () => {
+  const core = fake(busy);
+  core.deleteBot.mockResolvedValueOnce(
+    deleted({ deleted: false, left: DeleteStep.StepFolders, mounted: true }),
+  );
+  await openBot(core);
+  await choose("Delete…");
+
+  await press("Delete");
+
+  await screen.findByText(
+    "The bot stopped and nothing was removed. Unmount the disk in its folder, then delete it again.",
+  );
 });
 
 test("asks before anything is deleted where there is no trash, and cancel leaves all", async () => {
@@ -833,9 +865,7 @@ test("asks before anything is deleted where there is no trash, and cancel leaves
     tooOld: false,
     trashUnavailable: true,
   });
-  const deleteChat = vi.fn(async () => ({ keptBy: "", botRemoved: false }));
-  const setChat = vi.fn(async () => {});
-  await openBot({ ...core, deleteChat, setChat });
+  await openBot(core);
   await choose("Delete…");
   screen.getByText("The bot's memory and the files it made go to the trash.");
   screen.getByText("Its logins and keys are deleted for good.");
@@ -844,20 +874,17 @@ test("asks before anything is deleted where there is no trash, and cancel leaves
 
   await screen.findByText("This PC has no trash to use. Delete for good?");
   await press("Cancel");
-  expect(deleteChat).not.toHaveBeenCalled();
-  expect(setChat).not.toHaveBeenCalled();
   expect(core.deleteBot).not.toHaveBeenCalled();
   expect(core.stop).not.toHaveBeenCalled();
 });
 
-test("deletes for good where the person says so, the chat before the folders", async () => {
+test("deletes for good where the person says so", async () => {
   const core = fake(busy);
   core.checkDelete.mockResolvedValueOnce({
     tooOld: false,
     trashUnavailable: true,
   });
-  const deleteChat = vi.fn(async () => ({ keptBy: "", botRemoved: false }));
-  await openBot({ ...core, deleteChat });
+  await openBot(core);
   await choose("Delete…");
   await press("Delete");
   await screen.findByText("This PC has no trash to use. Delete for good?");
@@ -865,29 +892,24 @@ test("deletes for good where the person says so, the chat before the folders", a
   await press("Delete for good");
 
   expect(core.checkDelete).toHaveBeenLastCalledWith("reviewer", true);
-  expect(deleteChat.mock.invocationCallOrder[0]).toBeLessThan(
-    core.deleteBot.mock.invocationCallOrder[0],
-  );
   expect(core.deleteBot).toHaveBeenLastCalledWith("reviewer", {
     conversations: true,
     permanent: true,
   });
 });
 
-test("keeps the chat where the bot service is too old to delete the bot", async () => {
+test("deletes nothing where the bot service is too old to delete the bot", async () => {
   const core = fake(busy);
   core.checkDelete.mockResolvedValueOnce({
     tooOld: true,
     trashUnavailable: false,
   });
-  const deleteChat = vi.fn(async () => ({ keptBy: "", botRemoved: false }));
-  await openBot({ ...core, deleteChat });
+  await openBot(core);
   await choose("Delete…");
 
   await press("Delete");
 
   await screen.findByText(/The garam bot service is too old/);
-  expect(deleteChat).not.toHaveBeenCalled();
   expect(core.deleteBot).not.toHaveBeenCalled();
 });
 

@@ -12,6 +12,9 @@ import * as connectors$0 from "../connectors/models.js";
 import * as document$0 from "../document/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as message$0 from "../message/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as orgpolicy$0 from "../orgpolicy/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -311,6 +314,18 @@ export interface DeleteAnswer {
      * says so.
      */
     "trashUnavailable": boolean;
+
+    /**
+     * Left is the step that failed once the Bot had stopped, empty where
+     * none did; Mounted says why it was the folders.
+     */
+    "left": place$0.DeleteStep;
+    "mounted": boolean;
+
+    /**
+     * Kept is what stayed of its chat.
+     */
+    "kept": message$0.Deletion;
 }
 
 /**
@@ -412,6 +427,11 @@ export interface LeftAnswer {
      * stay until the person says to remove them for good.
      */
     "trashUnavailable": boolean;
+
+    /**
+     * Mounted says something is mounted inside one of them, so none went.
+     */
+    "mounted": boolean;
 }
 
 /**

@@ -27,7 +27,7 @@ import { useNames } from "./names";
 import { administers } from "./organization";
 import { PauseDialog } from "./PauseDialog";
 import { PlacedStatus } from "./PlacedStatus";
-import { type Bot, type Core, StopMode } from "./place";
+import { type Bot, type Core, DeleteStep, StopMode } from "./place";
 import { RestartDialog } from "./RestartDialog";
 import { StarButton } from "./StarButton";
 import { dayClock } from "./dayClock";
@@ -423,21 +423,29 @@ export function BotProfile({
             const check = await core.checkDelete(name, permanent);
             if (check.tooOld) return "tooOld";
             if (check.trashUnavailable) return "noTrash";
-            // The chat goes first, while the bot is there to stop and
-            // to forget what it keeps of it (ADR-0413). One kept is
-            // archived, to be read only.
-            if (withChat) {
-              const kept = await core.deleteChat(name);
-              // Asked again, the deletion answers that nothing stayed.
-              if (kept.keptBy || kept.botRemoved) left.current = kept;
-              if (stars.starred("chat", name))
-                stars.toggle({ kind: "chat", id: name, name });
-            } else await core.setChat(name, { archived: true });
             const answer = await core.deleteBot(name, {
               conversations: withChat,
               permanent,
             });
             if (answer.trashUnavailable) return "noTrash";
+            // Asked again, a chat deleted before answers that nothing
+            // stayed.
+            const { keptBy, botRemoved } = answer.kept;
+            if (keptBy || botRemoved) left.current = answer.kept;
+            const chatGone =
+              answer.deleted || answer.left === DeleteStep.StepBot;
+            if (withChat && chatGone && stars.starred("chat", name))
+              stars.toggle({ kind: "chat", id: name, name });
+            // The bot is stopped, and what the earlier steps removed is
+            // gone, which the screens read again.
+            if (answer.left) {
+              changed();
+              return {
+                left: answer.left,
+                mounted: answer.mounted,
+                withChat,
+              };
+            }
             if (answer.deleted) changed();
             // Deleted now, or once its task ends.
             if (!answer.afterCurrentUnsupported) dropDrafts();

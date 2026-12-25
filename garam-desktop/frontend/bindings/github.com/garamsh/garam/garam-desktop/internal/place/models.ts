@@ -152,6 +152,23 @@ export interface Definition {
 }
 
 /**
+ * DeleteStep is the step a delete ended in, once the Bot had stopped.
+ */
+export enum DeleteStep {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The steps of a delete after the stop, in their order.
+     */
+    StepFolders = "folders",
+    StepChat = "chat",
+    StepBot = "bot",
+};
+
+/**
  * Described is a Bot the place holds, with the whole of what a form
  * edits. A list's Bot carries no spec, so a form reads this first.
  */

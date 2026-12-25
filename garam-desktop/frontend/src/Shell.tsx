@@ -1,7 +1,10 @@
 import { type HeldAbout, useHeldScroll } from "@garam/design/hooks/use-held";
 import { cn } from "@garam/design/lib/utils";
-import { useState } from "react";
+import { MenuColumn } from "@garam/design/menu/column";
+import { MenuProvider } from "@garam/design/menu/env";
+import { useMemo, useState } from "react";
 
+import { useT } from "./i18n";
 import { ListSlot, SlotTarget } from "./ListColumn";
 
 // The app's frame (menu A): one column at the left, the space and its
@@ -32,13 +35,17 @@ export function Shell({
   // The element a screen's list goes into, once the menu has it.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const scroll = useHeldScroll(held);
+  const t = useT();
+  const env = useMemo(() => ({ t }), [t]);
   return (
     // The window never scrolls as a whole: what is placed out of the
     // flow is held by the screen that scrolls it, and clipped here.
     <div className="flex h-screen overflow-clip">
-      <div className="flex w-65 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
-        <SlotTarget.Provider value={setSlot}>{column}</SlotTarget.Provider>
-      </div>
+      <MenuProvider env={env}>
+        <MenuColumn>
+          <SlotTarget.Provider value={setSlot}>{column}</SlotTarget.Provider>
+        </MenuColumn>
+      </MenuProvider>
       <div className="flex min-w-0 flex-1 flex-col">
         {banner}
         <main

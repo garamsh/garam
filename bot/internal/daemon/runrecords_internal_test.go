@@ -110,3 +110,22 @@ func TestRunRecords_RemovesNothingWhereTheWorkspaceIsNotSeenToStop(t *testing.T)
 	assert.ErrorIs(t, err, ErrNotKept)
 	assert.Empty(t, provider.runs)
 }
+
+type stoppedBot struct{ oneBot }
+
+func (b *stoppedBot) AccessBot(string) (AccessBot, bool, error) { return AccessBot{}, false, nil }
+
+func (b *stoppedBot) StoppedBot(name string) (AccessBot, bool) {
+	held, _, _ := b.oneBot.AccessBot(name)
+	return held, true
+}
+
+func TestRunRecords_ForgetsInTheWorkspacesOfAStoppedBot(t *testing.T) {
+	provider := &forgetting{}
+	records := NewRunRecords(&stoppedBot{oneBot{harness: "claude-code"}}, []WorkspaceProvider{{Name: "host", Provider: provider}})
+
+	_, err := records.Forget(t.Context(), "ada", []string{"m1"}, false)
+
+	require.NoError(t, err)
+	assert.Equal(t, []workspace.Name{workspaceName("place", "ada", "u1", "main", false)}, provider.names)
+}

@@ -205,7 +205,9 @@ func TestList_OpensNoLogin(t *testing.T) {
 // is a name check, so it cannot see a path built at run time: TestList_OpensNoLogin is its
 // behavioural twin, which runs the store over a folder that cannot be read. The host sandbox's
 // profiles name the file, to keep it when they clear its folder and to see that it changed (bot ADR
-// 0109), and that package's TestLogins_OpensNoLoginFile is their twin.
+// 0109), and that package's TestLogins_OpensNoLoginFile is their twin. Its list of secrets names
+// the login files to remove them before a workspace goes to the trash (bot ADR 0116), and that
+// package's TestKeep_OpensNoLoginFileItRemoves is its twin.
 func TestNoDaemonPackageNamesACredentialFile(t *testing.T) {
 	roots := []string{"../../../internal/daemon", "../../../internal/claudeadapter", "../../../pkg/hostworkspace", "../../../pkg/containerworkspace", "../../../cmd/garam-bot"}
 	banned := []string{"oauth-token", ".credentials.json", "CLAUDE_CODE_OAUTH_TOKEN", ".claude.json"}
@@ -221,7 +223,11 @@ func TestNoDaemonPackageNamesACredentialFile(t *testing.T) {
 			}
 			checked++
 			for _, name := range banned {
-				if name == ".credentials.json" && filepath.Base(path) == "profile.go" && filepath.Base(root) == "hostworkspace" {
+				host := filepath.Base(root) == "hostworkspace"
+				if host && filepath.Base(path) == "profile.go" && name == ".credentials.json" {
+					continue
+				}
+				if host && filepath.Base(path) == "secrets.go" && (name == ".credentials.json" || name == ".claude.json") {
 					continue
 				}
 				assert.NotContains(t, string(raw), name, path)

@@ -281,8 +281,18 @@ test("lists the memory lines, or says there is none, or why it failed", async ()
 
 test("deletes after asking, and says an old daemon cannot wait", async () => {
   const close = vi.fn();
-  const remove = vi.fn(async () => false);
-  render(<DeleteDialog bot={bot} now={0} remove={remove} close={close} />);
+  const remove = vi.fn(
+    async (): Promise<"done" | "tooOld" | "noTrash"> => "tooOld",
+  );
+  render(
+    <DeleteDialog
+      bot={bot}
+      now={0}
+      remove={remove}
+      openFolders={async () => {}}
+      close={close}
+    />,
+  );
 
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
@@ -290,7 +300,7 @@ test("deletes after asking, and says an old daemon cannot wait", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("old");
   expect(close).not.toHaveBeenCalled();
 
-  remove.mockResolvedValueOnce(true);
+  remove.mockResolvedValueOnce("done");
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(close).toHaveBeenCalled());
 });

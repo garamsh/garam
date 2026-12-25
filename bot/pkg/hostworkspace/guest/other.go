@@ -9,6 +9,8 @@ import (
 
 var errLinuxOnly = errors.New("the host sandbox runs on Linux alone")
 
+func unreadable() error { return nil }
+
 func network([]string) error { return errLinuxOnly }
 
 func serve([]string) error { return errLinuxOnly }

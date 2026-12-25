@@ -86,7 +86,7 @@ func (s *service) saveLocked() error {
 		}
 	}
 	for name, uid := range s.botUIDs {
-		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok || s.withheld[name] {
+		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok || s.withheld[name] || s.unread {
 			if k.BotUIDs == nil {
 				k.BotUIDs = map[string]string{}
 			}
@@ -189,13 +189,15 @@ func (s *service) restoreStoppedLocked(names []string) bool {
 	dropped := false
 	for _, name := range names {
 		o, ok := s.objects[v1alpha1.KindBot+"/"+name]
-		if !ok {
+		if !ok && !s.unread {
 			dropped = true
 			continue
 		}
 		// A restart completes a pending stop (STOP-10).
 		s.stops[name] = stopDone
-		s.writeStatus(o)
+		if ok {
+			s.writeStatus(o)
+		}
 	}
 	return dropped
 }

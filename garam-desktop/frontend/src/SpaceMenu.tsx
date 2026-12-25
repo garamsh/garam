@@ -1,12 +1,11 @@
 import {
-  MENU_CORNER,
   type MenuKey,
   type MenuRow,
+  SettingsRow,
   SpaceMenu as Menu,
 } from "@garam/design/menu/space-menu";
 import { MenuProvider } from "@garam/design/menu/env";
 import { cn } from "@garam/design/lib/utils";
-import { SettingsIcon } from "lucide-react";
 import { useContext, useMemo } from "react";
 
 import { useT } from "./i18n";
@@ -26,7 +25,6 @@ export function SpaceMenu({
   choose,
   join,
   home,
-  homeCurrent,
   items,
   current,
   administers,
@@ -48,9 +46,8 @@ export function SpaceMenu({
   org?: Org;
   choose: (org: string) => void;
   join: () => void;
-  // Opens the organization's home.
+  // Opens the organization's home, from the organization chosen again.
   home: () => void;
-  homeCurrent: boolean;
   items: MenuKey[];
   current?: MenuKey;
   // Whether the person administers the organization, without which
@@ -140,8 +137,10 @@ export function SpaceMenu({
     <MenuProvider env={env}>
       <Menu
         org={org}
-        orgs={orgs.map((one) => ({ ...one, onSelect: () => choose(one.id) }))}
-        home={{ onSelect: home, current: homeCurrent }}
+        orgs={orgs.map((one) => ({
+          ...one,
+          onSelect: () => (one.id === org?.id ? home() : choose(one.id)),
+        }))}
         join={{ onSelect: join }}
         search={search}
         shortcut={COMMANDS.replace("+", " ")}
@@ -151,26 +150,14 @@ export function SpaceMenu({
         }
         account={account}
         settings={
-          <button
-            type="button"
-            aria-label={t(
-              signInNeeded ? "aiAccounts.settingsNeeded" : "shell.settings",
-            )}
-            title={t(
-              signInNeeded ? "aiAccounts.settingsNeeded" : "shell.settings",
-            )}
+          <SettingsRow
+            label={t("shell.settings")}
+            attention={
+              signInNeeded ? t("aiAccounts.settingsNeeded") : undefined
+            }
             aria-current={settingsCurrent || undefined}
             onClick={settings}
-            className={cn("relative", MENU_CORNER)}
-          >
-            <SettingsIcon aria-hidden className="size-4" />
-            {signInNeeded && (
-              <span
-                aria-hidden
-                className="absolute top-1 right-1 size-1.75 rounded-full bg-brand"
-              />
-            )}
-          </button>
+          />
         }
       />
     </MenuProvider>

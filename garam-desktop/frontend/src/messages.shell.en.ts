@@ -10,11 +10,8 @@ export const shellEn = {
   "shell.disconnectFailed":
     "This device is still connected. Check the internet connection and disconnect again.",
   "notice.details": "Details",
-  "notice.more": "{count} more",
-  "notice.less": "Show less",
   "shell.accessNotice":
     "One of your bots opened the Inbox of a bot registered with {organization}; that organization can see it.",
-  "shell.accessNoticeDismiss": "Dismiss",
   "shell.registrationEnded":
     "{name}’s connection to {organization} has ended. The bot is paused, and its memory, files and your chats stay on this PC. You can go on using it or delete it.",
   "shell.accessNoticeUnnamed":
@@ -50,13 +47,15 @@ export const shellEn = {
   "shell.reading": "Reading",
 
   "toast.undo": "Undo",
+  "toast.close": "Dismiss",
+  "toast.region": "Notifications",
 
-  "update.available": "garam {latest} is available.",
+  "update.available": "New version {latest}",
   "update.system": "Get it through your system update.",
   "update.verify":
     "Before installing, check the package against the key fingerprint shown on the download page: run gpg --show-keys on its signing-key.asc and compare the fingerprint, then gpg --verify on the package’s signature.",
   "update.download": "Download",
-  "update.later": "Later",
+  "update.cuts": "Installing it stops what your bots are doing.",
 
   "signIn.continueTitle": "Continue in your browser",
   "signIn.inBrowser":
@@ -115,6 +114,7 @@ export const shellEn = {
   "error.message.refused": "The daemon refuses the message.",
   "error.place.unreachable": "The garam bot service on this PC isn’t running.",
   "error.place.not_admitted": "This account can’t use the garam bot service.",
+  "error.place.folders_kept": "Couldn’t remove the bot’s folders. Try again.",
   "error.workspace.kind_unknown": "That is not a kind of workspace.",
   "error.workspace.kind_not_ready": "This PC can’t run that kind of workspace.",
   "error.engine.unknown": "garam supports no such engine.",

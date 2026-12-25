@@ -36,7 +36,6 @@ async function show(over: {
         choose={nothing}
         join={nothing}
         home={nothing}
-        homeCurrent={false}
         items={[]}
         administers={false}
         open={false}
@@ -56,17 +55,17 @@ async function show(over: {
   return screen.getByRole("button", { name: /^Settings/ });
 }
 
-test("marks the gear while a bot waits for a sign-in", async () => {
+test("marks the settings row while a bot waits for a sign-in", async () => {
   const gear = await show({ signIn: "needed", waitingBots: ["jin"] });
 
-  expect(gear.getAttribute("aria-label")).toBe("Settings, sign-in needed");
+  expect(gear.textContent).toBe("Settingssign-in needed");
   expect(gear.querySelector("span[aria-hidden]")).not.toBeNull();
 });
 
-// The control: an account no bot waits for leaves the gear unmarked.
-test("leaves the gear unmarked where no bot waits", async () => {
+// The control: an account no bot waits for leaves the settings row unmarked.
+test("leaves the settings row unmarked where no bot waits", async () => {
   const gear = await show({ signIn: "needed" });
 
-  expect(gear.getAttribute("aria-label")).toBe("Settings");
+  expect(gear.textContent).toBe("Settings");
   expect(gear.querySelector("span[aria-hidden]")).toBeNull();
 });

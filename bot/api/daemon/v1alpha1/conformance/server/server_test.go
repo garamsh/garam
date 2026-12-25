@@ -94,6 +94,8 @@ func TestServer(t *testing.T) {
 	t.Run("server/accounts/renames-an-account", since0100(accountsRename))
 	t.Run("server/accounts/refuses-to-remove-what-stays", since0100(accountsRefuseWhatStays))
 	t.Run("server/accounts/refuses-a-session-of-an-account-it-cannot-sign-in", since0110(accountsRefuseASession))
+	t.Run("server/folders/are-the-place-owners-alone", since0370(foldersAreTheOwnersAlone))
+	t.Run("server/folders/refuses-what-it-cannot-remove", since0370(foldersRefusals))
 	t.Run("server/memory/is-the-place-owners-alone", since070(memoryAreTheOwnersAlone))
 	t.Run("server/memory/refuses-what-it-cannot-read-or-change", since070(memoryRefusals))
 	t.Run("server/memory/reads-and-changes-a-bots-home", since070(memoryReadsAndChanges))

@@ -150,10 +150,13 @@ func settled(ctx context.Context, is func() bool) error {
 	return nil
 }
 
-// Renewed returns once no engine of the place may be renewing a login, or ctx ended. An engine that is
-// ended while it renews loses the login: its provider has taken the renewal token by then.
+// Renewed returns once no engine that ends with this process may be renewing a login, or ctx ended. An engine
+// that is ended while it renews loses the login: its provider has taken the renewal token by then.
 func (p *Provider) Renewed(ctx context.Context) {
 	if p.renewals.wait(ctx, func(*renewal) bool { return true }) != nil {
+		return
+	}
+	if p.cfg.StartRunner != nil {
 		return
 	}
 	p.mu.Lock()

@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -43,6 +44,7 @@ func Cases() []Case {
 			Requirement: "TOOL-1", Name: "the harness reaches only the session's MCP servers, with their token files' tokens",
 			run: toolCalls,
 		},
+		{Requirement: "EVT-3", Name: "an events answer is bounded and read on from", run: eventsBounded},
 		{Requirement: "STEP-1", Name: "a call of a tool server says so, and an update is of a call that runs", run: serverCalls},
 		{
 			Requirement: "TOOL-2", Name: "tool requests verify each server against its trust file's roots alone, read again when it changes",
@@ -245,6 +247,39 @@ func toolCalls(t *testing.T, s *Subject) {
 			}
 		}
 	}
+}
+
+// eventsBounded gives a task a long input and reads every page of its events: each is within the
+// bound, and each goes on from the one before (EVT-3).
+func eventsBounded(t *testing.T, s *Subject) {
+	var info v1alpha1.Info
+	r := s.call(t, http.MethodGet, "info", nil)
+	r.want(t, "GET info", http.StatusOK, "")
+	r.decode(t, "GET info", &info)
+	if before(info.SpecRelease, 0, 17) {
+		t.Skipf("the adapter is of release %s, which does not bound an answer", info.SpecRelease)
+	}
+	s.session(t, "bounded")
+	s.task(t, "bounded", "long", "Repeat this text back to me, all of it: "+strings.Repeat("ready <&> ", 8<<10))
+	deadline := time.Now().Add(s.Timeout)
+	for after := uint64(0); time.Now().Before(deadline); {
+		var page v1alpha1.EventPage
+		read := s.call(t, http.MethodGet, fmt.Sprintf("sessions/bounded/events?after=%d&wait=5", after), nil)
+		read.decode(t, "GET events", &page)
+		if len(read.body) > v1alpha1.MaxEventPage {
+			t.Fatalf("an events answer of %d bytes, want at most %d", len(read.body), v1alpha1.MaxEventPage)
+		}
+		for _, e := range page.Events {
+			if e.Seq != after+1 {
+				t.Fatalf("event %d follows event %d", e.Seq, after)
+			}
+			after = e.Seq
+			if doneOf("long")(e) {
+				return
+			}
+		}
+	}
+	t.Fatalf("the task did not end within %s", s.Timeout)
 }
 
 // serverCalls runs a task that calls the session's tools and checks what its events say of the calls
@@ -461,6 +496,11 @@ func sessionRead(t *testing.T, s *Subject) {
 	r := s.call(t, http.MethodGet, "sessions/read", nil)
 	r.want(t, "GET", http.StatusOK, "")
 	r.decode(t, "GET", &got)
+	for _, dir := range got.ResultDirs {
+		if !path.IsAbs(dir) || path.Clean(dir) != dir {
+			t.Fatalf("the session's result directory %q is not an absolute, clean path (STEP-2)", dir)
+		}
+	}
 	if got.ID != "read" || got.Spec.Bot.Name != s.spec("read").Bot.Name || got.State != v1alpha1.SessionIdle {
 		t.Fatalf("session %+v, want read, its spec and idle", got)
 	}

@@ -33,6 +33,14 @@ contents:
     dst: /usr/lib/systemd/user/garam-bot-daemon.service
     file_info:
       mode: 0644
+  - src: packaging/garam-bot-runner@.service
+    dst: /usr/lib/systemd/user/garam-bot-runner@.service
+    file_info:
+      mode: 0644
+  - src: packaging/garam-bots.slice
+    dst: /usr/lib/systemd/user/garam-bots.slice
+    file_info:
+      mode: 0644
   - src: packaging/daemon.env
     dst: /etc/garam-bot/daemon.env
     type: config|noreplace

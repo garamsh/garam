@@ -46,6 +46,9 @@ type Config struct {
 	// outlives the provider, and one made anew takes it over (garam ADR-0395). Nil, each runner is a child
 	// of this process and ends with it.
 	StartRunner func(ctx context.Context, id string) error
+	// StaysOn, where set, is asked as the provider closes whether one made anew takes over what StartRunner
+	// started. Where none does, each ends before Close returns.
+	StaysOn func() bool
 	// RunnersDir is the folder of the runners' folders, as short and as private as RuntimeDir, which it is
 	// where empty. One that StartRunner starts needs one that lasts as long as it does.
 	RunnersDir string
@@ -254,8 +257,8 @@ func New(cfg Config) (*Provider, error) {
 }
 
 // Close keeps the workspaces' records and lets their runners go: one that StartRunner started runs on until
-// a provider made again takes it over, or for runnerLease, and any other ends with its workspace, which a
-// provider made again starts where it is recorded as running.
+// a provider made again takes it over, or for runnerLease, unless StaysOn says that none will. Any other ends
+// with its workspace, which a provider made again starts where it is recorded as running.
 func (p *Provider) Close() error {
 	p.mu.Lock()
 	p.closed = true
@@ -264,8 +267,9 @@ func (p *Provider) Close() error {
 		procs = append(procs, proc)
 	}
 	p.mu.Unlock()
+	stays := p.staysOn()
 	for _, proc := range procs {
-		if p.cfg.StartRunner != nil && proc.runner != nil {
+		if stays && proc.runner != nil {
 			proc.runner.leave()
 			continue
 		}
@@ -273,6 +277,11 @@ func (p *Provider) Close() error {
 	}
 
 	return nil
+}
+
+// staysOn reports whether the workspaces outlive this provider.
+func (p *Provider) staysOn() bool {
+	return p.cfg.StartRunner != nil && (p.cfg.StaysOn == nil || p.cfg.StaysOn())
 }
 
 // Capabilities reports the host tools (HOST-1), stdin, labels and socket directories, each bound

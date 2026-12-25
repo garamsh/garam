@@ -221,6 +221,23 @@ func TestTakeOver_TheWorkspaceRunsOn(t *testing.T) {
 	assert.False(t, u.twice, "two runners of a workspace")
 }
 
+func TestClose_LeavesNoWorkspaceToAProviderThatTakesNoneOver(t *testing.T) {
+	cfg, u := outlivedConfig(t)
+	stays := true
+	cfg.StaysOn = func() bool { return stays }
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", v1alpha1.Spec{})
+	processes := sandboxProcesses(t, runOf(p, "one"))
+	stays = false
+	require.NoError(t, p.Close())
+	assert.Zero(t, left(processes), "the sandbox ends before Close returns")
+	select {
+	case <-u.all()[0].gone:
+	case <-time.After(time.Second): // its end is on the way to be waited for
+		t.Error("its runner goes on")
+	}
+}
+
 func TestTakeOver_ARunnerThatEndedMeanwhileIsStartedAnew(t *testing.T) {
 	cfg, u := outlivedConfig(t)
 	before := newTestProvider(t, cfg)

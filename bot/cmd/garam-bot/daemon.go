@@ -106,6 +106,7 @@ func daemonCommand(cfg *daemonConfig) *cobra.Command {
 	flags.StringVar(&cfg.sandbox.runtimeDir, "sandbox-runtime-dir", filepath.Join(paths.runtime, "sandbox"), "the folder of the host sandbox's sockets, the daemon's account's alone, short enough for a socket's path")
 	flags.StringVar(&cfg.sandbox.runnerUnit, "sandbox-runner-unit", "", "the template unit of the person's service manager, such as garam-bot-runner@.service, that runs \"garam-bot workspace-runner\" on the folder of --sandbox-runners-dir its instance names: each host sandbox workspace then outlives the daemon, which takes it over at its next start (garam ADR-0395); empty, each ends with the daemon")
 	flags.StringVar(&cfg.sandbox.runnersDir, "sandbox-runners-dir", "", "the folder of the host sandbox's runners, given with --sandbox-runner-unit: the daemon's account's alone, short enough for a socket's path, and none that ends with the daemon, as its runtime folder does")
+	flags.StringVar(&cfg.sandbox.daemonUnitFile, "daemon-unit-file", "", "the file of the unit that starts the daemon, which a package replaces: where it gives no --sandbox-runner-unit as the daemon stops, the next daemon takes no workspace over, and each ends before this one does; empty, each is left to it")
 	flags.StringVar(&cfg.developerModeFile, "developer-mode-file", "", "a file whose presence starts the daemon in developer mode as --sandbox-developer-mode does, read once at the start; the package names the one `garam-bot developer-mode on` writes as root (ADR 0078)")
 	flags.BoolVar(&cfg.sandbox.developerMode, "sandbox-developer-mode", false, "developer mode: run the host sandbox's workspaces on the host with no sandbox, every file and address the daemon's account reaches open to them; off by default, and no declaration turns it on")
 	flags.BoolVar(&cfg.workspaceNetwork, "workspace-network", false, "give each workspace made from then on the public IPv4 internet, and no private, link-local or host address; off, a workspace has no network")
@@ -309,6 +310,8 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 // made, so that a client never reaches a socket whose place is not read yet. It returns once the host
 // child has ended too.
 func runDaemon(ctx context.Context, cfg daemonConfig) error {
+	manager := newServiceManager(cfg.options.Logger)
+	defer context.AfterFunc(ctx, func() { manager.tell("STOPPING=1") })()
 	cfg = loginFolders(personsOwn(cfg, os.Getuid()))
 	on, err := developerModeFromFile(cfg.developerModeFile)
 	if err != nil {
@@ -422,6 +425,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	// Read before the first request, so that a restart admits as the directory does.
 	admission.Refresh()
 	go admission.Run(ctx)
+	go manager.follow(ctx, cfg.apiSocket)
 	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
 		daemon.WithMemory(daemon.NewMemory(svc, workspaces)),
 		daemon.WithRunRecords(daemon.NewRunRecords(svc, workspaces)), daemon.WithScreens(screens),

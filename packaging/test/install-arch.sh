@@ -10,6 +10,8 @@ set -eu
 package=$1
 desktop=/usr/share/applications/garam-desktop.desktop
 daemon_unit=/usr/lib/systemd/user/garam-bot-daemon.service
+runner_unit=/usr/lib/systemd/user/garam-bot-runner@.service
+slice=/usr/lib/systemd/user/garam-bots.slice
 
 fail() {
 	echo "install test: $*" >&2
@@ -38,6 +40,8 @@ for file in \
 	/usr/lib/garam/sluice \
 	/usr/share/garam/packages-key.asc \
 	"$daemon_unit" \
+	"$runner_unit" \
+	"$slice" \
 	/etc/garam-bot/daemon.env \
 	/etc/garam-bot/declarations/workspaceclass-standard.yaml \
 	/etc/garam-bot/declarations/workspaceclass-container.yaml \
@@ -78,7 +82,11 @@ head -n 1 /usr/share/garam/packages-key.asc | grep -qx -- '-----BEGIN PGP PUBLIC
 	fail "/usr/share/garam/packages-key.asc is not a public key block"
 
 # A user manager reads the runtime directory of a logged-in account, which a container has none of.
-XDG_RUNTIME_DIR=$(mktemp -d) systemd-analyze --user verify "$daemon_unit" || fail "$daemon_unit does not verify"
+XDG_RUNTIME_DIR=$(mktemp -d) systemd-analyze --user verify "$daemon_unit" "$runner_unit" "$slice" || fail "a unit does not verify"
+grep -q -- '--sandbox-runner-unit=garam-bot-runner@.service' "$daemon_unit" || fail "$daemon_unit runs the bots' workspaces itself"
+# A runner of another version is replaced once its bot is idle, by the version built into the program (ADR-0395).
+version=$(basename "$package" -x86_64.pkg.tar.zst)
+grep -q "${version#garam-}" /usr/bin/garam-bot || fail "/usr/bin/garam-bot does not know its version"
 grep -qx 'WantedBy=default.target' "$daemon_unit" || fail "$daemon_unit is not a user service"
 ! grep -Eq '^(User|Group|SupplementaryGroups|ProtectHome)=' "$daemon_unit" ||
 	fail "$daemon_unit names an account, a group or hides the home"

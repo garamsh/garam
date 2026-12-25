@@ -48,6 +48,9 @@ type sandboxConfig struct {
 	// runnerUnit is the template unit each workspace's runner is an instance of, and runnersDir the folder of
 	// their folders; both empty, a runner is the daemon's child.
 	runnerUnit, runnersDir string
+	// daemonUnitFile is the file of the daemon's own unit, which tells whether the next daemon takes over what
+	// runs (staysOn); empty where it is not known.
+	daemonUnitFile string
 	// developerMode runs the host sandbox's workspaces with no sandbox (ADR 0220 decision 4).
 	developerMode bool
 	// claudeCommand is the person's own claude command, which a claude-code workspace runs where the
@@ -210,6 +213,17 @@ func runnerStarter(unit string) func(context.Context, string) error {
 	}
 }
 
+// staysOn reports whether the daemon that the unit of the file starts next takes over the workspaces that run:
+// one of a package that was put back to before the runners would start each a second time.
+func staysOn(unitFile string) bool {
+	if unitFile == "" {
+		return true
+	}
+	unit, err := os.ReadFile(unitFile) //nolint:gosec // the daemon's flag names it
+
+	return err == nil && bytes.Contains(unit, []byte(" --sandbox-runner-unit="))
+}
+
 // loginless is why the host sandbox's Bots with no model key wait at a PC with no login folders, and
 // empty where it has them: their workspaces have no login to find.
 func loginless(cfg daemonConfig) string {
@@ -305,6 +319,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			HelperArgs:     []string{guestCommand},
 			RunnerArgs:     []string{runnerCommand},
 			StartRunner:    runnerStarter(sb.runnerUnit),
+			StaysOn:        func() bool { return staysOn(sb.daemonUnitFile) },
 			RunnersDir:     sb.runnersDir,
 			RunnerVersion:  version,
 			Entrypoint:     []string{sb.entrypoint},

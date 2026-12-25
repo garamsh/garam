@@ -9,6 +9,9 @@
  * what the account may do AdministrationService.Check, and a member's
  * own application RegisteredBotService.ApplyForSeat and
  * WithdrawSeatApplication.
+ * 
+ * account is the ID of the Person the screen shows: a step for another
+ * than the one signed in is refused.
  * @module
  */
 
@@ -23,99 +26,99 @@ import * as organization$0 from "../organization/models.js";
 /**
  * Approve approves a member's application.
  */
-export function Approve(org: string, request: string, version: number, rights: string[] | null): $CancellablePromise<void> {
-    return $Call.ByID(3679570190, org, request, version, rights);
+export function Approve(account: string, org: string, request: string, version: number, rights: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3679570190, account, org, request, version, rights);
 }
 
 /**
  * Ask asks the member whose GRN member is to take a seat.
  */
-export function Ask(org: string, seat: string, member: string, version: number, rights: string[] | null): $CancellablePromise<void> {
-    return $Call.ByID(3295680958, org, seat, member, version, rights);
+export function Ask(account: string, org: string, seat: string, member: string, version: number, rights: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3295680958, account, org, seat, member, version, rights);
 }
 
 /**
  * ChangeTerms writes the next version of a seat's terms.
  */
-export function ChangeTerms(org: string, seat: string, version: number, terms: organization$0.SeatTerms): $CancellablePromise<void> {
-    return $Call.ByID(616338592, org, seat, version, terms);
+export function ChangeTerms(account: string, org: string, seat: string, version: number, terms: organization$0.SeatTerms): $CancellablePromise<void> {
+    return $Call.ByID(616338592, account, org, seat, version, terms);
 }
 
 /**
  * Create makes a seat.
  */
-export function Create(org: string, draft: organization$0.SeatDraft): $CancellablePromise<organization$0.SeatMade> {
-    return $Call.ByID(1883308553, org, draft);
+export function Create(account: string, org: string, draft: organization$0.SeatDraft): $CancellablePromise<organization$0.SeatMade> {
+    return $Call.ByID(1883308553, account, org, draft);
 }
 
 /**
  * DeleteSeat deletes a seat as it was read, with the bot in it or with
  * none for an empty bot.
  */
-export function DeleteSeat(org: string, seat: string, version: number, bot: string): $CancellablePromise<void> {
-    return $Call.ByID(1631065811, org, seat, version, bot);
+export function DeleteSeat(account: string, org: string, seat: string, version: number, bot: string): $CancellablePromise<void> {
+    return $Call.ByID(1631065811, account, org, seat, version, bot);
 }
 
 /**
  * Mail writes to the bot at a seat.
  */
-export function Mail(org: string, seat: string, body: string): $CancellablePromise<void> {
-    return $Call.ByID(622469842, org, seat, body);
+export function Mail(account: string, org: string, seat: string, body: string): $CancellablePromise<void> {
+    return $Call.ByID(622469842, account, org, seat, body);
 }
 
 /**
  * Refuse declines a member's application.
  */
-export function Refuse(org: string, request: string, version: number): $CancellablePromise<void> {
-    return $Call.ByID(3909030729, org, request, version);
+export function Refuse(account: string, org: string, request: string, version: number): $CancellablePromise<void> {
+    return $Call.ByID(3909030729, account, org, request, version);
 }
 
 /**
  * RemoveBot takes the bot out of a seat.
  */
-export function RemoveBot(org: string, seat: string, bot: string): $CancellablePromise<void> {
-    return $Call.ByID(3158847594, org, seat, bot);
+export function RemoveBot(account: string, org: string, seat: string, bot: string): $CancellablePromise<void> {
+    return $Call.ByID(3158847594, account, org, seat, bot);
 }
 
 /**
  * Rights answers what a seat's bot may be given.
  */
-export function Rights(org: string, seat: string): $CancellablePromise<organization$0.SeatRight[] | null> {
-    return $Call.ByID(2369912310, org, seat);
+export function Rights(account: string, org: string, seat: string): $CancellablePromise<organization$0.SeatRight[] | null> {
+    return $Call.ByID(2369912310, account, org, seat);
 }
 
 /**
  * Seats answers every seat of the organization.
  */
-export function Seats(org: string): $CancellablePromise<organization$0.Seat[] | null> {
-    return $Call.ByID(1053054493, org);
+export function Seats(account: string, org: string): $CancellablePromise<organization$0.Seat[] | null> {
+    return $Call.ByID(1053054493, account, org);
 }
 
 /**
  * SetShown says whether every member may read the instructions while
  * the seat is open.
  */
-export function SetShown(org: string, seat: string, shown: boolean): $CancellablePromise<void> {
-    return $Call.ByID(337836772, org, seat, shown);
+export function SetShown(account: string, org: string, seat: string, shown: boolean): $CancellablePromise<void> {
+    return $Call.ByID(337836772, account, org, seat, shown);
 }
 
 /**
  * SetTeams puts a seat in the teams whose GRNs teams are.
  */
-export function SetTeams(org: string, seat: string, teams: string[] | null): $CancellablePromise<void> {
-    return $Call.ByID(1745999239, org, seat, teams);
+export function SetTeams(account: string, org: string, seat: string, teams: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1745999239, account, org, seat, teams);
 }
 
 /**
  * TakeBack ends a request.
  */
-export function TakeBack(org: string, request: string, version: number): $CancellablePromise<void> {
-    return $Call.ByID(1172483289, org, request, version);
+export function TakeBack(account: string, org: string, request: string, version: number): $CancellablePromise<void> {
+    return $Call.ByID(1172483289, account, org, request, version);
 }
 
 /**
- * Terms answers the last version of a seat's terms.
+ * Terms answers the last version of a seat's terms, and its number.
  */
-export function Terms(org: string, seat: string): $CancellablePromise<organization$0.SeatTerms> {
-    return $Call.ByID(3487628256, org, seat);
+export function Terms(account: string, org: string, seat: string): $CancellablePromise<organization$0.SeatVersion> {
+    return $Call.ByID(3487628256, account, org, seat);
 }

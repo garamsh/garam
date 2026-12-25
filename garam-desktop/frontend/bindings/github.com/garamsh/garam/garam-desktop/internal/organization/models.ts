@@ -295,6 +295,14 @@ export interface SeatTerms {
 }
 
 /**
+ * SeatVersion is a seat's terms as one version of them.
+ */
+export interface SeatVersion {
+    "version": number;
+    "terms": SeatTerms;
+}
+
+/**
  * SeatWaiting is how much waits for the next bot of a seat.
  */
 export interface SeatWaiting {

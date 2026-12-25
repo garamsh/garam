@@ -1,6 +1,22 @@
 package organization
 
-import "context"
+import (
+	"context"
+
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+var (
+	// ErrUnanswered is a seat to make or a mail to send that garam gave
+	// no answer for: it may have been done, so it is to be looked for
+	// before it is asked again.
+	ErrUnanswered = errorx.NewWithCode(errorx.KindUnavailable, "organization.unanswered",
+		"garam did not answer, so this may have been done", nil)
+	// ErrOtherAccount is a step asked for by an account that is no
+	// longer the one signed in. Nothing was asked of garam.
+	ErrOtherAccount = errorx.NewWithCode(errorx.KindFailedPrecondition, "organization.other_account",
+		"another account is signed in now", nil)
+)
 
 // SeatState is who a seat waits for, or that a bot is in it.
 type SeatState string
@@ -69,6 +85,12 @@ type SeatTerms struct {
 	Instructions string `json:"instructions,omitempty"`
 }
 
+// SeatVersion is a seat's terms as one version of them.
+type SeatVersion struct {
+	Version int       `json:"version"`
+	Terms   SeatTerms `json:"terms"`
+}
+
 // SeatDraft is a seat to make.
 type SeatDraft struct {
 	Terms SeatTerms `json:"terms"`
@@ -101,40 +123,44 @@ type SeatRight struct {
 // and changes them. The platform decides what the account may do; a
 // refusal is the error. Every seat and request is named by its ID, and
 // every member, bot and team by its GRN.
+//
+// Each method takes the GRN of the account the screen shows, and is
+// ErrOtherAccount where another one is signed in.
 type SeatDirectory interface {
 	// Seats answers every seat of org.
-	Seats(ctx context.Context, org string) ([]Seat, error)
+	Seats(ctx context.Context, account, org string) ([]Seat, error)
 	// SeatTerms answers the last version of seat's terms.
-	SeatTerms(ctx context.Context, org, seat string) (SeatTerms, error)
+	SeatTerms(ctx context.Context, account, org, seat string) (SeatVersion, error)
 	// SeatRights answers what seat's bot may be given.
-	SeatRights(ctx context.Context, org, seat string) ([]SeatRight, error)
+	SeatRights(ctx context.Context, account, org, seat string) ([]SeatRight, error)
 	// CreateSeat makes an open seat in the draft's teams, and adds each
 	// team's rights to what its bot may be given. An error says no seat
-	// was made.
-	CreateSeat(ctx context.Context, org string, draft SeatDraft) (SeatMade, error)
+	// was made, but for ErrUnanswered.
+	CreateSeat(ctx context.Context, account, org string, draft SeatDraft) (SeatMade, error)
 	// ChangeSeatTerms writes the version after version, the one read.
-	ChangeSeatTerms(ctx context.Context, org, seat string, version int, terms SeatTerms) error
+	ChangeSeatTerms(ctx context.Context, account, org, seat string, version int, terms SeatTerms) error
 	// ShowSeatInstructions says whether every member may read the
 	// instructions while seat is open.
-	ShowSeatInstructions(ctx context.Context, org, seat string, shown bool) error
+	ShowSeatInstructions(ctx context.Context, account, org, seat string, shown bool) error
 	// SetSeatTeams puts seat in teams and in no other the account may
 	// read, and makes the teams' rights of what its bot may be given
-	// follow.
-	SetSeatTeams(ctx context.Context, org, seat string, teams []string) error
+	// follow. One that stopped part way is finished by the same call.
+	SetSeatTeams(ctx context.Context, account, org, seat string, teams []string) error
 	// AskForSeat asks member to take seat with the rights confirmed.
-	AskForSeat(ctx context.Context, org, seat, member string, version int, rights []string) error
+	AskForSeat(ctx context.Context, account, org, seat, member string, version int, rights []string) error
 	// TakeBackSeatRequest ends a request of the organization's.
-	TakeBackSeatRequest(ctx context.Context, org, request string, version int) error
+	TakeBackSeatRequest(ctx context.Context, account, org, request string, version int) error
 	// ApproveSeatApplication approves a member's application with the
 	// rights confirmed.
-	ApproveSeatApplication(ctx context.Context, org, request string, version int, rights []string) error
+	ApproveSeatApplication(ctx context.Context, account, org, request string, version int, rights []string) error
 	// RefuseSeatApplication declines a member's application.
-	RefuseSeatApplication(ctx context.Context, org, request string, version int) error
+	RefuseSeatApplication(ctx context.Context, account, org, request string, version int) error
 	// RemoveSeatBot takes bot out of seat.
-	RemoveSeatBot(ctx context.Context, org, seat, bot string) error
-	// MailSeat writes body to the bot at seat, as the person.
-	MailSeat(ctx context.Context, org, seat, body string) error
+	RemoveSeatBot(ctx context.Context, account, org, seat, bot string) error
+	// MailSeat writes body to the bot at seat, as the person. It is
+	// ErrUnanswered where the mail may have been sent.
+	MailSeat(ctx context.Context, account, org, seat, body string) error
 	// DeleteSeat deletes seat as it was read: at version, with bot in
 	// it, or with none where bot is empty.
-	DeleteSeat(ctx context.Context, org, seat string, version int, bot string) error
+	DeleteSeat(ctx context.Context, account, org, seat string, version int, bot string) error
 }

@@ -58,7 +58,7 @@ func serveFolderDaemon(t *testing.T, noTrash bool, refused string) {
 
 func TestBotFolders_WithNoTrashTheDeleteAsksAgain(t *testing.T) {
 	serveFolders(t)
-	service := app.NewPlaceService(place.New(nil), nil, nil)
+	service := app.NewPlaceService(place.New(nil), nil, nil, nil)
 	require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
 		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
@@ -87,7 +87,7 @@ func TestBotFolders_OpensTheFoldersTheDaemonNames(t *testing.T) {
 	service := app.NewPlaceService(place.New(nil), nil, func(folder string) error {
 		opened = append(opened, folder)
 		return nil
-	})
+	}, nil)
 
 	require.NoError(t, service.OpenBotFolders(t.Context(), "mira"))
 
@@ -98,7 +98,7 @@ func TestBotFolders_OpensTheFoldersTheDaemonNames(t *testing.T) {
 func TestBotFolders_LeftOnesOfADaemonThatIsNotThereAreAFailure(t *testing.T) {
 	t.Setenv(v1alpha1.SocketEnv, filepath.Join(t.TempDir(), "none.sock"))
 
-	_, err := app.NewPlaceService(place.New(nil), nil, nil).LeftFolders(t.Context())
+	_, err := app.NewPlaceService(place.New(nil), nil, nil, nil).LeftFolders(t.Context())
 
 	require.ErrorIs(t, err, place.ErrUnreachable)
 }
@@ -129,7 +129,7 @@ func TestBotFolders_TheDeleteEndsTheChatAsItWasAsked(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			serveFolderDaemon(t, false, v1alpha1.ErrTrashUnavailable)
 			ended := &endedChats{}
-			service := app.NewPlaceService(place.New(nil), nil, nil, app.WithChats(ended))
+			service := app.NewPlaceService(place.New(nil), nil, nil, nil, app.WithChats(ended))
 			require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
 				Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 				Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
@@ -147,7 +147,7 @@ func TestBotFolders_TheDeleteEndsTheChatAsItWasAsked(t *testing.T) {
 
 func TestBotFolders_SomethingMountedIsSaidBeforeAnythingStops(t *testing.T) {
 	serveFolderDaemon(t, true, v1alpha1.ErrFolderMounted)
-	service := app.NewPlaceService(place.New(nil), nil, nil)
+	service := app.NewPlaceService(place.New(nil), nil, nil, nil)
 	require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
 		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},

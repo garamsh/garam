@@ -97,6 +97,10 @@ type SeatView struct {
 	Here bool `json:"here"`
 	// Paused is why this PC does not carry for Bot, empty where it does.
 	Paused Paused `json:"paused"`
+	// BringAgain says this PC is to make the seat's bot of a choice
+	// made for instructions that have changed since, so the owner brings
+	// the bot here again.
+	BringAgain bool `json:"bringAgain"`
 }
 
 // Paused is why this PC keeps a seat's bot and does not carry for it.
@@ -183,6 +187,10 @@ var (
 	// that cannot say whether it does.
 	ErrDeveloperMode = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.developer_mode",
 		"a PC that runs bots with no sandbox accepts no seat", nil)
+	// ErrDaemonOld is a daemon too old to say whether it runs bots with
+	// no sandbox.
+	ErrDaemonOld = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.daemon_old",
+		"the daemon on this PC is too old for a seat: update it", nil)
 	// ErrPersonal is a bot that cannot be connected to a seat.
 	ErrPersonal = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.personal",
 		"that bot cannot be connected to the seat", nil)

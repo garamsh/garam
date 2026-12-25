@@ -87,6 +87,13 @@ func (s *service) check(
 		return AnswerAllow, nil
 	}
 	if action == ActionToolCall || action == ActionSecretUse {
+		refused, err := s.withheld(ctx, from.ID, action, resource)
+		if err != nil {
+			return "", err
+		}
+		if refused {
+			return AnswerDeny, nil
+		}
 		return s.granted(ctx, Grant{Principal: from.ID, Action: action, Resource: resource})
 	}
 	to, err := s.participants.Resolve(ctx, resource)

@@ -29,6 +29,33 @@ func TestStart_IsRefusedByTheGuardBeforeTheDaemonIsAsked(t *testing.T) {
 	assert.NotErrorIs(t, err, refused)
 }
 
+func TestStartOwed_StartsABotTheGuardKeptStoppedAfterAChange(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.Create(t.Context(), botDeclaring("mira", "Reviewer"))
+	require.NoError(t, err)
+	var refused error
+	client.GuardStarts(func(context.Context, string) error { return refused })
+	stopped := func() bool {
+		read, err := client.Describe(t.Context(), "mira")
+		require.NoError(t, err)
+		return read.Stopped
+	}
+
+	refused = errors.New("the daemon did not answer")
+	require.ErrorIs(t, client.SetSoul(t.Context(), "mira", "You review."), refused)
+	require.ErrorIs(t, client.StartOwed(t.Context(), "mira"), refused)
+	assert.True(t, stopped())
+	refused = nil
+	require.NoError(t, client.StartOwed(t.Context(), "mira"))
+	assert.False(t, stopped())
+
+	_, err = client.Stop(t.Context(), "mira", place.StopNow)
+	require.NoError(t, err)
+	require.NoError(t, client.StartOwed(t.Context(), "mira"))
+	assert.True(t, stopped(), "one its owner stopped stays stopped")
+}
+
 func TestSetSoul_LeavesTheRestOfTheBotAsItIs(t *testing.T) {
 	serve(t)
 	client := place.New(nil)

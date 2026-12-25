@@ -22,6 +22,7 @@ type SeatPlace interface {
 	EngineAccounts(ctx context.Context, harness string) ([]place.EngineAccount, error)
 	SetAccounts(ctx context.Context, name string, accounts []string) error
 	Daemon(ctx context.Context) (place.DaemonStatus, error)
+	StartOwed(ctx context.Context, name string) error
 }
 
 var _ SeatPlace = (*place.Client)(nil)
@@ -57,6 +58,28 @@ func (h registeredHub) DeveloperMode(ctx context.Context) (on, known bool) {
 		return false, false
 	}
 	return daemon.DeveloperMode, daemon.DeveloperModeKnown
+}
+
+// OldDaemon implements registeredbot.Hub.
+func (h registeredHub) OldDaemon(ctx context.Context) bool {
+	if h.seats == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, listWait)
+	defer cancel()
+	daemon, err := h.seats.Daemon(ctx)
+	return err == nil && !daemon.DeveloperModeKnown
+}
+
+// StartOwed implements registeredbot.Hub.
+func (h registeredHub) StartOwed(ctx context.Context, bot string) error {
+	if h.seats == nil {
+		return nil
+	}
+	if err := h.seats.StartOwed(ctx, bot); !errors.Is(err, place.ErrNotFound) {
+		return err
+	}
+	return nil
 }
 
 // Settle implements registeredbot.Hub.
@@ -229,6 +252,12 @@ func (h registeredHub) participant(ctx context.Context, id string) (participant.
 		return participant.Participant{}, participant.ErrUnknown
 	}
 	return all[i], nil
+}
+
+// SeenWithheld forgets, of what was taken from the bot of the
+// registration id, what the owner was shown.
+func (s *RegisteredBotService) SeenWithheld(ctx context.Context, id string, shown []registeredbot.Given) error {
+	return s.registered.SeenWithheld(ctx, id, shown)
 }
 
 // Seats answers the seats that wait on the owner or hold their bot.

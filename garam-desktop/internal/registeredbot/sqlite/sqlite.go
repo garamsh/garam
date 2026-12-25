@@ -4,6 +4,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -26,7 +27,7 @@ func New(db *sql.DB) *Repository {
 
 // The column removed holds Disconnected: an earlier release deleted the
 // bot in the clean-up it records.
-const columns = "id, organization, slug, name, soul, soul_version, state, COALESCE(bot, ''), isolation, ai_engine, ai_company, ai_model, ai_told_at, workspace_kind, removed, halted, created_at, ended_at, seat, personal, paused"
+const columns = "id, organization, slug, name, soul, soul_version, state, COALESCE(bot, ''), isolation, ai_engine, ai_company, ai_model, ai_told_at, workspace_kind, removed, halted, created_at, ended_at, seat, personal, paused, withheld"
 
 // Add implements registeredbot.Repository.
 func (r *Repository) Add(ctx context.Context, g registeredbot.Registration) error {
@@ -95,10 +96,17 @@ func (r *Repository) Save(ctx context.Context, g registeredbot.Registration) err
 	if !g.AIToldAt.IsZero() {
 		told = g.AIToldAt.UnixNano()
 	}
+	if g.Withheld == nil {
+		g.Withheld = []registeredbot.Given{}
+	}
+	withheld, err := json.Marshal(g.Withheld)
+	if err != nil {
+		return errorx.Wrap(err, "keep the registration")
+	}
 	res, err := r.db.ExecContext(ctx, "UPDATE registered_bots SET name = ?, soul = ?, soul_version = ?, state = ?, "+
-		"bot = ?, isolation = ?, ai_engine = ?, ai_company = ?, ai_model = ?, ai_told_at = ?, workspace_kind = ?, removed = ?, halted = ?, ended_at = ?, seat = ?, personal = ?, paused = ? WHERE id = ?",
+		"bot = ?, isolation = ?, ai_engine = ?, ai_company = ?, ai_model = ?, ai_told_at = ?, workspace_kind = ?, removed = ?, halted = ?, ended_at = ?, seat = ?, personal = ?, paused = ?, withheld = ? WHERE id = ?",
 		g.Name, g.SOUL, g.SoulVersion, string(g.State), bot, g.Isolation,
-		g.AI.Engine, g.AI.Company, g.AI.Model, told, g.WorkspaceKind, g.Disconnected, g.Halted, ended, g.Seat, g.Personal, string(g.Paused), g.ID)
+		g.AI.Engine, g.AI.Company, g.AI.Model, told, g.WorkspaceKind, g.Disconnected, g.Halted, ended, g.Seat, g.Personal, string(g.Paused), string(withheld), g.ID)
 	if err != nil {
 		return errorx.Wrap(err, "keep the registration")
 	}
@@ -202,9 +210,13 @@ func scan(s scanner) (registeredbot.Registration, error) {
 		told    sql.NullInt64
 		removed int
 		halted  int
+		held    string
 	)
 	if err := s.Scan(&g.ID, &g.Organization, &g.Slug, &g.Name, &g.SOUL, &g.SoulVersion, &state,
-		&g.Bot, &g.Isolation, &g.AI.Engine, &g.AI.Company, &g.AI.Model, &told, &g.WorkspaceKind, &removed, &halted, &created, &ended, &g.Seat, &g.Personal, &g.Paused); err != nil {
+		&g.Bot, &g.Isolation, &g.AI.Engine, &g.AI.Company, &g.AI.Model, &told, &g.WorkspaceKind, &removed, &halted, &created, &ended, &g.Seat, &g.Personal, &g.Paused, &held); err != nil {
+		return registeredbot.Registration{}, err
+	}
+	if err := json.Unmarshal([]byte(held), &g.Withheld); err != nil {
 		return registeredbot.Registration{}, err
 	}
 	g.State, g.Disconnected, g.Halted = registeredbot.State(state), removed != 0, halted != 0

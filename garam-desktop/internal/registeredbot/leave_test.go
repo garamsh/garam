@@ -87,3 +87,5 @@ func TestLeave_EndsEveryRegistrationWithTheOrganizationThroughTheEndedPath(t *te
 	assert.Empty(t, h.removed, "leaving deletes no bot")
 	assert.ElementsMatch(t, []string{"acme/Ada", "acme/Waiting"}, h.ended, "the owner is told of each, and not again of the one that ended before")
 }
+
+func (h *hub) Given(context.Context, string) ([]registeredbot.Given, error) { return nil, nil }

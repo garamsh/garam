@@ -46,8 +46,8 @@ This is the whole decision, garam-server's part included.
      page of the bots' memory is. It is not renamed, moved or deleted.
      Its access starts as the organization's default and is shared as
      any page's.
-   - A page moved elsewhere later keeps what was applied of it, and
-     stays in the settings' list while something is.
+   - A page moved elsewhere later keeps what was applied of it. The
+     settings list every skill that was applied, wherever its page is.
    - It is written, shared, commented on and versioned as a page is. No
      editor, kind of page or property is added.
 2. **A skill is text, and the first release takes the page's own text
@@ -76,8 +76,11 @@ This is the whole decision, garam-server's part included.
      tab and line feed, and one that nobody sees or that turns the
      direction of the text, is refused, and the dialog says on which
      line.
-   - It names the page's version it showed. A page changed since is
-     refused with 409, and the dialog shows the new text.
+   - It names the page's version it showed, and the version in use it
+     was compared with. Where either has changed since it is refused
+     with 409, and the dialog shows what is there now. Every other
+     change of a skill names the version in use it saw, and is refused
+     the same way.
    - **A later edit of the page changes nothing for a bot.** The
      settings and the page say that there are changes and which version
      the bots use.
@@ -89,10 +92,16 @@ This is the whole decision, garam-server's part included.
    - A team's are the bots that are members of that team, not of those
      beneath it (ADR-0396). Who is in it is read at each call, so a bot
      that joins has the skill and one that leaves has not.
+   - A team the reader may not read is left out of what they are told,
+     which says only that there are others. A change they make to the
+     teams leaves those as they are.
    - No bot is named by itself. A team of one does it.
-5. **A switch stops a skill at once.** Off, no bot is given any version
-   of it, one that a seat's owner accepted among them. On, it is as it
-   was. It asks what applying asks.
+5. **A switch stops a skill at once, and is the only thing that does.**
+   Off, no bot is given any version of it, one that a seat's owner
+   accepted among them. A corrected version is no quick stop: a seat's
+   bot keeps the one it has until its owner accepts the new one. Off
+   deletes nothing, and on, the skill is as it was. It asks
+   `iam:bot.configure` on the organization, from a person's session.
 6. **A bot reads the skills through `hub`, at garam, each time.**
    - Two tools join `bot/api/hubtool`: `list_skills` answers the name
      and the first paragraph of each skill the bot is given, and
@@ -130,15 +139,17 @@ This is the whole decision, garam-server's part included.
    is what both agreed to (ADR-0394).
    - The desktop shows what waits where it shows changed terms: each
      skill's name, who applied it, and its text, or what changed since
-     the version accepted. One press accepts what is shown, by skill and
-     version. A version applied since is not accepted by it.
-   - Until then the bot has the version its owner accepted last, or not
-     the skill. There is no answer that declines: not accepting is that.
-     An older version taken up again reaches at once each bot whose
-     owner accepted it.
-   - The settings say how many bots wait for their owner. The owner is
-     told once in the Inbox for a skill that is new or changed, and not
-     again until they opened it.
+     the version the bot has. One press accepts what is shown, by skill
+     and version. A version applied since is not accepted by it.
+   - **The bot is given the newest version its owner accepted that is
+     not newer than the one in use, and where there is none, not the
+     skill.** An older version taken up again so takes the newer one
+     from every bot at once. A bot whose owner accepted only the newer
+     one has none until they accept the one in use.
+   - There is no answer that declines: not accepting is that.
+   - The owner has a row in the Inbox with how many skills wait, and no
+     name of one. The row goes when nothing waits any more: accepted,
+     switched off, or the bot out of the team.
    - A bot that comes into a team with skills waits the same way. An
      acceptance is of one bot and is deleted when it leaves its seat.
 9. **It does not replace a bot's own skills.** Those stay files of its
@@ -149,6 +160,10 @@ This is the whole decision, garam-server's part included.
     paragraph and the body of each row are sealed under the
     organization's space key, bound to the skill, the column and the
     version (ADR-0379), and join what is resealed when the key changes.
+    A row names its organization, so that it is resealed when its page
+    is gone. What writes one holds the key's row until it has committed,
+    so that no key is deleted under it, and only the call that unwraps
+    the key is made outside that transaction.
     The target, the switch, the numbers, and who and when are in
     plaintext. No text of a skill is in a log or a trace. Where the key
     cannot be had, the tools say that skills cannot be read now, and not
@@ -164,24 +179,29 @@ This is the whole decision, garam-server's part included.
       goes as elsewhere.
     - Deleting the page changes nothing for the bots, or any writer
       could stop a skill. The settings say that the page is in the trash
-      or gone. A skill whose page is deleted for good and that is off is
-      deleted with its versions.
+      or gone.
+    - A skill is deleted by whoever may apply it, in the settings, asked
+      once, and its versions go with it. Only one whose page is deleted
+      for good can be.
     - Closing the page to somebody closes it to them in Cowork. Who may
       apply skills reads every applied version, since they answer for
-      what the bots are told.
+      what the bots are told. Of a page they may not read they are told
+      no more than that: neither its name or text now, nor that it
+      changed, when or by whom, and a skill never applied is not in
+      their list.
     - Deleting the organization deletes all of it.
 13. **The bounds.** 50 skills are on at a time in an organization, so a
-    bot's list stays short. A name is at most 100 characters, a first
-    paragraph is cut to 200 in the list, and a body is at most 64 KiB of
-    UTF-8; one that is longer or empty is not applied. garam keeps the
-    version in use, the ten applied last and every version a seat's bot
-    is given, and deletes the rest.
+    bot's list stays short, counted where one is applied and where one
+    is switched on. A name is at most 100 characters, a first paragraph
+    is copied up to its 200th, and a body is at most 64 KiB of UTF-8;
+    one that is longer or empty is not applied. Every applied version is
+    kept.
 14. **The screens are the pictures', less what is put off.** Both are of
     `lib/design`, for the console and the desktop.
     - **Settings, under the organization, "Skills"**, for who may apply
       them: the list with the name, the first paragraph, who gets it,
-      "Changed" where the page is, and the switch; and "New skill",
-      which makes the page and opens it in Cowork.
+      "Changed" where the page is and they may read it, and the switch;
+      and "New skill", which makes the page and opens it in Cowork.
     - **One skill:** "Open the page", the changes with "Apply", who gets
       it, and its versions with "Use this one".
     - **Cowork's menu has "Skills"** with its pages. A skill's page says
@@ -199,8 +219,8 @@ This is the whole decision, garam-server's part included.
   are what that administrator judges by.
 - An organization has a new version in its cluster bots within a call,
   and in its members' bots only as each owner accepts it. For a while
-  bots of one team follow different versions, and the settings say how
-  many wait.
+  bots of one team follow different versions, and the settings do not
+  say how many wait.
 - A bot decides whether to look at the list. That costs a call in a
   piece of work, and a model may leave it out. A skill is guidance and
   no guard: what must never happen is held by permissions.
@@ -209,8 +229,12 @@ This is the whole decision, garam-server's part included.
   desktop. The release that has them says so.
 - garam-server gains three tables: the skill with its target and switch,
   its versions, and the acceptances. One reserved top page is added.
-- An organization's sealed bytes grow by at most about 32 MiB for the
-  versions kept of 50 skills, and by what seats' bots hold beside them.
+- **The consoles come before the page.** The web console refuses a
+  whole list of pages when one is reserved as something it does not
+  know. It has to accept such a page, and leave it out, in a release
+  before the first skills page can be made.
+- Each version applied adds at most about 65 KiB of sealed bytes to an
+  organization. Nothing bounds how many it keeps.
 
 ## Signs the decision was wrong
 
@@ -250,5 +274,11 @@ This is the whole decision, garam-server's part included.
 - **Files in the first release.** Rejected: each needs a copy, a
   comparison and a reader of its own, and a bot at a cluster has no tool
   to read a file of Cowork's.
+- **Keeping the last ten versions.** Rejected for the first release: a
+  version a seat's bot still has must stay, so the rule needs to know
+  every acceptance, to save little.
+- **Giving a seat's bot the version accepted last, whatever is in use.**
+  Rejected: a version taken back would stay with the bots of whoever
+  accepted it, and the administrator would believe it gone.
 - **A permission of its own for skills.** Rejected: who may configure
   every bot already may tell them anything.

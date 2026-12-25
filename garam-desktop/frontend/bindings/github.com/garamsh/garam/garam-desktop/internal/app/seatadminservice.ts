@@ -3,10 +3,12 @@
 
 /**
  * SeatAdminService is the seats of the organizations on garam, as the
- * screens of who keeps them read and change them. Each method passes the
- * platform's answer on, its refusal included. The members and teams a
- * seat takes are OrganizationService.Members and TeamService.Teams, and
- * what the account may do AdministrationService.Check.
+ * screens of who keeps them read and change them. Each method passes
+ * the platform's answer on, its refusal included. The members and teams
+ * a seat takes are OrganizationService.Members and TeamService.Teams,
+ * what the account may do AdministrationService.Check, and a member's
+ * own application RegisteredBotService.ApplyForSeat and
+ * WithdrawSeatApplication.
  * @module
  */
 
@@ -17,13 +19,6 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as organization$0 from "../organization/models.js";
-
-/**
- * AddTeam puts a seat in the team whose GRN team is.
- */
-export function AddTeam(org: string, seat: string, team: string): $CancellablePromise<void> {
-    return $Call.ByID(115398009, org, seat, team);
-}
 
 /**
  * Approve approves a member's application.
@@ -49,7 +44,7 @@ export function ChangeTerms(org: string, seat: string, version: number, terms: o
 /**
  * Create makes a seat.
  */
-export function Create(org: string, draft: organization$0.SeatDraft): $CancellablePromise<void> {
+export function Create(org: string, draft: organization$0.SeatDraft): $CancellablePromise<organization$0.SeatMade> {
     return $Call.ByID(1883308553, org, draft);
 }
 
@@ -83,13 +78,6 @@ export function RemoveBot(org: string, seat: string, bot: string): $CancellableP
 }
 
 /**
- * RemoveTeam takes a seat out of the team whose GRN team is.
- */
-export function RemoveTeam(org: string, seat: string, team: string): $CancellablePromise<void> {
-    return $Call.ByID(725628536, org, seat, team);
-}
-
-/**
  * Rights answers what a seat's bot may be given.
  */
 export function Rights(org: string, seat: string): $CancellablePromise<organization$0.SeatRight[] | null> {
@@ -109,6 +97,13 @@ export function Seats(org: string): $CancellablePromise<organization$0.Seat[] | 
  */
 export function SetShown(org: string, seat: string, shown: boolean): $CancellablePromise<void> {
     return $Call.ByID(337836772, org, seat, shown);
+}
+
+/**
+ * SetTeams puts a seat in the teams whose GRNs teams are.
+ */
+export function SetTeams(org: string, seat: string, teams: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1745999239, org, seat, teams);
 }
 
 /**

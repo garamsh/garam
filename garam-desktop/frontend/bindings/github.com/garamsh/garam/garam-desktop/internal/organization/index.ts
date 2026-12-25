@@ -11,6 +11,7 @@ export type {
     Seat,
     SeatBot,
     SeatDraft,
+    SeatMade,
     SeatRequest,
     SeatRight,
     SeatState,

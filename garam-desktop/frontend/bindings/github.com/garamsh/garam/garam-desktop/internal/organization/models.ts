@@ -202,6 +202,11 @@ export interface SeatBot {
      * none.
      */
     "declinedVersion"?: number;
+
+    /**
+     * Mine says the signed-in account owns it.
+     */
+    "mine"?: boolean;
 }
 
 /**
@@ -222,6 +227,17 @@ export interface SeatDraft {
 }
 
 /**
+ * SeatMade is how making a seat went beside the seat.
+ */
+export interface SeatMade {
+    /**
+     * TeamsFailed says the seat was made and not every team's rights
+     * were added to what its bot may be given.
+     */
+    "teamsFailed": boolean;
+}
+
+/**
  * SeatRequest is the live request or application of a seat.
  */
 export interface SeatRequest {
@@ -232,6 +248,11 @@ export interface SeatRequest {
      */
     "member": string;
     "version": number;
+
+    /**
+     * Mine says it names the signed-in account.
+     */
+    "mine"?: boolean;
 }
 
 /**

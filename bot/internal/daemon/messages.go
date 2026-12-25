@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -213,13 +214,23 @@ func (s *service) hold(holds map[string]int, name string) (release func()) {
 	}
 }
 
-// TaskInHand reports whether a task of the Bot name began whose end its host has not told: the host may be
-// another than the one that began it.
-func (s *service) TaskInHand(name string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// TasksBegun are the messages of the Bot name whose task began and has no end yet: the host may be another than
+// the one that began it.
+func (s *service) TasksBegun(name string) []string {
+	return bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), name)).Unfinished()
+}
 
-	return s.activity[name].busy() || bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), name)).Unfinished()
+func (s *service) TaskInHand(name string, begun []string) bool {
+	s.mu.Lock()
+	busy := s.activity[name].busy()
+	s.mu.Unlock()
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), name))
+
+	return busy || slices.ContainsFunc(begun, func(id string) bool {
+		record, err := records.Get(id)
+
+		return err == nil && record.Outcome == "" || err != nil && !errors.Is(err, bot.ErrNoMessage)
+	})
 }
 
 // EndForgottenMessages ends the messages of the Bot name whose records are to be removed, so that no

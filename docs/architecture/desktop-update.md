@@ -123,7 +123,12 @@ has a holder:
   host taken away, and open connections to it are closed. Everything
   else that changes a workspace waits until the bot is idle.
 - **Developer mode turned off ends every runner at once**, busy or not,
-  because a runner started under it has no sandbox.
+  because a runner started under it has no sandbox. A runner of a newer
+  protocol says so too, and is ended by a signal.
+- **A workspace whose bot is gone is stopped,** as where the bot was
+  deleted while no daemon ran. The daemon compares each workspace's bot,
+  by name and identity, with those it holds, at its start and every
+  minute.
 
 ## Taking runners over
 
@@ -132,9 +137,10 @@ it says it is ready.
 
 - **The protocol has a number.** A daemon speaks its own protocol and
   the one before it. Within one number, members are only added.
-- **Three calls never change with the number:** the version, the lease,
-  and `finish`, which has the runner take nothing new, save its
-  session's events and end once the task in hand has. Any daemon can
+- **Three calls never change with the number:** the version, which also
+  says whether the runner is of developer mode, the lease, and
+  `finish`, which has the runner take nothing new, save its session's
+  events and end once the task in hand has. Any daemon can
   therefore keep any runner alive and let it end.
 - **A runner runs the version its daemon names.** The daemon writes the
   version into the runner's folder before it starts the unit, and the

@@ -190,9 +190,9 @@ func (r *runner) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+runnerVersionPath, func(w http.ResponseWriter, _ *http.Request) {
 		r.mu.Lock()
-		protocol := r.protocol
+		version := runnerVersion{Protocol: r.protocol, Unsandboxed: r.run != nil && r.run.launch.Unsandboxed}
 		r.mu.Unlock()
-		writeJSON(w, runnerVersion{Protocol: protocol})
+		writeJSON(w, version)
 	})
 	mux.HandleFunc("POST "+runnerLeasePath, r.hold)
 	mux.HandleFunc("POST "+runnerStartPath, r.start)
@@ -680,11 +680,15 @@ func runnerOf(conn net.Conn, lives func() error) (runnerProcess, error) {
 		})
 	}()
 
-	return runnerProcess{gone: gone, kill: func() {
-		_ = held.Control(func(fd uintptr) {
-			_ = unix.PidfdSendSignal(int(fd), unix.SIGKILL, nil, 0) //nolint:gosec // a descriptor fits
-		})
-	}}, nil
+	send := func(signal unix.Signal) func() {
+		return func() {
+			_ = held.Control(func(fd uintptr) {
+				_ = unix.PidfdSendSignal(int(fd), signal, nil, 0) //nolint:gosec // a descriptor fits
+			})
+		}
+	}
+
+	return runnerProcess{gone: gone, kill: send(unix.SIGKILL), tell: send(unix.SIGTERM)}, nil
 }
 
 // spawnRunner starts the program of a runner on dir, as this process's child that dies with it.

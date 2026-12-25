@@ -67,8 +67,14 @@ type Service interface {
 	HoldTasks(name string) (release func())
 	// HoldNewTasks is HoldTasks but for the messages whose task began already, whose host may ask again.
 	HoldNewTasks(name string) (release func())
-	// TaskInHand reports whether a task of the Bot name began whose end its host has not told.
-	TaskInHand(name string) bool
+	// TasksBegun are the messages of the Bot name whose task began and has no end yet. It reads every record
+	// of the Bot, and holds up no other call meanwhile.
+	TasksBegun(name string) []string
+	// TaskInHand reports whether the host said that the Bot name has a task in hand, or one of the messages
+	// begun has no end yet.
+	TaskInHand(name string, begun []string) bool
+	// HoldsBot reports whether the place holds a Bot of the name that has the identity uid.
+	HoldsBot(name, uid string) bool
 	// EndForgottenMessages ends the messages whose records are to be removed and answers the
 	// identifiers their tasks may have run under and whether the adapter may run one still (MSG-13).
 	EndForgottenMessages(name string, ids []string) (runs []string, mayRun bool, err error)

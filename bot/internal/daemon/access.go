@@ -181,7 +181,10 @@ type accessServer struct {
 	dials     *dials
 	handler   http.Handler
 	// place is the daemon's own, where Run reports the provider.
-	place           func(v1alpha1.Provider)
+	place func(v1alpha1.Provider)
+	// holds reports whether the daemon's place holds the Bot of a name and an identity, nil where Run stops
+	// no other Bot's workspace.
+	holds           func(name, uid string) bool
 	providerTimeout time.Duration
 	// tools serves the Bots' controller-mode tools at sockets, and is nil where the daemon serves none.
 	tools *toolSockets
@@ -293,7 +296,7 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 		answerRefusal(w, refuse(http.StatusNotFound, access.CodeNotFound, "no such call"))
 	})
 	if own, ok := opts.Places.(hostWorkspaces); ok {
-		s.place = own.svc.SetProvider
+		s.place, s.holds = own.svc.SetProvider, own.svc.HoldsBot
 	}
 	s.handler = s.recovering(mux)
 	return s, nil

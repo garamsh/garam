@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -61,6 +63,9 @@ const (
 // runnerVersion is what a runner speaks.
 type runnerVersion struct {
 	Protocol int `json:"protocol"`
+	// Unsandboxed is set once it runs a workspace of developer mode, which a place without it ends whatever
+	// protocol the runner speaks.
+	Unsandboxed bool `json:"unsandboxed,omitempty"`
 }
 
 // runnerLaunch is the one sandbox a runner runs: what the provider laid out for it, and what it reaches.
@@ -95,9 +100,10 @@ type runnerMade struct {
 	Unsandboxed bool `json:"unsandboxed,omitempty"`
 }
 
-// digest tells one value from another without saying it.
+// digest tells one value from another without saying it. A member of a struct that is empty counts as one the
+// struct does not have, so that a value is the same to a version of the program whose struct has a member more.
 func digest(value any) string {
-	raw, err := json.Marshal(value)
+	raw, err := json.Marshal(told(reflect.ValueOf(value)))
 	if err != nil {
 		// No other run is of it then.
 		return rand.Text()
@@ -105,6 +111,47 @@ func digest(value any) string {
 	sum := sha256.Sum256(raw)
 
 	return hex.EncodeToString(sum[:])
+}
+
+// told is v for digest: every struct as a map of its members that hold something.
+func told(v reflect.Value) any {
+	if !v.IsValid() {
+		return nil
+	}
+	if _, ok := v.Interface().(encoding.TextMarshaler); ok {
+		return v.Interface()
+	}
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		return told(v.Elem())
+	case reflect.Struct:
+		members := map[string]any{}
+		for i := range v.NumField() {
+			member := v.Field(i)
+			empty := member.IsZero()
+			if kind := member.Kind(); kind == reflect.Slice || kind == reflect.Map {
+				empty = member.Len() == 0
+			}
+			if !empty {
+				members[v.Type().Field(i).Name] = told(member)
+			}
+		}
+		return members
+	case reflect.Slice, reflect.Array:
+		all := make([]any, v.Len())
+		for i := range all {
+			all[i] = told(v.Index(i))
+		}
+		return all
+	case reflect.Map:
+		all := map[string]any{}
+		for _, key := range v.MapKeys() {
+			all[key.String()] = told(v.MapIndex(key))
+		}
+		return all
+	default:
+		return v.Interface()
+	}
 }
 
 // runnerEgressRules are a workspace's rules over addresses. With no rule and Public off it reaches none.
@@ -197,6 +244,8 @@ type runnerState struct {
 type runnerProcess struct {
 	gone <-chan struct{}
 	kill func()
+	// tell has it end by itself, its sandbox first, whatever protocol it speaks. Only a runner taken over has it.
+	tell func()
 }
 
 // known reports whether the process is held.
@@ -257,7 +306,11 @@ func connectRunner(ctx context.Context, dir string, process runnerProcess) (*run
 		return nil, fmt.Errorf("the workspace's runner speaks protocol %d, not %d", version.Protocol, RunnerProtocol)
 	}
 
-	return c, c.take(ctx)
+	if err := c.take(ctx); err != nil {
+		return nil, err
+	}
+
+	return c, nil
 }
 
 // take takes the runner's lease, and holds its process where nobody here does.

@@ -244,6 +244,17 @@ func TestTakeOver_WaitsForARunnerThatEnds(t *testing.T) {
 	assert.NotContains(t, logs.String(), "level=WARN")
 }
 
+// ofALaterProtocol has the runner of the workspace "one", the first of u, speak a later protocol.
+func ofALaterProtocol(t *testing.T, cfg Config, u *units) {
+	t.Helper()
+	require.NoError(t, u.all()[0].cmd.Process.Signal(syscall.SIGUSR1))
+	require.Eventually(t, func() bool {
+		var version runnerVersion
+		err := newRunnerClient(cfg.runnerDir("one"), runnerProcess{}).ask(t.Context(), http.MethodGet, runnerVersionPath, nil, nil, &version)
+		return err == nil && version.Protocol != RunnerProtocol
+	}, 5*time.Second, time.Millisecond)
+}
+
 func TestTakeOver_AnotherVersionsRunnerFinishesFirst(t *testing.T) {
 	cfg, u := outlivedConfig(t)
 	before := newTestProvider(t, cfg)
@@ -252,12 +263,7 @@ func TestTakeOver_AnotherVersionsRunnerFinishesFirst(t *testing.T) {
 	run := runOf(before, "one")
 	processes := sandboxProcesses(t, run)
 	require.NoError(t, before.Close())
-	require.NoError(t, u.all()[0].cmd.Process.Signal(syscall.SIGUSR1))
-	require.Eventually(t, func() bool {
-		var version runnerVersion
-		err := newRunnerClient(cfg.runnerDir("one"), run.runner.process).ask(t.Context(), http.MethodGet, runnerVersionPath, nil, nil, &version)
-		return err == nil && version.Protocol != RunnerProtocol
-	}, 5*time.Second, time.Millisecond)
+	ofALaterProtocol(t, cfg, u)
 
 	p := newTestProvider(t, cfg)
 	assert.Equal(t, v1alpha1.PhasePending, phaseOf(t, p, "one"))
@@ -298,6 +304,63 @@ func TestTakeOver_EndsWhereDeveloperModeWasTurnedOnOrOff(t *testing.T) {
 			assert.Equal(t, on, runOf(p, "one").made.Unsandboxed)
 		})
 	}
+}
+
+func TestTakeOver_EndsAnotherVersionsRunnerWhereDeveloperModeWasTurnedOnOrOff(t *testing.T) {
+	for name, on := range map[string]bool{"on": true, "off": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cfg, u := outlivedConfig(t)
+			cfg.ReadOnly = append(cfg.ReadOnly, cfg.Helper)
+			cfg.Unsandboxed = !on
+			before := newTestProvider(t, cfg)
+			running(t, before, "one", v1alpha1.Spec{})
+			says(t, before, "one", agent.SessionWorking)
+			processes := sandboxProcesses(t, runOf(before, "one"))
+			require.NoError(t, before.Close())
+			ofALaterProtocol(t, cfg, u)
+
+			cfg.Unsandboxed = on
+			p := newTestProvider(t, cfg)
+			require.Eventually(t, func() bool { return left(processes) == 0 }, leaseGrace, 10*time.Millisecond, "its task is not waited for")
+			_, err := p.Start(t.Context(), "one")
+			require.NoError(t, err)
+			waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+			assert.Equal(t, on, runOf(p, "one").made.Unsandboxed)
+			assert.False(t, u.twice, "two runners of a workspace")
+		})
+	}
+}
+
+func TestTakeOver_EndsAWorkspaceThatWasBeingDeleted(t *testing.T) {
+	cfg, u := outlivedConfig(t)
+	before := newTestProvider(t, cfg)
+	running(t, before, "one", v1alpha1.Spec{})
+	processes := sandboxProcesses(t, runOf(before, "one"))
+	require.NoError(t, before.Close())
+	// What a delete that waits for the engine leaves where its provider ends (TestDelete_IsKeptBeforeItWaits).
+	require.NoError(t, before.recordStopped("one"))
+	require.NotZero(t, left(processes))
+
+	p := newTestProvider(t, cfg)
+	require.Eventually(t, func() bool { return left(processes) == 0 }, 5*time.Second, 10*time.Millisecond)
+	waitPhase(t, p, "one", v1alpha1.PhaseStopped)
+	assert.Len(t, u.all(), 1)
+}
+
+func TestDelete_IsKeptBeforeItWaits(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, testConfig(t))
+	var own *runner
+	inProcess(p, func(r *runner) { own = r })
+	running(t, p, "one", v1alpha1.Spec{})
+	renews(t, own, time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	require.ErrorIs(t, p.Delete(ctx, "one"), context.DeadlineExceeded)
+	rec, err := p.cfg.load("one")
+	require.NoError(t, err)
+	assert.False(t, rec.Running)
 }
 
 func TestSandbox_LeavesTheHelpersListenerToNoProgram(t *testing.T) {

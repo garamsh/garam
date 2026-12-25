@@ -69,7 +69,8 @@ func (p *Provider) resume() error {
 
 // takeOver makes the run of the workspace's runner of before this provider's own, and answers it, nil where
 // there is none. A run that is not of the workspace's record, that cannot be asked, or that is of developer
-// mode where the place is not, or the other way round, ends, and one of a newer protocol is asked to finish.
+// mode where the place is not, or the other way round, ends, and any other of a newer protocol is asked to
+// finish.
 func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	if p.cfg.StartRunner == nil {
 		return nil
@@ -104,6 +105,12 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 		err = runner.ask(ctx, http.MethodGet, runnerVersionPath, nil, nil, &version)
 	}
 	if err == nil && !speaks(version.Protocol) {
+		if version.Unsandboxed != p.cfg.Unsandboxed {
+			log.Warn("developer mode was turned on or off; the workspace ends", "sandbox", !version.Unsandboxed)
+			run.runner.process.tell()
+			p.awaitEnd(run, name)
+			return run
+		}
 		return p.haveFinish(ctx, name, run, version.Protocol)
 	}
 	var state runnerState

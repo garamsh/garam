@@ -49,6 +49,8 @@ type move struct {
 	release func()
 	// idle is since when its adapter runs nothing while the end of a task is unread, zero while it works.
 	idle time.Time
+	// begun are the messages whose task's end was unread at idle. No other begins meanwhile.
+	begun []string
 }
 
 // keepWorking answers the workspace the Bot holds where it is to go on though it is not what the Bot now
@@ -111,7 +113,7 @@ func inHand(ctx context.Context, provider replacer, place Service, name workspac
 	case botsession.None:
 		return false
 	case botsession.Idle:
-		return place.TaskInHand(bot)
+		return place.TaskInHand(bot, place.TasksBegun(bot))
 	default:
 		return true
 	}
@@ -161,12 +163,45 @@ func (s *accessServer) moved(name workspace.Name) {
 	}
 }
 
+// strayCheck is how often the workspaces of Bots the place holds no more are looked for.
+const strayCheck = time.Minute
+
+// stopStrays stops each workspace that outlives the daemon and whose Bot the place holds no more, or holds
+// another of the name of: its declaration went while no daemon ran, or as one ended. Its folder stays.
+func (s *accessServer) stopStrays(ctx context.Context) {
+	if s.holds == nil {
+		return
+	}
+	for providerName, linked := range s.providers {
+		held, err := linked.Provider.List(ctx)
+		if err != nil {
+			s.log.Error("a provider does not say which workspaces it has; one whose bot is gone may run on", "provider", providerName, "error", err)
+			continue
+		}
+		for _, w := range held {
+			if _, ok := replacerOf(linked.Provider, w.Name); !ok || w.Status.Phase == workspace.PhaseStopped || w.Status.Phase == workspace.PhaseStopping ||
+				s.holds(w.Spec.Labels[labelBot], w.Spec.Labels[labelBotUID]) {
+				continue
+			}
+			s.log.Warn("a workspace of a bot that is gone is stopped", "bot", w.Spec.Labels[labelBot], "workspace", w.Name)
+			if _, err := linked.Provider.Stop(ctx, w.Name, 0); err != nil && !errors.Is(err, workspace.ErrNotFound) {
+				s.log.Error("a workspace of a bot that is gone does not stop", "workspace", w.Name, "error", err)
+			}
+		}
+	}
+}
+
 // moveIdle stops each workspace that is to be made anew once its Bot's task has ended, until ctx ends. What
 // the Bot does next acquires it, which makes it what the Bot then declares.
 func (s *accessServer) moveIdle(ctx context.Context) {
 	tick := time.NewTicker(movePoll)
 	defer tick.Stop()
+	var looked time.Time
 	for {
+		if s.now().Sub(looked) >= strayCheck {
+			looked = s.now()
+			s.stopStrays(ctx)
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -197,11 +232,11 @@ func (s *accessServer) moveOnceIdle(ctx context.Context, name workspace.Name, m 
 		m.idle = time.Time{}
 		return
 	}
-	if work == botsession.Idle && m.place.TaskInHand(m.bot) {
+	if work == botsession.Idle {
 		if m.idle.IsZero() {
-			m.idle = s.now()
+			m.idle, m.begun = s.now(), m.place.TasksBegun(m.bot)
 		}
-		if s.now().Sub(m.idle) < unreadWait {
+		if m.place.TaskInHand(m.bot, m.begun) && s.now().Sub(m.idle) < unreadWait {
 			return
 		}
 	}

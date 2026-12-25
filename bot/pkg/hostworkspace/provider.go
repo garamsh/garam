@@ -463,5 +463,16 @@ func (c Config) settings() string {
 		logins[harness] = e.LoginDir
 	}
 
-	return digest([]any{c.ReadOnly, c.Env, c.ClaudeCommand, c.PublicNetwork, c.EgressGateway, c.LoginDir, c.Logins, logins, c.PersonHome, c.Unsandboxed})
+	return digest(struct {
+		ReadOnly      []string
+		Env           map[string]string
+		ClaudeCommand string
+		PublicNetwork bool
+		EgressGateway string
+		LoginDir      string
+		Logins        string
+		Engines       map[string]string
+		PersonHome    string
+		Unsandboxed   bool
+	}{c.ReadOnly, c.Env, c.ClaudeCommand, c.PublicNetwork, c.EgressGateway, c.LoginDir, c.Logins, logins, c.PersonHome, c.Unsandboxed})
 }

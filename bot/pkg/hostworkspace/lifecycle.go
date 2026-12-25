@@ -325,12 +325,13 @@ func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (boo
 	if err != nil {
 		return false, err
 	}
-	release, ready := p.layOut(name, spec)
-	// The runner holds the login folder's lock itself once the workspace runs.
-	defer release()
-	var runner *runnerClient
+	// Its start ends a runner of before that nobody took over, whose sandbox has the folders until then.
+	runner, ready := p.startRunner(name)
 	if ready == nil {
-		runner, ready = p.startRunner(name)
+		var release func()
+		release, ready = p.layOut(name, spec)
+		// The runner holds the login folder's lock itself once the workspace runs.
+		defer release()
 	}
 	proc, launch, on, err := p.admit(name, spec, runner, ready)
 	if proc == nil || proc.runner == nil {
@@ -461,6 +462,10 @@ func (p *Provider) Delete(ctx context.Context, name v1alpha1.Name) error {
 	start := p.starts.of(string(name))
 	if err := lockIn(ctx, start); err != nil {
 		return err
+	}
+	// A provider that comes after one that ended meanwhile finds that it is not to run.
+	if err := p.recordStopped(name); err != nil && !errors.Is(err, v1alpha1.ErrNotFound) {
+		p.log.Warn("a workspace that is deleted is not recorded as stopped", "workspace", name, "error", err)
 	}
 	p.mu.Lock()
 	proc := p.live[name]

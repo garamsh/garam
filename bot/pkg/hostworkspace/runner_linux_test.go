@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -341,6 +342,140 @@ func TestConnectRunner_RefusesAnotherProtocol(t *testing.T) {
 	close(gone)
 	_, err = connectRunner(t.Context(), shortDir(t), runnerProcess{gone: gone})
 	require.ErrorContains(t, err, "ended before it answered")
+}
+
+// refusesTheLease is a runner's control socket in dir that answers its version and gives nobody its lease.
+func refusesTheLease(t *testing.T, dir string) {
+	t.Helper()
+	listener, err := net.Listen("unix", filepath.Join(dir, runnerSocketName))
+	require.NoError(t, err)
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != runnerVersionPath {
+			http.Error(w, "no", http.StatusConflict)
+			return
+		}
+		writeJSON(w, runnerVersion{Protocol: RunnerProtocol})
+	}), ReadHeaderTimeout: time.Second}
+	t.Cleanup(func() { _ = server.Close() })
+	go func() { _ = server.Serve(listener) }()
+}
+
+func TestConnectRunner_AnswersNoRunnerThatRefusesItsLease(t *testing.T) {
+	dir := shortDir(t)
+	refusesTheLease(t, dir)
+	runner, err := connectRunner(t.Context(), dir, runnerProcess{gone: make(chan struct{})})
+	require.ErrorIs(t, err, errRunnerEnds)
+	assert.Nil(t, runner)
+}
+
+func TestProvider_AWorkspaceWhoseRunnerRefusesItsLeaseHasFailed(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	cfg.StartRunner = func(_ context.Context, id string) error {
+		refusesTheLease(t, filepath.Join(cfg.RunnersDir, id))
+		return nil
+	}
+	p := newTestProvider(t, cfg)
+	_, _, err := p.Create(t.Context(), "one", v1alpha1.Spec{Resources: resources})
+	require.NoError(t, err)
+	waitPhase(t, p, "one", v1alpha1.PhaseFailed)
+}
+
+func TestProvider_LeavesTheFoldersUntilTheRunnerOfBeforeHasEnded(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	kept := filepath.Join(cfg.dir("one"), "scratch", "kept")
+	require.NoError(t, os.MkdirAll(filepath.Dir(kept), 0o700))
+	require.NoError(t, os.WriteFile(kept, nil, 0o600))
+	there := false
+	cfg.StartRunner = func(context.Context, string) error {
+		_, err := os.Stat(kept)
+		there = err == nil
+		return errors.New("the unit does not start")
+	}
+	p := newTestProvider(t, cfg)
+	_, _, err := p.Create(t.Context(), "one", v1alpha1.Spec{Resources: resources})
+	require.NoError(t, err)
+	waitPhase(t, p, "one", v1alpha1.PhaseFailed)
+	assert.True(t, there)
+	assert.FileExists(t, kept, "a sandbox may still run on it")
+}
+
+func TestDigest_AMemberThatHoldsNothingIsNone(t *testing.T) {
+	type before struct {
+		A string
+		B []string
+	}
+	type inner struct{ X, Y int }
+	type after struct {
+		A string
+		B []string
+		C []string
+		D map[string]string
+		E bool
+		F inner
+		G *inner
+	}
+	old := digest(before{A: "a", B: []string{"b"}})
+	assert.Equal(t, old, digest(after{A: "a", B: []string{"b"}}))
+	assert.Equal(t, old, digest(after{A: "a", B: []string{"b"}, C: []string{}, D: map[string]string{}}))
+	for name, changed := range map[string]after{
+		"a list":   {A: "a", B: []string{"b"}, C: []string{"c"}},
+		"a map":    {A: "a", B: []string{"b"}, D: map[string]string{"d": ""}},
+		"a switch": {A: "a", B: []string{"b"}, E: true},
+		"a struct": {A: "a", B: []string{"b"}, F: inner{Y: 1}},
+		"pointed":  {A: "a", B: []string{"b"}, G: &inner{Y: 1}},
+	} {
+		assert.NotEqual(t, old, digest(changed), name)
+	}
+}
+
+// TestDigest_OfAnEarlierVersion holds that a runner of an earlier version is of the same spec and settings to
+// this one: a change of the digests ends the task in hand of every Bot as garam-bot is updated.
+func TestDigest_OfAnEarlierVersion(t *testing.T) {
+	assert.Equal(t, "fc57cd33ac6171cd8d986338139ebe9ef7036ec36e6863db3b92ce90c7c1a9d3", digest(v1alpha1.Spec{
+		Resources: v1alpha1.Resources{CPU: 2, MemoryBytes: 1 << 30, DiskBytes: 1 << 31},
+		Env:       map[string]string{"A": "a", "B": ""},
+		Ports:     []uint16{7700},
+		Egress: []v1alpha1.EgressRule{
+			{Prefix: netip.MustParsePrefix("93.184.216.34/32"), Protocol: v1alpha1.ProtocolTCP, Ports: []v1alpha1.PortRange{{First: 443, Last: 443}}},
+		},
+		Labels:       map[string]string{"bot.garam.sh/bot-name": "ada"},
+		SocketDirs:   []v1alpha1.SocketDir{{Host: "/run/tools", Path: "/run/bot-tools"}},
+		GatewayHosts: []string{"api.anthropic.com:443"},
+	}))
+	assert.Equal(t, "4688394e7ebf50ad8cd8763e7ab7192d8977de3914496eb8d260879a17bd7aa6", Config{
+		ReadOnly: []string{"/opt/tools"}, Env: map[string]string{"LANG": "C.UTF-8"}, PublicNetwork: true,
+		Logins: "/state/logins", PersonHome: "/home/ada", Engines: map[string]Engine{"codex": {LoginDir: "/home/ada/.codex"}},
+	}.settings())
+}
+
+func TestSandbox_KeepsTheHelpersMemoryFromTheWorkspace(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, testConfig(t))
+	running(t, p, "one", v1alpha1.Spec{Env: map[string]string{"GIVEN": "value"}})
+	// Its own is there to be read, which shows that the look finds what is open to it.
+	code, own := run(t, p, "one", "sh", "-c", "tr '\\0' ' ' </proc/$$/environ && ls /proc/$$/fd && : </proc/$$/mem")
+	require.Zero(t, code)
+	require.Contains(t, own, "GIVEN=value")
+	for _, file := range []string{"environ", "mem", "maps", "auxv"} {
+		code, _ = run(t, p, "one", "sh", "-c", "head -c 1 /proc/$PPID/"+file)
+		assert.NotZero(t, code, file)
+	}
+	code, _ = run(t, p, "one", "sh", "-c", "ls /proc/$PPID/fd")
+	assert.NotZero(t, code)
+	code, name := run(t, p, "one", "sh", "-c", "cat /proc/$PPID/stat")
+	require.Zero(t, code, "it is the helper that was asked for")
+	assert.Contains(t, name, "(")
+
+	// What the helper does goes on: files, and programs that see themselves.
+	require.NoError(t, p.WriteFile(t.Context(), "one", "/workspace/file", []byte("text")))
+	content, err := p.ReadFile(t.Context(), "one", "/workspace/file")
+	require.NoError(t, err)
+	assert.Equal(t, "text", string(content))
+	code, out := run(t, p, "one", "sh", "-c", "cat /workspace/file; sh -c 'readlink /proc/self/exe >/dev/null && echo child'")
+	assert.Zero(t, code)
+	assert.Equal(t, "textchild\n", out)
 }
 
 func TestRunner_BeginsTheLogAnewWhileTheWorkspaceRuns(t *testing.T) {

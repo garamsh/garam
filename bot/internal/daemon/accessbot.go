@@ -152,3 +152,11 @@ func (s *service) SetProvider(provider v1alpha1.Provider) {
 		s.changed(v1alpha1.ChangePlace, v1alpha1.ChangePlace)
 	}
 }
+
+func (s *service) HoldsBot(name, uid string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, held := s.objects[v1alpha1.KindBot+"/"+name]
+
+	return held && s.botUIDs[name] == uid
+}

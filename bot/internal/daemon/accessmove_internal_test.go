@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
 	"github.com/garamsh/garam/bot/internal/bot"
@@ -232,6 +233,57 @@ func TestAccessServer_EndsAtOnceAWorkspaceThatMayNotGoOn(t *testing.T) {
 		assert.Equal(t, http.StatusServiceUnavailable, l.acquire())
 		assert.Equal(t, workspace.PhaseStopped, l.held().Status.Phase)
 	})
+}
+
+func TestAccessServer_StopsTheWorkspaceOfABotThePlaceHoldsNoMore(t *testing.T) {
+	for name, c := range map[string]struct {
+		gone  func(l *lasting)
+		phase workspace.Phase
+	}{
+		"it is held": {gone: func(*lasting) {}, phase: workspace.PhaseRunning},
+		"its declaration went": {gone: func(l *lasting) {
+			require.NoError(l, l.svc.DeleteObject(v1alpha1.KindBot, "ada", "", Precondition{}))
+		}, phase: workspace.PhaseStopped},
+		"another has its name": {gone: func(l *lasting) {
+			require.NoError(l, l.svc.DeleteObject(v1alpha1.KindBot, "ada", "", Precondition{}))
+			putBotWithEgressHosts(l.T, l.svc, "example.com")
+			bot, ok, err := l.svc.AccessBot("ada")
+			require.NoError(l, err)
+			require.True(l, ok)
+			require.NotEqual(l, l.held().Spec.Labels[labelBotUID], bot.UID)
+		}, phase: workspace.PhaseStopped},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newLasting(t, "example.com")
+			l.provider.works(botsession.Working)
+			c.gone(l)
+			// The daemon that starts next reads what the one before kept.
+			next, err := NewService(l.svc.(*service).opts)
+			require.NoError(t, err)
+			l.s.holds = next.HoldsBot
+			ctx, end := context.WithCancel(t.Context())
+			ended := make(chan struct{})
+			go func() { defer close(ended); l.s.moveIdle(ctx) }()
+			time.Sleep(100 * time.Millisecond)
+			end()
+			<-ended
+			assert.Equal(t, c.phase, l.held().Status.Phase)
+		})
+	}
+}
+
+func TestService_TaskInHandReadsTheTasksBegunAlone(t *testing.T) {
+	l := newLasting(t, "example.com")
+	assert.Empty(t, l.svc.TasksBegun("ada"))
+	require.NoError(t, l.begins("first"))
+	require.NoError(t, bot.NewMessageRecords(filepath.Join(MessagesDir(l.svc.(*service).opts.StateDir), "ada")).Create("waits", l.now))
+	begun := l.svc.TasksBegun("ada")
+	require.Equal(t, []string{"first"}, begun)
+	assert.True(t, l.svc.TaskInHand("ada", begun))
+	assert.False(t, l.svc.TaskInHand("ada", nil), "no other record is read")
+	l.ends("first")
+	assert.False(t, l.svc.TaskInHand("ada", begun))
+	assert.False(t, l.svc.TaskInHand("ada", []string{"never held"}))
 }
 
 func TestMayGoOn(t *testing.T) {

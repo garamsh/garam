@@ -15,7 +15,8 @@ export type SeatRightKind =
 export interface SeatRight {
   id: string;
   kind: SeatRightKind;
-  // What the resource is called; absent where the caller may not read it.
+  // What the resource is called; absent where the caller may not read
+  // it.
   name?: string;
   role?: string;
   // Whether the caller may give it now.

@@ -13,8 +13,8 @@ export interface SeatDraft {
   teams: string[];
 }
 
-// The terms of a seat written: making one, applying for one, or changing
-// what its bot is told.
+// The terms of a seat written: making one, applying for one, or
+// changing what its bot is told.
 export function SeatDraftDialog({
   title,
   action,
@@ -26,8 +26,8 @@ export function SeatDraftDialog({
   title: string;
   action: string;
   initial?: SeatTerms;
-  // Making a seat asks for its introduction and teams too, and says what
-  // the organization does not get back.
+  // Making a seat asks for its introduction and teams too, and says
+  // what the organization does not get back.
   making?: { teams: Choice[]; team?: string };
   save: (draft: SeatDraft) => Promise<unknown>;
   close: (done: boolean) => void;

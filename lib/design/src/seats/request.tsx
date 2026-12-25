@@ -6,9 +6,9 @@ import { useEnv } from "./env";
 import type { SeatTerms } from "./model";
 import { Terms, TermsChange } from "./terms";
 
-// An organization's request for a member's bot, or the later terms of the
-// seat it is in, read in the Inbox. Only an app that runs bots can accept:
-// without `accept` the screen says where to.
+// An organization's request for a member's bot, or the later terms of
+// the seat it is in, read in the Inbox. Only an app that runs bots can
+// accept: without `accept` the screen says where to.
 export function SeatRequest({
   when,
   terms,

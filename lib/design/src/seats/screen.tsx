@@ -149,8 +149,8 @@ export const LABEL: Record<Kind, Word> = {
   delete: "seat.delete",
 };
 
-// The steps offered of a seat. One that names a request or a bot waits for
-// it to be told.
+// The steps offered of a seat. One that names a request or a bot waits
+// for it to be told.
 export function stepsOf(seat: Seat, mayKeep: boolean): Kind[] {
   const can = (kind: Kind) =>
     kind === "approve" || kind === "refuse" || kind === "takeBack"

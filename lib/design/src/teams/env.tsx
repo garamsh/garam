@@ -36,8 +36,8 @@ export interface TeamsEnv {
   // app's Cowork. Absent where the app keeps no tasks.
   giveTask?: ComponentType<GiveTaskProps>;
   // The seats of the organization's (ADR-0394) that no bot is in, where
-  // the app reads them: a team's page lists them under its members, in the
-  // app's words. `add` is absent for who may not make one.
+  // the app reads them: a team's page lists them under its members, in
+  // the app's words. `add` is absent for who may not make one.
   seats?: {
     of: (team: Team) => TeamSeat[];
     add?: { label: string; run: (team: Team) => void };

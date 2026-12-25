@@ -2,8 +2,9 @@ import { createContext, type ReactNode, useContext } from "react";
 
 import type { Word } from "./words";
 
-// What the seats' screens ask of the app that mounts them: its words and
-// how it says a failed call. The app gives the same object across draws.
+// What the seats' screens ask of the app that mounts them: its words
+// and how it says a failed call. The app gives the same object across
+// draws.
 export interface SeatsEnv {
   t: (word: Word, values?: Record<string, string>) => string;
   why: (error: unknown) => string;

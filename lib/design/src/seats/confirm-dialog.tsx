@@ -6,9 +6,9 @@ import type { Choice, SeatRight, SeatTerms } from "./model";
 import { confirmed, RightsList } from "./rights";
 import { Terms } from "./terms";
 
-// The administrator's yes: asking a member for a seat, or approving their
-// application. Both show what goes to the bot, to be given as it is or
-// less.
+// The administrator's yes: asking a member for a seat, or approving
+// their application. Both show what goes to the bot, to be given as it
+// is or less.
 export function ConfirmSeatDialog({
   title,
   action,
@@ -20,12 +20,13 @@ export function ConfirmSeatDialog({
 }: {
   title: string;
   action: string;
-  // Who may be asked. Absent for an application, which names its member.
+  // Who may be asked. Absent for an application, which names its
+  // member.
   members?: Choice[];
   // What was applied for, read before it is approved.
   terms?: SeatTerms;
-  // What the next bot of the seat may be given. A function that stays the
-  // same across draws.
+  // What the next bot of the seat may be given. A function that stays
+  // the same across draws.
   read: () => Promise<SeatRight[]>;
   confirm: (answer: { member: string; rights: string[] }) => Promise<unknown>;
   close: (done: boolean) => void;

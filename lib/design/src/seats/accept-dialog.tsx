@@ -20,9 +20,9 @@ export interface SeatAcceptance {
   model: string;
 }
 
-// What accepting a seat asks for and says (ADR-0394 decision 6): the bot,
-// the AI and what the organization will see. The app lists the accounts a
-// seat's bot may run on.
+// What accepting a seat asks for and says (ADR-0394 decision 6): the
+// bot, the AI and what the organization will see. The app lists the
+// accounts a seat's bot may run on.
 export function AcceptSeatDialog({
   organization,
   bots,

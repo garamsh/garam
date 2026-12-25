@@ -40,7 +40,8 @@ export interface SeatsPort {
   rights: (org: string, seat: string) => Promise<SeatRight[]>;
   members: (org: string) => Promise<Choice[]>;
   teams: (org: string) => Promise<Choice[]>;
-  // Whether the account may make seats and take the organization's steps.
+  // Whether the account may make seats and take the organization's
+  // steps.
   mayKeep: (org: string) => Promise<boolean>;
   create: (
     org: string,

@@ -3,11 +3,13 @@ import { useId } from "react";
 import { useT } from "./env";
 import type { SeatRight } from "./model";
 
-// A policy of the organization's is written by hand, so it confirms nothing.
+// A policy of the organization's is written by hand, so it confirms
+// nothing.
 const givable = (right: SeatRight) => right.givable && right.kind !== "policy";
 
-// What goes to the bot with a seat, as an administrator confirms it: the
-// list as it is or less. What they may not give is shown and stays off.
+// What goes to the bot with a seat, as an administrator confirms it:
+// the list as it is or less. What they may not give is shown and stays
+// off.
 export function RightsList({
   rights,
   left,
@@ -62,7 +64,8 @@ export function RightsList({
   );
 }
 
-// The entries that are confirmed: those the caller may give and left on.
+// The entries that are confirmed: those the caller may give and left
+// on.
 export const confirmed = (rights: SeatRight[], left: ReadonlySet<string>) =>
   rights
     .filter((one) => givable(one) && !left.has(one.id))

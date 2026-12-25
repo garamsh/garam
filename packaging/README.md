@@ -127,7 +127,8 @@ unloaded and purged with the other, and a person's additions go in
 It carries the daemon's files as `garam-bot-daemon` does: the
 `claude-code` adapter, which every Bot of the class `standard` starts
 in the host sandbox (ADR-0220), and both WorkspaceClasses, `standard`
-and `container`. It recommends bubblewrap, which that sandbox needs.
+and `container`. It recommends bubblewrap, which that sandbox needs,
+and depends on git, with which every bot's home is made.
 
 It also recommends Noto's CJK fonts (`fonts-noto-cjk`,
 `google-noto-sans-cjk-fonts`, and `noto-fonts-cjk` as an Arch

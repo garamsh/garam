@@ -28,6 +28,7 @@ pacman -U --noconfirm \
 	--assume-installed webkitgtk-6.0 \
 	--assume-installed libsoup3 \
 	--assume-installed ca-certificates \
+	--assume-installed git \
 	"$package"
 
 for file in \

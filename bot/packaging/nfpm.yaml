@@ -69,7 +69,8 @@ scripts:
   preremove: packaging/preremove.sh
   postremove: packaging/postremove.sh
 # bubblewrap runs the host sandbox, every Bot's default workspace (ADR 0220);
-# without it the daemon starts and its Bots have no workspace. The engine is
+# without it the daemon starts and its Bots have no workspace. git makes each
+# Bot's home, and no Bot does a task without it. The engine is
 # recommended and not required: any package that serves the Docker Engine API
 # on a socket the person reaches does, for a Bot whose class names the
 # container provider. pkexec is recommended: a desktop sets developer mode and
@@ -79,6 +80,7 @@ overrides:
   deb:
     depends:
       - systemd
+      - git
     recommends:
       - bubblewrap
       - docker.io | docker-ce
@@ -86,6 +88,7 @@ overrides:
   rpm:
     depends:
       - systemd
+      - git-core
     recommends:
       - bubblewrap
       - (moby-engine or docker-ce)
@@ -93,6 +96,7 @@ overrides:
   archlinux:
     depends:
       - systemd
+      - git
     recommends:
       - "bubblewrap: run a bot's workspace in the host sandbox"
       - "docker: run a bot's workspace in a container"

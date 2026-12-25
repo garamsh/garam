@@ -15,10 +15,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// shortDir is a folder short enough for a socket's path.
+func shortDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "told")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+
+	return dir
+}
+
 // toldTo is the socket of a service manager, and the words that reach it.
 func toldTo(t *testing.T) (string, <-chan string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "notify")
+	path := filepath.Join(shortDir(t), "notify")
 	conn, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: path, Net: "unixgram"})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
@@ -61,7 +71,7 @@ func TestServiceManager_IsToldOfADaemonThatAnswersAndOfNoneThatHangs(t *testing.
 
 	var status atomic.Int32
 	status.Store(http.StatusServiceUnavailable)
-	socket := filepath.Join(t.TempDir(), "api")
+	socket := filepath.Join(shortDir(t), "api")
 	listener, err := net.Listen("unix", socket)
 	require.NoError(t, err)
 	server := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -92,9 +102,7 @@ func TestServiceManager_IsToldOfADaemonThatAnswersAndOfNoneThatHangs(t *testing.
 func TestRunDaemon_TellsTheServiceManagerThatItIsReadyAndThatItStops(t *testing.T) {
 	path, words := toldTo(t)
 	t.Setenv("NOTIFY_SOCKET", path)
-	root, err := os.MkdirTemp("", "told")
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = os.RemoveAll(root) })
+	root := shortDir(t)
 	t.Setenv("HOME", filepath.Join(root, "home"))
 	cfg := aPersonsOwnService()
 	serveIn(t, root, &cfg)

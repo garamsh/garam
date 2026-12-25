@@ -171,6 +171,7 @@ overrides:
   deb:
     depends:
       - systemd
+      - git
       - ca-certificates
       - libgtk-4-1
       - libwebkitgtk-6.0-4
@@ -193,6 +194,7 @@ overrides:
   rpm:
     depends:
       - systemd
+      - git-core
       - ca-certificates
       - gtk4
       - webkitgtk6.0
@@ -215,6 +217,7 @@ overrides:
   archlinux:
     depends:
       - systemd
+      - git
       - ca-certificates
       - gtk4
       - webkitgtk-6.0

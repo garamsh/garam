@@ -15,7 +15,7 @@ fail() {
 	exit 1
 }
 
-pacman -U --noconfirm "$package"
+pacman -U --noconfirm --assume-installed git "$package"
 
 for file in \
 	/usr/bin/garam-bot \

@@ -60,7 +60,7 @@ Every Bot's workspace runs on this computer in a sandbox by default ([garam ADR-
 
 It needs three things of the computer, and needs no flag:
 
-1. **bubblewrap**, which the package recommends: `sudo apt-get install bubblewrap`, `sudo dnf install bubblewrap` or `sudo pacman -S bubblewrap`.
+1. **bubblewrap**, which the package recommends (it depends on git, with which each Bot's home is made): `sudo apt-get install bubblewrap`, `sudo dnf install bubblewrap` or `sudo pacman -S bubblewrap`.
 2. **Unprivileged user namespaces for bubblewrap.** Ubuntu 23.10 and later refuse them to a program AppArmor does not allow. Check, as yourself:
 
    ```sh

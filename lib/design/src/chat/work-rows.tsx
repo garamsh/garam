@@ -13,12 +13,16 @@ export function WorkCount({
   open,
   toggle,
   label,
+  controls,
   className,
 }: {
   count: number;
   open: boolean;
   toggle: () => void;
+  // Says what a press does and, while folded, the number.
   label: string;
+  // The ids of the rows it opens.
+  controls?: string;
   className?: string;
 }) {
   if (count === 0) return null;
@@ -27,11 +31,12 @@ export function WorkCount({
     <button
       type="button"
       aria-expanded={open}
+      aria-controls={open ? controls : undefined}
       aria-label={label}
       title={label}
       onClick={toggle}
       className={cn(
-        "inline-flex shrink-0 items-center gap-0.5 rounded-action px-1 text-xs text-muted-foreground tabular-nums outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11 max-md:min-w-11 max-md:justify-center",
+        "inline-flex shrink-0 items-center gap-0.5 rounded-action px-1 text-xs text-muted-foreground tabular-nums outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11 max-md:min-w-11 max-md:justify-center max-md:text-sm",
         className,
       )}
     >
@@ -41,9 +46,54 @@ export function WorkCount({
   );
 }
 
+const ROW =
+  "flex w-full min-w-0 items-center gap-2.25 rounded-row px-2 text-left text-xs max-md:min-h-11 max-md:text-read";
+
+const ended = (work: Work) =>
+  work.state !== "running" && work.state !== "waiting";
+
+// How a work stands and its name.
+export function WorkName({ work, say }: { work: Work; say: Say }) {
+  return (
+    <>
+      <WorkMark state={work.state} say={say} />
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate",
+          ended(work) && "text-muted-foreground",
+        )}
+      >
+        {work.name ||
+          say(work.state === "waiting" ? "work.waiting" : "work.working")}
+      </span>
+    </>
+  );
+}
+
+// How long a work has run, or when it ended as `at` says it; one that
+// waits has neither.
+export function WorkTime({
+  work,
+  now,
+  say,
+  at,
+}: {
+  work: Work;
+  now: number;
+  say: Say;
+  at: (ended: string) => string;
+}) {
+  if (work.state === "waiting") return null;
+  return (
+    <span className="shrink-0 text-stamp text-muted-foreground tabular-nums">
+      {work.endedAt ? at(work.endedAt) : duration(lasted(work, now), say)}
+    </span>
+  );
+}
+
 /**
- * A bot's works as rows: how each stands, its name, and how long it has
- * run or when it ended.
+ * A bot's works as the rows under its chat in a list: how each stands,
+ * its name, and how long it has run or when it ended.
  */
 export function WorkRows({
   works,
@@ -61,28 +111,11 @@ export function WorkRows({
   return (
     <ul aria-label={say("work.record")} className="flex flex-col">
       {works.map((work) => {
-        const ended = work.state !== "running" && work.state !== "waiting";
-        const row =
-          "flex min-h-8 w-full min-w-0 items-center gap-2.25 rounded-row px-2 text-left text-xs max-md:min-h-11";
+        const row = cn(ROW, "min-h-7.5");
         const inside = (
           <>
-            <WorkMark state={work.state} say={say} />
-            <span
-              className={cn(
-                "min-w-0 flex-1 truncate",
-                ended && "text-muted-foreground",
-              )}
-            >
-              {work.name ||
-                say(work.state === "waiting" ? "work.waiting" : "work.working")}
-            </span>
-            {work.state !== "waiting" && (
-              <span className="shrink-0 text-stamp text-muted-foreground tabular-nums">
-                {work.endedAt
-                  ? say("work.endedAt", { time: time(work.endedAt) })
-                  : duration(lasted(work, now), say)}
-              </span>
-            )}
+            <WorkName work={work} say={say} />
+            <WorkTime work={work} now={now} say={say} at={time} />
           </>
         );
         return (
@@ -120,7 +153,8 @@ export function WorkRecord({
   say: Say;
   open: (id: string) => void;
 }) {
-  const now = useNow(works.some((work) => work.state === "running"));
+  // One that waits counts too: its time is how long it has waited.
+  const now = useNow(works.some((work) => !ended(work)));
   if (works.length === 0) return null;
   return (
     <section aria-label={say("work.record")} className="flex flex-col">

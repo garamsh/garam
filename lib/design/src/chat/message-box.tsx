@@ -1,5 +1,5 @@
 import { ArrowUpIcon, SquareIcon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useRef, useState } from "react";
 
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
@@ -25,10 +25,15 @@ export function MessageBox({
   // What stands before the send button, such as the model that answers.
   note?: ReactNode;
   // Given while the bot works: with nothing written and nothing to send,
-  // the button stops that work instead.
-  stop?: { label: string; run: () => void };
+  // the button stops that work instead. Where `run` answers a promise,
+  // the button takes no press until it settles.
+  stop?: { label: string; run: () => unknown };
 } & Omit<ComponentProps<"textarea">, "className" | "onKeyDown">) {
   const stops = !!stop && send.disabled && !String(field.value ?? "").trim();
+  // What the button was as a pointer went down on it.
+  const aimed = useRef<boolean>(null);
+  const [waiting, setWaiting] = useState(false);
+  const off = waiting || (!stops && send.disabled);
   return (
     <div className="flex flex-col rounded-composer border border-input py-2.5 pr-3 pl-4 focus-within:border-ring">
       {above}
@@ -58,17 +63,35 @@ export function MessageBox({
             <span className="min-w-0 truncate text-caption">{note}</span>
           )}
           <Button
-            // A button of its own, so a press that was to stop never
-            // sends what is written as it lands.
-            key={stops ? "stop" : "send"}
             type={stops ? "button" : "submit"}
             size="icon"
             // The mock's send is the ink of the page, not its blue.
-            className="relative rounded-send bg-foreground text-background hover:bg-foreground/90 touch:after:absolute touch:after:-inset-1.5"
+            className="relative rounded-send bg-foreground text-background hover:bg-foreground/90 aria-disabled:opacity-50 touch:after:absolute touch:after:-inset-1.5"
             aria-label={stops ? stop.label : send.label}
             title={stops ? stop.label : send.title}
-            disabled={!stops && send.disabled}
-            onClick={stops ? stop.run : undefined}
+            // Not `disabled`, which would drop the focus.
+            aria-disabled={off || undefined}
+            onPointerDown={() => {
+              aimed.current = stops;
+            }}
+            onClick={(event) => {
+              const was = aimed.current;
+              aimed.current = null;
+              // A press aimed at what the button no longer is, or the
+              // second of a double press, does nothing.
+              if (off || event.detail > 1 || (was !== null && was !== stops)) {
+                event.preventDefault();
+                return;
+              }
+              if (!stops) return;
+              // Or the button, a submit again once this is drawn, sends.
+              event.preventDefault();
+              const said = stop.run();
+              if (!(said instanceof Promise)) return;
+              setWaiting(true);
+              const answered = () => setWaiting(false);
+              said.then(answered, answered);
+            }}
           >
             {stops ? (
               <SquareIcon aria-hidden className="size-3 fill-current" />

@@ -90,8 +90,12 @@ describe("the card of a work in hand", () => {
 
   test("says there is no news once three minutes have passed", () => {
     render(<WorkCard work={work({ newsAt: ago(179) })} steps={[]} say={say} />);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
     act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("status").textContent).toBe("work.quiet 3");
+    // The minutes shown go on; what was read aloud is not said again.
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.getByText("work.quiet 4")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("work.quiet 3");
   });
 
@@ -138,6 +142,28 @@ describe("an ended work", () => {
   });
 });
 
+describe("what cannot be pressed or still waits", () => {
+  test("has no arrow on a line that opens nothing", () => {
+    const { container } = render(
+      <WorkLine
+        work={work({ state: "done", endedAt: ago(0) })}
+        total={0}
+        say={say}
+        open={() => {}}
+      />,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    // The state's mark alone.
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
+  });
+
+  test("counts on how long a work has waited", () => {
+    render(<WorkCard work={work({ state: "waiting" })} steps={[]} say={say} />);
+    act(() => vi.advanceTimersByTime(12_000));
+    expect(screen.getByText("work.minutes 1")).toBeTruthy();
+  });
+});
+
 describe("one step", () => {
   test("shows its command and output, and where the middle was left out", () => {
     render(
@@ -155,6 +181,12 @@ describe("one step", () => {
     expect(document.querySelector("pre")?.textContent).toBe(
       "pnpm test\nhead\nwork.omitted 100\ntail",
     );
+  });
+
+  test("names its output box, which takes the focus", () => {
+    render(<WorkStepView step={step("a", { output: "ok" })} say={say} />);
+    const box = screen.getByRole("region", { name: "work.output" });
+    expect(box.tabIndex).toBe(0);
   });
 
   test("shows a command once, in its box", () => {
@@ -202,6 +234,19 @@ describe("a bot's works in a list", () => {
   test("has no number for one running and no other", () => {
     expect(rowCount([work()])).toBe(0);
     expect(rowCount([work({ state: "done", endedAt: ago(1) })])).toBe(1);
+  });
+
+  test("says an ended work's time alone", () => {
+    render(
+      <WorkRows
+        works={[work({ state: "done", endedAt: ago(1) })]}
+        say={say}
+        time={() => "14:29"}
+      />,
+    );
+    expect(screen.getByRole("listitem").textContent).toBe(
+      "Run the payment tests14:29",
+    );
   });
 
   test("says of a waiting work that it waits", () => {

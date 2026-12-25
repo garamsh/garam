@@ -135,15 +135,16 @@ export function rowCount(listed: readonly Work[]) {
   return listed.length;
 }
 
-// The time now, read again each second while something runs.
-export function useNow(ticking: boolean) {
+// The time now, read again each second while something counts, and each
+// minute while only an ended work waits to leave a list.
+export function useNow(ticking: boolean, waiting = false) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!ticking) return;
+    if (!ticking && !waiting) return;
     const read = () => setNow(Date.now());
     read();
-    const every = setInterval(read, 1000);
+    const every = setInterval(read, ticking ? 1000 : 60_000);
     return () => clearInterval(every);
-  }, [ticking]);
+  }, [ticking, waiting]);
   return now;
 }

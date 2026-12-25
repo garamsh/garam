@@ -52,7 +52,9 @@ export function WorkStepView({ step, say }: { step: WorkStep; say: Say }) {
       {(step.command || said) && (
         <pre
           tabIndex={0}
-          className="overflow-x-auto rounded-card border bg-card px-3.5 py-3 font-mono text-xs leading-relaxed text-muted-foreground"
+          role="region"
+          aria-label={say("work.output")}
+          className="overflow-x-auto rounded-card border bg-card px-3.5 py-3 font-mono text-xs leading-relaxed text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {step.command && (
             <span className="block text-foreground">{step.command}</span>

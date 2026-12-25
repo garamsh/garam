@@ -3,12 +3,13 @@ import {
   ChevronsUpDownIcon,
   ChevronUpIcon,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { listedWorks, rowCount, useNow, type Work } from "../chat/work";
-import { WorkCount, WorkRows } from "../chat/work-rows";
+import { WorkCount, WorkName, WorkTime } from "../chat/work-rows";
 import type { Say } from "../chat/words";
 import { useLongPress } from "../hooks/use-long-press";
+import { useMedia } from "../hooks/use-media";
 import { Button } from "../ui/button";
 import {
   Select,
@@ -102,30 +103,45 @@ function Name({
   );
 }
 
+// How the list is laid out at this width.
+type Layout = {
+  picking: boolean;
+  // Whether the AI and the end columns are drawn.
+  ai: boolean;
+  end: boolean;
+  // Whether each bot is stacked, as on a phone.
+  stacked: boolean;
+};
+
 // One bot's line, and under it the rows of its works once their number
 // is pressed. Where it has a menu, a right click or a finger held on the
 // line opens that same menu.
 function Line({
   row,
   menu,
-  cells,
+  layout,
   className,
   children,
 }: {
   row: Row;
   menu: boolean;
-  // How many cells of the line stand before how it is, how many the rows
-  // under it lie across, and how many are left.
-  cells: { before: number; under: number; after: number };
+  layout: Layout;
   className: string;
   children: (count: ReactNode) => ReactNode;
 }) {
   const { t } = useEnv();
   const press = useLongPress();
+  const base = useId();
   const [open, setOpen] = useState(false);
-  const now = useNow(!!row.works);
-  const listed = row.works ? listedWorks(row.works.all, now) : [];
+  const all = row.works?.all ?? [];
+  const now = useNow(
+    all.some((work) => work.state === "running"),
+    all.length > 0,
+  );
+  const listed = listedWorks(all, now);
   const count = rowCount(listed);
+  // A number that left and came back comes back folded.
+  if (open && count === 0) setOpen(false);
   const shown = open && count > 0;
   return (
     <>
@@ -138,27 +154,102 @@ function Line({
             count={count}
             open={shown}
             toggle={() => setOpen(!shown)}
-            label={t("bots.works", { name: row.name })}
+            label={t(shown ? "bots.worksFold" : "bots.works", {
+              name: row.name,
+              count,
+            })}
+            // By place: a work's own id may not be a valid one here.
+            controls={listed.map((_, at) => `${base}-${at}`).join(" ")}
           />,
         )}
       </tr>
-      {shown && (
-        <tr className="border-b max-md:block">
-          <td colSpan={cells.before} className="max-md:hidden" />
-          <td colSpan={cells.under} className="px-3 pb-2.5 max-md:block">
-            <div className="border-l pl-1 max-md:ml-6.5">
-              <WorkRows
-                works={listed}
-                say={row.works!.say}
-                time={row.works!.time}
-                open={row.works!.open}
-              />
-            </div>
-          </td>
-          <td colSpan={cells.after} className="max-md:hidden" />
-        </tr>
-      )}
+      {shown &&
+        listed.map((work, at) => (
+          <WorkLineRow
+            key={work.id}
+            id={`${base}-${at}`}
+            work={work}
+            works={row.works!}
+            now={now}
+            layout={layout}
+            last={at === listed.length - 1}
+          />
+        ))}
     </>
+  );
+}
+
+// One work under its bot's line, its time in the AI column where that is
+// drawn and after its name where not.
+function WorkLineRow({
+  id,
+  work,
+  works,
+  now,
+  layout,
+  last,
+}: {
+  id: string;
+  work: Work;
+  works: NonNullable<Row["works"]>;
+  now: number;
+  layout: Layout;
+  last: boolean;
+}) {
+  const { say, time, open } = works;
+  const apart = layout.ai && !layout.stacked;
+  const when = (
+    <WorkTime
+      work={work}
+      now={now}
+      say={say}
+      at={(ended) => say("work.endedAt", { time: time(ended) })}
+    />
+  );
+  const inside = (
+    <>
+      <WorkName work={work} say={say} />
+      {!apart && when}
+    </>
+  );
+  const row =
+    "flex min-h-8 w-full min-w-0 items-center gap-2.25 rounded-row px-2 text-left text-xs max-md:min-h-11 max-md:text-read";
+  const gap = last ? "pb-2.5" : "";
+  return (
+    <tr
+      id={id}
+      // The time's cell opens it too; a press of the button bubbles here.
+      onClick={open && (() => open(work.id))}
+      className={`max-md:block ${last ? "border-b" : ""} ${open ? "cursor-pointer" : ""}`}
+    >
+      {!layout.stacked && (
+        <>
+          {layout.picking && <td />}
+          <td />
+        </>
+      )}
+      <td className={`px-2 sm:px-3 max-md:block ${gap}`}>
+        <div className="border-l pl-1 max-md:ml-6.5">
+          {open ? (
+            <button
+              type="button"
+              className={`${row} outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50`}
+            >
+              {inside}
+            </button>
+          ) : (
+            <div className={row}>{inside}</div>
+          )}
+        </div>
+      </td>
+      {apart && <td className={`px-2 sm:px-3 ${gap}`}>{when}</td>}
+      {!layout.stacked && (
+        <>
+          <td />
+          {layout.end && <td />}
+        </>
+      )}
+    </tr>
   );
 }
 
@@ -245,17 +336,23 @@ export function BotsTable({
   const pickable = rows.filter((row) => row.pickable);
   const count = pickable.filter((row) => selection?.picked.has(row.id)).length;
   const all = pickable.length > 0 && count === pickable.length;
+  const stacked = useMedia("(max-width: 47.999rem)");
+  const narrow = useMedia("(max-width: 79.999rem)");
+  // Beside an open profile there is room for the AI only on a wide
+  // window; the profile says it.
+  const withAI =
+    listed.some((row) => row.ai !== undefined) && !(chosen && narrow);
   const columns: Column[] = [
     "bots.name",
     "bots.state",
-    ...(listed.some((row) => row.ai !== undefined) ? ["bots.ai" as const] : []),
+    ...(withAI ? ["bots.ai" as const] : []),
     "bots.where",
   ];
-  const withAI = columns.length === 4;
   // An empty end column gives way below a wide window; one holding a
   // menu only where the rows stack.
   const menus = listed.some((row) => row.menu);
-  const end = menus ? "max-md:hidden" : "max-xl:hidden";
+  const withEnd = menus || !narrow;
+  const end = "max-md:hidden";
   // Some picked and not all: the box over the list says so.
   const pickAll = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -359,7 +456,7 @@ export function BotsTable({
                       ? "descending"
                       : "ascending"
                 }
-                className={`px-2 font-medium sm:px-3 ${column === "bots.name" ? "" : "max-md:hidden"} ${column === "bots.ai" && chosen ? "max-xl:hidden" : ""}`}
+                className={`px-2 font-medium sm:px-3 ${column === "bots.name" ? "" : "max-md:hidden"}`}
               >
                 <button
                   type="button"
@@ -390,7 +487,7 @@ export function BotsTable({
                 <span className="sr-only">{t("bots.menu")}</span>
               </th>
             ) : (
-              <th aria-hidden className={`w-12 ${end}`} />
+              withEnd && <th aria-hidden className={`w-12 ${end}`} />
             )}
           </tr>
         </thead>
@@ -399,7 +496,9 @@ export function BotsTable({
             {group.label && (
               <tr className="border-b max-md:block">
                 <th
-                  colSpan={columns.length + (selection ? 2 : 1)}
+                  colSpan={
+                    columns.length + (selection ? 1 : 0) + (withEnd ? 1 : 0)
+                  }
                   scope="colgroup"
                   className="px-3 pt-4 pb-1 text-left text-caption font-medium text-muted-foreground max-md:block"
                 >
@@ -411,10 +510,11 @@ export function BotsTable({
               <Line
                 key={row.id}
                 row={row}
-                cells={{
-                  before: selection ? 2 : 1,
-                  under: withAI ? 2 : 1,
-                  after: 2,
+                layout={{
+                  picking: !!selection,
+                  ai: withAI,
+                  end: withEnd,
+                  stacked,
                 }}
                 menu={!!row.menu}
                 className={`h-13 border-b max-md:relative max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:px-3 max-md:pt-3.5 max-md:pb-2.75 ${row.id === chosen ? "bg-muted/50" : ""}`}
@@ -458,11 +558,7 @@ export function BotsTable({
                       </span>
                     </td>
                     {withAI && (
-                      // Beside an open profile there is room for it
-                      // only on a wide window; the profile says it.
-                      <td
-                        className={`px-2 text-muted-foreground max-md:hidden sm:px-3 ${chosen ? "max-xl:hidden" : ""}`}
-                      >
+                      <td className="px-2 text-muted-foreground max-md:hidden sm:px-3">
                         <div title={row.ai} className="max-w-52 truncate">
                           {row.ai}
                         </div>
@@ -480,7 +576,9 @@ export function BotsTable({
                       </td>
                     ) : (
                       // Under a heading it is still a cell of that column.
-                      <td aria-hidden={!menus || undefined} className={end} />
+                      withEnd && (
+                        <td aria-hidden={!menus || undefined} className={end} />
+                      )
                     )}
                   </>
                 )}

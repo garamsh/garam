@@ -48,7 +48,7 @@ export function WorkCard({
   chosen?: string;
 }) {
   const [folded, setFolded] = useState(false);
-  const now = useNow(work.state === "running");
+  const now = useNow(work.state === "running" || work.state === "waiting");
   const list = useId();
   const shown = steps.slice(-CARD_STEPS);
   const earlier = total - shown.length;
@@ -58,6 +58,10 @@ export function WorkCard({
     : work.state === "running" && quiet >= QUIET_AFTER
       ? say("work.quiet", { minutes: Math.floor(quiet / 60_000) })
       : undefined;
+  // Read once as it appears: the minutes shown go on counting.
+  const told = disconnected
+    ? news
+    : news && say("work.quiet", { minutes: QUIET_AFTER / 60_000 });
   return (
     <section
       aria-label={say("work.stepsOf")}
@@ -69,7 +73,8 @@ export function WorkCard({
         aria-controls={list}
         onClick={() => setFolded(!folded)}
         className={cn(
-          "flex h-9.5 w-full items-center gap-2.5 rounded-row pr-1.5 pl-2.5 text-left text-sm font-medium max-md:h-11",
+          // On a phone the press reaches above the row, where nothing else is.
+          "relative flex h-9.5 w-full items-center gap-2.5 rounded-row pr-1.5 pl-2.5 text-left text-sm font-medium max-md:after:absolute max-md:after:inset-x-0 max-md:after:-top-1.5 max-md:after:bottom-0",
           pressed,
         )}
       >
@@ -93,10 +98,11 @@ export function WorkCard({
           )}
         />
       </button>
+      <span role="status" className="sr-only">
+        {told}
+      </span>
       {news && (
-        <p role="status" className="px-2.5 pb-1 text-xs text-muted-foreground">
-          {news}
-        </p>
+        <p className="px-2.5 pb-1 text-xs text-muted-foreground">{news}</p>
       )}
       <ul id={list} hidden={folded} className="pb-0.5">
         {earlier > 0 && (
@@ -135,7 +141,7 @@ function StepRow({
 }) {
   const { title, target } = stepText(step, say);
   const row = cn(
-    "flex min-h-8 w-full items-center gap-2.5 rounded-row px-2.5 text-left text-sm max-md:min-h-11",
+    "flex min-h-8 w-full items-center gap-2.5 rounded-row px-2.5 text-left text-sm",
     step.parent && "pl-7",
     chosen && "bg-muted",
   );
@@ -162,7 +168,9 @@ function StepRow({
       type="button"
       aria-current={chosen || undefined}
       onClick={() => open(step.id)}
-      className={cn(row, pressed)}
+      // Rows touch, so a taller press on a smaller row would take its
+      // neighbour's.
+      className={cn(row, pressed, "max-md:min-h-11")}
     >
       {inside}
     </button>
@@ -192,7 +200,9 @@ export function WorkLine({
       <span className="tabular-nums">
         {duration(lasted(work, Date.parse(work.startedAt)), say)}
       </span>
-      {open && <ChevronRightIcon aria-hidden className="size-3.5" />}
+      {open && total > 0 && (
+        <ChevronRightIcon aria-hidden className="size-3.5" />
+      )}
     </>
   );
   const line = "mb-2 flex items-center gap-2 text-xs text-muted-foreground";

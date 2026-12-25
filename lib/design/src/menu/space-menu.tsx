@@ -247,7 +247,7 @@ export function SpaceMenu({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={t("shell.switchOrg", { name: org.name })}
-              className="flex h-10 w-full min-w-0 items-center gap-2 rounded-lg px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent max-md:h-11"
+              className="flex h-10 w-full min-w-0 items-center gap-2 rounded-lg px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent"
             >
               {badge(org, "size-6.5")}
               <span className="min-w-0 truncate text-left text-[0.90625rem] font-semibold">
@@ -315,7 +315,7 @@ export function SpaceMenu({
             data-back
             aria-label={t("shell.back")}
             title={t("shell.back")}
-            className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:size-11"
+            className="relative flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:after:absolute max-md:after:-inset-1.5"
           >
             <ArrowLeftIcon aria-hidden className="size-4.25" />
           </Place>

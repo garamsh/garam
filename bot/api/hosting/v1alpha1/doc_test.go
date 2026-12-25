@@ -131,3 +131,21 @@ func TestCheckUsage_USAGE1(t *testing.T) {
 	}
 	assert.Error(t, v1alpha1.CheckUsage("T_1", v1alpha1.Usage{Refused: true}), "a task that is no DNS label")
 }
+
+func TestCheckSuggestion_SUGGEST1(t *testing.T) {
+	if err := v1alpha1.CheckSuggestion("m-1", v1alpha1.Suggestion{Text: "run the tests"}); err != nil {
+		t.Errorf("a suggestion of one line is refused: %v", err)
+	}
+	long := strings.Repeat("s", v1alpha1.MaxSuggestionBytes+1)
+	for name, text := range map[string]string{"empty": "", "long": long, "two lines": "a\nb", "a character nobody sees": "a\u200bb"} {
+		err := v1alpha1.CheckSuggestion("m-1", v1alpha1.Suggestion{Text: text})
+		if err == nil {
+			t.Errorf("%s: taken", name)
+		} else if text != "" && strings.Contains(err.Error(), text) {
+			t.Errorf("%s: the refusal says the text", name)
+		}
+	}
+	if err := v1alpha1.CheckSuggestion("M 1", v1alpha1.Suggestion{Text: "x"}); err == nil {
+		t.Error("a message identifier that is not of MSG-1's form is taken")
+	}
+}

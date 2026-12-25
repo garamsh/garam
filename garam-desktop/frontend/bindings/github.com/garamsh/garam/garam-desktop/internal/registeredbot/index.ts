@@ -13,6 +13,8 @@ export type {
     Application,
     Choice,
     Given,
+    LeftMemories,
+    LeftMemory,
     PC,
     Registration,
     SeatRequest,

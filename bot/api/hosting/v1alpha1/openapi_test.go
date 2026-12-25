@@ -27,6 +27,7 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 	c.Struct("MessageFiles", v1alpha1.MessageFiles{})
 	c.Struct("MessageFile", v1alpha1.MessageFile{})
 	c.Struct("Link", daemon.Link{})
+	c.Struct("Suggestion", v1alpha1.Suggestion{})
 	c.Struct("ErrorBody", v1alpha1.ErrorBody{})
 	var codes []string
 	for _, code := range v1alpha1.Codes {
@@ -42,6 +43,7 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 		"PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.TasksSegment+"{task}"+v1alpha1.StepsSuffix,
 		"GET "+v1alpha1.BotsPath+"{name}"+v1alpha1.MessagesSegment+"{message}"+v1alpha1.EnvironmentSuffix,
 		"PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.MessagesSegment+"{message}"+v1alpha1.FilesSuffix,
+		"PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.MessagesSegment+"{message}"+v1alpha1.SuggestionSuffix,
 	)
 	c.Done()
 }

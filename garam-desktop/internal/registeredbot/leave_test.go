@@ -2,6 +2,7 @@ package registeredbot_test
 
 import (
 	"context"
+	"maps"
 	"testing"
 	"time"
 
@@ -15,6 +16,22 @@ import (
 type kept struct {
 	registeredbot.Repository
 	all map[string]registeredbot.Registration
+	// moved holds the pages of memory kept as written.
+	moved map[string]int
+}
+
+func (k *kept) MovedMemory(context.Context, string) (map[string]int, error) {
+	out := map[string]int{}
+	maps.Copy(out, k.moved)
+	return out, nil
+}
+
+func (k *kept) KeepMoved(_ context.Context, _ string, m registeredbot.MovedPage) error {
+	if k.moved == nil {
+		k.moved = map[string]int{}
+	}
+	k.moved[m.ID] = m.Version
+	return nil
 }
 
 func (k *kept) List(context.Context) ([]registeredbot.Registration, error) {
@@ -89,3 +106,9 @@ func TestLeave_EndsEveryRegistrationWithTheOrganizationThroughTheEndedPath(t *te
 }
 
 func (h *hub) Given(context.Context, string) ([]registeredbot.Given, error) { return nil, nil }
+
+func (h *hub) Hold(context.Context, string) (func(context.Context) error, error) {
+	return func(context.Context) error { return nil }, nil
+}
+
+func (h *hub) KeepsMemory() bool { return false }

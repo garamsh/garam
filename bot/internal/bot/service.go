@@ -91,6 +91,9 @@ type Options struct {
 	// Files answers, for each Bot run, where its messages' files are put in its workspace (interface
 	// 9's FILES-3). Nil, or answering nil, a task is given none.
 	Files func(BotRef) FileSource
+	// Suggestions hands on what a Bot's harness suggests the person says next, for a message a daemon
+	// gave. Nil, none is asked for.
+	Suggestions func(BotRef) func(ctx context.Context, message, text string) error
 	// Sleep waits d, or until ctx ends. Time's own where nil.
 	Sleep func(ctx context.Context, d time.Duration) error
 	// StatusFile is the path the status contract's file is written at.
@@ -218,6 +221,9 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 		}
 		if o.Files != nil {
 			config.Files = o.Files(ref)
+		}
+		if o.Suggestions != nil {
+			config.Suggestions = o.Suggestions(ref)
 		}
 		if driver, err = NewDriver(config); err != nil {
 			return err

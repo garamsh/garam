@@ -60,4 +60,17 @@ type Platform interface {
 	Move(ctx context.Context, org, seat, slug, from string, pc PC) (Seat, error)
 	// Remove takes the bot slug out of the seat.
 	Remove(ctx context.Context, org, seat, slug string) error
+	// MemoryPages lists the pages of the bot's memory under the page
+	// parent, empty for the top, without their bodies, as the bot.
+	MemoryPages(ctx context.Context, org, slug, parent string) ([]MemoryPage, error)
+	// MemoryPage reads one of them with its body, as the bot.
+	MemoryPage(ctx context.Context, org, slug, id string) (MemoryPage, error)
+	// ForgetMoved deletes at garam the pages of moved, at most 100, and
+	// answers those it kept, as the bot.
+	ForgetMoved(ctx context.Context, org, slug string, moved []MovedPage) ([]string, error)
+	// Memories reads the pages of memory garam keeps of the signed-in
+	// person's bots, from page, empty for the first.
+	Memories(ctx context.Context, page string) (LeftMemories, error)
+	// DeleteMemory deletes one of them for good, with what is under it.
+	DeleteMemory(ctx context.Context, id string) error
 }

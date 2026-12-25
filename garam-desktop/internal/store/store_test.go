@@ -49,9 +49,14 @@ func TestOpen_ClosesTheDatabaseToOthersAndMigratesOnce(t *testing.T) {
 
 	db, err = store.Open(t.Context(), path)
 	require.NoError(t, err)
-	var rows int
+	var rows, version int
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM participants").Scan(&rows))
 	assert.Equal(t, 1, rows)
+	require.NoError(t, db.QueryRow("PRAGMA user_version").Scan(&version))
+	writes, oldestReader, err := store.Form()
+	require.NoError(t, err)
+	assert.Equal(t, version, writes, "a release says which form it leaves")
+	assert.Equal(t, version, oldestReader, "an earlier version refuses it, as below")
 
 	_, err = db.Exec("PRAGMA user_version = 99")
 	require.NoError(t, err)

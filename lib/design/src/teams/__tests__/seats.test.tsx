@@ -1,0 +1,82 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { type TeamSeat, TeamsProvider, type TeamsEnv } from "../env";
+import type { TeamsPort } from "../port";
+import { TeamsScreen } from "../teams";
+
+const seat = (name: string): TeamSeat => ({
+  id: name,
+  name,
+  job: "Answers",
+  state: "empty",
+  notes: [],
+  more: `more ${name}`,
+  actions: [],
+});
+
+const env: TeamsEnv = {
+  t: (word) => word,
+  why: (error) => (error as Error).message,
+  looks: new Map(),
+  seats: {
+    vacant: (count) => `vacant ${count}`,
+    of: () => [seat("Desk")],
+    loose: [seat("Night")],
+  },
+};
+
+const port = {
+  teams: () =>
+    Promise.resolve([{ id: "t1", grn: "g1", name: "Sales", parent: "" }]),
+  teamMembers: () => Promise.resolve(["u1"]),
+  members: () =>
+    Promise.resolve([{ id: "u1", name: "Sam", role: "member", you: true }]),
+  teamBots: () => Promise.resolve([]),
+  presence: () => Promise.resolve([]),
+} as unknown as TeamsPort;
+
+const show = (team?: string) =>
+  render(
+    <TeamsProvider env={env}>
+      <TeamsScreen
+        port={port}
+        org="acme"
+        part="dashboard"
+        show={() => {}}
+        showMember={() => {}}
+        at={{ team, go: () => {} }}
+      >
+        {null}
+      </TeamsScreen>
+    </TeamsProvider>,
+  );
+
+describe("the seats no bot is in", () => {
+  it("stand apart from a team's members, under their count", async () => {
+    show("t1");
+
+    const vacant = await screen.findByRole("region", { name: "vacant 1" });
+    expect(within(vacant).getByText("Desk")).toBeInTheDocument();
+    const members = screen.getByRole("list", { name: "team.members" });
+    expect(within(members).queryByText("Desk")).not.toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "team.kind.people" }));
+    expect(screen.queryByText("Desk")).not.toBeInTheDocument();
+  });
+
+  it("of no team stand with who no team holds", async () => {
+    show();
+
+    const loose = await screen.findByRole("region", {
+      name: "team.unassigned",
+    });
+    expect(
+      within(within(loose).getByRole("region", { name: "vacant 1" })).getByText(
+        "Night",
+      ),
+    ).toBeInTheDocument();
+  });
+});

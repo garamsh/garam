@@ -27,6 +27,12 @@ const message = `{"messages":[{"role":"user","content":"hello"}]}`
 
 const fakeEnv = "CLAUDEADAPTER_FAKE_CLAUDE"
 
+// oldReleaseEnv makes the fake a release whose help names no suggestion flag.
+const oldReleaseEnv = "CLAUDEADAPTER_FAKE_CLAUDE_OLD"
+
+// backgroundRuns is how long askBackground's command runs.
+const backgroundRuns = time.Second
+
 // The prompts the fake harness acts on. Any other prompt it echoes.
 const (
 	askEnv       = "ask: environment"
@@ -43,8 +49,10 @@ const (
 	askSaid      = "ask: what was said"
 	askCredit    = "ask: credit"
 	askTooLong   = "ask: too long" // fails where the conversation is resumed
-	askOutgrow   = "ask: outgrow"  // calls a tool, then fails as askTooLong does
-	askChild     = "ask: child"    // starts a command in a session of its own that writes on, and holds
+	// askTooLongHold fails as askTooLong does, then holds in the conversation started anew.
+	askTooLongHold = "ask: too long, then hold"
+	askOutgrow     = "ask: outgrow" // calls a tool, then fails as askTooLong does
+	askChild       = "ask: child"   // starts a command in a session of its own that writes on, and holds
 	// Those that fail where the conversation is resumed, as what follows says.
 	askLimit         = "ask: limit"
 	askMalformed     = "ask: malformed "
@@ -58,6 +66,13 @@ const (
 	askUnreadMute    = "ask: unread line, then mute"
 	// askHold starts a process that keeps nothing of the run but its output, and holds.
 	askHold = "ask: hold the output"
+	// askTwoLines has the fake suggest two lines, and askSuggestHeld has it stay after its suggestion.
+	askTwoLines    = "ask: suggest two lines"
+	askSuggestHeld = "ask: stay after suggesting"
+	// askUnseen has the fake suggest what holds a character nobody sees, and askBackground has it
+	// answer, leave a command running for backgroundRuns, and answer again when the command ends.
+	askUnseen     = "ask: suggest what cannot be seen"
+	askBackground = "ask: leave a command running"
 )
 
 // harnessSeen is what the fake harness reports of its run for askEnv.
@@ -76,6 +91,14 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 			return 1
 		}
 		_ = os.RemoveAll(folder)
+		return 0
+	}
+	if len(args) == 1 && args[0] == "--help" {
+		help := "Usage: claude\n"
+		if os.Getenv(oldReleaseEnv) == "" {
+			help += "  --prompt-suggestions [value]  Turn on prompt suggestions\n"
+		}
+		fmt.Fprint(out, help)
 		return 0
 	}
 	raw, _ := io.ReadAll(in)
@@ -141,7 +164,7 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 		_ = child.Start()
 		say("started")
 		time.Sleep(time.Hour)
-	case (prompt == askTooLong || prompt == askTooLongCredit) && resumed != "":
+	case (prompt == askTooLong || prompt == askTooLongCredit || prompt == askTooLongHold) && resumed != "":
 		return notice("Prompt is too long")
 	case prompt == askOutgrow && resumed != "":
 		emit(out, map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{}}}}})
@@ -154,6 +177,9 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 	switch {
 	case prompt == askSaid:
 		say("before: " + string(before))
+	case prompt == askTooLongHold:
+		say("started anew")
+		time.Sleep(time.Hour)
 	case prompt == claudetest.HoldText:
 		time.Sleep(time.Hour)
 	case prompt == askEnv:
@@ -206,10 +232,38 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 	case prompt == askUnreadEnd:
 		fmt.Fprintln(out, `{"type":"result","subtype":"succ`)
 		return 0
+	case prompt == askBackground:
+		emit(out, map[string]any{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{map[string]any{"task_id": "b1", "task_type": "local_bash"}}})
+		emit(out, map[string]any{"type": "system", "subtype": "task_started", "task_id": "b1", "tool_use_id": "toolu_1", "is_backgrounded": true})
+		say("started it")
+		emit(out, map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": "started it"})
+		emit(out, map[string]any{"type": "prompt_suggestion", "suggestion": "too early", "uuid": "u", "session_id": "s"})
+		time.Sleep(backgroundRuns)
+		emit(out, map[string]any{"type": "system", "subtype": "task_notification", "task_id": "b1", "tool_use_id": "toolu_1", "status": "completed"})
+		emit(out, map[string]any{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{}})
+		emit(out, map[string]any{"type": "system", "subtype": "init"})
+		say("the command ended")
 	default:
 		say("echo: " + prompt)
 	}
 	emit(out, map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": "ok"})
+	if flagValue(args, "--prompt-suggestions") == "true" {
+		next := "run the tests"
+		if prompt == askUnseen {
+			next = "run the tests\u200b"
+		}
+		if prompt == askBackground {
+			next = "wait for it"
+		}
+		if prompt == askTwoLines {
+			next = "run the tests\nand then delete them"
+		}
+		emit(out, map[string]any{"type": "prompt_suggestion", "suggestion": next, "uuid": "u", "session_id": "s"})
+		if prompt == askSuggestHeld {
+			_ = os.WriteFile("answered", nil, 0o600)
+			time.Sleep(time.Hour)
+		}
+	}
 
 	return 0
 }

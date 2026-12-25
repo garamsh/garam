@@ -40,6 +40,8 @@ type MessageRecord struct {
 	LoginEnded bool `json:"loginEnded,omitempty"`
 	// MovedTo is the engine account the Bot had gone on to by itself when the message's task ran (MSG-13).
 	MovedTo string `json:"movedTo,omitempty"`
+	// Restarted is set where the task ran again from its start, for the session its run was in is gone (MSG-15).
+	Restarted bool `json:"restarted,omitempty"`
 
 	// Retry, Said, Tried and Attempt are the host's and the daemon's exchange over a task that failed where it may
 	// run again on another engine account (ADR 0072), and no client's. Retry is RetryAsked while the host
@@ -234,6 +236,8 @@ func (r *MessageRecords) Answer(id, retry string, tried []string) error {
 const (
 	// actedFile holds the identifier of the last message whose task called a tool. The host alone writes it.
 	actedFile = ".acted"
+	// givenFile names the run an adapter was last given, or was seen to have. The host alone writes it.
+	givenFile = ".given"
 	// loginStoppedFile is there from when the daemon stops the Bot's workspace over its engine's login
 	// until the host has dealt with the run that was cut short. The daemon alone makes it.
 	loginStoppedFile = ".login-stopped"
@@ -429,6 +433,34 @@ func (r *MessageRecords) dropEnds(ends []agent.Event, runs []string) error {
 
 // Acted records that the task of id called a tool, so that a later host knows it too.
 func (r *MessageRecords) Acted(id string) error { return r.note(actedFile, id) }
+
+// Gave records that an adapter has run, a run of the message id, and so that a later host knows it too.
+// anew says that it was given to a session that held no task: where the run had been given before, that one is
+// gone and the task runs from its start again, which the record then says.
+func (r *MessageRecords) Gave(id, run string, anew bool) error {
+	before, err := os.ReadFile(filepath.Join(r.dir, givenFile))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read which run was given last: %w", err)
+	}
+	if string(before) != run {
+		return r.note(givenFile, run)
+	}
+	if !anew {
+		return nil
+	}
+	record, err := r.Get(id)
+	if errors.Is(err, ErrNoMessage) {
+		return nil
+	}
+	if err != nil || record.Restarted || record.Outcome != "" {
+		return err
+	}
+	record.Restarted = true
+	if err := r.replace(record); err != nil {
+		return fmt.Errorf("keep that the task of the message %s runs again: %w", id, err)
+	}
+	return nil
+}
 
 // RunsOn records that the task of id is about to run on the engine account, where home is the one the Bot
 // would run on if no usage limit were reached. Where the Bot's last message ran on another and home is the

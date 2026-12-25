@@ -48,6 +48,8 @@ type onePlace struct {
 	kind string
 	// workspaceStart is the assigned Bot's word to start its workspace, zero where it gave none.
 	workspaceStart time.Time
+	// put is the workspace recorded last.
+	put v1alpha1.Workspace
 }
 
 func (p *onePlace) Trust() (string, jose.JSONWebKeySet) {
@@ -121,8 +123,12 @@ func (p *onePlace) SetEgressRemade(name string) {
 	}
 }
 
-func (p *onePlace) Place() v1alpha1.Place                 { return v1alpha1.Place{ID: "pc", Kind: p.kind} }
-func (p *onePlace) PutWorkspace(v1alpha1.Workspace) error { return nil }
+func (p *onePlace) Place() v1alpha1.Place { return v1alpha1.Place{ID: "pc", Kind: p.kind} }
+func (p *onePlace) PutWorkspace(ws v1alpha1.Workspace) error {
+	p.put = ws
+
+	return nil
+}
 
 // faultyProvider is workspacefake whose Create and Get a test makes fail or hang.
 type faultyProvider struct {

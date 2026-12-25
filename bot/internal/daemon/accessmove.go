@@ -20,6 +20,7 @@ import (
 type replacer interface {
 	Replaces(ctx context.Context, name workspace.Name, spec workspace.Spec) (bool, error)
 	Work(ctx context.Context, name workspace.Name) botsession.Work
+	Version(name workspace.Name) string
 	Narrow(ctx context.Context, name workspace.Name, rules []workspace.EgressRule) error
 	TaskEnd(name workspace.Name) ([]agent.Event, error)
 	DropTaskEnd(name workspace.Name) error

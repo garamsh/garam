@@ -103,6 +103,9 @@ type Workspace struct {
 	Reason   string `json:"reason,omitempty"`
 	For      Ref    `json:"for"`
 	Holder   string `json:"holder,omitempty"`
+	// Version is the version of the daemon's software that runs the workspace, which goes on as it is while
+	// the daemon is replaced by another version (WS-3). Since 0.43.0.
+	Version string `json:"version,omitempty"`
 }
 
 // Ref names an object by kind and name.
@@ -420,6 +423,9 @@ type Message struct {
 	Suggestion string `json:"suggestion,omitempty"`
 	// NewsAt is when the place last heard of anything the message's task did (STEPS-5). Since 0.41.0.
 	NewsAt *time.Time `json:"newsAt,omitempty"`
+	// Restarted says that the task ran again from its start, for what it was running in is gone (MSG-15).
+	// Since 0.43.0.
+	Restarted bool `json:"restarted,omitempty"`
 }
 
 // MaxForgotten is the most messages one request forgets (MSG-13). Since 0.32.0.

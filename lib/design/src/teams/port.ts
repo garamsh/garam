@@ -50,6 +50,9 @@ export interface TeamsPort {
   // What each person is on, by their ID: the title of one task under way
   // that the viewer may read. An app that reads none leaves it out.
   doing?: (org: string) => Promise<ReadonlyMap<string, string>>;
+  // The line each of these says of what it does, by ID; one that says
+  // none is absent.
+  abouts?: (org: string, ids: string[]) => Promise<ReadonlyMap<string, string>>;
   createTeam: (org: string, name: string, parent: string) => Promise<unknown>;
   renameTeam: (org: string, team: string, name: string) => Promise<void>;
   moveTeam: (org: string, team: string, parent: string) => Promise<void>;

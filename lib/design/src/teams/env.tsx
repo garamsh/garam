@@ -1,5 +1,11 @@
-import { createContext, type ReactNode, useContext } from "react";
+import {
+  type ComponentType,
+  createContext,
+  type ReactNode,
+  useContext,
+} from "react";
 
+import type { GiveTaskProps } from "./give-task";
 import type { Team } from "./port";
 import type { Word } from "./words";
 
@@ -16,6 +22,9 @@ export interface TeamsEnv {
   seed?: (bot: { id: string; name: string }) => string;
   // Opens what a team may do in the organization, where an app has that.
   access?: (team: Team) => void;
+  // Writes a task for someone of a team: the shared window inside the
+  // app's Cowork. Absent where the app keeps no tasks.
+  giveTask?: ComponentType<GiveTaskProps>;
   // The button that opens the app's menu, where the app has no bar of its
   // own over a narrow screen.
   menu?: ReactNode;

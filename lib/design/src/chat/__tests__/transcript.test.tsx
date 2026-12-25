@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, test } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { type ChatLine, ChatTranscript } from "../transcript";
 
@@ -43,5 +49,73 @@ describe("a chat's messages", () => {
     );
     expect(screen.getByText("Scout")).toBeTruthy();
     expect(screen.queryByText("Ann")).toBeNull();
+  });
+});
+
+describe("a chat's days and faces", () => {
+  test("names no day where every message is of today", () => {
+    render(
+      <ChatTranscript
+        label="Messages"
+        lines={[line({ today: true, day: "Today" })]}
+      />,
+    );
+    expect(screen.queryByText("Today")).toBeNull();
+  });
+
+  test("names each day once where one is of an earlier day", () => {
+    render(
+      <ChatTranscript
+        label="Messages"
+        lines={[
+          line({}),
+          line({ id: "m2", dayKey: "today", day: "Today", today: true }),
+        ]}
+      />,
+    );
+    expect(screen.getByText("Dec 1")).toBeTruthy();
+    expect(screen.getByText("Today")).toBeTruthy();
+  });
+
+  test("draws no face and no name in a chat of two", () => {
+    render(
+      <ChatTranscript
+        direct
+        label="Messages"
+        lines={[line({ face: <img alt="face" />, said: "Scout said" })]}
+      />,
+    );
+    expect(screen.queryByText("Scout")).toBeNull();
+    expect(screen.queryByAltText("face")).toBeNull();
+    expect(screen.getByText("Scout said")).toBeTruthy();
+    expect(screen.getByText("9:00")).toBeTruthy();
+  });
+});
+
+describe("the line under a message", () => {
+  test("copies what was written", async () => {
+    const write = vi.fn(async () => {});
+    render(
+      <ChatTranscript
+        label="Messages"
+        copy={{ label: "Copy", write }}
+        lines={[line({ text: "**hello**" })]}
+      />,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    });
+    expect(write).toHaveBeenCalledWith("**hello**");
+  });
+
+  test("has no copy button for a message with no words given", () => {
+    render(
+      <ChatTranscript
+        label="Messages"
+        copy={{ label: "Copy", write: async () => {} }}
+        lines={[line({})]}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
   });
 });

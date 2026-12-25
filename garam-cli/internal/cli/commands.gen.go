@@ -1157,7 +1157,7 @@ var apiOperations = []apiOperation{
 		ID: "listPersonalBots", Method: "GET", Path: "/v1/me/bots",
 		Words: []string{"me", "bots"}, Verb: "list", Short: "List the signed-in person's personal bots.",
 		Args: []string(nil), FromOrg: false,
-		Columns: []string{"grn", "name", "displayName", "look.color", "look.head", "look.face", "look.tool", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
+		Columns: []string{"grn", "name", "displayName", "look.color", "look.head", "look.face", "look.tool", "ai.engine", "ai.model", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListPersonalBotsRequest(server)
@@ -1172,9 +1172,10 @@ var apiOperations = []apiOperation{
 			{Name: "pc", In: "body", Kind: "string", Required: false, Help: "An ID a PC drew once at random and keeps (ADR-0398 decision 15)."},
 			{Name: "displayName", In: "body", Kind: "string", Required: false, Help: "What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person."},
 			{Name: "look", In: "body", Kind: "json", Required: false, Help: "How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none."},
+			{Name: "ai", In: "body", Kind: "json", Required: false, Help: "Which engine a personal bot runs on and, where one is set, which model, as the PC that runs it declared it (ADR-0416)."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "displayName", "look.color", "look.head", "look.face", "look.tool", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
+		Columns:  []string{"grn", "name", "displayName", "look.color", "look.head", "look.face", "look.tool", "ai.engine", "ai.model", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewDeclarePersonalBotRequestWithBody(server, contentType, body)
 		},
@@ -1194,7 +1195,7 @@ var apiOperations = []apiOperation{
 		ID: "switchOffPersonalBot", Method: "PUT", Path: "/v1/me/bots/{bot}/switch-off",
 		Words: []string{"me", "bots"}, Verb: "switch-off", Short: "Switch one of the signed-in person's personal bots off.",
 		Args: []string{"bot"}, FromOrg: false,
-		Columns: []string{"grn", "name", "displayName", "look.color", "look.head", "look.face", "look.tool", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
+		Columns: []string{"grn", "name", "displayName", "look.color", "look.head", "look.face", "look.tool", "ai.engine", "ai.model", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSwitchOffPersonalBotRequest(server, path[0])
 		},
@@ -1203,7 +1204,7 @@ var apiOperations = []apiOperation{
 		ID: "switchOnPersonalBot", Method: "DELETE", Path: "/v1/me/bots/{bot}/switch-off",
 		Words: []string{"me", "bots"}, Verb: "switch-on", Short: "Switch one of the signed-in person's personal bots on again.",
 		Args: []string{"bot"}, FromOrg: false,
-		Columns: []string{"grn", "name", "displayName", "look.color", "look.head", "look.face", "look.tool", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
+		Columns: []string{"grn", "name", "displayName", "look.color", "look.head", "look.face", "look.tool", "ai.engine", "ai.model", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSwitchOnPersonalBotRequest(server, path[0])
 		},

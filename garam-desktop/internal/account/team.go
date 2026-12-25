@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -291,6 +292,39 @@ func (c *Client) MailTeam(ctx context.Context, org, id, body string) error {
 		return teamRefusal(resp.HTTPResponse, resp.Body)
 	}
 	return nil
+}
+
+// lookupMax is the most addresses one lookup of contacts takes.
+const lookupMax = 50
+
+// Abouts answers what each of the addresses, by GRN, says it does, in
+// one line, for those of them that say it and the account may see. A
+// member's bot is asked for by its own GRN and answered by it. A garam
+// of before contacts answers none.
+func (c *Client) Abouts(ctx context.Context, org string, ids []string) (map[string]string, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	abouts := map[string]string{}
+	for part := range slices.Chunk(ids, lookupMax) {
+		resp, err := api.LookupContactsWithResponse(ctx, org, &platformsdk.LookupContactsParams{Id: part})
+		if err != nil {
+			return nil, errorx.Wrap(err, "look up the contacts", errorx.KindUnavailable)
+		}
+		if resp.StatusCode() == http.StatusNotFound {
+			return abouts, nil
+		}
+		if resp.JSON200 == nil {
+			return nil, refusal(resp.HTTPResponse, resp.Body)
+		}
+		for _, one := range resp.JSON200.Entries {
+			if one.Contact.About != nil {
+				abouts[one.Id] = *one.Contact.About
+			}
+		}
+	}
+	return abouts, nil
 }
 
 // teamRefusal is refusal, with a team's own reason as the code the page

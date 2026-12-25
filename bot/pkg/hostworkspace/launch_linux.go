@@ -2,13 +2,10 @@ package hostworkspace
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"io/fs"
-	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -21,7 +18,7 @@ func supported() error { return nil }
 
 // layOut makes the workspace's folders ready for a run of spec. It is called with p.mu released, since
 // a Bot that filled a folder makes it take long, and by one caller at a time for a workspace.
-// The function it answers is never nil, and is called once the run ended.
+// The function it answers is never nil, and is called once the workspace runs or did not start.
 func (p *Provider) layOut(name v1alpha1.Name, spec v1alpha1.Spec) (func(), error) {
 	unused := func() {}
 	l := p.layout(name, p.sendsOut(spec))
@@ -47,10 +44,35 @@ func (p *Provider) layOut(name v1alpha1.Name, spec v1alpha1.Spec) (func(), error
 	return p.readyFolders(spec, l)
 }
 
-// launch starts one run of the workspace's sandbox: its scratch folders made anew, the helper's
-// socket, the egress proxy where the workspace sends out, and the sandbox's process, which dies with
-// the provider's.
-func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, error) {
+// startRunner starts the runner of the workspace's next run and takes its lease. It holds nothing yet.
+func (p *Provider) startRunner(name v1alpha1.Name) (*runnerClient, error) {
+	dir := p.cfg.runnerDir(name)
+	if err := os.RemoveAll(dir); err != nil {
+		return nil, err
+	}
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return nil, err
+	}
+	process, err := p.spawn(p.cfg.RunnerArgs, dir)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), runnerStarts)
+	defer cancel()
+	runner, err := connectRunner(ctx, dir, process)
+	if err != nil {
+		process.kill()
+		return nil, err
+	}
+
+	return runner, nil
+}
+
+// runnerStarts bounds the start of a runner, and of the sandbox it is given.
+const runnerStarts = 30 * time.Second
+
+// launch has the runner start one run of the workspace's sandbox.
+func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, runner *runnerClient) (*process, error) {
 	l := p.layout(name, p.sendsOut(spec))
 	dir := p.cfg.dir(name)
 	sb := p.sandbox(name, spec, l)
@@ -60,101 +82,84 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 	if err := p.confinable(spec, sb); err != nil {
 		return nil, err
 	}
-	if err := writePlaceholders(filepath.Join(dir, placeholdersFile), sb.placeholders); err != nil {
-		return nil, err
+	launch := runnerLaunch{
+		Workspace:        name,
+		Guest:            l.control,
+		Log:              filepath.Join(dir, "log"),
+		Placeholders:     sb.placeholders,
+		PlaceholdersFile: filepath.Join(dir, placeholdersFile),
 	}
-	log, err := openLog(filepath.Join(dir, "log"))
-	if err != nil {
-		return nil, err
-	}
-	defer log.Close()
-
-	if err := os.Remove(l.control); err != nil && !os.IsNotExist(err) {
-		return nil, err
-	}
-	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: l.control, Net: "unix"})
-	if err != nil {
-		return nil, fmt.Errorf("the helper's socket: %w", err)
-	}
-	listener.SetUnlinkOnClose(false)
-	listenerFile, err := listener.File()
-	_ = listener.Close()
-	if err != nil {
-		return nil, fmt.Errorf("the helper's socket: %w", err)
-	}
-	defer listenerFile.Close()
-
-	var egress *egressProxy
-	cleanup := func() {
-		if egress != nil {
-			egress.close()
-		}
-		removePlaceholders(sb.placeholders)
-		_ = os.Remove(filepath.Join(dir, placeholdersFile))
-		_ = os.Remove(l.control)
-		if l.egress != "" {
-			_ = os.RemoveAll(l.egress)
-		}
+	if sb.login != "" {
+		launch.LoginLock = loginLock(sb.login)
 	}
 	if l.egress != "" {
-		if err := os.RemoveAll(l.egress); err != nil {
-			cleanup()
-			return nil, err
-		}
-		if err := os.MkdirAll(l.egress, 0o700); err != nil {
-			cleanup()
-			return nil, err
-		}
-		rules := newEgressRules(spec.Egress, p.cfg.PublicNetwork)
-		rules.any = p.cfg.Unsandboxed
-		rules.login = sb.loginHosts
-		if account := profileOf(spec).Account; account != nil && sb.login != "" {
-			rules.renewing = p.renewing(*account, name, sb.login)
-		}
-		if bot := p.gatewayBot(spec); bot != "" {
-			trust, err := newGatewayTrust(l.egress, p.cfg.EgressGateway, bot, hostRoots(hostRootFiles))
-			if err != nil {
-				cleanup()
-				return nil, fmt.Errorf("the egress gateway's CA: %w", err)
-			}
-			rules.gateway = &gatewayRoute{dir: p.cfg.EgressGateway, bot: bot, trust: trust}
-			sb.trust = trust != nil
-		}
-		if egress, err = startEgress(filepath.Join(l.egress, egressSocketName), rules, p.log.With("workspace", name), p.network); err != nil {
-			cleanup()
-			return nil, fmt.Errorf("the egress proxy: %w", err)
-		}
+		launch.Egress = p.egress(name, spec, sb, l.egress)
+		sb.trust = launch.Egress.GatewayBot != "" && len(hostRoots(hostRootFiles)) > 0
 	}
-
-	argv := p.bubblewrap.args(sb)
-	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec // the provider builds every argument
-	cmd.Env = []string{"PATH=" + workspacePath}
-	cmd.ExtraFiles = []*os.File{listenerFile}
-	cmd.Stdout, cmd.Stderr = log, log
-	// The sandbox dies with the thread that started it, which waits for it, so with the provider.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
-
-	proc := &process{done: make(chan struct{}), guest: newGuestClient(l.control)}
-	started := make(chan error, 1)
-	go func() {
-		runtime.LockOSThread() // never unlocked: the thread ends with the sandbox
-		if err := cmd.Start(); err != nil {
-			started <- err
-			return
-		}
-		proc.pid = cmd.Process.Pid
-		started <- nil
-		proc.err = cmd.Wait()
-		cleanup()
-		close(proc.done)
-	}()
-	if err := <-started; err != nil {
-		cleanup()
-		return nil, fmt.Errorf("start the sandbox: %w", err)
+	launch.Argv, launch.Options = p.bubblewrap.unseen(sb, optionsFD)
+	if err := writePlaceholders(launch.PlaceholdersFile, sb.placeholders); err != nil {
+		return nil, err
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), runnerStarts)
+	defer cancel()
+	state, err := runner.start(ctx, launch)
+	if err != nil {
+		launch.removeLeftovers()
+		return nil, err
+	}
+	proc := &process{done: make(chan struct{}), guest: newGuestClient(l.control), runner: runner}
+	go p.follow(proc, launch, state.PID)
 	go p.awaitReady(name, proc)
 
 	return proc, nil
+}
+
+// egress is what a workspace of spec, whose sandbox is sb, reaches through the proxy at dir.
+func (p *Provider) egress(name v1alpha1.Name, spec v1alpha1.Spec, sb sandboxSpec, dir string) *runnerEgress {
+	rules := newEgressRules(spec.Egress, p.cfg.PublicNetwork)
+	e := &runnerEgress{
+		runnerEgressRules: runnerEgressRules{Rules: rules.rules, Public: rules.public},
+		Dir:               dir,
+		Any:               p.cfg.Unsandboxed,
+		Login:             sb.loginHosts,
+	}
+	if account := profileOf(spec).Account; account != nil && sb.login != "" {
+		renews := p.renewing(*account, name, sb.login)
+		e.RenewsAt, e.LoginFile, e.RenewsWithin = renews.host, renews.file, renews.within
+	}
+	if bot := p.gatewayBot(spec); bot != "" {
+		e.GatewayDir, e.GatewayBot = p.cfg.EgressGateway, bot
+	}
+
+	return e
+}
+
+// follow notes the end of the run. A runner that ended without a word took its sandbox, whose process
+// group is group, with it: what it left on the host is then removed here.
+func (p *Provider) follow(proc *process, launch runnerLaunch, group int) {
+	state, err := proc.runner.wait()
+	proc.runner.close()
+	switch {
+	case err != nil:
+		proc.runner.process.kill()
+		<-proc.runner.process.gone
+		awaitGroup(group)
+		launch.removeLeftovers()
+		proc.err = errors.New("its runner ended")
+	case state.Error != "":
+		proc.err = errors.New(state.Error)
+	}
+	close(proc.done)
+}
+
+// awaitGroup waits for the killed process group to be gone, no longer than runnerAnswers: one that its
+// new parent did not wait for yet stays.
+func awaitGroup(group int) {
+	for end := time.Now().Add(runnerAnswers); time.Now().Before(end); time.Sleep(lockPoll) {
+		if errors.Is(syscall.Kill(-group, 0), syscall.ESRCH) {
+			return
+		}
+	}
 }
 
 // changeTime is when the file was last written, replaced or renamed, which no program can set.
@@ -210,14 +215,4 @@ func (p *Provider) awaitReady(name v1alpha1.Name, proc *process) {
 		case <-tick.C:
 		}
 	}
-}
-
-// openLog opens a workspace's log to append to, begun anew past maxLog.
-func openLog(path string) (*os.File, error) {
-	flags := os.O_CREATE | os.O_WRONLY | os.O_APPEND
-	if info, err := os.Stat(path); err == nil && info.Size() > maxLog {
-		flags |= os.O_TRUNC
-	}
-
-	return os.OpenFile(path, flags, 0o600) //nolint:gosec // the provider names the path
 }

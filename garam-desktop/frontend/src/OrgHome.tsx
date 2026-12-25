@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
+import { readApplications } from "./applications";
 import { sentWhen } from "./sentWhen";
 import {
   type CoworkCore,
@@ -18,27 +19,29 @@ import {
 } from "./coworkCore";
 import { useDue } from "./CoworkItem";
 import { useFormat, useT } from "./i18n";
+import { message } from "./message";
 import type { Joined } from "./organization";
 import type { Core } from "./place";
 import { RegistrationState } from "./registeredBots";
 import { useRead } from "./useRead";
 
-// An organization's home (ADR-0364, S3·1): its name and size, what
-// waits for an administrator, and what is the person's today, one line
+// An organization's home (ADR-0364, S3·1): its name and size, the
+// applications the person may answer, and what is the person's today, one line
 // each: the next to-do, the next meeting and the last page a bot
 // changed. With none of them there is nothing to look at, and the
 // home gives way to the organization's Chat.
 export function OrgHome({
   core,
   org,
-  admin,
+  account,
   review,
   openNode,
   nothing,
 }: {
   core: Core & CoworkCore;
   org: Joined;
-  admin: boolean;
+  // Who is signed in, empty until known.
+  account: string;
   // Opens the Inbox, where applications wait.
   review: () => void;
   openNode: (id: string) => void;
@@ -52,10 +55,11 @@ export function OrgHome({
     useCallback(() => core.members(org.id), [core, org.id]),
   );
   const registered = useRead(core.registrations);
-  const asked = useRead(
+  // The same list the Inbox answers from.
+  const applications = useRead(
     useCallback(
-      async () => (admin ? await core.orgRegistrations(org.id) : []),
-      [core, org.id, admin],
+      () => readApplications(core, account, [org.id]),
+      [core, account, org.id],
     ),
   );
   const cowork = useMemo(() => core.coworkSpace(org.id), [core, org.id]);
@@ -68,7 +72,12 @@ export function OrgHome({
     (r) =>
       r.organization === org.id && r.state === RegistrationState.StateActive,
   );
-  const waiting = (asked.data ?? []).filter((r) => r.state === "requested");
+  const waiting = applications.data?.list ?? [];
+  const unread =
+    applications.failure ??
+    (applications.data?.failure === undefined
+      ? undefined
+      : message(applications.data.failure, t));
   const now = new Date();
   const todo = todos.data?.[0];
   const next = schedule.data?.find(
@@ -88,12 +97,14 @@ export function OrgHome({
     .sort((a, b) => b.changedAt.localeCompare(a.changedAt))[0];
   // Every read answered, a failed one included: a home that cannot be
   // read whole still shows what it read.
-  const read = [todos, schedule, tree, people, asked].every(
+  const read = [todos, schedule, tree, people, applications].every(
     (one) => one.data !== undefined || one.failure !== undefined,
   );
-  const failed = [todos, schedule, tree, people].some(
-    (one) => one.failure !== undefined,
-  );
+  const failures = [
+    ...[todos, schedule, tree, people].map((one) => one.failure),
+    unread,
+  ].filter(Boolean);
+  const failed = failures.length > 0;
   const empty =
     read && !failed && !todo && !next && !byBot && waiting.length === 0;
   // Told once: the screen it gives way to replaces this one.
@@ -158,12 +169,12 @@ export function OrgHome({
         >
           <h2 className="text-sm font-semibold">{t("orgHome.needsYou")}</h2>
           <ul className="divide-y rounded-xl border">
-            {waiting.map((r) => (
-              <li key={r.slug} className="flex items-center gap-3 px-4 py-3">
+            {waiting.map(({ seat }) => (
+              <li key={seat.id} className="flex items-center gap-3 px-4 py-3">
                 <span className="min-w-0 flex-1 truncate text-sm">
-                  {t("orgHome.asksToRegister", {
-                    owner: r.ownerName || r.owner,
-                    name: r.name,
+                  {t("seat.applied.subject", {
+                    member: seat.request!.member,
+                    name: seat.name,
                   })}
                 </span>
                 <Button size="sm" variant="outline" onClick={review}>
@@ -215,10 +226,7 @@ export function OrgHome({
       {failed && (
         <p role="alert" className="text-xs text-danger">
           {t("orgHome.readFailed", {
-            reason: [todos, schedule, tree, people]
-              .map((one) => one.failure)
-              .filter(Boolean)
-              .join("; "),
+            reason: failures.join("; "),
           })}
         </p>
       )}

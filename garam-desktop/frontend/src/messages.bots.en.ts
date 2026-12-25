@@ -153,6 +153,7 @@ export const botsEn = {
   "botState.pending": "Its workspace is being set up.",
   "botState.disconnected": "The connection to its cluster is lost.",
   "botState.notRunning": "Its workspace isn’t running yet.",
+  "botState.unread": "Couldn’t read its state.",
   "botScreen.gone": "This bot is no longer on this PC.",
   "botScreen.changeWaits": "A change to the bot waits for this task to end.",
   "botScreen.cancelChange": "Cancel the change",

@@ -120,10 +120,7 @@ export function MembersSettings({
     choices: readonly Choice[],
   ) => (
     <Select value={value} onValueChange={choose}>
-      <SelectTrigger
-        aria-label={label}
-        className={cn("min-w-32", SETTINGS_FIELD)}
-      >
+      <SelectTrigger aria-label={label} className={cn("pl-3", SETTINGS_FIELD)}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent position="popper">
@@ -219,7 +216,7 @@ export function MembersSettings({
                   >
                     <SelectTrigger
                       aria-label={t("prefs.roleOf", { name: one.name })}
-                      className={cn("min-w-28", SETTINGS_FIELD)}
+                      className={SETTINGS_FIELD}
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -302,11 +299,8 @@ export function PendingInvitations({
   if (!invitations?.length && !failure) return null;
   return (
     <SettingsSection
-      title={
-        invitations?.length
-          ? `${t("prefs.invitations")} ${invitations.length}`
-          : t("prefs.invitations")
-      }
+      title={t("prefs.invitations")}
+      count={invitations?.length || undefined}
     >
       {failure && <SettingsFailure>{failure}</SettingsFailure>}
       {!!invitations?.length && (

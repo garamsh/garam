@@ -154,6 +154,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botState.pending": "워크스페이스를 준비하는 중입니다.",
   "botState.disconnected": "클러스터와 연결이 끊겼습니다.",
   "botState.notRunning": "워크스페이스가 아직 켜지지 않았습니다.",
+  "botState.unread": "상태를 읽지 못했습니다.",
   "botScreen.gone": "이 봇은 더 이상 이 PC에 없습니다.",
   "botScreen.changeWaits": "봇의 변경은 이 작업이 끝나기를 기다립니다.",
   "botScreen.cancelChange": "변경 취소",

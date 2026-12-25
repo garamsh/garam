@@ -3076,3 +3076,8 @@ ADRs:
   signed in on; an account's identifier is drawn,
   and a way to sign in is a row that leads to it; accounts of one
   address are not joined; supersedes 0041 in part; accepted, not built
+- [0424](./adr/0424-a-chats-next-message-suggestion-is-the-engines-own-shown-to-the-person-of-the-conversation-and-stored-nowhere.md)
+  — what a bot's engine suggests the person says next is shown faintly in
+  the empty composer and taken with Tab, asked turn by turn, held in
+  memory at most and read by the person of the conversation alone;
+  accepted

@@ -3154,6 +3154,12 @@ components:
           description: >-
             Whether the bot answered an earlier turn of the conversation, so
             a process that holds nothing of it tells the person. Absent, false.
+        suggest:
+          type: boolean
+          description: >-
+            Whether the person is to be shown what they might say next, so
+            the bot's process asks its harness for a suggestion and posts it
+            with the answer where one is given. Absent, false.
     BotChatReplySubmission:
       type: object
       required: [body]
@@ -3161,6 +3167,15 @@ components:
         body:
           type: string
           description: The bot's answer, UTF-8 of at most 32 KiB.
+        suggestion:
+          type: string
+          maxLength: 500
+          description: >-
+            What the bot's harness suggests the person says next, one line of
+            at most 500 bytes, of a turn that asked with `suggest`. It is what
+            was said in a conversation: garam stores it nowhere, logs it
+            nowhere and shows it to that person alone. A reply that names one
+            no turn asked for is taken and the suggestion dropped.
     BotChatReply:
       type: object
       description: The chat message a bot's answer to a turn is.

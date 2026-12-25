@@ -80,6 +80,8 @@ type polled struct {
 // heldTurn is what a turn in hand is acknowledged and answered by.
 type heldTurn struct {
 	cursor, turn string
+	// suggestion is posted with the turn's answer and kept nowhere else.
+	suggestion string
 }
 
 // NewChatSource returns the ChatSource polling beside mailbox, on its configuration and its client.
@@ -185,6 +187,8 @@ type chatDelivery struct {
 		Traceparent string `json:"traceparent"`
 		ContextID   string `json:"contextId"`
 		Continued   bool   `json:"continued"`
+		// Suggest is set where the person writing is to be shown what they might say next.
+		Suggest bool `json:"suggest"`
 	} `json:"turn"`
 }
 
@@ -245,7 +249,7 @@ func (c *ChatSource) poll(ctx context.Context) (Message, bool, error) {
 		if agent.CheckConversation(d.Turn.ContextID) == nil {
 			turn.Conversation, turn.Continued = d.Turn.ContextID, d.Turn.Continued
 		}
-		return Message{ID: id, Content: turn, Trace: d.Turn.Traceparent}, true, nil
+		return Message{ID: id, Content: turn, Trace: d.Turn.Traceparent, suggest: d.Turn.Suggest}, true, nil
 	case http.StatusNoContent:
 		return Message{}, false, nil
 	case http.StatusConflict:
@@ -278,7 +282,11 @@ func (c *ChatSource) Answer(ctx context.Context, m Message, outcome agent.Outcom
 	if len(text) > MaxChatAnswer {
 		text = cutUTF8(text, MaxChatAnswer)
 	}
-	payload, err := json.Marshal(map[string]string{"body": text})
+	reply := map[string]string{"body": text}
+	if held.suggestion != "" {
+		reply["suggestion"] = held.suggestion
+	}
+	payload, err := json.Marshal(reply)
 	if err != nil {
 		return err
 	}
@@ -302,6 +310,18 @@ func (c *ChatSource) Answer(ctx context.Context, m Message, outcome agent.Outcom
 		}
 	}
 	return last
+}
+
+// suggested holds text to be posted with the answer of m, where m is a turn in hand.
+func (c *ChatSource) suggested(m Message, text string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	held, ok := c.held[m.ID]
+	if ok {
+		held.suggestion = text
+		c.held[m.ID] = held
+	}
+	return ok
 }
 
 // NoticeRenewed is the line before the answer of a turn whose conversation could not be continued.

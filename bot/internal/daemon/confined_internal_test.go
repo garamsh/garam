@@ -71,7 +71,7 @@ func confinedBot(name, agent string) string {
 // waitsOf is why a message given to the Bot waits, and why its next piece of work would not be given.
 func waitsOf(t *testing.T, s *service, name string) (reason, why string) {
 	t.Helper()
-	_, _ = s.GiveMessage(name, "m", "hello", nil, nil)
+	_, _ = s.GiveMessage(name, "m", "hello", nil, nil, false)
 
 	return reasonOf(t, s, name, "m"), s.LoginWaits(t.Context(), name)
 }

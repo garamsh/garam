@@ -45,6 +45,10 @@ const SubagentSaid = "the subagent's own words"
 // (USE-1): UsagePercent.
 const UsageText = "conformance: say the usage"
 
+// Suggestion is what the harness suggests after the answer of a task that asks for a suggestion
+// (SUGG-1).
+const Suggestion = "run the tests"
+
 // UsagePercent is what UsageText's harness says is used, in percent.
 const UsagePercent = 42.0
 
@@ -331,7 +335,7 @@ func (a *Adapter) postTask(w http.ResponseWriter, r *http.Request, id string) {
 	if (a.model != nil || a.tools != nil) && text != HoldText {
 		// The task runs while its calls are made, outside the lock, as a harness's turn does.
 		s.running = task.ID
-		go a.work(s, task.ID, text)
+		go a.work(s, task.ID, text, task.Suggest)
 		w.WriteHeader(http.StatusAccepted)
 		return
 	}
@@ -345,14 +349,14 @@ func (a *Adapter) postTask(w http.ResponseWriter, r *http.Request, id string) {
 	if text == HoldText {
 		s.running = task.ID
 	} else {
-		a.add(s, v1alpha1.Event{Task: task.ID, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeCompleted})
+		a.completed(s, task.ID, task.Suggest)
 	}
 	w.WriteHeader(http.StatusAccepted)
 }
 
 // work makes task's model call and its tool calls, then ends the task, unless it was stopped or its
 // session ended meanwhile.
-func (a *Adapter) work(s *session, task, text string) {
+func (a *Adapter) work(s *session, task, text string, suggest bool) {
 	var err error
 	if a.model != nil && !s.spec.Model.UserLogin {
 		err = a.model.call(s.spec.Model)
@@ -383,6 +387,15 @@ func (a *Adapter) work(s *session, task, text string) {
 		return
 	}
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventMessage, Text: text})
+	a.completed(s, task, suggest)
+}
+
+// completed ends task as completed, with the suggestion before it where it asked for one. a.mu is
+// held.
+func (a *Adapter) completed(s *session, task string, suggest bool) {
+	if suggest {
+		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventSuggestion, Text: Suggestion})
+	}
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeCompleted})
 }
 

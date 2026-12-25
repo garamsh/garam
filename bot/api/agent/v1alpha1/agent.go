@@ -6,7 +6,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.15.0"
+const SpecRelease = "0.16.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -182,6 +182,9 @@ type TaskRequest struct {
 	// name, or of none, never sees it. Empty, the task is a new conversation (HOME-2). A caller names
 	// nothing a sender or the bot chose. Added in release 0.13.0.
 	Conversation string `json:"conversation,omitempty"`
+	// Suggest asks for what the person might say next, as an EventSuggestion where the harness offers
+	// one with its answer (SUGG-1). Added in release 0.16.0.
+	Suggest bool `json:"suggest,omitempty"`
 }
 
 // The bounds of a task's environment (ENV-1).
@@ -191,6 +194,9 @@ const (
 	// MaxEnvironmentBytes bounds the bytes of a task's environment's names and values together.
 	MaxEnvironmentBytes = 64 << 10
 )
+
+// MaxSuggestionBytes bounds a suggestion's text (SUGG-1).
+const MaxSuggestionBytes = 500
 
 // Input is one message the task gives the harness.
 type Input struct {
@@ -217,6 +223,9 @@ const (
 	// EventUsage is what the harness said of the usage limits of the account it runs on: Usage (USE-1).
 	// Since 0.14.0.
 	EventUsage EventType = "usage"
+	// EventSuggestion is what the harness suggests the person says next: Text, one line of at most
+	// MaxSuggestionBytes, of a task that asked for it (SUGG-1). Since 0.16.0.
+	EventSuggestion EventType = "suggestion"
 	// EventTaskDone is the task's end, its last event: Outcome and Reason (EVT-2).
 	EventTaskDone EventType = "taskDone"
 )
@@ -238,7 +247,7 @@ type Event struct {
 	Seq  uint64    `json:"seq"`
 	Task string    `json:"task"`
 	Type EventType `json:"type"`
-	// Text is an EventMessage's text.
+	// Text is an EventMessage's or an EventSuggestion's text.
 	Text   string      `json:"text,omitempty"`
 	Call   *ToolCall   `json:"call,omitempty"`
 	Result *ToolResult `json:"result,omitempty"`

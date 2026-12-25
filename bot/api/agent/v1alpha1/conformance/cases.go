@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
@@ -37,6 +38,7 @@ func Cases() []Case {
 		{Requirement: "EVT-1", Name: "an events read holds until an event is added", run: eventsHold},
 		{Requirement: "EVT-2", Name: "a task's last event is its one taskDone", run: taskDoneLast},
 		{Requirement: "MEM-1", Name: "the harness's answer is a message event", run: answered},
+		{Requirement: "SUGG-1", Name: "a task that did not ask for a suggestion is given none, and a suggestion comes before the task's end", run: suggested},
 		{Requirement: "MODEL-1", Name: "model requests go to the egress gateway with the key file's placeholder", run: modelCalls},
 		{
 			Requirement: "TOOL-1", Name: "the harness reaches only the session's MCP servers, with their token files' tokens",
@@ -527,6 +529,32 @@ func answered(t *testing.T, s *Subject) {
 	read := s.until(t, "answer", 0, doneOf("one"))
 	if count(read, func(e v1alpha1.Event) bool { return e.Task == "one" && e.Type == v1alpha1.EventMessage && e.Text != "" }) == 0 {
 		t.Fatalf("task one's events %+v carry no message", read)
+	}
+}
+
+func suggested(t *testing.T, s *Subject) {
+	s.session(t, "suggest")
+	s.task(t, "suggest", "plain", "Reply with the word ready.")
+	read := s.until(t, "suggest", 0, doneOf("plain"))
+	suggestion := func(e v1alpha1.Event) bool { return e.Type == v1alpha1.EventSuggestion }
+	if count(read, suggestion) != 0 {
+		t.Fatalf("task plain asked for no suggestion, and its events are %+v", read)
+	}
+	body := v1alpha1.TaskRequest{ID: "asking", Input: []v1alpha1.Input{{Text: "Reply with the word ready."}}, Suggest: true}
+	s.call(t, http.MethodPost, "sessions/suggest/tasks", body).
+		want(t, "POST a task asking for a suggestion", http.StatusAccepted, "")
+	read = s.until(t, "suggest", read[len(read)-1].Seq, doneOf("asking"))
+	// A harness may offer none. One it offers is one event of the task, of one bounded line.
+	if n := count(read, suggestion); n > 1 {
+		t.Fatalf("task asking has %d suggestions: %+v", n, read)
+	}
+	for _, e := range read {
+		if suggestion(e) && (e.Task != "asking" || e.Text == "" || len(e.Text) > v1alpha1.MaxSuggestionBytes || strings.ContainsFunc(e.Text, unicode.IsControl)) {
+			t.Fatalf("the suggestion %+v is not one line of the task", e)
+		}
+	}
+	if last := read[len(read)-1]; last.Type != v1alpha1.EventTaskDone {
+		t.Fatalf("task asking has %+v after its taskDone", last)
 	}
 }
 

@@ -66,7 +66,7 @@ func TestAccounts_NamesTheBotsThatWaitForASignIn_ACCT6(t *testing.T) {
 	_, err := s.SetStopped("stopped", true)
 	require.NoError(t, err)
 	for _, name := range []string{"ada", "has-a-key", "stopped"} {
-		_, err = s.GiveMessage(name, "m", "hello", nil, nil)
+		_, err = s.GiveMessage(name, "m", "hello", nil, nil, false)
 		require.NoError(t, err)
 	}
 
@@ -115,7 +115,7 @@ func TestMessage_SaysWhyItsBotWaitsForItsModelKey_MSG12(t *testing.T) {
 				require.NoError(t, egresssocket.MarkModelsListed(keys))
 			}
 			putClaudeBot(t, s, "zoe", tt.agent)
-			_, err := s.GiveMessage("zoe", "m", "hello", nil, nil)
+			_, err := s.GiveMessage("zoe", "m", "hello", nil, nil, false)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, reasonOf(t, s, "zoe", "m"))
 
@@ -175,7 +175,7 @@ func TestMessage_SaysThatItWaitsForAUsageLimit_MSG12(t *testing.T) {
 	const harness = hostworkspace.ClaudeHarness
 	s, _ := guardedPlace(t, &loginEngine{})
 	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
-	_, err := s.GiveMessage("ada", "m", "hello", nil, nil)
+	_, err := s.GiveMessage("ada", "m", "hello", nil, nil, false)
 	require.NoError(t, err)
 	assert.Empty(t, reasonOf(t, s, "ada", "m"))
 
@@ -220,7 +220,7 @@ func TestAccounts_SaysThatASignInMayBeNeeded_ACCT6(t *testing.T) {
 	assert.Empty(t, a.WaitingBots, "the daemon asks the engine again, and the person nothing")
 	s.refreshFolderLogin(hostworkspace.ClaudeHarness)
 	loginState(t, s, v1alpha1.LoginLoggedIn)
-	_, err := s.GiveMessage("ada", "m", "hello", nil, nil)
+	_, err := s.GiveMessage("ada", "m", "hello", nil, nil, false)
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.ReasonEngineUnanswered, reasonOf(t, s, "ada", "m"))
 }
@@ -231,7 +231,7 @@ func TestMessage_SaysThatItsBotsEngineGivesNoAnswerForLong_MSG12(t *testing.T) {
 	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
 	// The look after the sign-in is over, which would clear what the test has the guard hold.
 	lookedAt(t, s, g)
-	_, err := s.GiveMessage("ada", "m", "hello", nil, nil)
+	_, err := s.GiveMessage("ada", "m", "hello", nil, nil, false)
 	require.NoError(t, err)
 	missedFor := func(d time.Duration) {
 		g.mu.Lock()
@@ -308,7 +308,7 @@ func TestAccounts_ABotThatMovedOnBeforeWaitsForNoSignIn_ACCT6(t *testing.T) {
 			require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
 			require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
 			second := e.signIns[1].account
-			_, err := s.GiveMessage("ada", "m", "hello", nil, nil)
+			_, err := s.GiveMessage("ada", "m", "hello", nil, nil, false)
 			require.NoError(t, err)
 			_, err = s.EngineAccount("ada")
 			require.NoError(t, err)
@@ -342,7 +342,7 @@ func TestMessage_ATaskThatRunsWaitsForNoSignInUntilItIsHeldAgain_MSG12(t *testin
 	_, err := s.EngineAccount("ada")
 	require.NoError(t, err)
 	for _, id := range []string{"runs", "next"} {
-		_, err := s.GiveMessage("ada", id, "hello", nil, nil)
+		_, err := s.GiveMessage("ada", id, "hello", nil, nil, false)
 		require.NoError(t, err)
 	}
 	startTask(t, s, "ada", "runs")
@@ -372,7 +372,7 @@ func TestLoginValues_AreTheSameOnceTheDaemonStartedAgain(t *testing.T) {
 	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
 	_, err := s.EngineAccount("ada")
 	require.NoError(t, err)
-	_, err = s.GiveMessage("ada", "m", "hello", nil, nil)
+	_, err = s.GiveMessage("ada", "m", "hello", nil, nil, false)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, environmentOf(t, s).Code, "the engine said whose the login is")
 	e.put("another")
@@ -400,7 +400,7 @@ func TestMessage_SaysThatTheEndOfItsLoginStoppedIt_MSG12(t *testing.T) {
 	s, _ := guardedPlace(t, &loginEngine{})
 	records := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), "ada"))
 	for _, id := range []string{"cut", "failed", "done"} {
-		_, err := s.GiveMessage("ada", id, "hello", nil, nil)
+		_, err := s.GiveMessage("ada", id, "hello", nil, nil, false)
 		require.NoError(t, err)
 	}
 	require.NoError(t, records.EndedByLogin("cut"))
@@ -503,7 +503,7 @@ func TestMessage_SaysWhyItWaitsAtAPlaceWithNoLogin_MSG12(t *testing.T) {
 				`"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`), Precondition{})
 			require.NoError(t, err)
 			s.SetLoginless(&WorkspaceProvider{Name: "host-sandbox", EgressGateway: dir, Loginless: true})
-			_, err = s.GiveMessage("ada", "m", "hello", nil, nil)
+			_, err = s.GiveMessage("ada", "m", "hello", nil, nil, false)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, reasonOf(t, s, "ada", "m"))
 		})

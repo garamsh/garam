@@ -301,6 +301,11 @@ components:
           description: >-
             The conversation the task is the next turn of, under a session with a home; absent, the
             task is a conversation of its own (CONV-1). Added in release 0.13.0.
+        suggest:
+          type: boolean
+          description: >-
+            Asks for what the person might say next, as a suggestion event where the harness offers
+            one with its answer (SUGG-1). Added in release 0.16.0.
     Input:
       type: object
       required: [text]
@@ -309,7 +314,7 @@ components:
         from: { type: string, description: "Who sent it, as the bot's mailbox records them." }
     EventType:
       type: string
-      enum: [message, toolCall, toolResult, conversationStarted, usage, taskDone]
+      enum: [message, toolCall, toolResult, conversationStarted, usage, suggestion, taskDone]
       description: What an Event reports. A caller skips a type it does not know (VER-2).
     Outcome:
       type: string
@@ -322,7 +327,7 @@ components:
         seq: { type: integer, minimum: 1, description: "A session's events are numbered from 1, without a gap." }
         task: { type: string }
         type: { $ref: "#/components/schemas/EventType" }
-        text: { type: string, description: "A message's text." }
+        text: { type: string, description: "A message's or a suggestion's text." }
         call: { $ref: "#/components/schemas/ToolCall" }
         result: { $ref: "#/components/schemas/ToolResult" }
         outcome: { $ref: "#/components/schemas/Outcome" }

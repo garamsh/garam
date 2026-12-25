@@ -139,7 +139,7 @@ func persona(d place.Described) errand.Persona {
 
 // Declare implements errand.Place.
 func (p *Place) Declare(ctx context.Context, name, bot string, persona errand.Persona, tools []tasktool.Tool) error {
-	if err := p.client.DeclareErrand(ctx, name, bot, persona.Soul, persona.Declared()); err != nil {
+	if err := p.client.DeclareErrand(ctx, name, bot, persona.Soul, persona.Declared(), ""); err != nil {
 		return err
 	}
 	list := v1alpha1.ToolList{}

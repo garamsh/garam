@@ -75,6 +75,8 @@ type hub struct {
 	// errands answers the calls of the bots that do errands, nil for
 	// none.
 	errands daemon.Errands
+	// opts are the server's further options.
+	opts []daemon.Option
 }
 
 func newHub(t *testing.T, bots ...string) *hub {
@@ -133,7 +135,7 @@ func placeHub(t *testing.T, bots ...string) *hub {
 func (h *hub) run(t *testing.T, republish time.Duration) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	var opts []daemon.Option
+	opts := h.opts
 	if h.errands != nil {
 		opts = append(opts, daemon.WithErrands(h.errands))
 	}

@@ -63,15 +63,27 @@ type Errands interface {
 	Call(ctx context.Context, bot, task, name string, arguments json.RawMessage) (hubtool.Answer, error)
 }
 
+// Outside admits the calls of the confined Bots that do the requests
+// from outside, which are made as the owner's bot they work for.
+// outside.Service is it.
+type Outside interface {
+	Admit(ctx context.Context, bot, task, name string) (owner string, confined bool, err error)
+}
+
 // Option sets what New is not given positionally.
 type Option func(*Server)
 
 // WithErrands has the calls of an errand's bot answered by errands.
 func WithErrands(errands Errands) Option { return func(s *Server) { s.errands = errands } }
 
+// WithOutside has the calls of a request's confined Bot admitted by
+// outside.
+func WithOutside(outside Outside) Option { return func(s *Server) { s.outside = outside } }
+
 // Server serves the hub's tools to the bots at the daemon.
 type Server struct {
 	errands      Errands
+	outside      Outside
 	tools        bottool.Service
 	participants Participants
 	client       Client
@@ -355,7 +367,8 @@ func (s *Server) answer(ctx context.Context, call v1alpha1.ToolCall) error {
 
 // called does call. Whose a call is comes before what it calls: where
 // that cannot be told it is refused, so an errand's bot is never
-// answered as one of the owner's.
+// answered as one of the owner's. A confined Bot's call is admitted
+// first, and then made as the owner's bot.
 func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Answer {
 	if call.Tool != bottool.Entry {
 		return bottool.Answer{Text: fmt.Sprintf("the hub serves no tools entry %q", call.Tool), Failed: true}
@@ -373,7 +386,17 @@ func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Ans
 			return bottool.Answer{Text: a.Text, Structured: a.Structured}
 		}
 	}
-	return s.tools.Call(ctx, bottool.Call{Bot: call.Bot, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
+	bot := call.Bot
+	if s.outside != nil {
+		owner, confined, err := s.outside.Admit(ctx, call.Bot, call.Task, call.Name)
+		if err != nil {
+			return bottool.Answer{Text: err.Error(), Failed: true}
+		}
+		if confined {
+			bot = owner
+		}
+	}
+	return s.tools.Call(ctx, bottool.Call{Bot: bot, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
 }
 
 // toolAnswer is a as MCP's CallToolResult. An answer too large for the

@@ -6,6 +6,7 @@
 package message
 
 import (
+	"errors"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
@@ -123,6 +124,12 @@ type Message struct {
 	// marked. The hub keeps the mark it is given and works none out
 	// (ADR-0321).
 	Standing Standing `json:"standing,omitempty"`
+	// Outside is the request from outside that started the automation
+	// this message is the firing of (ADR-0428), empty for none. It is
+	// material and never the owner's words, which Body holds alone.
+	Outside string `json:"outside,omitempty"`
+	// OutsideCut says the request was longer than Outside holds.
+	OutsideCut bool `json:"outsideCut,omitempty"`
 	// Files lists what the message carries: name, type and size of each
 	// attached file, in the order they were attached. Their bytes are
 	// read through MessageService.MessageFile.
@@ -184,6 +191,10 @@ type Draft struct {
 	// Automation is the automation whose firing this is, empty for
 	// none. Only the hub's automations set it.
 	Automation string
+	// Outside and OutsideCut are Message's. Only an automation's firing,
+	// sent as the owner, carries them.
+	Outside    string
+	OutsideCut bool
 	// Own says the owner wrote the message themselves. Only the app's own
 	// screen sets it, and it holds for the owner's messages alone.
 	Own bool
@@ -303,6 +314,12 @@ const (
 	// ReasonUsageLimit is a task that waits as every account the bot
 	// may use reached a usage limit.
 	ReasonUsageLimit = "usageLimit"
+	// ReasonBotInOrganization is a request from outside that was not
+	// run, as its bot is in an organization (ADR-0428).
+	ReasonBotInOrganization = "botInOrganization"
+	// ReasonWaitedTooLong is a request from outside that could not be
+	// done within a day.
+	ReasonWaitedTooLong = "waitedTooLong"
 	// ReasonAutomationOnLogin is an automation's task that was not run,
 	// as its bot came to run on a login before the task began. The hub
 	// names it, and no daemon.
@@ -428,6 +445,31 @@ var (
 	ErrNeedsGrant = errorx.New(errorx.KindPermissionDenied,
 		"needs-grant: the owner has been asked, so call again after the grant")
 )
+
+// ErrOutside is a request from outside on a message that is not an
+// automation's firing sent as the owner.
+var ErrOutside = errorx.New(errorx.KindInvalidArgument,
+	"only an automation's firing carries a request from outside")
+
+// Refused is ErrRefused with the word that says why, which the task
+// keeps as its reason.
+func Refused(reason string) error { return refusal{reason: reason} }
+
+type refusal struct{ reason string }
+
+func (r refusal) Error() string { return ErrRefused.Error() + ": " + r.reason }
+
+func (r refusal) Unwrap() error { return ErrRefused }
+
+// reasonOf is the word of a Refused in err, and empty for any other
+// error.
+func reasonOf(err error) string {
+	var r refusal
+	if errors.As(err, &r) {
+		return r.reason
+	}
+	return ""
+}
 
 // The errors of Bots.
 var (

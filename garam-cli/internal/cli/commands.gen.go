@@ -2256,12 +2256,13 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "setChatSettings", Method: "PATCH", Path: "/v1/orgs/{org}/chat/settings",
-		Words: []string{"chat", "settings"}, Verb: "set", Short: "Name or archive one of the caller's chats. Requires `iam:chat.read`.",
+		Words: []string{"chat", "settings"}, Verb: "set", Short: "Name or archive one of the caller's chats, or stop its suggestions. Requires `iam:chat.read`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
 			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
 			{Name: "name", In: "body", Kind: "string", Required: false, Help: "Empty takes the name away."},
 			{Name: "archived", In: "body", Kind: "boolean", Required: false, Help: ""},
+			{Name: "suggest", In: "body", Kind: "boolean", Required: false, Help: "Whether the bot's answers to the caller come with what they might say next; on until turned off (ADR-0424)."},
 		},
 		BodyType: "application/json",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {

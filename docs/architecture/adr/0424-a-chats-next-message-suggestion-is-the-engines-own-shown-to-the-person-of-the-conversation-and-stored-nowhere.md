@@ -19,7 +19,9 @@ harness and hands it on is bot ADR 0118.
    `suggest` and the reply that answers it may carry `suggestion`, one
    line of at most 500 bytes. The desktop asks of its own bots by a
    message's `suggest` of interface 12. Each bot has a setting that
-   stops the asking; it is on unless the person turns it off.
+   stops the asking; it is on unless the person turns it off. The
+   desktop keeps its own bots'; of a cluster bot it is a setting of the
+   person's chat with it (`ChatSettings.suggest`).
 2. **It is stored nowhere.** garam, the desktop app, the daemon and the
    bot's host hold it in memory at most, and none writes it to a
    database, a file, a log, a trace or a saved transcript. It may

@@ -16,6 +16,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as organization$0 from "../organization/models.js";
 
 /**
+ * Abouts answers the line each of ids says of what it does.
+ */
+export function Abouts(org: string, ids: string[] | null): $CancellablePromise<{ [_ in string]?: string } | null> {
+    return $Call.ByID(307486506, org, ids);
+}
+
+/**
  * AddMember adds a member or a bot to a team.
  */
 export function AddMember(org: string, team: string, member: string): $CancellablePromise<void> {

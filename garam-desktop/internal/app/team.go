@@ -38,6 +38,11 @@ func (s *TeamService) Presence(ctx context.Context, org string) ([]organization.
 	return s.teams.Presence(ctx, org)
 }
 
+// Abouts answers the line each of ids says of what it does.
+func (s *TeamService) Abouts(ctx context.Context, org string, ids []string) (map[string]string, error) {
+	return s.teams.Abouts(ctx, org, ids)
+}
+
 // Create makes a team, under the team whose GRN parent is where it is
 // not empty.
 func (s *TeamService) Create(ctx context.Context, org, name, parent string) (organization.Team, error) {
@@ -136,6 +141,14 @@ func (a AccountTeams) Presence(ctx context.Context, org string) ([]organization.
 		out = append(out, organization.Presence(p))
 	}
 	return out, nil
+}
+
+// Abouts implements organization.TeamDirectory.
+func (a AccountTeams) Abouts(ctx context.Context, org string, ids []string) (map[string]string, error) {
+	if a.Client == nil {
+		return nil, organization.ErrSignedOut
+	}
+	return a.Client.Abouts(ctx, org, ids)
 }
 
 // CreateTeam implements organization.TeamDirectory.

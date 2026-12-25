@@ -91,7 +91,7 @@ test("the toast and the update notice are in Korean", async () => {
     openLink: vi.fn(),
   };
   korean(
-    <Toaster closeLabel="닫기">
+    <Toaster label="알림" closeLabel="닫기">
       <UpdatesProvider core={core}>
         <UpdateNotice core={core} />
       </UpdatesProvider>

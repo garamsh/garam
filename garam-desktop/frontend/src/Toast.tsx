@@ -39,6 +39,7 @@ export function Toast({
       icon={done.icon && ICONS[done.icon]}
       action={undo && { label: t("toast.undo"), run: () => undo(done.name) }}
       duration={STAYS_MS}
+      first
       close={dismiss}
     />
   );

@@ -27,6 +27,7 @@ export const cn = createCn({
           ],
         },
       ],
+      "font-weight": [{ font: ["choice"] }],
     },
   },
 });

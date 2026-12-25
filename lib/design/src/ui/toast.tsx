@@ -11,6 +11,8 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
 } from "react";
@@ -20,58 +22,117 @@ import { useIsMobile } from "../hooks/use-mobile";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 
-// How many stand at once. The older wait behind the newer, their time not
-// running.
+// How many stand at once. The others wait, their time not running.
 const SHOWN = 3;
 const SHOWN_ON_A_PHONE = 1;
-// How far a finger takes a toast to put it away.
+// How far a finger takes a toast to put it away, and how far it moves
+// before it is known to be scrolling instead.
 const SWIPE_PX = 64;
+const SCROLL_PX = 8;
 
 interface Stack {
   region: HTMLElement | null;
   closeLabel: string;
-  join: (id: string) => () => void;
-  shown: ReadonlySet<string>;
+  join: (id: string, first: boolean) => () => void;
+  /** The toasts that stand, each with its place from the top. */
+  shown: ReadonlyMap<string, number>;
+  came: CameFrom;
+}
+
+/** Where the focus was before it came into a toast. */
+interface CameFrom {
+  note: (at: HTMLElement) => void;
+  back: () => HTMLElement | null;
+}
+
+function useCameFrom(): CameFrom {
+  const at = useRef<HTMLElement>(null);
+  return useMemo(
+    () => ({
+      note: (from) => {
+        at.current = from;
+      },
+      back: () => at.current,
+    }),
+    [],
+  );
 }
 
 const StackContext = createContext<Stack | null>(null);
 
 /**
  * The app's one stack of toasts: at the bottom right over whatever is
- * there, and at the top of a phone. Nothing on the screen moves for it.
+ * there, dialogs too, and at the top of a phone. Nothing on the screen
+ * moves for it.
  */
 export function Toaster({
+  label,
   closeLabel,
   children,
 }: {
+  /** What the stack is called to one who cannot see it. */
+  label: string;
   closeLabel: string;
   children: ReactNode;
 }) {
   const [region, setRegion] = useState<HTMLElement | null>(null);
-  const [ids, setIds] = useState<string[]>([]);
+  const [all, setAll] = useState<{ id: string; first: boolean }[]>([]);
+  const came = useCameFrom();
   const most = useIsMobile() ? SHOWN_ON_A_PHONE : SHOWN;
-  const join = useCallback((id: string) => {
-    setIds((all) => [...all, id]);
-    return () => setIds((all) => all.filter((one) => one !== id));
+  const join = useCallback((id: string, first: boolean) => {
+    setAll((all) => [...all, { id, first }]);
+    return () => setAll((all) => all.filter((one) => one.id !== id));
   }, []);
-  const stack = useMemo(
-    () => ({ region, closeLabel, join, shown: new Set(ids.slice(-most)) }),
-    [region, closeLabel, join, ids, most],
-  );
+  const stack = useMemo(() => {
+    const firsts = all.filter((one) => one.first).slice(-most);
+    const room = most - firsts.length;
+    const rest = room ? all.filter((one) => !one.first).slice(-room) : [];
+    const stand = new Set([...firsts, ...rest]);
+    const shown = new Map(
+      all.flatMap((one, at) => (stand.has(one) ? [[one.id, at] as const] : [])),
+    );
+    return { region, closeLabel, join, shown, came };
+  }, [region, closeLabel, join, all, most, came]);
   return (
     <StackContext.Provider value={stack}>
       {children}
       <div
         ref={setRegion}
+        role="region"
+        aria-label={label}
+        aria-live="polite"
         data-slot="toaster"
-        className="pointer-events-none fixed inset-x-2.5 top-17 z-50 flex flex-col gap-2.5 md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:w-90"
+        className="pointer-events-none fixed inset-x-2.5 top-17 z-60 flex flex-col gap-2.5 md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:w-90"
       />
     </StackContext.Provider>
   );
 }
 
+/**
+ * Keeps what a person does in the toasts from closing a dialog or sheet
+ * they stand over.
+ */
+export function keepForToasts(event: Event) {
+  const at = event.target;
+  if (at instanceof Element && at.closest('[data-slot="toaster"]'))
+    event.preventDefault();
+}
+
+const LOOKS = ["focus", "blur", "visibilitychange"] as const;
+
+function watchWindow(changed: () => void) {
+  for (const name of LOOKS) addEventListener(name, changed);
+  return () => {
+    for (const name of LOOKS) removeEventListener(name, changed);
+  };
+}
+
+const windowAway = () =>
+  document.visibilityState === "hidden" || !document.hasFocus();
+
 // Counts duration down while nothing holds it: a pointer or the focus on
-// the toast, or a window the person is not looking at.
+// the toast, its waiting behind others, or a window the person is not
+// looking at.
 function useLeaving(
   duration: number | undefined,
   held: boolean,
@@ -82,13 +143,7 @@ function useLeaving(
   useEffect(() => {
     closing.current = close;
   }, [close]);
-  const [away, setAway] = useState(false);
-  useEffect(() => {
-    const look = () => setAway(document.visibilityState === "hidden");
-    look();
-    document.addEventListener("visibilitychange", look);
-    return () => document.removeEventListener("visibilitychange", look);
-  }, []);
+  const away = useSyncExternalStore(watchWindow, windowAway, () => false);
   useEffect(() => {
     if (left.current === undefined || held || away) return;
     const from = Date.now();
@@ -100,14 +155,16 @@ function useLeaving(
   }, [held, away]);
 }
 
-export interface ToastProps {
+type Acts =
+  /** Takes the words as a way to what they are about. */
+  | { open: () => void; action?: never }
+  | { open?: never; action?: { label: string; run: () => void } };
+
+export type ToastProps = Acts & {
   title: ReactNode;
   text?: ReactNode;
   /** A glyph or a face before the words. */
   icon?: ReactNode;
-  action?: { label: string; run: () => void };
-  /** Takes the words as a way to what they are about; not with an action. */
-  open?: () => void;
   /** A card says what it is in its title and keeps its action apart. */
   card?: boolean;
   /** What stands under the words. */
@@ -116,8 +173,12 @@ export interface ToastProps {
   alert?: boolean;
   /** How long it stays, in milliseconds. Without one it stays until closed. */
   duration?: number;
+  /** Stands before newer ones: its chance is lost if it goes unseen. */
+  first?: boolean;
+  /** Names the close button where no Toaster does. */
+  closeLabel?: string;
   close: () => void;
-}
+};
 
 /**
  * One notice, standing while it is rendered. Where no Toaster holds it,
@@ -127,11 +188,30 @@ export function Toast(props: ToastProps) {
   const stack = useContext(StackContext);
   const id = useId();
   const join = stack?.join;
-  useLayoutEffect(() => join?.(id), [join, id]);
-  if (!stack) return <ToastCard {...props} />;
-  if (!stack.region || !stack.shown.has(id)) return null;
+  const first = !!props.first;
+  useLayoutEffect(() => join?.(id, first), [join, id, first]);
+  const place = stack?.shown.get(id);
+  const shown = !stack || (!!stack.region && place !== undefined);
+  const [held, setHeld] = useState(false);
+  useLeaving(props.duration, held || !shown, props.close);
+  // One that has stood before is not read again as it comes back.
+  const stood = useRef(false);
+  const [back, setBack] = useState(false);
+  useEffect(() => {
+    if (shown) stood.current = true;
+    else if (stood.current) setBack(true);
+  }, [shown]);
+  if (!stack) return <ToastCard {...props} hold={setHeld} />;
+  if (!stack.region || !shown) return null;
   return createPortal(
-    <ToastCard {...props} closeLabel={stack.closeLabel} />,
+    <ToastCard
+      {...props}
+      closeLabel={stack.closeLabel}
+      hold={setHeld}
+      back={back}
+      place={place}
+      came={stack.came}
+    />,
     stack.region,
   );
 }
@@ -145,29 +225,80 @@ function ToastCard({
   card,
   children,
   alert,
-  duration,
   close,
-  closeLabel = "×",
-}: ToastProps & { closeLabel?: string }) {
+  closeLabel = "Close",
+  hold,
+  back,
+  place,
+  came,
+}: ToastProps & {
+  hold: (held: boolean) => void;
+  back?: boolean;
+  place?: number;
+  came?: CameFrom;
+}) {
   const [over, setOver] = useState(false);
   const [focused, setFocused] = useState(false);
-  const from = useRef<number>(undefined);
-  const [dragged, setDragged] = useState(0);
-  useLeaving(duration, over || focused, close);
+  const held = over || focused;
+  useEffect(() => {
+    hold(held);
+    return () => hold(false);
+  }, [hold, held]);
+  const own = useCameFrom();
+  const { note, back: cameFrom } = came ?? own;
+  const node = useRef<HTMLDivElement>(null);
+  // The focus of one that goes passes to another, or back where it was.
+  useLayoutEffect(() => {
+    const card = node.current!;
+    return () => {
+      if (!card.contains(document.activeElement)) return;
+      const others = card.parentElement!.querySelectorAll<HTMLElement>(
+        '[data-slot="toast"] button',
+      );
+      const next = [...others].find((one) => !card.contains(one));
+      (next ?? cameFrom())?.focus();
+    };
+  }, [cameFrom]);
 
-  const release = (event: PointerEvent) => {
-    if (from.current === undefined) return;
-    const far = Math.abs(event.clientX - from.current) >= SWIPE_PX;
+  const from = useRef<{ x: number; y: number }>(undefined);
+  const [dragged, setDragged] = useState(0);
+  const settle = () => {
     from.current = undefined;
     setDragged(0);
     setOver(false);
+  };
+  const release = (event: PointerEvent) => {
+    if (!from.current) return;
+    const far = Math.abs(event.clientX - from.current.x) >= SWIPE_PX;
+    settle();
     if (far) close();
   };
+  const move = (event: PointerEvent) => {
+    if (!from.current) return;
+    const x = event.clientX - from.current.x;
+    const y = Math.abs(event.clientY - from.current.y);
+    if (y > SCROLL_PX && y > Math.abs(x)) settle();
+    else setDragged(x);
+  };
+  const escape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  };
+
+  const under = !!text && !card;
   const act = action && (
     <Button
       variant={card ? "default" : "outline"}
-      size={card ? "default" : "sm"}
-      className="shrink-0"
+      className={cn(
+        "shrink-0 rounded-row",
+        under
+          ? "h-auto px-3 py-1.25 text-xs max-md:h-10 max-md:w-full"
+          : "h-9.5 px-3.75 font-choice",
+        card &&
+          "h-8.5 bg-foreground px-3.5 text-background hover:bg-foreground/90 max-md:h-10 max-md:w-full",
+      )}
       onClick={action.run}
     >
       {action.label}
@@ -186,9 +317,21 @@ function ToastCard({
   );
   const words = (
     <>
-      <span className="block text-sm font-semibold break-words">{title}</span>
+      <span
+        className={cn(
+          "block text-sm break-words",
+          text || children ? "font-semibold" : "font-medium",
+        )}
+      >
+        {title}
+      </span>
       {text && (
-        <span className="mt-px line-clamp-2 text-xs break-words text-muted-foreground">
+        <span
+          className={cn(
+            "mt-px text-xs text-muted-foreground",
+            open ? "block truncate" : "line-clamp-2 break-words",
+          )}
+        >
           {text}
         </span>
       )}
@@ -196,38 +339,50 @@ function ToastCard({
   );
   return (
     <div
-      role={alert ? "alert" : "status"}
+      ref={node}
+      role={back ? "group" : alert ? "alert" : "status"}
+      aria-live={back ? "off" : undefined}
       data-slot="toast"
-      className="pointer-events-auto touch-pan-y rounded-card border bg-popover py-3.5 pr-3 pl-4 text-popover-foreground shadow-xl"
-      style={dragged ? { translate: `${dragged}px 0` } : undefined}
+      className={cn(
+        "pointer-events-auto touch-pan-y rounded-toast border bg-popover py-3.5 text-popover-foreground shadow-toast",
+        card ? "pr-3.5 pl-4.5" : "pr-3 pl-4",
+      )}
+      style={{
+        order: place,
+        translate: dragged ? `${dragged}px 0` : undefined,
+      }}
+      onKeyDown={escape}
       onPointerEnter={() => setOver(true)}
-      onPointerLeave={() => from.current === undefined && setOver(false)}
-      onFocus={() => setFocused(true)}
+      onPointerLeave={() => !from.current && setOver(false)}
+      onFocus={(event) => {
+        setFocused(true);
+        const left = event.relatedTarget;
+        if (left instanceof HTMLElement && !left.closest('[data-slot="toast"]'))
+          note(left);
+      }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))
           setFocused(false);
       }}
       onPointerDown={(event) => {
         if (event.pointerType !== "touch") return;
-        from.current = event.clientX;
+        from.current = { x: event.clientX, y: event.clientY };
         setOver(true);
       }}
-      onPointerMove={(event) => {
-        if (from.current !== undefined)
-          setDragged(event.clientX - from.current);
-      }}
+      onPointerMove={move}
       onPointerUp={release}
-      onPointerCancel={release}
+      onPointerCancel={settle}
     >
       {card ? (
         <>
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-base font-semibold">{title}</p>
+          <div className="flex h-7 items-center justify-between gap-3">
+            <p className="text-name font-semibold">{title}</p>
             {shut}
           </div>
           {text && (
             <p className="mt-1.5 text-sm text-muted-foreground">{text}</p>
           )}
+          {children}
           {action && <div className="mt-4 flex justify-end">{act}</div>}
         </>
       ) : (
@@ -238,25 +393,30 @@ function ToastCard({
           )}
         >
           {icon && (
-            <span className="flex shrink-0 text-muted-foreground [&>svg]:size-4.5">
+            <span
+              className={cn(
+                "flex shrink-0 text-muted-foreground [&>svg]:size-4.5",
+                (text || children) && "mt-0.5",
+              )}
+            >
               {icon}
             </span>
           )}
-          {open ? (
-            <button
-              type="button"
-              className="min-w-0 flex-1 cursor-pointer text-left"
-              onClick={open}
-            >
-              {words}
-            </button>
-          ) : (
-            <div className="min-w-0 flex-1">
-              {words}
-              {children}
-              {text && action && <div className="mt-3">{act}</div>}
-            </div>
-          )}
+          <div className="min-w-0 flex-1">
+            {open ? (
+              <button
+                type="button"
+                className="block w-full cursor-pointer text-left"
+                onClick={open}
+              >
+                {words}
+              </button>
+            ) : (
+              words
+            )}
+            {children}
+            {under && action && <div className="mt-3">{act}</div>}
+          </div>
           {!text && act}
           {shut}
         </div>

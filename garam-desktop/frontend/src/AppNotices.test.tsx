@@ -17,7 +17,9 @@ import { YOU } from "./shellMenu";
 // The window's notices stand in the app's one stack, which names their
 // close button.
 const Stack = ({ children }: { children: ReactNode }) => (
-  <Toaster closeLabel="Dismiss">{children}</Toaster>
+  <Toaster label="Notifications" closeLabel="Dismiss">
+    {children}
+  </Toaster>
 );
 const render = (ui: ReactElement) => bare(ui, { wrapper: Stack });
 
@@ -143,14 +145,37 @@ test("each problem stands as its own notice, three at once", () => {
   expect(screen.getByText(/Scout is still paused/)).toBeDefined();
 });
 
-test("why the account could not be read is under Details", () => {
+test("why the account could not be read is logged and not shown", () => {
   vi.useFakeTimers();
+  const logged = vi.spyOn(console, "warn").mockImplementation(() => {});
   render(<AppNotices {...nothing} personFailure="garam.sh said 503" />);
   act(() => vi.advanceTimersByTime(QUIET_MS));
 
-  expect(screen.getByRole("alert").querySelector("details")!.textContent).toBe(
-    "Detailsgaram.sh said 503",
+  expect(screen.getByRole("alert").textContent).not.toContain("503");
+  expect(logged).toHaveBeenCalledWith("person: garam.sh said 503");
+  logged.mockRestore();
+});
+
+test("each organization that can see an inbox was opened is told until closed", () => {
+  vi.useFakeTimers();
+  let accessed: (organization: string) => void = () => {};
+  render(
+    <AppNotices
+      {...nothing}
+      core={{
+        ...quietCore,
+        onAccessNotice: (told) => {
+          accessed = told;
+          return () => {};
+        },
+      }}
+    />,
   );
+  act(() => accessed("acme-id"));
+  act(() => accessed("other-id"));
+  act(() => vi.advanceTimersByTime(3_600_000));
+
+  expect(screen.getAllByRole("status")).toHaveLength(2);
 });
 
 test("an organization's news shows in its space and the person's own, by name", () => {
@@ -176,7 +201,7 @@ test("an organization's news shows in its space and the person's own, by name", 
   expect(screen.getByRole("status").textContent).not.toContain("acme-id");
 });
 
-test("an organization with no name known is told without its ID, which is under Details", () => {
+test("an organization with no name known is told without its ID", () => {
   let ended: Ended = () => {};
   render(
     <AppNotices
@@ -196,9 +221,7 @@ test("an organization with no name known is told without its ID, which is under 
   screen.getByText(
     "Scout’s connection to an organization has ended. The bot is paused, and its memory, files and your chats stay on this PC. You can go on using it or delete it.",
   );
-  expect(notice.querySelector("details")!.textContent).toContain(
-    "af4eee092b3c595b",
-  );
+  expect(notice.textContent).not.toContain("af4eee092b3c595b");
 });
 
 test("an error's secrets are not shown", () => {

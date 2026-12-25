@@ -187,7 +187,11 @@ export function App({ core }: { core: Core }) {
 // Where every notice of the window stands.
 function Toasts({ children }: { children: ReactNode }) {
   const t = useT();
-  return <Toaster closeLabel={t("toast.close")}>{children}</Toaster>;
+  return (
+    <Toaster label={t("toast.region")} closeLabel={t("toast.close")}>
+      {children}
+    </Toaster>
+  );
 }
 
 function Screens({ core }: { core: Core }) {
@@ -354,7 +358,7 @@ function Screens({ core }: { core: Core }) {
   const [yoursPartial, setYoursPartial] = useState(false);
   const yours = useYoursCount(core.tasks, shown, setYoursPartial);
   const held = useHeldCount(core, shown);
-  const unread = useUnreadChats(
+  const { count: unread, read: unreadChats } = useUnreadChats(
     core,
     shown,
     orgs.map((one) => one.id).join(" "),
@@ -1388,7 +1392,11 @@ function Screens({ core }: { core: Core }) {
                     setOpen={setCommandsOpen}
                     cowork={inCowork}
                   />
-                  <MessageToasts core={core} open={chatWith} />
+                  <MessageToasts
+                    core={core}
+                    read={unreadChats}
+                    open={chatWith}
+                  />
                   {undo && (
                     <Toast done={undo} undo={takeBack} dismiss={dismiss} />
                   )}

@@ -139,6 +139,9 @@
   --radius-4xl: 1.5rem;
   /* A chat's message box and the bubble of one's own message. */
   --radius-composer: 0.875rem;
+  /* A notice in the stack of toasts, and what lifts it off the page. */
+  --radius-toast: 0.875rem;
+  --shadow-toast: 0 12px 36px oklch(0 0 0 / 30%);
 }
 
 :root {

@@ -48,6 +48,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
 
   "toast.undo": "되돌리기",
   "toast.close": "닫기",
+  "toast.region": "알림",
 
   "update.available": "새 버전 {latest}",
   "update.system": "시스템 업데이트로 받으세요.",

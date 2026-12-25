@@ -35,7 +35,7 @@ type TestCore = ReturnType<typeof core>;
 
 // the app's one check, shared by the bar and Advanced
 const withCheck = (c: TestCore, ...children: ReactNode[]) => (
-  <Toaster closeLabel="Dismiss">
+  <Toaster label="Notifications" closeLabel="Dismiss">
     <UpdatesProvider core={c}>{children}</UpdatesProvider>
   </Toaster>
 );

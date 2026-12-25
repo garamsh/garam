@@ -4,8 +4,7 @@ import { CircleAlertIcon, InfoIcon } from "lucide-react";
 import { useT } from "./i18n";
 
 // A problem of the whole app, or news of it. text says in the person's
-// words what did not work and what to do; detail holds the error as it
-// was returned and any internal ID.
+// words what did not work and what to do, and detail more of the same.
 export interface Notice {
   key: string;
   tone: "problem" | "news";
@@ -27,16 +26,13 @@ export function withoutSecrets(text: string): string {
     .replace(/(\/\/)[^/\s@]+@/g, "$1…@");
 }
 
-// A problem stays until it is closed; news leaves by itself.
-const NEWS_MS = 8_000;
-
+// Each stays until it is closed: a problem, and news that is told once.
 export function Notices({ notices }: { notices: Notice[] }) {
   const t = useT();
   return notices.map((notice) => (
     <Toast
       key={notice.key}
       alert={notice.tone === "problem"}
-      duration={notice.tone === "problem" ? undefined : NEWS_MS}
       icon={
         notice.tone === "problem" ? (
           <CircleAlertIcon aria-hidden className="text-danger" />
@@ -50,7 +46,7 @@ export function Notices({ notices }: { notices: Notice[] }) {
       {notice.detail && (
         <details className="mt-px text-xs text-muted-foreground">
           <summary className="cursor-pointer">{t("notice.details")}</summary>
-          <p className="break-words">{withoutSecrets(notice.detail)}</p>
+          <p className="break-words">{notice.detail}</p>
         </details>
       )}
     </Toast>

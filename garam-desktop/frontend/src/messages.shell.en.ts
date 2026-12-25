@@ -48,6 +48,7 @@ export const shellEn = {
 
   "toast.undo": "Undo",
   "toast.close": "Dismiss",
+  "toast.region": "Notifications",
 
   "update.available": "New version {latest}",
   "update.system": "Get it through your system update.",

@@ -2,7 +2,10 @@
 
 > Status: accepted; adds to
 > [ADR-0264](./0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md)
-> and [ADR-0274](./0274-a-member-reads-their-own-organization-chats-through-the-browser-api-with-a-read-state-and-group-messages.md)
+> and [ADR-0274](./0274-an-organization-has-a-chat-between-its-members-and-bots-that-the-console-shows-first-in-its-menu.md);
+> superseded in part by
+> [ADR-0417](./0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
+> (decision 7)
 > Date: 2026-12-23
 
 This is the whole decision, garam-server's part (its ADR-0412) and the

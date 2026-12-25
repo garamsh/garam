@@ -207,7 +207,11 @@ its profile beside the chat (ADR-0365). A bot's message carries its
 face, name and time, the owner's its time under the bubble, and each day
 opens with its date. What the bot did for a message is drawn with it: a
 line under it while it is in hand, and a folded line above the answer
-with how long it took and its steps. The starred chats are listed first,
+with how long it took and its steps. A name for the work, a card of its
+steps with their output and a stop for that conversation alone are
+decided and not built
+([ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)).
+The starred chats are listed first,
 and the Bots list and table group the starred bots above the others
 (ADR-0391). Its composer takes files, sent with the message through
 `sendWithFiles`. Each message of the owner is judged by its own answer,
@@ -1333,6 +1337,9 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
+  — not built: a bot's work has a name, steps and output in the chat,
+  and a stop of its own
 - [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
   — the menu in two groups and every organization in one Inbox; every
   organization in one chat list, and the mark on its faces; the core's

@@ -154,6 +154,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0113` — A place forgets a message with what the workspaces and engines keep of its task
 - `0114` — The Bots of an engine run on the account the person has in use, and go on with another only where they allow it
 - `0115` — A confined Bot works with its tool servers and its skills alone
+- `0117` — A host tells its place the steps and output of a task, and a message is stopped by itself
 
 ### Modules
 

@@ -5,7 +5,10 @@
 > ADR-0377 (decision 18's last sentence) and ADR-0373 (decision 1's
 > deletion of a record by its name); the desktop tab of decision 1
 > superseded by
-> [ADR-0404](./0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)
+> [ADR-0404](./0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md);
+> "never in words" of decision 6 superseded by
+> [ADR-0417](./0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
+> for the bot's owner alone
 > Date: 2026-12-23
 
 The owner's decisions of 2026-12-23 (sauce), drafted before the code:

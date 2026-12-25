@@ -132,8 +132,8 @@ func (r *Run) GoesOn() {
 // whatever installed it.
 var ErrNoLauncher = errorx.New(errorx.KindFailedPrecondition, "no launcher started this app")
 
-// ErrLauncher is a launcher that did not do what it was asked to. Why is
-// in the log.
+// ErrLauncher is a launcher that did not do what it was asked to. Why
+// is in the log.
 var ErrLauncher = errorx.NewWithCode(errorx.KindUnavailable, "update.launcher", "the launcher did not do it", nil)
 
 // State asks the launcher what an update of this app goes by.

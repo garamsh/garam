@@ -344,9 +344,9 @@ func empty(dir string, keep func(name string) bool) {
 // that half of one is taken for no version.
 const gone = ".gone-"
 
-// tidyVersions takes away the versions nobody needs. brought is one that
-// was just downloaded and checked, or "": the downloads below it that no
-// press turned on wait for none any more.
+// tidyVersions takes away the versions nobody needs. brought is one
+// that was just downloaded and checked, or "": the downloads below it
+// that no press turned on wait for none any more.
 func (l *Launcher) tidyVersions(brought string) error {
 	s := l.read()
 	if s.unread {

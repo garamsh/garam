@@ -102,15 +102,16 @@ func (l *Launcher) markPassed(s *State, part Part) {
 
 // Each person has two marks. mostMarks is how many names are read at a
 // time, and mostFolders how many folders are passed over on the way:
-// root empties no folder of another's, so one that holds something stays
-// and counts as no name.
+// root empties no folder of another's, so one that holds something
+// stays and counts as no name.
 const mostMarks, mostFolders = 10_000, 1_000_000
 
 // passed reads the versions that passed for someone, and says whether
 // that is all of them. Of each person's part one mark counts, the last
 // one made, so that nobody has root keep more than two versions, and
-// none of an account that is gone (goneTwice). Every other name is taken away: a
-// folder with more than can be read holds less the next time.
+// none of an account that is gone (goneTwice). Every other name is
+// taken away: a folder with more than can be read holds less the next
+// time.
 func (l *Launcher) passed(pkg string) (named map[string]bool, all bool) {
 	names, all := readNames(l.places.Passed, mostMarks, mostFolders)
 	last := map[whose]passMark{}
@@ -146,9 +147,9 @@ type missing struct {
 	UIDs    []int  `json:"uids"`
 }
 
-// goneTwice answers those of the uids that are no account's now and were
-// none's at the package before pkg. A server of accounts that does not
-// answer looks like one that knows nobody, so once is not enough.
+// goneTwice answers those of the uids that are no account's now and
+// were none's at the package before pkg. A server of accounts that does
+// not answer looks like one that knows nobody, so once is not enough.
 func (l *Launcher) goneTwice(pkg string, uids []int) map[int]bool {
 	path := filepath.Join(l.places.Previous, missingName)
 	var before missing

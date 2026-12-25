@@ -245,6 +245,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if err != nil {
 		return Hub{}, err
 	}
+	// Memory is nil on a PC that keeps no Cowork.
+	orgHub.memory, _ = parts.Cowork.(document.MemoryAdopter)
 	registered := registeredbot.NewService(registeredbotsqlite.New(db), platform2, orgHub, organizations, parts.Now, seatPC(pc))
 	// A locked keyring can raise an unlock prompt or wait for one, so the
 	// cleanup runs beside the start and never holds it.
@@ -316,6 +318,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		bottool.WithChannels(registrations.channel),
 		bottool.WithContacts(contactsOf(platform2, registered)),
 		bottool.WithRemotes(registered.Remote),
+		bottool.WithLeftMemory(registered.LeftAtGaram),
 	}
 	if apps != nil {
 		toolOptions = append(toolOptions, bottool.WithAppConnections(appConnections{binder: apps}))
@@ -331,6 +334,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if parts.Cowork != nil {
 		personal := bottool.PersonalCowork{Nodes: parts.Cowork}
 		coworks.Personal = personal
+		// A registered bot's memory is kept on this PC, as a personal
+		// bot's is (ADR-0394 decision 9).
+		coworks.Organization = bottool.MemoryHere{Cowork: coworks.Organization, Here: personal}
 		if tasks != nil {
 			coworks.PersonalTasks = bottool.PersonalTasks{Service: tasks, Cowork: personal}
 		}

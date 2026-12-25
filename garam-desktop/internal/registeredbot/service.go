@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
@@ -97,6 +98,21 @@ type Service interface {
 	SeenWithheld(ctx context.Context, id string, shown []Given) error
 	// Trace tells the organization of e, as the bot.
 	botaccess.Tracer
+	// SandboxSeats has every seat's bot require a sandbox, before this PC
+	// is made to run bots with none. It refuses with ErrDaemonOld where
+	// the daemon would run them all the same.
+	SandboxSeats(ctx context.Context) error
+	// LeftAtGaram says garam still keeps memory of bot that this PC was
+	// not brought.
+	LeftAtGaram(bot string) bool
+	// Memories reads the memory garam still keeps of the owner's bots,
+	// from page, empty for the first.
+	Memories(ctx context.Context, page string) (LeftMemories, error)
+	// DeleteMemory deletes a page of it for good, with what is under it.
+	DeleteMemory(ctx context.Context, id string) error
+	// BotDeleted gives up what the deleted bot filled: its seat at once,
+	// or at a later Sync where garam is not reached.
+	BotDeleted(ctx context.Context, bot string) error
 }
 
 type service struct {
@@ -109,6 +125,15 @@ type service struct {
 	pc PC
 	// turn holds one value while a Sync, an End or a Leave runs.
 	turn chan struct{}
+	// brought holds the registrations whose memory there is no more to
+	// bring over of until the app starts again. The turn guards it.
+	brought map[string]bool
+	// unwritten holds, by registration and page, the version of a page
+	// of memory that could not be written. The turn guards it.
+	unwritten map[string]int
+	// atGaram holds each bot some of whose memory garam still keeps, as
+	// the last walk of it found.
+	atGaram sync.Map
 }
 
 // NewService returns the Service over its parts, which tells the time
@@ -120,7 +145,7 @@ func NewService(
 	return &service{
 		repository: repository, platform: platform, hub: hub,
 		organizations: organizations, now: now, pc: pc,
-		turn: make(chan struct{}, 1),
+		turn: make(chan struct{}, 1), brought: map[string]bool{}, unwritten: map[string]int{},
 	}
 }
 

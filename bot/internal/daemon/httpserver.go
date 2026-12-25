@@ -443,7 +443,7 @@ func (h *handler) putMessage(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, fmt.Errorf("%w: %v", ErrInvalidRequest, err))
 		return
 	}
-	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content, given.Environment, given.Files)
+	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content, given.Environment, given.Files, given.Suggest)
 	if err != nil {
 		h.fail(w, r, err)
 		return

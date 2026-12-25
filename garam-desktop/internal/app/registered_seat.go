@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"slices"
@@ -23,6 +24,7 @@ type SeatPlace interface {
 	SetAccounts(ctx context.Context, name string, accounts []string) error
 	Daemon(ctx context.Context) (place.DaemonStatus, error)
 	StartOwed(ctx context.Context, name string) error
+	RequireSandbox(ctx context.Context, name string) error
 }
 
 var _ SeatPlace = (*place.Client)(nil)
@@ -42,6 +44,22 @@ func seatPC(id string) registeredbot.PC {
 		name = string(r[:128])
 	}
 	return registeredbot.PC{ID: id, Name: name}
+}
+
+// RequireSandbox implements registeredbot.Hub. A bot the daemon holds no
+// more runs nowhere.
+func (h registeredHub) RequireSandbox(ctx context.Context, bot string) error {
+	if h.seats == nil {
+		return nil
+	}
+	err := h.seats.RequireSandbox(ctx, bot)
+	if errors.Is(err, place.ErrNotFound) {
+		return nil
+	}
+	if errors.Is(err, place.ErrBotBusy) {
+		return fmt.Errorf("%w: %w", registeredbot.ErrBotBusy, err)
+	}
+	return err
 }
 
 // DeveloperMode implements registeredbot.Hub. A daemon that cannot be
@@ -68,7 +86,7 @@ func (h registeredHub) OldDaemon(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, listWait)
 	defer cancel()
 	daemon, err := h.seats.Daemon(ctx)
-	return err == nil && !daemon.DeveloperModeKnown
+	return err == nil && !daemon.KeepsSandboxed
 }
 
 // StartOwed implements registeredbot.Hub.
@@ -162,7 +180,7 @@ func (h registeredHub) CreateSeatBot(ctx context.Context, b registeredbot.SeatBo
 	id := seatBotID(b.Name, b.Key)
 	bot, err := h.participants.CreateBot(ctx, participant.NewBot{
 		ID: id, Name: b.Name, Role: RegisteredBotRole, SOUL: b.SOUL, Harness: b.Engine, Model: b.Model,
-		WorkspaceKind: participant.WorkspaceKind(b.WorkspaceKind), Look: look,
+		WorkspaceKind: participant.WorkspaceKind(b.WorkspaceKind), Look: look, Sandboxed: true,
 	})
 	if errors.Is(err, participant.ErrTaken) {
 		// An earlier try made it and stopped before it was kept.
@@ -171,17 +189,26 @@ func (h registeredHub) CreateSeatBot(ctx context.Context, b registeredbot.SeatBo
 	if err != nil {
 		return "", err
 	}
-	if b.Account == "" || h.seats == nil {
+	if h.seats == nil {
 		return bot.ID, nil
 	}
-	if err := h.seats.SetAccounts(ctx, bot.ID, []string{b.Account}); err != nil {
-		// A bot on another account than the chosen one is not kept.
+	err = h.seats.RequireSandbox(ctx, bot.ID)
+	if err != nil {
+		err = errorx.Wrap(err, "keep the bot in a sandbox")
+	} else if b.Account != "" {
+		if err = h.seats.SetAccounts(ctx, bot.ID, []string{b.Account}); err != nil {
+			err = errorx.Wrap(err, "put the bot on the chosen account")
+		}
+	}
+	if err != nil {
+		// A bot that may run with no sandbox, or on another account than
+		// the chosen one, is not kept.
 		if gone := h.participants.Retire(ctx, bot.ID); gone != nil {
 			slog.WarnContext(ctx, "a bot made for a seat could not be removed", "bot", bot.ID, "error", gone)
 		} else {
 			err = errors.Join(err, registeredbot.ErrBotGone)
 		}
-		return "", errorx.Wrap(err, "put the bot on the chosen account")
+		return "", err
 	}
 	return bot.ID, nil
 }

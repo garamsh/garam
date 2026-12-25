@@ -194,6 +194,16 @@ func (b *beside) Answer(ctx context.Context, m Message, outcome agent.Outcome, s
 	return nil
 }
 
+// suggested hands text to m's source, where that source posts one with its answer.
+func (b *beside) suggested(m Message, text string) bool {
+	source, err := b.owner(m)
+	if err != nil {
+		return false
+	}
+	taker, ok := source.(suggestionTaker)
+	return ok && taker.suggested(m, text)
+}
+
 func (b *beside) Done(ctx context.Context, m Message, outcome agent.Outcome) error {
 	source, err := b.owner(m)
 	if err != nil {

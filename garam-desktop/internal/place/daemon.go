@@ -24,6 +24,9 @@ type DaemonStatus struct {
 	// DeveloperMode is whether the host sandbox's workspaces run with
 	// no sandbox (PLACE-2), where DeveloperModeKnown.
 	DeveloperMode bool `json:"developerMode"`
+	// KeepsSandboxed says the daemon runs a Bot that requires a sandbox
+	// in no workspace without one (OBJ-10).
+	KeepsSandboxed bool `json:"-"`
 }
 
 // developerModeSince is the release whose place answer holds
@@ -53,6 +56,9 @@ func (c *Client) Daemon(ctx context.Context) (DaemonStatus, error) {
 	for _, v := range versions.Versions {
 		if v.Version == v1alpha1.Version && covers(v.SpecRelease, developerModeSince) {
 			status.DeveloperModeKnown, status.DeveloperMode = true, held.DeveloperMode
+		}
+		if v.Version == v1alpha1.Version && covers(v.SpecRelease, sandboxRequiredSince) {
+			status.KeepsSandboxed = true
 		}
 	}
 	return status, nil

@@ -194,6 +194,10 @@ func TestHeldPipe_KeepsSoManyRequestsAndSoMuchOfThem(t *testing.T) {
 	assert.False(t, theirs, "the answer is the runner's")
 	theirs, _ = hear(`{"id":8,"result":{}}`)
 	assert.True(t, theirs)
+	for _, event := range []string{"requestWillBeSent", "requestWillBeSentExtraInfo", "responseReceivedExtraInfo", "loadingFailed"} {
+		theirs, _ = hear(`{"method":"Network.` + event + `","sessionId":"one","params":{"requestId":"x","headers":{"Cookie":"c"}}}`)
+		assert.False(t, theirs, event)
+	}
 	h.answered("one", "0")
 	_, refusal = hear(paused("one", "next"))
 	assert.Empty(t, refusal, "one was answered")
@@ -382,6 +386,7 @@ func TestBrowserRunners_TheRealBrowsersCancelledRequestsAreNotToldAgain(t *testi
 	require.NoError(t, b.pipe.SetReadDeadline(time.Now().Add(300*time.Millisecond)))
 	said, _ := io.ReadAll(b)
 	held := strings.Count(string(said), `"Fetch.requestPaused"`)
+	assert.NotContains(t, string(said), `"method":"Network.`, "a request's headers and cookies")
 	assert.Positive(t, held)
 	assert.Less(t, held, 15, "those of the moment alone")
 }

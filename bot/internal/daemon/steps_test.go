@@ -25,7 +25,7 @@ func workingOn(t *testing.T, f *fixture) daemon.Service {
 	svc := f.start(t)
 	putBot(t, svc, "reviewer", "", "Reviews")
 	svc.SetHost(v1alpha1.HostRunning, "child-1", "")
-	_, err := svc.GiveMessage("reviewer", "m-1", "review", nil, nil)
+	_, err := svc.GiveMessage("reviewer", "m-1", "review", nil, nil, false)
 	require.NoError(t, err)
 	beginTask(t, svc, "t-1", "m-1")
 	return svc
@@ -137,7 +137,7 @@ func TestSteps_ATaskThatTakesTheMessageAgainCancelsWhatTheEarlierOneLeftRunning(
 func TestStopMessage_NamesTheMessageInTheAssignmentAcrossARestartAndNoOther(t *testing.T) {
 	f := newFixture(t)
 	svc := workingOn(t, f)
-	_, err := svc.GiveMessage("reviewer", "m-2", "then this", nil, nil)
+	_, err := svc.GiveMessage("reviewer", "m-2", "then this", nil, nil, false)
 	require.NoError(t, err)
 
 	_, err = svc.StopMessage("reviewer", "m-1")
@@ -197,7 +197,7 @@ func TestStopMessage_EndsAMessageThatWaits(t *testing.T) {
 	f := newFixture(t)
 	svc := f.start(t)
 	putBot(t, svc, "reviewer", "", "Reviews")
-	_, err := svc.GiveMessage("reviewer", "m-1", "review", nil, nil)
+	_, err := svc.GiveMessage("reviewer", "m-1", "review", nil, nil, false)
 	require.NoError(t, err)
 
 	stopped, err := svc.StopMessage("reviewer", "m-1")
@@ -418,7 +418,7 @@ func TestStopMessage_AnEndThatIsNotKeptLeavesTheMessage(t *testing.T) {
 	f := newFixture(t)
 	svc := f.start(t)
 	putBot(t, svc, "reviewer", "", "Reviews")
-	_, err := svc.GiveMessage("reviewer", "m-1", "review", nil, nil)
+	_, err := svc.GiveMessage("reviewer", "m-1", "review", nil, nil, false)
 	require.NoError(t, err)
 	restore := unwritable(t, f)
 

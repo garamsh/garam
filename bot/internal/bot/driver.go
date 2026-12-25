@@ -95,6 +95,9 @@ type DriverConfig struct {
 	Logger       *slog.Logger
 	// TracerProvider makes each task's span. Nil, it is the process's (otel.GetTracerProvider).
 	TracerProvider trace.TracerProvider
+	// Suggestions hands what a harness suggests the person says next to whoever gave the message, which
+	// its source does not answer itself. Nil, no message a daemon gave asks for one.
+	Suggestions func(ctx context.Context, message, text string) error
 }
 
 // EnvironmentSource answers the variables the task of the message whose identifier is message is
@@ -194,6 +197,9 @@ type Driver struct {
 	stopped bool
 	// span is the current message's task's span, ended with it.
 	span trace.Span
+	// suggestion is what the current run's harness suggests the person says next. It is held here until
+	// the message ends, and is written to no record, status or log line.
+	suggestion string
 
 	mu     sync.Mutex
 	status SessionStatus
@@ -770,6 +776,9 @@ func (d *Driver) note(events []agent.Event) {
 			if event.Type == agent.EventUsage && event.Usage != nil {
 				d.cfg.Tasks.Usage(*event.Usage)
 			}
+			if event.Type == agent.EventSuggestion {
+				d.suggestion = event.Text
+			}
 		}
 		if event.Type == agent.EventConversationStarted {
 			d.anew[event.Task] = true
@@ -954,7 +963,7 @@ func (d *Driver) askAgain(ctx context.Context) (bool, error) {
 		if record.Retry == RetryRun {
 			d.attempt = record.Attempt
 			d.cfg.Logger.Info("task failed at an account; run again", "task", m.ID, "attempt", d.attempt)
-			d.run = taskRun(m.ID, d.attempt)
+			d.run, d.suggestion = taskRun(m.ID, d.attempt), ""
 			d.given, d.refused, d.reported = false, 0, false
 			d.steps, d.stopped = runSteps{}, false
 			d.cfg.Tasks.TaskStarted(summaryOf(m), m.ID)
@@ -1072,16 +1081,32 @@ func (d *Driver) give(ctx context.Context) error {
 		}
 		task.Model = model
 	}
+	// An adapter before 0.18.0 refuses the member (WIRE-1), and gives no suggestion.
+	if releaseAtLeast(d.release, 0, 18) {
+		var err error
+		if task.Suggest, err = d.asksSuggestion(); err != nil {
+			return err
+		}
+	}
 	body, err := json.Marshal(task)
 	if err != nil {
 		return err
 	}
 	_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
 	var refused *adapterRefusal
+	if errors.As(err, &refused) && refused.Code == agent.CodeConflict && releaseAtLeast(d.release, 0, 18) {
+		// An earlier process may have given the turn with the other answer to whether it asks for a
+		// suggestion, which is nothing else of the turn.
+		task.Suggest = !task.Suggest
+		if body, err = json.Marshal(task); err != nil {
+			return err
+		}
+		_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
+	}
 	if errors.As(err, &refused) && refused.Code == agent.CodeConflict && task.Conversation != "" {
 		// The adapter may hold the turn as an earlier process gave it, before garam or that process named
 		// conversations: it is the same turn, whose end is waited for as any other's.
-		task.Conversation = ""
+		task.Conversation, task.Suggest = "", false
 		if body, err = json.Marshal(task); err != nil {
 			return err
 		}
@@ -1254,6 +1279,8 @@ func (d *Driver) take(ctx context.Context) (Message, error) {
 // finish records the current message's end and acknowledges it to the source.
 func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	m := *d.current
+	// Before the record says the task is done, so a client that reads it done finds the suggestion.
+	d.handSuggestion(ctx, m, outcome)
 	if err := d.keep(m.ID, outcome); err != nil {
 		return err
 	}
@@ -1293,9 +1320,48 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	d.told[d.run] = true
 	endTask(d.span, outcome)
 	d.current, d.span, d.given, d.refused, d.run, d.attempt, d.reported = nil, nil, false, 0, "", 0, false
-	d.called, d.cutAt = false, time.Time{}
+	d.called, d.cutAt, d.suggestion = false, time.Time{}, ""
 	d.steps, d.stopped = runSteps{}, false
 	return nil
+}
+
+// suggestionTaker is a source that posts the suggestion of its own message's task with the answer, and
+// answers whether m is one of its own.
+type suggestionTaker interface {
+	suggested(m Message, text string) bool
+}
+
+// asksSuggestion reports whether the current message asks for a suggestion: its source says so, or, for
+// a message a daemon gave, the message's record does.
+func (d *Driver) asksSuggestion() (bool, error) {
+	if d.current.suggest || d.cfg.Records == nil || d.cfg.Suggestions == nil || !ValidTaskID(d.current.ID) {
+		return d.current.suggest, nil
+	}
+	record, err := d.cfg.Records.Get(d.current.ID)
+	if errors.Is(err, ErrNoMessage) {
+		return false, nil
+	}
+	return record.Suggest, err
+}
+
+// handSuggestion hands on the suggestion of a completed task, to the source that answers the message or
+// to whoever gave it. One that cannot be handed on is dropped: nothing waits for it.
+func (d *Driver) handSuggestion(ctx context.Context, m Message, outcome agent.Outcome) {
+	text := d.suggestion
+	d.suggestion = ""
+	// An adapter is not trusted to hold to SUGG-1's bounds.
+	if outcome != agent.OutcomeCompleted || !agent.ShowableSuggestion(text) {
+		return
+	}
+	if taker, ok := d.cfg.Messages.(suggestionTaker); ok && taker.suggested(m, text) {
+		return
+	}
+	if d.cfg.Suggestions == nil {
+		return
+	}
+	if err := d.cfg.Suggestions(ctx, m.ID, text); err != nil {
+		d.cfg.Logger.Warn("the next-message suggestion was not handed on", "task", m.ID, "error", err)
+	}
 }
 
 // tracerName names the spans the driver makes.

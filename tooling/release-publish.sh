@@ -68,6 +68,14 @@ if test -n "$pin"; then
 		}
 fi
 
+# What an app updates itself from is held to the public key alone, as
+# the app holds it: a release without one, or with one no app would take,
+# is not published.
+"$here/update-bundle.sh" check "$dist" "$version" ||
+	{
+		echo 'release-publish: the update is not one an app would take: nothing published' >&2; exit 1
+	}
+
 for file in "$dist"/*; do
 	url=$RELEASES_PUBLIC/garam/$version/${file##*/}
 	read_public /dev/null "$url" --head

@@ -65,6 +65,23 @@ type server struct {
 	moved     []registeredbot.PC
 	// atAccept runs as the server takes an acceptance.
 	atAccept func()
+	// removed holds the bots taken out, and removeErr refuses it.
+	removed   []string
+	removeErr error
+	moveLost  error
+}
+
+func (s *server) Remove(_ context.Context, _, _, slug string) error {
+	if s.removeErr != nil {
+		return s.removeErr
+	}
+	s.removed = append(s.removed, slug)
+	for i := range s.seats {
+		if s.seats[i].Slug == slug {
+			s.seats[i].State = registeredbot.SeatRemoved
+		}
+	}
+	return nil
 }
 
 func (s *server) Seats(context.Context) ([]registeredbot.Seat, error) {
@@ -81,7 +98,11 @@ func (s *server) Accept(_ context.Context, _, request string, _ registeredbot.Ac
 
 func (s *server) Move(_ context.Context, _, _, _, _ string, pc registeredbot.PC) (registeredbot.Seat, error) {
 	s.moved = append(s.moved, pc)
-	return s.answer, nil
+	if s.moveLost != nil {
+		// Applied, and the answer lost.
+		s.seats = []registeredbot.Seat{s.answer}
+	}
+	return s.answer, s.moveLost
 }
 
 // The routes of before are not read for a seat's bot.
@@ -105,6 +126,10 @@ type pc struct {
 	gone bool
 	// old says the daemon is too old to say what it runs bots in.
 	old bool
+	// sandboxed holds the bots made to require a sandbox, and
+	// sandboxErr answers that.
+	sandboxed  []string
+	sandboxErr error
 	// startedOwed holds the bots asked to be started again, which
 	// startErr answers.
 	startedOwed []string
@@ -112,6 +137,11 @@ type pc struct {
 }
 
 func (p *pc) OldDaemon(context.Context) bool { return p.old }
+
+func (p *pc) RequireSandbox(_ context.Context, bot string) error {
+	p.sandboxed = append(p.sandboxed, bot)
+	return p.sandboxErr
+}
 
 func (p *pc) StartOwed(_ context.Context, bot string) error {
 	p.startedOwed = append(p.startedOwed, bot)
@@ -411,6 +441,9 @@ func TestMayStart_SaysADaemonTooOldToAnswerIsToBeUpdated(t *testing.T) {
 	silent := seats(keeping(inSeat()), &server{}, &pc{unknown: true})
 
 	assert.ErrorIs(t, old.MayStart(t.Context(), "b1"), registeredbot.ErrDaemonOld)
+	// One that says it runs in a sandbox and keeps none to it.
+	keeps := seats(keeping(inSeat()), &server{}, &pc{old: true})
+	assert.ErrorIs(t, keeps.MayStart(t.Context(), "b1"), registeredbot.ErrDaemonOld)
 	assert.ErrorIs(t, silent.MayStart(t.Context(), "b1"), registeredbot.ErrDeveloperMode)
 }
 
@@ -525,4 +558,149 @@ func TestSync_TakesTheOwnersConnectorsFromABotAndKeepsTellingThemUntilSeen(t *te
 	assert.Equal(t, []registeredbot.Given{mail}, repository.all["r1"].Withheld, "it was not on the screen")
 	require.NoError(t, service.SeenWithheld(t.Context(), "r1", []registeredbot.Given{mail}))
 	assert.Empty(t, repository.all["r1"].Withheld)
+}
+
+func TestBotDeleted_TakesTheBotOutOfItsSeatOrTheNextSyncDoes(t *testing.T) {
+	for name, down := range map[string]error{"at once": nil, "once garam is reached": errors.New("unreachable")} {
+		t.Run(name, func(t *testing.T) {
+			repository, h := keeping(inSeat()), &pc{}
+			s := &server{seats: []registeredbot.Seat{filled(&thisPC)}, removeErr: down}
+			service := seats(repository, s, h)
+
+			err := service.BotDeleted(t.Context(), "b1")
+			assert.Equal(t, down != nil, err != nil)
+			assert.True(t, repository.all["r1"].Gone)
+			if down != nil {
+				require.Error(t, service.Sync(t.Context()))
+				assert.Equal(t, registeredbot.StateActive, repository.all["r1"].State)
+				assert.Empty(t, h.named, "nothing is done for a bot that is gone")
+				s.removeErr = nil
+			}
+
+			// The first may give the seat up, and the next reads it so.
+			require.NoError(t, service.Sync(t.Context()))
+			require.NoError(t, service.Sync(t.Context()))
+			assert.Equal(t, []string{"bot-s1"}, s.removed)
+			assert.Equal(t, registeredbot.StateEnded, repository.all["r1"].State)
+		})
+	}
+}
+
+func TestBotDeleted_LeavesTheSeatsOfOtherBots(t *testing.T) {
+	repository := keeping(inSeat())
+	s := &server{seats: []registeredbot.Seat{filled(&thisPC)}}
+
+	require.NoError(t, seats(repository, s, &pc{}).BotDeleted(t.Context(), "another"))
+
+	assert.Empty(t, s.removed)
+	assert.False(t, repository.all["r1"].Gone)
+}
+
+func TestBotDeleted_LeavesASeatThatRunsOnAnotherPC(t *testing.T) {
+	elsewhere := registeredbot.PC{ID: "pc-2", Name: "laptop"}
+	for name, paused := range map[string]registeredbot.Paused{"known": registeredbot.PausedElsewhere, "not yet read": ""} {
+		t.Run(name, func(t *testing.T) {
+			r := inSeat()
+			r.Paused = paused
+			repository := keeping(r)
+			s := &server{seats: []registeredbot.Seat{filled(&elsewhere)}}
+			service := seats(repository, s, &pc{})
+			require.NoError(t, service.BotDeleted(t.Context(), "b1"))
+
+			require.NoError(t, service.Sync(t.Context()))
+
+			assert.Empty(t, s.removed)
+		})
+	}
+}
+
+func TestBotDeleted_TakesNothingOutOfASeatItCannotRead(t *testing.T) {
+	repository := keeping(inSeat())
+	s := &server{seats: []registeredbot.Seat{filled(&thisPC)}, err: errors.New("unreachable")}
+	service := seats(repository, s, &pc{})
+
+	require.Error(t, service.BotDeleted(t.Context(), "b1"))
+	assert.Empty(t, s.removed)
+
+	s.err = nil
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, []string{"bot-s1"}, s.removed)
+}
+
+func TestBring_MakesANewBotForASeatWhoseBotWasDeletedHere(t *testing.T) {
+	elsewhere := registeredbot.PC{ID: "pc-2", Name: "laptop"}
+	r := inSeat()
+	r.Bot, r.Gone, r.Paused = "old", true, registeredbot.PausedElsewhere
+	repository, h := keeping(r), &pc{}
+	s := &server{seats: []registeredbot.Seat{filled(&elsewhere)}, answer: filled(&thisPC)}
+
+	require.NoError(t, seats(repository, s, h).Bring(t.Context(), "acme", "s1", registeredbot.Choice{Engine: "claude-code"}))
+
+	assert.Empty(t, s.removed)
+	require.Len(t, h.made, 1)
+	assert.False(t, repository.all["r1"].Gone)
+	assert.Equal(t, "b1", repository.all["r1"].Bot, "the one made now, not the deleted one")
+}
+
+func TestSync_KeepsASeatWhoseMoveHereLostItsAnswer(t *testing.T) {
+	elsewhere := registeredbot.PC{ID: "pc-2", Name: "laptop"}
+	r := inSeat()
+	r.Bot, r.Gone, r.Paused = "old", true, registeredbot.PausedElsewhere
+	repository, h := keeping(r), &pc{}
+	s := &server{seats: []registeredbot.Seat{filled(&elsewhere)}, answer: filled(&thisPC),
+		moveLost: errors.New("the line dropped")}
+	service := seats(repository, s, h)
+	require.Error(t, service.Bring(t.Context(), "acme", "s1", registeredbot.Choice{Engine: "claude-code"}))
+
+	require.NoError(t, service.Sync(t.Context()))
+
+	assert.Empty(t, s.removed)
+	require.Len(t, h.made, 1)
+	assert.Equal(t, "b1", repository.all["r1"].Bot)
+}
+
+func TestSandboxSeats_KeepsEachSeatsBotSandboxedOrRefuses(t *testing.T) {
+	second := inSeat()
+	second.ID, second.Seat, second.Slug, second.Bot = "r2", "s2", "bot-s2", "b2"
+	unseated := inSeat()
+	unseated.ID, unseated.Seat, unseated.Slug, unseated.Bot = "r3", "", "reg-3", "b3"
+	for name, c := range map[string]struct {
+		h         pc
+		sandboxed []string
+		err       error
+	}{
+		"each":             {sandboxed: []string{"b1", "b2"}},
+		"a daemon too old": {h: pc{old: true}, err: registeredbot.ErrDaemonOld},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := c.h
+			service := seats(keeping(inSeat(), second, unseated), &server{}, &h)
+
+			err := service.SandboxSeats(t.Context())
+
+			assert.ErrorIs(t, err, c.err)
+			assert.ElementsMatch(t, c.sandboxed, h.sandboxed)
+		})
+	}
+}
+
+func TestSync_KeepsASeatsBotSandboxedWhereGaramCannotBeRead(t *testing.T) {
+	h := &pc{}
+	service := seats(keeping(inSeat()), &server{err: errors.New("no route")}, h)
+
+	require.Error(t, service.Sync(t.Context()))
+
+	assert.Equal(t, []string{"b1"}, h.sandboxed)
+}
+
+// A bot a change is under way for is asked again at the next sync, and
+// the rest of this one goes on. The developer-mode switch is refused.
+func TestSync_LeavesABusySeatBotToTheNextSync(t *testing.T) {
+	h := &pc{sandboxErr: registeredbot.ErrBotBusy}
+	service := seats(keeping(inSeat()), &server{seats: []registeredbot.Seat{filled(&thisPC)}}, h)
+
+	require.NoError(t, service.Sync(t.Context()))
+	assert.ErrorIs(t, service.SandboxSeats(t.Context()), registeredbot.ErrBotBusy)
+	assert.NoError(t, service.Remove(t.Context(), "acme", "s1"))
+	assert.Equal(t, []string{"b1", "b1"}, h.sandboxed)
 }

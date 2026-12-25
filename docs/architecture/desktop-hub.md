@@ -936,10 +936,9 @@ hub decides is how a bot reaches them:
 - Every bot is served the Cowork's tools in its own Cowork
   (`bottool.Coworks`): a personal bot the personal Cowork through
   `bottool.PersonalCowork` over the disk store, as its participant, on
-  every node but the trash's and another bot's memory; a registered bot
-  its organization's through `account.BotCowork`, with a delegated token,
-  as the board is. Each bot
-  keeps its own drawer `.memory/<participant id>` on this PC
+  every node but the trash's and another bot's memory; a registered bot,
+  its memory apart, its organization's through `account.BotCowork`, with
+  a delegated token, as the board is. Each bot keeps its own drawer `.memory/<participant id>` on this PC
   (`.memory/<slug>` on the
   platform), which only it writes and the owner reads. No write wakes a
   bot it mentions or names (ADR 0377 decision 12). `MeetingWakes` sweeps
@@ -1160,8 +1159,62 @@ hub decides is how a bot reaches them:
     no new line of a bot's memory.
   - What a bot registered with an organization reads of others' mail and
     tasks is noted as a request to act on only as its owner said.
-  - **Not built:** the screens; a seat on an engine by API key; the
-    memory tools answered on the PC.
+  - A registered bot's memory is kept on this PC, in its drawer
+    `.memory/<participant id>` of the personal Cowork, and `recall`,
+    `read_memory`, `remember`, `revise_memory` and `forget` are answered
+    there (`bottool.MemoryHere`). On a PC that keeps no Cowork they
+    reach the organization's.
+  - Each sync brings over what garam held of it: the pages are read with
+    the bot's token, written under the identifiers they had, and named
+    to `forgetMovedMemory` with the version written, those under a page
+    before it. So a stop between the two writes nothing twice. The tree
+    here holds one drawer under the bot's own: a top page with pages
+    under it becomes that drawer, and all below it goes in it, named by
+    its path. A page with a file, values or a sheet stays at garam, as
+    does one that changed both there and here; the bot reads neither,
+    `recall` ends by saying that some memory is left there, and
+    `MemoryAtGaram` answers `unread`.
+  - The PC keeps which pages it wrote, and a file for each page of
+    memory deleted for good here, so that one the bot forgot before garam heard is
+    named to garam and not written again. A page written before that is
+    not held and has no such file, as where a file does not open or the
+    folder is another, stays at garam.
+  - garam lists a page's first 200 children, so a sync reads again while
+    pages leave, and stops where a page said to be deleted is listed
+    again. A page the store refuses for what it holds is left, at its
+    second refusal, until the app starts again; any other failure ends
+    the walk and the next sync tries again.
+  - Nothing is brought to a bot that is stopped or deleted. Deleting a
+    bot that fills a seat on this PC takes it out of the seat, at a later
+    sync where garam is not reached, and not where the seat by then runs
+    on another PC.
+  - A seat's bot requires a sandbox (`bot.garam.sh/sandbox-required`,
+    bot interfaces OBJ-10), so the daemon runs it in no workspace of
+    developer mode, the app open or not. It is written when the bot is
+    made, by each sync for one made before, and before
+    `SetDeveloperMode` turns developer mode on, which changes nothing
+    where it cannot be. A sync waits for no change of a bot: one that
+    has a change under way and does not require a sandbox yet is left to
+    the next sync, and turning developer mode on is refused until then.
+    A daemon earlier than 0.29.0 keeps the
+    annotation and runs the bot: there no seat's bot is made or started
+    from the app, developer mode is not turned on from it while a seat
+    has a bot, and one turned on outside the app is stopped only by the
+    app's next sync.
+  - The app's `MemoryAtGaram` and `DeleteMemoryAtGaram` read and delete
+    what garam still keeps of the owner's bots, an organization they
+    left included.
+  - Who keeps the organization's seats reads and changes them through
+    `SeatAdminService`, whose port is `organization.SeatDirectory` and
+    adapter `account.SeatAdmin`. It decides nothing: the platform's
+    refusal is the error. A seat's teams are set as one list, and after
+    it is written the listed rights of every team not in it, whose name
+    the account may read, are taken off and those of each team in it
+    added. A right left listed would be given with the seat, so failing
+    to take one off is `organization.rights_left`, which the same call
+    finishes. A seat made while adding them fails is answered as made,
+    with `teamsFailed`.
+  - **Not built:** the screens; a seat on an engine by API key.
 - A joined organization is shown a registered bot and no other: a
   registered bot is a second local bot made from a SOUL, and the
   owner's own bots are never shown

@@ -103,14 +103,15 @@ export function useSeatCount(
   core: Core | undefined,
   shown: string | undefined,
   orgs = "",
+  account = "",
 ) {
   const read = useCallback(async () => {
     const [mine, applied] = await Promise.all([
       answeredInTime(core!.seats()),
-      readApplications(core!, orgs ? orgs.split(" ") : []),
+      readApplications(core!, account, orgs ? orgs.split(" ") : []),
     ]);
     return mine.filter(seatWaits).length + applied.list.length;
-  }, [core, orgs]);
+  }, [core, orgs, account]);
   return useMenuCount(core && read, shown, SEATS_CHANGED);
 }
 

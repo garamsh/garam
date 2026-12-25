@@ -431,13 +431,20 @@ function InboxOf({
     useCallback(
       () =>
         keeper
-          ? readApplications(keeper, keptOrgs ? keptOrgs.split(" ") : [])
+          ? readApplications(
+              keeper,
+              account ?? "",
+              keptOrgs ? keptOrgs.split(" ") : [],
+            )
           : noApplications(),
-      [keeper, keptOrgs],
+      [keeper, keptOrgs, account],
     ),
   );
   const seatsEnv = useSeatsEnv();
-  const seatPort = useMemo(() => keeper && seatsPort(keeper), [keeper]);
+  const seatPort = useMemo(
+    () => keeper && seatsPort(keeper, account),
+    [keeper, account],
+  );
   const calls = cowork?.tasks;
   const alone = useOrgsAlone(
     useCallback(

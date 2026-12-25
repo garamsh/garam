@@ -151,7 +151,7 @@ export function Teams({
   // read of the seats.
   const why = useCallback((error: unknown) => message(error, t), [t]);
   const seatsEnv = useSeatsEnv();
-  const seatPort = useMemo(() => seatsPort(core), [core]);
+  const seatPort = useMemo(() => seatsPort(core, account), [core, account]);
   const { seats, list, dialog } = useTeamSeats(seatsEnv, seatPort, screen.org);
   const env = useMemo(
     () => ({

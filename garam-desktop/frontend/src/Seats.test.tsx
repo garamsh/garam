@@ -79,7 +79,7 @@ test("who manages the organization adds a seat", async () => {
   fireEvent.click(within(form).getByRole("button", { name: "Add seat" }));
 
   await waitFor(() =>
-    expect(createSeat).toHaveBeenCalledWith("o1", {
+    expect(createSeat).toHaveBeenCalledWith("", "o1", {
       terms: { name: "Reception", job: "", instructions: "Answer callers." },
       about: "",
       teams: [],
@@ -109,7 +109,7 @@ test("writes to the bot in a seat, which has no chat", async () => {
   fireEvent.click(within(form).getByRole("button", { name: "Send" }));
 
   await waitFor(() =>
-    expect(mailSeat).toHaveBeenCalledWith("o1", "s1", "Close at six."),
+    expect(mailSeat).toHaveBeenCalledWith("", "o1", "s1", "Close at six."),
   );
 });
 
@@ -206,7 +206,7 @@ test("answers the screens in their own shapes", async () => {
     instructions: "Watch.",
   });
   await port.deleteSeat("o1", "s1", 3);
-  expect(deleteSeat).toHaveBeenCalledWith("o1", "s1", 3, "");
+  expect(deleteSeat).toHaveBeenCalledWith("", "o1", "s1", 3, "");
 });
 
 // An app from before the seats learns of an approval from its
@@ -246,4 +246,24 @@ test("an application of an older app is approved by its registration while the o
   await older("requested", 2).approve("o1", "r1", 2, ["x"]);
   expect(approveBot).toHaveBeenCalledTimes(1);
   expect(approveSeatApplication).toHaveBeenCalledTimes(3);
+});
+
+test("instructions are changed over the version that was read, by the account shown", async () => {
+  const changeSeatTerms = vi.fn<Core["changeSeatTerms"]>(async () => {});
+  const port = seatsPort(
+    stubCore({
+      orgSeatTerms: async () => ({
+        version: 4,
+        terms: { name: "Night desk", job: "" },
+      }),
+      changeSeatTerms,
+    }),
+    "u1",
+  );
+  const next = { name: "Night desk", job: "", instructions: "Watch." };
+
+  await port.terms("o1", "s1");
+  await port.changeTerms("o1", "s1", 3, next);
+
+  expect(changeSeatTerms).toHaveBeenCalledWith("u1", "o1", "s1", 4, next);
 });

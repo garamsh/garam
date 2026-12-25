@@ -9,10 +9,13 @@ import type { Core } from "./place";
 import { answeredInTime } from "./tasks";
 
 // The desktop's answers to the seats' screens, each read given its time.
-export function seatsPort(core: Core): SeatsPort {
+export function seatsPort(core: Core, account = ""): SeatsPort {
+  // The version of each seat's terms as they were last read, which a
+  // change of them is written over, not the list's.
+  const read = new Map<string, number>();
   return {
     seats: async (org) =>
-      (await answeredInTime(core.orgSeats(org))).map((seat) => ({
+      (await answeredInTime(core.orgSeats(account, org))).map((seat) => ({
         ...seat,
         state: seat.state as string as SeatState,
         teams: seat.teams ?? [],
@@ -21,12 +24,20 @@ export function seatsPort(core: Core): SeatsPort {
         request: seat.request ?? undefined,
         waiting: seat.waiting ?? undefined,
       })),
-    terms: (org, seat) => answeredInTime(core.orgSeatTerms(org, seat)),
+    terms: async (org, seat) => {
+      const { version, terms } = await answeredInTime(
+        core.orgSeatTerms(account, org, seat),
+      );
+      read.set(seat, version);
+      return terms;
+    },
     rights: async (org, seat) =>
-      (await answeredInTime(core.orgSeatRights(org, seat))).map((right) => ({
-        ...right,
-        kind: right.kind as SeatRightKind,
-      })),
+      (await answeredInTime(core.orgSeatRights(account, org, seat))).map(
+        (right) => ({
+          ...right,
+          kind: right.kind as SeatRightKind,
+        }),
+      ),
     members: async (org) =>
       ((await answeredInTime(core.members(org))) ?? []).map((member) => ({
         id: member.id,
@@ -46,8 +57,10 @@ export function seatsPort(core: Core): SeatsPort {
       return answer?.decision !== "deny";
     },
     // What the seat is for serves as its introduction too.
-    create: (org, draft) => core.createSeat(org, { ...draft, about: "" }),
-    setTeams: (org, seat, teams) => core.setSeatTeams(org, seat, teams),
+    create: (org, draft) =>
+      core.createSeat(account, org, { ...draft, about: "" }),
+    setTeams: (org, seat, teams) =>
+      core.setSeatTeams(account, org, seat, teams),
     apply: (org, of) =>
       core.applyForSeat(
         org,
@@ -58,24 +71,40 @@ export function seatsPort(core: Core): SeatsPort {
     withdraw: (org, request, version) =>
       core.withdrawSeatApplication(org, request, version),
     changeTerms: (org, seat, version, terms) =>
-      core.changeSeatTerms(org, seat, version, terms),
-    setShown: (org, seat, shown) => core.showSeatInstructions(org, seat, shown),
+      core.changeSeatTerms(
+        account,
+        org,
+        seat,
+        read.get(seat) ?? version,
+        terms,
+      ),
+    setShown: (org, seat, shown) =>
+      core.showSeatInstructions(account, org, seat, shown),
     ask: (org, seat, member, version, rights) =>
-      core.askForSeat(org, seat, member, version, rights),
+      core.askForSeat(account, org, seat, member, version, rights),
     takeBack: (org, request, version) =>
-      core.takeBackSeatRequest(org, request, version),
+      core.takeBackSeatRequest(account, org, request, version),
     // Rights that were confirmed are given by the seat's approval alone.
     approve: async (org, request, version, rights) => {
-      if (rights.length || !(await approveOlder(core, org, request, version)))
-        await core.approveSeatApplication(org, request, version, rights);
+      if (
+        rights.length ||
+        !(await approveOlder(core, account, org, request, version))
+      )
+        await core.approveSeatApplication(
+          account,
+          org,
+          request,
+          version,
+          rights,
+        );
     },
     refuse: (org, request, version) =>
-      core.refuseSeatApplication(org, request, version),
-    removeBot: (org, seat, bot) => core.removeSeatBot(org, seat, bot),
-    mail: (org, seat, body) => core.mailSeat(org, seat, body),
+      core.refuseSeatApplication(account, org, request, version),
+    removeBot: (org, seat, bot) => core.removeSeatBot(account, org, seat, bot),
+    mail: (org, seat, body) => core.mailSeat(account, org, seat, body),
     // An empty seat names no bot, which the core takes as none.
     deleteSeat: (org, seat, version, bot) =>
-      core.deleteSeat(org, seat, version, bot ?? ""),
+      core.deleteSeat(account, org, seat, version, bot ?? ""),
   };
 }
 
@@ -86,11 +115,12 @@ export function seatsPort(core: Core): SeatsPort {
 // (garam-server ADR-0393).
 async function approveOlder(
   core: Core,
+  account: string,
   org: string,
   request: string,
   version: number,
 ) {
-  const seats = await answeredInTime(core.orgSeats(org));
+  const seats = await answeredInTime(core.orgSeats(account, org));
   const seat = seats.find((s) => s.request?.id === request);
   if (!seat) return false;
   const slug = `reg-${seat.id.slice(seat.id.lastIndexOf("/") + 1)}`;

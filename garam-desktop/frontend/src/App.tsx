@@ -363,6 +363,7 @@ function Screens({ core }: { core: Core }) {
     signedIn ? core : undefined,
     shown,
     orgs.map((one) => one.id).join(" "),
+    person?.id,
   );
   const { count: unread, read: unreadChats } = useUnreadChats(
     core,

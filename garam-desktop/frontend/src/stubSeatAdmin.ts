@@ -3,7 +3,7 @@ import type { SeatAdminCore } from "./seatAdmin";
 // An organization with no seat, for a test to override.
 export const stubSeatAdmin: SeatAdminCore = {
   orgSeats: async () => [],
-  orgSeatTerms: async () => ({ name: "", job: "" }),
+  orgSeatTerms: async () => ({ version: 1, terms: { name: "", job: "" } }),
   orgSeatRights: async () => [],
   createSeat: async () => ({ teamsFailed: false }),
   changeSeatTerms: async () => {},

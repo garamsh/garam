@@ -210,6 +210,6 @@ test("answers an application for a seat the person keeps", async () => {
     await screen.findByRole("button", { name: "Refuse application" }),
   );
   await waitFor(() =>
-    expect(refuseSeatApplication).toHaveBeenCalledWith("o1", "r7", 2),
+    expect(refuseSeatApplication).toHaveBeenCalledWith("", "o1", "r7", 2),
   );
 });

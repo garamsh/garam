@@ -17,9 +17,10 @@ export interface Application {
 // them could not be read, which leaves the others standing.
 export async function readApplications(
   core: Core,
+  account: string,
   orgs: string[],
 ): Promise<{ list: Application[]; failure?: unknown }> {
-  const port = seatsPort(core);
+  const port = seatsPort(core, account);
   const read = await Promise.allSettled(
     orgs.map(async (org) => {
       // A question that fails is no refusal.

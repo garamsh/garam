@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"os"
+	"strconv"
 	"sync/atomic"
 	"time"
 )
@@ -102,11 +103,19 @@ func (h *holder) RoundTrip(r *http.Request) (*http.Response, error) {
 	for waits := false; ; waits = true {
 		response, taken, err := h.try(r)
 		refused := err == nil && response.StatusCode == http.StatusUnauthorized
-		if taken || err == nil && !refused || errors.Is(err, fs.ErrNotExist) || r.Context().Err() != nil {
+		after, full := h.poll, false
+		if err == nil && response.StatusCode == http.StatusTooManyRequests {
+			// As many calls of the Bot wait there as may.
+			seconds, bad := strconv.Atoi(response.Header.Get("Retry-After"))
+			if full = bad == nil && seconds > 0; full {
+				after = time.Duration(seconds) * time.Second
+			}
+		}
+		if taken || err == nil && !refused && !full || errors.Is(err, fs.ErrNotExist) || r.Context().Err() != nil {
 			return response, err
 		}
 		if !waits {
-			h.log.Info("a tool's server is away, and the request waits for it", "refused", refused, "error", err)
+			h.log.Info("a tool's server is away or full, and the request waits for it", "refused", refused, "full", full, "error", err)
 		}
 		select {
 		case <-limit.C:
@@ -116,7 +125,7 @@ func (h *holder) RoundTrip(r *http.Request) (*http.Response, error) {
 				_ = response.Body.Close()
 			}
 			return nil, r.Context().Err()
-		case <-time.After(h.poll):
+		case <-time.After(after):
 		}
 		if response != nil {
 			_ = response.Body.Close()

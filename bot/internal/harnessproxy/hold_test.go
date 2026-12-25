@@ -240,6 +240,44 @@ func TestStartSocket_TheBodyWaitsForAServerThatAsksLate(t *testing.T) {
 	assert.Zero(t, unasked.Load())
 }
 
+// full serves a server that answers 429 the first times, after as Retry-After says, and then takes the call.
+func (s *tool) full(t *testing.T, times int32, after string) *atomic.Int32 {
+	t.Helper()
+	listener, err := net.Listen("unix", s.socket)
+	require.NoError(t, err)
+	asked := &atomic.Int32{}
+	server := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if asked.Add(1) <= times {
+			w.Header().Set("Retry-After", after)
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		_, _ = w.Write(body)
+	})}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+
+	return asked
+}
+
+func TestStartSocket_ACallThatFindsTheServerFullIsMadeAsItSays(t *testing.T) {
+	s := newTool(t)
+	asked := s.full(t, 1, "1")
+	start := time.Now()
+	assert.Equal(t, answer{status: http.StatusOK, body: "call"}, answered(t, s.send(t.Context(), t, time.Minute)))
+	assert.EqualValues(t, 2, asked.Load())
+	assert.GreaterOrEqual(t, time.Since(start), time.Second)
+
+	s = newTool(t)
+	s.full(t, 100, "1")
+	assert.Equal(t, http.StatusTooManyRequests, answered(t, s.send(t.Context(), t, 50*time.Millisecond)).status, "it waits no longer than its limit")
+	s = newTool(t)
+	asked = s.full(t, 100, "")
+	assert.Equal(t, http.StatusTooManyRequests, answered(t, s.send(t.Context(), t, time.Minute)).status, "one that says no time is an answer")
+	assert.EqualValues(t, 1, asked.Load())
+}
+
 func TestHolder_SendsNoBodyThatWasNotAskedFor(t *testing.T) {
 	s := newTool(t)
 	sent, unasked := s.slow(t, 300*time.Millisecond)

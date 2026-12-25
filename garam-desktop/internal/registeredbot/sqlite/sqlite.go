@@ -27,7 +27,7 @@ func New(db *sql.DB) *Repository {
 
 // The column removed holds Disconnected: an earlier release deleted the
 // bot in the clean-up it records.
-const columns = "id, organization, slug, name, soul, soul_version, state, COALESCE(bot, ''), isolation, ai_engine, ai_company, ai_model, ai_told_at, workspace_kind, removed, halted, created_at, ended_at, seat, personal, paused, withheld"
+const columns = "id, organization, slug, name, soul, soul_version, state, COALESCE(bot, ''), isolation, ai_engine, ai_company, ai_model, ai_told_at, workspace_kind, removed, halted, created_at, ended_at, seat, personal, paused, withheld, bot_gone"
 
 // Add implements registeredbot.Repository.
 func (r *Repository) Add(ctx context.Context, g registeredbot.Registration) error {
@@ -104,9 +104,9 @@ func (r *Repository) Save(ctx context.Context, g registeredbot.Registration) err
 		return errorx.Wrap(err, "keep the registration")
 	}
 	res, err := r.db.ExecContext(ctx, "UPDATE registered_bots SET name = ?, soul = ?, soul_version = ?, state = ?, "+
-		"bot = ?, isolation = ?, ai_engine = ?, ai_company = ?, ai_model = ?, ai_told_at = ?, workspace_kind = ?, removed = ?, halted = ?, ended_at = ?, seat = ?, personal = ?, paused = ?, withheld = ? WHERE id = ?",
+		"bot = ?, isolation = ?, ai_engine = ?, ai_company = ?, ai_model = ?, ai_told_at = ?, workspace_kind = ?, removed = ?, halted = ?, ended_at = ?, seat = ?, personal = ?, paused = ?, withheld = ?, bot_gone = ? WHERE id = ?",
 		g.Name, g.SOUL, g.SoulVersion, string(g.State), bot, g.Isolation,
-		g.AI.Engine, g.AI.Company, g.AI.Model, told, g.WorkspaceKind, g.Disconnected, g.Halted, ended, g.Seat, g.Personal, string(g.Paused), string(withheld), g.ID)
+		g.AI.Engine, g.AI.Company, g.AI.Model, told, g.WorkspaceKind, g.Disconnected, g.Halted, ended, g.Seat, g.Personal, string(g.Paused), string(withheld), g.Gone, g.ID)
 	if err != nil {
 		return errorx.Wrap(err, "keep the registration")
 	}
@@ -213,7 +213,7 @@ func scan(s scanner) (registeredbot.Registration, error) {
 		held    string
 	)
 	if err := s.Scan(&g.ID, &g.Organization, &g.Slug, &g.Name, &g.SOUL, &g.SoulVersion, &state,
-		&g.Bot, &g.Isolation, &g.AI.Engine, &g.AI.Company, &g.AI.Model, &told, &g.WorkspaceKind, &removed, &halted, &created, &ended, &g.Seat, &g.Personal, &g.Paused, &held); err != nil {
+		&g.Bot, &g.Isolation, &g.AI.Engine, &g.AI.Company, &g.AI.Model, &told, &g.WorkspaceKind, &removed, &halted, &created, &ended, &g.Seat, &g.Personal, &g.Paused, &held, &g.Gone); err != nil {
 		return registeredbot.Registration{}, err
 	}
 	if err := json.Unmarshal([]byte(held), &g.Withheld); err != nil {
@@ -228,4 +228,33 @@ func scan(s scanner) (registeredbot.Registration, error) {
 		g.EndedAt = time.Unix(0, ended.Int64).UTC()
 	}
 	return g, nil
+}
+
+// MovedMemory implements registeredbot.Repository.
+func (r *Repository) MovedMemory(ctx context.Context, registration string) (map[string]int, error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT page, version FROM registered_bot_moved_memory WHERE registration = ?", registration)
+	if err != nil {
+		return nil, errorx.Wrap(err, "read the memory brought over")
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]int{}
+	for rows.Next() {
+		var page string
+		var version int
+		if err := rows.Scan(&page, &version); err != nil {
+			return nil, errorx.Wrap(err, "read the memory brought over")
+		}
+		out[page] = version
+	}
+	return out, errorx.Wrap(rows.Err(), "read the memory brought over")
+}
+
+// KeepMoved implements registeredbot.Repository.
+func (r *Repository) KeepMoved(ctx context.Context, registration string, m registeredbot.MovedPage) error {
+	_, err := r.db.ExecContext(ctx,
+		"INSERT INTO registered_bot_moved_memory (registration, page, version) VALUES (?, ?, ?) "+
+			"ON CONFLICT (registration, page) DO UPDATE SET version = excluded.version",
+		registration, m.ID, m.Version)
+	return errorx.Wrap(err, "keep the memory brought over")
 }

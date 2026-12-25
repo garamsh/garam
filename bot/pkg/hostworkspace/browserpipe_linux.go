@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 )
 
@@ -163,6 +164,14 @@ func (h *heldPipe) heard(raw []byte) (theirs bool, refusal []byte) {
 	if json.Unmarshal(raw[:len(raw)-1], &m) != nil {
 		return true, nil
 	}
+	if strings.HasPrefix(m.Method, "Network.") {
+		// They hold a request's headers and cookies, which no caller asks for. The runner reads one of them alone,
+		// of a request its page cancelled.
+		if m.Method == "Network.loadingFailed" {
+			h.forget(func(e heldEvent) bool { return e.network != "" && e.network == m.Params.Request })
+		}
+		return false, nil
+	}
 	switch m.Method {
 	case "":
 		return m.ID != refusalID, nil
@@ -170,9 +179,6 @@ func (h *heldPipe) heard(raw []byte) (theirs bool, refusal []byte) {
 		h.told = append(h.told, heldEvent{session: m.Params.Session, raw: raw})
 	case "Target.detachedFromTarget":
 		h.forget(func(e heldEvent) bool { return e.session == m.Params.Session })
-	case "Network.loadingFailed":
-		// Its page cancelled it.
-		h.forget(func(e heldEvent) bool { return e.network != "" && e.network == m.Params.Request })
 	case "Fetch.requestPaused":
 		// A redirect holds the same request anew.
 		h.answered(m.Session, m.Params.Request)

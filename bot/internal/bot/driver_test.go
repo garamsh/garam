@@ -1367,3 +1367,60 @@ func TestDriver_OpensNoSessionOfAConfinedBotAtAnAdapterThatConfinesNone(t *testi
 	assert.False(t, opened)
 	assert.Empty(t, p.tasksGiven())
 }
+
+func TestDriver_HandsOnTheSuggestionOfAMessageWhoseRecordAsksForOne(t *testing.T) {
+	for name, c := range map[string]struct {
+		release string
+		asked   bool
+	}{
+		"an adapter of this release":  {release: agent.SpecRelease, asked: true},
+		"a 0.17.0 adapter, not asked": {release: "0.17.0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := startAdapter(t)
+			p.release.Store(&c.release)
+			inbox := t.TempDir()
+			records := bot.NewMessageRecords(t.TempDir())
+			for _, id := range []string{"task-1", "task-2"} {
+				require.NoError(t, records.Create(id, time.Now()))
+				writeFile(t, filepath.Join(inbox, id), "work")
+			}
+			require.NoError(t, records.AsksSuggestion("task-1"))
+			var mu sync.Mutex
+			handed := map[string]string{}
+			waits := &sleeps{}
+			out := &logs{}
+			logger := slog.New(slog.NewTextHandler(out, nil))
+			driver, err := bot.NewDriver(bot.DriverConfig{
+				Bot: driverBot(agentfake.Harness), Place: p, Records: records, Sleep: waits.sleep, Logger: logger,
+				Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+				Suggestions: func(_ context.Context, message, text string) error {
+					record, err := records.Get(message)
+					if err != nil || record.Outcome != "" {
+						return errors.New("handed on after the message was done")
+					}
+					mu.Lock()
+					defer mu.Unlock()
+					handed[message] = text
+					return nil
+				},
+			})
+			require.NoError(t, err)
+			runUntilCleanup(t, driver)
+
+			require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 5*time.Second, time.Millisecond)
+			require.Eventually(t, func() bool {
+				record, err := records.Get("task-2")
+				return err == nil && record.Outcome != ""
+			}, 5*time.Second, time.Millisecond)
+			mu.Lock()
+			defer mu.Unlock()
+			if c.asked {
+				assert.Equal(t, map[string]string{"task-1": agentfake.Suggestion}, handed)
+			} else {
+				assert.Empty(t, handed)
+			}
+			assert.NotContains(t, out.String(), agentfake.Suggestion)
+		})
+	}
+}

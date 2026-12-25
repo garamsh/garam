@@ -47,7 +47,7 @@ func TestMessageStart_ATaskOfNoMessageOrOfOneNotHeldKeepsNothing(t *testing.T) {
 
 func TestStopMessage_ForgetsTheVariablesOfAMessageItEnds(t *testing.T) {
 	s, _, _, _, _ := accountPlace(t)
-	_, err := s.GiveMessage("mira", "m1", "review", map[string]string{"TOKEN": "value"}, nil)
+	_, err := s.GiveMessage("mira", "m1", "review", map[string]string{"TOKEN": "value"}, nil, false)
 	require.NoError(t, err)
 	require.NotEmpty(t, s.environments)
 

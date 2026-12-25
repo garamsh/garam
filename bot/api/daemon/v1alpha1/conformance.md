@@ -164,6 +164,7 @@ What the suite does not hold, and why:
 - ACT-9 to ACT-12 need a host whose harness runs a subagent, which the reference daemon's fixture host does not: they are held by the daemon's own tests (`internal/daemon/activity_test.go`, `TestItems_*`), and the reference daemon answers no `items`, as ACT-9 lets a daemon whose host reports none.
 - ACCT-9's values come of an engine's words during a task, and are held by the daemon's own tests (`internal/daemon/accountusage_internal_test.go`).
 - ACCT-6's Bots that wait and MSG-12's reasons need a place of login folders and an engine whose login ends, and are held by the daemon's own tests (`internal/daemon/loginvalues_internal_test.go`, `internal/bot/driver_records_test.go`).
+- MSG-14's suggestion needs a harness that suggests one, and is held by the daemon's own tests (`internal/daemon/messages_test.go`, `internal/bot/driver_test.go`, `internal/bot/chat_test.go`).
 - MSG-13's account needs an engine whose account reached its limit, and is held by the daemon's own tests (`internal/daemon/accountinuse_internal_test.go`).
 - DIR-4, DIR-5 and what DIR-7 and DIR-8 answer of a folder need folders on a PC, and are held by the daemon's own tests (`internal/daemon/folders_internal_test.go`, `pkg/hostworkspace/folders_linux_test.go`, `pkg/trash`).
 - LOGIN-3's `timedOut` is not waited out, and is held by the daemon's own tests (`internal/daemon/botsignin_internal_test.go`).

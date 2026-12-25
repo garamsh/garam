@@ -29,13 +29,13 @@ import (
 // finish keep their form whatever the number is.
 const RunnerProtocol = 1
 
-// oldestRunnerProtocol is the oldest number a provider still speaks: the one before RunnerProtocol, once
+// OldestRunnerProtocol is the oldest number a provider still speaks: the one before RunnerProtocol, once
 // there is one.
-const oldestRunnerProtocol = 1
+const OldestRunnerProtocol = 1
 
 // speaks reports whether this provider speaks the protocol, and can do more with its runner than have it finish.
 func speaks(protocol int) bool {
-	return oldestRunnerProtocol <= protocol && protocol <= RunnerProtocol
+	return OldestRunnerProtocol <= protocol && protocol <= RunnerProtocol
 }
 
 // The calls of a runner, HTTP on its control socket.

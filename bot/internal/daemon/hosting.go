@@ -137,6 +137,8 @@ func NewHostingHandler(opts HostingOptions) (http.Handler, error) {
 		s.authenticated(s.environment))
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.MessagesSegment+"{message}"+hosting.FilesSuffix,
 		s.authenticated(s.messageFiles))
+	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.MessagesSegment+"{message}"+hosting.SuggestionSuffix,
+		s.authenticated(s.suggestion))
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		refuseHost(w, http.StatusNotFound, hosting.CodeNotFound, "no such call")
 	})
@@ -311,6 +313,17 @@ func (s *hostingServer) steps(w http.ResponseWriter, r *http.Request, session Ho
 		return
 	}
 	answer(w, http.StatusOK, hosting.StepsAnswer{Watched: watched})
+}
+
+// suggestion takes what an assigned Bot's harness suggests the person says after one of its messages
+// (SUGGEST-1).
+func (s *hostingServer) suggestion(w http.ResponseWriter, r *http.Request, session HostingSession) {
+	name, message := r.PathValue("name"), r.PathValue("message")
+	var body hosting.Suggestion
+	if !assignedBody(w, r, session, name, maxTaskBytes, &body, func() error { return hosting.CheckSuggestion(message, body) }) {
+		return
+	}
+	taken(w, session.Place.TakeSuggestion(session.Instance, name, message, body))
 }
 
 // environment answers the variables the place holds for one message of an assigned Bot, {} where it

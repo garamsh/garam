@@ -156,6 +156,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0115` — A confined Bot works with its tool servers and its skills alone
 - `0116` — A deleted Bot's folders go to the person's trash, with their secrets removed for good
 - `0117` — A host tells its place the steps and output of a task, and a message is stopped by itself
+- `0118` — A next-message suggestion is the engine's own, handed to the person and kept nowhere
 
 ### Modules
 
@@ -182,6 +183,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 | `internal/harnessproxy/` | The loopback proxies a harness reaches the model gateway and each tool through: each forwards to its one upstream alone, verifies it against the trust file's roots, and adds the token it reads from the token file for each request, so the harness holds no credential (ADR 0035 decision 6); and the proxy variables a harness's environment may carry. | `interfaces.md` |
 | `internal/loginrenewal/` | How an adapter learns whether its workspace's engine renews its login: it asks the host sandbox's egress proxy at a name of its own, and waits before it ends a run of the engine (ADR 0109 decision 22) |
 | `internal/acpadapter/` | The ACP bridge, the adapter of interface 2 that drives an Agent Client Protocol v1 agent over stdio as its harness, with one profile per harness: Codex, opencode and Antigravity. It maps a session, a task and a stop onto ACP, joins the agent's updates into events, says what each call does from its tool's name and input, tells its output as it comes, gives each tool as a loopback proxy and answers permission requests once (ADR 0048). It starts the agent again for a task whose environment differs from the one it started with (ADR 0066), and has opencode hold the login the daemon seeded in its home before it starts (ADR 0068). | `interfaces.md` |
+| `cmd/release-facts/` | What a release says of garam-bot, printed as JSON when garam's release is made: the runner protocols the daemon speaks and the form its state is kept in (garam ADR-0395). It is no part of a release. | `runtime.md` |
 | `cmd/acp-adapter/` | The ACP bridge's entry point, `acp-adapter <harness>`: it serves `internal/acpadapter` with the named profile on port 7700 and stops on SIGTERM (ADR 0048). | `interfaces.md` |
 | `cmd/claude-adapter/` | The claude-code adapter's entry point, the image's one binary: it serves `internal/claudeadapter` on port 7700 and stops on SIGTERM (ADR 0035). | `interfaces.md` |
 | `pkg/podworkspace/` | The Pod implementation of interface 3, `api/workspace/v1alpha1`'s `Provider`, over the Kubernetes API in one namespace: a workspace is a Pod, a claim and a NetworkPolicy, `Exec` and the file calls go through the `exec` subresource, `Dial` through `portforward`, and a snapshot is a VolumeSnapshot where the cluster serves the API (ADR 0034). It is under `pkg/` because the operator module's connector links it (`packages.md`). | `interfaces.md` |

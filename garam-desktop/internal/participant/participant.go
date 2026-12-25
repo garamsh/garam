@@ -118,6 +118,9 @@ type NewBot struct {
 	kind WorkspaceKind
 	// SessionFiles drops the bot's files with each task.
 	SessionFiles bool `json:"sessionFiles"`
+	// Sandboxed declares the bot as one that runs in no workspace
+	// without a sandbox.
+	Sandboxed bool `json:"-"`
 	// Look is how the page draws the bot.
 	Look string `json:"look"`
 }

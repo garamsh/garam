@@ -177,6 +177,11 @@ func (s *service) isRestricted(ctx context.Context, bot string) (bool, error) {
 	return limited, nil
 }
 
+// LeftMemoryNote ends what recall answers a bot some of whose earlier
+// memory its organization still keeps.
+const LeftMemoryNote = "Some of your earlier memory is still kept by your organization and is not listed here: " +
+	"you cannot read it. Your owner can."
+
 func (s *service) call(ctx context.Context, c Call) Answer {
 	if c.Name == hubtool.NameWork {
 		// Either bot may name its work, whatever its standing.
@@ -200,6 +205,9 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		// Either bot is served the contacts and the Cowork's tools, each
 		// its own.
 		a := s.callHub(ctx, c, limited, nil)
+		if limited && c.Name == hubtool.Recall && !a.Failed && s.leftMemory != nil && s.leftMemory(c.Bot) {
+			a.Text += "\n\n" + LeftMemoryNote
+		}
 		if limited && isCommentTool(c.Name) {
 			return seatNoted(a)
 		}

@@ -28,7 +28,7 @@ func TestReadStream_NamesASubagentAndTheEventsOfItsRun(t *testing.T) {
 	}, "\n")
 	var got []v1alpha1.Event
 
-	readStream(strings.NewReader(stream), slog.New(slog.DiscardHandler), false, func(e v1alpha1.Event) { got = append(got, e) })
+	readStream(strings.NewReader(stream), slog.New(slog.DiscardHandler), false, func(e v1alpha1.Event) { got = append(got, e) }, nil)
 
 	require.Len(t, got, 7)
 	assert.Equal(t, "Explore", got[0].Call.Agent)
@@ -60,7 +60,7 @@ func background(status string) []string {
 }
 
 func events(lines []string) (got []v1alpha1.Event) {
-	readStream(strings.NewReader(strings.Join(lines, "\n")), slog.New(slog.DiscardHandler), false, func(e v1alpha1.Event) { got = append(got, e) })
+	readStream(strings.NewReader(strings.Join(lines, "\n")), slog.New(slog.DiscardHandler), false, func(e v1alpha1.Event) { got = append(got, e) }, nil)
 
 	return got
 }
@@ -113,7 +113,7 @@ const (
 // read reads the stream and returns the texts said, how it ended and what was logged.
 func read(r io.Reader) (said []string, end outcome, logged string) {
 	var log bytes.Buffer
-	end = readStream(r, slog.New(slog.NewTextHandler(&log, nil)), false, func(e v1alpha1.Event) { said = append(said, e.Text) })
+	end = readStream(r, slog.New(slog.NewTextHandler(&log, nil)), false, func(e v1alpha1.Event) { said = append(said, e.Text) }, nil)
 
 	return said, end, log.String()
 }
@@ -226,10 +226,49 @@ func TestReadStream_CarriesTheWordsACallAnswered(t *testing.T) {
 			var got []v1alpha1.Event
 			line := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":` + c.content + `}]}}`
 
-			readStream(strings.NewReader(line), slog.New(slog.DiscardHandler), false, func(e v1alpha1.Event) { got = append(got, e) })
+			readStream(strings.NewReader(line), slog.New(slog.DiscardHandler), false, func(e v1alpha1.Event) { got = append(got, e) }, nil)
 
 			require.Len(t, got, 1)
 			assert.Equal(t, &v1alpha1.ToolResult{ID: "toolu_1", Output: c.output}, got[0].Result)
 		})
+	}
+}
+
+func TestReadStream_SaysWhenTheHarnessHasAnsweredAndKeepsTheLastTurnsSuggestion(t *testing.T) {
+	const (
+		turn       = `{"type":"system","subtype":"init"}`
+		said       = `{"type":"assistant","message":{"content":[{"type":"text","text":"ok"}]}}`
+		result     = `{"type":"result","subtype":"success","result":"ok"}`
+		suggest    = `{"type":"prompt_suggestion","suggestion":"run the tests"}`
+		started    = `{"type":"system","subtype":"task_started","task_id":"b1","is_backgrounded":true}`
+		unsaid     = `{"type":"system","subtype":"task_started","task_id":"b1"}`
+		foreground = `{"type":"system","subtype":"task_started","task_id":"b1","is_backgrounded":false}`
+		ended      = `{"type":"system","subtype":"task_notification","task_id":"b1","status":"completed"}`
+		listed     = `{"type":"system","subtype":"background_tasks_changed","tasks":[{"task_id":"b1"}]}`
+		none       = `{"type":"system","subtype":"background_tasks_changed","tasks":[]}`
+	)
+	for name, c := range map[string]struct {
+		lines      []string
+		told       []bool
+		suggestion string
+	}{
+		"one turn":                           {lines: []string{turn, said, result, suggest}, told: []bool{true}, suggestion: "run the tests"},
+		"a turn after it":                    {lines: []string{said, result, suggest, turn, said, result}, told: []bool{true, false, true}},
+		"a result after it":                  {lines: []string{result, suggest, result}, told: []bool{true}},
+		"a task started and not ended":       {lines: []string{started, said, result, suggest}, suggestion: "run the tests"},
+		"a task that does not say where":     {lines: []string{unsaid, result}},
+		"a task in the foreground":           {lines: []string{foreground, result}, told: []bool{true}},
+		"a task listed alone":                {lines: []string{listed, result}},
+		"a task listed and then not":         {lines: []string{listed, result, none}, told: []bool{true}},
+		"one signal of two says it is open":  {lines: []string{listed, started, result, none}},
+		"a task ended, and its turn to come": {lines: []string{started, result, ended}},
+		"a task ended and answered":          {lines: []string{started, result, ended, turn, said, result, suggest}, told: []bool{true}, suggestion: "run the tests"},
+		"a task's end after the answer":      {lines: []string{result, ended}, told: []bool{true, false}},
+	} {
+		var told []bool
+		end := readStream(strings.NewReader(strings.Join(c.lines, "\n")), slog.New(slog.DiscardHandler), false, func(v1alpha1.Event) {}, func(quiet bool) { told = append(told, quiet) })
+
+		assert.Equal(t, c.told, told, name)
+		assert.Equal(t, c.suggestion, end.Suggestion, name)
 	}
 }

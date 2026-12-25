@@ -125,6 +125,8 @@ func TestServer(t *testing.T) {
 	t.Run("server/tools/are-the-place-owners-alone", since060(toolsAreTheOwnersAlone))
 	t.Run("server/tools/delivers-a-call-once-and-takes-its-answer", since060(toolsDeliverOnce))
 	t.Run("server/tools/ends-a-call-no-client-takes", since060(toolsNoClient))
+	t.Run("server/tools/holds-a-call-for-the-client-that-serves-next", since0390(toolsHandedOver))
+	t.Run("server/tools/holds-a-call-of-before-the-handover", since0390(toolsHandedOverLate))
 	t.Run("server/tools/ends-a-call-unanswered-by-its-deadline", since060(toolsDeadline))
 	t.Run("server/tools/holds-no-call-without-a-task-or-a-tool", since060(toolsNoTaskOrTool))
 	t.Run("server/tools/holds-16-open-calls-of-a-bot", since060(toolsHold16))
@@ -1236,6 +1238,20 @@ func since0380(test func(*testing.T)) func(*testing.T) {
 		for _, v := range versions.Versions {
 			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 37) {
 				t.Skipf("the daemon serves %s %s, before 0.38.0", v.Version, v.SpecRelease)
+			}
+		}
+		test(t)
+	}
+}
+
+// since0390 skips a test of release 0.39.0 against a daemon that serves an earlier one.
+func since0390(test func(*testing.T)) func(*testing.T) {
+	return func(t *testing.T) {
+		var versions v1alpha1.Versions
+		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
+		for _, v := range versions.Versions {
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 38) {
+				t.Skipf("the daemon serves %s %s, before 0.39.0", v.Version, v.SpecRelease)
 			}
 		}
 		test(t)

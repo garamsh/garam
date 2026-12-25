@@ -47,6 +47,16 @@ func (g controllerSink) ControllerInstructions(_ context.Context, bot toolproxy.
 	return list.Instructions, err
 }
 
+// AwaitTask implements toolproxy.Awaiting: a workspace that ran on since a daemon before may call sooner than
+// its host reports the task in hand.
+func (g controllerSink) AwaitTask(ctx context.Context, bot toolproxy.Bot) error {
+	err := g.svc.AwaitTask(ctx, bot.Name)
+	if errors.Is(err, ErrTooManyCalls) {
+		return fmt.Errorf("%w: %v", toolproxy.ErrBusy, err)
+	}
+	return err
+}
+
 func (g controllerSink) CallControllerTool(ctx context.Context, bot toolproxy.Bot, tool, name string, arguments json.RawMessage) (v1alpha1.ToolAnswer, error) {
 	if err := g.held(bot); err != nil {
 		return v1alpha1.ToolAnswer{}, err

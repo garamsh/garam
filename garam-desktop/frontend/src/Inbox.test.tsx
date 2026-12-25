@@ -961,7 +961,7 @@ test("shows the organization of a message as a chip, once it is one this PC join
 const ask = (over: Partial<OwnerAsk> = {}): OwnerAsk => ({
   id: "a1",
   bot: "ada",
-  question: "Apply to register mira with acme as Painter?",
+  question: "Apply to acme for a seat named Painter, prepared from mira?",
   choices: [Choice.ChoiceRegister, Choice.ChoiceLeave],
   state: AskState.AskOpen,
   offer: {
@@ -980,7 +980,7 @@ const openAsk = async () => {
   await toNotifications();
   fireEvent.click(
     await screen.findByRole("button", {
-      name: /Apply to register mira with acme as Painter\?.*Needs you.*Ada.*Decision needed/,
+      name: /Apply to acme for a seat named Painter, prepared from mira\?.*Needs you.*Ada.*Decision needed/,
     }),
   );
   return screen.getByRole("region", { name: "Opened" });
@@ -996,11 +996,13 @@ test("shows the SOUL of an application a bot asks to send, and sends it only on 
   expect(within(card).getByText("Ada asks you")).toBeTruthy();
   expect(
     within(card).getByRole("region", {
-      name: "The SOUL the organization reads",
+      name: "The instructions the organization reads",
     }).textContent,
   ).toContain("Paint what is asked.");
   expect(
-    within(card).getByText(/Apply to register mira with acme as Painter/),
+    within(card).getByText(
+      /Apply to acme for a seat named Painter, prepared from mira/,
+    ),
   ).toBeTruthy();
   expect(answerOwnerAsk).not.toHaveBeenCalled();
   fireEvent.click(

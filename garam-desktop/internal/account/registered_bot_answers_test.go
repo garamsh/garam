@@ -94,7 +94,7 @@ func readingAnswer(t *testing.T, status int, contentType, body string) (*oneRegi
 		Bot: "b1", Isolation: "isolated",
 	}}
 	hub := &touched{}
-	service := registeredbot.NewService(repository, account.RegisteredBots{Client: client}, hub, nil, time.Now)
+	service := registeredbot.NewService(repository, account.RegisteredBots{Client: client}, hub, noOrganizations{}, time.Now, registeredbot.PC{})
 	err := service.Sync(t.Context())
 	return repository, hub, service, err
 }
@@ -181,3 +181,10 @@ func TestSync_ReadsWhichAITheOrganizationWasToldOf(t *testing.T) {
 	assert.Equal(t, registeredbot.AI{Engine: "codex", Model: "gpt-9"}, repository.r.AI)
 	assert.True(t, time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC).Equal(repository.r.AIToldAt))
 }
+
+// noOrganizations is a PC that joined none, which follows no seat.
+type noOrganizations struct{}
+
+func (noOrganizations) IDs(context.Context) ([]string, error) { return nil, nil }
+
+func (h *touched) Given(context.Context, string) ([]registeredbot.Given, error) { return nil, nil }

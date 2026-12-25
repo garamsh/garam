@@ -13,14 +13,14 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
-// sinceSteps skips a test of release 0.39.0 against a daemon that serves an earlier one.
+// sinceSteps skips a test of release 0.41.0 against a daemon that serves an earlier one.
 func sinceSteps(test func(t *testing.T)) func(*testing.T) {
 	return func(t *testing.T) {
 		var versions v1alpha1.Versions
 		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
 		for _, v := range versions.Versions {
-			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 39) {
-				t.Skipf("the daemon serves %s %s, before 0.39.0", v.Version, v.SpecRelease)
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 41) {
+				t.Skipf("the daemon serves %s %s, before 0.41.0", v.Version, v.SpecRelease)
 			}
 		}
 		test(t)

@@ -12,7 +12,7 @@ import (
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
-// The states of a step (STEPS-2). Since 0.39.0.
+// The states of a step (STEPS-2). Since 0.41.0.
 const (
 	StepRunning   = "running"
 	StepDone      = "done"
@@ -21,7 +21,7 @@ const (
 )
 
 // The sizes a step and a message's steps keep, the same at the host, the place and a client (STEPS-4).
-// Since 0.39.0.
+// Since 0.41.0.
 const (
 	// MaxStepOutput is the most bytes of a step's output, and MaxStepsOutput of the outputs of one
 	// message's steps.
@@ -43,7 +43,7 @@ const (
 )
 
 // StepContent is what is known of a step: a call of a message's task (STEPS-2). The words are those of
-// interface 2's ToolCall and ToolResult. Since 0.39.0.
+// interface 2's ToolCall and ToolResult. Since 0.41.0.
 type StepContent struct {
 	// ID names the step among the message's steps, and Parent the step of the subagent it is of.
 	ID     string `json:"id"`
@@ -66,7 +66,7 @@ type StepContent struct {
 	ExitCode  *int       `json:"exitCode,omitempty"`
 }
 
-// Step is a step as the place answers it, timed by the place's clock. Since 0.39.0.
+// Step is a step as the place answers it, timed by the place's clock. Since 0.41.0.
 type Step struct {
 	StepContent
 	StartedAt time.Time  `json:"startedAt"`
@@ -74,7 +74,7 @@ type Step struct {
 }
 
 // Steps answers a message's steps (STEPS-1): those that changed after the revision asked after, in the
-// order they started. Since 0.39.0.
+// order they started. Since 0.41.0.
 type Steps struct {
 	// Revision grows with each change of the message's steps, and is what a client asks after next.
 	Revision int64 `json:"revision"`
@@ -114,8 +114,9 @@ func CheckStep(s StepContent) error {
 		return errors.New("outputCut does not fit its output")
 	}
 	for _, line := range lines {
-		if utf8.RuneCountInString(line.value) > line.most || strings.ContainsAny(line.value, "\r\n") {
-			return fmt.Errorf("a %s is one line of at most %d characters", line.name, line.most)
+		unshown := strings.ContainsFunc(line.value, func(r rune) bool { return !agent.Shows(r) })
+		if utf8.RuneCountInString(line.value) > line.most || unshown {
+			return fmt.Errorf("a %s is one line of at most %d characters, each of which shows", line.name, line.most)
 		}
 	}
 
@@ -135,7 +136,7 @@ func DropStepOutput(s *StepContent) {
 }
 
 // BoundSteps holds steps, in the order they started, to STEPS-4: past MaxStepsOutput the oldest ended
-// steps lose their output, and past MaxMessageSteps the oldest ended steps go, or the oldest where none
+// steps lose their output, then the oldest running ones, and past MaxMessageSteps the oldest ended steps go, or the oldest where none
 // ended. step reads the step of an element, changed hears of one that lost its output and dropped of one
 // that went.
 func BoundSteps[S any](steps []S, step func(*S) *Step, changed, dropped func(*S)) []S {
@@ -149,15 +150,15 @@ func BoundSteps[S any](steps []S, step func(*S) *Step, changed, dropped func(*S)
 	for i := range steps {
 		held += len(step(&steps[i]).Output)
 	}
-	for i := range steps {
-		s := step(&steps[i])
-		if held <= MaxStepsOutput {
-			break
-		}
-		if s.State != StepRunning && s.Output != "" {
-			held -= len(s.Output)
-			DropStepOutput(&s.StepContent)
-			changed(&steps[i])
+	// The ended steps lose theirs first, and the running ones where those are not enough.
+	for _, running := range []bool{false, true} {
+		for i := range steps {
+			s := step(&steps[i])
+			if held > MaxStepsOutput && (s.State == StepRunning) == running && s.Output != "" {
+				held -= len(s.Output)
+				DropStepOutput(&s.StepContent)
+				changed(&steps[i])
+			}
 		}
 	}
 

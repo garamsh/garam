@@ -19,11 +19,15 @@ const (
 	account  = "github.com/garamsh/garam/garam-desktop/internal/account"
 	tasktool = "github.com/garamsh/garam/bot/api/tasktool"
 	hubtool  = "github.com/garamsh/garam/bot/api/hubtool"
+	// secretform is the rule of what has a secret's form, which hubtool
+	// holds a work's name to before it leaves the PC (bot ADR 0117
+	// decision 9).
+	secretform = "github.com/garamsh/garam/bot/api/secretform"
 )
 
 // shared are the packages of bot either path and the hub may use: they
 // hold nothing to share a token through (ADR-0381, ADR-0389).
-var shared = []string{tasktool, hubtool}
+var shared = []string{tasktool, hubtool, secretform}
 
 // read opens every source file of the package in dir, which the test
 // cache tracks: go list's answer is not an input it sees, and a new
@@ -83,7 +87,9 @@ func TestPaths_ShareNoCode(t *testing.T) {
 // may let them through: no token, connection or type of the daemon can
 // come with them (ADR-0381).
 func TestSharedTools_UseTheStandardLibraryAlone(t *testing.T) {
-	for pkg, uses := range map[string][]string{tasktool: {tasktool}, hubtool: {tasktool, hubtool}} {
+	for pkg, uses := range map[string][]string{
+		tasktool: {tasktool}, secretform: {secretform}, hubtool: {secretform, tasktool, hubtool},
+	} {
 		read(t, filepath.Join("..", "..", "bot", "api", filepath.Base(pkg)))
 		out, err := exec.Command("go", "list", "-deps", "-f", "{{if not .Standard}}{{.ImportPath}}{{end}}", pkg).Output()
 		require.NoError(t, err)

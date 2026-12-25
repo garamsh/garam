@@ -36,6 +36,7 @@ import * as PersonalBotService from "./personalbotservice.js";
 import * as PlaceService from "./placeservice.js";
 import * as RegisteredBotService from "./registeredbotservice.js";
 import * as ScreenService from "./screenservice.js";
+import * as SeatMemoryService from "./seatmemoryservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as ShopService from "./shopservice.js";
@@ -77,6 +78,7 @@ export {
     PlaceService,
     RegisteredBotService,
     ScreenService,
+    SeatMemoryService,
     SecretService,
     SettingsService,
     ShopService,
@@ -116,6 +118,7 @@ export type {
     Listing,
     LoginAnswer,
     MemoryLine,
+    MemoryPiece,
     MemoryResult,
     MemoryView,
     MixedOrganizations,

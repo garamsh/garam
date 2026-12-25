@@ -323,7 +323,9 @@ func fit(tools []bottool.Tool) (v1alpha1.ToolList, int) {
 	named := map[string]bool{}
 	size, left := listOverhead, 0
 	for _, t := range tools {
-		tool := v1alpha1.Tool{Name: t.Name, Description: t.Description, InputSchema: t.Schema}
+		tool := v1alpha1.Tool{
+			Name: t.Name, Description: t.Description, InputSchema: t.Schema, Annotations: t.Annotations,
+		}
 		data, err := json.Marshal(tool)
 		if err != nil || named[tool.Name] || len(list.Tools) == v1alpha1.MaxTools ||
 			size+len(data)+1 > v1alpha1.MaxBody ||

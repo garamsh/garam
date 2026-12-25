@@ -235,8 +235,8 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: s.getMessage, http.MethodPut: s.putMessage, http.MethodDelete: s.deleteMessage,
 	})
-	route(p+"/objects/Bot/{name}/messages/{id}/steps", map[string]http.HandlerFunc{http.MethodGet: s.getSteps})
-	route(p+"/objects/Bot/{name}/messages/{id}/stop", map[string]http.HandlerFunc{http.MethodPost: s.stopMessage})
+	route(p+"/objects/Bot/{name}/messages/{id}/steps", map[string]http.HandlerFunc{http.MethodGet: ownerSteps(owners, s.getSteps)})
+	route(p+"/objects/Bot/{name}/messages/{id}/stop", map[string]http.HandlerFunc{http.MethodPost: ownerSteps(owners, s.stopMessage)})
 	route(p+"/objects/Bot/{name}/forget-messages", map[string]http.HandlerFunc{http.MethodPost: s.forgetMessages})
 	route(p+"/objects/Bot/{name}/folders", map[string]http.HandlerFunc{http.MethodGet: ownerFolders(owners, s.botFolders)})
 	route(p+"/objects/Bot/{name}/folders/check", map[string]http.HandlerFunc{http.MethodPost: ownerFolders(owners, s.checkBotFolders)})
@@ -260,6 +260,7 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 		http.MethodDelete: ownerTools(owners, s.deleteToolList),
 	})
 	route(p+v1alpha1.ToolCallsPath, map[string]http.HandlerFunc{http.MethodGet: ownerTools(owners, s.pollToolCalls)})
+	route(p+v1alpha1.ToolHandoverPath, map[string]http.HandlerFunc{http.MethodPost: ownerTools(owners, s.handOverTools)})
 	route(p+v1alpha1.ToolCallsPath+"/{id}", map[string]http.HandlerFunc{http.MethodPut: ownerTools(owners, s.answerToolCall)})
 	route(p+"/objects/Bot/{name}/start", map[string]http.HandlerFunc{http.MethodPost: s.stopper(false)})
 	route(p+"/workspaces", map[string]http.HandlerFunc{http.MethodGet: s.listWorkspaces})

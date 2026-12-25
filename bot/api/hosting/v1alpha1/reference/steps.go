@@ -14,8 +14,11 @@ import (
 // until when a read of them keeps the task watched (STEPS-3).
 type messageSteps struct {
 	revision int64
+	total    int
 	steps    []daemon.Step
-	watched  time.Time
+	// dropped names the steps no longer kept, so a later report of one does not count it again.
+	dropped []string
+	watched time.Time
 }
 
 // take merges one step of a report: an ended step changes no more, and an output a report names none of
@@ -23,7 +26,10 @@ type messageSteps struct {
 func (m *messageSteps) take(in daemon.StepContent, at time.Time) {
 	i := slices.IndexFunc(m.steps, func(s daemon.Step) bool { return s.ID == in.ID })
 	switch {
+	case i < 0 && slices.Contains(m.dropped, in.ID):
+		return
 	case i < 0:
+		m.total++
 		m.steps = append(m.steps, daemon.Step{StepContent: in, StartedAt: at})
 		i = len(m.steps) - 1
 	case m.steps[i].State != daemon.StepRunning:
@@ -38,6 +44,10 @@ func (m *messageSteps) take(in daemon.StepContent, at time.Time) {
 		m.steps[i].EndedAt = &at
 	}
 	m.revision++
+	m.steps = daemon.BoundSteps(m.steps,
+		func(s *daemon.Step) *daemon.Step { return s },
+		func(*daemon.Step) {},
+		func(s *daemon.Step) { m.dropped = append(m.dropped, s.ID) })
 }
 
 // cancel cancels the steps a task left running (STEPS-2).
@@ -122,7 +132,7 @@ func (s *server) reportSteps(w http.ResponseWriter, r *http.Request, inst *insta
 func (p *place) messageStepsAnswer(inst *instance, name, message string) daemon.Steps {
 	m := inst.stepsOf(name, message)
 	m.watched = p.clock().UTC().Add(daemon.StepsWatched)
-	return daemon.Steps{Revision: m.revision, Total: len(m.steps), Steps: append([]daemon.Step{}, m.steps...)}
+	return daemon.Steps{Revision: m.revision, Total: m.total, Steps: append([]daemon.Step{}, m.steps...)}
 }
 
 // stopMessage names the message in the Bot's assignment where its task is in hand, for the host to stop

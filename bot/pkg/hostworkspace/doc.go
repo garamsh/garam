@@ -18,6 +18,7 @@
 // provider lays the run out, hands it over the runner's control socket and holds the runner's lease; nothing
 // of the workspace's environment is on a command line. A runner is the provider's child and ends with it, or,
 // with Config.StartRunner, outlives it, and a provider made anew takes it over.
+// A browser has a runner of its own where BrowserRunners starts it, which holds the browser's pipe as well.
 //
 // The workspace sends out only through an HTTP proxy of its runner, reached at
 // guest.ProxyPort on the workspace's loopback and named by its HTTP_PROXY and HTTPS_PROXY. The proxy

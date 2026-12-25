@@ -43,6 +43,17 @@ func (s *Server) stepsLocked(bot, id string) *stepLog {
 	return l
 }
 
+// ownerSteps serves h to the place's owners alone (STEPS-1, STEPS-4).
+func ownerSteps(owners []int, h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !v1alpha1.Admitted(r.Context(), owners) {
+			fail(w, http.StatusForbidden, v1alpha1.ErrStepsForbidden, "a message's steps are the place owner's")
+			return
+		}
+		h(w, r)
+	}
+}
+
 // ReportStep is a Bot's host telling the daemon what a step of the task in hand became (STEPS-2).
 func (s *Server) ReportStep(bot string, in v1alpha1.StepContent) error {
 	if err := v1alpha1.CheckStep(in); err != nil {

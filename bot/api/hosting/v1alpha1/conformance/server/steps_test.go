@@ -4,7 +4,9 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -110,6 +112,35 @@ func stepsWatched(t *testing.T) {
 	assert.False(t, h.watched(t, "mira", "t-1", running("s-1")), "nobody read the steps")
 	h.messageSteps(t, "mira", "m-1")
 	assert.True(t, h.watched(t, "mira", "t-1"), "a read keeps the task watched")
+}
+
+func stepsBounded(t *testing.T) {
+	h := working(t)
+	// A report takes 200 steps, and the server limits how many reports it takes.
+	ended := make([]daemon.StepContent, daemon.MaxMessageSteps+1)
+	for i := range ended {
+		ended[i] = running(fmt.Sprintf("s-%d", i))
+		ended[i].State = daemon.StepDone
+	}
+	h.watched(t, "mira", "t-1", ended[:daemon.MaxMessageSteps]...)
+	h.watched(t, "mira", "t-1", ended[daemon.MaxMessageSteps:]...)
+	kept := h.messageSteps(t, "mira", "m-1")
+	assert.Len(t, kept.Steps, daemon.MaxMessageSteps)
+	assert.Equal(t, daemon.MaxMessageSteps+1, kept.Total)
+	assert.Equal(t, "s-1", kept.Steps[0].ID, "the oldest ended step went")
+
+	// Running steps too are held to the output a message keeps.
+	printing := make([]daemon.StepContent, daemon.MaxStepsOutput/daemon.MaxStepOutput+1)
+	for i := range printing {
+		printing[i] = running(fmt.Sprintf("r-%d", i))
+		printing[i].Output = strings.Repeat("a", daemon.MaxStepOutput)
+	}
+	h.watched(t, "mira", "t-1", printing...)
+	held := 0
+	for _, step := range h.messageSteps(t, "mira", "m-1").Steps {
+		held += len(step.Output)
+	}
+	assert.Equal(t, daemon.MaxStepsOutput, held)
 }
 
 func stepsStopped(t *testing.T) {

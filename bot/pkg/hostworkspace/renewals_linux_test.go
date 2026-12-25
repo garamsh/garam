@@ -138,7 +138,10 @@ func connectsOn(t *testing.T) (*Provider, v1alpha1.Spec) {
 	go func() {
 		_, _ = p.Exec(context.Background(), "one", v1alpha1.ExecRequest{Command: []string{"bash", "-c", connect}, Timeout: time.Minute})
 	}()
-	require.Eventually(t, func() bool { return p.renewals.under(func(*renewal) bool { return true }) }, 10*time.Second, time.Millisecond)
+	p.mu.Lock()
+	one := p.live["one"]
+	p.mu.Unlock()
+	require.Eventually(t, func() bool { return one.renewing(t.Context()) }, 10*time.Second, time.Millisecond)
 
 	return p, spec
 }

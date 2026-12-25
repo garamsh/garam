@@ -127,6 +127,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 	for _, path := range p.cfg.ReadOnly {
 		s.binds = append(s.binds, "--ro-bind", path, path)
 	}
+	p.adapterMount(&s)
 	if err := p.loginMounts(&s, spec, l); err != nil {
 		s.err = err
 	}
@@ -135,6 +136,22 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 	}
 
 	return s
+}
+
+// adapterPath is where a workspace has its adapter that no other mount shows.
+const adapterPath = "/.garam/adapter"
+
+// adapterMount shows the sandbox the adapter its command runs, read-only, where neither the system's paths
+// nor the place's read-only ones do: the file alone, at a path of its own, so that nothing of the folder it
+// is in, such as a version of garam in the person's home, is there.
+func (p *Provider) adapterMount(s *sandboxSpec) {
+	file := s.argv[0]
+	shown := func(dir string) bool { return within(file, dir) }
+	if p.cfg.Unsandboxed || !filepath.IsAbs(file) || slices.ContainsFunc(systemPaths, shown) || slices.ContainsFunc(p.cfg.ReadOnly, shown) {
+		return
+	}
+	s.binds = append(s.binds, "--ro-bind", file, adapterPath)
+	s.argv = append([]string{adapterPath}, s.argv[1:]...)
 }
 
 // claudeCommandVariable names the claude command to the claude-code adapter (cmd/claude-adapter).

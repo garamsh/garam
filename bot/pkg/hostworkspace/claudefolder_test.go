@@ -141,7 +141,7 @@ func errString(err error) string {
 }
 
 func TestNew_RefusesAClaudeCommandThatIsNoCleanAbsolutePath(t *testing.T) {
-	cfg := Config{Place: "pc", StateDir: t.TempDir(), RuntimeDir: shortDir(t), Entrypoint: []string{"/a"}}
+	cfg := Config{Place: "pc", StateDir: t.TempDir(), RuntimeDir: shortDir(t), Entrypoint: []string{"/a"}, RunnerArgs: []string{"r"}}
 	for _, path := range []string{"claude", "/home/sam/../claude"} {
 		cfg.ClaudeCommand = path
 		_, err := New(cfg)

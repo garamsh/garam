@@ -115,6 +115,26 @@ func personsEngineFolders() []string {
 	return slices.Compact(folders)
 }
 
+// garamFolders are the folders of the person's garam that no workspace is shown, there or not yet (garam
+// ADR-0395): its versions and what is downloaded of them, the launcher's state with its copies of data, and
+// the one folder that holds the egress gateway of every generation.
+func garamFolders() []string {
+	var folders []string
+	if gateway := egresssocket.DefaultDir(); gateway != "" {
+		folders = append(folders, gateway)
+	}
+	data := os.Getenv("XDG_DATA_HOME")
+	if !filepath.IsAbs(data) {
+		home, err := os.UserHomeDir()
+		if err != nil || !filepath.IsAbs(home) {
+			return folders
+		}
+		data = filepath.Join(home, ".local", "share")
+	}
+
+	return append(folders, filepath.Join(data, "garam", "versions"), filepath.Join(data, "garam", "launcher"))
+}
+
 // hostSandboxOf reports whether the daemon links the host sandbox, and why not where it is on and
 // this host cannot run it. It refuses flags that contradict each other.
 func hostSandboxOf(cfg daemonConfig) (bool, string, error) {
@@ -250,10 +270,11 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			RuntimeDir:     sb.runtimeDir,
 			Bwrap:          sb.bwrap,
 			HelperArgs:     []string{guestCommand},
+			RunnerArgs:     []string{runnerCommand},
 			Entrypoint:     []string{sb.entrypoint},
 			Engines:        hostEngines(cfg),
 			ReadOnly:       sb.readOnly,
-			Hidden:         personsEngineFolders(),
+			Hidden:         append(personsEngineFolders(), garamFolders()...),
 			PublicNetwork:  network,
 			EgressGateway:  egressGatewayOf(cfg),
 			LoginDir:       cfg.userLoginDir,

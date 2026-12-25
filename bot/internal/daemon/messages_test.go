@@ -402,3 +402,36 @@ func TestTakeSuggestion_AnswersItWithTheDoneMessageThatAskedAndKeepsItInMemoryAl
 	require.NoError(t, err)
 	assert.Empty(t, after.Suggestion, "a restart forgets it")
 }
+
+func TestTakeSuggestion_IsDroppedWithItsMessageAndItsBot(t *testing.T) {
+	f := newFixture(t)
+	svc := f.start(t)
+	putBot(t, svc, "mira", "", "Game Lead")
+	svc.SetHost(v1alpha1.HostRunning, "instance-1", "")
+	held := func(id string) string {
+		t.Helper()
+		m, err := svc.Message("mira", id)
+		require.NoError(t, err)
+		return m.Suggestion
+	}
+	give := func(id string) {
+		t.Helper()
+		_, err := svc.GiveMessage("mira", id, "hello", nil, nil, true)
+		require.NoError(t, err)
+		require.NoError(t, svc.TakeSuggestion("instance-1", "mira", id, hosting.Suggestion{Text: said}))
+	}
+
+	give("forgotten")
+	_, _, err := svc.EndForgottenMessages("mira", []string{"forgotten"})
+	require.NoError(t, err)
+	assert.Empty(t, daemon.HeldSuggestion(svc, "mira", "forgotten"), "an ended message keeps it")
+
+	give("deleted")
+	require.NoError(t, svc.DeleteObject(v1alpha1.KindBot, "mira", "", daemon.Precondition{}))
+	putBot(t, svc, "mira", "", "Game Lead")
+	_, err = svc.GiveMessage("mira", "deleted", "hello", nil, nil, true)
+	require.NoError(t, err)
+	records := botpkg.NewMessageRecords(filepath.Join(daemon.MessagesDir(f.opts.StateDir), "mira"))
+	require.NoError(t, records.Finish("deleted", agent.OutcomeCompleted, "hi", time.Now()))
+	assert.Empty(t, held("deleted"), "a deleted Bot's is kept")
+}

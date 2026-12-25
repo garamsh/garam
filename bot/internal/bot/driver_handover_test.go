@@ -31,6 +31,7 @@ type told struct {
 	runs   []string // each task begun, in any session
 	busy   int      // how often a task was given while another ran
 	task   string   // the one that runs
+	again  int      // how often a task it holds was given again as it holds it
 	events []agent.Event
 }
 
@@ -73,6 +74,8 @@ func (a *told) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case known && held != string(body):
 			refuse(http.StatusConflict, agent.CodeConflict)
 			return
+		case known:
+			a.again++
 		case !known && a.task != "":
 			a.busy++
 			refuse(http.StatusConflict, agent.CodeBusy)
@@ -159,7 +162,9 @@ type handover struct {
 	tasks   *taskReports
 	// source stands in for the inbox where it is set.
 	source bot.MessageSource
-	stop   func()
+	// suggestions takes what the harness suggests, where a driver is given one.
+	suggestions func(ctx context.Context, message, text string) error
+	stop        func()
 }
 
 func newHandover(t *testing.T, messages ...string) *handover {
@@ -198,7 +203,7 @@ func (h *handover) start(decl *v1alpha1.Bot, drain *bot.Drain) *bot.Driver {
 	}
 	driver, err := bot.NewDriver(bot.DriverConfig{
 		Bot: decl, Place: h.place, Messages: source, Records: h.records,
-		Environments: h, Tasks: h.tasks, Drain: drain, RetryWait: time.Minute, LoginFolders: true, Sleep: waits.sleep,
+		Environments: h, Tasks: h.tasks, Suggestions: h.suggestions, Drain: drain, RetryWait: time.Minute, LoginFolders: true, Sleep: waits.sleep,
 		Logger: slog.New(slog.DiscardHandler),
 	})
 	require.NoError(h, err)
@@ -762,4 +767,68 @@ func TestMessageRecords_DropTheEndOfATurnOnceAConversationIsForgotten(t *testing
 	kept, err := bot.NewMessageRecords(dir).KeepEnd(ended("in-session", agent.OutcomeCompleted, "said"))
 	require.NoError(t, err)
 	assert.False(t, kept, "nor does the session, whose workspace keeps its last task's end")
+}
+
+func TestDriver_GivesATurnAgainThatAnEarlierOneGaveWithAnotherAnswerToSuggest(t *testing.T) {
+	h := newHandover(t, "task-1")
+	require.NoError(t, h.records.AsksSuggestion("task-1"))
+	h.suggestions = func(context.Context, string, string) error { return nil }
+	h.start(driverBot(agentfake.Harness), nil)
+	h.eventually(h.adapter.runs1("task-1"), "the first driver gives the task")
+
+	// The next one asks for no suggestion, so its request differs in that alone. It finds the session
+	// saying it runs nothing, so it gives the task again.
+	h.adapter.mu.Lock()
+	h.adapter.task = ""
+	h.adapter.mu.Unlock()
+	h.suggestions = nil
+	h.start(driverBot(agentfake.Harness), nil)
+	h.eventually(func() bool {
+		h.adapter.mu.Lock()
+		defer h.adapter.mu.Unlock()
+		return h.adapter.again == 1
+	}, "the adapter takes the task as it holds it")
+	h.adapter.mu.Lock()
+	h.adapter.task = "task-1"
+	h.adapter.mu.Unlock()
+	h.adapter.say("done")
+	h.adapter.end(agent.OutcomeCompleted)
+
+	h.eventually(h.done("task-1"), "the message ends")
+	assert.Equal(t, agent.OutcomeCompleted, h.record("task-1").Outcome)
+	assert.Len(t, h.adapter.ran(), 1)
+}
+
+func TestDriver_DropsASuggestionThatHoldsWhatCannotBeSeen(t *testing.T) {
+	for name, c := range map[string]struct {
+		text   string
+		handed []string
+	}{
+		"one that shows":     {text: "run the tests", handed: []string{"run the tests"}},
+		"a zero width space": {text: "run the\u200b tests"},
+		"a Hangul filler":    {text: "run \u3164"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHandover(t, "task-1")
+			require.NoError(t, h.records.AsksSuggestion("task-1"))
+			var mu sync.Mutex
+			var handed []string
+			h.suggestions = func(_ context.Context, _, text string) error {
+				mu.Lock()
+				defer mu.Unlock()
+				handed = append(handed, text)
+				return nil
+			}
+			h.start(driverBot(agentfake.Harness), nil)
+			h.eventually(h.adapter.runs1("task-1"), "the driver gives the task")
+
+			h.adapter.add(agent.Event{Type: agent.EventSuggestion, Text: c.text})
+			h.adapter.end(agent.OutcomeCompleted)
+
+			h.eventually(h.done("task-1"), "the message ends")
+			mu.Lock()
+			defer mu.Unlock()
+			assert.Equal(t, c.handed, handed)
+		})
+	}
 }

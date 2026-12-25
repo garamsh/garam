@@ -18,7 +18,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unicode"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
@@ -653,7 +652,7 @@ func suggested(t *testing.T, s *Subject) {
 		t.Fatalf("task asking has %d suggestions: %+v", n, read)
 	}
 	for _, e := range read {
-		if suggestion(e) && (e.Task != "asking" || e.Text == "" || len(e.Text) > v1alpha1.MaxSuggestionBytes || strings.ContainsFunc(e.Text, unicode.IsControl)) {
+		if suggestion(e) && (e.Task != "asking" || !v1alpha1.ShowableSuggestion(e.Text)) {
 			t.Fatalf("the suggestion %+v is not one line of the task", e)
 		}
 	}

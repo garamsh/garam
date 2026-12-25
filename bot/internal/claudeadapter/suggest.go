@@ -6,7 +6,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
@@ -21,9 +20,9 @@ const suggestFlag = "--prompt-suggestions"
 // suggestionLine is the type of the line.
 const suggestionLine = "prompt_suggestion"
 
-// suggestWait bounds how long a task's end waits for the harness to exit once it has reported its
-// result, on a task that asked for a suggestion.
-var suggestWait = 10 * time.Second
+// suggestWait bounds how long a task's end waits for the harness to exit once it has reported a
+// result with no task of its own open, on a task that asked for a suggestion.
+var suggestWait = 3 * time.Second
 
 // probeTimeout bounds asking the harness whether it takes suggestFlag.
 const probeTimeout = 10 * time.Second
@@ -57,10 +56,10 @@ func (s *suggestions) supported(ctx context.Context, command string, env []strin
 	return s.taken
 }
 
-// suggestion is text as a suggestion is reported, empty where it is not one bounded line.
+// suggestion is text as a suggestion is reported, empty where it may not be shown.
 func suggestion(text string) string {
 	text = strings.TrimSpace(text)
-	if len(text) > v1alpha1.MaxSuggestionBytes || strings.ContainsFunc(text, unicode.IsControl) {
+	if !v1alpha1.ShowableSuggestion(text) {
 		return ""
 	}
 

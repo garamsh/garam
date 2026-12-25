@@ -290,17 +290,23 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 		return failed("the harness cannot start: " + err.Error())
 	}
 	var late *time.Timer
-	var reported func()
+	var answered func(bool)
 	if asks {
 		// The harness exits once it has made its suggestion, so the task's end waits for that no longer
-		// than suggestWait.
-		reported = func() {
-			if late == nil {
+		// than suggestWait, and a stop that comes meanwhile leaves the answer a completed one. A task of
+		// the harness's own that still runs brings another turn, which nothing bounds.
+		answered = func(quiet bool) {
+			if late != nil {
+				late.Stop()
+				late = nil
+			}
+			agentserver.Settle(ctx, quiet)
+			if quiet {
 				late = time.AfterFunc(suggestWait, func() { _ = run.stop() })
 			}
 		}
 	}
-	end := readStream(out, s.cfg.Log.With("task", task.ID), task.Conversation != "", emit, reported)
+	end := readStream(out, s.cfg.Log.With("task", task.ID), task.Conversation != "", emit, answered)
 	werr := cmd.Wait()
 	if late != nil {
 		late.Stop()

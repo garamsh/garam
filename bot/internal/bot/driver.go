@@ -1047,6 +1047,15 @@ func (d *Driver) give(ctx context.Context) error {
 	}
 	_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
 	var refused *adapterRefusal
+	if errors.As(err, &refused) && refused.Code == agent.CodeConflict && releaseAtLeast(d.release, 0, 18) {
+		// An earlier process may have given the turn with the other answer to whether it asks for a
+		// suggestion, which is nothing else of the turn.
+		task.Suggest = !task.Suggest
+		if body, err = json.Marshal(task); err != nil {
+			return err
+		}
+		_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
+	}
 	if errors.As(err, &refused) && refused.Code == agent.CodeConflict && task.Conversation != "" {
 		// The adapter may hold the turn as an earlier process gave it, before garam or that process named
 		// conversations: it is the same turn, whose end is waited for as any other's.
@@ -1267,7 +1276,7 @@ func (d *Driver) handSuggestion(ctx context.Context, m Message, outcome agent.Ou
 	text := d.suggestion
 	d.suggestion = ""
 	// An adapter is not trusted to hold to SUGG-1's bounds.
-	if outcome != agent.OutcomeCompleted || text == "" || len(text) > agent.MaxSuggestionBytes || strings.ContainsAny(text, "\r\n") {
+	if outcome != agent.OutcomeCompleted || !agent.ShowableSuggestion(text) {
 		return
 	}
 	if taker, ok := d.cfg.Messages.(suggestionTaker); ok && taker.suggested(m, text) {

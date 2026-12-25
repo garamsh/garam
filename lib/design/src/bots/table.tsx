@@ -34,6 +34,8 @@ export type Row = {
   // The same place in words, which the list is filtered and sorted by.
   where?: string;
   pickable?: boolean;
+  // The row's own menu, at its end.
+  menu?: ReactNode;
 };
 
 export type Group = { label?: string; rows: Row[] };
@@ -324,7 +326,7 @@ export function BotsTable({
             {group.rows.map((row) => (
               <tr
                 key={row.id}
-                className={`h-13 border-b max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:px-3 max-md:pt-3.5 max-md:pb-2.75 ${row.id === chosen ? "bg-muted/50" : ""}`}
+                className={`h-13 border-b max-md:relative max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:px-3 max-md:pt-3.5 max-md:pb-2.75 ${row.id === chosen ? "bg-muted/50" : ""}`}
               >
                 {selection && (
                   <td className="px-2 sm:px-3 max-md:w-10 max-md:shrink-0 max-md:px-0">
@@ -340,7 +342,7 @@ export function BotsTable({
                   </td>
                 )}
                 <td
-                  className={`px-2 sm:px-3 max-md:min-w-0 max-md:px-0 ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
+                  className={`px-2 sm:px-3 max-md:min-w-0 max-md:px-0 ${row.menu ? "max-md:pr-10" : ""} ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
                 >
                   <Name row={row} chosen={chosen} choose={choose} />
                   {row.note && (
@@ -365,7 +367,14 @@ export function BotsTable({
                 <td className="px-2 sm:px-3 max-md:mt-2 max-md:ml-3 max-md:min-w-0 max-md:px-0">
                   <div className="flex max-w-56">{row.place}</div>
                 </td>
-                <td aria-hidden className="max-md:hidden" />
+                {row.menu ? (
+                  // On a narrow screen it stands beside the name.
+                  <td className="px-2 text-right max-md:absolute max-md:top-2.5 max-md:right-1 max-md:p-0">
+                    {row.menu}
+                  </td>
+                ) : (
+                  <td aria-hidden className="max-md:hidden" />
+                )}
               </tr>
             ))}
           </tbody>

@@ -170,3 +170,25 @@ test("lists the bots of one place, and drops the picked that are not seen", () =
   expect(names()).toEqual(["haru"]);
   expect(pick).toHaveBeenCalledWith(new Set(["haru"]));
 });
+
+test("a row's own menu stands at the row's end, where one has one", () => {
+  render(
+    <BotsProvider env={env}>
+      <BotsTable
+        groups={[
+          {
+            rows: [
+              row("loa", { menu: <button type="button">menu:loa</button> }),
+              row("rex"),
+            ],
+          },
+        ]}
+      />
+    </BotsProvider>,
+  );
+  const menu = screen.getByRole("button", { name: "menu:loa" });
+  const cells = menu.closest("tr")!.cells;
+  expect(cells[cells.length - 1]).toContain(menu);
+  const bare = screen.getByText("rex").closest("tr")!.cells;
+  expect(bare[bare.length - 1].getAttribute("aria-hidden")).toBe("true");
+});

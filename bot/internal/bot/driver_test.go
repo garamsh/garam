@@ -1373,7 +1373,7 @@ func TestDriver_HandsOnTheSuggestionOfAMessageWhoseRecordAsksForOne(t *testing.T
 		release string
 		asked   bool
 	}{
-		"an adapter of this release":           {release: agent.SpecRelease, asked: true},
+		"an adapter of this release":          {release: agent.SpecRelease, asked: true},
 		"an adapter before 0.16.0, not asked": {release: "0.15.0"},
 	} {
 		t.Run(name, func(t *testing.T) {

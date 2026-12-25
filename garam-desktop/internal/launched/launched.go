@@ -33,6 +33,7 @@ type Run struct {
 	// that going back from it puts the data back as it was.
 	fresh bool
 	began time.Time
+	joins bool
 
 	mu    sync.Mutex
 	shown bool
@@ -49,7 +50,7 @@ func FromEnvironment() *Run {
 			_ = os.Unsetenv(name)
 		}
 	}
-	r := &Run{dir: given["RUN"], tool: given["TOOL"], began: time.Now(), ready: make(chan struct{})}
+	r := &Run{dir: given["RUN"], tool: given["TOOL"], began: time.Now(), ready: make(chan struct{}), joins: given["JOINS"] != ""}
 	if left, err := strconv.Atoi(given["TRIAL"]); err == nil && r.dir != "" {
 		r.onTrial, r.trial, r.fresh = true, time.Duration(left)*time.Second, given["WAS_READY"] == ""
 	}
@@ -58,6 +59,10 @@ func FromEnvironment() *Run {
 	}
 	return r
 }
+
+// Joins says that another app runs, whose data this one leaves alone. It
+// hands over to that one and ends.
+func (r *Run) Joins() bool { return r.joins }
 
 // Ready is closed once the app may begin what it does by itself. Before
 // a version's first ready mark it only brings the data to its own form,

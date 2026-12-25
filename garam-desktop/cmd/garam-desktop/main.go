@@ -45,11 +45,12 @@ import (
 )
 
 func main() {
+	run := launched.FromEnvironment()
 	// Whatever answers a command line without running the app, and the
 	// start of a version that takes over from a running one
 	// (desktop-update.md §The button), goes above the claim.
 	links := &app.Links{}
-	handed, err := claimInstance(links, os.Args)
+	handed, err := onlyApp(run, links, os.Args)
 	if err != nil {
 		sayNotAnswering(systemLocale())
 		log.Fatal(err)
@@ -57,7 +58,6 @@ func main() {
 	if handed {
 		return
 	}
-	run := launched.FromEnvironment()
 	dist, err := fs.Sub(frontend.Dist, "dist")
 	if err != nil {
 		log.Fatal(err)
@@ -319,6 +319,17 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+// onlyApp is [claimInstance] for a run the launcher may watch. One that
+// ends here did what it was opened for, or could not for a reason of the
+// other app's, and is no failure of its version.
+func onlyApp(run *launched.Run, links *app.Links, args []string) (handed bool, err error) {
+	handed, err = claimInstance(links, args, run.Joins())
+	if handed || err != nil {
+		run.Ends()
+	}
+	return handed, err
 }
 
 // keyringWatch is how often what a locked keyring holds back reads

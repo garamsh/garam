@@ -3095,7 +3095,7 @@ ADRs:
   which stays until closed where there is something to do; a failure of
   a field or inside one screen is said beside it; no failure in both;
   supersedes in part 0103; accepted
-- [0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-login-session.md)
+- [0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)
   — a web page opens a seat request in the desktop app by a garam address
-  that only moves the screen, and the app is one to a login session;
+  that only moves the screen, and the app is one to a session bus;
   accepted

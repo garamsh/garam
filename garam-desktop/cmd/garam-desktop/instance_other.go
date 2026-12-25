@@ -2,6 +2,10 @@
 
 package main
 
-// instanceRunning keeps the single instance to Linux, the one system
-// whose package registers the app's addresses (ADR-0426).
-func instanceRunning() (bus, running bool) { return false, false }
+import "github.com/garamsh/garam/garam-desktop/internal/app"
+
+// claimInstance keeps the single instance to Linux, the one system whose
+// package registers the app's addresses (ADR-0426).
+func claimInstance(*app.Links, []string) (handed bool, err error) { return false, nil }
+
+func sayNotAnswering(string) {}

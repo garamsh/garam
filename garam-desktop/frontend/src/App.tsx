@@ -131,6 +131,7 @@ import { Toast, type Undoable } from "./Toast";
 import { MessageToasts } from "./MessageToasts";
 import { UpdateNotice } from "./UpdateNotice";
 import { UnsavedDialog } from "./UnsavedDialog";
+import { useLinkOpening } from "./useLinkOpening";
 import { UpdatesProvider } from "./updates";
 import { answeredInTime } from "./tasks";
 
@@ -588,23 +589,8 @@ function Screens({ core }: { core: Core }) {
     [onOpenChat],
   );
   // A garam:// address opens the Inbox and does nothing else
-  // (ADR-0426). One the app was launched with is taken as the page
-  // loads.
-  const { onLinkOpened, takeLink } = core;
-  useEffect(() => {
-    const take = () =>
-      takeLink().then(
-        (link) => {
-          if (!link) return;
-          setSigningIn(false);
-          setView("inbox");
-        },
-        () => {},
-      );
-    const off = onLinkOpened(() => void take());
-    void take();
-    return off;
-  }, [onLinkOpened, takeLink]);
+  // (ADR-0426). It waits out a sign-in and the making of a bot.
+  useLinkOpening(core, signingIn || view === "new", () => setView("inbox"));
 
   // Leaving for another screen forgets what a click or the search had
   // opened.

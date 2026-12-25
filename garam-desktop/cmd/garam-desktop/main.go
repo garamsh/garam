@@ -43,8 +43,18 @@ import (
 )
 
 func main() {
+	// Whatever answers a command line without running the app, and the
+	// start of a version that takes over from a running one
+	// (desktop-update.md §The button), goes above the claim.
 	links := &app.Links{}
-	instance := singleInstance(links)
+	handed, err := claimInstance(links, os.Args)
+	if err != nil {
+		sayNotAnswering(systemLocale())
+		log.Fatal(err)
+	}
+	if handed {
+		return
+	}
 	dist, err := fs.Sub(frontend.Dist, "dist")
 	if err != nil {
 		log.Fatal(err)
@@ -169,8 +179,7 @@ func main() {
 		// Signals are taken below, where no person is asked.
 		DisableDefaultSignalHandler: true,
 		// A quit that closes no window first is held the same way.
-		ShouldQuit:     func() bool { return !closing.Hold() },
-		SingleInstance: instance,
+		ShouldQuit: func() bool { return !closing.Hold() },
 		Services: []application.Service{
 			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)

@@ -623,3 +623,80 @@ test("a garam address opens the Inbox, launched with one or running", async () =
     cleanup();
   }
 });
+
+test("a garam address leaves a sign-in as it is until it is put away", async () => {
+  let opened = () => {};
+  let pending: { organization: string; request: string } | null = null;
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        signedIn: async () => false,
+        onLinkOpened: (open) => {
+          opened = open;
+          return () => {};
+        },
+        takeLink: async () => {
+          const taken = pending;
+          pending = null;
+          return taken;
+        },
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+
+  pending = { organization: "acme", request: "r1" };
+  await act(async () => opened());
+
+  expect(screen.getByRole("button", { name: "Not now" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  await waitFor(() =>
+    expect(
+      within(spaceMenu()).getByRole("button", {
+        name: /^Inbox/,
+        current: "page",
+      }),
+    ).toBeTruthy(),
+  );
+});
+
+test("a garam address waits while a new bot is being made", async () => {
+  let opened = () => {};
+  let pending: { organization: string; request: string } | null = null;
+  render(
+    <App
+      core={{
+        ...coreOf(async () => [bot("ada")]),
+        onLinkOpened: (open) => {
+          opened = open;
+          return () => {};
+        },
+        takeLink: async () => {
+          const taken = pending;
+          pending = null;
+          return taken;
+        },
+      }}
+    />,
+  );
+  toBots();
+  fireEvent.click(
+    await within(screen.getByRole("main")).findByRole("button", {
+      name: "New bot",
+    }),
+  );
+  const inbox = () =>
+    within(spaceMenu()).queryByRole("button", {
+      name: /^Inbox/,
+      current: "page",
+    });
+
+  pending = { organization: "acme", request: "r1" };
+  await act(async () => opened());
+  expect(inbox()).toBeNull();
+
+  toMenu("Chat");
+  await waitFor(() => expect(inbox()).toBeTruthy());
+});

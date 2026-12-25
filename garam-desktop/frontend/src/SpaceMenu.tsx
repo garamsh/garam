@@ -1,4 +1,5 @@
 import {
+  type MenuInside,
   type MenuKey,
   type MenuRow,
   SettingsRow,
@@ -40,6 +41,8 @@ export function SpaceMenu({
   account,
   settings,
   settingsCurrent,
+  entered,
+  coworkMore,
 }: {
   orgs: readonly Org[];
   // The organization chosen; absent in none.
@@ -73,6 +76,11 @@ export function SpaceMenu({
   account: React.ReactNode;
   settings: () => void;
   settingsCurrent: boolean;
+  // A screen with a menu of its own, which puts its list in the menu's
+  // place.
+  entered?: Omit<MenuInside, "content">;
+  // What Cowork's row offers without being entered.
+  coworkMore?: React.ReactNode;
 }) {
   const t = useT();
   const signInNeeded = useAccounts().waiting.size > 0;
@@ -122,13 +130,15 @@ export function SpaceMenu({
           ? t("chat.unread", { count: unread })
           : undefined,
       action:
-        shown && action
-          ? {
-              content: action,
-              // Cowork and the person's documents offer a new page and more.
-              buttons: item === "cowork" || item === "documents" ? 2 : 1,
-            }
-          : undefined,
+        item === "cowork" && coworkMore
+          ? { content: coworkMore, buttons: 1, quiet: true }
+          : shown && action
+            ? {
+                content: action,
+                // The person's documents offer a new page and more.
+                buttons: item === "documents" ? 2 : 1,
+              }
+            : undefined,
       onSelect: () => (shown && nests ? fold(!open) : pick(item)),
     };
   };
@@ -149,6 +159,12 @@ export function SpaceMenu({
           org ? items.filter((item) => !UPPER.includes(item)).map(row) : []
         }
         account={account}
+        inside={
+          entered && {
+            ...entered,
+            content: <div ref={setSlot} className="flex h-full flex-col" />,
+          }
+        }
         settings={
           <SettingsRow
             label={t("shell.settings")}

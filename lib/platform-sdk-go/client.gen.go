@@ -5628,6 +5628,9 @@ type CoworkPage struct {
 	// Parent The ID of the page it is under; absent at the top.
 	Parent *string `json:"parent,omitempty"`
 
+	// ParentTitle The title of the page above, in a `recent` list alone, and only where the caller may read that page.
+	ParentTitle *string `json:"parentTitle,omitempty"`
+
 	// Position Orders it among its siblings, compared as text.
 	Position string `json:"position"`
 
@@ -5792,6 +5795,9 @@ type CoworkPageList struct {
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string      `json:"nextPageToken,omitempty"`
 	Pages         []CoworkPage `json:"pages"`
+
+	// Partial Sent `true` where `recent` stopped before it saw every page, so that an empty or short list does not say there is no other.
+	Partial *bool `json:"partial,omitempty"`
 }
 
 // CoworkPageLivePush defines model for CoworkPageLivePush.
@@ -10314,6 +10320,9 @@ type ListCoworkPagesParams struct {
 
 	// Trashed List the trash rather than a page's children.
 	Trashed *bool `form:"trashed,omitempty" json:"trashed,omitempty"`
+
+	// Recent List the organization's pages that changed last, the latest first, rather than a page's children: no drawer, task, file under a page or page in the trash, and `parentTitle` where the caller may read the page above. Answered in one page of at most `pageSize` (20 where absent, at most 50) with no token; a caller who may read few of the latest is answered fewer, marked `partial` (ADR-0415). Not with `parent` or `trashed`.
+	Recent *bool `form:"recent,omitempty" json:"recent,omitempty"`
 
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
@@ -36484,6 +36493,18 @@ func NewListCoworkPagesRequest(server string, org Org, params *ListCoworkPagesPa
 		if params.Trashed != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "trashed", *params.Trashed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Recent != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "recent", *params.Recent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

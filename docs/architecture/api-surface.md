@@ -134,6 +134,18 @@ none joins nothing and takes a slot in the bound password sign-ins
 share, so it answers 429 under load (garam-server's ADR-0353, which
 supersedes [ADR-0041](./adr/0041-a-password-is-garams-own-credential-verified-by-argon2id.md)'s
 invitation-only registration).
+Decided, not built: `POST /v1/auth/email/code` and
+`POST /v1/auth/email/verify` carry no credential either, make an email
+account or replace its password by a mailed code, the first answering
+alike whether or not the address has an account; both take JSON alone,
+refuse another site's `Origin` and have bounds of their own; the
+password sign-in takes an address where it takes a username
+([ADR-0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)).
+`/v1/me/deletion` takes a browser session signed in within ten minutes
+to ask for the account's deletion, refuses who is the one active owner
+of an organization, and is the one route beside signing out that a
+session of an account so asked for reaches
+([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)).
 The same session is accepted as `Authorization: Bearer <token>` wherever
 the cookie is, which is how the CLI presents its own, and a request
 carrying an `Authorization` header is read by that header alone. The CLI
@@ -1173,6 +1185,11 @@ document owes an update.
 - [ADR-0186](./adr/0186-the-cluster-connection-routes-are-served-from-the-interfaces-own-specification-vendored-at-a-pinned-commit.md)
   — the paths under `/cluster-connection/v1alpha1/` are served from
   garam-bot-operator's specification, vendored at a pinned commit
+- [ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)
+  — not built: one resource asks for, shows and takes back the deletion
+  of an account
+- [ADR-0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)
+  — not built: two routes make an email account and replace its password
 - [ADR-0339](./adr/0339-a-process-exports-traces-over-otlp-only-where-the-standard-environment-names-an-endpoint-and-a-stored-message-carries-its-traceparent.md)
   — a stored message carries the `traceparent` of the request that
   stored it as `Message.traceparent`; traces are exported only where

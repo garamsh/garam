@@ -437,6 +437,12 @@ export interface ErrandBot {
     "pc"?: string;
 
     /**
+     * Unable is why the bot of this PC can do no task of another's now,
+     * empty where it can or where this PC does not know.
+     */
+    "unable"?: string;
+
+    /**
      * Look is nil where garam holds none.
      */
     "look"?: BotLook | null;

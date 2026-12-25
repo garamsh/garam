@@ -211,7 +211,11 @@ A bot's message carries its
 face, name and time, the owner's its time under the bubble, and each day
 opens with its date. What the bot did for a message is drawn with it: a
 line under it while it is in hand, and a folded line above the answer
-with how long it took and its steps. The starred chats are listed first,
+with how long it took and its steps. A name for the work, a card of its
+steps with their output and a stop for that conversation alone are
+decided and not built
+([ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)).
+The starred chats are listed first,
 and the Bots list and table group the starred bots above the others
 (ADR-0391). Its composer takes files, sent with the message through
 `sendWithFiles`. Each message of the owner is judged by its own answer,
@@ -289,12 +293,19 @@ The button stands in the task's head and the errand's state under the
 task, and neither is drawn where the server says nothing of errands. The
 window lists the person's bots, each with its PC's name where garam has
 one. A bot of this PC on Codex or OpenCode is shown and cannot be picked;
-the engine of a bot on another PC is not known here.
+the engine of a bot on another PC is not known here. Nor can one be that
+this PC's daemon says can do none, as on a company's plan. Each says why
+in a line, and an errand that waits for such a bot says the same, with a
+button that starts a paused one
+([ADR-0419](./adr/0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)).
 What the bot asks is answered under the task, by its button or in the
-person's own words, and a stopped errand is started again there. A task
-a bot of this PC hands back opens that bot's chat. The errand's screen
-is `lib/design`'s (`cowork/errand`), which the web can use too; the app
-gives it the calls on the errand and what this PC knows of its bots.
+person's own words, and a stopped errand says why, where this PC knows,
+and is started again there. A task
+a bot of this PC hands back opens that bot's chat, and one that asks to
+copy the person's own words shows them, where this PC keeps them. The
+errand's screen is `lib/design`'s (`cowork/errand`), which the web can
+use too; the app gives it the calls on the errand and what this PC knows
+of its bots.
 Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md),
 [ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)),
@@ -315,7 +326,9 @@ page and its ⋯ goes to the home or the trash; a page's command menu
 the page; a bot's memory, its memory index and its `.memory/<bot>`
 pages, is read in that bot's settings
 ([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)).
-The screen opens on the person's schedule and to-dos (every one
+The screen opens on the pages that changed last
+([ADR-0415](./adr/0415-cowork-opens-on-what-changed-last-drawn-once-and-the-server-lists-it-with-a-bounded-question.md)). The palette lists the
+person's schedule and to-dos (every one
 of the personal space, and in an organization the ones they attend, are
 assigned or answer for,
 [ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)).
@@ -389,7 +402,11 @@ Settings holds the person's sections (profile, AI accounts, notifications,
 look), this PC's (connectors, secrets, groups, automations, workspaces,
 bot-to-bot limits, advanced) and, with no organization or when asked for,
 Join / Create: joining one of the account's organizations, and a link to garam.sh,
-which makes accounts and organizations. The organization's own screens
+which makes accounts and organizations. Profile is to end with "Delete
+account", which opens the console's page in the browser: the app deletes
+no account itself, and what is on this PC stays
+([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md),
+not built). The organization's own screens
 are the lower group's ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
 Teams' bots lists in one table
 ([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md))
@@ -1335,6 +1352,12 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)
+  — not built: Settings leads to the deletion of the account, and a
+  person who is gone is shown as "Former member"
+- [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
+  — not built: a bot's work has a name, steps and output in the chat,
+  and a stop of its own
 - [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
   — the menu in two groups and every organization in one Inbox; every
   organization in one chat list, and the mark on its faces; the core's

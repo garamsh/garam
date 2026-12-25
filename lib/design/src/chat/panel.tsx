@@ -31,6 +31,12 @@ const WIDTH_KEY = "garam-chat-panel-width";
 const clamp = (width: number) =>
   Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(width)));
 
+// The width the panel stands at, and the way to keep another.
+export function usePanelWidth(): [number, (width: number) => void] {
+  const [width, keep] = useKeptWidth(WIDTH_KEY, PANEL_WIDTH);
+  return [clamp(width), keep];
+}
+
 /**
  * The panel at the right of a chat: as wide as the person last dragged
  * it, whatever it shows, over the chat where the window is too narrow
@@ -43,10 +49,9 @@ export function PanelFrame({
   children,
   ...aside
 }: ComponentProps<"aside"> & { resizeLabel: string; ref?: Ref<HTMLElement> }) {
-  const [width, keep] = useKeptWidth(WIDTH_KEY, PANEL_WIDTH);
+  const [shown, keep] = usePanelWidth();
   // Where the drag began: the pointer and the width then.
   const from = useRef<{ x: number; width: number }>(null);
-  const shown = clamp(width);
   const end = () => {
     from.current = null;
   };

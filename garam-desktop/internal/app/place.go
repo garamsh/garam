@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os/user"
 	"time"
 
@@ -20,13 +21,42 @@ type PlaceService struct {
 	// personal keeps garam's record of the personal bots as they are
 	// made and deleted; nil keeps none.
 	personal personalRecord
+	// pauses is told of a bot paused or started here, and spent answers
+	// the bots with no tokens of their model key left for the day.
+	pauses Pauses
+	spent  func(ctx context.Context) (map[string]bool, error)
+}
+
+// Pauses is what goes on for a bot beside its own work. errand.Service
+// is it.
+type Pauses interface {
+	// Paused ends what is done for bot.
+	Paused(bot string)
+	// Touch has what waits for a bot looked at again.
+	Touch()
+}
+
+// PlaceOption sets what NewPlaceService is not given positionally.
+type PlaceOption func(*PlaceService)
+
+// WithPauses tells pauses of the bots paused and started here.
+func WithPauses(pauses Pauses) PlaceOption { return func(s *PlaceService) { s.pauses = pauses } }
+
+// WithSpent has the list say which bots have no tokens of their model
+// key left for the day.
+func WithSpent(spent func(ctx context.Context) (map[string]bool, error)) PlaceOption {
+	return func(s *PlaceService) { s.spent = spent }
 }
 
 // NewPlaceService returns the service over client. A bot it makes is
 // declared to garam as the person's own, and one it deletes is deleted
 // there, through personal, which is nil where this PC has no account.
-func NewPlaceService(client *place.Client, personal personalRecord) *PlaceService {
-	return &PlaceService{client: client, personal: personal}
+func NewPlaceService(client *place.Client, personal personalRecord, opts ...PlaceOption) *PlaceService {
+	s := &PlaceService{client: client, personal: personal}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // listWait is how long the daemon has to answer a list before its
@@ -66,6 +96,7 @@ func (s *PlaceService) Bots(ctx context.Context) (Listing, error) {
 	defer cancel()
 	bots, err := s.client.Bots(ctx)
 	if err == nil {
+		s.markSpent(ctx, bots)
 		return Listing{State: ListingRead, Bots: bots}, nil
 	}
 	listing := Listing{Bots: []place.Bot{}, Detail: err.Error()}
@@ -85,6 +116,20 @@ func (s *PlaceService) Bots(ctx context.Context) (Listing, error) {
 		return Listing{}, err
 	}
 	return listing, nil
+}
+
+func (s *PlaceService) markSpent(ctx context.Context, bots []place.Bot) {
+	if s.spent == nil {
+		return
+	}
+	spent, err := s.spent(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "what the bots used of their model keys was not read", "error", err)
+		return
+	}
+	for i := range bots {
+		bots[i].KeySpent = spent[bots[i].Name]
+	}
 }
 
 // DaemonStatus is the daemon's own account of itself, or why there is
@@ -144,12 +189,18 @@ func (s *PlaceService) Stop(ctx context.Context, name string, mode place.StopMod
 	if mode != place.StopNow && errors.Is(err, place.ErrUnsupported) {
 		return StopAnswer{AfterCurrentUnsupported: true}, nil
 	}
+	if err == nil && s.pauses != nil {
+		s.pauses.Paused(name)
+	}
 	return StopAnswer{}, err
 }
 
 // Start starts the Bot name, cancelling a pending stop.
 func (s *PlaceService) Start(ctx context.Context, name string) error {
 	_, err := s.client.Start(ctx, name)
+	if err == nil && s.pauses != nil {
+		s.pauses.Touch()
+	}
 	return err
 }
 

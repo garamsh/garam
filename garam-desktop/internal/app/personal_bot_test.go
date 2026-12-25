@@ -90,7 +90,9 @@ func (g *garamBots) ExchangeForBot(context.Context, string, json.RawMessage, str
 func TestBotForms_DeclareTheBotToGaramAsItIsMadeAndDeleteTheDeclarationWithIt(t *testing.T) {
 	serveReference(t)
 	garam := &garamBots{held: map[string]string{}}
-	service := app.NewPlaceService(place.New(nil), app.NewPersonalBotService(place.New(nil), noNames{}, noRegistrations{}, garam, nil))
+	var gone []string
+	service := app.NewPlaceService(place.New(nil), app.NewPersonalBotService(place.New(nil), noNames{}, noRegistrations{}, garam, nil,
+		func(bot string) { gone = append(gone, bot) }))
 	form := place.Settings{
 		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
@@ -106,6 +108,7 @@ func TestBotForms_DeclareTheBotToGaramAsItIsMadeAndDeleteTheDeclarationWithIt(t 
 	require.NoError(t, err)
 	assert.True(t, deleted.Deleted)
 	assert.Empty(t, garam.held, "garam holds nothing of the deleted bot")
+	assert.Equal(t, []string{"mira"}, gone, "what goes on for the bot is told by its name")
 }
 
 func TestDisconnectDevice_DropsTheDecisionsAndAnswersThatGaramWasNotReached(t *testing.T) {

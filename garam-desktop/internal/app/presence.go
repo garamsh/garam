@@ -31,12 +31,16 @@ type runnerReports interface {
 	ReportRunner(ctx context.Context, r account.RunnerReport) (account.RunnerAnswer, error)
 }
 
-type presenceRunner struct{ garam runnerReports }
+type presenceRunner struct {
+	garam runnerReports
+	waits func()
+}
 
 // NewPresenceRunner hands presence's reports to garam and reads its
-// answers back.
-func NewPresenceRunner(garam runnerReports) presence.Runner {
-	return presenceRunner{garam: garam}
+// answers back. waits is called at each answer that says an errand waits
+// for a bot of this PC.
+func NewPresenceRunner(garam runnerReports, waits func()) presence.Runner {
+	return presenceRunner{garam: garam, waits: waits}
 }
 
 // ReportRunner implements presence.Runner.
@@ -51,6 +55,9 @@ func (p presenceRunner) ReportRunner(ctx context.Context, r presence.Report) (pr
 	}
 	if err != nil {
 		return presence.Answer{}, err
+	}
+	if answer.Errands {
+		p.waits()
 	}
 	return presence.Answer{Revision: answer.Revision, Refused: answer.Refused}, nil
 }

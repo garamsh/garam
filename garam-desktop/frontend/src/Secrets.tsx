@@ -28,6 +28,7 @@ import {
   SecretState,
 } from "./hub";
 import { useFormat, useLanguage, useT } from "./i18n";
+import { isCloud } from "./botModels";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
@@ -261,8 +262,8 @@ function ModelOptions({
   const t = useT();
   return (
     <>
-      {/* A Foundry resource's are what Claude Code's settings name. */}
-      {provider !== SecretProvider.ProviderFoundry && (
+      {/* A cloud's are what Claude Code's settings name. */}
+      {!isCloud(provider) && (
         <AllowedModels
           provider={provider}
           models={models}
@@ -556,6 +557,8 @@ function SecretCard({
       .finally(() => setBusy(false));
   };
 
+  const foundry = secret.provider === SecretProvider.ProviderFoundry;
+
   return (
     <article aria-label={secret.name} className={SETTINGS_BOX}>
       <SettingsRow
@@ -576,7 +579,8 @@ function SecretCard({
                 {t("secrets.editSites")}
               </SettingsButton>
             )}
-            {model && (
+            {/* The gateway counts no tokens of the other two clouds. */}
+            {model && (!isCloud(secret.provider) || foundry) && (
               <SettingsButton
                 onClick={() =>
                   setOptions({

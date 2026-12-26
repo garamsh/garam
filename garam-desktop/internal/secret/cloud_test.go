@@ -89,8 +89,8 @@ func TestUseCloud_HasTheBotsReachTheOneResourceByAStandIn(t *testing.T) {
 
 	models := h.p.models(t, "ann")
 	require.Len(t, models, 1)
-	assert.Equal(t, egresssocket.Model{Provider: "anthropic", Secret: secret.GatewayName("microsoft-foundry", "ann"),
-		Placeholder: secret.StandIn("microsoft-foundry", "ann"), Runs: []string{"our-opus", "our-haiku"}}, models[0])
+	assert.Equal(t, egresssocket.Model{Provider: "anthropic", Secret: secret.GatewayName("claude-code-cloud", "ann"),
+		Placeholder: secret.StandIn("claude-code-cloud", "ann"), Runs: []string{"our-opus", "our-haiku"}}, models[0])
 	assert.Empty(t, h.p.models(t, "bob"))
 	table := h.p.table.Load()
 	require.Len(t, table.Secrets, 1)
@@ -105,6 +105,9 @@ func TestUseCloud_HasTheBotsReachTheOneResourceByAStandIn(t *testing.T) {
 
 	require.NoError(t, h.GiveCloud(t.Context(), "bob"), "a bot made later")
 	assert.Len(t, h.p.models(t, "bob"), 1)
+	require.NoError(t, h.TakeCloud(t.Context(), "bob"))
+	assert.Empty(t, h.p.models(t, "bob"))
+	assert.Len(t, h.p.models(t, "ann"), 1)
 	require.NoError(t, h.LeaveCloud(t.Context()))
 	assert.Empty(t, h.p.models(t, "ann"))
 	assert.Empty(t, h.p.table.Load().Secrets)
@@ -118,18 +121,64 @@ func TestUseCloud_LeavesABotWithAKeyOfItsOwnOnThat(t *testing.T) {
 	own, err := h.Add(t.Context(), secret.NewSecret{Name: "z own", Value: "v", Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
 		AllowedModels: []string{"m"}})
 	require.NoError(t, err)
-	require.Greater(t, own.ID, "microsoft-foundry")
+	require.Greater(t, own.ID, "claude-code-cloud")
 	require.NoError(t, h.Give(t.Context(), own.ID, "ann"))
 
 	require.NoError(t, h.UseCloud(t.Context(), []string{"ann", "bob"}))
 
 	models := h.p.models(t, "ann")
-	require.Len(t, models, 2)
+	require.Len(t, models, 1)
 	assert.Equal(t, secret.GatewayName(own.ID, "ann"), models[0].Secret)
 	assert.Len(t, h.p.models(t, "bob"), 1)
 	listed, err := h.List(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, own.ID, listed[0].ID)
+
+	// Where its own key cannot be used, it waits for that and takes no other,
+	// whichever cloud it is.
+	h.keys.values = map[string]string{}
+	waits := []egresssocket.Model{{Provider: "anthropic", Missing: egresssocket.MissingValue}}
+	for _, settings := range []*secret.CloudSettings{h.settings, &bedrock, &vertex} {
+		h.settings = settings
+		require.NoError(t, h.UseCloud(t.Context(), []string{"ann", "bob"}))
+		assert.Equal(t, waits, h.p.models(t, "ann"))
+		assert.Empty(t, h.p.models(t, "bob")[0].Missing)
+		hosts, err := egresssocket.ReadHosts(h.p.dir, "ann")
+		require.NoError(t, err)
+		assert.Empty(t, hosts)
+	}
+	h.settings = nil
+	require.NoError(t, h.SyncGateway(t.Context()))
+	assert.Equal(t, waits, h.p.models(t, "bob"))
+}
+
+// Another cloud takes the place of the one before in one step, so no bot
+// is without a key between them and starts on a login.
+func TestUseCloud_HasTheBotsGoFromOneCloudToAnotherAtOnce(t *testing.T) {
+	h := cloudOf(t)
+	require.NoError(t, h.UseCloud(t.Context(), []string{"ann"}))
+	before := h.p.models(t, "ann")[0].Placeholder
+	project := vertex
+	project.Project = "another-project"
+	for _, settings := range []secret.CloudSettings{bedrock, vertex, project} {
+		h.settings = &settings
+		require.True(t, h.state(t).Gone)
+
+		require.NoError(t, h.UseCloud(t.Context(), nil))
+
+		models := h.p.models(t, "ann")
+		require.Len(t, models, 1)
+		assert.Equal(t, before, models[0].Placeholder)
+		assert.Equal(t, settings.Project, models[0].Cloud.Project)
+		assert.False(t, h.state(t).Gone)
+		listed, err := h.List(t.Context())
+		require.NoError(t, err)
+		require.Len(t, listed, 1)
+		assert.Equal(t, settings.Provider, listed[0].Provider)
+		_, err = h.Change(t.Context(), listed[0].ID, secret.Change{Name: "renamed"})
+		require.NoError(t, err)
+		assert.False(t, h.state(t).Gone, "a new name is no other cloud")
+	}
 }
 
 // The key is in the settings alone: neither the hub nor a file the daemon
@@ -171,6 +220,8 @@ func TestCloud_FollowsTheSettings(t *testing.T) {
 	sealed := h.p.table.Load().Secrets[0].Sealed
 
 	h.settings = &secret.CloudSettings{Provider: secret.ProviderFoundry, Resource: "team-east", Key: "another", Models: []string{"newer"}}
+	_, err := h.Bindings(t.Context())
+	require.NoError(t, err)
 	h.state(t)
 	assert.Equal(t, []string{"newer"}, h.p.models(t, "ann")[0].Runs)
 	assert.Equal(t, []string{"newer"}, h.p.table.Load().Secrets[0].LLM.AllowedModels)

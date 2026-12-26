@@ -257,7 +257,6 @@ func main() {
 		},
 	}, closing, handed)
 	daemon := app.NewDaemonUpdate(run, app.ExecRunner{}, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
-	cloudService := app.NewCloudService(hub.Secrets, hub.Participants, clouds)
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -280,7 +279,7 @@ func main() {
 			app.Bound(app.NewEngineAccountService(local, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
 			})),
-			app.Bound(cloudService),
+			app.Bound(app.NewCloudService(hub.Secrets, hub.Participants, clouds, local)),
 			app.Bound(app.NewMemoryService(local)),
 			app.Bound(app.NewScreenService(local, func(event string, data any) {
 				wails.Event.Emit(event, data)
@@ -303,7 +302,7 @@ func main() {
 			})),
 			parts.of(&skillList{publicSkills}),
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
-			parts.of(&gatewayStart{secrets: hub.Secrets, gateway: gateway, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged, cloud: cloudService}),
+			parts.of(&gatewayStart{secrets: hub.Secrets, gateway: gateway, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged, cloud: clouds}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases),
 				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)), app.WithDaemon(daemon),

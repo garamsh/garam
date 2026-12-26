@@ -61,6 +61,8 @@ type Service interface {
 	// GiveCloud has the bot run on the cloud the others do, and does nothing
 	// where they run on none.
 	GiveCloud(ctx context.Context, bot string) error
+	// TakeCloud has the bot run on it no more.
+	TakeCloud(ctx context.Context, bot string) error
 	// LeaveCloud has every bot run on it no more.
 	LeaveCloud(ctx context.Context) error
 

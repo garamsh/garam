@@ -264,6 +264,9 @@ type gathered struct {
 	// left are the secrets some bot given them has no copy of for a
 	// fault of the secret or its grant.
 	left LeftOut
+	// cloud are the settings a cloud's key was gathered by, nil where none
+	// was or they name that cloud no longer.
+	cloud *CloudSettings
 	// denied says that a check did not allow a bot a secret given it, or
 	// has not answered yet, so that a later one may.
 	denied bool
@@ -281,14 +284,27 @@ func (s *service) copies(ctx context.Context) (gathered, error) {
 		return gathered{}, err
 	}
 	all := gathered{left: LeftOut{}}
+	// own are the bots given a key of their own of the API a cloud's key
+	// speaks. They run on that or wait for it.
+	own := map[string]bool{}
 	for _, k := range kept {
 		if k.Kind != KindHTTP && k.Kind != KindModel {
 			continue
 		}
 		k, cloud := s.live(k)
+		if cloud != nil {
+			all.cloud = cloud
+		}
 		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
 		if err != nil {
 			return gathered{}, err
+		}
+		if k.Provider.cloud() {
+			bots = slices.DeleteFunc(bots, func(bot string) bool { return own[bot] })
+		} else if k.Provider == ProviderAnthropic {
+			for _, bot := range bots {
+				own[bot] = true
+			}
 		}
 		if len(bots) == 0 {
 			continue
@@ -649,6 +665,7 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	if err != nil {
 		return nil, gatewayFailed(err)
 	}
+	s.cloudRead = all.cloud
 	clear(s.given)
 	for _, c := range all.copies {
 		s.given[use{bot: c.Bot, secret: c.Binding.Secret}] = true

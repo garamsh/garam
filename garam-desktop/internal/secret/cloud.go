@@ -14,12 +14,15 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// clouds are what the hub keeps of a cloud's model key: the identifier
-// and the name it is kept under, of which there is one at most.
-var clouds = map[Provider]struct{ id, name string }{
-	ProviderFoundry: {"microsoft-foundry", "Microsoft Foundry"},
-	ProviderBedrock: {"amazon-bedrock", "Amazon Bedrock"},
-	ProviderVertex:  {"google-vertex-ai", "Google Vertex AI"},
+// cloudID is the identifier of the model key of the cloud the bots run on,
+// of which there is one at most.
+const cloudID = "claude-code-cloud"
+
+// clouds are the names their keys are kept under.
+var clouds = map[Provider]string{
+	ProviderFoundry: "Microsoft Foundry",
+	ProviderBedrock: "Amazon Bedrock",
+	ProviderVertex:  "Google Vertex AI",
 }
 
 // cloud reports whether p is one the owner's settings of Claude Code name.
@@ -68,15 +71,6 @@ func (c CloudSettings) host() string {
 		return c.Region + "-aiplatform.googleapis.com"
 	}
 	return strings.ToLower(c.Resource) + foundryDomain
-}
-
-// id is the identifier its key is kept under, which names the project of
-// Vertex AI, as the host does not.
-func (c CloudSettings) id() string {
-	if c.Provider == ProviderVertex {
-		return clouds[c.Provider].id + "-" + c.Project
-	}
-	return clouds[c.Provider].id
 }
 
 // where names which of the owner's it is.
@@ -159,24 +153,15 @@ func (s *service) live(k Secret) (Secret, *CloudSettings) {
 
 // is reports whether k is the kept key of c.
 func (c CloudSettings) is(k Secret) bool {
-	if k.Provider != c.Provider || !slices.Equal(k.Sites, []string{c.host()}) {
-		return false
-	}
-	for i := 1; i <= suffixes; i++ {
-		if k.ID == participant.Suffixed(c.id(), i) {
-			return true
-		}
-	}
-	return false
+	return k.Provider == c.Provider && k.Project == c.Project && slices.Equal(k.Sites, []string{c.host()})
 }
 
 // valueOf is the value of k: of a cloud's key what the settings live
-// answered hold, and of any other what the keyring holds. s.step is held.
+// answered hold, and of any other what the keyring holds.
 func (s *service) valueOf(ctx context.Context, k Secret, cloud *CloudSettings) (Value, error) {
 	if !k.Provider.cloud() {
 		return s.keyring.Get(ctx, ref(k.ID))
 	}
-	s.cloudRead = cloud
 	if cloud == nil || cloud.Key == "" {
 		return "", ErrValueGone
 	}
@@ -184,8 +169,8 @@ func (s *service) valueOf(ctx context.Context, k Secret, cloud *CloudSettings) (
 }
 
 // kept are the secrets in identifier order, but a cloud's key last: a bot
-// takes the first of its model keys, so one given a key of its own runs on
-// that.
+// takes the first of its model keys, and one given a key of its own runs
+// on that alone.
 func (s *service) kept(ctx context.Context) ([]Secret, error) {
 	kept, err := s.repository.List(ctx)
 	slices.SortStableFunc(kept, func(a, b Secret) int {
@@ -225,7 +210,6 @@ func (s *service) Cloud(ctx context.Context) (Cloud, error) {
 	s.step.Lock()
 	defer s.step.Unlock()
 	if !reflect.DeepEqual(read, s.cloudRead) {
-		s.cloudRead = read
 		if _, err := s.sync(ctx); err != nil {
 			slog.WarnContext(ctx, "the egress gateway is not in step with Claude Code's settings yet", "error", err)
 		}
@@ -244,7 +228,7 @@ func whereOf(k Secret) string {
 	case ProviderBedrock:
 		return strings.TrimSuffix(strings.TrimPrefix(host, "bedrock-runtime."), ".amazonaws.com")
 	case ProviderVertex:
-		return strings.TrimPrefix(k.ID, clouds[k.Provider].id+"-")
+		return k.Project
 	}
 	return strings.TrimSuffix(host, foundryDomain)
 }
@@ -262,15 +246,9 @@ func (s *service) UseCloud(ctx context.Context, bots []string) error {
 	if err != nil {
 		return err
 	}
-	if used && !read.is(was) {
-		if err := s.Remove(ctx, was.ID); err != nil && !errors.Is(err, ErrGateway) {
-			return err
-		}
-		used = false
-	}
 	id := was.ID
-	if !used {
-		if id, err = s.addCloud(ctx, *read); err != nil {
+	if !used || !read.is(was) {
+		if id, err = s.keepCloud(ctx, *read, id); err != nil {
 			return err
 		}
 	}
@@ -285,23 +263,29 @@ func (s *service) UseCloud(ctx context.Context, bots []string) error {
 	})
 }
 
-// addCloud keeps the model key of read, without its value.
-func (s *service) addCloud(ctx context.Context, read CloudSettings) (string, error) {
-	added, err := shape(KindModel, read.Provider, []string{read.host()}, read.Models, Limits{})
+// keepCloud keeps the model key of read, without its value, and answers
+// its identifier. It takes the place of the one kept as id, where that is
+// not empty: the bots given that are given this at the same moment, so
+// none is without a key meanwhile and starts on a login.
+func (s *service) keepCloud(ctx context.Context, read CloudSettings, id string) (string, error) {
+	kept, err := shape(KindModel, read.Provider, []string{read.host()}, read.Models, Limits{})
 	if err != nil {
 		return "", err
 	}
-	added.Name, added.Uses = clouds[read.Provider].name, []Use{}
+	kept.ID, kept.Name, kept.Project, kept.Uses = id, clouds[read.Provider], read.Project, []Use{}
 	s.step.Lock()
 	defer s.step.Unlock()
+	if id != "" {
+		return id, s.repository.Change(ctx, kept)
+	}
 	for i := 1; i <= suffixes; i++ {
-		added.ID = participant.Suffixed(read.id(), i)
-		if err := s.repository.Add(ctx, added); errors.Is(err, ErrTaken) {
+		kept.ID = participant.Suffixed(cloudID, i)
+		if err := s.repository.Add(ctx, kept); errors.Is(err, ErrTaken) {
 			continue
 		} else if err != nil {
 			return "", err
 		}
-		return added.ID, s.forget(ctx, added.ID)
+		return kept.ID, s.forget(ctx, kept.ID)
 	}
 	return "", ErrTaken
 }
@@ -322,4 +306,13 @@ func (s *service) LeaveCloud(ctx context.Context) error {
 		return err
 	}
 	return s.Remove(ctx, k.ID)
+}
+
+// TakeCloud implements Service.
+func (s *service) TakeCloud(ctx context.Context, bot string) error {
+	k, used, err := s.cloudKey(ctx)
+	if err != nil || !used {
+		return err
+	}
+	return s.TakeBack(ctx, k.ID, bot)
 }

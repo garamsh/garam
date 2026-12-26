@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
@@ -23,13 +24,36 @@ func New(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
+// cloudOf is what is kept of a cloud's key beside the model API it speaks,
+// which is kept as its provider: the cloud, and after a slash the project
+// of one that has it. A version that knows no cloud so has the bots wait
+// for the key's value rather than run on the owner's login.
+func cloudOf(s secret.Secret) string {
+	switch {
+	case s.Provider == s.Provider.API():
+		return ""
+	case s.Project != "":
+		return string(s.Provider) + "/" + s.Project
+	}
+	return string(s.Provider)
+}
+
+// setCloud has s be the key of the cloud kept beside it, where one is.
+func setCloud(s *secret.Secret, cloud string) {
+	if cloud == "" {
+		return
+	}
+	provider, project, _ := strings.Cut(cloud, "/")
+	s.Provider, s.Project = secret.Provider(provider), project
+}
+
 // Add implements secret.Repository.
 func (r *Repository) Add(ctx context.Context, s secret.Secret) error {
 	return r.inTx(ctx, "keep the secret "+s.ID, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx,
-			"INSERT INTO secrets (id, name, kind, provider, tokens_per_day) "+
-				"VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
-			s.ID, s.Name, s.Kind, s.Provider, s.Limits.TokensPerDay)
+			"INSERT INTO secrets (id, name, kind, provider, cloud, tokens_per_day) "+
+				"VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
+			s.ID, s.Name, s.Kind, s.Provider.API(), cloudOf(s), s.Limits.TokensPerDay)
 		if err != nil {
 			return err
 		}
@@ -46,16 +70,17 @@ func (r *Repository) Add(ctx context.Context, s secret.Secret) error {
 
 // Get implements secret.Repository.
 func (r *Repository) Get(ctx context.Context, id string) (secret.Secret, error) {
-	s := secret.Secret{ID: id}
+	s, cloud := secret.Secret{ID: id}, ""
 	err := r.db.QueryRowContext(ctx,
-		"SELECT name, kind, provider, tokens_per_day FROM secrets WHERE id = ?", id).
-		Scan(&s.Name, &s.Kind, &s.Provider, &s.Limits.TokensPerDay)
+		"SELECT name, kind, provider, cloud, tokens_per_day FROM secrets WHERE id = ?", id).
+		Scan(&s.Name, &s.Kind, &s.Provider, &cloud, &s.Limits.TokensPerDay)
 	if errors.Is(err, sql.ErrNoRows) {
 		return secret.Secret{}, secret.ErrNotFound
 	}
 	if err != nil {
 		return secret.Secret{}, errorx.Wrap(err, "read the secret "+id)
 	}
+	setCloud(&s, cloud)
 	if s.Sites, err = r.sites(ctx, id); err != nil {
 		return secret.Secret{}, err
 	}
@@ -67,16 +92,18 @@ func (r *Repository) Get(ctx context.Context, id string) (secret.Secret, error) 
 
 // List implements secret.Repository.
 func (r *Repository) List(ctx context.Context) (_ []secret.Secret, err error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, name, kind, provider, tokens_per_day FROM secrets ORDER BY id")
+	rows, err := r.db.QueryContext(ctx, "SELECT id, name, kind, provider, cloud, tokens_per_day FROM secrets ORDER BY id")
 	if err != nil {
 		return nil, errorx.Wrap(err, "read the secrets")
 	}
 	list := []secret.Secret{}
 	for rows.Next() {
 		var s secret.Secret
-		if err := rows.Scan(&s.ID, &s.Name, &s.Kind, &s.Provider, &s.Limits.TokensPerDay); err != nil {
+		var cloud string
+		if err := rows.Scan(&s.ID, &s.Name, &s.Kind, &s.Provider, &cloud, &s.Limits.TokensPerDay); err != nil {
 			return nil, errors.Join(errorx.Wrap(err, "read a secret"), rows.Close())
 		}
+		setCloud(&s, cloud)
 		list = append(list, s)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
@@ -98,8 +125,8 @@ func (r *Repository) List(ctx context.Context) (_ []secret.Secret, err error) {
 // read where it takes over again.
 func (r *Repository) Change(ctx context.Context, s secret.Secret) error {
 	return r.inTx(ctx, "change the secret "+s.ID, func(tx *sql.Tx) error {
-		result, err := tx.ExecContext(ctx, "UPDATE secrets SET name = ?, tokens_per_day = ? WHERE id = ?",
-			s.Name, s.Limits.TokensPerDay, s.ID)
+		result, err := tx.ExecContext(ctx, "UPDATE secrets SET name = ?, cloud = ?, tokens_per_day = ? WHERE id = ?",
+			s.Name, cloudOf(s), s.Limits.TokensPerDay, s.ID)
 		if err != nil {
 			return err
 		}

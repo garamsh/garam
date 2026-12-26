@@ -17,15 +17,6 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
- * Follow keeps the key of a cloud in use from ending, once at each tick
- * and before the first, until ctx ends. It runs no command of the
- * settings.
- */
-export function Follow(tick: any): $CancellablePromise<void> {
-    return $Call.ByID(933253273, tick);
-}
-
-/**
  * Leave has every bot run on the logins again.
  */
 export function Leave(): $CancellablePromise<$models.CloudAccount[] | null> {

@@ -22,6 +22,9 @@ const cloud = (over: Partial<CloudAccount> = {}): CloudAccount => ({
   where: "team-east",
   inUse: false,
   gone: false,
+  canUse: true,
+  signIn: false,
+  refresh: false,
   ...over,
 });
 const login = (over: Partial<EngineAccount> = {}) =>
@@ -39,6 +42,7 @@ async function show(first: CloudAccount[], accounts = [login()]) {
     list: vi.fn(async () => now),
     use: vi.fn(async () => (now = [cloud({ inUse: true })])),
     leave: vi.fn(async () => (now = [cloud()])),
+    signIn: vi.fn(async () => (now = [{ ...now[0], signIn: false }])),
   } satisfies Clouds;
   const use = vi.fn(async () => read(accounts));
   const core = stubCore({
@@ -79,6 +83,17 @@ it("shows no cloud where the settings name none", async () => {
   expect(screen.queryByRole("group", { name: NAME })).toBeNull();
 });
 
+it("offers no switch to a cloud where the daemon is too old for it", async () => {
+  await show([cloud({ canUse: false })]);
+  expect(within(row()).queryByRole("button")).toBeNull();
+});
+
+it("leaves a cloud in use whatever the daemon is", async () => {
+  const { clouds } = await show([cloud({ inUse: true, canUse: false })]);
+  await press(row(), "Stop using");
+  expect(clouds.leave).toHaveBeenCalledOnce();
+});
+
 it("puts the bots on the cloud and back on a login as the person says", async () => {
   const { clouds, use } = await show([cloud()]);
   expect(within(row()).getByText("API key")).toBeTruthy();
@@ -102,7 +117,7 @@ it("shows the cloud beside no login at all, and leaves it", async () => {
     [login({ state: "missing", inUse: undefined })],
   );
   expect(
-    within(row()).getByText(/settings do not name this resource/),
+    within(row()).getByText(/settings do not name this cloud/),
   ).toBeTruthy();
   await press(row(), "Stop using");
   expect(clouds.leave).toHaveBeenCalledOnce();
@@ -122,4 +137,38 @@ it("chooses the login the person switches to before it leaves the cloud", async 
   expect(use.mock.invocationCallOrder[0]).toBeLessThan(
     clouds.leave.mock.invocationCallOrder[0],
   );
+});
+
+it("has the person sign in again to a cloud by the command their settings name", async () => {
+  const vertex = { id: "vertex", where: "our-project · global", inUse: true };
+  const { clouds } = await show([
+    cloud({ ...vertex, signIn: true, refresh: true }),
+  ]);
+  const named = () =>
+    screen.getByRole("group", {
+      name: "Google Vertex AI · our-project · global",
+    });
+  expect(within(named()).getByText(/signed out of this cloud/)).toBeTruthy();
+  expect(within(named()).queryByText("API key")).toBeNull();
+  expect(clouds.signIn).not.toHaveBeenCalled();
+
+  await press(named(), "Sign in again");
+  expect(clouds.signIn).toHaveBeenCalledOnce();
+  expect(within(named()).queryByText(/signed out/)).toBeNull();
+});
+
+it("says to sign in where a switch finds the person signed out", async () => {
+  const { clouds } = await show([cloud({ id: "bedrock", where: "eu-west-1" })]);
+  clouds.use.mockRejectedValueOnce(
+    new Error("signed out", { cause: { code: "cloud.sign_in" } }),
+  );
+  const named = screen.getByRole("group", {
+    name: "Amazon Bedrock · eu-west-1",
+  });
+  await press(named, "Switch");
+  expect(within(named).getByText(/with its own tool/)).toBeTruthy();
+  expect(
+    within(named).queryByRole("button", { name: "Sign in again" }),
+  ).toBeNull();
+  expect(within(named).queryByText("In use")).toBeNull();
 });

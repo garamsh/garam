@@ -88,7 +88,11 @@ export const en = {
   "aiAccounts.use": "Switch",
   "aiAccounts.cloudLeave": "Stop using",
   "aiAccounts.cloudGone":
-    "Claude Code’s settings do not name this resource or cannot be read, so the bots wait.",
+    "Claude Code’s settings do not name this cloud or cannot be read, so the bots wait.",
+  "aiAccounts.cloudSignIn":
+    "You are signed out of this cloud, so no bot can work on it.",
+  "aiAccounts.cloudSignInSelf":
+    "You are signed out of this cloud. Sign in to it with its own tool, in a terminal.",
   "aiAccounts.ofBot": "AI account",
   "aiAccounts.kept": "This bot stays on this account",
   "aiAccounts.keptSeveral": "This bot stays on the accounts set for it",

@@ -66,6 +66,8 @@ type adapterPlace struct {
 	// open is the number of connections dialled and not closed, and mostOpen the most at once.
 	open, mostOpen atomic.Int32
 	space          access.Workspace
+	// moved, where set, is what the place answers in place of space.
+	moved atomic.Pointer[access.Workspace]
 
 	mu sync.Mutex
 	// adapter serves interface 2, and token is the one it takes; written and writing are what the place
@@ -203,7 +205,12 @@ func (p *adapterPlace) AdapterTokens() (string, string) {
 	return p.written, p.writing
 }
 
-func (p *adapterPlace) Session() (access.Workspace, bool) { return p.space, p.ready.Load() }
+func (p *adapterPlace) Session() (access.Workspace, bool) {
+	if moved := p.moved.Load(); moved != nil {
+		return *moved, p.ready.Load()
+	}
+	return p.space, p.ready.Load()
+}
 
 func (p *adapterPlace) Services() []v1alpha1.ServicePermission { return p.services }
 
@@ -1273,6 +1280,48 @@ func TestDriver_NamesTheCloudToAnAdapterThatAsksOne(t *testing.T) {
 			session, _ := p.session()
 			assert.Equal(t, "https://cloud.example/v1", session.Spec.Model.BaseURL)
 			assert.Equal(t, &agent.Cloud{API: agent.CloudVertex, Region: "global", Project: "our-project"}, session.Spec.Model.Cloud)
+		})
+	}
+}
+
+// An owner who renames a deployment, or gives the Bot another key, does so while its session is open.
+func TestDriver_OpensTheSessionAgainForAnotherModelOfThePlaceBeforeTheNextTask(t *testing.T) {
+	const url = "https://gateway.place.test/v1"
+	for name, c := range map[string]struct {
+		now   access.Model
+		model string
+		again bool
+	}{
+		"another deployment":           {now: access.Model{BaseURL: url, Runs: []string{"newer"}}, model: "newer", again: true},
+		"another route":                {now: access.Model{BaseURL: "https://other.place.test", Runs: []string{"our-opus"}}, model: "our-opus", again: true},
+		"one more, and the same first": {now: access.Model{BaseURL: url, Runs: []string{"our-opus", "newer"}}, model: "our-opus"},
+		"a login":                      {model: "our-opus"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := startAdapter(t)
+			p.space.Model.Runs = []string{"our-opus"}
+			inbox, output := t.TempDir(), &logs{}
+			writeFile(t, filepath.Join(inbox, "task-1"), "work")
+			driver := runDriver(t, p, driverBot(agentfake.Harness), inbox, &sleeps{}, output)
+			require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, 5*time.Second, time.Millisecond)
+
+			moved := p.space
+			moved.Model = c.now
+			p.moved.Store(&moved)
+			writeFile(t, filepath.Join(inbox, "task-2"), "work")
+
+			require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 5*time.Second, time.Millisecond)
+			session, _ := p.session()
+			assert.Equal(t, c.model, session.Spec.Model.Name)
+			if c.now.BaseURL != "" {
+				assert.Equal(t, c.now.BaseURL, session.Spec.Model.BaseURL)
+			}
+			opened := 1
+			if c.again {
+				opened = 2
+			}
+			assert.Equal(t, opened, strings.Count(output.String(), "session opened"))
+			assert.Len(t, p.tasksGiven(), 2, "each is given once")
 		})
 	}
 }

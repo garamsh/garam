@@ -5,13 +5,21 @@ import { type Secret, SecretKind, SecretProvider } from "./hub";
 import { useT } from "./i18n";
 import { type Engine, SignInKind } from "./place";
 
+// The clouds Claude Code's settings name, whose keys are read there (bot
+// ADR 0137).
+const CLOUD_PROVIDERS = [
+  SecretProvider.ProviderFoundry,
+  SecretProvider.ProviderBedrock,
+  SecretProvider.ProviderVertex,
+];
+
+export const isCloud = (provider: SecretProvider | undefined) =>
+  !!provider && CLOUD_PROVIDERS.includes(provider);
+
 // The providers whose model keys each engine's bot reaches its model
 // with. opencode's model names which, as provider/model.
 const KEY_PROVIDERS: Record<string, SecretProvider[]> = {
-  "claude-code": [
-    SecretProvider.ProviderAnthropic,
-    SecretProvider.ProviderFoundry,
-  ],
+  "claude-code": [SecretProvider.ProviderAnthropic, ...CLOUD_PROVIDERS],
   codex: [SecretProvider.ProviderOpenAI],
   opencode: [SecretProvider.ProviderAnthropic, SecretProvider.ProviderOpenAI],
 };
@@ -63,9 +71,9 @@ export function botModels(
   const allowed = key.allowedModels ?? [];
   return {
     ids: ids.filter((id) => allowed.includes(id)),
-    // A bot runs the resource's first deployment where its own model is
-    // none of them (bot ADR 0137).
-    named: key.provider !== SecretProvider.ProviderFoundry,
+    // A bot runs the first of the cloud's models where its own is none of
+    // them (bot ADR 0137).
+    named: !isCloud(key.provider),
   };
 }
 

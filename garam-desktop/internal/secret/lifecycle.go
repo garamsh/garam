@@ -163,7 +163,7 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 			return Secret{}, err
 		}
 	}
-	changed.ID, changed.Name = id, name
+	changed.ID, changed.Name, changed.Project = id, name, was.Project
 	if err := s.repository.Change(ctx, changed); err != nil {
 		return Secret{}, err
 	}

@@ -89,7 +89,10 @@ export const ko: Record<Word, string> = {
   "aiAccounts.use": "전환",
   "aiAccounts.cloudLeave": "그만 쓰기",
   "aiAccounts.cloudGone":
-    "Claude Code 설정에 이 리소스가 없거나 읽을 수 없어 봇이 기다려요.",
+    "Claude Code 설정에 이 클라우드가 없거나 읽을 수 없어 봇이 기다려요.",
+  "aiAccounts.cloudSignIn": "이 클라우드의 로그인이 끝나 봇이 일할 수 없어요.",
+  "aiAccounts.cloudSignInSelf":
+    "이 클라우드의 로그인이 끝났어요. 터미널에서 그 클라우드의 도구로 다시 로그인하세요.",
   "aiAccounts.ofBot": "AI 계정",
   "aiAccounts.kept": "이 봇은 이 계정만 씁니다",
   "aiAccounts.keptSeveral": "이 봇은 정해 둔 계정만 씁니다",

@@ -183,6 +183,12 @@ export interface CloudAccount {
      * Refresh says that the settings name a command that signs in to it.
      */
     "refresh": boolean;
+
+    /**
+     * CanUse says that the bots can be had run on it: the daemon that runs
+     * them knows how to.
+     */
+    "canUse": boolean;
 }
 
 /**

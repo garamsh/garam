@@ -23,6 +23,27 @@ import (
 // allows again is restored and the form shows what the owner chose.
 const AnnotationDeclaredEgress = "garam.sh/declared-egress"
 
+// keyModelsSince is the release that has a Bot run a model its key is for
+// (WS-4).
+const keyModelsSince = "0.49.0"
+
+// cloudKeysSince is the release that has a Bot's engine ask a cloud's own
+// model API (WS-5).
+const cloudKeysSince = "0.50.0"
+
+// RunsCloudKeys answers nil where the daemon has a Bot's engine ask the
+// cloud its key is of. One older than cloudKeysSince is ErrUnsupported.
+func (c *Client) RunsCloudKeys(ctx context.Context) error {
+	return c.requires(ctx, cloudKeysSince)
+}
+
+// RunsKeyModels answers nil where the daemon has a Bot run one of the
+// models listed beside its key. One older than keyModelsSince is
+// ErrUnsupported.
+func (c *Client) RunsKeyModels(ctx context.Context) error {
+	return c.requires(ctx, keyModelsSince)
+}
+
 // declaredEgress answers the hosts the owner declared where bot was
 // narrowed, and false where it was not or the record is unreadable.
 func declaredEgress(bot declared.Bot) ([]string, bool) {

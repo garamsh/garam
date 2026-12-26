@@ -473,8 +473,10 @@ function Engine({
           key={cloud.id}
           cloud={cloud}
           busy={clouds.busy}
+          signedOut={cloud.signIn || clouds.signedOut}
           use={clouds.use}
           leave={clouds.leave}
+          signIn={clouds.signIn}
         />
       ))}
       {clouds.failed && (
@@ -528,7 +530,14 @@ function Engine({
 }
 
 // The names the clouds' makers give them, by CloudAccount.id.
-const CLOUDS: Record<string, string> = { foundry: "Microsoft Foundry" };
+const CLOUDS: Record<string, string> = {
+  foundry: "Microsoft Foundry",
+  bedrock: "Amazon Bedrock",
+  vertex: "Google Vertex AI",
+};
+
+// The refusals of a cloud the person is signed out of.
+const SIGNED_OUT = ["cloud.sign_in", "secret.no_cloud_key"];
 
 // The clouds of core, read again as the accounts are. One that cannot be
 // read is not shown.
@@ -536,6 +545,7 @@ function useClouds(core: Core | undefined) {
   const clouds = core?.clouds;
   const [all, setAll] = useState<CloudAccount[]>([]);
   const [failed, setFailed] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!clouds) return;
@@ -549,9 +559,11 @@ function useClouds(core: Core | undefined) {
     setBusy(true);
     try {
       setAll(await call());
+      setSignedOut(false);
     } catch (error) {
       console.error(error);
-      setFailed(true);
+      if (SIGNED_OUT.includes(codeOf(error)?.code ?? "")) setSignedOut(true);
+      else setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -559,23 +571,29 @@ function useClouds(core: Core | undefined) {
   return {
     all,
     failed,
+    signedOut,
     busy,
     use: () => run(() => clouds!.use()),
     leave: () => run(() => clouds!.leave()),
+    signIn: () => run(() => clouds!.signIn()),
   };
 }
 
-// A cloud Claude Code's settings name, billed as an API key is.
+// A cloud Claude Code's settings name, treated as an API key is.
 function CloudRow({
   cloud,
   busy,
+  signedOut,
   use,
   leave,
+  signIn,
 }: {
   cloud: CloudAccount;
   busy: boolean;
+  signedOut: boolean;
   use: () => unknown;
   leave: () => unknown;
+  signIn: () => unknown;
 }) {
   const t = useT();
   const label = `${CLOUDS[cloud.id] ?? cloud.id} · ${cloud.where}`;
@@ -593,24 +611,47 @@ function CloudRow({
               {t("aiAccounts.cloudGone")}
             </span>
           )}
+          {!cloud.gone && signedOut && (
+            <span className="text-xs text-destructive">
+              {t(
+                cloud.refresh
+                  ? "aiAccounts.cloudSignIn"
+                  : "aiAccounts.cloudSignInSelf",
+              )}
+            </span>
+          )}
         </span>
-        <span className="text-xs text-muted-foreground">
-          {t("aiAccounts.apiKey")}
-        </span>
+        {cloud.id === "foundry" && (
+          <span className="text-xs text-muted-foreground">
+            {t("aiAccounts.apiKey")}
+          </span>
+        )}
         {cloud.inUse && (
           <Badge className="h-5.5 rounded-lg bg-foreground text-caption font-semibold text-background">
             {t("aiAccounts.inUse")}
           </Badge>
         )}
       </div>
-      <Button
-        variant="outline"
-        disabled={busy}
-        className="mr-9.5 h-8.5 min-w-18 rounded-row border-edge text-table font-semibold dark:border-edge dark:bg-transparent"
-        onClick={cloud.inUse ? leave : use}
-      >
-        {t(cloud.inUse ? "aiAccounts.cloudLeave" : "aiAccounts.use")}
-      </Button>
+      {!cloud.gone && signedOut && cloud.refresh && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          className="h-8.5 min-w-18 rounded-row border-edge text-table font-semibold dark:border-edge dark:bg-transparent"
+          onClick={signIn}
+        >
+          {t("aiAccounts.signInAgain")}
+        </Button>
+      )}
+      {(cloud.inUse || cloud.canUse) && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          className="mr-9.5 h-8.5 min-w-18 rounded-row border-edge text-table font-semibold dark:border-edge dark:bg-transparent"
+          onClick={cloud.inUse ? leave : use}
+        >
+          {t(cloud.inUse ? "aiAccounts.cloudLeave" : "aiAccounts.use")}
+        </Button>
+      )}
     </div>
   );
 }

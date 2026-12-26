@@ -119,6 +119,9 @@ type Secret struct {
 	Kind Kind `json:"kind"`
 	// Provider is the provider of a model key, and empty for any other.
 	Provider Provider `json:"provider,omitempty"`
+	// Project is the project of a key of Vertex AI, which its site does not
+	// name, and empty for any other.
+	Project string `json:"-"`
 	// AllowedModels are the models a model key may be used for, 1 to
 	// MaxModels of them, and none for a secret of another kind.
 	AllowedModels []string `json:"allowedModels"`

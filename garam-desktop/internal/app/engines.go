@@ -89,6 +89,8 @@ func (e engines) key(ctx context.Context, bot string) (given bool, allowed secre
 	if err != nil {
 		return false, "", err
 	}
+	// A bot given a key of its own runs on that, and on no cloud's.
+	cloud, onCloud := false, false
 	for _, k := range kept {
 		if k.Kind != secret.KindModel || k.Provider.API() != provider {
 			continue
@@ -100,10 +102,18 @@ func (e engines) key(ctx context.Context, bot string) (given bool, allowed secre
 		if !slices.Contains(bots, bot) {
 			continue
 		}
+		names := len(k.AllowedModels) > 0
+		if k.Provider != provider {
+			cloud, onCloud = true, onCloud || names
+			continue
+		}
 		given = true
-		if len(k.AllowedModels) > 0 {
+		if names {
 			return true, provider, nil
 		}
 	}
-	return given, "", nil
+	if !given && onCloud {
+		return true, provider, nil
+	}
+	return given || cloud, "", nil
 }

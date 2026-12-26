@@ -57,7 +57,7 @@ type gatewayStart struct {
 	account chan struct{}
 	// cloud keeps the key of the cloud the bots run on from ending until
 	// the app ends; nil keeps none.
-	cloud *app.CloudService
+	cloud app.CloudKeys
 	// done closes when the start has ended.
 	done chan struct{}
 }
@@ -125,7 +125,7 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 			followed := make(chan struct{})
 			go func() {
 				defer close(followed)
-				m.cloud.Follow(ctx, time.Tick(cloudRenew))
+				app.FollowCloud(ctx, m.secrets, m.cloud, time.Tick(cloudRenew))
 			}()
 			defer func() { <-followed }()
 		}

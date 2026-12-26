@@ -788,3 +788,30 @@ test("shows no organization keys while the owner is in no organization", async (
     screen.queryByRole("region", { name: "Organization keys" }),
   ).toBeNull();
 });
+
+// Claude Code's settings say a cloud's models, and the gateway counts no
+// tokens of a cloud whose requests are not of Anthropic's own form.
+test.each([
+  [SecretProvider.ProviderFoundry, true],
+  [SecretProvider.ProviderBedrock, false],
+  [SecretProvider.ProviderVertex, false],
+])("offers of the key of %s what can be set alone", async (provider, limit) => {
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        secrets: async () => [{ ...CLAUDE_KEY, provider }],
+      }}
+    />,
+  );
+  const card = await screen.findByRole("article", { name: "Claude key" });
+  const change = within(card).queryByRole("button", {
+    name: "Edit models and limit",
+  });
+  expect(!!change).toBe(limit);
+  if (!change) return;
+  fireEvent.click(change);
+  expect(within(card).queryByRole("checkbox")).toBeNull();
+  expect(within(card).getAllByRole("textbox")).toHaveLength(1);
+});

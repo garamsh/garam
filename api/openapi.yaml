@@ -12459,7 +12459,24 @@ paths:
             `pageSize` (20 where absent, at most 50) with no token; a caller
             who may read few of the latest is answered fewer, marked
             `partial` (ADR-0415).
-            Not with `parent` or `trashed`.
+            Not with `parent`, `trashed` or `files`.
+          schema:
+            type: boolean
+            default: false
+        - name: files
+          in: query
+          required: false
+          description: >-
+            List the organization's pages that keep a file, wherever they
+            lie, rather than a page's children: the latest changed first and
+            those changed at one time by id, with no page in the trash and
+            none of a bot's memory, and `parentTitle` where the caller may
+            read the page above. Read on with `nextPageToken` until it is
+            absent: a page the caller may not read is left out, so an answer
+            may hold fewer than `pageSize`, even none, and still carry a
+            token. A file changed while the list is read on moves ahead of
+            where it is, and is met by reading from the start again.
+            Not with `parent`, `trashed`, `recent` or `withoutFiles`.
           schema:
             type: boolean
             default: false
@@ -26542,8 +26559,8 @@ components:
         parentTitle:
           type: string
           description: >-
-            The title of the page above, in a `recent` list alone, and only
-            where the caller may read that page.
+            The title of the page above, in a `recent` or `files` list alone,
+            and only where the caller may read that page.
     CoworkPageList:
       type: object
       required: [pages]

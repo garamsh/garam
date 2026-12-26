@@ -120,7 +120,9 @@ export const failedSignIn = (session: LoginSession): Word =>
     ? "claude.codeRefused"
     : session.reason === "timedOut"
       ? "claude.timedOut"
-      : "claude.failed";
+      : session.reason === "unsupported"
+        ? "aiAccounts.signInUnsupported"
+        : "claude.failed";
 
 export interface EngineAccounts {
   // Absent until the first answer.

@@ -297,15 +297,20 @@ func (a *AccountLogin) kept(login string) *AccountLogin {
 }
 
 // ConsoleLogin reports whether the login file in the account's login folder is the one of a Console account
-// (AccountLogin.Console). It opens no file and makes no folder.
+// (AccountLogin.Console). A folder that holds the usual login too is not one: no sign-in leaves both, so a
+// Bot put the other there. It opens no file and makes no folder.
 func (p *Provider) ConsoleLogin(harness, account string) bool {
 	dir, err := p.accountFolder(harness, account)
 	if err != nil {
 		return false
 	}
 	of := Profiles[harness].Account
+	if of.Console == nil || of.kept(dir) != of.Console {
+		return false
+	}
+	_, err = os.Lstat(filepath.Join(dir, of.Folder, of.File))
 
-	return of.Console != nil && of.kept(dir) == of.Console
+	return errors.Is(err, fs.ErrNotExist)
 }
 
 // signedInAs is how the engine keeps the login that a sign-in of c leaves.

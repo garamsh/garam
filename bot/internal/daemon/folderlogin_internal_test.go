@@ -1133,3 +1133,48 @@ func TestFolderLogin_ATaskRefusedOnALoginOfAnUnknownOwnerAsksForASignInAndALimit
 	assert.Equal(t, bot.RetryRun, askedOf(t, s, "m2", func() {}, refusedLogin))
 	loginState(t, s, v1alpha1.LoginExpired)
 }
+
+func TestFolderLogin_ASignInTheEngineDoesNotOfferSaysSo_LOGIN3(t *testing.T) {
+	e := &loginEngine{noSignIn: errors.Join(ErrLoginUnsupported, errors.New("no Console account"))}
+	s, _ := guardedPlace(t, e)
+	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "", v1alpha1.MethodConsole)
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.SessionFailed, l.Session.State)
+	assert.Equal(t, v1alpha1.SessionUnsupported, l.Session.Reason)
+}
+
+func TestFolderLogin_AConsoleAccountLeftAloneIsInUseOnceThePersonSignsInToItAgain(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{}
+	s, _ := guardedPlace(t, e)
+	signIn := func(account, method string) {
+		l, err := s.StartLogin(t.Context(), harness, account, method)
+		require.NoError(t, err)
+		l, err = s.AnswerLoginCode(t.Context(), harness, l.Session.ID, "good")
+		require.NoError(t, err)
+		require.Equal(t, v1alpha1.SessionSucceeded, l.Session.State)
+	}
+	inUse := func() string {
+		list, err := s.Accounts(harness)
+		require.NoError(t, err)
+		for _, a := range list {
+			if a.InUse {
+				return a.ID
+			}
+		}
+		return ""
+	}
+	signIn(v1alpha1.NewAccount, "")
+	subscription := inUse()
+	require.NotEmpty(t, subscription)
+	signIn("", v1alpha1.MethodConsole)
+	require.Equal(t, subscription, inUse(), "it is signed in to beside the one in use")
+	require.NoError(t, s.RemoveAccount(harness, subscription))
+	assert.Empty(t, inUse())
+	_, err := s.EngineAccount("ada")
+	require.ErrorIs(t, err, ErrAuthExhausted, "she does not go on with it by herself")
+	signIn("", v1alpha1.MethodConsole)
+	assert.Equal(t, accounts.DefaultID, inUse())
+	_, err = s.EngineAccount("ada")
+	assert.NoError(t, err)
+}

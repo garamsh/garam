@@ -1156,3 +1156,33 @@ test("says it is checking while Claude Code is being looked for", async () => {
   await act(async () => answer(missing));
   expect(screen.getByRole("button", { name: "Check again" })).toBeDefined();
 });
+
+test("a sign-in the installed Claude Code does not offer says so in one line", async () => {
+  await show(
+    core([account({ state: "missing" })], {
+      startAccountLogin: async (_harness, _account, method) =>
+        method ? session("failed", { reason: "unsupported" }) : pasting,
+      cancelAccountLogin: async () => session("cancelled"),
+    }),
+  );
+  await click("Sign in");
+  await click("Sign in with a Claude Console account");
+  expect(screen.getByRole("alert").textContent).toBe(
+    "This sign-in cannot be used now",
+  );
+});
+
+test("a Console account left alone waits for the person to choose it", async () => {
+  const use = vi.fn(async () => read([account({ method: "console" })]));
+  const place = core([account({ method: "console", inUse: false })]);
+  await show({
+    ...place,
+    accountSwitching: {
+      auto: async () => false,
+      setAuto: async () => {},
+      use,
+    },
+  });
+  await click("Switch");
+  expect(use).toHaveBeenCalledWith("claude-code", "default");
+});

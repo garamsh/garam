@@ -73,6 +73,7 @@ export const en = {
   "aiAccounts.codeNotSent": "The code did not get through. Send it again.",
   "aiAccounts.wrongCode": "That code did not work",
   "aiAccounts.signInFailed": "Could not sign in",
+  "aiAccounts.signInUnsupported": "This sign-in cannot be used now",
   "aiAccounts.needed": "{engine} needs a sign-in",
   "aiAccounts.old": "Claude Code needs an update",
   "aiAccounts.oldHow":

@@ -60,7 +60,7 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 		s.matchGuard(harness, guard)
 		s.dropUnfinished(harness, guard)
 		s.fillLogins(harness, guard)
-		s.settleInUse(harness, guard)
+		s.settleInUse(harness, guard, "")
 		s.refreshFolderLogin(harness)
 		guard.lookFit(harness)
 		list, err := s.opts.Accounts.List(harness)
@@ -191,14 +191,15 @@ func (s *service) signedIn(harness, account string, guard *LoginGuard) error {
 	if err := guard.listed(harness, account); err != nil {
 		return errors.New("the account's sign-in could not be noted")
 	}
-	s.settleInUse(harness, guard)
+	s.settleInUse(harness, guard, account)
 
 	return nil
 }
 
 // settleInUse has the first account that was signed in to be the one in use, where the person chose none:
-// the engine's own, which every place has, may never be.
-func (s *service) settleInUse(harness string, guard *LoginGuard) {
+// the engine's own, which every place has, may never be. now is the account the person just signed in to,
+// empty for none.
+func (s *service) settleInUse(harness string, guard *LoginGuard, now string) {
 	list, err := s.opts.Accounts.List(harness)
 	var signedIn []string
 	for _, a := range list {
@@ -206,7 +207,7 @@ func (s *service) settleInUse(harness string, guard *LoginGuard) {
 			signedIn = append(signedIn, a.ID)
 		}
 	}
-	if err := errors.Join(err, s.opts.Accounts.Settle(harness, signedIn)); err != nil {
+	if err := errors.Join(err, s.opts.Accounts.Settle(harness, signedIn, now)); err != nil {
 		s.log.Warn("the account in use was not kept", "harness", harness, "error", err)
 	}
 }

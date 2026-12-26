@@ -102,6 +102,7 @@ test.each([
     "Claude didn’t take that code. Sign in again and paste the new one.",
   ],
   ["timedOut", "The sign-in didn’t finish in time. Sign in again."],
+  ["unsupported", "This sign-in cannot be used now"],
   [undefined, "The sign-in failed. Start again."],
 ])("says in its own words why a sign-in failed: %s", async (reason, words) => {
   const core = coreOf({

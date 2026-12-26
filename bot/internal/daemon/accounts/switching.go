@@ -2,7 +2,9 @@ package accounts
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +16,16 @@ type switching struct {
 	Auto bool `json:"auto,omitempty"`
 	// InUse is the account each harness's Bots run on.
 	InUse map[string]inUse `json:"inUse,omitempty"`
+	// Lost is set once the file could not be read: which account the person chose is then not known where
+	// InUse has none, rather than that they chose none.
+	Lost bool `json:"lost,omitempty"`
+}
+
+// follows reports whether the harness's Bots go on with a by themselves where the account the person chose,
+// if they chose one, is there no more: with a Console account, whose use costs money, only where they never
+// chose any.
+func (c switching) follows(harness string, a Account) bool {
+	return !a.Console || c.InUse[harness].Account == "" && !c.Lost
 }
 
 type inUse struct {
@@ -27,11 +39,15 @@ type inUse struct {
 // switchingFile is beside the folders of what is known of each harness's accounts.
 const switchingFile = "switching.json"
 
-// switchingLocked is what the person chose. A file that cannot be read is none. s.mu is held.
+// switchingLocked is what the person chose. A file that cannot be read is none, and Lost. s.mu is held.
 func (s *Store) switchingLocked() switching {
 	out := switching{InUse: map[string]inUse{}}
-	if raw, err := os.ReadFile(filepath.Join(s.records, switchingFile)); err != nil || json.Unmarshal(raw, &out) != nil {
-		return switching{InUse: map[string]inUse{}}
+	raw, err := os.ReadFile(filepath.Join(s.records, switchingFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return out
+	}
+	if err != nil || json.Unmarshal(raw, &out) != nil {
+		return switching{InUse: map[string]inUse{}, Lost: true}
 	}
 	if out.InUse == nil {
 		out.InUse = map[string]inUse{}
@@ -56,11 +72,12 @@ func (s *Store) keepSwitching(c switching) error {
 // where they chose none or removed it. The Bots of a removed account go on with no Console account, whose use
 // costs money, until the person chooses it: the account is none where each is one. s.mu is held.
 func (s *Store) inUseLocked(harness string, list []Account) inUse {
-	c := s.switchingLocked().InUse[harness]
+	chosen := s.switchingLocked()
+	c := chosen.InUse[harness]
 	if slices.ContainsFunc(list, func(a Account) bool { return a.ID == c.Account }) {
 		return c
 	}
-	i := slices.IndexFunc(list, c.follows)
+	i := slices.IndexFunc(list, func(a Account) bool { return chosen.follows(harness, a) })
 	c.Account = ""
 	if i >= 0 {
 		c.Account = list[i].ID
@@ -69,14 +86,11 @@ func (s *Store) inUseLocked(harness string, list []Account) inUse {
 	return c
 }
 
-// follows reports whether the Bots go on with a by themselves where the account the person chose, if they
-// chose one, is there no more.
-func (u inUse) follows(a Account) bool { return u.Account == "" || !a.Console }
-
 // Settle has the first of the harness's accounts that was signed in to be the one in use, where the person
 // chose none the place holds. An account whose login ended since stays in use: only the person has the Bots
-// leave it. signedIn are the accounts that were signed in to.
-func (s *Store) Settle(harness string, signedIn []string) error {
+// leave it. signedIn are the accounts that were signed in to. now is the one the person signed in to just now,
+// empty for none, and is in use where no other is: signing in to a Console account chooses it then.
+func (s *Store) Settle(harness string, signedIn []string, now string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	list, err := s.listLocked(harness)
@@ -87,7 +101,10 @@ func (s *Store) Settle(harness string, signedIn []string) error {
 	if slices.ContainsFunc(list, func(a Account) bool { return a.ID == c.InUse[harness].Account }) {
 		return nil
 	}
-	i := slices.IndexFunc(list, func(a Account) bool { return slices.Contains(signedIn, a.ID) && c.InUse[harness].follows(a) })
+	i := slices.IndexFunc(list, func(a Account) bool { return slices.Contains(signedIn, a.ID) && c.follows(harness, a) })
+	if i < 0 {
+		i = slices.IndexFunc(list, func(a Account) bool { return now != "" && a.ID == now })
+	}
 	if i < 0 {
 		return nil
 	}

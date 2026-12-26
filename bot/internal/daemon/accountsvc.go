@@ -824,7 +824,7 @@ func (s *service) RemoveAccount(harness, id string) error {
 		return accountError(err)
 	}
 	if guard != nil {
-		s.settleInUse(harness, guard)
+		s.settleInUse(harness, guard, "")
 	}
 	s.afterAccountChange(harness)
 

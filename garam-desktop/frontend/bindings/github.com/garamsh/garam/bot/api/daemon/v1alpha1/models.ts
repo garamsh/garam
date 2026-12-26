@@ -207,8 +207,8 @@ export interface LoginSession {
     "message"?: string;
 
     /**
-     * Reason is why a failed session failed, where a client acts on it: SessionCodeRefused or
-     * SessionTimedOut, and absent otherwise. Since 0.30.0.
+     * Reason is why a failed session failed, where a client acts on it: SessionCodeRefused,
+     * SessionTimedOut or SessionUnsupported, and absent otherwise. Since 0.30.0.
      */
     "reason"?: string;
     "createdAt": string;

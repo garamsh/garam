@@ -74,6 +74,7 @@ export const ko: Record<Word, string> = {
   "aiAccounts.codeNotSent": "코드를 보내지 못했습니다. 다시 보내 주세요.",
   "aiAccounts.wrongCode": "코드가 맞지 않습니다",
   "aiAccounts.signInFailed": "로그인하지 못했습니다",
+  "aiAccounts.signInUnsupported": "이 로그인은 지금 쓸 수 없습니다",
   "aiAccounts.needed": "{engine} 로그인이 필요합니다",
   "aiAccounts.old": "Claude Code 업데이트가 필요합니다",
   "aiAccounts.oldHow":

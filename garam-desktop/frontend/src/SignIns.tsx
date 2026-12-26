@@ -179,7 +179,7 @@ export function AccountsProvider({
               ...fresh,
               older,
               session,
-              failed: answer.state !== "read",
+              failed: answer.state !== "read" || session?.state === "failed",
             });
             // A new address after a wrong code waits for the person to
             // ask for it.
@@ -512,7 +512,9 @@ export function SignInStep({
                   : failed
                     ? session?.state === "expired"
                       ? "claude.timedOut"
-                      : "aiAccounts.signInFailed"
+                      : session?.reason === "unsupported"
+                        ? "aiAccounts.signInUnsupported"
+                        : "aiAccounts.signInFailed"
                     : unsent
                       ? "aiAccounts.codeNotSent"
                       : "aiAccounts.wrongCode",

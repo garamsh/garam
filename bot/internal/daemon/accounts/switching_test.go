@@ -1,6 +1,8 @@
 package accounts
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -81,14 +83,14 @@ func TestChoose_GoesOnInsideABotsOwnListAloneAndComesBackWhenTheLimitEnds(t *tes
 
 func TestSettle_KeepsWhatThePersonChoseAndElseTheFirstThatWasSignedIn(t *testing.T) {
 	s, _, b, c := threeAccounts(t)
-	require.NoError(t, s.Settle(claude, nil))
+	require.NoError(t, s.Settle(claude, nil, ""))
 	assert.Equal(t, DefaultID, chosen(t, s))
-	require.NoError(t, s.Settle(claude, []string{c, b}))
+	require.NoError(t, s.Settle(claude, []string{c, b}, ""))
 	assert.Equal(t, b, chosen(t, s))
-	require.NoError(t, s.Settle(claude, []string{DefaultID, b, c}))
+	require.NoError(t, s.Settle(claude, []string{DefaultID, b, c}, ""))
 	assert.Equal(t, b, chosen(t, s), "a later sign-in moves no Bot")
 	require.NoError(t, s.Remove(claude, b))
-	require.NoError(t, s.Settle(claude, []string{c}))
+	require.NoError(t, s.Settle(claude, []string{c}, ""))
 	assert.Equal(t, c, chosen(t, s))
 }
 
@@ -120,13 +122,13 @@ func TestUse_TheBotsOfARemovedAccountGoOnWithNoConsoleAccountByThemselves(t *tes
 	require.NoError(t, s.Use(claude, b))
 	require.NoError(t, s.Remove(claude, b))
 	assert.Equal(t, c, chosen(t, s))
-	require.NoError(t, s.Settle(claude, []string{DefaultID}))
+	require.NoError(t, s.Settle(claude, []string{DefaultID}, ""))
 	assert.Equal(t, c, chosen(t, s))
-	require.NoError(t, s.Settle(claude, []string{DefaultID, c}))
+	require.NoError(t, s.Settle(claude, []string{DefaultID, c}, ""))
 	assert.Equal(t, c, chosen(t, s))
 
 	require.NoError(t, s.Remove(claude, c))
-	require.NoError(t, s.Settle(claude, []string{DefaultID}))
+	require.NoError(t, s.Settle(claude, []string{DefaultID}, ""))
 	assert.Empty(t, chosen(t, s), "they wait for the person to choose it")
 	use, err := s.InUse(claude)
 	require.NoError(t, err)
@@ -139,6 +141,51 @@ func TestUse_TheBotsOfARemovedAccountGoOnWithNoConsoleAccountByThemselves(t *tes
 func TestSettle_TheFirstSignInMayBeToAConsoleAccount(t *testing.T) {
 	s, _, _, c := threeAccounts(t)
 	require.NoError(t, s.SetLogin(claude, c, LoginConsole))
-	require.NoError(t, s.Settle(claude, []string{c}))
+	require.NoError(t, s.Settle(claude, []string{c}, ""))
 	assert.Equal(t, c, chosen(t, s))
+}
+
+func TestChoose_ABotWhoseListHasNotTheAccountInUsePassesOverAConsoleAccount(t *testing.T) {
+	s, _, b, c := threeAccounts(t)
+	require.NoError(t, s.SetLogin(claude, c, LoginConsole))
+	require.NoError(t, s.Use(claude, DefaultID))
+	assert.Equal(t, b, chosen(t, s, c, b), "the person chose an account that is not in the list")
+	assert.Equal(t, c, chosen(t, s, c), "the person put nothing else in the list")
+
+	require.NoError(t, s.Use(claude, b))
+	assert.Equal(t, b, chosen(t, s, b, c))
+	require.NoError(t, s.Remove(claude, b))
+	assert.Empty(t, chosen(t, s, b, c), "the person removed the subscription of the list")
+	require.NoError(t, s.Use(claude, c))
+	assert.Equal(t, c, chosen(t, s, b, c), "and chooses the Console account")
+}
+
+func TestSettle_ASignInToAConsoleAccountChoosesItWhereNoAccountIsInUse(t *testing.T) {
+	s, _, b, c := threeAccounts(t)
+	for _, id := range []string{DefaultID, c} {
+		require.NoError(t, s.SetLogin(claude, id, LoginConsole))
+	}
+	require.NoError(t, s.Use(claude, b))
+	require.NoError(t, s.Settle(claude, []string{DefaultID, b, c}, c))
+	assert.Equal(t, b, chosen(t, s), "one is in use")
+	require.NoError(t, s.Remove(claude, b))
+	require.NoError(t, s.Settle(claude, []string{DefaultID, c}, ""))
+	require.Empty(t, chosen(t, s))
+	require.NoError(t, s.Settle(claude, []string{DefaultID, c}, c))
+	assert.Equal(t, c, chosen(t, s))
+}
+
+func TestSettle_AChoiceThatCannotBeReadIsNoneOfAConsoleAccount(t *testing.T) {
+	s, _, b, c := threeAccounts(t)
+	for _, id := range []string{DefaultID, b, c} {
+		require.NoError(t, s.SetLogin(claude, id, LoginConsole))
+	}
+	require.NoError(t, s.Use(claude, b))
+	require.NoError(t, os.WriteFile(filepath.Join(s.records, switchingFile), []byte("{"), 0o600))
+	require.NoError(t, s.Settle(claude, []string{DefaultID, b, c}, ""))
+	assert.Empty(t, chosen(t, s))
+	require.NoError(t, s.SetAuto(true))
+	assert.Empty(t, chosen(t, s), "nor once the file is written anew")
+	require.NoError(t, s.Use(claude, b))
+	assert.Equal(t, b, chosen(t, s))
 }

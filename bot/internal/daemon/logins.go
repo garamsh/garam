@@ -33,6 +33,8 @@ func failureReason(err error) string {
 		return v1alpha1.SessionCodeRefused
 	case errors.Is(err, ErrSignInTimedOut):
 		return v1alpha1.SessionTimedOut
+	case errors.Is(err, ErrLoginUnsupported):
+		return v1alpha1.SessionUnsupported
 	}
 
 	return ""

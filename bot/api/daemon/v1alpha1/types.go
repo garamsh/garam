@@ -181,8 +181,8 @@ type LoginSession struct {
 	// and in the answer of a daemon of a release before 0.24.0. Since 0.24.0.
 	TakesCode bool   `json:"takesCode,omitempty"`
 	Message   string `json:"message,omitempty"`
-	// Reason is why a failed session failed, where a client acts on it: SessionCodeRefused or
-	// SessionTimedOut, and absent otherwise. Since 0.30.0.
+	// Reason is why a failed session failed, where a client acts on it: SessionCodeRefused,
+	// SessionTimedOut or SessionUnsupported, and absent otherwise. Since 0.30.0.
 	Reason    string     `json:"reason,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
 	UpdatedAt time.Time  `json:"updatedAt"`

@@ -858,10 +858,13 @@ func (s *Store) orderedLocked(harness string, list []Account, wanted []string, m
 		return nil
 	}
 	use := s.inUseLocked(harness, list)
-	if use.Account == "" && len(wanted) == 0 {
+	i := slices.IndexFunc(own, func(a Account) bool { return a.ID == use.Account })
+	if i < 0 {
+		i = firstOf(own, wanted)
+	}
+	if i < 0 {
 		return nil
 	}
-	i := max(0, slices.IndexFunc(own, func(a Account) bool { return a.ID == use.Account }))
 	ordered, left := []Account{own[i].For(model)}, use.leftBy(own)
 	if !s.switchingLocked().Auto {
 		return ordered
@@ -876,6 +879,18 @@ func (s *Store) orderedLocked(harness string, list []Account, wanted []string, m
 	}
 
 	return ordered
+}
+
+// firstOf is which of own, the accounts of the Bot's list wanted, it runs on where that list has not the one
+// in use: the first that is no Console account, whose use costs money. A Console account is it only where the
+// person put nothing else in the list, and it is -1 where there is none or the list is empty.
+func firstOf(own []Account, wanted []string) int {
+	i := slices.IndexFunc(own, func(a Account) bool { return !a.Console })
+	if len(wanted) == 0 || i < 0 && len(own) < len(wanted) {
+		return -1
+	}
+
+	return max(0, i)
 }
 
 // Own are the harness's accounts a Bot's own list names, in its order, or all where it is empty.

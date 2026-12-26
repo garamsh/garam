@@ -233,7 +233,7 @@ func (s *service) eachDeclared(ctx context.Context, all []workspace.Workspace, w
 			log.Warn("the egress pass cannot read a Bot", "error", err)
 			continue
 		}
-		if !exists || declared.UID != o.uid {
+		if !exists || declared.UID != o.uid || declared.NotFromGaram {
 			continue
 		}
 		if err := write(ws.Name, o.bot, declared); err != nil {

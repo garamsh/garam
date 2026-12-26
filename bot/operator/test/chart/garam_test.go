@@ -295,7 +295,7 @@ func hasSecret(objects []unstructured.Unstructured, name string) bool {
 }
 
 // By default, with garam on, the connector reads the declared kinds' definitions by name, and nothing
-// else: the one cluster right a default render holds is get on those four CustomResourceDefinitions, bound
+// else: the one cluster right a default render holds is get on those two CustomResourceDefinitions, bound
 // to the connector's ServiceAccount alone (operator ADR 0115, ADR 0121). connector.readDefinitions=false,
 // garam off or the connector off renders none.
 func TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault(t *testing.T) {
@@ -307,9 +307,8 @@ func TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault(t *testing.T) 
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 	want := []rbacv1.PolicyRule{{
 		APIGroups: []string{"apiextensions.k8s.io"}, Resources: []string{"customresourcedefinitions"},
-		ResourceNames: []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh", "workspaceclasses.bot.garam.sh",
-			"botpools.bot.garam.sh"},
-		Verbs: []string{verbGet},
+		ResourceNames: []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh"},
+		Verbs:         []string{verbGet},
 	}}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
@@ -416,5 +415,19 @@ func TestChart_GrantsTheConnectorTheTrustPolicyRightItsAccessNames(t *testing.T)
 	if _, err := template(t, "--set=connector.trustPolicy.access=admin"); err == nil ||
 		!strings.Contains(err.Error(), "connector.trustPolicy.access must be none, read or write") {
 		t.Errorf("helm template with access admin = %v, want refused", err)
+	}
+}
+
+// The manager runs garam's Bots alone only where the connector is connected to garam (garam ADR 0442
+// decision 14).
+func TestChart_TellsTheManagerWhetherTheConnectorIsConnectedToGaram(t *testing.T) {
+	const flag = "--garam-connected"
+	if got := managerArgs(t, render(t)); !slices.Contains(got, flag) {
+		t.Errorf("with garam on the manager's arguments = %v, want %s", got, flag)
+	}
+	for name, args := range map[string][]string{caseGaramOff: garamOffValues, caseConnectorOff: {connectorOffFlag}} {
+		if got := managerArgs(t, render(t, args...)); slices.Contains(got, flag) {
+			t.Errorf("%s: the manager is given %s", name, flag)
+		}
 	}
 }

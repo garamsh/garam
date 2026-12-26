@@ -111,7 +111,7 @@ metadata:
 rules:
   - apiGroups: [apiextensions.k8s.io]
     resources: [customresourcedefinitions]
-    resourceNames: [bots.bot.garam.sh, workspaces.bot.garam.sh, workspaceclasses.bot.garam.sh, botpools.bot.garam.sh]
+    resourceNames: [bots.bot.garam.sh, workspaces.bot.garam.sh]
     verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -344,7 +344,7 @@ subjects:
     namespace: {{ $root.Release.Namespace }}
 {{- if $root.Values.connector.enabled }}
 ---
-# The connector, in a watched namespace: interface 1's four kinds, which it applies; the claim, by
+# The connector, in a watched namespace: interface 1's Bot and Workspace, which it applies; the claim, by
 # name; and the Pods and StatefulSets a bot's credential is bound to (connector.md §Rights).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -356,7 +356,7 @@ metadata:
 rules:
   # It applies garam's declarations only where garam is on (ADR 0099 decision 3).
   - apiGroups: [bot.garam.sh]
-    resources: [bots, workspaces, workspaceclasses, botpools]
+    resources: [bots, workspaces]
     verbs: [list, watch{{ if include "garam-connector.garamOn" $root }}, create, patch, delete{{ end }}]
   {{- if include "garam-connector.workspacesOn" $root }}
   # The deletion sweep reads a Bot live, past the cache, before it deletes its workspace (ADR 0099

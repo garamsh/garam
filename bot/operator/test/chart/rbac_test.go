@@ -98,11 +98,11 @@ func TestConfig_BindsTheManagerNoSecretRight(t *testing.T) {
 
 // connectorRights are the connector's rights in a watched namespace (connector.md §Rights in the
 // user's cluster, ADR 0097
-// decision 5): interface 1's four kinds, which it applies; the claim, which it reads; and the Pods and
+// decision 5): interface 1's Bot and Workspace, which it applies; the claim, which it reads; and the Pods and
 // StatefulSets a bot's credential is bound to.
 var connectorRights = func() map[right]bool {
 	all := map[right]bool{}
-	for _, kind := range []string{"bots", "workspaces", "workspaceclasses", "botpools"} {
+	for _, kind := range []string{"bots", "workspaces"} {
 		for _, verb := range []string{verbList, verbWatch, verbCreate, "patch", verbDelete} {
 			all[right{"bot.garam.sh", kind, verb}] = true
 		}

@@ -643,6 +643,7 @@ const (
 // sandboxProxyValues give the agent-sandbox place the chart's tool proxy (operator ADR 0123): proxyValues
 // with the place on and no tool proxy URL of its own, with the egress gateway's proxy and the nodes' range.
 var sandboxProxyValues = append(slices.Clone(proxyValues),
+	"--set=workspaces.provider=agent-sandbox",
 	"--set=workspaces.agentSandbox.namespace="+sandboxNamespace,
 	"--set=workspaces.agentSandbox.runtimeClass="+sandboxRuntimeClass,
 	"--set=workspaces.agentSandbox.egressLLMURL=https://gateway.sandbox.example",

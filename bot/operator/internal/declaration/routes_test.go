@@ -28,7 +28,7 @@ func routesOf(r map[string]any) ([]any, bool) {
 
 func TestRun_ReportsTheClustersRoutesAndNoneWhereTheyCannotBeListed(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	h.objects.setRoutes([]connection.Route{anthropicRoute}, nil)
 	cfg, _ := pacedReports(h.config())
 

@@ -79,6 +79,10 @@ spec:
             - --trust-configmap={{ include "garam-connector.trustConfigMap" . }}
             - --bot-token-audience={{ include "garam-connector.audience" . }}
             - --workspace-audience={{ include "garam-connector.workspaceAudience" . }}
+            {{- if include "garam-connector.garamOn" . }}
+            # Only a Bot garam declared runs, by the record the connector publishes beside its trust.
+            - --garam-connected
+            {{- end }}
             {{- if ne $controllers "[]" }}
             # A Bot of a controller binding long-polls its controller's message source, trusting the
             # binding's trust, which the manager copies beside the connector's (operator ADR 0113).

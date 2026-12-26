@@ -693,3 +693,29 @@ func TestChart_KeepsTheKeyPinsInEmptySecretsTheConnectorMayGetAndUpdateByName(t 
 		}
 	}
 }
+
+// No step of an upgrade or an uninstall deletes a definition, and with it every object of its kind: the
+// chart renders no hook and no Job, and gives no program a right to change one (garam ADR 0442 decision 15).
+func TestChart_RendersNothingThatDeletesADefinition(t *testing.T) {
+	for name, args := range map[string][]string{
+		"the default values": nil, "every workspace place": sandboxWorkspaceValues, "the tool proxy": sandboxProxyValues,
+		caseGaramOff: garamOffValues, caseConnectorOff: {connectorOffFlag},
+	} {
+		objects := render(t, args...)
+		for _, object := range objects {
+			if _, hook := object.GetAnnotations()["helm.sh/hook"]; hook || object.GetKind() == "Job" || object.GetKind() == "CronJob" {
+				t.Errorf("%s: %s %s is rendered, a hook or a Job", name, object.GetKind(), object.GetName())
+			}
+			if object.GetKind() == "CustomResourceDefinition" {
+				t.Errorf("%s: the definition %s is a template, which helm deletes with its release", name, object.GetName())
+			}
+		}
+		for _, role := range typed[rbacv1.ClusterRole](t, objects, "ClusterRole") {
+			for _, granted := range rights(role.Rules) {
+				if granted.resource == "customresourcedefinitions" && granted.verb != verbGet {
+					t.Errorf("%s: %s may %s a definition", name, role.Name, granted.verb)
+				}
+			}
+		}
+	}
+}

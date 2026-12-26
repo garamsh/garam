@@ -36,10 +36,10 @@ import (
 
 const (
 	declPath = "/cluster-connection/v1alpha1/clusters/self/declarations"
-	// version is the connector version every test runs as; poolA the declaration most tests place, and
+	// version is the connector version every test runs as; spaceA the declaration most tests place, and
 	// team a label it carries.
 	version    = "test"
-	poolA      = "pool-a"
+	spaceA     = "pool-a"
 	team       = "team"
 	reportPath = "/cluster-connection/v1alpha1/clusters/self/reports"
 	// release is the release every test's claims name, and watched and other the namespaces it watches.
@@ -259,12 +259,11 @@ func hasOutcome(id string, want declaration.Outcome) func(declaration.Status) bo
 	}
 }
 
-// kindPool is the kind most tests declare, and maxField its one field.
+// kindWorkspace is the kind most tests declare.
 const (
 	// memberGeneration is the generation member of a change and of a reported object.
 	memberGeneration = "generation"
-	kindPool         = "BotPool"
-	maxField         = "maxBotsPerPod"
+	kindWorkspace    = "Workspace"
 )
 
 // declaredObject is a declaration's object: kind at apiVersion, in namespace where it is not empty.
@@ -276,9 +275,20 @@ func declaredObject(apiVersion, kind, namespace, name string, spec map[string]an
 	return map[string]any{"apiVersion": apiVersion, "kind": kind, "metadata": metadata, "spec": spec}
 }
 
-// pool is a BotPool object in namespace, as a declaration carries it.
-func pool(namespace, name string, maxBotsPerPod int) map[string]any {
-	return declaredObject(declaration.APIVersion, kindPool, namespace, name, map[string]any{maxField: maxBotsPerPod})
+// space is a Workspace object in namespace asking cpus, as a declaration carries it.
+func space(namespace, name string, cpus int) map[string]any {
+	return declaredObject(declaration.APIVersion, kindWorkspace, namespace, name, specOf(cpus))
+}
+
+// specOf is a Workspace's spec asking cpus.
+func specOf(cpus int) map[string]any {
+	return map[string]any{"resources": map[string]any{"cpu": strconv.Itoa(cpus)}}
+}
+
+// cpusOf are the CPUs a Workspace's spec asks.
+func cpusOf(o *unstructured.Unstructured) string {
+	cpus, _, _ := unstructured.NestedString(o.Object, "spec", "resources", "cpu")
+	return cpus
 }
 
 // memObjects is declaration.Objects in memory, refusing writes as an API server does: by name, uid and
@@ -573,18 +583,18 @@ func (m *memObjects) written() []string {
 	return append([]string{}, m.writes...)
 }
 
-// object is a BotPool in namespace as another writer holds it, carrying labels.
+// object is a Workspace in namespace as another writer holds it, carrying labels.
 func object(namespace, name string, labels map[string]string) *unstructured.Unstructured {
-	o := &unstructured.Unstructured{Object: map[string]any{"spec": map[string]any{maxField: int64(1)}}}
+	o := &unstructured.Unstructured{Object: map[string]any{"spec": specOf(1)}}
 	o.SetAPIVersion(declaration.APIVersion)
-	o.SetKind(kindPool)
+	o.SetKind(kindWorkspace)
 	o.SetNamespace(namespace)
 	o.SetName(name)
 	o.SetLabels(labels)
 	return o
 }
 
-// garamOwned is a garam-owned BotPool of record for declaration id at generation.
+// garamOwned is a garam-owned Workspace of record for declaration id at generation.
 func garamOwned(namespace, name, record, id string, generation int64) *unstructured.Unstructured {
 	o := object(namespace, name, nil)
 	if err := declaration.Mark(o, o.GetKind(), declaration.Origin{Cluster: record, ID: id, Generation: generation}); err != nil {

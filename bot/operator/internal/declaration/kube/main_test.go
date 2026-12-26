@@ -124,7 +124,9 @@ func started(t *testing.T, config *rest.Config, namespaces ...string) *kube.Obje
 		cancel()
 		<-done
 	})
-	require.True(t, objects.WaitForCacheSync(ctx))
+	syncing, stop := context.WithTimeout(ctx, 3*eventually)
+	defer stop()
+	require.True(t, objects.WaitForCacheSync(syncing), "the cache holds every watched kind")
 	return objects
 }
 

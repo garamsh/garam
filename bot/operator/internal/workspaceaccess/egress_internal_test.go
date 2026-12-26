@@ -304,6 +304,20 @@ func TestSyncEgress_ABotMadeAgainGivesTheOldOnesWorkspaceNothing(t *testing.T) {
 	assert.Zero(t, held.given)
 }
 
+func TestSyncs_LeaveTheWorkspaceOfABotGaramDidNotDeclareAsItIs(t *testing.T) {
+	h := newPluginHarness(t)
+	held := h.withPolicies(nil)
+	h.bots.set(func(d *Declared) { d.NotFromGaram, d.Hosts = true, []string{namedHost} })
+
+	h.service.syncEgress(t.Context())
+	h.service.syncPlugins(t.Context())
+
+	assert.Zero(t, held.given)
+	h.bots.mu.Lock()
+	defer h.bots.mu.Unlock()
+	assert.Empty(t, h.bots.written, "nothing is written to its status")
+}
+
 func TestGiveEgress_AClusterWithoutTheDefinitionIsGivenNoneAndAnotherFailureIsAnswered(t *testing.T) {
 	h := newPluginHarness(t)
 	held := h.withPolicies(nil)

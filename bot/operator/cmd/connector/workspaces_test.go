@@ -46,6 +46,8 @@ const (
 	toolProxyURL = "https://tools.invalid"
 	// defaultAccount is the ServiceAccount every namespace is given.
 	defaultAccount = "default"
+	// defaultSize is the memory and the disk of a workspace whose Bot names none.
+	defaultSize = "2Gi"
 )
 
 func TestAgentImages_TakesEachHarnessOnceAndEachImageByDigest(t *testing.T) {
@@ -126,6 +128,7 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 	complete := workspaceOptions{
 		namespace: workspaces, helperImage: "registry.invalid/helper@sha256:" + digest,
 		podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL,
+		defaultCPU: "1", defaultMemory: defaultSize, defaultDisk: defaultSize,
 	}
 	// Every namespace has its default ServiceAccount, so a refusal is the option's alone.
 	accounts := func() kubernetes.Interface {
@@ -171,6 +174,16 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 		{"no tool proxy", func(o *workspaceOptions) { o.podToolProxyURL = "" }},
 		{"an agent image not by digest", func(o *workspaceOptions) { o.agentImages = stringList{"claude-code=agent"} }},
 		{"a harness context that is none of them", func(o *workspaceOptions) { o.harnessContext = "lean" }},
+		{"a provider that is none of them", func(o *workspaceOptions) { o.provider = "machine" }},
+		{"the agent-sandbox provider without its namespace",
+			func(o *workspaceOptions) { o.provider = sandboxworkspace.Name }},
+		{"both places and no provider named", func(o *workspaceOptions) {
+			*o = withSandboxes(*o)
+			o.provider = ""
+		}},
+		{"a default CPU of none", func(o *workspaceOptions) { o.defaultCPU = "0" }},
+		{"a default memory that does not parse", func(o *workspaceOptions) { o.defaultMemory = "much" }},
+		{"no default disk", func(o *workspaceOptions) { o.defaultDisk = "" }},
 		{"egress that does not parse", func(o *workspaceOptions) { o.podEgress = "anywhere" }},
 		{"an agent-sandbox URL without its namespace", func(o *workspaceOptions) { o.sandboxEgressLLMURL = gatewayURL }},
 		{"an agent-sandbox flag without its namespace", func(o *workspaceOptions) {
@@ -230,7 +243,7 @@ func TestPlacesOf_GivesTheAgentSandboxPlaceAloneAModelIssuer(t *testing.T) {
 	assert.Nil(t, pod.Model, "the Pod place's workspaces leave by no egress gateway, so it binds no route (bot ADR 0096)")
 	assert.Nil(t, pod.Tools, "no place has a tool issuer before the tool proxy (G6)")
 	sandboxes, ok := places[sandboxworkspace.Name]
-	require.True(t, ok, "a WorkspaceClass's spec.provider names the place agent-sandbox")
+	require.True(t, ok, "--workspace-provider names the place agent-sandbox")
 	assert.Equal(t, sandboxStub{}, sandboxes.Provider)
 	assert.Equal(t, sandboxGatewayURL, sandboxes.ModelURL)
 	assert.Equal(t, sandboxToolsURL, sandboxes.ToolProxyURL)
@@ -280,6 +293,7 @@ const (
 func withSandboxes(o workspaceOptions) workspaceOptions {
 	o.sandboxNamespace, o.sandboxRuntimeClass = "garam-sandboxes", "test-runtime-class"
 	o.sandboxEgressLLMURL, o.sandboxToolProxyURL = sandboxGatewayURL, sandboxToolsURL
+	o.provider = sandboxworkspace.Name
 	return o
 }
 
@@ -301,9 +315,6 @@ func (placeStub) Bot(context.Context, workspaceaccess.Bot) (workspaceaccess.Decl
 }
 func (placeStub) UID(context.Context, workspaceaccess.Bot) (string, bool, error) {
 	return "", false, nil
-}
-func (placeStub) Class(context.Context, string, string) (workspaceaccess.Class, bool, error) {
-	return workspaceaccess.Class{}, false, nil
 }
 
 func TestUnmountDefaultToken_StopsTheDefaultServiceAccountMountingItsToken(t *testing.T) {

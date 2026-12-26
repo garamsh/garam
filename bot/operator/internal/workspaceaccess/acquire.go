@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
@@ -17,31 +19,78 @@ type target struct {
 	name     workspace.Name
 	provider string
 	place    Place
-	class    Class
+	// asked are the resources the Bot asks, each 0 where it asks none.
+	asked workspace.Resources
 }
 
-// targetOf resolves the caller's attachment to its workspace: its class, the provider the class names,
-// and the name the Bot's identity gives it, or errUnsupported where the server cannot serve it (WS-1).
+// targetOf resolves the caller's attachment to its workspace, by the name the Bot's identity gives it, and
+// the place it is at, or errUnsupported where the server cannot serve it (WS-1).
 func (s *service) targetOf(ctx context.Context, c caller) (target, error) {
+	if c.declared.NotFromGaram {
+		return target{}, fmt.Errorf("%w: garam did not declare this Bot, and a cluster connected to garam serves "+
+			"garam's Bots alone", errUnsupported)
+	}
 	attachment := c.declared.Attachments[c.attachment]
 	if attachment.Unsupported != "" {
 		return target{}, fmt.Errorf("%w: %s", errUnsupported, attachment.Unsupported)
 	}
-	class, ok, err := s.cfg.Bots.Class(ctx, c.bot.Namespace, attachment.Class)
-	switch {
-	case err != nil:
+	name := workspaceName(s.cfg.Release, c.bot, c.declared.UID, c.attachment)
+	provider, err := s.providerOf(ctx, name)
+	if err != nil {
 		return target{}, err
-	case !ok:
-		return target{}, fmt.Errorf("%w: the namespace declares no WorkspaceClass %q", errUnsupported, attachment.Class)
 	}
-	place, ok := s.cfg.Places[class.Provider]
-	if !ok {
-		return target{}, fmt.Errorf("%w: the connector runs no %q provider", errUnsupported, class.Provider)
+	return target{name: name, provider: provider, place: s.cfg.Places[provider], asked: attachment.Resources}, nil
+}
+
+// providerOf is the provider the workspace name is at: the installation's, and where that holds none,
+// another that does, so a changed --workspace-provider reaches new workspaces alone and leaves no bot
+// without its files (garam ADR 0442 decision 13).
+func (s *service) providerOf(ctx context.Context, name workspace.Name) (string, error) {
+	if len(s.cfg.Places) == 1 {
+		return s.cfg.Provider, nil
 	}
-	return target{
-		name:     workspaceName(s.cfg.Release, c.bot, c.declared.UID, c.attachment),
-		provider: class.Provider, place: place, class: class,
-	}, nil
+	providers := []string{s.cfg.Provider}
+	for _, provider := range slices.Sorted(maps.Keys(s.cfg.Places)) {
+		if provider != s.cfg.Provider {
+			providers = append(providers, provider)
+		}
+	}
+	for _, provider := range providers {
+		_, err := s.cfg.Places[provider].Provider.Get(ctx, name)
+		switch {
+		case err == nil:
+			return provider, nil
+		case !errors.Is(err, workspace.ErrNotFound):
+			return "", providerError(err)
+		}
+	}
+	return s.cfg.Provider, nil
+}
+
+// resourcesOf are the resources the workspace at t is acquired with: what the Bot asks, and the
+// installation's default for each it asks none of. A disk the Bot asks none of is the one the workspace
+// has, so a changed default reaches new workspaces alone (garam ADR 0442 decision 13).
+func (s *service) resourcesOf(ctx context.Context, t target) (workspace.Resources, error) {
+	resources, defaults := t.asked, s.cfg.DefaultResources
+	if resources.CPU == 0 {
+		resources.CPU = defaults.CPU
+	}
+	if resources.MemoryBytes == 0 {
+		resources.MemoryBytes = defaults.MemoryBytes
+	}
+	if resources.DiskBytes != 0 {
+		return resources, nil
+	}
+	held, err := t.place.Provider.Get(ctx, t.name)
+	switch {
+	case errors.Is(err, workspace.ErrNotFound):
+		resources.DiskBytes = defaults.DiskBytes
+	case err != nil:
+		return workspace.Resources{}, providerError(err)
+	default:
+		resources.DiskBytes = held.Spec.Resources.DiskBytes
+	}
+	return resources, nil
 }
 
 // acquire creates, starts or recovers the workspace, and answers its state (WS-1). A workspace its place
@@ -71,7 +120,11 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	if err != nil {
 		return fmt.Errorf("read the %s provider's capabilities: %w", t.provider, err)
 	}
-	spec := specOf(image, c.declared.Harness, t.class, t.place, caps)
+	resources, err := s.resourcesOf(ctx, t)
+	if err != nil {
+		return err
+	}
+	spec := specOf(image, c.declared.Harness, resources, t.place, caps)
 	if issuer := t.place.model(); caps.SecretBindings && issuer != nil {
 		if spec.SecretBindings, _, err = modelRoutes(ctx, issuer, c.declared); err != nil {
 			return fmt.Errorf("read the %s place's model routes: %w", t.provider, err)
@@ -236,9 +289,9 @@ func knownPhase(phase workspace.Phase) workspace.Phase {
 }
 
 // conflictError answers a Create the provider refused with ErrConflict because the workspace holds
-// another data volume than the class now asks, as unsupported, naming the difference: the provider
+// another data volume than the Bot now asks, as unsupported, naming the difference: the provider
 // replaces any other difference keeping the data (interface 3 LIFE-7), and keeping the data is not
-// the connector's to give up, so the Bot shows why until its class asks the volume again or the
+// the connector's to give up, so the Bot shows why until it asks the volume again or the
 // workspace is deleted. err is any other error, answered as it is.
 func conflictError(ctx context.Context, t target, spec workspace.Spec, err error) error {
 	if !errors.Is(err, workspace.ErrConflict) {

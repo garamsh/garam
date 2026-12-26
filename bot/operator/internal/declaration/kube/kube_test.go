@@ -2,6 +2,7 @@ package kube_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -11,13 +12,14 @@ import (
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	apiextv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/rest"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/envtest"
 
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/declaration/kube"
@@ -41,18 +43,18 @@ func declared(t *testing.T, o *unstructured.Unstructured, id string) *unstructur
 	return o
 }
 
-// workspaceClass is a WorkspaceClass as a declaration applies it, with an idle sleep or without.
-func workspaceClass(t *testing.T, ns, name string, idle bool) *unstructured.Unstructured {
+// space is a Workspace as a declaration applies it, asking a disk or none.
+func space(t *testing.T, ns, name string, disk bool) *unstructured.Unstructured {
 	t.Helper()
-	spec := map[string]any{"provider": "mvmd", "resources": map[string]any{"cpu": "1", "memory": "1Gi", "disk": "1Gi"}}
-	if idle {
-		spec["idle"] = map[string]any{"sleepAfter": "1h0m0s"}
+	resources := map[string]any{"cpu": "1", "memory": "1Gi"}
+	if disk {
+		resources["disk"] = "1Gi"
 	}
-	o := &unstructured.Unstructured{Object: map[string]any{specKey: spec}}
-	o.SetKind("WorkspaceClass")
+	o := &unstructured.Unstructured{Object: map[string]any{specKey: map[string]any{"resources": resources}}}
+	o.SetKind(workspaceKind)
 	o.SetNamespace(ns)
 	o.SetName(name)
-	return declared(t, o, "class-"+name)
+	return declared(t, o, "space-"+name)
 }
 
 // bot is a Bot as a declaration applies it, allowed egress to hosts.
@@ -72,9 +74,9 @@ func bot(t *testing.T, ns, name string, hosts ...string) *unstructured.Unstructu
 	return declared(t, o, "bot-"+name)
 }
 
-func liveClass(t *testing.T, ns string) *botv1.WorkspaceClass {
+func liveSpace(t *testing.T, ns string) *botv1.Workspace {
 	t.Helper()
-	got := &botv1.WorkspaceClass{}
+	got := &botv1.Workspace{}
 	require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: "c"}, got))
 	return got
 }
@@ -83,24 +85,24 @@ func TestApply_RemovesWhatALaterGenerationDropsFromAnObjectItCreated(t *testing.
 	t.Run("a field of the spec", func(t *testing.T) {
 		ns := namespace(t)
 		objects := started(t, cfg, ns)
-		require.NoError(t, objects.Create(context.Background(), workspaceClass(t, ns, "c", true)))
+		require.NoError(t, objects.Create(context.Background(), space(t, ns, "c", true)))
 		held := heldAs(t, objects, ns, "c", present)
 
-		require.NoError(t, objects.Apply(context.Background(), workspaceClass(t, ns, "c", false), held))
+		require.NoError(t, objects.Apply(context.Background(), space(t, ns, "c", false), held))
 
-		assert.Nil(t, liveClass(t, ns).Spec.Idle)
+		assert.Nil(t, liveSpace(t, ns).Spec.Resources.Disk)
 	})
 	t.Run("a label", func(t *testing.T) {
 		ns := namespace(t)
 		objects := started(t, cfg, ns)
-		first := workspaceClass(t, ns, "c", false)
+		first := space(t, ns, "c", false)
 		first.SetLabels(map[string]string{"team": "a", botv1.LabelManagedBy: "garam"})
 		require.NoError(t, objects.Create(context.Background(), first))
 		held := heldAs(t, objects, ns, "c", present)
 
-		require.NoError(t, objects.Apply(context.Background(), workspaceClass(t, ns, "c", false), held))
+		require.NoError(t, objects.Apply(context.Background(), space(t, ns, "c", false), held))
 
-		assert.NotContains(t, liveClass(t, ns).Labels, "team",
+		assert.NotContains(t, liveSpace(t, ns).Labels, "team",
 			"the create's fields were handed to the apply's entry, so the apply removes the label it dropped")
 	})
 }
@@ -109,30 +111,30 @@ func TestApply_RevertsAHandEdit(t *testing.T) {
 	t.Run("a field another manager changed", func(t *testing.T) {
 		ns := namespace(t)
 		objects := started(t, cfg, ns)
-		require.NoError(t, objects.Create(context.Background(), workspaceClass(t, ns, "c", false)))
-		edited := liveClass(t, ns)
-		edited.Spec.Provider = handEdit
+		require.NoError(t, objects.Create(context.Background(), space(t, ns, "c", false)))
+		edited := liveSpace(t, ns)
+		edited.Spec.Resources.Memory = ptr.To(resource.MustParse("9Gi"))
 		require.NoError(t, k8sClient.Update(context.Background(), edited, client.FieldOwner("kubectl-edit")))
 		held := heldAs(t, objects, ns, "c", atVersion(edited.ResourceVersion))
 
-		require.NoError(t, objects.Apply(context.Background(), workspaceClass(t, ns, "c", false), held))
+		require.NoError(t, objects.Apply(context.Background(), space(t, ns, "c", false), held))
 
-		assert.Equal(t, "mvmd", liveClass(t, ns).Spec.Provider)
+		assert.Equal(t, "1Gi", liveSpace(t, ns).Spec.Resources.Memory.String())
 	})
 	t.Run("a field another manager added", func(t *testing.T) {
 		ns := namespace(t)
 		objects := started(t, cfg, ns)
-		require.NoError(t, objects.Create(context.Background(), workspaceClass(t, ns, "c", false)))
-		require.NoError(t, objects.Apply(context.Background(), workspaceClass(t, ns, "c", false),
+		require.NoError(t, objects.Create(context.Background(), space(t, ns, "c", false)))
+		require.NoError(t, objects.Apply(context.Background(), space(t, ns, "c", false),
 			heldAs(t, objects, ns, "c", present)))
-		edited := liveClass(t, ns)
-		edited.Spec.Idle = &botv1.Idle{SleepAfter: metav1.Duration{Duration: time.Hour}}
+		edited := liveSpace(t, ns)
+		edited.Spec.Resources.Disk = ptr.To(resource.MustParse("9Gi"))
 		require.NoError(t, k8sClient.Update(context.Background(), edited, client.FieldOwner("kubectl-edit")))
 		held := heldAs(t, objects, ns, "c", atVersion(edited.ResourceVersion))
 
-		require.NoError(t, objects.Apply(context.Background(), workspaceClass(t, ns, "c", false), held))
+		require.NoError(t, objects.Apply(context.Background(), space(t, ns, "c", false), held))
 
-		assert.Nil(t, liveClass(t, ns).Spec.Idle, "the hand-added idle sleep is removed")
+		assert.Nil(t, liveSpace(t, ns).Spec.Resources.Disk, "the hand-added disk is removed")
 	})
 	t.Run("an egress host another manager added to a Bot", func(t *testing.T) {
 		ns := namespace(t)
@@ -156,18 +158,18 @@ func TestApply_RevertsAHandEdit(t *testing.T) {
 	t.Run("the declared marker another manager changed", func(t *testing.T) {
 		ns := namespace(t)
 		objects := started(t, cfg, ns)
-		require.NoError(t, objects.Create(context.Background(), workspaceClass(t, ns, "c", false)))
-		edited := liveClass(t, ns)
+		require.NoError(t, objects.Create(context.Background(), space(t, ns, "c", false)))
+		edited := liveSpace(t, ns)
 		edited.Labels[botv1.LabelManagedBy] = handEdit
 		edited.Annotations[botv1.AnnotationSource] = handEdit
 		require.NoError(t, k8sClient.Update(context.Background(), edited, client.FieldOwner("kubectl-edit")))
 		held := heldAs(t, objects, ns, "c", atVersion(edited.ResourceVersion))
 
-		require.NoError(t, objects.Apply(context.Background(), workspaceClass(t, ns, "c", false), held))
+		require.NoError(t, objects.Apply(context.Background(), space(t, ns, "c", false), held))
 
-		got := liveClass(t, ns)
+		got := liveSpace(t, ns)
 		assert.Equal(t, "garam", got.Labels[botv1.LabelManagedBy])
-		assert.Equal(t, "grn:acme/iam/workspaceclass/class-c", got.Annotations[botv1.AnnotationSource])
+		assert.Equal(t, "grn:acme/iam/workspace/space-c", got.Annotations[botv1.AnnotationSource])
 	})
 }
 
@@ -196,78 +198,73 @@ func TestWrites_RefuseAFieldTheDefinitionDoesNotKnow(t *testing.T) {
 func TestApply_RefusesAnObjectChangedAfterItWasRead(t *testing.T) {
 	ns := namespace(t)
 	objects := started(t, cfg, ns)
-	require.NoError(t, objects.Create(context.Background(), workspaceClass(t, ns, "c", false)))
+	require.NoError(t, objects.Create(context.Background(), space(t, ns, "c", false)))
 	held := heldAs(t, objects, ns, "c", present)
-	edited := liveClass(t, ns)
-	edited.Spec.Resources.CPU = resource.MustParse("2")
+	edited := liveSpace(t, ns)
+	edited.Spec.Resources.CPU = ptr.To(resource.MustParse("2"))
 	require.NoError(t, k8sClient.Update(context.Background(), edited, client.FieldOwner("kubectl-edit")))
 	// The cache has the edit, so the object held is refused before anything is sent.
 	heldAs(t, objects, ns, "c", atVersion(edited.ResourceVersion))
 
-	err := objects.Apply(context.Background(), workspaceClass(t, ns, "c", false), held)
+	err := objects.Apply(context.Background(), space(t, ns, "c", false), held)
 
 	require.ErrorIs(t, err, declaration.ErrChanged)
-	assert.Equal(t, "2", liveClass(t, ns).Spec.Resources.CPU.String())
+	assert.Equal(t, "2", liveSpace(t, ns).Spec.Resources.CPU.String())
 }
 
 func TestCreate_RefusesANameAnotherObjectHolds(t *testing.T) {
 	ns := namespace(t)
 	objects := started(t, cfg, ns)
-	require.NoError(t, k8sClient.Create(context.Background(), &botv1.BotPool{
-		Namespace: ns, Name: "p", Spec: botv1.BotPoolSpec{MaxBotsPerPod: 2},
+	require.NoError(t, k8sClient.Create(context.Background(), &botv1.Workspace{
+		Namespace: ns, Name: "p", Spec: botv1.WorkspaceSpec{Resources: botv1.ResourceRequests{CPU: ptr.To(resource.MustParse("2"))}},
 	}))
-	pool := &unstructured.Unstructured{Object: map[string]any{specKey: map[string]any{"maxBotsPerPod": int64(5)}}}
-	pool.SetKind("BotPool")
-	pool.SetNamespace(ns)
-	pool.SetName("p")
 
-	require.ErrorIs(t, objects.Create(context.Background(), declared(t, pool, "pool-p")), declaration.ErrNameTaken)
+	require.ErrorIs(t, objects.Create(context.Background(), space(t, ns, "p", false)), declaration.ErrNameTaken)
 
-	got := &botv1.BotPool{}
+	got := &botv1.Workspace{}
 	require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: "p"}, got))
-	assert.Equal(t, int32(2), got.Spec.MaxBotsPerPod)
+	assert.Equal(t, "2", got.Spec.Resources.CPU.String())
 	assert.NotContains(t, got.Labels, botv1.LabelManagedBy)
 }
 
 func TestDelete_DeletesTheObjectHeldAndRefusesOneChangedAfterItWasRead(t *testing.T) {
 	ns := namespace(t)
 	objects := started(t, cfg, ns)
-	require.NoError(t, objects.Create(context.Background(), workspaceClass(t, ns, "c", false)))
+	require.NoError(t, objects.Create(context.Background(), space(t, ns, "c", false)))
 	held := heldAs(t, objects, ns, "c", present)
-	edited := liveClass(t, ns)
-	edited.Spec.Provider = handEdit
+	edited := liveSpace(t, ns)
+	edited.Spec.Resources.Memory = ptr.To(resource.MustParse("9Gi"))
 	require.NoError(t, k8sClient.Update(context.Background(), edited))
 
 	require.ErrorIs(t, objects.Delete(context.Background(), held), declaration.ErrChanged)
 	require.NoError(t, objects.Delete(context.Background(), heldAs(t, objects, ns, "c", atVersion(edited.ResourceVersion))))
 
-	err := k8sClient.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: "c"}, &botv1.WorkspaceClass{})
+	err := k8sClient.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: "c"}, &botv1.Workspace{})
 	assert.True(t, apierrors.IsNotFound(err))
 }
 
 func TestWrites_RefuseANamespaceTheObjectsDoNotWatch(t *testing.T) {
 	ns, unwatched := namespace(t), namespace(t)
 	objects := started(t, cfg, ns)
-	elsewhere := declaration.Held{Ref: declaration.Ref{Kind: "WorkspaceClass", Namespace: unwatched, Name: "c"}}
+	elsewhere := declaration.Held{Ref: declaration.Ref{Kind: workspaceKind, Namespace: unwatched, Name: "c"}}
 
-	require.ErrorIs(t, objects.Create(context.Background(), workspaceClass(t, unwatched, "c", false)), kube.ErrNotWatched)
-	require.ErrorIs(t, objects.Apply(context.Background(), workspaceClass(t, unwatched, "c", false), elsewhere),
+	require.ErrorIs(t, objects.Create(context.Background(), space(t, unwatched, "c", false)), kube.ErrNotWatched)
+	require.ErrorIs(t, objects.Apply(context.Background(), space(t, unwatched, "c", false), elsewhere),
 		kube.ErrNotWatched)
 	require.ErrorIs(t, objects.Delete(context.Background(), elsewhere), kube.ErrNotWatched)
 
-	err := k8sClient.Get(context.Background(), client.ObjectKey{Namespace: unwatched, Name: "c"}, &botv1.WorkspaceClass{})
+	err := k8sClient.Get(context.Background(), client.ObjectKey{Namespace: unwatched, Name: "c"}, &botv1.Workspace{})
 	assert.True(t, apierrors.IsNotFound(err), "nothing was written there")
-	require.NoError(t, objects.Create(context.Background(), workspaceClass(t, ns, "c", false)),
+	require.NoError(t, objects.Create(context.Background(), space(t, ns, "c", false)),
 		"control: the watched namespace is written")
 }
 
 func TestList_ReadsEachObjectsMarkerAMalformedOneIncluded(t *testing.T) {
 	ns := namespace(t)
 	objects := started(t, cfg, ns)
-	require.NoError(t, objects.Create(context.Background(), workspaceClass(t, ns, "mine", false)))
-	require.NoError(t, k8sClient.Create(context.Background(), &botv1.BotPool{
+	require.NoError(t, objects.Create(context.Background(), space(t, ns, "mine", false)))
+	require.NoError(t, k8sClient.Create(context.Background(), &botv1.Workspace{
 		Namespace: ns, Name: "malformed", Labels: map[string]string{botv1.LabelManagedBy: "garam"},
-		Spec: botv1.BotPoolSpec{MaxBotsPerPod: 1},
 	}))
 
 	mine := heldAs(t, objects, ns, "mine", present)
@@ -275,8 +272,8 @@ func TestList_ReadsEachObjectsMarkerAMalformedOneIncluded(t *testing.T) {
 
 	applied, garamOwned := mine.Marker.Garam()
 	require.True(t, garamOwned)
-	assert.Equal(t, declaration.Origin{Cluster: record, ID: "class-mine", Generation: 1}, applied)
-	assert.Equal(t, declaration.Ref{Kind: "WorkspaceClass", Namespace: ns, Name: "mine"}, mine.Ref)
+	assert.Equal(t, declaration.Origin{Cluster: record, ID: "space-mine", Generation: 1}, applied)
+	assert.Equal(t, declaration.Ref{Kind: workspaceKind, Namespace: ns, Name: "mine"}, mine.Ref)
 	assert.NotEmpty(t, mine.UID)
 	assert.ErrorIs(t, malformed.MarkerErr, botv1.ErrInvalidMarker)
 }
@@ -326,8 +323,8 @@ func TestChanged_IsSignalledOnAChangeToAnObjectOfADeclaredKind(t *testing.T) {
 		}
 	}, 200*time.Millisecond, 10*time.Millisecond, "control: nothing changed yet")
 
-	require.NoError(t, k8sClient.Create(context.Background(), &botv1.BotPool{
-		Namespace: ns, Name: "p", Spec: botv1.BotPoolSpec{MaxBotsPerPod: 1},
+	require.NoError(t, k8sClient.Create(context.Background(), &botv1.Workspace{
+		Namespace: ns, Name: "p",
 	}))
 
 	select {
@@ -335,6 +332,26 @@ func TestChanged_IsSignalledOnAChangeToAnObjectOfADeclaredKind(t *testing.T) {
 	case <-time.After(eventually):
 		t.Fatal("no change was signalled")
 	}
+}
+
+// A cluster that never held, or whose administrator deleted, the definitions no installation reads runs the
+// connector as any other (garam ADR 0442 decision 2).
+func TestObjects_RunWhereTheClusterHoldsNoWorkspaceClassOrBotPoolDefinition(t *testing.T) {
+	read := []string{"Bot", workspaceKind}
+	definitions, err := readDefinitions()
+	require.NoError(t, err)
+	env := &envtest.Environment{CRDs: slices.DeleteFunc(definitions, func(d *apiextv1.CustomResourceDefinition) bool {
+		return !slices.Contains(read, d.Spec.Names.Kind)
+	})}
+	bare, err := env.Start()
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, env.Stop()) })
+	require.Len(t, env.CRDs, len(read))
+
+	objects := started(t, bare, "default")
+
+	require.NoError(t, objects.Create(context.Background(), space(t, "default", "c", false)))
+	heldAs(t, objects, "default", "c", present)
 }
 
 // TestObjects_RunUnderTheRoleConnectorMdStates runs every read and write as a ServiceAccount bound to
@@ -346,7 +363,7 @@ func TestObjects_RunUnderTheRoleConnectorMdStates(t *testing.T) {
 	require.NoError(t, k8sClient.Create(ctx, &rbacv1.Role{Namespace: ns, Name: account, Rules: []rbacv1.PolicyRule{
 		{
 			APIGroups: []string{"bot.garam.sh"},
-			Resources: []string{"bots", "workspaces", "workspaceclasses", "botpools"},
+			Resources: []string{"bots", "workspaces"},
 			Verbs:     []string{verbList, verbWatch, "create", "patch", "delete"},
 		},
 		{
@@ -373,14 +390,14 @@ func TestObjects_RunUnderTheRoleConnectorMdStates(t *testing.T) {
 		claimed, found, err := objects.Claim(ctx, ns)
 		return err == nil && found && claimed == holder
 	}, eventually, tick, "the claim is read by name")
-	require.NoError(t, objects.Create(ctx, workspaceClass(t, ns, "c", true)))
+	require.NoError(t, objects.Create(ctx, space(t, ns, "c", true)))
 	held := heldAs(t, objects, ns, "c", present)
-	require.NoError(t, objects.Apply(ctx, workspaceClass(t, ns, "c", false), held),
+	require.NoError(t, objects.Apply(ctx, space(t, ns, "c", false), held),
 		"the managed fields' handover, the replace and the apply")
-	applied := liveClass(t, ns)
-	assert.Nil(t, applied.Spec.Idle)
+	applied := liveSpace(t, ns)
+	assert.Nil(t, applied.Spec.Resources.Disk)
 	require.NoError(t, objects.Delete(ctx, heldAs(t, objects, ns, "c", atVersion(applied.ResourceVersion))))
-	err := k8sClient.Get(ctx, client.ObjectKey{Namespace: ns, Name: "c"}, &botv1.WorkspaceClass{})
+	err := k8sClient.Get(ctx, client.ObjectKey{Namespace: ns, Name: "c"}, &botv1.Workspace{})
 	assert.True(t, apierrors.IsNotFound(err))
 
 	as, err := client.New(impersonated, client.Options{Scheme: k8sClient.Scheme()})
@@ -398,11 +415,10 @@ func TestDefinitionReleases_ReadsEachDeclaredKindsDefinitionByNameUnderTheCharts
 	name := "definitions-" + ns
 	require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRole{Name: name,
 		Rules: []rbacv1.PolicyRule{{
-			APIGroups: []string{"apiextensions.k8s.io"},
-			Resources: []string{"customresourcedefinitions"},
-			ResourceNames: []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh", "workspaceclasses.bot.garam.sh",
-				"botpools.bot.garam.sh"},
-			Verbs: []string{verbGet},
+			APIGroups:     []string{"apiextensions.k8s.io"},
+			Resources:     []string{"customresourcedefinitions"},
+			ResourceNames: []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh"},
+			Verbs:         []string{verbGet},
 		}}}))
 	require.NoError(t, k8sClient.Create(ctx, &rbacv1.ClusterRoleBinding{Name: name,
 		RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "ClusterRole", Name: name},

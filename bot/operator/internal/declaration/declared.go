@@ -3,6 +3,7 @@ package declaration
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
@@ -45,6 +46,10 @@ func declare(record string, c change) declared {
 		return d
 	}
 	kind := parsed.GetObjectKind().GroupVersionKind().Kind
+	if !slices.Contains(Kinds, kind) {
+		d.invalid = "a cluster takes no " + kind + ": it declares " + strings.Join(Kinds, " and ") + " alone (DECL-7)"
+		return d
+	}
 	d.ref = Ref{Kind: kind, Namespace: parsed.GetNamespace(), Name: parsed.GetName()}
 	if c.GRN != "" {
 		if !resourceGRN(record, kind, c.GRN) {

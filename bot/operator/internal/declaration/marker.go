@@ -88,6 +88,20 @@ func MarkerOf(obj metav1.Object) (Marker, error) {
 	return Marker{owner: Controller, applied: &Origin{Cluster: cluster, ID: id, Generation: source.Generation}}, nil
 }
 
+// RecordKey is the key of the connector's trust ConfigMap under which it publishes the GRN of its cluster
+// record, which the manager checks each Bot's marker against.
+const RecordKey = "garam-cluster"
+
+// OfRecord answers whether obj carries the whole marker of an object record applied (DECL-11).
+func OfRecord(obj metav1.Object, record string) bool {
+	marker, err := MarkerOf(obj)
+	if err != nil {
+		return false
+	}
+	applied, garamOwned := marker.Garam()
+	return garamOwned && applied.Cluster == record
+}
+
 // Mark sets obj, an object of kind, garam-owned under a: interface 1's marker naming the binding garam
 // and the object's record at garam, grn:<org>/iam/<kind, lower case>/<declaration id>, which for a Bot
 // is the bot's GRN its messages are addressed to, and garam's record annotation.

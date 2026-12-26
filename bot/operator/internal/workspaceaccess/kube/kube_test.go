@@ -23,6 +23,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/kube"
@@ -185,7 +186,7 @@ func TestBots_ReadsTheBotsAttachmentsAndToolsAndRefusesWhatThisReleaseDoesNotSer
 	assert.Equal(t, botUID, declared.UID)
 	assert.Equal(t, "claude-code", declared.Harness)
 	assert.Equal(t, []string{"github", "linear"}, declared.Tools)
-	assert.Equal(t, workspaceaccess.Attachment{Class: standard}, declared.Attachments["main"])
+	assert.Equal(t, workspaceaccess.Attachment{}, declared.Attachments["main"])
 	assert.NotEmpty(t, declared.Attachments["scratch"].Unsupported, "the Session lifetime")
 	assert.NotEmpty(t, declared.Attachments["shared"].Unsupported, "a ref")
 	_, ok, err = bots.Bot(context.Background(), workspaceaccess.Bot{Namespace: team, Name: rin})
@@ -225,25 +226,69 @@ func TestBots_ReadsWhatABotMayReachAndKeepsAListedOrConfinedOneToItsHosts(t *tes
 	}
 }
 
-func TestBots_ReadsAClassInWholeCPUsAndBytesRoundedUp(t *testing.T) {
-	class := &botv1.WorkspaceClass{
-		Namespace: team, Name: standard,
-		Spec: botv1.WorkspaceClassSpec{Provider: "pod", Resources: botv1.WorkspaceResources{
-			CPU: resource.MustParse("1500m"), Memory: resource.MustParse("1Gi"), Disk: resource.MustParse("1.5k"),
-		}},
+func TestBots_ReadsTheResourcesAskedInWholeCPUsAndBytesRoundedUp(t *testing.T) {
+	asked := func(cpu, memory, disk string) botv1.ResourceRequests {
+		var out botv1.ResourceRequests
+		for value, field := range map[string]**resource.Quantity{cpu: &out.CPU, memory: &out.Memory, disk: &out.Disk} {
+			if value != "" {
+				quantity := resource.MustParse(value)
+				*field = &quantity
+			}
+		}
+		return out
 	}
-	bots := kube.Bots{Reader: reader(t, class)}
+	template := func(name string, resources botv1.ResourceRequests) botv1.WorkspaceAttachment {
+		return botv1.WorkspaceAttachment{Name: name, Template: &botv1.WorkspaceTemplate{
+			Resources: resources, Lifetime: botv1.LifetimeBot,
+		}}
+	}
+	bots := kube.Bots{Reader: reader(t, &botv1.Bot{Namespace: team, Name: mira, UID: botUID, Spec: botv1.BotSpec{
+		Workspaces: []botv1.WorkspaceAttachment{template("main", asked("1500m", "1Gi", "1.5k")), template("bare", botv1.ResourceRequests{})},
+	}})}
 
-	read, ok, err := bots.Class(context.Background(), team, standard)
+	declared, _, err := bots.Bot(context.Background(), workspaceaccess.Bot{Namespace: team, Name: mira})
 
 	require.NoError(t, err)
-	require.True(t, ok)
-	assert.Equal(t, workspaceaccess.Class{Provider: "pod", Resources: workspace.Resources{
-		CPU: 2, MemoryBytes: 1 << 30, DiskBytes: 1500,
-	}}, read)
-	_, ok, err = bots.Class(context.Background(), team, "large")
-	require.NoError(t, err)
-	assert.False(t, ok, "a class that does not exist")
+	assert.Equal(t, map[string]workspaceaccess.Attachment{
+		"main": {Resources: workspace.Resources{CPU: 2, MemoryBytes: 1 << 30, DiskBytes: 1500}},
+		"bare": {},
+	}, declared.Attachments)
+}
+
+func TestBots_SaysWhichBotsGaramDidNotDeclareWhereGaramIsOn(t *testing.T) {
+	const record = "grn:acme/iam/cluster/c1"
+	marked := func(change func(*botv1.Bot)) *botv1.Bot {
+		bot := &botv1.Bot{Namespace: team, Name: mira, UID: botUID}
+		require.NoError(t, declaration.Mark(bot, "Bot", declaration.Origin{Cluster: record, ID: "b1", Generation: 1}))
+		change(bot)
+		return bot
+	}
+	garamOn := func() string { return record }
+	for name, test := range map[string]struct {
+		bot    *botv1.Bot
+		record func() string
+		want   bool
+	}{
+		"this record's":                    {marked(func(*botv1.Bot) {}), garamOn, false},
+		"another record's":                 {marked(func(b *botv1.Bot) { b.Annotations[declaration.AnnotationRecord] = "grn:acme/iam/cluster/c2" }), garamOn, true},
+		"without the record":               {marked(func(b *botv1.Bot) { delete(b.Annotations, declaration.AnnotationRecord) }), garamOn, true},
+		"without a source":                 {marked(func(b *botv1.Bot) { delete(b.Annotations, botv1.AnnotationSource) }), garamOn, true},
+		"without a generation":             {marked(func(b *botv1.Bot) { delete(b.Annotations, botv1.AnnotationSourceGeneration) }), garamOn, true},
+		"without an owner":                 {marked(func(b *botv1.Bot) { delete(b.Labels, botv1.LabelManagedBy) }), garamOn, true},
+		"written by hand":                  {&botv1.Bot{Namespace: team, Name: mira, UID: botUID}, garamOn, true},
+		"written by hand, garam off":       {&botv1.Bot{Namespace: team, Name: mira, UID: botUID}, nil, false},
+		"this record's, before it is read": {marked(func(*botv1.Bot) {}), func() string { return "" }, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bots := kube.Bots{Reader: reader(t, test.bot), Record: test.record}
+
+			declared, ok, err := bots.Bot(context.Background(), workspaceaccess.Bot{Namespace: team, Name: mira})
+
+			require.NoError(t, err)
+			require.True(t, ok)
+			assert.Equal(t, test.want, declared.NotFromGaram)
+		})
+	}
 }
 
 func TestBots_AnswersABotBeingDeletedAsAbsent(t *testing.T) {

@@ -166,8 +166,8 @@ func createBotOwned(namespace, name string, bound bool) *botv1.Bot {
 	bot := &botv1.Bot{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
 		Spec: botv1.BotSpec{
-			Persona: botv1.Persona{Role: "Game Lead"},
-			Agent:   botv1.Agent{Harness: "claude-code"},
+			Persona: botv1.Persona{Role: toolBotRole},
+			Agent:   botv1.Agent{Harness: toolBotHarness},
 		},
 	}
 	if bound {
@@ -279,7 +279,7 @@ var _ = Describe("Bot Controller", func() {
 			"labels":      map[string]any{"bot.garam.sh/managed-by": botBinding},
 			"annotations": map[string]any{"bot.garam.sh/source": "bots/mira", "bot.garam.sh/source-generation": "1"},
 		}), "the marker, whose source the runtime addresses the Bot by")
-		Expect(read["spec"]).To(HaveKeyWithValue("persona", map[string]any{"role": "Game Lead"}))
+		Expect(read["spec"]).To(HaveKeyWithValue("persona", map[string]any{"role": toolBotRole}))
 
 		trust := getIn(namespace, "mira-connector-trust", &corev1.ConfigMap{})
 		expectControlledByBot(trust, bot)

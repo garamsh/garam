@@ -136,8 +136,13 @@ type Config struct {
 	// Pins keeps the key each workload instance is pinned to, across a restart (ADR 0131). None keeps them
 	// in memory, and refuses every credential issued before the Service was made.
 	Pins keypins.Stores
-	// Places are the providers the connector runs, by the name a WorkspaceClass's spec.provider gives.
-	Places map[string]Place
+	// Places are the providers the connector runs, by name, and Provider the one of them a new
+	// workspace is made at. The sweep deletes a gone Bot's workspace at any of them.
+	Places   map[string]Place
+	Provider string
+	// DefaultResources are what a workspace is given of each resource its Bot asks none of, each more
+	// than zero.
+	DefaultResources workspace.Resources
 	// Images are the workspace image of each harness, repository@sha256:<digest> (ADR 0099 decision 8).
 	Images map[string]string
 	// MaxDials caps the dials open in all, DefaultMaxDials when 0 or less.
@@ -195,6 +200,12 @@ func NewService(cfg Config) (Service, error) {
 	}
 	if cfg.Release.Namespace == "" || cfg.Release.Name == "" {
 		return nil, errors.New("the release is required")
+	}
+	if _, runs := cfg.Places[cfg.Provider]; !runs {
+		return nil, fmt.Errorf("workspaces are made at the provider %q, which is none of Places", cfg.Provider)
+	}
+	if d := cfg.DefaultResources; d.CPU == 0 || d.MemoryBytes == 0 || d.DiskBytes == 0 {
+		return nil, errors.New("DefaultResources names a CPU, a memory and a disk, each more than zero")
 	}
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.DiscardHandler)

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/kubernetes"
@@ -38,7 +39,13 @@ import (
 // workspaceOptions configure interface 7 and the providers it runs (ADR 0099). With namespace empty it
 // is off, and every other option must be too.
 type workspaceOptions struct {
-	namespace         string
+	namespace string
+	// provider is the provider new workspaces are made at, and defaultCPU, defaultMemory and
+	// defaultDisk what each is given of a resource its Bot asks none of (garam ADR 0442 decision 13).
+	provider          string
+	defaultCPU        string
+	defaultMemory     string
+	defaultDisk       string
 	audience          string
 	agentImages       stringList
 	helperImage       string
@@ -92,6 +99,15 @@ func (s *stringList) Set(v string) error { *s = append(*s, v); return nil }
 func (o *workspaceOptions) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.namespace, "workspace-namespace", "",
 		"The one namespace every Pod workspace lives in, never a watched one. Empty, interface 7 is off.")
+	fs.StringVar(&o.provider, "workspace-provider", "",
+		"The provider new workspaces are made at, "+podPlaceName+" or "+sandboxworkspace.Name+". One that exists "+
+			"stays at the provider it is at. Empty, it is "+podPlaceName+", and it is required where "+
+			"--agent-sandbox-namespace is set.")
+	fs.StringVar(&o.defaultCPU, "workspace-default-cpu", "1",
+		"The CPUs of a workspace whose Bot asks none, rounded up to whole ones.")
+	fs.StringVar(&o.defaultMemory, "workspace-default-memory", "2Gi", "The memory of a workspace whose Bot asks none.")
+	fs.StringVar(&o.defaultDisk, "workspace-default-disk", "2Gi",
+		"The disk of a new workspace whose Bot asks none. One that exists keeps the disk it has.")
 	fs.StringVar(&o.audience, "workspace-audience", workspaceaccess.DefaultAudience,
 		"The audience a Bot's projected ServiceAccount token names for interface 7.")
 	fs.Var(&o.agentImages, "agent-image",
@@ -230,6 +246,14 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 	if err != nil {
 		return nil, err
 	}
+	provider, err := o.madeAt()
+	if err != nil {
+		return nil, err
+	}
+	defaults, err := o.defaultResources()
+	if err != nil {
+		return nil, err
+	}
 	podEgress, err := egressRules(o.podEgress)
 	if err != nil {
 		return nil, fmt.Errorf("--pod-workspace-egress: %w", err)
@@ -259,9 +283,50 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 		Release: env.release, Namespaces: env.namespaces, Audience: o.audience, Origins: origins,
 		PlaceAudiences: placeAudiences(o, env),
 		Keys:           env.keys, Pods: env.pods, Bots: env.bots, LiveBots: env.liveBots, Pins: env.pins,
-		Places: places, Images: images,
+		Places: places, Provider: provider, DefaultResources: defaults, Images: images,
 		MaxDials: o.maxDials, Log: env.log, PluginStatus: env.pluginStatus, Principal: env.principal,
 	})
+}
+
+// podPlaceName is the name of the Pod provider's place.
+const podPlaceName = "pod"
+
+// madeAt is the provider new workspaces are made at: the Pod provider where it is the only one, and the
+// one named where the agent-sandbox place is on too.
+func (o workspaceOptions) madeAt() (string, error) {
+	switch {
+	case o.provider == "" && o.sandboxNamespace == "", o.provider == podPlaceName:
+		return podPlaceName, nil
+	case o.provider == "":
+		return "", errors.New("--workspace-provider is required where --agent-sandbox-namespace is set")
+	case o.provider != sandboxworkspace.Name:
+		return "", fmt.Errorf("--workspace-provider %q is neither %s nor %s", o.provider, podPlaceName, sandboxworkspace.Name)
+	case o.sandboxNamespace == "":
+		return "", fmt.Errorf("--workspace-provider is %s without --agent-sandbox-namespace", sandboxworkspace.Name)
+	}
+	return o.provider, nil
+}
+
+// defaultResources reads what a workspace is given of each resource its Bot asks none of.
+func (o workspaceOptions) defaultResources() (workspace.Resources, error) {
+	read := func(name, value string) (resource.Quantity, error) {
+		quantity, err := resource.ParseQuantity(value)
+		if err != nil || quantity.Sign() <= 0 {
+			return resource.Quantity{}, fmt.Errorf("--workspace-default-%s %q is not a quantity more than zero", name, value)
+		}
+		return quantity, nil
+	}
+	cpu, errCPU := read("cpu", o.defaultCPU)
+	memory, errMemory := read("memory", o.defaultMemory)
+	disk, errDisk := read("disk", o.defaultDisk)
+	if err := errors.Join(errCPU, errMemory, errDisk); err != nil {
+		return workspace.Resources{}, err
+	}
+	return workspace.Resources{
+		CPU:         uint32(workspacekube.WholeCPUs(cpu)),
+		MemoryBytes: workspacekube.Bytes(memory),
+		DiskBytes:   workspacekube.Bytes(disk),
+	}, nil
 }
 
 // announcedRuntimeClass is the RuntimeClass whose capabilities the connector reports (REP-16): the one
@@ -332,7 +397,7 @@ func placesOf(
 		harnessContext = ""
 	}
 	podPlace.HarnessContext = harnessContext
-	places := map[string]workspaceaccess.Place{"pod": podPlace}
+	places := map[string]workspaceaccess.Place{podPlaceName: podPlace}
 	if sandboxes == nil {
 		if o.sandboxEgressLLMURL != "" || o.sandboxToolProxyURL != "" {
 			return nil, errors.New("an --agent-sandbox-*-url option is set without --agent-sandbox-namespace")

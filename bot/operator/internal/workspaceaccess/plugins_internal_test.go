@@ -127,9 +127,6 @@ func (b *pluginBots) Bot(_ context.Context, bot Bot) (Declared, bool, error) {
 	}
 	return b.declared, true, nil
 }
-func (b *pluginBots) Class(context.Context, string, string) (Class, bool, error) {
-	return Class{}, false, nil
-}
 func (b *pluginBots) UID(context.Context, Bot) (string, bool, error) {
 	return b.declared.UID, true, nil
 }
@@ -173,6 +170,7 @@ func newPluginHarness(t *testing.T, plugins ...botv1.Plugin) *pluginHarness {
 	built, err := NewService(Config{
 		Release: sweepRelease, Namespaces: []string{team}, Origins: []string{"https://garam.invalid"},
 		Keys: noKeys{}, Pods: pods{}, Bots: h.bots, LiveBots: h.bots, PluginStatus: h.bots,
+		Provider: sandboxworkspace.Name, DefaultResources: testDefaults,
 		Places: map[string]Place{sandboxworkspace.Name: {Provider: provider, Plugins: h.mvmd}},
 	})
 	require.NoError(t, err)

@@ -189,7 +189,7 @@ func (s *service) pluginBotOf(ctx context.Context, bots map[string]*pluginBot, o
 		return found
 	}
 	declared, exists, err := s.cfg.Bots.Bot(ctx, o.bot)
-	if err != nil || !exists || declared.UID != o.uid {
+	if err != nil || !exists || declared.UID != o.uid || declared.NotFromGaram {
 		return nil
 	}
 	found := &pluginBot{bot: o.bot, uid: o.uid, declared: declared, restarted: !declared.WorkspaceRestart.IsZero()}

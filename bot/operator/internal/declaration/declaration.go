@@ -11,11 +11,12 @@ import (
 // ClaimName is the name of a namespace's claim, the Lease naming the release that acts in it (CLAIM-1).
 const ClaimName = "garam-connector-claim"
 
-// Kinds are the declared kinds, interface 1's at v1alpha1 (DECL-7).
 // kindBot is the kind of a Bot, whose objects the connector answers the bot token domain for.
 const kindBot = "Bot"
 
-var Kinds = []string{kindBot, "Workspace", "WorkspaceClass", "BotPool"}
+// Kinds are the kinds the connector applies, watches and reports: those of interface 1's that a cluster
+// reads (garam ADR 0442 decision 2). It neither reads nor changes an object of another.
+var Kinds = []string{kindBot, "Workspace"}
 
 // APIVersion is the apiVersion of every declared kind.
 var APIVersion = botv1.GroupVersion.String()

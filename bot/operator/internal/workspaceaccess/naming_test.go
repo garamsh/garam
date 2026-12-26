@@ -17,7 +17,7 @@ const gatewayProxy = "http://10.77.255.1:3128"
 func TestSpecOf_GivesTheGatewayProxyAndLoopbackAsNoProxy(t *testing.T) {
 	place := Place{GatewayProxyURL: gatewayProxy, GatewayHosts: []string{"garam-tool-proxy.bot-tool-proxy.svc:443"}}
 
-	spec := specOf("image", "claude-code", Class{}, place, v1alpha1.Capabilities{GatewayHosts: true})
+	spec := specOf("image", "claude-code", v1alpha1.Resources{}, place, v1alpha1.Capabilities{GatewayHosts: true})
 
 	assert.Equal(t, map[string]string{
 		"HTTPS_PROXY": gatewayProxy, "https_proxy": gatewayProxy,
@@ -26,7 +26,7 @@ func TestSpecOf_GivesTheGatewayProxyAndLoopbackAsNoProxy(t *testing.T) {
 }
 
 func TestSpecOf_GivesNoEnvWhereThePlaceHasNoGatewayProxy(t *testing.T) {
-	spec := specOf("image", "claude-code", Class{}, Place{}, v1alpha1.Capabilities{GatewayHosts: true})
+	spec := specOf("image", "claude-code", v1alpha1.Resources{}, Place{}, v1alpha1.Capabilities{GatewayHosts: true})
 
 	assert.Empty(t, spec.Env)
 }
@@ -37,14 +37,14 @@ func TestSpecOf_GivesTheHarnessContextOfThePlaceToClaudeCodeAlone(t *testing.T) 
 	place := Place{HarnessContext: harnesscontext.Search, GatewayProxyURL: gatewayProxy}
 	served := v1alpha1.Capabilities{GatewayHosts: true}
 
-	with := specOf("image", "claude-code", Class{}, place, served)
-	without := specOf("image", "claude-code", Class{}, Place{HarnessContext: harnesscontext.Upfront}, v1alpha1.Capabilities{})
+	with := specOf("image", "claude-code", v1alpha1.Resources{}, place, served)
+	without := specOf("image", "claude-code", v1alpha1.Resources{}, Place{HarnessContext: harnesscontext.Upfront}, v1alpha1.Capabilities{})
 
 	assert.Equal(t, harnesscontext.Search, with.Env[harnesscontext.Variable])
 	assert.Equal(t, gatewayProxy, with.Env["HTTPS_PROXY"])
 	assert.Equal(t, map[string]string{harnesscontext.Variable: harnesscontext.Upfront}, without.Env)
 	for _, harness := range []string{"codex", "opencode"} {
-		other := specOf("image", harness, Class{}, place, served)
+		other := specOf("image", harness, v1alpha1.Resources{}, place, served)
 		assert.NotContains(t, other.Env, harnesscontext.Variable, harness)
 		assert.Equal(t, gatewayProxy, other.Env["HTTPS_PROXY"], harness)
 	}

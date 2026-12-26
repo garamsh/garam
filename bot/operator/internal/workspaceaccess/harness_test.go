@@ -100,7 +100,7 @@ func (a *apiServer) endPod(name string) {
 	delete(a.pods, name)
 }
 
-// namespaces stands in for the watched namespaces: their claims, Bots and WorkspaceClasses.
+// namespaces stands in for the watched namespaces: their claims and Bots.
 type namespaces struct {
 	mu        sync.Mutex
 	bots      map[workspaceaccess.Bot]workspaceaccess.Declared
@@ -134,16 +134,6 @@ func (n *namespaces) UID(_ context.Context, b workspaceaccess.Bot) (string, bool
 	defer n.mu.Unlock()
 	d, ok := n.bots[b]
 	return d.UID, ok, nil
-}
-
-// Class answers standard, of the Pod provider, and machine, of the provider beside it.
-func (n *namespaces) Class(_ context.Context, _, name string) (workspaceaccess.Class, bool, error) {
-	resources := workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}
-	switch name {
-	case "standard":
-		return workspaceaccess.Class{Provider: podProvider, Resources: resources}, true, nil
-	}
-	return workspaceaccess.Class{}, false, nil
 }
 
 // provider is workspacefake with a failure a test plants: on a call, or on a write of one path.
@@ -382,6 +372,9 @@ const (
 	gatewayToolHost = "tools.invalid:443"
 )
 
+// otherPlace is the place beside the harness's own, where a test gives one.
+const otherPlace = "agent-sandbox"
+
 type harness struct {
 	t          *testing.T
 	api        *apiServer
@@ -396,7 +389,16 @@ type harness struct {
 	offset atomic.Int64
 }
 
+// defaultResources are what the harness's service gives a workspace whose Bot asks none.
+var defaultResources = workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}
+
 type options struct {
+	// defaults, where set, are the service's default resources.
+	defaults workspace.Resources
+	// beside, where set, is a second place, named otherPlace, and madeAt the one of the two new workspaces
+	// are made at, the harness's own where empty.
+	beside *provider
+	madeAt string
 	// egress, where set, is the place's egress host.
 	egress *egressHost
 	// controllers serves the place's controller-mode tools.
@@ -463,6 +465,18 @@ func newHarness(t *testing.T, o options) *harness {
 		principal = func(workspaceaccess.Bot) string { return o.principal }
 	}
 	places := map[string]workspaceaccess.Place{podProvider: place}
+	madeAt, defaults := podProvider, defaultResources
+	if o.beside != nil {
+		other := place
+		other.Provider = o.beside
+		places[otherPlace] = other
+	}
+	if o.madeAt != "" {
+		madeAt = o.madeAt
+	}
+	if o.defaults != (workspace.Resources{}) {
+		defaults = o.defaults
+	}
 	var handler = http.NotFoundHandler()
 	h.server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(w, r)
@@ -474,7 +488,8 @@ func newHarness(t *testing.T, o options) *harness {
 		Release:    workspaceaccess.Release{Namespace: "garam-system", Name: "garam"},
 		Namespaces: []string{watched}, Origins: []string{h.server.URL},
 		Keys: h.api, Pods: h.api, Bots: h.namespaces, LiveBots: h.namespaces, Pins: o.pins,
-		Places: places, PlaceAudiences: o.placeAudiences, Principal: principal,
+		Places: places, Provider: madeAt, DefaultResources: defaults,
+		PlaceAudiences: o.placeAudiences, Principal: principal,
 		Images:   map[string]string{harnessName: image},
 		MaxDials: o.maxDials, BindingFresh: o.bindingFresh, Recheck: 20 * time.Millisecond, DialTimeout: o.dialTimeout,
 		Now: func() time.Time { return time.Now().Add(time.Duration(h.offset.Load())) },
@@ -497,11 +512,18 @@ func (h *harness) botIn(namespace string) workspaceaccess.Declared {
 	// It reaches its model with an API key, so it allows its harness a paid key (ACCT-2).
 	declared := workspaceaccess.Declared{
 		UID: "bot-" + rand.Text(), Harness: harnessName, Tools: []string{"github"}, PaidKeys: true,
-		Attachments: map[string]workspaceaccess.Attachment{"main": {Class: "standard"}},
+		Attachments: map[string]workspaceaccess.Attachment{"main": {}},
 	}
 	h.namespaces.mu.Lock()
 	h.namespaces.bots[workspaceaccess.Bot{Namespace: namespace, Name: mira}] = declared
 	h.namespaces.mu.Unlock()
+	return declared
+}
+
+// botAsking places mira as bot does, asking resources for its workspace.
+func (h *harness) botAsking(resources workspace.Resources) workspaceaccess.Declared {
+	declared := h.bot()
+	declared.Attachments["main"] = workspaceaccess.Attachment{Resources: resources}
 	return declared
 }
 

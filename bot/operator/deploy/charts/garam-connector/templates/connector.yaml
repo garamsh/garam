@@ -139,6 +139,12 @@ spec:
             {{- if include "garam-connector.workspacesOn" . }}
             {{- with .Values.workspaces }}
             - --workspace-namespace={{ .namespace }}
+            - --workspace-provider={{ include "garam-connector.workspaceProvider" $ }}
+            {{- with .defaultResources }}
+            - --workspace-default-cpu={{ required "workspaces.defaultResources.cpu is required" .cpu }}
+            - --workspace-default-memory={{ required "workspaces.defaultResources.memory is required" .memory }}
+            - --workspace-default-disk={{ required "workspaces.defaultResources.disk is required" .disk }}
+            {{- end }}
             - --workspace-audience={{ include "garam-connector.workspaceAudience" $ }}
             {{- range $harness, $ref := $.Values.images.agents }}
             - --agent-image={{ $harness }}={{ include "garam-connector.image" (dict "name" (printf "agents.%s" $harness) "ref" $ref) }}

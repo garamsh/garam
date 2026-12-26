@@ -23,3 +23,6 @@ const nameField = "name"
 
 // secretRefKey is the field of a model provider's spec that names the Secret its key is read from.
 const secretRefKey = "secretRef"
+
+// workspaceKind is the kind of a Workspace.
+const workspaceKind = "Workspace"

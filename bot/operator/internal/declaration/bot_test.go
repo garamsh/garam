@@ -249,9 +249,9 @@ func TestBot_KeepsTheBotWhoseApplyLostARace(t *testing.T) {
 	require.Eventually(t, func() bool { _, ok := service.Bot(watched, "mira"); return ok }, eventually, tick)
 
 	lose.Store(true)
-	h.declare("pool-b", pool(watched, "b", 1))
+	h.declare("space-b", space(watched, "b", 1))
 
-	status := h.settled(service, hasOutcome("pool-b", declaration.Applied))
+	status := h.settled(service, hasOutcome("space-b", declaration.Applied))
 	require.Positive(t, lost.Load(), "control: the Bot's apply lost the race")
 	_, reported := outcome(status, botMira)
 	assert.False(t, reported, "control: the pass came to no outcome for the Bot")

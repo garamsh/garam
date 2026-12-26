@@ -43,9 +43,6 @@ type noBots struct{}
 func (noBots) Served(context.Context, string) (bool, error)     { return true, nil }
 func (noBots) UID(context.Context, Bot) (string, bool, error)   { return "", false, nil }
 func (noBots) Bot(context.Context, Bot) (Declared, bool, error) { return Declared{}, false, nil }
-func (noBots) Class(context.Context, string, string) (Class, bool, error) {
-	return Class{}, false, nil
-}
 
 // pinsService is a Service over held, its key pins kept in store.
 func pinsService(t *testing.T, held Pods, store keypins.Store, change ...func(*Config)) *service {
@@ -53,6 +50,7 @@ func pinsService(t *testing.T, held Pods, store keypins.Store, change ...func(*C
 	cfg := Config{
 		Release: sweepRelease, Namespaces: []string{team}, Origins: []string{testOrigin}, Pins: keypins.Stores{store},
 		Keys: noKeys{}, Pods: held, Bots: noBots{}, LiveBots: noBots{},
+		Places: map[string]Place{podPlace: {}}, Provider: podPlace, DefaultResources: testDefaults,
 	}
 	for _, c := range change {
 		c(&cfg)

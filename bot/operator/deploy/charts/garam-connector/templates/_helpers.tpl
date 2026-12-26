@@ -204,6 +204,25 @@ true
 {{- end -}}
 
 {{/*
+workspaceProvider is the provider new workspaces are made at: workspaces.provider, or the Pod provider
+where it is the only one that is on.
+*/}}
+{{- define "garam-connector.workspaceProvider" -}}
+{{- $w := .Values.workspaces -}}
+{{- if and (eq $w.provider "agent-sandbox") (not $w.agentSandbox.namespace) -}}
+{{- fail "workspaces.provider is agent-sandbox without workspaces.agentSandbox.namespace" -}}
+{{- else if has $w.provider (list "pod" "agent-sandbox") -}}
+{{- $w.provider -}}
+{{- else if $w.provider -}}
+{{- fail (printf "workspaces.provider %q is neither pod nor agent-sandbox" $w.provider) -}}
+{{- else if $w.agentSandbox.namespace -}}
+{{- fail "workspaces.provider is required where workspaces.agentSandbox.namespace is set: pod or agent-sandbox" -}}
+{{- else -}}
+pod
+{{- end -}}
+{{- end -}}
+
+{{/*
 mailboxOn answers "true" where a Bot of garam's controller binding long-polls its garam mailbox:
 connector.garamMachine.url and .origin are set together, with garam and the connector on. One without the other, or either with
 garam or the connector off, is refused. So is an origin of another spelling than garam's issuer, which

@@ -156,6 +156,7 @@ func TestRun_ServesTheWorkspacesAndNoBotTokenWithGaramOff(t *testing.T) {
 		botTokenAddress: address, botTokenService: offService, botTokenAudience: bottoken.DefaultAudience,
 		trustConfigMap: "garam-connector-trust", keyPinsSecrets: pinsSecretOne + "," + pinsSecretTwo,
 		workspaces: workspaceOptions{
+			defaultCPU: "1", defaultMemory: defaultSize, defaultDisk: defaultSize,
 			namespace: offWorkspaces, audience: "garam-workspace",
 			helperImage:       "registry.invalid/helper:1@sha256:" + sixtyFourZeros,
 			podEnforcesEgress: true, podEgressLLMURL: "https://gateway.invalid", podToolProxyURL: "https://tools.invalid",

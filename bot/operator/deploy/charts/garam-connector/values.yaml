@@ -197,6 +197,17 @@ workspaces:
   # PodSecurity restricted, and gives the connector the Pod provider's rights there alone. It is never
   # the release namespace or a watched one. helm uninstall deletes it, and every workspace in it.
   namespace: ""
+  # provider is where new workspaces are made: pod, or agent-sandbox. Empty, it is the one that is on,
+  # and it is required where agentSandbox.namespace is set, which leaves both on. A workspace that exists
+  # stays where it is, with its files.
+  provider: ""
+  # defaultResources are what a workspace is given of each resource its Bot asks none of (interface 1
+  # RES-1), the CPU rounded up to whole ones. A changed disk reaches new workspaces alone: one that
+  # exists keeps the disk it has.
+  defaultResources:
+    cpu: "1"
+    memory: 2Gi
+    disk: 2Gi
   # maxDials is the most dials open in all (DIAL-3).
   maxDials: 256
   # botHarnessContext is how much a Claude Code Bot's workspace has its harness send its model with
@@ -224,13 +235,13 @@ workspaces:
     # Service's address. The chart refuses a list without a rule to port 53.
     egress: []
     # growDisk gives the connector get and list on StorageClasses, cluster-wide, the one cluster right a
-    # Pod workspace's provider reads, so a workspace whose WorkspaceClass's disk grows has its claim
+    # Pod workspace's provider reads, so a workspace whose Bot asks a larger disk has its claim
     # grown in place, with its data, where its storage class allows volume expansion (operator ADR
     # 0112, interface 3 LIFE-8). Off, the chart renders no cluster right for it and a larger disk is
     # refused, naming why, as before.
     growDisk: false
-  # agentSandbox is the agent-sandbox provider's place, which a WorkspaceClass names by spec.provider
-  # agent-sandbox (bot ADR 0095): each workspace is one Sandbox of agent-sandbox (agents.x-k8s.io) in
+  # agentSandbox is the agent-sandbox provider's place, which provider agent-sandbox makes workspaces at
+  # (bot ADR 0095): each workspace is one Sandbox of agent-sandbox (agents.x-k8s.io) in
   # namespace, its Pod under runtimeClass, the RuntimeClass the cluster gives its microVMs. It needs
   # agent-sandbox's controller and that RuntimeClass on the cluster. Off until namespace is set, which
   # the chart then renders, labelled for this release and enforcing PodSecurity restricted, and gives
@@ -245,7 +256,7 @@ workspaces:
     # stopGrace is the termination grace of a Sandbox's Pod, which a stop ends it with.
     stopGrace: 30s
     # dataVolume is whether a Sandbox's /workspace is a PersistentVolumeClaim of its own, "claim", or the
-    # root disk its executor gives it, "none", which sizes it by the WorkspaceClass disk (bot ADR 0103).
+    # root disk its executor gives it, "none", which sizes it by the workspace's disk (bot ADR 0103).
     # Set "none" where the RuntimeClass takes no claim.
     dataVolume: claim
     # storageClass is the StorageClass of each claim. Empty is the cluster's default. A claim is deleted

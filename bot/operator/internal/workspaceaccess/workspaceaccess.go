@@ -21,8 +21,12 @@ func (b Bot) String() string { return b.Namespace + "/" + b.Name }
 
 // Declared is a Bot as its namespace declares it now.
 type Declared struct {
-	UID     string
-	Harness string
+	UID string
+	// NotFromGaram is whether the cluster is connected to garam and the Bot does not carry the whole
+	// marker of an object this record's garam declared: it is served no workspace, and what it has is
+	// left as it is (garam ADR 0442 decision 14).
+	NotFromGaram bool
+	Harness      string
 	// Role is the Bot's role, in a few words (interface 1 DEF-1).
 	Role string
 	// Accounts are the place's accounts its harness may use, in order (interface 1 ACCT-1): at a
@@ -53,16 +57,11 @@ type Declared struct {
 
 // Attachment is one workspace a Bot attaches.
 type Attachment struct {
-	// Class names the WorkspaceClass, in the Bot's namespace, its workspace is made from.
-	Class string
+	// Resources are what the Bot asks for its workspace, each 0 where it asks none: the place's default
+	// then holds (interface 1 RES-1).
+	Resources workspace.Resources
 	// Unsupported is why this release cannot serve the attachment, and empty where it can (WS-1).
 	Unsupported string
-}
-
-// Class is a WorkspaceClass: the provider that makes its workspaces, and what each gets.
-type Class struct {
-	Provider  string
-	Resources workspace.Resources
 }
 
 // Pod is a Pod as the API server holds it now.

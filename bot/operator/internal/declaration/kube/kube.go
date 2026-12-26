@@ -51,10 +51,8 @@ type Objects struct {
 // definitionNames are the CustomResourceDefinitions of the declared kinds, by kind: interface 1's plural
 // of each in its group.
 var definitionNames = map[string]string{
-	"Bot":            "bots.bot.garam.sh",
-	"Workspace":      "workspaces.bot.garam.sh",
-	"WorkspaceClass": "workspaceclasses.bot.garam.sh",
-	"BotPool":        "botpools.bot.garam.sh",
+	"Bot":       "bots.bot.garam.sh",
+	"Workspace": "workspaces.bot.garam.sh",
 }
 
 // ErrNotWatched is a write to a namespace the Objects do not watch, which is never sent.

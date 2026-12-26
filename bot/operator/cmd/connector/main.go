@@ -292,12 +292,16 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	principals := &botPrincipals{}
 	announced := &announcedCapabilities{}
 	gate := capgate.New(announced.read, log)
+	bots := workspacekube.Bots{
+		Reader: objects.Reader(), Claims: objects, Release: o.releaseNamespace + "/" + o.releaseName,
+	}
+	if garamOn {
+		bots.Record = func() string { return principals.record }
+	}
 	env := workspaceEnv{
 		rest: workspaceRest, kube: workspaceKube, release: release, namespaces: namespaces,
 		keys: workspaceKeys{credentialkube.Keys{Kube: kube}}, pods: workspacekube.Pods{Kube: workspaceKube},
-		bots: workspacekube.Bots{
-			Reader: objects.Reader(), Claims: objects, Release: o.releaseNamespace + "/" + o.releaseName,
-		},
+		bots:     bots,
 		pins:     pinskube.NewStores(workspaceKube, o.releaseNamespace, pinSecrets, workspacePinsKey),
 		liveBots: liveBots, pluginStatus: pluginStatus, providers: objects,
 		service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
@@ -481,6 +485,13 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		return err
 	}
 	env.log.Info("connected", "cluster", link.Cluster())
+	// The manager runs the Bots of this record alone (garam ADR 0442 decision 14).
+	published := botkube.TrustStore{
+		Kube: env.kube, Namespace: o.releaseNamespace, Name: o.trustConfigMap, Key: declaration.RecordKey,
+	}
+	if err := published.Publish(ctx, []byte(link.Cluster())); err != nil {
+		return fmt.Errorf("publish the cluster's record: %w", err)
+	}
 	senders, err := serviceAccounts("usage-senders", o.usageSenders)
 	if err != nil {
 		return err

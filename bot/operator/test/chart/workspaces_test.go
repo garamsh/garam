@@ -45,6 +45,7 @@ var workspaceValues = []string{
 
 // sandboxWorkspaceValues add the agent-sandbox place to workspaceValues (bot ADR 0095).
 var sandboxWorkspaceValues = append(slices.Clone(workspaceValues),
+	"--set=workspaces.provider=agent-sandbox",
 	"--set=workspaces.agentSandbox.namespace="+sandboxNamespace,
 	"--set=workspaces.agentSandbox.runtimeClass="+sandboxRuntimeClass,
 	"--set=workspaces.agentSandbox.egressLLMURL=https://gateway.sandbox.example",
@@ -123,6 +124,10 @@ func TestChart_ServesTheBotsWorkspacesOnlyWhereANamespaceIsSet(t *testing.T) {
 	on := render(t, workspaceValues...)
 	want := []string{
 		"--workspace-namespace=" + workspaceNamespace,
+		"--workspace-provider=pod",
+		"--workspace-default-cpu=1",
+		"--workspace-default-memory=2Gi",
+		"--workspace-default-disk=2Gi",
 		"--workspace-audience=garam-workspace",
 		"--agent-image=claude-code=" + agentImage,
 		"--workspace-helper-image=" + helperImage,
@@ -377,6 +382,15 @@ func TestChart_RefusesAWorkspaceConfigurationTheConnectorWouldRefuse(t *testing.
 		"the old model gateway URL where workspaces are off": {nil,
 			[]string{"--set=workspaces.pod.modelGatewayURL=https://gateway.example"},
 			"workspaces.pod.modelGatewayURL is now workspaces.pod.egressLLMURL"},
+		"both places on and no provider named": {sandboxWorkspaceValues, []string{"--set=workspaces.provider="},
+			"workspaces.provider is required"},
+		"the agent-sandbox provider without its place": {workspaceValues,
+			[]string{"--set=workspaces.provider=agent-sandbox"},
+			"workspaces.provider is agent-sandbox without workspaces.agentSandbox.namespace"},
+		"a provider that is neither": {workspaceValues, []string{"--set=workspaces.provider=machine"},
+			"is neither pod nor agent-sandbox"},
+		"no default disk": {workspaceValues, []string{"--set=workspaces.defaultResources.disk="},
+			"workspaces.defaultResources.disk is required"},
 		"no egress LLM URL": {workspaceValues, []string{"--set=workspaces.pod.egressLLMURL="},
 			"workspaces.pod.egressLLMURL is required"},
 		"no tool proxy": {workspaceValues, []string{"--set=workspaces.pod.toolProxyURL="},
@@ -552,5 +566,16 @@ func TestChart_KeepsTheAgentSandboxPlacesClaimByDefault(t *testing.T) {
 	got := workspaceArgs(t, render(t, slices.Clone(sandboxWorkspaceValues)...))
 	if slices.Contains(got, "--agent-sandbox-data-volume=none") {
 		t.Errorf("the connector's workspace arguments %v name none with no dataVolume set", got)
+	}
+}
+
+func TestChart_NamesTheProviderNewWorkspacesAreMadeAt(t *testing.T) {
+	for provider, args := range map[string][]string{
+		"agent-sandbox": sandboxWorkspaceValues,
+		"pod":           append(slices.Clone(sandboxWorkspaceValues), "--set=workspaces.provider=pod"),
+	} {
+		if got := workspaceArgs(t, render(t, args...)); !slices.Contains(got, "--workspace-provider="+provider) {
+			t.Errorf("the connector's workspace arguments = %v, want the provider %s", got, provider)
+		}
 	}
 }

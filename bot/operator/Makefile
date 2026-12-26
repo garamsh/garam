@@ -139,7 +139,7 @@ CONFORMANCE_CONNECTOR ?= $(LOCALBIN)/connector
 CONFORMANCE_CLIENT ?= $(CONFORMANCE_CONNECTOR) --garam-url={base-url} --garam-root-file={trust-file} \
 	--registration-token-file={token-file} --release-namespace={release-namespace} --release-name={release-name} \
 	--watch-namespaces={watch-namespaces} --rotation-period={rotation-period} --report-only={report-only} \
-	--bot-token-address={listen-address} --key-pins-secrets=garam-connector-key-pins-0
+	--garam-audience={base-url} --bot-token-address={listen-address} --key-pins-secrets=garam-connector-key-pins-0
 .PHONY: conformance-client
 conformance-client: setup-envtest ## Run conformance.md's client suite against cmd/connector.
 	go build -o "$(CONFORMANCE_CONNECTOR)" ./cmd/connector
@@ -147,6 +147,7 @@ conformance-client: setup-envtest ## Run conformance.md's client suite against c
 	cd $(CONFORMANCE_MODULE) || exit 1; \
 	KUBEBUILDER_ASSETS="$$("$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" \
 	CONFORMANCE_CLIENT='$(CONFORMANCE_CLIENT)' CONFORMANCE_CLIENT_SECRETS=garam-connector-identity,garam-connector-key-pins-0 \
+	CONFORMANCE_CLIENT_CONFIGMAPS=garam-connector-trust \
 		go test -tags=conformance $(CONFORMANCE_DIR)/client/ -v -count=1 -parallel 12 -timeout 20m 2>&1 | tee "$$log" || status=$$?; \
 	echo "conformance-client: every test of conformance.md's client suite, against cmd/connector:" \
 		"$$(grep -c '^    --- PASS' "$$log") passed, $$(grep -c '^    --- FAIL' "$$log") failed," \

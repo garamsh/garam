@@ -46,7 +46,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or, when the s
 | `{report-only}` | Optional. `true` where the client reports only (DECL-15), and `false` otherwise |
 | `{listen-address}` | Optional. A free loopback address, `127.0.0.1:<port>`, unique to this instance, for every listener the client opens in-cluster for other interfaces. Tests run in parallel, so a client that listens takes its address from here, and not from a fixed port |
 
-A test whose placeholder the command line does not name is reported pending, by name. The client reaches the API server through the kubeconfig `KUBECONFIG` names, with the rights of `system:masters`. `CONFORMANCE_CLIENT_SECRETS` names the empty Secrets the client's installer creates in its release namespace before it starts, comma-separated.
+A test whose placeholder the command line does not name is reported pending, by name. The client reaches the API server through the kubeconfig `KUBECONFIG` names, with the rights of `system:masters`. `CONFORMANCE_CLIENT_SECRETS` names the empty Secrets the client's installer creates in its release namespace before it starts, comma-separated. `CONFORMANCE_CLIENT_CONFIGMAPS` names the empty ConfigMaps it creates there, the same way.
 
 ## Running the suites
 

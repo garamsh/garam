@@ -13,7 +13,6 @@ export const stubOrganization: Pick<
   | keyof typeof stubShop
   | keyof typeof stubTeams
   | "organizations"
-  | "joinOrganization"
   | "chooseOrganization"
   | "leaveOrganization"
   | "leaveMembership"
@@ -31,16 +30,10 @@ export const stubOrganization: Pick<
   organizations: async () => ({
     current: "",
     joined: [],
-    joinable: [],
+    unread: false,
     signedIn: true,
     keyringLocked: false,
     owner: "",
-  }),
-  joinOrganization: async (id) => ({
-    id,
-    name: id,
-    joinedAt: "2026-12-11T10:00:00Z",
-    registered: [],
   }),
   chooseOrganization: async () => {},
   leaveOrganization: async () => {},
@@ -71,7 +64,7 @@ export function organizationsOf(
         joinedAt: "2026-12-11T10:00:00Z",
         registered: [],
       })),
-      joinable: [],
+      unread: false,
       signedIn: true,
       keyringLocked: false,
       owner: "",

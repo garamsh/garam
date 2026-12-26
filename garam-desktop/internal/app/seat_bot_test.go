@@ -25,10 +25,19 @@ type engineSet struct {
 
 func (seatedBots) BotDeleted(context.Context, string) error { return nil }
 
-// gives notes the bots whose seat it was told to give up.
+func (seatedBots) Started(context.Context, string) error { return nil }
+
+// gives notes the bots whose seat it was told to give up, and those it
+// was told were started.
 type gives struct {
 	seatedBots
-	gone []string
+	gone    []string
+	started []string
+}
+
+func (g *gives) Started(_ context.Context, bot string) error {
+	g.started = append(g.started, bot)
+	return nil
 }
 
 func (g *gives) BotDeleted(_ context.Context, bot string) error {
@@ -101,4 +110,18 @@ func TestDeleteAfterTask_GivesUpTheSeatOfTheBotItDeleted(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, deleted.Deleted)
 	assert.Equal(t, []string{"mira"}, seats.gone)
+}
+
+func TestStart_TellsTheSeatsThatItsOwnerStartedTheBot(t *testing.T) {
+	serveReference(t)
+	seats := &gives{}
+	service := app.NewPlaceService(place.New(nil), nil, nil, seats)
+	require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
+		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
+		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
+	}))
+
+	require.NoError(t, service.Start(t.Context(), "mira"))
+
+	assert.Equal(t, []string{"mira"}, seats.started)
 }

@@ -36,6 +36,13 @@ func (s *seated) Choice(_ context.Context, org, seat string) (registeredbot.Kept
 	return k, ok, nil
 }
 
+func (s *seated) Unhold(_ context.Context, id string) error {
+	r := s.all[id]
+	r.Held = false
+	s.all[id] = r
+	return nil
+}
+
 func (s *seated) Forget(_ context.Context, org, seat string) error {
 	delete(s.choices, org+"/"+seat)
 	return nil
@@ -720,4 +727,73 @@ func TestSync_LeavesABusySeatBotToTheNextSync(t *testing.T) {
 	assert.ErrorIs(t, service.SandboxSeats(t.Context()), registeredbot.ErrBotBusy)
 	assert.NoError(t, service.Remove(t.Context(), "acme", "s1"))
 	assert.Equal(t, []string{"b1", "b1"}, h.sandboxed)
+}
+
+// cutOff is the registration of a bot whose owner took the organization
+// off this PC.
+func cutOff() registeredbot.Registration {
+	r := inSeat()
+	r.State, r.Disconnected, r.Halted, r.Held = registeredbot.StateEnded, true, true, true
+	return r
+}
+
+func TestSync_TellsNothingOfAHeldBotAndLeavesItCutOff(t *testing.T) {
+	for name, seat := range map[string]registeredbot.Seat{
+		"the seat names this PC": filled(&thisPC),
+		"the seat names none":    filled(nil),
+	} {
+		t.Run(name, func(t *testing.T) {
+			repository, h := keeping(cutOff()), &pc{}
+			s := &server{seats: []registeredbot.Seat{seat}}
+
+			require.NoError(t, seats(repository, s, h).Sync(t.Context()))
+
+			assert.Equal(t, cutOff(), repository.all["r1"])
+			assert.Empty(t, s.moved)
+			assert.Empty(t, h.startedOwed)
+			assert.Zero(t, h.count("tag"))
+		})
+	}
+}
+
+func TestStarted_ConnectsAHeldBotAtTheNextSync(t *testing.T) {
+	repository, h := keeping(cutOff()), &pc{}
+	service := seats(repository, &server{seats: []registeredbot.Seat{filled(&thisPC)}}, h)
+
+	require.NoError(t, service.Started(t.Context(), "b1"))
+	require.NoError(t, service.Sync(t.Context()))
+
+	assert.Equal(t, registeredbot.StateActive, repository.all["r1"].State)
+	assert.False(t, repository.all["r1"].Held)
+	assert.Empty(t, h.made)
+}
+
+func TestSync_ConnectsAHeldBotToASeatFilledSince(t *testing.T) {
+	later := filled(&thisPC)
+	later.ID = "s2"
+	repository, h := keeping(cutOff()), &pc{}
+
+	require.NoError(t, seats(repository, &server{seats: []registeredbot.Seat{later}}, h).Sync(t.Context()))
+
+	assert.Equal(t, registeredbot.StateActive, repository.all["r1"].State)
+	assert.False(t, repository.all["r1"].Held)
+}
+
+func TestBring_ConnectsAHeldBot(t *testing.T) {
+	repository, h := keeping(cutOff()), &pc{}
+	s := &server{seats: []registeredbot.Seat{filled(&thisPC)}}
+
+	require.NoError(t, seats(repository, s, h).Bring(t.Context(), "acme", "s1", registeredbot.Choice{}))
+
+	assert.Equal(t, registeredbot.StateActive, repository.all["r1"].State)
+}
+
+func TestAccept_ConnectsAHeldBot(t *testing.T) {
+	repository, h := keeping(cutOff()), &pc{}
+	s := &server{seats: []registeredbot.Seat{asked()}, answer: filled(&thisPC)}
+
+	require.NoError(t, seats(repository, s, h).Accept(t.Context(), "acme", "q1", 1,
+		registeredbot.Choice{Engine: "claude-code"}))
+
+	assert.Equal(t, registeredbot.StateActive, repository.all["r1"].State)
 }

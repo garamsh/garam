@@ -8,8 +8,10 @@ import { message } from "./message";
 import type { Overview } from "./organization";
 import type { Core } from "./place";
 
-// Joining an organization of the signed-in account, or making one,
-// which garam.sh does. Signed out, the one thing to do is sign in.
+// The page of a person with no organization, and of making another,
+// which garam.sh does. The account's organizations are all listed
+// without a step here (ADR-0434). Signed out, the one thing to do is
+// sign in.
 export function JoinOrg({
   core,
   overview,
@@ -23,23 +25,6 @@ export function JoinOrg({
 }) {
   const t = useT();
   const [failure, setFailure] = useState<string>();
-  const [joining, setJoining] = useState<string>();
-  const joinable = overview?.joinable ?? [];
-
-  const join = (id: string) => {
-    setJoining(id);
-    core.joinOrganization(id).then(
-      () => {
-        setJoining(undefined);
-        setFailure(undefined);
-        changed();
-      },
-      (error) => {
-        setJoining(undefined);
-        setFailure(message(error, t));
-      },
-    );
-  };
   const onGaram = (path: string) =>
     core.web().then(
       (web) => core.openLink(web + path),
@@ -70,28 +55,10 @@ export function JoinOrg({
           <Button onClick={signIn}>{t("profile.signIn")}</Button>
         </div>
       )}
-      {overview?.signedIn && joinable.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("join.none")}</p>
-      )}
-      {joinable.length > 0 && (
-        <ul
-          aria-label={t("join.list")}
-          className="divide-y rounded-xl border bg-card"
-        >
-          {joinable.map(({ id, name }) => (
-            <li key={id} className="flex items-center gap-3 px-4 py-3">
-              <span className="text-sm font-semibold">{name}</span>
-              <Button
-                size="sm"
-                className="ml-auto"
-                disabled={joining !== undefined}
-                onClick={() => join(id)}
-              >
-                {t("join.join")}
-              </Button>
-            </li>
-          ))}
-        </ul>
+      {overview?.signedIn && overview.unread && (
+        <p role="alert" className="text-xs text-danger">
+          {t("join.unread")}
+        </p>
       )}
       {failure && (
         <p role="alert" className="text-xs text-danger">

@@ -220,10 +220,16 @@ func (s *PlaceService) Stop(ctx context.Context, name string, mode place.StopMod
 // Start starts the Bot name, cancelling a pending stop.
 func (s *PlaceService) Start(ctx context.Context, name string) error {
 	_, err := s.client.Start(ctx, name)
-	if err == nil && s.pauses != nil {
+	if err != nil {
+		return err
+	}
+	if s.pauses != nil {
 		s.pauses.Touch()
 	}
-	return err
+	if s.seats == nil {
+		return nil
+	}
+	return s.seats.Started(ctx, name)
 }
 
 // Restart stops the Bot name at once and starts it again.
@@ -257,6 +263,8 @@ func (s *PlaceService) CreateBot(ctx context.Context, name string, form place.Se
 // SeatBots says which bots fill a seat of an organization.
 type SeatBots interface {
 	Seated(ctx context.Context, bot string) (bool, error)
+	// Started is told that the owner started a bot.
+	Started(ctx context.Context, bot string) error
 	// BotDeleted gives up the seat of a bot that was deleted.
 	BotDeleted(ctx context.Context, bot string) error
 }

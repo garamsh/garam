@@ -227,9 +227,6 @@ export const en = {
 
   "here.section": "Leave the organization",
   "here.title": "Danger zone",
-  "here.leaveOrg": "Remove from this PC",
-  "here.leaveAsk": "Remove {name} from this PC?",
-  "here.leaveStays": "You stay a member. This PC’s bots and documents stay.",
   "here.leaveMembership": "Leave {name}",
   "here.leaveMembershipAsk": "Leave {name}?",
   "here.leaveMembershipLoses":
@@ -237,17 +234,14 @@ export const en = {
   "here.leaveMembershipConfirm": "Leave",
   "here.leaveMembershipFailed": "Could not leave {name}: {reason}",
   "here.leftNotForgotten":
-    "You left {name}, but this PC could not forget it: {reason}. Use ⋯ › “Remove from this PC” to forget it here.",
+    "You left {name}, but the list on this PC could not be changed: {reason}. Open the app again.",
   "here.leaveShort": "Leave",
-  "here.more": "More for {name}",
   "here.line": "Leaving ends your access on every PC.",
-  "here.leave": "Remove",
 
   "join.createOnGaram": "Create on garam.sh",
   "join.signInFirst": "Sign in to join an organization.",
-  "join.none": "No organization to join.",
-  "join.list": "Organizations to join",
-  "join.join": "Join",
+  "join.unread":
+    "Your organizations could not be read. Check your connection and open the app again.",
 
   "membership.title": "Your membership",
   "membership.role": "Role",

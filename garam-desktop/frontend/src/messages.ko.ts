@@ -226,9 +226,6 @@ export const ko: Record<Word, string> = {
 
   "here.section": "조직 탈퇴",
   "here.title": "위험 구역",
-  "here.leaveOrg": "이 PC에서 제거",
-  "here.leaveAsk": "이 PC에서 {name} 조직을 제거하시겠습니까?",
-  "here.leaveStays": "구성원 자격은 그대로이고, 이 PC의 봇과 문서도 남습니다.",
   "here.leaveMembership": "{name}에서 탈퇴",
   "here.leaveMembershipAsk": "{name}에서 탈퇴하시겠습니까?",
   "here.leaveMembershipLoses":
@@ -236,17 +233,14 @@ export const ko: Record<Word, string> = {
   "here.leaveMembershipConfirm": "탈퇴",
   "here.leaveMembershipFailed": "{name}에서 탈퇴하지 못했습니다: {reason}",
   "here.leftNotForgotten":
-    "{name}에서 탈퇴했지만 이 PC에서 잊지 못했습니다: {reason}. ⋯ › “이 PC에서 제거”로 이 PC에서 잊으세요.",
+    "{name}에서 나갔지만 이 PC의 목록을 고치지 못했습니다: {reason}. 앱을 다시 열어 주세요.",
   "here.leaveShort": "탈퇴",
-  "here.more": "{name} 더 보기",
   "here.line": "탈퇴하면 모든 PC에서 접근할 수 없게 됩니다.",
-  "here.leave": "제거",
 
   "join.createOnGaram": "garam.sh에서 만들기",
   "join.signInFirst": "조직에 참여하려면 로그인해야 합니다.",
-  "join.none": "참여할 수 있는 조직이 없습니다.",
-  "join.list": "참여할 수 있는 조직",
-  "join.join": "참여",
+  "join.unread":
+    "조직 목록을 읽지 못했습니다. 인터넷 연결을 확인하고 앱을 다시 열어 주세요.",
 
   "membership.title": "내 멤버십",
   "membership.role": "역할",

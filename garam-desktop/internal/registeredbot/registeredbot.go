@@ -82,6 +82,11 @@ type Registration struct {
 	Withheld []Given `json:"withheld"`
 	// Gone says the owner deleted the bot.
 	Gone bool `json:"-"`
+	// Held says the owner took the organization off this PC while the
+	// app offered that, so the bot is not connected again until its
+	// owner starts it or accepts a seat for it (ADR-0434). Save does not
+	// write it.
+	Held bool `json:"-"`
 }
 
 // AI is what a bot runs on (ADR-0394 decision 19).

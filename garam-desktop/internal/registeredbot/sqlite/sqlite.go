@@ -27,7 +27,7 @@ func New(db *sql.DB) *Repository {
 
 // The column removed holds Disconnected: an earlier release deleted the
 // bot in the clean-up it records.
-const columns = "id, organization, slug, name, soul, soul_version, state, COALESCE(bot, ''), isolation, ai_engine, ai_company, ai_model, ai_told_at, workspace_kind, removed, halted, created_at, ended_at, seat, personal, paused, withheld, bot_gone"
+const columns = "id, organization, slug, name, soul, soul_version, state, COALESCE(bot, ''), isolation, ai_engine, ai_company, ai_model, ai_told_at, workspace_kind, removed, halted, created_at, ended_at, seat, personal, paused, withheld, bot_gone, held"
 
 // Add implements registeredbot.Repository.
 func (r *Repository) Add(ctx context.Context, g registeredbot.Registration) error {
@@ -112,6 +112,14 @@ func (r *Repository) Save(ctx context.Context, g registeredbot.Registration) err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return registeredbot.ErrUnknown
+	}
+	return nil
+}
+
+// Unhold implements registeredbot.Repository.
+func (r *Repository) Unhold(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE registered_bots SET held = 0 WHERE id = ?", id); err != nil {
+		return errorx.Wrap(err, "keep the registration")
 	}
 	return nil
 }
@@ -213,7 +221,7 @@ func scan(s scanner) (registeredbot.Registration, error) {
 		held    string
 	)
 	if err := s.Scan(&g.ID, &g.Organization, &g.Slug, &g.Name, &g.SOUL, &g.SoulVersion, &state,
-		&g.Bot, &g.Isolation, &g.AI.Engine, &g.AI.Company, &g.AI.Model, &told, &g.WorkspaceKind, &removed, &halted, &created, &ended, &g.Seat, &g.Personal, &g.Paused, &held, &g.Gone); err != nil {
+		&g.Bot, &g.Isolation, &g.AI.Engine, &g.AI.Company, &g.AI.Model, &told, &g.WorkspaceKind, &removed, &halted, &created, &ended, &g.Seat, &g.Personal, &g.Paused, &held, &g.Gone, &g.Held); err != nil {
 		return registeredbot.Registration{}, err
 	}
 	if err := json.Unmarshal([]byte(held), &g.Withheld); err != nil {

@@ -152,9 +152,12 @@ outlined button where one action fills it (`lib/design`'s
 A screen
 left holds what was chosen, typed and scrolled on it
 ([Shared screens](./shared-screens.md)); none of the shell is kept in
-local storage. The core keeps the organizations this PC joined
-and the current one, and binds them through `OrganizationService`
-([desktop-hub.md](./desktop-hub.md) §Organizations, ADR-0225); the
+local storage. The core keeps every organization of the signed-in
+account and the current one, and binds them through
+`OrganizationService`
+([desktop-hub.md](./desktop-hub.md) §Organizations,
+[ADR-0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md));
+the list is read again when the window gets the focus. The
 column's switch reads and changes the current one through it, and
 nothing else does.
 
@@ -431,9 +434,9 @@ row by name. The screens are named boxes of rows drawn by
 drawn. What waits on the products' boards is counted on the settings
 row, which then opens the products. This computer holds the updates,
 the daemon, developer mode, the workspace, automations, the bot-to-bot
-limits and the groups. Join / Create, shown with no organization or when
-asked for, joins one of the account's organizations and links to
-garam.sh, which makes accounts and organizations. Profile ends with "Delete
+limits and the groups. Join / Create, shown to a person in no
+organization, links to garam.sh, which makes accounts and
+organizations, and says so where the account's list could not be read. Profile ends with "Delete
 account", which opens the console's page of sign-ins in the browser: the
 app deletes no account itself, and what is on this PC stays, its bots
 declared anew under the account that signs in next
@@ -471,15 +474,16 @@ calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-
 Each person's teams are read through `TeamService`, which also adds
 one to a team;
 an admin is not offered an owner's row or the owner role, and the
-platform refuses what the role does not allow. Leaving offers two
-leaves: `OrganizationService.Leave` only forgets the organization on this PC
-and keeps the person's membership; it also ends this PC's registered bots
-with the organization through the ended path
-([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)); `OrganizationService.LeaveMembership`
-leaves it on the platform (`POST /v1/orgs/{org}/leave`) and nothing else. The
-screen calls it, then `Leave`; a refusal (the last owner must hand
-ownership over first) stops before `Leave`, and a `Leave` that fails
-after the platform accepted is retried alone, never leaving again. Permissions and computers
+platform refuses what the role does not allow. Leaving an organization
+is `OrganizationService.LeaveMembership`
+(`POST /v1/orgs/{org}/leave`), after which the screen calls
+`OrganizationService.Leave`, which takes it off this PC and ends this
+PC's registrations with it through the ended path
+([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md),
+[ADR-0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md)).
+A refusal (the last owner must hand ownership over first) stops before
+`Leave`, and a `Leave` that fails is taken again by the next read of the
+list, never leaving again. Permissions and computers
 are read through `AdministrationService`:
 the organization's permission rules, what the person may do in it as
 `permission-checks` answers (a fixed list of organization-level actions),
@@ -1564,6 +1568,9 @@ account's places and bots are is the platform's.
 - [ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)
   — files, kind, duration, chain, maker counts and turn on the Store, and
   the hub-backed product and order screens removed
+- [ADR-0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md)
+  — every organization of the account is listed, and none is joined or
+  taken off on a PC
 - [ADR-0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — joining an organization as a record of the hub, and the current
   organization the core keeps

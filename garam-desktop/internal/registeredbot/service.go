@@ -52,6 +52,9 @@ type Service interface {
 	// Bring has the bot of a filled seat run on this PC. c is read
 	// where this PC holds no bot of the seat.
 	Bring(ctx context.Context, org, seat string, c Choice) error
+	// Started is told that the owner started bot, which connects one cut
+	// off when they took its organization off this PC (ADR-0434).
+	Started(ctx context.Context, bot string) error
 	// Seated says bot fills a seat.
 	Seated(ctx context.Context, bot string) (bool, error)
 	// MayStart refuses, with ErrDeveloperMode, to start or wake a seat's

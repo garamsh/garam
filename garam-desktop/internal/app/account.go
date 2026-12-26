@@ -22,6 +22,22 @@ type AccountService struct {
 	hooks     AccountHooks
 	// locked reads whether the keyring is locked, showing no prompt.
 	locked func() (bool, error)
+	// list is the organizations kept on this PC, nil where there is none.
+	list OrganizationList
+}
+
+// OrganizationList is the kept organizations, as far as a change of the
+// account touches them.
+type OrganizationList interface {
+	// Unconfirm says the account may have changed.
+	Unconfirm(ctx context.Context) error
+}
+
+// WithOrganizationList has s say that the account may have changed to
+// list, at each sign-in and sign-out (ADR-0434).
+func WithOrganizationList(s *AccountService, list OrganizationList) *AccountService {
+	s.list = list
+	return s
 }
 
 // AccountHooks are what the PC does besides the account's own when the
@@ -142,6 +158,13 @@ func (s *AccountService) SignOut(ctx context.Context) error {
 }
 
 func (s *AccountService) signedOut() {
+	if s.list != nil {
+		// A sign-in or sign-out is not undone by a list that cannot be
+		// marked.
+		if err := s.list.Unconfirm(context.Background()); err != nil {
+			slog.Warn("the organization list could not be marked for reading again", "error", err)
+		}
+	}
 	if s.hooks.SignedOut != nil {
 		s.hooks.SignedOut()
 	}

@@ -74,6 +74,13 @@ func (p EnginePlace) SetDown(down bool) {
 	p.own.down = down
 }
 
+// SetUnnamed has the stand-in answer the status where it is asked whose a token is, and whose it is for zero.
+func (p EnginePlace) SetUnnamed(status int) {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+	p.own.unnamed = status
+}
+
 // Tokens are the four of Codex's login file, whose person is the owner where empty. Dead is set for a
 // renewal token of nobody, beside an access token that ended where the login is Claude Code's, and Made
 // for a login whose tokens are nobody's and have not ended.

@@ -131,17 +131,30 @@ test.each([
 });
 
 test("a sign-in under way becomes one to a Claude Console account", async () => {
-  const cancelLogin = vi.fn(async (): Promise<LoginAnswer> => missing);
+  let runs = true;
+  const cancelLogin = vi.fn(async (): Promise<LoginAnswer> => {
+    runs = false;
+    return missing;
+  });
   const startAccountLogin = vi.fn(async (): Promise<LoginAnswer> =>
-    read({ session: session({ url: CONSOLE_URL, takesCode: true }) }),
+    runs
+      ? { state: LoginState.LoginBusy, detail: "" }
+      : read({ session: session({ url: CONSOLE_URL, takesCode: true }) }),
   );
+  const answerLogin = vi.fn(async (): Promise<LoginAnswer> =>
+    read({ session: session({ state: "failed", reason: "codeRefused" }) }),
+  );
+  const startLogin = vi.fn(async () => missing);
   const core = coreOf({
     login: async () =>
       read({ session: session({ url: URL, takesCode: true }) }),
     cancelLogin,
     startAccountLogin,
+    answerLogin,
+    startLogin,
   });
   render(<ClaudeLogin core={core} always />);
+  expect(await screen.findByText("You pay for what you use")).toBeTruthy();
   const toConsole = { name: "Sign in with a Claude Console account" };
 
   fireEvent.click(await screen.findByRole("button", toConsole));
@@ -154,6 +167,53 @@ test("a sign-in under way becomes one to a Claude Console account", async () => 
     "console",
   );
   expect(screen.queryByRole("button", toConsole)).toBeNull();
+
+  // A wrong code keeps the kind of account the person chose.
+  startAccountLogin.mockClear();
+  fireEvent.change(screen.getByLabelText("Code from Claude"), {
+    target: { value: "wrong" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign in to Claude" }),
+  );
+  await screen.findByLabelText("Code from Claude");
+  expect(startAccountLogin).toHaveBeenCalledWith(
+    "claude-code",
+    "default",
+    "console",
+  );
+  expect(startLogin).not.toHaveBeenCalled();
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Sign in with a Claude subscription" }),
+  );
+  await waitFor(() => expect(startLogin).toHaveBeenCalledTimes(1));
+});
+
+test("an older daemon keeps the sign-in that runs, and the person is told", async () => {
+  const cancelLogin = vi.fn(async (): Promise<LoginAnswer> => missing);
+  const core = coreOf({
+    login: async () =>
+      read({ session: session({ url: URL, takesCode: true }) }),
+    cancelLogin,
+    startAccountLogin: async () => ({
+      state: LoginState.LoginDaemonOlder,
+      detail: "",
+    }),
+  });
+  render(<ClaudeLogin core={core} always />);
+
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Sign in with a Claude Console account",
+    }),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Update garam-bot on this PC to sign in with a Console account.",
+  );
+  expect(cancelLogin).not.toHaveBeenCalled();
   expect(screen.getByLabelText("Code from Claude")).toBeTruthy();
 });
 

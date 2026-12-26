@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 
-import { CONSOLE, DEFAULT_ACCOUNT, NEW_ACCOUNT } from "./accounts";
+import { CONSOLE, DEFAULT_ACCOUNT, methodOf, NEW_ACCOUNT } from "./accounts";
 import { ClaudeInstall } from "./ClaudeInstall";
 import { useT } from "./i18n";
 import { message } from "./message";
@@ -24,7 +24,7 @@ import {
   type LoginSession,
 } from "./place";
 import { failedSignIn } from "./accounts";
-import { ConsoleSignIn } from "./SignIns";
+import { OtherSignIn } from "./SignIns";
 
 // How often a sign-in the daemon is still working on is read again.
 const FOLLOW_EVERY = 2_000;
@@ -46,6 +46,12 @@ const REFUSALS: Partial<Record<LoginAnswer["state"], Word>> = {
   busy: "claude.busy",
   notWaiting: "claude.notWaiting",
   invalid: "claude.invalid",
+};
+
+// The same of a start with the method CONSOLE.
+const CONSOLE_REFUSALS: typeof REFUSALS = {
+  ...REFUSALS,
+  daemonOlder: "aiAccounts.consoleOlder",
 };
 
 // The step that signs the PC's bots in to Claude: an account of the
@@ -85,8 +91,10 @@ export function ClaudeLogin({
   // Whether the place keeps further Claude accounts, which a sign-in
   // with another account adds to this PC's login instead of replacing it.
   const [adds, setAdds] = useState(false);
-  // Whether the sign-in under way is to a Console account.
-  const [toConsole, setToConsole] = useState(false);
+  // How this PC's login was signed in to, and how the person chose to sign
+  // in here instead, by the link: a new try goes on the same way.
+  const [before, setBefore] = useState<string>();
+  const [chosen, setChosen] = useState<string>();
 
   const read = useCallback(
     () =>
@@ -106,7 +114,10 @@ export function ClaudeLogin({
   useEffect(() => {
     if (!choose) return;
     void core.listAccounts("claude-code").then(
-      (accounts) => setAdds(accounts.state === AccountsState.AccountsRead),
+      (accounts) => {
+        setAdds(accounts.state === AccountsState.AccountsRead);
+        setBefore(methodOf(accounts, DEFAULT_ACCOUNT));
+      },
       () => setAdds(false),
     );
   }, [core, choose, place]);
@@ -121,7 +132,9 @@ export function ClaudeLogin({
   useEffect(() => choose?.(needsSignIn), [choose, needsSignIn]);
   // A sign-in that went through is now this PC's login.
   useEffect(() => {
-    if (session?.state === "succeeded") setAnother(false);
+    if (session?.state !== "succeeded") return;
+    setAnother(false);
+    setChosen(undefined);
   }, [session?.state]);
   const following =
     session?.state === "starting" || session?.state === "verifying";
@@ -131,13 +144,13 @@ export function ClaudeLogin({
     return () => clearInterval(timer);
   }, [following, read]);
 
-  const act = (call: () => Promise<LoginAnswer>) => {
+  const act = (call: () => Promise<LoginAnswer>, refusals = REFUSALS) => {
     setBusy(true);
     setFailure(undefined);
     setRefusal(undefined);
     return call()
       .then((next) => {
-        const refused = REFUSALS[next.state];
+        const refused = refusals[next.state];
         if (refused) {
           // The login itself is unchanged: read it as it now is.
           setRefusal(t(refused));
@@ -155,25 +168,43 @@ export function ClaudeLogin({
   };
   // The account a sign-in is of: this PC's login, or one beside it.
   const account = choose && adds && another ? NEW_ACCOUNT : DEFAULT_ACCOUNT;
-  const begin = (call: () => Promise<LoginAnswer>) =>
-    void act(call).then((next) => {
+  const method = chosen ?? (account === DEFAULT_ACCOUNT ? before : undefined);
+  const begin = (
+    call: () => Promise<LoginAnswer>,
+    refusals?: typeof REFUSALS,
+  ) =>
+    act(call, refusals).then((next) => {
       const url = next?.state === "read" && next.login?.session?.url;
       if (url) core.openLink(url);
+      return next?.state === "read";
     });
-  const start = () => {
-    setToConsole(false);
-    begin(
-      account === NEW_ACCOUNT
-        ? () => core.startAccountLogin("claude-code", account)
-        : core.startLogin,
-    );
+  const startUsual = () =>
+    account === NEW_ACCOUNT
+      ? core.startAccountLogin("claude-code", account)
+      : core.startLogin();
+  // The daemon runs one session. It is asked for the new one first, since a
+  // daemon that is too old for it leaves the one that runs.
+  const startConsole = async () => {
+    const ask = () => core.startAccountLogin("claude-code", account, CONSOLE);
+    const asked = await ask();
+    if (asked.state !== "busy" || !running(session)) return asked;
+    await core.cancelLogin();
+    return ask();
   };
-  // The session under way is ended for it, since the daemon runs one.
-  const startConsole = () =>
-    begin(async () => {
-      setToConsole(true);
-      await core.cancelLogin();
-      return core.startAccountLogin("claude-code", account, CONSOLE);
+  const start = () =>
+    void (method === CONSOLE
+      ? begin(startConsole, CONSOLE_REFUSALS)
+      : begin(startUsual));
+  const change = (to: string) =>
+    void (
+      to === CONSOLE
+        ? begin(startConsole, CONSOLE_REFUSALS)
+        : begin(async () => {
+            await core.cancelLogin();
+            return startUsual();
+          })
+    ).then((started) => {
+      if (started) setChosen(to);
     });
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -305,9 +336,7 @@ export function ClaudeLogin({
               {t("claude.cancel")}
             </Button>
           </div>
-          {!toConsole && (
-            <ConsoleSignIn onClick={startConsole} disabled={busy} />
-          )}
+          <OtherSignIn method={method} onClick={change} disabled={busy} />
         </>
       ) : running(session) ? (
         <Button variant="ghost" size="sm" onClick={cancel} disabled={busy}>

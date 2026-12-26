@@ -171,6 +171,11 @@ func (e *Engines) File(ctx context.Context, harness, account string) (hostworksp
 	return e.Provider.LoginFile(ctx, harness, account)
 }
 
+// Console is hostworkspace.Provider.ConsoleLogin.
+func (e *Engines) Console(harness, account string) bool {
+	return e.Provider.ConsoleLogin(harness, account)
+}
+
 // Running names the Bots whose workspaces run on the account.
 func (e *Engines) Running(ctx context.Context, harness, account string) ([]string, error) {
 	var bots []string
@@ -237,6 +242,10 @@ func (e *enough) said() { e.once.Do(func() { close(e.c) }) }
 // access token or the renewal token. No other failure is written so. claudeOwnerScript looks for the same.
 var claudeRefused = regexp.MustCompile(`Failed to fetch oauth profile from OAuth token: .*status code 401|OAuth refresh failed \(expected\): .*status code 40[01]`)
 
+// claudeUnnamed is what it writes there where its provider answered that it does not name the token's owner,
+// as it may of a Console account's: each refusal but one that asks to be tried again.
+var claudeUnnamed = regexp.MustCompile(`Failed to fetch oauth profile from OAuth token: .*status code 4(?:[013-9][0-79]|[13-9]8|2[0-8])\b`)
+
 // claudeOwnerScript has Claude Code, $0, say whose login it holds. `auth status` (2.1.354) asks its
 // provider and answers without waiting for it: it names the owner only where a session in the same
 // configuration folder was told before, and the folder of an engine command is new. So a session that is
@@ -251,17 +260,21 @@ var claudeRefused = regexp.MustCompile(`Failed to fetch oauth profile from OAuth
 // The answer is written before the last wait, which changes nothing of it.
 //
 // Of a Console account's login `auth status` (2.1.358) repeats what the login file says, which a Bot on the
-// account can write, and asks the provider nothing. So a first session renews that login where it needs it, and
-// then the provider is asked as of the other kind, with the access token alone, in folders of this sandbox
-// that are gone with it. A file that could be read for one token here and for another by the engine, one with
-// an escape or with two of them, is taken for none, and so is a login that ended and whose renewal the provider
-// refused. One that ended and was not renewed for another reason has no answer.
+// account can write, and asks the provider nothing. So a first session renews that login where it needs it,
+// and is kept open until it has, or said that it could not, where the login ends soon: how long before the end
+// it renews is not known, so the wait is bounded. Then the provider is asked as of the other kind, with the
+// access token alone, in folders of this sandbox that are gone with it, and the digest of the file is said
+// too. A file that could be read for one token here and for another by the engine, one with a character by its
+// number or with two of them, has no answer, and neither has a login that ended and was not renewed, but where
+// the provider refused to.
 const claudeOwnerScript = `
+final=401
+written=
 trap 'cat /tmp/log >&2' EXIT
 status() { answer=$("$0" --debug-file /tmp/log auth status --json); }
 unnamed() {
 	case $answer in *'"loggedIn": true'*'"email": null'*) ;; *) return 1 ;; esac
-	! grep -qs 'Failed to fetch oauth profile from OAuth token: .*status code 401\|OAuth refresh failed (expected): .*status code 40[01]' /tmp/log
+	! grep -qs 'Failed to fetch oauth profile from OAuth token: .*status code '"$final"'\|OAuth refresh failed (expected): .*status code 40[01]' /tmp/log
 }
 within() { until=$(($(date +%s) + $1)); }
 early() { [ $(date +%s) -lt $until ]; }
@@ -293,20 +306,31 @@ over() {
 }
 if [ -n "$ANTHROPIC_CONFIG_DIR" ]; then
 	lock=$ANTHROPIC_CONFIG_DIR/credentials.lock
+	file=$ANTHROPIC_CONFIG_DIR/credentials/$ANTHROPIC_PROFILE.json
+	final='4\([013-9][0-79]\|[13-9]8\|2[0-8]\)'
+	unsaid() {
+		printf '{"loggedIn": true, "authMethod": "claude.ai"}'
+		exit 0
+	}
+	look() {
+		kept=$(cat "$file" 2>/dev/null)
+		expires=$(printf '%s\n' "$kept" | sed -n 's/.*"expires_at" *: *\([0-9]*\).*/\1/p')
+	}
+	ending() { look; [ -n "$kept" ] && [ "${expires:-0}" -le $(($(date +%s) + $1)) ]; }
+	refused() { grep -qs 'User OAuth refresh failed (HTTP 40[01])\|has expired and no refresh is available' /tmp/log; }
 	session
-	sleep 1
+	within 20
+	while ending 600 && ! grep -qs 'User OAuth refresh failed\|has expired and no refresh is available' /tmp/log && early && kill -0 $! 2>/dev/null; do sleep 0.2; done
 	over
-	kept=$(cat "$ANTHROPIC_CONFIG_DIR/credentials/$ANTHROPIC_PROFILE.json" 2>/dev/null)
-	case $kept in *\\*) kept= ;; esac
-	[ "$(printf '%s' "$kept" | grep -o '"access_token"' | wc -l)" = 1 ] || kept=
-	token=$(printf '%s\n' "$kept" | sed -n 's/.*"access_token" *: *"\([-A-Za-z0-9._~+/=]*\)".*/\1/p')
-	expires=$(printf '%s\n' "$kept" | sed -n 's/.*"expires_at" *: *\([0-9]*\).*/\1/p')
-	if [ -n "$token" ] && [ "${expires:-0}" -le $(date +%s) ]; then
-		token=
-		if ! grep -qs 'User OAuth refresh failed (HTTP 40[01])\|has expired and no refresh is available' /tmp/log; then
-			printf '{"loggedIn": true, "authMethod": "claude.ai"}'
-			exit 0
-		fi
+	token=
+	if ending 0; then
+		refused || unsaid
+	elif [ -n "$kept" ]; then
+		case $kept in *\\u*) unsaid ;; esac
+		[ "$(printf '%s' "$kept" | grep -o '"access_token"' | wc -l)" = 1 ] || unsaid
+		token=$(printf '%s\n' "$kept" | sed -n 's/.*"access_token" *: *"\([-A-Za-z0-9._~+/=]*\)".*/\1/p')
+		[ -n "$token" ] || unsaid
+		written=$(printf '%s' "$kept" | sha256sum | cut -d' ' -f1)
 	fi
 	unset ANTHROPIC_CONFIG_DIR ANTHROPIC_PROFILE
 	export CLAUDE_SECURESTORAGE_CONFIG_DIR=/tmp/asked CLAUDE_CONFIG_DIR=/tmp/asking
@@ -322,6 +346,7 @@ while unnamed && early && kill -0 $! 2>/dev/null; do
 	status
 done
 printf '%s' "$answer"
+[ -z "$written" ] || printf '{"written": "%s"}' "$written"
 over
 exit 0
 `
@@ -357,13 +382,18 @@ func claudeAnswer(run func(stdout, stderr io.Writer) error) (daemon.LoginOwner, 
 		return daemon.LoginOwner{}, err
 	case !*status.LoggedIn || status.AuthMethod != "claude.ai":
 		return daemon.LoginOwner{}, daemon.ErrSignedOut
+	case !named && status.Written != "" && claudeUnnamed.Match(log.Bytes()):
+		if claudeRefused.Match(log.Bytes()) {
+			return daemon.LoginOwner{Written: status.Written}, daemon.ErrSignedOut
+		}
+		return daemon.LoginOwner{Written: status.Written}, errUnnamed
 	case (status.Email == "" || status.OrgID == "") && claudeRefused.Match(log.Bytes()):
 		return daemon.LoginOwner{}, daemon.ErrSignedOut
 	case status.Email == "" || status.OrgID == "":
 		return daemon.LoginOwner{}, errUnnamed
 	}
 
-	return daemon.LoginOwner{ID: status.Email + "\x00" + status.OrgID, Email: status.Email, Plan: status.plan()}, nil
+	return daemon.LoginOwner{ID: status.Email + "\x00" + status.OrgID, Email: status.Email, Plan: status.plan(), Written: status.Written}, nil
 }
 
 // claudeStatus is an answer of `claude auth status --json`, whose LoggedIn is set.
@@ -373,6 +403,8 @@ type claudeStatus struct {
 	Email, OrgID string
 	// SubscriptionType is the login's plan.
 	SubscriptionType string `json:"subscriptionType"`
+	// Written is the digest claudeOwnerScript says of a Console account's login file.
+	Written string `json:"-"`
 }
 
 func (s claudeStatus) plan() daemon.LoginPlan {
@@ -389,9 +421,18 @@ func askStatus(run func(stdout io.Writer) error) (claudeStatus, error) {
 		return claudeStatus{}, err
 	}
 	var status claudeStatus
-	if err := json.Unmarshal(out.Bytes(), &status); err != nil || status.LoggedIn == nil {
+	var file struct{ Written string }
+	answers := json.NewDecoder(bytes.NewReader(out.Bytes()))
+	err := answers.Decode(&status)
+	if err == nil {
+		if err = answers.Decode(&file); errors.Is(err, io.EOF) {
+			err = nil
+		}
+	}
+	if err != nil || status.LoggedIn == nil {
 		return claudeStatus{}, errors.New("the answer of Claude Code is not one of auth status")
 	}
+	status.Written = file.Written
 
 	return status, nil
 }

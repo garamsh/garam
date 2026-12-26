@@ -59,6 +59,7 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 		s.dropEmails(harness, guard)
 		s.matchGuard(harness, guard)
 		s.dropUnfinished(harness, guard)
+		s.fillLogins(harness, guard)
 		s.settleInUse(harness, guard)
 		s.refreshFolderLogin(harness)
 		guard.lookFit(harness)
@@ -153,8 +154,34 @@ func (s *service) dropUnfinished(harness string, guard *LoginGuard) {
 	}
 }
 
+// fillLogins keeps of each account that was signed in to and whose record is from before the kind of its
+// login was kept which that is, as its login folder tells.
+func (s *service) fillLogins(harness string, guard *LoginGuard) {
+	list, err := s.opts.Accounts.List(harness)
+	if err != nil {
+		s.log.Warn("the accounts of an engine could not be read", "harness", harness, "error", err)
+		return
+	}
+	for _, a := range list {
+		if s.opts.Accounts.LoginOf(harness, a.ID) != "" || !guard.SignedInOnce(harness, a.ID) {
+			continue
+		}
+		login := accounts.LoginSubscription
+		if guard.opts.Engine.Console(harness, a.ID) {
+			login = accounts.LoginConsole
+		}
+		if err := s.opts.Accounts.SetLogin(harness, a.ID, login); err != nil {
+			s.log.Warn("what an account is signed in with was not kept", "harness", harness, "account", a.ID, "error", err)
+		}
+	}
+}
+
 // signedIn lists the account where a sign-in made it, and marks it ready.
 func (s *service) signedIn(harness, account string, guard *LoginGuard) error {
+	// First, so that no Bot goes on with a Console account before it is known for one.
+	if err := s.opts.Accounts.SetLogin(harness, account, guard.signedInWith(harness, account)); err != nil {
+		return errors.New("what the account is signed in with could not be kept")
+	}
 	if err := s.opts.Accounts.Complete(harness, account); err != nil && !errors.Is(err, accounts.ErrNotFound) {
 		return errors.New("the account could not be listed after its sign-in")
 	}

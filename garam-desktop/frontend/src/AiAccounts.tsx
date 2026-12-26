@@ -32,6 +32,7 @@ import { PlaceStateContext } from "./PlaceState";
 import {
   ADDS,
   ACCOUNTS_EVERY,
+  CONSOLE,
   ENGINES,
   needsSignIn,
   NEW_ACCOUNT,
@@ -564,8 +565,15 @@ function Row({
           </button>
         )}
         <div className="flex min-w-40 flex-1 flex-wrap items-center gap-2.5">
-          <span className="min-w-0 truncate text-sm font-choice">
-            {account.label}
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate text-sm font-choice">
+              {account.label}
+            </span>
+            {account.method === CONSOLE && (
+              <span className="text-xs text-muted-foreground">
+                {t("aiAccounts.consoleName")}
+              </span>
+            )}
           </span>
           {account.kind === "apiKey" && (
             <span className="text-xs text-muted-foreground">

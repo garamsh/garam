@@ -246,6 +246,9 @@ type Account struct {
 	InUse bool `json:"inUse,omitempty"`
 	// Bots are the ones whose next task runs on the account, or waits for it, sorted (ACCT-10). Since 0.34.0.
 	Bots []string `json:"bots,omitempty"`
+	// Method is MethodConsole where the account is signed in to with it (LOGIN-13), and absent otherwise.
+	// Since 0.45.0.
+	Method string `json:"method,omitempty"`
 }
 
 // AccountUsage is one of an account's usage limits (ACCT-9). Since 0.31.0.

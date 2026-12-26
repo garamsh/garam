@@ -278,16 +278,26 @@ test("a pasted code goes at once, and a wrong one asks for another", async () =>
 
 test("a sign-in to Claude under way becomes one to a Console account, and stays one after a wrong code", async () => {
   const openLink = vi.fn();
+  let runs = false;
   const startAccountLogin = vi.fn(
-    async (_harness: string, _account: string, method?: string) =>
-      session("waitingForCode", {
+    async (_harness: string, _account: string, method?: string) => {
+      if (runs) return { state: LoginState.LoginBusy, detail: "" };
+      runs = true;
+      return session("waitingForCode", {
         id: method ? "s2" : "s1",
         url: `https://auth.example/${method ?? "claude"}`,
         takesCode: true,
-      }),
+      });
+    },
   );
-  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
-  const answerAccountLogin = vi.fn(async () => session("failed", { id: "s2" }));
+  const cancelAccountLogin = vi.fn(async () => {
+    runs = false;
+    return session("cancelled");
+  });
+  const answerAccountLogin = vi.fn(async () => {
+    runs = false;
+    return session("failed", { id: "s2" });
+  });
   await show(
     core([account({ state: "missing" })], {
       openLink,
@@ -297,6 +307,8 @@ test("a sign-in to Claude under way becomes one to a Console account, and stays 
     }),
   );
   await click("Sign in");
+  expect(screen.getByText("You pay for what you use")).toBeDefined();
+  startAccountLogin.mockClear();
   await click("Sign in with a Claude Console account");
 
   expect(cancelAccountLogin).toHaveBeenCalledTimes(1);
@@ -320,6 +332,45 @@ test("a sign-in to Claude under way becomes one to a Console account, and stays 
     "default",
     "console",
   );
+});
+
+test("a Console account says so and is signed in again the same way, or by the usual one", async () => {
+  const startAccountLogin = vi.fn(async () => pasting);
+  await show(
+    core([account({ state: "expired", method: "console" })], {
+      startAccountLogin,
+      cancelAccountLogin: async () => session("cancelled"),
+    }),
+  );
+  expect(screen.getByText("Console")).toBeDefined();
+
+  await click("Sign in");
+  expect(startAccountLogin).toHaveBeenLastCalledWith(
+    "claude-code",
+    "default",
+    "console",
+  );
+  await click("Sign in with a Claude subscription");
+  expect(startAccountLogin).toHaveBeenLastCalledWith("claude-code", "default");
+});
+
+test("a daemon too old for a Console account keeps the sign-in that runs", async () => {
+  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
+  await show(
+    core([account({ state: "missing" })], {
+      startAccountLogin: async (_harness, _account, method) =>
+        method ? { state: LoginState.LoginDaemonOlder, detail: "" } : pasting,
+      cancelAccountLogin,
+    }),
+  );
+  await click("Sign in");
+  await click("Sign in with a Claude Console account");
+
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Update garam-bot on this PC to sign in with a Console account.",
+  );
+  expect(cancelAccountLogin).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("Paste the code")).toBeDefined();
 });
 
 test("a device sign-in shows its code and ends by itself", async () => {

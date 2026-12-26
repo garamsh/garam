@@ -27,6 +27,14 @@ export const DEFAULT_ACCOUNT = "default";
 // The method of a sign-in to a Claude Console account (LOGIN-13).
 export const CONSOLE = "console";
 
+// The engine's usual sign-in, asked for whatever the account had before.
+export const USUAL = "";
+
+// How the account was signed in to, none where it was not or by the
+// engine's usual sign-in (ACCT-1).
+export const methodOf = (answer: AccountsAnswer | undefined, id: string) =>
+  answer?.accounts?.find((account) => account.id === id)?.method || undefined;
+
 // The engine the app adds further accounts of (ACCT-5).
 export const ADDS = "claude-code";
 
@@ -128,6 +136,8 @@ export interface SigningIn {
   account: string;
   // CONSOLE, or none for the engine's usual sign-in.
   method?: string;
+  // The daemon is too old for the method asked for last.
+  older?: boolean;
   session?: LoginSession;
   // A code went to the session, so its failure is the code's.
   sent: boolean;
@@ -146,6 +156,8 @@ export interface Accounts {
   // The account each waiting bot waits for a sign-in of (ACCT-6).
   waiting: ReadonlyMap<string, { harness: string; account: string }>;
   signing: Record<string, SigningIn>;
+  // Without a method the account is signed in as it was before, and with
+  // USUAL by the engine's usual sign-in.
   signIn: (harness: string, account: string, method?: string) => void;
   // Answers whether the code reached the session.
   answerCode: (harness: string, code: string) => Promise<boolean>;

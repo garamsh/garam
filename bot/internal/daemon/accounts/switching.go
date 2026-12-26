@@ -53,15 +53,25 @@ func (s *Store) keepSwitching(c switching) error {
 }
 
 // inUseLocked is the account of list the harness's Bots run on: the one the person chose, and the first
-// where they chose none or removed it. s.mu is held.
+// where they chose none or removed it. The Bots of a removed account go on with no Console account, whose use
+// costs money, until the person chooses it: the account is none where each is one. s.mu is held.
 func (s *Store) inUseLocked(harness string, list []Account) inUse {
 	c := s.switchingLocked().InUse[harness]
-	if len(list) > 0 && !slices.ContainsFunc(list, func(a Account) bool { return a.ID == c.Account }) {
-		c.Account = list[0].ID
+	if slices.ContainsFunc(list, func(a Account) bool { return a.ID == c.Account }) {
+		return c
+	}
+	i := slices.IndexFunc(list, c.follows)
+	c.Account = ""
+	if i >= 0 {
+		c.Account = list[i].ID
 	}
 
 	return c
 }
+
+// follows reports whether the Bots go on with a by themselves where the account the person chose, if they
+// chose one, is there no more.
+func (u inUse) follows(a Account) bool { return u.Account == "" || !a.Console }
 
 // Settle has the first of the harness's accounts that was signed in to be the one in use, where the person
 // chose none the place holds. An account whose login ended since stays in use: only the person has the Bots
@@ -77,7 +87,7 @@ func (s *Store) Settle(harness string, signedIn []string) error {
 	if slices.ContainsFunc(list, func(a Account) bool { return a.ID == c.InUse[harness].Account }) {
 		return nil
 	}
-	i := slices.IndexFunc(list, func(a Account) bool { return slices.Contains(signedIn, a.ID) })
+	i := slices.IndexFunc(list, func(a Account) bool { return slices.Contains(signedIn, a.ID) && c.InUse[harness].follows(a) })
 	if i < 0 {
 		return nil
 	}
@@ -86,7 +96,8 @@ func (s *Store) Settle(harness string, signedIn []string) error {
 	return s.keepSwitching(c)
 }
 
-// InUse is the account the harness's Bots run on, but for one whose own list has it not.
+// InUse is the account the harness's Bots run on, but for one whose own list has it not. It is empty where
+// they wait for the person to choose one.
 func (s *Store) InUse(harness string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

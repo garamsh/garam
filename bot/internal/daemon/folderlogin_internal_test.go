@@ -166,6 +166,14 @@ func TestFolderLogin_AMethodIsClaudeCodesConsoleSignInAlone_LOGIN13(t *testing.T
 	l, err = s.AnswerLoginCode(t.Context(), hostworkspace.ClaudeHarness, l.Session.ID, "good")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionSucceeded, l.Session.State)
+	list, err := s.Accounts(hostworkspace.ClaudeHarness)
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.MethodConsole, list[0].Method, "ACCT-1")
+	assert.Equal(t, string(accounts.KindSubscription), list[0].Kind)
+	answerCode(t, s, "", "good")
+	list, err = s.Accounts(hostworkspace.ClaudeHarness)
+	require.NoError(t, err)
+	assert.Empty(t, list[0].Method, "the next sign-in is a subscription's")
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	assert.Equal(t, v1alpha1.AuthKindSubscription, s.authKindLocked(s.objects[v1alpha1.KindBot+"/ada"].value.(*declaration.Bot)), "OBJ-9")
@@ -316,7 +324,7 @@ func TestFolderLogin_ADaemonStartedAgainShowsNoEmailOfALoginBefore(t *testing.T)
 	written := filepath.Join(s.opts.Accounts.Dir(harness), accounts.DefaultID+".json.tmp")
 	require.NoError(t, os.Mkdir(written, 0o700))
 	g.mu.Lock()
-	g.signedInLocked(harness, accounts.DefaultID)
+	g.signedInLocked(harness, accounts.DefaultID, accounts.LoginSubscription)
 	g.mu.Unlock()
 	restart()
 	assert.NotEqual(t, email, label(), "where the engine has not said whose the new login is")
@@ -485,7 +493,7 @@ func TestFolderLogin_AnAccountRemovedWhileItIsSignedInToGetsNoLogin(t *testing.T
 
 	// A look that began before the removal asks of it after.
 	assert.Equal(t, needsSignIn, g.Check(t.Context(), hostworkspace.ClaudeHarness, id, ""))
-	assert.False(t, g.Suspect(hostworkspace.ClaudeHarness, id)())
+	assert.False(t, g.Suspect(hostworkspace.ClaudeHarness, id, false)())
 	assert.False(t, g.SignedInOnce(hostworkspace.ClaudeHarness, id))
 }
 
@@ -712,7 +720,7 @@ func TestFolderLogin_ABotIsNotGivenBackARestingAccountOnceTheEngineAnswered(t *t
 			require.Equal(t, second, account.ID)
 
 			e.set(func() { e.err = errors.New("the provider is not reached") })
-			confirm := g.Suspect(harness, accounts.DefaultID)
+			confirm := g.Suspect(harness, accounts.DefaultID, false)
 			_, err = s.EngineAccount("ada")
 			require.ErrorIs(t, err, ErrAuthExhausted, "she may have changed that login")
 			e.set(func() { e.err = nil })
@@ -1077,4 +1085,33 @@ func TestRemoveAccount_ATaskThatRunsOnItGoesOnAndTheNextRunsOnAnother_ACCT4(t *t
 			})
 		}
 	}
+}
+
+func TestSetLoginFolders_FillsInOnceWhichLoginAnAccountOfAnEarlierRecordHas(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{}
+	s, g := guardedPlace(t, e)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	g.work.Wait()
+	require.Equal(t, accounts.LoginSubscription, s.opts.Accounts.LoginOf(harness, accounts.DefaultID))
+	restart := func(console ...string) string {
+		require.NoError(t, g.Close())
+		e.set(func() { e.consoles = console })
+		g = openGuard(t, s.opts.StateDir, e)
+		s.SetLoginFolders(&WorkspaceProvider{Guard: g})
+		list, err := s.Accounts(harness)
+		require.NoError(t, err)
+		return list[0].Method
+	}
+	assert.Empty(t, restart(accounts.DefaultID), "what is kept is not read off the folder a Bot can write")
+	require.NoError(t, s.opts.Accounts.SetLogin(harness, accounts.DefaultID, ""))
+	assert.Equal(t, v1alpha1.MethodConsole, restart(accounts.DefaultID))
+	assert.Equal(t, v1alpha1.MethodConsole, restart(), "it is filled in once")
+
+	// A daemon that ends before the account was marked for its sign-in.
+	require.NoError(t, s.opts.Accounts.SetLogin(harness, accounts.DefaultID, ""))
+	g.mu.Lock()
+	g.signedInLocked(harness, accounts.DefaultID, accounts.LoginConsole)
+	g.mu.Unlock()
+	assert.Equal(t, v1alpha1.MethodConsole, restart())
 }

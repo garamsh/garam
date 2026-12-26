@@ -91,3 +91,54 @@ func TestSettle_KeepsWhatThePersonChoseAndElseTheFirstThatWasSignedIn(t *testing
 	require.NoError(t, s.Settle(claude, []string{c}))
 	assert.Equal(t, c, chosen(t, s))
 }
+
+func TestChoose_ALimitLeadsFromOneSubscriptionToAnotherAloneAndNeverFromOrToAConsoleAccount(t *testing.T) {
+	s, _, b, c := threeAccounts(t)
+	require.NoError(t, s.SetAuto(true))
+	require.NoError(t, s.SetLogin(claude, b, LoginConsole))
+	require.NoError(t, s.Use(claude, DefaultID))
+	require.NoError(t, s.Rest(claude, DefaultID, t0.Add(time.Hour)))
+	assert.Equal(t, c, chosen(t, s), "past the Console account")
+	assert.Empty(t, chosen(t, s, DefaultID, b), "not even where the Bot's own list has it")
+	require.NoError(t, s.Rest(claude, c, t0.Add(time.Hour)))
+	assert.Empty(t, chosen(t, s))
+
+	require.NoError(t, s.Use(claude, b))
+	assert.Equal(t, b, chosen(t, s), "the person chooses it")
+	require.NoError(t, s.Renewed(claude, c))
+	require.NoError(t, s.SignedIn(claude, c))
+	require.NoError(t, s.Rest(claude, b, t0.Add(time.Hour)))
+	assert.Empty(t, chosen(t, s), "and its limit leads to no subscription")
+
+	require.NoError(t, s.SetLogin(claude, b, LoginSubscription))
+	assert.Equal(t, c, chosen(t, s), "control: a subscription's does")
+}
+
+func TestUse_TheBotsOfARemovedAccountGoOnWithNoConsoleAccountByThemselves(t *testing.T) {
+	s, _, b, c := threeAccounts(t)
+	require.NoError(t, s.SetLogin(claude, DefaultID, LoginConsole))
+	require.NoError(t, s.Use(claude, b))
+	require.NoError(t, s.Remove(claude, b))
+	assert.Equal(t, c, chosen(t, s))
+	require.NoError(t, s.Settle(claude, []string{DefaultID}))
+	assert.Equal(t, c, chosen(t, s))
+	require.NoError(t, s.Settle(claude, []string{DefaultID, c}))
+	assert.Equal(t, c, chosen(t, s))
+
+	require.NoError(t, s.Remove(claude, c))
+	require.NoError(t, s.Settle(claude, []string{DefaultID}))
+	assert.Empty(t, chosen(t, s), "they wait for the person to choose it")
+	use, err := s.InUse(claude)
+	require.NoError(t, err)
+	assert.Empty(t, use)
+	assert.Equal(t, DefaultID, chosen(t, s, DefaultID), "a Bot's own list is the person's choice")
+	require.NoError(t, s.Use(claude, DefaultID))
+	assert.Equal(t, DefaultID, chosen(t, s))
+}
+
+func TestSettle_TheFirstSignInMayBeToAConsoleAccount(t *testing.T) {
+	s, _, _, c := threeAccounts(t)
+	require.NoError(t, s.SetLogin(claude, c, LoginConsole))
+	require.NoError(t, s.Settle(claude, []string{c}))
+	assert.Equal(t, c, chosen(t, s))
+}

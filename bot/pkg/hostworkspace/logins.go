@@ -296,6 +296,18 @@ func (a *AccountLogin) kept(login string) *AccountLogin {
 	return a.Console
 }
 
+// ConsoleLogin reports whether the login file in the account's login folder is the one of a Console account
+// (AccountLogin.Console). It opens no file and makes no folder.
+func (p *Provider) ConsoleLogin(harness, account string) bool {
+	dir, err := p.accountFolder(harness, account)
+	if err != nil {
+		return false
+	}
+	of := Profiles[harness].Account
+
+	return of.Console != nil && of.kept(dir) == of.Console
+}
+
 // signedInAs is how the engine keeps the login that a sign-in of c leaves.
 func (a *AccountLogin) signedInAs(c EngineCommand) (*AccountLogin, error) {
 	if !c.Console {

@@ -21,10 +21,12 @@ import {
   CONSOLE,
   type EngineAccounts,
   engineName,
+  methodOf,
   ENGINES,
   needsSignIn,
   type SigningIn,
   useAccounts,
+  USUAL,
 } from "./accounts";
 
 // How often a sign-in the daemon is still working on is read again.
@@ -131,6 +133,7 @@ export function AccountsProvider({
       const given = () => attempts.current[harness] !== attempt;
       const fresh = { account, method, sent: false, wrong, failed: false };
       const running = latest.current[harness];
+      const runs = !wrong && RUNNING.includes(running?.session?.state ?? "");
       put(harness, {
         ...fresh,
         session: wrong ? running?.session : undefined,
@@ -141,11 +144,11 @@ export function AccountsProvider({
         method
           ? core.startAccountLogin(harness, account, method)
           : core.startAccountLogin(harness, account);
-      // The daemon runs one sign-in of an engine (LOGIN-4).
+      // The daemon runs one sign-in of an engine (LOGIN-4). A method is
+      // asked for first: a daemon that does not have it leaves the one
+      // that runs, and any other is busy with it.
       const freed: Promise<unknown> =
-        !wrong && RUNNING.includes(running?.session?.state ?? "")
-          ? cancelRunning()
-          : Promise.resolve();
+        runs && !method ? cancelRunning() : Promise.resolve();
       void freed
         .then(begin)
         // One this page does not hold, as after it was opened again,
@@ -167,8 +170,14 @@ export function AccountsProvider({
               }
               return;
             }
+            const older = !!method && answer.state === "daemonOlder";
+            if (older && runs && running) {
+              put(harness, { ...running, older });
+              return;
+            }
             put(harness, {
               ...fresh,
+              older,
               session,
               failed: answer.state !== "read",
             });
@@ -262,8 +271,13 @@ export function AccountsProvider({
 
   const signIn = useCallback(
     (harness: string, account: string, method?: string) =>
-      start(harness, account, false, method),
-    [start],
+      start(
+        harness,
+        account,
+        false,
+        (method ?? methodOf(engines[harness]?.answer, account)) || undefined,
+      ),
+    [engines, start],
   );
   const answerCode = useCallback(
     (harness: string, code: string) => {
@@ -351,26 +365,33 @@ export function SignInButton({
   );
 }
 
-// Changes a sign-in to Claude under way to one to a Console account.
-export function ConsoleSignIn({
+// Changes a sign-in to Claude under way, by method, to one to a Console
+// account, and one to a Console account to the usual one.
+export function OtherSignIn({
+  method,
   onClick,
   disabled,
 }: {
-  onClick: () => void;
+  method?: string;
+  onClick: (method: string) => void;
   disabled?: boolean;
 }) {
   const t = useT();
+  const toConsole = method !== CONSOLE;
   return (
-    <Button
-      type="button"
-      variant="link"
-      size="sm"
-      className="h-auto self-start px-0 py-1 text-xs text-muted-foreground"
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {t("aiAccounts.console")}
-    </Button>
+    <div className="flex flex-wrap items-center gap-x-2 self-start text-xs text-muted-foreground">
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        className="h-auto px-0 py-1 text-xs text-muted-foreground"
+        disabled={disabled}
+        onClick={() => onClick(toConsole ? CONSOLE : USUAL)}
+      >
+        {t(toConsole ? "aiAccounts.console" : "aiAccounts.subscription")}
+      </Button>
+      {toConsole && <span>{t("aiAccounts.consoleBilled")}</span>}
+    </div>
   );
 }
 
@@ -470,21 +491,31 @@ export function SignInStep({
           {giveUp}
         </div>
       )}
-      {waits && harness === ADDS && !one.method && (
-        <ConsoleSignIn onClick={() => signIn(harness, account, CONSOLE)} />
+      {waits && harness === ADDS && (
+        <OtherSignIn
+          method={one.method}
+          onClick={(method) => signIn(harness, account, method)}
+        />
+      )}
+      {waits && one.older && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("aiAccounts.consoleOlder")}
+        </p>
       )}
       {(!waits || wrong || unsent) && (
         <div className="flex items-center gap-2">
           {(wrong || failed || unsent) && (
             <p role="alert" className="text-sm text-destructive">
               {t(
-                failed
-                  ? session?.state === "expired"
-                    ? "claude.timedOut"
-                    : "aiAccounts.signInFailed"
-                  : unsent
-                    ? "aiAccounts.codeNotSent"
-                    : "aiAccounts.wrongCode",
+                one.older
+                  ? "aiAccounts.consoleOlder"
+                  : failed
+                    ? session?.state === "expired"
+                      ? "claude.timedOut"
+                      : "aiAccounts.signInFailed"
+                    : unsent
+                      ? "aiAccounts.codeNotSent"
+                      : "aiAccounts.wrongCode",
               )}
             </p>
           )}

@@ -58,6 +58,7 @@ type provider struct {
 	usage   time.Duration // how long it takes to say how much of the limits is used
 	onRenew func()        // run once a renewal token was taken, before it is answered
 	console bool          // its persons have a Console account
+	unnamed int           // the status it answers where it is asked whose a token is, zero for whose it is
 	keys    int           // the API keys it was asked to make
 }
 
@@ -225,6 +226,13 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 		answer(http.StatusOK, map[string]string{"raw_key": "sk-ant-made-up"})
 	case strings.Contains(path, "profile"):
 		time.Sleep(slow)
+		p.mu.Lock()
+		unnamed := p.unnamed
+		p.mu.Unlock()
+		if unnamed != 0 {
+			answer(unnamed, map[string]any{"type": "error", "error": map[string]string{"type": "permission_error", "message": "not for this token"}})
+			return
+		}
 		if !known {
 			answer(http.StatusUnauthorized, map[string]any{"type": "error", "error": map[string]string{"type": "authentication_error", "message": "Invalid authentication credentials"}})
 			return

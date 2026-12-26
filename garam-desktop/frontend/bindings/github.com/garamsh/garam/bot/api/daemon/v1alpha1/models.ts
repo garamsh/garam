@@ -57,6 +57,12 @@ export interface Account {
      * Bots are the ones whose next task runs on the account, or waits for it, sorted (ACCT-10). Since 0.34.0.
      */
     "bots"?: string[] | null;
+
+    /**
+     * Method is MethodConsole where the account is signed in to with it (LOGIN-13), and absent otherwise.
+     * Since 0.45.0.
+     */
+    "method"?: string;
 }
 
 /**

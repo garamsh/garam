@@ -2,6 +2,8 @@ package hostworkspace_test
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -52,6 +54,8 @@ func TestEngines_AConsoleSignInKeepsALoginAndMakesNoKey(t *testing.T) {
 	require.NoError(t, run.Code("code#"+signInState.FindStringSubmatch(run.URL())[1]))
 	owner, err := engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: true, Usage: true})
 	require.NoError(t, err)
+	assert.Len(t, owner.Written, 64, "and of which file it is the answer")
+	owner.Written = ""
 	assert.Equal(t, daemon.LoginOwner{ID: "fake@example.invalid\x00o", Email: "fake@example.invalid", Plan: daemon.LoginShared}, owner)
 	assert.NoError(t, p.Start(t, "one")())
 	assert.Zero(t, p.Keys())
@@ -73,10 +77,10 @@ func TestEngines_AGuardedConsoleLoginThatIsNotTheOwnersRunsNothing(t *testing.T)
 		}, daemon.LoginGone},
 		"one that names two tokens": {func(t *testing.T, p hostworkspace.EnginePlace) {
 			p.PutRaw(t, func(login string) string { return strings.TrimSuffix(login, "}") + `, "access_token": "another"}` })
-		}, daemon.LoginGone},
+		}, ""},
 		"one that names another token by an escape": {func(t *testing.T, p hostworkspace.EnginePlace) {
 			p.PutRaw(t, func(login string) string { return strings.TrimSuffix(login, "}") + `, "access\u005ftoken": "another"}` })
-		}, daemon.LoginGone},
+		}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -89,6 +93,16 @@ func TestEngines_AGuardedConsoleLoginThatIsNotTheOwnersRunsNothing(t *testing.T)
 			require.Empty(t, settled(t, g, harness), "and so does one the owner's engine renewed")
 
 			tt.swap(t, p)
+			if tt.kind == "" {
+				before := len(g.Changes())
+				assert.NotEmpty(t, g.Check(t.Context(), harness, hostworkspace.DefaultAccount, "ada"))
+				require.Eventually(t, func() bool {
+					why := g.Check(t.Context(), harness, hostworkspace.DefaultAccount, "ada")
+					return why == "the engine did not answer whose login it is"
+				}, 50*time.Second, 50*time.Millisecond)
+				assert.Len(t, g.Changes(), before, "what cannot be read is no login that is gone")
+				return
+			}
 			assert.NotEmpty(t, settled(t, g, harness))
 			changes := g.Changes()
 			assert.Equal(t, tt.kind, changes[len(changes)-1].Kind)
@@ -166,4 +180,47 @@ func TestEngines_AProviderThatIsNotReachedChangesNoConsoleLogin(t *testing.T) {
 			assert.NoError(t, err)
 		})
 	}
+}
+
+// TestEngines_AConsoleLoginOfAnUnknownOwnerRunsAsLongAsItIsWhatTheSignInLeft has the provider not name the
+// owner of a Console account's token.
+func TestEngines_AConsoleLoginOfAnUnknownOwnerRunsAsLongAsItIsWhatTheSignInLeft(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	for _, status := range []int{401, 403} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			t.Parallel()
+			p := hostworkspace.NewConsolePlace(t)
+			p.SetUnnamed(status)
+			p.PutLogin(t, hostworkspace.Tokens{})
+			engines := &loginrun.Engines{Provider: p.Provider}
+			_, err := engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{})
+			require.Error(t, err)
+			run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount, v1alpha1.MethodConsole, hooks)
+			require.NoError(t, err)
+			require.NoError(t, run.Code("code#"+signInState.FindStringSubmatch(run.URL())[1]))
+			// What the guard keeps as a sign-in ends.
+			kept := daemon.AccountsDir(p.State)
+			require.NoError(t, os.MkdirAll(kept, 0o700))
+			require.NoError(t, os.WriteFile(filepath.Join(kept, "logins.json"), []byte(`{"key":"made-up","logins":{"claude-code/default":{"seen":"2026-01-01T00:00:00Z","fresh":true}}}`), 0o600))
+			g := guardOf(t, p)
+			require.Empty(t, settled(t, g, harness), "the sign-in that just succeeded is used")
+			assert.NoError(t, p.Start(t, "one")())
+
+			p.PutRaw(t, func(login string) string { return login })
+			require.Empty(t, settled(t, g, harness), "the same login in another file")
+			p.PutLogin(t, hostworkspace.Tokens{Access: "two"})
+			assert.Equal(t, "the account needs a sign-in", settled(t, g, harness), "nobody can tell whose the new one is")
+		})
+	}
+}
+
+func TestEngines_AConsoleLoginWithABackslashIsOneAndOnlyItsTokenIsRead(t *testing.T) {
+	t.Parallel()
+	const harness = hostworkspace.ClaudeHarness
+	p := hostworkspace.NewConsolePlace(t)
+	p.PutLogin(t, hostworkspace.Tokens{})
+	p.PutRaw(t, func(login string) string { return strings.TrimSuffix(login, "}") + `, "note": "a \\ and a \"quote\""}` })
+	owner, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), harness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{})
+	require.NoError(t, err)
+	assert.Equal(t, "fake@example.invalid", owner.Email)
 }

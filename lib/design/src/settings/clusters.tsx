@@ -65,6 +65,7 @@ export function OrganizationConnectors({
                 title={one.name}
                 detail={one.detail}
                 wrap
+                menu={one.menu}
               >
                 {one.connected !== undefined && (
                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -80,7 +81,6 @@ export function OrganizationConnectors({
                     )}
                   </span>
                 )}
-                {one.menu}
               </SettingsRow>
             ))}
           </SettingsGroup>

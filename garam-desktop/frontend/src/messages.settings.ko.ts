@@ -383,6 +383,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "prefs.reload": "새로고침",
   "prefs.mayDo": "여기서 할 수 있는 일",
   "prefs.rules": "권한 규칙",
+  "prefs.managedRules": "문서와 폴더 공유가 만든 규칙",
   "prefs.noRules": "조직에 권한 규칙이 없습니다.",
   "prefs.session": "이 PC의 로그인",
   "prefs.device": "이 기기",

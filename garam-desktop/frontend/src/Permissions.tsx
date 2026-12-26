@@ -73,6 +73,7 @@ export function Permissions({
         }
         rules={rules.data?.map((rule) => ({
           id: rule.id,
+          managed: rule.managedBy !== "",
           name: rule.name,
           detail: [
             KINDS[rule.kind] && t(KINDS[rule.kind]),

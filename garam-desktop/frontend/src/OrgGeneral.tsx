@@ -40,9 +40,7 @@ export function OrgGeneral({
   const answered = may.data !== undefined || may.failure !== undefined;
   const allowed = (action: string) =>
     answered &&
-    !may.data?.some(
-      (one) => one.action === action && one.decision === "deny",
-    );
+    !may.data?.some((one) => one.action === action && one.decision === "deny");
   const mayRename = allowed("iam:org.update");
   const name = profile.data?.name ?? org.name;
   const errands = profile.data?.errands;

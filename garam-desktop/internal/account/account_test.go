@@ -198,7 +198,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"notices": []map[string]any{
 				{"kind": "egress-limit", "at": time.Unix(60, 0).UTC(), "bot": "grn:acme/iam/bot/rev"}}})
 	case len(parts) == 3 && parts[2] == "iam-policies":
-		send(w, []map[string]any{{"id": "p1", "name": "admins", "kind": "permit", "status": "active", "defaultVersion": 3}})
+		send(w, []map[string]any{{"id": "p1", "name": "admins", "kind": "permit", "status": "active", "defaultVersion": 3},
+			{"id": "p2", "name": "document listed only", "kind": "guardrail", "status": "active", "defaultVersion": 1,
+				"managedBy": "documents"}})
 	case len(parts) == 3 && parts[2] == "permission-checks" && r.Method == http.MethodPost:
 		var body struct {
 			Checks []struct {
@@ -834,7 +836,10 @@ func TestPolicies_AreTheOrganizationsPermissionRules(t *testing.T) {
 	got, err := c.Policies(t.Context(), "acme")
 
 	require.NoError(t, err)
-	assert.Equal(t, []account.Policy{{ID: "p1", Name: "admins", Kind: "permit", Status: "active", Version: 3}}, got)
+	assert.Equal(t, []account.Policy{
+		{ID: "p1", Name: "admins", Kind: "permit", Status: "active", Version: 3},
+		{ID: "p2", Name: "document listed only", Kind: "guardrail", Status: "active", Version: 1, ManagedBy: "documents"},
+	}, got)
 }
 
 func TestCheckPermissions_AnswersEachDecisionInTheOrderAsked(t *testing.T) {

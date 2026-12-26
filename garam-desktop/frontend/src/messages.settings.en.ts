@@ -381,6 +381,7 @@ export const settingsEn = {
   "prefs.reload": "Reload",
   "prefs.mayDo": "What you may do here",
   "prefs.rules": "Permission rules",
+  "prefs.managedRules": "Rules made by sharing documents and folders",
   "prefs.noRules": "The organization has no permission rules.",
   "prefs.session": "This PC’s sign-in",
   "prefs.device": "This device",

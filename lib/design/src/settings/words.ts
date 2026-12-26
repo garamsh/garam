@@ -81,6 +81,7 @@ export type Word =
   | "prefs.device"
   | "prefs.noAudit"
   | "prefs.noOpenings"
+  | "prefs.managedRules"
   | "prefs.noRules"
   | "prefs.older"
   | "prefs.reload"

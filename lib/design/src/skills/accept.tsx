@@ -123,7 +123,7 @@ export function SeatSkills({
                 after={one.body}
               />
               <Button
-                className={cn("h-9.5 self-start", INK)}
+                className={cn("h-9 self-start", INK)}
                 disabled={busy}
                 onClick={(event) => {
                   event.currentTarget

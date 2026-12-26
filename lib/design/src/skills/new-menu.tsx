@@ -9,7 +9,7 @@ import {
 } from "../ui/dropdown-menu";
 import { useEnv } from "./env";
 
-const ITEM = "h-10 gap-2.5 rounded-row px-3";
+const ITEM = "h-10 gap-2 rounded-row px-3";
 
 // The one button a new skill starts from. An item the app cannot do is
 // not drawn, and no button where it can do none.
@@ -29,7 +29,7 @@ export function NewMenu({
       <DropdownMenuTrigger asChild>
         <ScreenAction className="font-[550]">{t("library.new")}</ScreenAction>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-62 rounded-2xl p-1.5">
+      <DropdownMenuContent align="end" className="w-62 rounded-xl p-1.5">
         {write && (
           <DropdownMenuItem className={ITEM} onSelect={write}>
             <PencilIcon />

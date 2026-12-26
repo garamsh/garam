@@ -132,7 +132,7 @@ export function PickDialog({
   );
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col gap-0 px-6 pt-5.5 pb-5 sm:max-w-160 max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:px-4 max-md:pb-6">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col gap-0 px-6 py-5 sm:max-w-160 max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:max-w-full max-md:translate-x-0 max-md:translate-y-0 max-md:px-4 max-md:pb-6">
         <DialogTitle className="pr-8 text-lg font-[650] break-words break-keep">
           {title}
         </DialogTitle>
@@ -152,7 +152,7 @@ export function PickDialog({
                 <Button
                   disabled={busy || !!shown.blocked}
                   onClick={add}
-                  className="h-9 rounded-row px-3.5 font-[550]"
+                  className="h-9 rounded-row px-3 font-[550]"
                 >
                   {t("library.add")}
                 </Button>
@@ -182,7 +182,7 @@ export function PickDialog({
                 onChange={(event) => setSearch(event.target.value)}
                 className={cn(
                   SETTINGS_FIELD,
-                  "h-8.5 rounded-lg pl-9 max-md:h-10.5",
+                  "h-8 rounded-lg pl-9 max-md:h-10",
                 )}
               />
             </div>
@@ -196,14 +196,14 @@ export function PickDialog({
               <Tabs
                 value={tab.id}
                 onValueChange={setChosen}
-                className="mt-2.5 min-h-0 flex-1 gap-0"
+                className="mt-2 min-h-0 flex-1 gap-0"
               >
-                <TabsList className="max-w-full justify-start gap-1 overflow-x-auto bg-transparent p-0 group-data-horizontal/tabs:h-8.5">
+                <TabsList className="max-w-full justify-start gap-1 overflow-x-auto bg-transparent p-0 group-data-horizontal/tabs:h-8">
                   {tabs.map((one) => (
                     <TabsTrigger
                       key={one.id}
                       value={one.id}
-                      className="h-8.5 flex-none rounded-lg border-0 px-3.25 text-sm font-normal data-active:bg-muted data-active:font-medium data-active:shadow-none! dark:data-active:border-transparent dark:data-active:bg-muted"
+                      className="h-8 flex-none rounded-lg border-0 px-3 text-sm font-normal data-active:bg-muted data-active:font-medium data-active:shadow-none! dark:data-active:border-transparent dark:data-active:bg-muted"
                     >
                       {one.label}
                     </TabsTrigger>
@@ -211,7 +211,7 @@ export function PickDialog({
                 </TabsList>
                 <TabsContent
                   value={tab.id}
-                  className="mt-2.5 min-h-0 flex-1 overflow-y-auto"
+                  className="mt-2 min-h-0 flex-1 overflow-y-auto"
                 >
                   <List
                     label={tab.label}
@@ -237,7 +237,7 @@ export function PickDialog({
         <div className="mt-4 flex items-center justify-between gap-2">
           {write && !shown ? (
             <SettingsButton
-              className="h-9.5 rounded-row px-3.75 max-md:h-12 max-md:flex-1"
+              className="h-9 rounded-row px-4 max-md:h-12 max-md:flex-1"
               onClick={write}
             >
               {t("skills.pick.write")}
@@ -246,7 +246,7 @@ export function PickDialog({
             <span />
           )}
           <Button
-            className="h-9.5 rounded-row px-3.75 font-[550] max-md:h-12 max-md:flex-1"
+            className="h-9 rounded-row px-4 font-[550] max-md:h-12 max-md:flex-1"
             onClick={close}
           >
             {t("skills.pick.done")}
@@ -299,7 +299,7 @@ function List({
                 variant="outline"
                 aria-label={`${t("library.add")} ${pick.name}`}
                 onClick={() => open(pick)}
-                className="h-9.5 shrink-0 rounded-row px-3.75 font-[550]"
+                className="h-9 shrink-0 rounded-row px-4 font-[550]"
               >
                 {t("library.add")}
               </Button>

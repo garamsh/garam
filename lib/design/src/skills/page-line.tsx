@@ -56,7 +56,7 @@ function Line({ port, org, id, pageVersion }: Props) {
             </p>
             {versions && draft && (
               <Button
-                className={cn("h-9.5 rounded-row px-4 font-[550]", INK)}
+                className={cn("h-9 rounded-row px-4 font-[550]", INK)}
                 onClick={() => setApplying(true)}
               >
                 {t("skills.toBots")}

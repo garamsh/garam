@@ -204,7 +204,7 @@ export function BotSkillsTab({
               action={
                 addable && (
                   <Button
-                    className="h-8.5 rounded-row px-3.25 font-[550]"
+                    className="h-8 rounded-row px-3 font-[550]"
                     onClick={() => setAdding(true)}
                   >
                     {t("skills.add")}

@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
@@ -136,7 +137,10 @@ type Gateway struct {
 	// the owner's secrets before the hub gives them.
 	copies []secret.Copy
 	set    bool
-	apps   []App
+	// took says that the gateway took a table of them. Until it did, it
+	// may hold what an app before this one gave.
+	took bool
+	apps []App
 	// errands are the bots that do errands Set was last given, by whose
 	// they are.
 	errands map[string][]string
@@ -202,14 +206,19 @@ func (g *Gateway) Drop(ctx context.Context, id, bot string) (bool, error) {
 		return false, g.empty(ctx)
 	}
 	g.copies = slices.DeleteFunc(slices.Clone(g.copies), func(c secret.Copy) bool { return c.Bot == bot && c.Binding.Secret == id })
-	return true, g.setAgain(ctx, g.apps)
+	err := g.setAgain(ctx, g.apps)
+	if errors.Is(err, ErrNotRunning) {
+		// One that starts holds nothing, and no other has the copy.
+		return false, nil
+	}
+	return true, err
 }
 
 // Leave implements secret.Gateway.
 func (g *Gateway) Leave(ctx context.Context, names []string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.set {
+	if g.took {
 		return nil
 	}
 	left := func(grant string) bool {
@@ -227,7 +236,7 @@ func (g *Gateway) Leave(ctx context.Context, names []string) error {
 // bot's file changes, so a request that needs a secret is refused and
 // goes nowhere else. Set gives back what the bots have.
 func (g *Gateway) empty(ctx context.Context) error {
-	err := g.put(ctx, egressapi.Table{Forbidden: slices.Clone(forbidden), Workspaces: []egressapi.Workspace{}})
+	err := g.put(ctx, egressapi.Table{Forbidden: slices.Clone(forbidden), Workspaces: g.bare()})
 	switch {
 	case notRunning(err):
 		// One that starts holds nothing.
@@ -236,6 +245,43 @@ func (g *Gateway) empty(ctx context.Context) error {
 		err = writeGranted(g.dir, []string{})
 	}
 	return errors.Join(called(err), endOthers(g.dir, nothing))
+}
+
+// bare are the workspaces of the bots that any generation has a CA for,
+// with nothing in them. The gateway forgets the CA of a workspace its
+// table does not have, and would make another, which no process of the
+// bot's that runs by then trusts. A file that is not read costs its bot
+// that alone.
+func (g *Gateway) bare() []egressapi.Workspace {
+	workspaces := []egressapi.Workspace{}
+	seen := map[string]bool{}
+	for _, dir := range append([]string{g.dir}, generations(filepath.Dir(g.dir))...) {
+		files, _ := filepath.Glob(filepath.Join(egresssocket.Sockets(dir), "*"+caSuffix))
+		for _, file := range files {
+			id := strings.TrimSuffix(filepath.Base(file), caSuffix)
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			own := filepath.Join(egresssocket.Sockets(g.dir), id)
+			if dir != g.dir {
+				// The generation it is of may be gone by the next time.
+				if err := copyFile(file, own+caSuffix); err != nil {
+					slog.Warn("a bot's CA is not kept", "error", err)
+				}
+			}
+			workspaces = append(workspaces, egressapi.Workspace{ID: id, Socket: own + ".proxy", LLMSocket: own + ".llm", Hosts: []string{}})
+		}
+	}
+	return workspaces
+}
+
+func copyFile(from, to string) error {
+	raw, err := os.ReadFile(from) //nolint:gosec // in the gateway's folder
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(to, raw, 0o600)
 }
 
 // notRunning says whether err is of a gateway that does not run.
@@ -308,7 +354,11 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 	keys, err := g.keys(ctx)
 	if notRunning(err) {
 		// The bots may still come to a gateway of before.
-		return nil, errors.Join(called(err), endOthers(g.dir, g.wanted(apps)))
+		others := endOthers(g.dir, g.wanted(apps))
+		if others == nil {
+			others = ErrNotRunning
+		}
+		return nil, errors.Join(called(err), others)
 	}
 	if err != nil {
 		return nil, called(err)
@@ -339,6 +389,7 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 	if err != nil {
 		return nil, err
 	}
+	g.took = true
 	return left, errors.Join(g.writeFiles(ctx, files), writeGranted(g.dir, grants), endOthers(g.dir, among(grants)))
 }
 
@@ -554,10 +605,14 @@ func sealedSecret(key egressapi.Key, c secret.Copy) (egressapi.Secret, error) {
 
 // botFileSuffixes end the names of the files egresssocket names for a
 // bot beside its sockets.
-var botFileSuffixes = []string{".hosts", modelsSuffix, ".ca"}
+var botFileSuffixes = []string{".hosts", modelsSuffix, caSuffix}
 
-// modelsSuffix ends the name of a bot's list of model keys.
-const modelsSuffix = ".models"
+// modelsSuffix ends the name of a bot's list of model keys, and
+// caSuffix that of its CA.
+const (
+	modelsSuffix = ".models"
+	caSuffix     = ".ca"
+)
 
 // writeFiles writes each bot's files of files, with the CA the gateway
 // answers for it, and removes every other bot's files in the gateway's

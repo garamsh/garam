@@ -1,0 +1,32 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// A program of the update test fails as ~/fault says, one line for each:
+// <program> <version> <how>. How is "exits" or "hangs".
+func init() {
+	home, _ := os.UserHomeDir()
+	raw, _ := os.ReadFile(filepath.Join(home, "fault"))
+	own, _ := os.Executable()
+	name := filepath.Base(own)
+	// Asked what they are, and as a bot's runner or the keeper of the
+	// gateway, they do as ever.
+	if len(os.Args) > 1 && os.Args[1] != "daemon" {
+		return
+	}
+	for line := range strings.Lines(string(raw)) {
+		is := strings.Fields(line)
+		if len(is) != 3 || is[0] != name || is[1] != faultVersion() {
+			continue
+		}
+		if is[2] == "exits" {
+			os.Exit(3)
+		}
+		time.Sleep(time.Hour)
+	}
+}

@@ -157,6 +157,13 @@ test-repositories` publishes stand-ins of the package with a throwaway
 key and installs and upgrades from them in Debian, Fedora and Arch
 containers.
 
+What an update does to an open app and to bots at work is tried in
+virtual machines, which need `qemu` and KVM:
+`packaging/test/update/build.sh`, and then
+`packaging/test/update/run.sh <distro> <scene>...`
+([desktop-update.md](../docs/architecture/desktop-update.md) §How it is
+verified). It is not part of `make ci`.
+
 It replaces any of the separate packages already installed. It makes
 no system account and starts no system service. The daemon is each
 person's own `systemd --user` service (garam-bot ADR 0100): the package

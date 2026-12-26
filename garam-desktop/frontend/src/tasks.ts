@@ -214,7 +214,10 @@ const cancel = (work: Promise<unknown>) => {
 
 // The call's answer, or a status 0 refusal once it has waited too long,
 // when the call is cancelled.
-export const answeredInTime = <T>(work: Promise<T>): Promise<T> =>
+export const answeredInTime = <T>(
+  work: Promise<T>,
+  wait = TASK_WAIT,
+): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
       // Coded, so the screen says it in its own language.
@@ -223,7 +226,7 @@ export const answeredInTime = <T>(work: Promise<T>): Promise<T> =>
       });
       reject(Object.assign(unanswered, { status: 0 }));
       cancel(work);
-    }, TASK_WAIT);
+    }, wait);
     work.then(
       (value) => {
         clearTimeout(timer);

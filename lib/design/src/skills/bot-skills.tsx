@@ -47,6 +47,8 @@ export interface BotSkill {
   on?: boolean;
   // Text garam has not checked, which its text is said with.
   unchecked?: boolean;
+  // Its words could not be read just now, and it has none.
+  unread?: boolean;
 }
 
 // What a bot is given, by where it is from.
@@ -56,6 +58,8 @@ export interface BotSkills {
   every: BotSkill[];
   teams: { name: string; skills: BotSkill[] }[];
   organization?: { name: string; skills: BotSkill[] };
+  // Organizations' skills the person turned on for their own bot.
+  referred?: { name: string; skills: BotSkill[] }[];
   // The names of those in the bot's declaration.
   declared?: string[];
   // The text of garam's own.
@@ -119,6 +123,10 @@ export function BotSkillsTab({
           },
         ]
       : []),
+    ...(data?.referred ?? []).map((org) => ({
+      title: t("skills.from.org", { name: org.name }),
+      skills: org.skills,
+    })),
   ];
   const count = data
     ? own.length +
@@ -155,15 +163,21 @@ export function BotSkillsTab({
   const row = (skill: BotSkill, switched?: boolean) => (
     <SkillRow
       key={skill.id}
-      name={skill.name}
-      summary={skill.summary}
+      name={skill.unread ? t("library.org.skill") : skill.name}
+      summary={skill.unread ? t("library.unreadNow") : skill.summary}
       tag={
         skill.public && (
           <SkillTag icon="public">{t("skills.tag.public")}</SkillTag>
         )
       }
       show={
-        show ? () => show(skill) : port.read ? () => open(skill) : undefined
+        skill.unread
+          ? undefined
+          : show
+            ? () => show(skill)
+            : port.read
+              ? () => open(skill)
+              : undefined
       }
       toggle={
         switched
@@ -349,7 +363,9 @@ function BotPick({
       bot.id,
     ]);
   const kept = (sha256: string) =>
-    mine.data?.find((one) => one.sha256 === sha256);
+    mine.data?.find(
+      (one) => one.origin.kind !== "org" && one.sha256 === sha256,
+    );
 
   const publicPick = (skill: PublicSkill): Pick => {
     const has = kept(skill.sha256);
@@ -407,7 +423,9 @@ function BotPick({
     name: skill.name,
     summary: skill.summary,
     org: skill.orgName,
-    added: skill.added,
+    added:
+      skill.added &&
+      (!skill.bots || skill.bots === "all" || skill.bots.includes(bot.id)),
     show:
       library.preview &&
       (async () => {
@@ -433,7 +451,7 @@ function BotPick({
         summary: skill.summary,
         body: skill.body,
         origin: skill.origin,
-        unchecked: skill.origin.kind !== "own",
+        unchecked: !["own", "org"].includes(skill.origin.kind),
         add: () => give(skill),
       })),
   });
@@ -465,7 +483,7 @@ function BotPick({
         id: "mine",
         label: t("skills.pick.mine"),
         picks: mine.data
-          .filter((skill) => skill.origin.kind !== "public")
+          .filter((skill) => skill.origin.kind !== "public" && !skill.state)
           .map(ownPick),
       });
     for (const org of new Set(read.organization.map((skill) => skill.org))) {

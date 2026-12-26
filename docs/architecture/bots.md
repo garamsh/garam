@@ -100,9 +100,7 @@ How garam-server stores, wakes and judges these is garam-server's
   They are kept on the owner's PC, are text alone, and each is answered
   with who it is from. garam checks none of them. **Decided, not
   built:** the screens that write and give them and say so, taking one
-  from a file, from garam's list of public texts or from GitHub, and a
-  member turning an organization's skill on for a personal bot of
-  theirs.
+  from a file, from garam's list of public texts or from GitHub.
 - **A bot asks in a chat with a card**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   One tool, `ask_in_chat`, asks, and a held send is drawn as a card too.

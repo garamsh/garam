@@ -285,7 +285,9 @@ test("says in the chat and the Inbox that a listed skill is unchecked, and reads
   });
 
   const view = render(chat(core));
-  expect(await screen.findByText("Unchecked text")).toBeDefined();
+  expect(
+    await screen.findByText("garam has not checked this skill"),
+  ).toBeDefined();
   view.unmount();
 
   render(<Inbox core={core} />);
@@ -293,7 +295,9 @@ test("says in the chat and the Inbox that a listed skill is unchecked, and reads
   fireEvent.click(
     await screen.findByRole("button", { name: /Shall I learn this/ }),
   );
-  expect(await screen.findByText("Unchecked text")).toBeDefined();
+  expect(
+    await screen.findByText("garam has not checked this skill"),
+  ).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Read" }));
   expect(await screen.findByText("Answer within a day.")).toBeDefined();
   expect(skillCardText).toHaveBeenCalledWith("c1", "0");

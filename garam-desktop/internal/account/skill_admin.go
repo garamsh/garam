@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
+	"github.com/garamsh/garam/garam-desktop/internal/skill"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
@@ -137,6 +138,50 @@ func (a SkillAdmin) Skill(ctx context.Context, account, org, id string) (organiz
 		}
 	}
 	return detail, nil
+}
+
+var _ skill.Organizations = SkillAdmin{}
+
+// Current implements skill.Organizations. It reads as whoever is signed
+// in, which the platform requires to be a person (ADR-0431 decision 4).
+func (a SkillAdmin) Current(ctx context.Context, org, id string, accepted int) (skill.Applied, error) {
+	var none skill.Applied
+	if a.Client == nil {
+		return none, organization.ErrSignedOut
+	}
+	ctx, cancel := a.Client.bounded(ctx)
+	defer cancel()
+	api, err := a.Client.session.SignedIn(ctx)
+	if err != nil {
+		return none, err
+	}
+	params := &platformsdk.GetCurrentOrgSkillParams{}
+	if accepted > 0 {
+		params.Accepted = &accepted
+	}
+	resp, err := api.GetCurrentOrgSkillWithResponse(ctx, org, id, params)
+	if err != nil {
+		return none, errorx.Wrap(err, "read the skill in use", errorx.KindUnavailable)
+	}
+	v := resp.JSON200
+	if v == nil {
+		why := skillRefusal(resp.HTTPResponse, resp.Body)
+		// A server without the route says nothing of the skill.
+		code, _, _ := errorx.CodeOf(why)
+		if resp.StatusCode() == http.StatusNotFound && code != codeUnsupported {
+			return none, skill.ErrGone
+		}
+		return none, why
+	}
+	// Words the person has not accepted reach no bot, whatever a server
+	// answers.
+	if accepted > 0 && v.Version != accepted {
+		return none, errorx.New(errorx.KindUnavailable, "another version than the accepted one was answered")
+	}
+	return skill.Applied{
+		Draft:   skill.Draft{Name: v.Name, Summary: v.Summary, Body: v.Body},
+		Version: v.Version, Latest: v.Latest,
+	}, nil
 }
 
 // SkillVersion implements organization.SkillDirectory.

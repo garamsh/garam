@@ -275,9 +275,12 @@ export function SkillView({
         </div>
       )}
       {children}
-      <div className="mt-8">
-        <Bare read label={t("library.body")} after={body} />
-      </div>
+      {/* An organization's skill that was not read has no text. */}
+      {(body || origin.kind !== "org") && (
+        <div className="mt-8">
+          <Bare read label={t("library.body")} after={body} />
+        </div>
+      )}
       {foot}
       {licensed && license && (
         <LicenseDialog license={license} close={() => setLicensed(false)} />

@@ -42,6 +42,8 @@ type SkillSources struct {
 	Tongue func(context.Context) Tongue
 	// Orgs applies a public skill to an organization.
 	Orgs organization.PublicSkillDirectory
+	// Applied reads an organization's skill for the person's own bots.
+	Applied skill.Organizations
 }
 
 // shownSkills is how many shown texts are held to be added.

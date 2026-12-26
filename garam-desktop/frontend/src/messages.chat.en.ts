@@ -205,7 +205,7 @@ export const chatEn = {
   "card.source.github": "GitHub",
   "card.source.own": "Yours",
   "card.source.public": "Public",
-  "card.unchecked": "Unchecked text",
+  "card.unchecked": "garam has not checked this skill",
   "card.withdrawn": "The bot asked again.",
   "card.write": "Answer in your own words",
   "card.write.back": "Back",

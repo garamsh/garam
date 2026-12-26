@@ -2,7 +2,7 @@ import { HeldFor, forgetHeld } from "@garam/design/hooks/use-held";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { libraryPort } from "./libraryPort";
+import { libraryPort, NAMES_WAIT, orgSkillID } from "./libraryPort";
 import type { SkillCalls } from "./skillAdmin";
 import type { LibraryCalls } from "./skillLibrary";
 import { Skills } from "./Skills";
@@ -105,6 +105,7 @@ function library(over: Record<string, unknown> = {}) {
       state: "current",
     })),
     skills: vi.fn(async () => [kept]),
+    orgReferences: vi.fn(async () => []),
     addPublic: vi.fn(async () => {}),
     takesPublic: vi.fn(async () => true),
     addPublicToOrg: vi.fn(async () => {}),
@@ -316,4 +317,175 @@ test("the screen opens a public skill, says garam has not checked it, and keeps 
   expect(
     await screen.findByText("garam has not checked this skill"),
   ).toBeDefined();
+});
+
+const referred = (skill: string, over: Record<string, unknown> = {}) => ({
+  org: "acme",
+  skill,
+  version: 1,
+  name: `name of ${skill}`,
+  summary: `what ${skill} does`,
+  body: `text of ${skill}`,
+  state: "",
+  allBots: false,
+  bots: ["ada"],
+  newer: null,
+  ...over,
+});
+
+const orgCalls = (refs = [referred("sk")]) => {
+  const calls = library({
+    skills: vi.fn(async () => []),
+    orgReferences: vi.fn(async () => refs),
+    previewOrg: vi.fn(async () => ({
+      name: "Orders",
+      summary: "When ordering.",
+      body: "Order twice.",
+      version: 3,
+      seen: "seen-orders",
+    })),
+    addOrg: vi.fn(async () => {}),
+    giveOrg: vi.fn(async () => {}),
+    takeOrgVersion: vi.fn(async () => {}),
+    removeOrg: vi.fn(async () => {}),
+  });
+  return calls;
+};
+
+const applying = () =>
+  ({
+    list: vi.fn(async () => ({
+      mayApply: false,
+      items: [
+        { id: "sk", name: "Orders", summary: "", on: true, version: 3 },
+        { id: "off", name: "Off", summary: "", on: false, version: 1 },
+        { id: "draft", name: "Draft", summary: "", on: true },
+      ],
+    })),
+  }) as unknown as SkillCalls;
+
+test("an organization's skill that is on is offered to the person's bots and added by what was shown", async () => {
+  const calls = orgCalls();
+  const of = libraryPort(calls, "en", SAM, applying());
+
+  const read = await of.browse();
+  const shown = await of.preview!({ kind: "org", org: "acme", skill: "sk" });
+  await of.add({
+    source: { kind: "org", org: "acme", skill: "sk" },
+    sha256: "seen-orders",
+    to: { bots: ["ada"] },
+  });
+
+  expect(read.organization).toMatchObject([
+    { id: "sk", orgName: "Acme", added: true, bots: ["ada"] },
+  ]);
+  expect(shown).toMatchObject({
+    body: "Order twice.",
+    sha256: "seen-orders",
+    origin: { kind: "org", org: "Acme" },
+  });
+  expect(calls.addOrg).toHaveBeenCalledWith("acme", "sk", "seen-orders", {
+    allBots: false,
+    bots: ["ada"],
+  });
+});
+
+test("giving, taking a version and removing an organization's skill name it", async () => {
+  const calls = orgCalls();
+  const of = port(calls);
+  const [one] = await of.mine!();
+
+  await of.retarget!(one.id, "all");
+  await of.takeVersion!({ id: one.id, sha256: "seen-newer" });
+  await of.remove!(one.id);
+
+  expect(calls.giveOrg).toHaveBeenCalledWith("acme", "sk", {
+    allBots: true,
+    bots: [],
+  });
+  expect(calls.takeOrgVersion).toHaveBeenCalledWith("acme", "sk", "seen-newer");
+  expect(calls.removeOrg).toHaveBeenCalledWith("acme", "sk");
+  expect(calls.give).not.toHaveBeenCalled();
+  expect(calls.remove).not.toHaveBeenCalled();
+});
+
+test("a skill the organization no longer uses says so and is taken out", async () => {
+  const calls = orgCalls([
+    referred("sk", { state: "gone", name: "", summary: "", body: "" }),
+    referred("other", { state: "unread", name: "", summary: "", body: "" }),
+  ]);
+  render(
+    <HeldFor account="org">
+      <Skills library={calls} />
+    </HeldFor>,
+  );
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: /In use/ }), {
+    button: 0,
+  });
+  expect(await screen.findByText("It cannot be read now")).toBeDefined();
+  expect(screen.getByText("Your organization no longer uses it")).toBeDefined();
+
+  const [gone] = screen.getAllByRole("button", {
+    name: "A skill of your organization",
+  });
+  fireEvent.click(gone);
+  fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+  expect(screen.queryByText("Text the bot reads")).toBeNull();
+});
+
+test("a newer version of an organization's skill is shown with both texts and taken by what was shown", async () => {
+  const calls = orgCalls([
+    referred("sk", {
+      newer: {
+        version: 2,
+        name: "name of sk",
+        summary: "what sk does",
+        body: "newer text of sk",
+        seen: "seen-newer",
+      },
+    }),
+  ]);
+  render(
+    <HeldFor account="newer">
+      <Skills library={calls} />
+    </HeldFor>,
+  );
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: /In use/ }), {
+    button: 0,
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "name of sk" }));
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Use the new version" }),
+  );
+
+  expect(calls.takeOrgVersion).toHaveBeenCalledWith("acme", "sk", "seen-newer");
+});
+
+test("a garam that does not answer leaves the person's own skills listed", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.useFakeTimers();
+  try {
+    const never = () => new Promise<never>(() => {});
+    const calls = library({
+      orgReferences: vi.fn(async () => [referred("sk", { state: "unread" })]),
+      organizations: vi.fn(never),
+    });
+
+    const listed = libraryPort(calls, "en").mine!();
+    await vi.advanceTimersByTimeAsync(NAMES_WAIT);
+
+    expect((await listed).map((one) => [one.id, one.state])).toEqual([
+      [kept.id, undefined],
+      [orgSkillID("acme", "sk"), "unread"],
+    ]);
+
+    const unreferred = libraryPort(
+      library({ orgReferences: vi.fn(async () => Promise.reject("down")) }),
+      "en",
+    );
+    expect((await unreferred.mine!()).map((one) => one.id)).toEqual([kept.id]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

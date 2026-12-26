@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -47,6 +48,21 @@ var (
 	ErrUnknownSkill = errors.New("you are given no such skill: see " + ListSkills)
 )
 
+// UnreadSkills is a list read in part: what is answered with it is
+// given, and N more could not be read, which does not mean they are
+// gone.
+type UnreadSkills struct{ N int }
+
+// Error implements error.
+func (u UnreadSkills) Error() string {
+	one := "skills"
+	if u.N == 1 {
+		one = "skill"
+	}
+	return fmt.Sprintf("%d %s cannot be read now, which does not mean that there is none: try again shortly",
+		u.N, one)
+}
+
 // SkillsFailed is what a read of the skills that garam answered with status is told as, and false where the
 // refusal is told as any other.
 func SkillsFailed(status int) (error, bool) {
@@ -65,14 +81,17 @@ func callSkills(ctx context.Context, skills Skills, name string, arguments json.
 		return Answer{}, err
 	}
 	listed, err := skills.List(ctx)
-	// garam's own is read all the same, so a garam that answers no skills still lists it, and says that
-	// the others were not read.
+	// garam's own is read all the same, so a garam that answers no
+	// skills still lists it, and says that the others were not read.
 	unread := ""
+	part, isPart := errors.AsType[UnreadSkills](err)
 	switch {
 	case errors.Is(err, ErrSkillsNotAnswered):
 		unread = "the skills of your organization were not read: this garam does not answer them yet"
 	case errors.Is(err, ErrSkillsUnread):
 		unread = err.Error()
+	case isPart:
+		unread = part.Error()
 	case err != nil:
 		return Answer{}, err
 	}

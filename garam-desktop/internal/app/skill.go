@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
@@ -134,10 +135,16 @@ func ownBots(participants participantNames, registered bottool.Restricted) skill
 // fromOwner says, in a list a bot reads, that its owner gave the skill.
 const fromOwner = "owner"
 
+// fromOrganization says, in a list a bot reads, that the skill is its
+// owner's organization's.
+const fromOrganization = "organization"
+
 // ownSkills is the bottool.Skills of the person's own bots. Each call
-// reads the store, so a change holds from the bot's next one.
+// reads the store, so a change holds from the bot's next one, and reads
+// an organization's words from it then (ADR-0431 decision 4).
 type ownSkills struct {
 	skills skill.Service
+	orgs   skill.Organizations
 }
 
 var _ bottool.Skills = ownSkills{}
@@ -145,24 +152,62 @@ var _ bottool.Skills = ownSkills{}
 // List implements bottool.Skills.
 func (o ownSkills) List(ctx context.Context, bot string) ([]hubtool.Skill, error) {
 	all, err := o.skills.For(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]hubtool.Skill, 0, len(all))
 	for _, s := range all {
 		out = append(out, hubtool.Skill{ID: s.ID, Name: s.Name, Summary: s.Summary, From: fromOwner})
 	}
-	return out, err
+	refs, err := o.skills.Referred(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	unread := 0
+	for _, r := range skill.Read(ctx, o.orgs, refs) {
+		switch {
+		case errors.Is(r.Err, skill.ErrGone):
+		case r.Err != nil:
+			unread++
+		default:
+			out = append(out, hubtool.Skill{
+				ID: r.Skill, Name: r.Applied.Name, Summary: r.Applied.Summary, From: fromOrganization,
+			})
+		}
+	}
+	if unread > 0 {
+		return out, hubtool.UnreadSkills{N: unread}
+	}
+	return out, nil
 }
 
 // Read implements bottool.Skills. A skill the bot is not given is
 // answered as one that does not exist.
 func (o ownSkills) Read(ctx context.Context, bot, id string) (hubtool.SkillText, error) {
+	var none hubtool.SkillText
 	all, err := o.skills.For(ctx, bot)
 	if err != nil {
-		return hubtool.SkillText{}, err
+		return none, err
 	}
 	for _, s := range all {
 		if s.ID == id {
 			return hubtool.SkillText{Name: s.Name, Body: s.Body}, nil
 		}
 	}
-	return hubtool.SkillText{}, hubtool.ErrUnknownSkill
+	refs, err := o.skills.Referred(ctx, bot)
+	if err != nil {
+		return none, err
+	}
+	refs = slices.DeleteFunc(refs, func(r skill.Reference) bool { return r.Skill != id })
+	if len(refs) == 0 {
+		return none, hubtool.ErrUnknownSkill
+	}
+	r := skill.Read(ctx, o.orgs, refs[:1])[0]
+	switch {
+	case errors.Is(r.Err, skill.ErrGone):
+		return none, hubtool.ErrUnknownSkill
+	case r.Err != nil:
+		return none, hubtool.ErrSkillsUnread
+	}
+	return hubtool.SkillText{Name: r.Applied.Name, Body: r.Applied.Body}, nil
 }

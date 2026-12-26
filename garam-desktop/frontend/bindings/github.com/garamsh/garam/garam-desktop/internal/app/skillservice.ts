@@ -23,6 +23,14 @@ import * as skill$0 from "../skill/models.js";
 import * as $models from "./models.js";
 
 /**
+ * AddOrg turns the organization's skill on for the bots of t, at the
+ * version that was shown.
+ */
+export function AddOrg(org: string, id: string, seen: string, t: skill$0.Target): $CancellablePromise<void> {
+    return $Call.ByID(1769845223, org, id, seen, t);
+}
+
+/**
  * AddPreviewed keeps what Preview showed as from, by its Seen. What was
  * not shown is refused as changed.
  */
@@ -84,6 +92,21 @@ export function Give(id: string, t: skill$0.Target): $CancellablePromise<skill$0
 }
 
 /**
+ * GiveOrg changes who the organization's skill reaches.
+ */
+export function GiveOrg(org: string, id: string, t: skill$0.Target): $CancellablePromise<void> {
+    return $Call.ByID(3916364077, org, id, t);
+}
+
+/**
+ * OrgReferences answers every organization's skill turned on. One that
+ * cannot be read is answered all the same, with its State.
+ */
+export function OrgReferences(): $CancellablePromise<$models.ReferredSkill[] | null> {
+    return $Call.ByID(864355200);
+}
+
+/**
  * OwnBots answers which of ids are bots of the person's own, which alone
  * are given these skills.
  */
@@ -100,6 +123,13 @@ export function Preview($from: $models.Import): $CancellablePromise<$models.Skil
 }
 
 /**
+ * PreviewOrg answers the organization's skill as it is in use now.
+ */
+export function PreviewOrg(org: string, id: string): $CancellablePromise<$models.OrgPreview> {
+    return $Call.ByID(2925288306, org, id);
+}
+
+/**
  * Public answers the public list, read again where the last read is
  * old enough. A read that fails answers the last one.
  */
@@ -113,6 +143,13 @@ export function Public(): $CancellablePromise<$models.PublicSkills> {
  */
 export function ReadPublic(): $CancellablePromise<void> {
     return $Call.ByID(3965672013);
+}
+
+/**
+ * RemoveOrg turns the organization's skill off for all.
+ */
+export function RemoveOrg(org: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(1929759566, org, id);
 }
 
 /**
@@ -135,6 +172,14 @@ export function Switch(id: string, bot: string, on: boolean): $CancellablePromis
  */
 export function SwitchAll(id: string, on: boolean): $CancellablePromise<skill$0.Skill> {
     return $Call.ByID(2138260287, id, on);
+}
+
+/**
+ * TakeOrgVersion has the bots given the skill read the version in use,
+ * which the person was shown.
+ */
+export function TakeOrgVersion(org: string, id: string, seen: string): $CancellablePromise<void> {
+    return $Call.ByID(930103577, org, id, seen);
 }
 
 /**

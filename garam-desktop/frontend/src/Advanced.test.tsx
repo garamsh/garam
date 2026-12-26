@@ -226,6 +226,9 @@ it("says nothing of a version it brings until it is ready, and changes to it at 
   both(c);
   expect(await screen.findByText("Downloading and checking it…")).toBeDefined();
   expect(screen.queryByText("New version 0.1.1")).toBeNull();
+  // The screen says so before the effect that asks for the version has
+  // run, and until then `done` answers nothing.
+  await waitFor(() => expect(c.prepareUpdate).toHaveBeenCalled());
 
   await act(async () => done(ready({ urgent: "a hole" })));
   expect(screen.getByText("New version 0.1.1")).toBeDefined();

@@ -254,15 +254,30 @@ func (e *environment) installChart() {
 	e.mustKubectl("-n", releaseNS, "create", "secret", "generic", "garam-connector-registration",
 		"--from-literal=token="+minted.RegistrationToken)
 
-	values := filepath.Join(e.dist, "values.yaml")
-	Expect(os.WriteFile(values, []byte(e.values()), 0o600)).To(Succeed())
-	_, err = sh(e.operatorDir, []string{"KUBECONFIG=" + e.kubeconfig}, "", e.helmBin, "install", releaseName,
-		filepath.Join("deploy", "charts", "garam-connector"), "-n", releaseNS, "-f", values, "--wait", "--timeout", "5m")
+	Expect(os.WriteFile(e.valuesFile(), []byte(e.values()), 0o600)).To(Succeed())
+	e.helm("install")
+	e.installedAt = time.Now()
+}
+
+// setMachineListener upgrades the release to name the reference server as garam's machine listener, which
+// puts each Bot garam declared on garam's controller binding.
+func (e *environment) setMachineListener() {
+	garam := "https://" + e.refIP + ":443"
+	e.helm("upgrade", "--set", "connector.garamMachine.url="+garam, "--set", "connector.garamMachine.origin="+garam)
+}
+
+func (e *environment) valuesFile() string { return filepath.Join(e.dist, "values.yaml") }
+
+// helm installs or upgrades the release from the suite's values.
+func (e *environment) helm(verb string, extra ...string) {
+	GinkgoHelper()
+	args := append([]string{verb, releaseName, filepath.Join("deploy", "charts", "garam-connector"),
+		"-n", releaseNS, "-f", e.valuesFile(), "--wait", "--timeout", "5m"}, extra...)
+	_, err := sh(e.operatorDir, []string{"KUBECONFIG=" + e.kubeconfig}, "", e.helmBin, args...)
 	if err != nil {
 		e.diagnose()
 	}
 	Expect(err).NotTo(HaveOccurred())
-	e.installedAt = time.Now()
 }
 
 // diagnose writes what the cluster and the stand-ins hold to the log, since the run removes them when it

@@ -111,7 +111,7 @@ func TestDeleteErrandBot_RemovesItsFoldersForGood(t *testing.T) {
 	client := place.New(nil)
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
-	require.NoError(t, client.DeclareErrand(t.Context(), "errand-1", "mira", "a soul", "instructions"))
+	require.NoError(t, client.DeclareErrand(t.Context(), "errand-1", "mira", "a soul", "instructions", ""))
 
 	require.ErrorIs(t, client.DeleteErrandBot(t.Context(), "mira"), place.ErrOwnerConflict)
 	require.NoError(t, client.DeleteErrandBot(t.Context(), "errand-1"))

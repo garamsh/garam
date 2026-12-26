@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/garamsh/garam/garam-desktop/internal/errand"
+	"github.com/garamsh/garam/garam-desktop/internal/outside"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
@@ -35,9 +36,10 @@ func (k errandKeys) DayLimits(ctx context.Context, bot string) (string, error) {
 	return k.secrets.DayLimits(ctx, bot)
 }
 
-// errandBots reads the errands' Bots by the owner's bot each does them
-// for, whose model keys they are given.
-func errandBots(workspaces errand.Repository) func(context.Context) (map[string][]string, error) {
+// errandBots reads the confined Bots, of errands and of requests from
+// outside, by the owner's bot each works for, whose model keys they are
+// given.
+func errandBots(workspaces errand.Repository, requests outside.Repository) func(context.Context) (map[string][]string, error) {
 	return func(ctx context.Context) (map[string][]string, error) {
 		kept, err := workspaces.Workspaces(ctx)
 		if err != nil {
@@ -46,6 +48,13 @@ func errandBots(workspaces errand.Repository) func(context.Context) (map[string]
 		bots := map[string][]string{}
 		for _, w := range kept {
 			bots[w.BotName] = append(bots[w.BotName], w.Name)
+		}
+		records, err := requests.All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range records {
+			bots[r.Bot] = append(bots[r.Bot], r.Name)
 		}
 		return bots, nil
 	}

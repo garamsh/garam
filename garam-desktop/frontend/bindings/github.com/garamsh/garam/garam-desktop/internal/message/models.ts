@@ -166,6 +166,18 @@ export interface Entry {
     "standing"?: Standing;
 
     /**
+     * Outside is the request from outside that started the automation
+     * this message is the firing of (ADR-0428), empty for none. It is
+     * material and never the owner's words, which Body holds alone.
+     */
+    "outside"?: string;
+
+    /**
+     * OutsideCut says the request was longer than Outside holds.
+     */
+    "outsideCut"?: boolean;
+
+    /**
      * Files lists what the message carries: name, type and size of each
      * attached file, in the order they were attached. Their bytes are
      * read through MessageService.MessageFile.
@@ -350,6 +362,18 @@ export interface Mail {
     "standing"?: Standing;
 
     /**
+     * Outside is the request from outside that started the automation
+     * this message is the firing of (ADR-0428), empty for none. It is
+     * material and never the owner's words, which Body holds alone.
+     */
+    "outside"?: string;
+
+    /**
+     * OutsideCut says the request was longer than Outside holds.
+     */
+    "outsideCut"?: boolean;
+
+    /**
      * Files lists what the message carries: name, type and size of each
      * attached file, in the order they were attached. Their bytes are
      * read through MessageService.MessageFile.
@@ -399,6 +423,18 @@ export interface Message {
      * (ADR-0321).
      */
     "standing"?: Standing;
+
+    /**
+     * Outside is the request from outside that started the automation
+     * this message is the firing of (ADR-0428), empty for none. It is
+     * material and never the owner's words, which Body holds alone.
+     */
+    "outside"?: string;
+
+    /**
+     * OutsideCut says the request was longer than Outside holds.
+     */
+    "outsideCut"?: boolean;
 
     /**
      * Files lists what the message carries: name, type and size of each

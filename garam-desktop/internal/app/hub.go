@@ -37,6 +37,9 @@ import (
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	orgpolicysqlite "github.com/garamsh/garam/garam-desktop/internal/orgpolicy/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/outside"
+	outsidedaemon "github.com/garamsh/garam/garam-desktop/internal/outside/daemon"
+	outsidesqlite "github.com/garamsh/garam/garam-desktop/internal/outside/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	participantdaemon "github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
@@ -108,6 +111,10 @@ type Hub struct {
 	Errands *errand.Service
 	// PersonalRemovals are HubParts.PersonalRemovals as the hub holds them.
 	PersonalRemovals *PersonalRemovals
+	// SweepRequests removes the confined Bots of requests from outside
+	// that an earlier run left. It is run once, when no other app has
+	// this hub.
+	SweepRequests func(context.Context)
 }
 
 // HubParts is what the hub is given from outside it.
@@ -230,7 +237,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		}))
 	applications := &Applications{}
 	runs := engines{Client: parts.Daemon, participants: participants, keys: secretRepository, grants: permissions, gateway: parts.EgressDir}
-	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon), parts.Now,
+	// A request from outside is done by a confined Bot, which what is made
+	// after the messages goes into.
+	requestBots := outsidesqlite.New(db)
+	requests := outside.New(messagedaemon.New(parts.Daemon), kept, requestBots, parts.Now)
+	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
 		message.WithRegistrar(applications), message.WithEngines(runs))
 	platform2 := parts.Registered
 	if platform2 == nil {
@@ -298,7 +309,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				_, _, registered, err := registrations.Registration(ctx, bot)
 				return registered, err
 			}),
-			secret.WithErrands(errandBots(workspaces)),
+			secret.WithErrands(errandBots(workspaces, requestBots)),
 			secret.WithClock(parts.Now))...)
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, runs, parts.Now)
 	if err != nil {
@@ -360,6 +371,12 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		errands = errand.NewService(parts.Errands, erranddaemon.New(parts.Daemon), errandKeys{secrets: secrets, usage: usage}, workspaces, errand.NewName)
 		served = append(served, bottooldaemon.WithErrands(errands))
 	}
+	served = append(served, bottooldaemon.WithOutside(requests))
+	requests.Fill(outside.Parts{
+		Owners: requestOwners{engines: runs, bots: registeredBots{registered}, errands: errands},
+		Place:  outsidedaemon.New(parts.Daemon), Keys: errandKeys{secrets: secrets, usage: usage},
+		Automations: automations, Name: errand.NewName,
+	})
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
 		restricted, toolOptions...)},
 		participants, parts.Daemon, parts.Sleep, served...)
@@ -388,6 +405,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Errands:          errands,
 		PersonalRemovals: parts.PersonalRemovals,
 		Tools:            tools,
+		SweepRequests: func(ctx context.Context) {
+			if parts.Daemon != nil {
+				sweepRequests(ctx, requests, parts.Sleep)
+			}
+		},
 	}, nil
 }
 

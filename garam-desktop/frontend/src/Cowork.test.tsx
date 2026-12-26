@@ -1778,3 +1778,38 @@ test("nobody is said to have left the person's own space", async () => {
   await screen.findByLabelText("Add an attendee");
   expect(screen.queryByText("Former member")).toBeNull();
 });
+
+test("lists an organization's files wherever they lie, under Files", async () => {
+  show(
+    fakeCowork(
+      [
+        coworkNode("Budget", NodeType.NodePage),
+        coworkNode("Budget/prices.xlsx", NodeType.NodeFile),
+        coworkNode("logo.png", NodeType.NodeFile),
+      ],
+      "server",
+    ),
+    "Acme",
+    "o1",
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Files" }));
+
+  const heading = await screen.findByRole("heading", { name: "Files" });
+  const main = within(heading.closest("div.min-h-full") as HTMLElement);
+  expect(
+    main.getByRole("button", { name: /prices\.xlsx.*Budget/ }),
+  ).toBeTruthy();
+  expect(main.getByRole("button", { name: /logo\.png/ })).toBeTruthy();
+  expect(main.queryByRole("button", { name: /^Budget/ })).toBeNull();
+});
+
+test("says there is no file yet where an organization has none", async () => {
+  show(
+    fakeCowork([coworkNode("Readme", NodeType.NodePage)], "server"),
+    "Acme",
+    "o1",
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Files" }));
+
+  expect(await screen.findByText("No files yet")).toBeTruthy();
+});

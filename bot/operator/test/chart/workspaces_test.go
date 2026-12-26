@@ -134,6 +134,7 @@ func TestChart_ServesTheBotsWorkspacesOnlyWhereANamespaceIsSet(t *testing.T) {
 		"--max-dials=256",
 		"--bot-harness-context=search",
 		"--pod-workspace-enforces-egress=true",
+		"--pod-workspace-grow-disk=false",
 		"--pod-egress-llm-url=https://gateway.example",
 		"--pod-tool-proxy-url=https://tools.example",
 		"--pod-workspace-egress=10.96.0.10/32/udp/53,10.30.0.0/24/tcp/8443-8444",
@@ -225,6 +226,9 @@ func TestChart_GrantsTheConnectorThePodProvidersRightsInTheWorkspaceNamespaceAlo
 // (TestChart_RendersNoClusterRightButTheDefinitionsReadAndNoInboundPathFromOutside).
 func TestChart_GrantsTheConnectorTheStorageClassesReadAloneWhereGrowDiskIsOn(t *testing.T) {
 	objects := render(t, append(slices.Clone(workspaceValues), "--set=workspaces.pod.growDisk=true")...)
+	if args := workspaceArgs(t, objects); !slices.Contains(args, "--pod-workspace-grow-disk=true") {
+		t.Errorf("the connector's arguments = %q, want it told to read the storage classes", args)
+	}
 	name := releaseName + "-connector-storage-classes"
 	ownRoles := []string{"ClusterRole " + name, "ClusterRoleBinding " + name}
 	if found := beyondDefinitionsRead(objects); !slices.Equal(found, ownRoles) {

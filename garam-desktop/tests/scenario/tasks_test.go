@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/egresssocket"
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
@@ -65,11 +66,13 @@ func TestTasks_ASubscriptionBotWorksThemInItsOwnersChatAndAFiringIsHeld(t *testi
 	require.NoError(t, err)
 	assert.Equal(t, participant.OwnerID, kept.RequestedBy.ID)
 	assert.Equal(t, "chat/"+task.id, kept.Origin)
-	asked := s.call(t, mira.ID, bottool.AskOwner, map[string]string{"question": "Today?"})
+	asked := s.call(t, mira.ID, hubtool.AskInChat, map[string]any{
+		"kind": "choose", "question": "Today?", "choices": []map[string]string{{"label": "Yes"}},
+	})
 	require.False(t, asked.IsError, text(t, asked))
-	waiting, err := s.hub.Tasks.Tasks(ctx, participant.OwnerID)
+	waiting, err := s.hub.Cards.OpenCards(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, 1, waiting.Counts.Yours, "the question waits on the owner")
+	require.Len(t, waiting, 1, "the question waits on the owner")
 	s.end(t, mira.ID, task.id, "")
 	s.idle(t, noor.ID)
 

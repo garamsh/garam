@@ -5,6 +5,8 @@
 //   node update-manifest.mjs make <version> <date> <facts.json> <files-dir> <archive>
 //   node update-manifest.mjs archive <update.json> <dir>
 //   node update-manifest.mjs check <update.json> <files-dir> <tar-listing> <tar>
+//   node update-manifest.mjs packages <update.json> <dir>
+//   node update-manifest.mjs check-packages <packages.json> <update.json> <dir>
 //
 // `facts` puts together what each module's cmd/release-facts printed, the
 // runner protocols and the data forms, and what packaging/release.json
@@ -14,7 +16,9 @@
 // nothing. `archive` holds the manifest against the rules `make` has and
 // prints the name of the archive in <dir> where its size and hash hold.
 // `check` holds an unpacked archive, its listing and the tar itself
-// against the manifest.
+// against the manifest. `packages` prints the packages.json of the
+// packages in <dir>, of the version the manifest is of, and nothing
+// where it holds none. `check-packages` holds one against <dir>.
 import { createHash } from "node:crypto";
 import {
   closeSync,
@@ -274,6 +278,33 @@ export function check({ manifest, dir, listing, tar }) {
   endsAsMade(manifest, tar);
 }
 
+// packageNames are the package files of a version, by their format.
+const packageNames = (version) => ({
+  arch: `garam-${version}-x86_64.pkg.tar.zst`,
+  deb: `garam_${version}_amd64.deb`,
+  rpm: `garam-${version}.x86_64.rpm`,
+});
+
+// packagesIn is what packages.json says of the packages in `dir`, and
+// undefined where it holds none.
+export function packagesIn({ version }, dir) {
+  const names = packageNames(versionOf(version, "the version"));
+  const packages = Object.entries(names).flatMap(([format, name]) => {
+    const path = join(dir, name);
+    const stat = lstatSync(path, { throwIfNoEntry: false });
+    if (stat === undefined) return [];
+    if (!stat.isFile()) throw new Error(`${name} is no regular file`);
+    return [{ format, name, size: stat.size, sha256: digest(path) }];
+  });
+  if (packages.length === 0) return undefined;
+  return { ...TARGET, version, packages };
+}
+
+export function checkPackages(said, manifest, dir) {
+  if (JSON.stringify(said) !== JSON.stringify(packagesIn(manifest, dir)))
+    throw new Error("packages.json is not of the packages that lie here");
+}
+
 function main([verb, ...args]) {
   const read = (path) => JSON.parse(readFileSync(path, "utf8"));
   if (verb === "facts" && args.length === 3) {
@@ -301,8 +332,14 @@ function main([verb, ...args]) {
       listing: readFileSync(listing, "utf8"),
       tar,
     });
+  } else if (verb === "packages" && args.length === 2) {
+    const packages = packagesIn(read(args[0]), args[1]);
+    if (packages !== undefined)
+      process.stdout.write(`${JSON.stringify(packages, null, 2)}\n`);
+  } else if (verb === "check-packages" && args.length === 3) {
+    checkPackages(read(args[0]), read(args[1]), args[2]);
   } else {
-    throw new Error("takes facts, make, archive or check, as its head says");
+    throw new Error("takes one of the verbs its head names");
   }
 }
 

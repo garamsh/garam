@@ -168,7 +168,15 @@ test("draws the status a member reported, and none for one who reported nothing"
       [team("dev")],
       { dev: ["u/ann", "bot/kai"] },
       {
-        presence: async () => [{ who: "bot/kai", status: "online", doing: "" }],
+        presence: async () => [
+          {
+            who: "bot/kai",
+            status: "online",
+            doing: "",
+            judged: "",
+            reason: "",
+          },
+        ],
       },
     ),
   );
@@ -183,6 +191,32 @@ test("draws the status a member reported, and none for one who reported nothing"
   ).toBeDefined();
 });
 
+test("says why a cluster's bot is marked as not there", async () => {
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["bot/kai"] },
+      {
+        presence: async () => [
+          {
+            who: "bot/kai",
+            status: "offline",
+            doing: "",
+            judged: "Unknown",
+            reason: "PlaceUnreachable",
+          },
+        ],
+      },
+    ),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+
+  const rows = await screen.findByRole("list", { name: "Members" });
+  expect(
+    await within(rows).findByRole("img", { name: "Place offline" }),
+  ).toBeDefined();
+});
+
 test("draws a bot at work with the mark that turns", async () => {
   show(
     acme(
@@ -190,7 +224,13 @@ test("draws a bot at work with the mark that turns", async () => {
       { dev: ["bot/kai"] },
       {
         presence: async () => [
-          { who: "bot/kai", status: "working", doing: "" },
+          {
+            who: "bot/kai",
+            status: "working",
+            doing: "",
+            judged: "",
+            reason: "",
+          },
         ],
       },
     ),

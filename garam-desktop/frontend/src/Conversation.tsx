@@ -491,7 +491,10 @@ export function Conversation({
               kind="bot"
               status={row.status}
               size={CHAT_FACE}
-              label={row.status ? t(`team.status.${row.status}`) : ""}
+              label={
+                row.statusLabel ??
+                (row.status ? t(`team.status.${row.status}`) : "")
+              }
             >
               <HubAvatar id={other.id} size={CHAT_FACE} />
             </StatusFace>
@@ -512,7 +515,11 @@ export function Conversation({
                 )}
               </h1>
               <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                <ChatWhose whose={row} />
+                {row.gone && other.name !== t("chat.gone") ? (
+                  t("chat.gone")
+                ) : (
+                  <ChatWhose whose={row} />
+                )}
               </p>
             </div>
           </div>

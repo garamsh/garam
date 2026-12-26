@@ -44,6 +44,19 @@ type brings struct {
 	ends  map[string]error
 	asked []string
 	pc    update.PC
+	// packages answers what bringing or installing a version's package
+	// ends in, and installed are those installed.
+	packages  map[string]error
+	installed []string
+}
+
+func (b *brings) BringPackage(_ context.Context, _ update.PC, version string) error {
+	return b.packages[version]
+}
+
+func (b *brings) InstallPackage(_ context.Context, _ update.PC, version string) error {
+	b.installed = append(b.installed, version)
+	return b.packages[version]
 }
 
 func (b *brings) Bring(_ context.Context, pc update.PC, version string) (versions.Manifest, error) {
@@ -74,6 +87,14 @@ func allowed(part versions.PartReport) *launcher {
 	return &launcher{report: versions.Report{Allowed: true, Folder: "/versions", SystemPart: 3, App: part}}
 }
 
+func TestPrepareUpdate_SaysWhatAPressEnds(t *testing.T) {
+	for _, cuts := range []bool{true, false} {
+		got, err := service(t, allowed(versions.PartReport{}), &brings{}, app.CutsWork(func(context.Context) bool { return cuts })).PrepareUpdate(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, cuts, got.CutsWork)
+	}
+}
+
 func TestPrepareUpdate(t *testing.T) {
 	date := versionstest.Manifest("0.1.0").Date
 	down := errors.New("down")
@@ -81,6 +102,7 @@ func TestPrepareUpdate(t *testing.T) {
 		name  string
 		part  versions.PartReport
 		ends  map[string]error
+		pack  error
 		want  app.PreparedUpdate
 		err   error
 		asked []string
@@ -90,7 +112,10 @@ func TestPrepareUpdate(t *testing.T) {
 		{name: "a release between first", ends: map[string]error{"0.2.0": update.ErrBetween}, asked: []string{"0.2.0", "0.1.2"}, want: app.PreparedUpdate{Version: "0.1.2", Date: date, Urgent: "a hole"}},
 		{name: "none that was undone", part: versions.PartReport{Refused: []string{"0.2.0"}}, asked: []string{"0.1.2"}, want: app.PreparedUpdate{Version: "0.1.2", Date: date, Urgent: "a hole"}},
 		{name: "none below one that ran", part: versions.PartReport{Highest: "0.2.0", Refused: []string{"0.2.0"}}},
-		{name: "a newer system part", ends: map[string]error{"0.2.0": update.ErrSystemPart}, asked: []string{"0.2.0"}, want: app.PreparedUpdate{Version: "0.2.0", Package: app.PackageSystem}},
+		{name: "a newer system part", ends: map[string]error{"0.2.0": update.ErrSystemPart}, asked: []string{"0.2.0"}, want: app.PreparedUpdate{Version: "0.2.0", Date: date, Urgent: "a hole", AsksPassword: true}},
+		{name: "a newer system part, whose package is not downloaded", ends: map[string]error{"0.2.0": update.ErrSystemPart}, pack: update.ErrDownload, asked: []string{"0.2.0"}, err: update.ErrDownload},
+		{name: "a newer system part, whose release lists no package", ends: map[string]error{"0.2.0": update.ErrSystemPart}, pack: update.ErrNone, asked: []string{"0.2.0"}, want: app.PreparedUpdate{Version: "0.2.0", Package: app.PackageSystem}},
+		{name: "a newer system part on a PC that installs none from the app", ends: map[string]error{"0.2.0": update.ErrSystemPart}, pack: update.ErrSystemPart, asked: []string{"0.2.0"}, want: app.PreparedUpdate{Version: "0.2.0", Package: app.PackageSystem}},
 		{name: "a key that expired", ends: map[string]error{"0.2.0": update.ErrKey}, asked: []string{"0.2.0"}, want: app.PreparedUpdate{Version: "0.2.0", Package: app.PackageKey}},
 		{name: "a home that runs nothing", ends: map[string]error{"0.2.0": update.ErrBarred}, asked: []string{"0.2.0"}, want: app.PreparedUpdate{Version: "0.2.0", Package: app.PackageRuns}},
 		{name: "one that does not start here", ends: map[string]error{"0.2.0": update.ErrRuns}, asked: []string{"0.2.0"}, want: app.PreparedUpdate{Version: "0.2.0", Package: app.PackageStart}},
@@ -99,13 +124,13 @@ func TestPrepareUpdate(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b := &brings{ends: tt.ends}
+			b := &brings{ends: tt.ends, packages: map[string]error{"0.2.0": tt.pack}}
 			l := allowed(tt.part)
 			got, err := service(t, l, b).PrepareUpdate(t.Context())
 			require.ErrorIs(t, err, tt.err)
 			assert.Equal(t, tt.want, got)
 			assert.Equal(t, tt.asked, b.asked)
-			if got.Version != "" && got.Package == "" {
+			if got.Version != "" && got.Package == "" && !got.AsksPassword {
 				assert.Equal(t, []string{got.Version}, l.brought)
 			} else {
 				assert.Empty(t, l.brought, "the one before may be all there is")
@@ -117,6 +142,20 @@ func TestPrepareUpdate(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestInstallUpdate(t *testing.T) {
+	l, b := allowed(versions.PartReport{}), &brings{packages: map[string]error{"0.2.0": update.ErrPassword}}
+	s := service(t, l, b)
+	require.ErrorIs(t, s.InstallUpdate(t.Context(), "0.2.0"), update.ErrPassword)
+	require.NoError(t, s.InstallUpdate(t.Context(), "0.1.2"))
+	// The system's update brought it meanwhile, so nothing is asked.
+	l.report.Package = "0.2.0"
+	require.NoError(t, s.InstallUpdate(t.Context(), "0.2.0"))
+	assert.Equal(t, []string{"0.2.0", "0.1.2"}, b.installed)
+	l.report.Allowed = false
+	require.Error(t, s.InstallUpdate(t.Context(), "0.3.0"))
+	assert.Len(t, b.installed, 2)
 }
 
 func TestPrepareUpdate_BringsNothingWhereTheAppMayNot(t *testing.T) {

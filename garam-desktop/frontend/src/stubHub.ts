@@ -126,6 +126,9 @@ export const stubHub: HubCore = {
   prepareUpdate: async () => {
     throw new Error("no hub");
   },
+  installUpdate: async () => {
+    throw new Error("no hub");
+  },
   wentBackFrom: async () => "",
   tryUpdateAgain: async () => {
     throw new Error("no hub");

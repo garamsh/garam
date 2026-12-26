@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -71,7 +72,15 @@ func (s *service) Sync(ctx context.Context) error {
 		// A registration a seat speaks for, or once did, is not read by
 		// the routes of before: a seat list that cannot be read leaves it
 		// as it is.
-		if r.State == StateEnded || r.Seat != "" || claimed[r.ID] {
+		if r.Seat != "" || claimed[r.ID] {
+			continue
+		}
+		if r.State == StateEnded {
+			if r.Aside && r.Disconnected {
+				if err := s.comeBack(ctx, r); err != nil {
+					failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("connect the registered bot %q again", r.Name)))
+				}
+			}
 			continue
 		}
 		if err := s.sync(ctx, r); err != nil {
@@ -106,6 +115,30 @@ func (s *service) sync(ctx context.Context, r Registration) error {
 		return s.repository.Save(ctx, r)
 	}
 	return errorx.New(errorx.KindUnavailable, fmt.Sprintf("the organization answered the state %q", remote.State))
+}
+
+// comeBack connects again a registration set aside, once garam answers
+// it active with its SOUL, which it answers to the owner alone: the
+// account signed in may be another member's. A read that fails says that
+// this account cannot read it, so nothing changes and nothing is
+// reported.
+func (s *service) comeBack(ctx context.Context, r Registration) error {
+	remote, err := s.platform.Get(ctx, r.Organization, r.Slug)
+	if err != nil || remote.Slug != r.Slug {
+		return nil
+	}
+	switch {
+	case remote.State == StateEnded:
+		r.Aside = false
+		return s.repository.Save(ctx, r)
+	case remote.State != StateActive || remote.SOUL == "":
+		return nil
+	}
+	r.State, r.EndedAt, r.Disconnected, r.Halted, r.Aside = StateRequested, time.Time{}, false, false, false
+	if err := s.repository.Save(ctx, r); err != nil {
+		return err
+	}
+	return s.activate(ctx, r, remote)
 }
 
 // tell tells the organization what of the bot changed on this PC since
@@ -284,6 +317,8 @@ func (s *service) Leave(ctx context.Context, organization string) error {
 		if r.Organization != organization || r.State == StateEnded {
 			continue
 		}
+		// What a seat holds comes back with the seat.
+		r.Aside = r.Seat == ""
 		if err := s.unlink(ctx, r); err != nil {
 			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("end the registered bot %q", r.Name)))
 		}

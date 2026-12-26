@@ -40,8 +40,9 @@ func TestRegistration_KeepsThatItsBotIsGoneAndWhatOfItsMemoryMoved(t *testing.T)
 	got, err := r.Get(t.Context(), "r1")
 	require.NoError(t, err)
 	require.False(t, got.Gone)
+	require.False(t, got.Aside)
 
-	got.Gone = true
+	got.Gone, got.Aside = true, true
 	require.NoError(t, r.Save(t.Context(), got))
 	for _, version := range []int{1, 3} {
 		require.NoError(t, r.KeepMoved(t.Context(), "r1", registeredbot.MovedPage{ID: "p", Version: version}))
@@ -50,10 +51,35 @@ func TestRegistration_KeepsThatItsBotIsGoneAndWhatOfItsMemoryMoved(t *testing.T)
 	got, err = r.Get(t.Context(), "r1")
 	require.NoError(t, err)
 	assert.True(t, got.Gone)
+	assert.True(t, got.Aside)
 	moved, err := r.MovedMemory(t.Context(), "r1")
 	require.NoError(t, err)
 	assert.Equal(t, map[string]int{"p": 3}, moved)
 	other, err := r.MovedMemory(t.Context(), "r2")
 	require.NoError(t, err)
 	assert.Empty(t, other)
+}
+
+// A Sync saves what it read, which may be from before the owner started
+// the bot.
+func TestRegistration_IsHeldUntilReleasedAndSaveDoesNotWriteIt(t *testing.T) {
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	r := sqlite.New(db)
+	require.NoError(t, r.Add(t.Context(), registeredbot.Registration{
+		ID: "r1", Organization: "acme", Slug: "s", Name: "Scout", State: registeredbot.StateEnded,
+	}))
+	_, err = db.Exec("UPDATE registered_bots SET held = 1")
+	require.NoError(t, err)
+	stale, err := r.Get(t.Context(), "r1")
+	require.NoError(t, err)
+	require.True(t, stale.Held)
+
+	require.NoError(t, r.Unhold(t.Context(), "r1"))
+	require.NoError(t, r.Save(t.Context(), stale))
+
+	got, err := r.Get(t.Context(), "r1")
+	require.NoError(t, err)
+	assert.False(t, got.Held)
 }

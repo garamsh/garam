@@ -6,7 +6,6 @@ export type {
     BotUsage,
     Joined,
     Member,
-    Organization,
     Overview,
     Presence,
     Seat,

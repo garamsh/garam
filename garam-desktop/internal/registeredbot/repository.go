@@ -12,8 +12,10 @@ type Repository interface {
 	List(ctx context.Context) ([]Registration, error)
 	// ByBot answers the registration whose local bot is bot.
 	ByBot(ctx context.Context, bot string) (Registration, bool, error)
-	// Save replaces what is kept of r.ID except its SOUL.
+	// Save replaces what is kept of r.ID except its SOUL and Held.
 	Save(ctx context.Context, r Registration) error
+	// Unhold clears Held of the registration id.
+	Unhold(ctx context.Context, id string) error
 	// Delivered says whether the organization's mail remote reached
 	// the registration's bot.
 	Delivered(ctx context.Context, registration, remote string) (bool, error)

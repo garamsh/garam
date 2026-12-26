@@ -24,12 +24,14 @@ export interface SeatAcceptance {
 
 // What accepting a seat asks for and says (ADR-0394 decision 6): the
 // bot, the AI and what the organization will see. The app lists the
-// accounts a seat's bot may run on.
+// accounts a seat's bot may run on; with none it says so and leads to
+// where one is added.
 export function AcceptSeatDialog({
   organization,
   bots,
   accounts,
   developerMode,
+  addAccount,
   accept,
   close,
 }: {
@@ -38,22 +40,25 @@ export function AcceptSeatDialog({
   accounts: SeatAccount[];
   // A PC in developer mode accepts no seat.
   developerMode?: boolean;
+  // Goes to where the app's AI accounts are added.
+  addAccount: () => void;
   accept: (choice: SeatAcceptance) => Promise<unknown>;
   close: (done: boolean) => void;
 }) {
   const t = useT();
   const [bot, setBot] = useState("");
-  const [account, setAccount] = useState(accounts[0]?.id ?? "");
+  const [account, setAccount] = useState<string>();
   const [model, setModel] = useState("");
   const [more, setMore] = useState(false);
   const details = useId();
-  const chosen = accounts.find((one) => one.id === account);
+  // The first until one is picked, also where it came after the window.
+  const chosen = accounts.find((one) => one.id === account) ?? accounts[0];
   return (
     <SeatDialog
       title={t("seat.accept.title", { organization })}
       action={t("seat.accept.action")}
       complete={!developerMode && chosen !== undefined}
-      run={() => accept({ bot, account, model })}
+      run={() => accept({ bot, account: chosen!.id, model })}
       close={close}
     >
       <Field label={t("seat.accept.bot")}>
@@ -65,17 +70,33 @@ export function AcceptSeatDialog({
           options={bots}
         />
       </Field>
-      <Field label={t("seat.accept.account")}>
-        <Pick
-          label={t("seat.accept.account")}
-          value={account}
-          choose={(next) => {
-            setAccount(next);
-            setModel("");
-          }}
-          options={accounts}
-        />
-      </Field>
+      {chosen ? (
+        <Field label={t("seat.accept.account")}>
+          <Pick
+            label={t("seat.accept.account")}
+            value={chosen.id}
+            choose={(next) => {
+              setAccount(next);
+              setModel("");
+            }}
+            options={accounts}
+          />
+        </Field>
+      ) : (
+        <div className="flex flex-col items-start gap-1.5">
+          <p className="text-sm text-muted-foreground">
+            {t("seat.accept.noAccount")}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={addAccount}
+          >
+            {t("seat.accept.addAccount")}
+          </Button>
+        </div>
+      )}
       {chosen?.subscription && (
         <p className="-mt-2.5 text-xs text-muted-foreground">
           {t("seat.accept.codex")}

@@ -214,12 +214,14 @@ func TestPlaceService_TellsWhatGoesOnForABotThatItWasPausedOrStarted(t *testing.
 	told.told = nil
 	_, err := service.Stop(t.Context(), "mira", place.StopNow)
 	require.NoError(t, err)
-	require.NoError(t, service.Start(t.Context(), "mira"))
+	_, err = service.Start(t.Context(), "mira")
+	require.NoError(t, err)
 	assert.Equal(t, []string{"paused mira", "touch"}, told.told)
 
 	_, err = service.Stop(t.Context(), "nobody", place.StopNow)
 	require.Error(t, err)
-	require.Error(t, service.Start(t.Context(), "nobody"))
+	_, err = service.Start(t.Context(), "nobody")
+	require.Error(t, err)
 	assert.Len(t, told.told, 2, "nothing is told of what did not happen")
 }
 

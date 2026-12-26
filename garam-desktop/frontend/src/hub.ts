@@ -410,6 +410,9 @@ export const hubCore = {
   checkUpdate: async () => await UpdateService.CheckUpdate(),
   // Downloads and checks that release, for as long as it takes.
   prepareUpdate: async () => await UpdateService.PrepareUpdate(),
+  // Installs the package of a release that asks for the password.
+  installUpdate: async (version: string) =>
+    await UpdateService.InstallUpdate(version),
   // Answers the version that did not start here and that the one before
   // runs in place of, or "".
   wentBackFrom: async () => await UpdateService.WentBackFrom(),

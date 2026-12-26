@@ -41,6 +41,10 @@ type Presence struct {
 	// Doing is the title of the page a bot is working on, empty where the
 	// platform does not tell the account.
 	Doing string
+	// Judged and Reason are what garam judges of a bot on a cluster
+	// (ADR-0197), from which Status is read; empty for anyone else.
+	Judged string
+	Reason string
 }
 
 // Teams lists every team of org the signed-in person may read.
@@ -107,7 +111,8 @@ func (c *Client) TeamMembers(ctx context.Context, org, id string) ([]string, err
 }
 
 // TeamBots lists org's bots, then the personal bots registered with
-// it.
+// it, then the bots placed on its clusters that the account may chat
+// with, each once.
 func (c *Client) TeamBots(ctx context.Context, org string) ([]TeamBot, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
@@ -141,6 +146,22 @@ func (c *Client) TeamBots(ctx context.Context, org string) ([]TeamBot, error) {
 	for _, b := range registered.JSON200.Bots {
 		bots = append(bots, TeamBot{ID: b.Grn, Name: b.Name})
 	}
+	placed, err := c.ChatBots(ctx, org)
+	// A garam of before has no such route, and one that may not chat is
+	// refused it: the others are still listed.
+	code, _, _ := errorx.CodeOf(err)
+	if err != nil && code != codeUnsupported && errorx.KindOf(err) != errorx.KindPermissionDenied {
+		return nil, err
+	}
+	listed := make(map[string]bool, len(bots))
+	for _, b := range bots {
+		listed[b.ID] = true
+	}
+	for _, b := range placed {
+		if !listed[b.GRN] {
+			bots = append(bots, TeamBot{ID: b.GRN, Name: b.Name})
+		}
+	}
 	return bots, nil
 }
 
@@ -169,7 +190,59 @@ func (c *Client) Presence(ctx context.Context, org string) ([]Presence, error) {
 		}
 		out = append(out, one)
 	}
-	return out, nil
+	return c.withPlaced(ctx, api, org, out), nil
+}
+
+// withPlaced adds how each bot on a cluster stands, which reports no
+// presence of its own: online where it can take a message, and still
+// working where its presence says so, else offline. Where the list of
+// them does not read, the presence is answered as it is.
+func (c *Client) withPlaced(ctx context.Context, api *platformsdk.ClientWithResponses, org string, out []Presence) []Presence {
+	resp, err := api.ListChatBotsWithResponse(ctx, org)
+	if err != nil || resp.JSON200 == nil {
+		return out
+	}
+	at := make(map[string]int, len(out))
+	for i, p := range out {
+		at[p.Who] = i
+	}
+	for _, b := range resp.JSON200.Bots {
+		a := b.Availability
+		if a == nil {
+			continue
+		}
+		i, reported := at[b.Grn]
+		if !reported {
+			i = len(out)
+			out = append(out, Presence{Who: b.Grn})
+		}
+		one := &out[i]
+		one.Judged, one.Reason = string(a.Status), a.Reason
+		switch {
+		case a.Status != platformsdk.ChatBotAvailabilityStatusTrue:
+			one.Status, one.Doing = string(platformsdk.Offline), ""
+		case one.Status != string(platformsdk.PresenceStateWorking):
+			one.Status = string(platformsdk.Online)
+		}
+	}
+	return out
+}
+
+// ReportOnline tells org that the signed-in person is here, which holds
+// for 90 seconds.
+func (c *Client) ReportOnline(ctx context.Context, org string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.ReportPresenceWithResponse(ctx, org, platformsdk.PresenceReport{Status: platformsdk.Online})
+	if err != nil {
+		return errorx.Wrap(err, "report being here", errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusNoContent {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
 }
 
 // CreateTeam makes a team of org, under the team whose GRN parent is

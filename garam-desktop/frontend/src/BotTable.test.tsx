@@ -28,7 +28,7 @@ const row = (name: string, stopped = false): BotRow => ({
 });
 
 const core = {
-  start: vi.fn(async () => {}),
+  start: vi.fn(async () => ({ notReconnected: false })),
   stop: vi.fn(async () => ({ afterCurrentUnsupported: false })),
 };
 
@@ -89,6 +89,29 @@ test("Choose all says some are picked, and a new choice drops the last failures"
   expect(screen.getAllByRole("alert")).toHaveLength(2);
   fireEvent.click(box("Choose b"));
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("says of a bot that started that it was not reconnected", async () => {
+  const start = vi.fn(async () => ({ notReconnected: true }));
+  render(
+    <BotTable
+      title="Bots"
+      held={{ org: "", screen: "bots" }}
+      rows={[row("a", true)]}
+      choose={() => {}}
+      core={{ ...core, start }}
+      changed={() => {}}
+    />,
+  );
+  fireEvent.click(box("Choose a"));
+
+  await act(async () =>
+    fireEvent.click(screen.getByRole("button", { name: "Start" })),
+  );
+
+  expect(screen.getByRole("alert").textContent).toContain(
+    "not reconnected to its organization",
+  );
 });
 
 test("Tab stops once on each row's name, Space picks and Enter opens", async () => {

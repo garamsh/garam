@@ -286,8 +286,8 @@ function Screens({ core }: { core: Core }) {
         ? `user:${person.name}`
         : undefined;
   const stars = useStoredStars(user && `${user}:stars`);
-  // The organizations this PC joined and the one it works in, as the
-  // core keeps them; absent until the core answers.
+  // The organizations of the account and the one worked in, as the core
+  // keeps them; absent until the core answers.
   const [overview, setOverview] = useState<Overview>();
   const readOrganizations = useCallback(
     () =>
@@ -300,6 +300,12 @@ function Screens({ core }: { core: Core }) {
   useEffect(() => {
     void readOrganizations();
   }, [readOrganizations, signedIn, keyringLocked]);
+  // One made or left on garam.sh is read on coming back from there.
+  useEffect(() => {
+    const read = () => void readOrganizations();
+    window.addEventListener("focus", read);
+    return () => window.removeEventListener("focus", read);
+  }, [readOrganizations]);
   // The keyring can be locked and unlocked outside the app at any time.
   useEffect(() => {
     let current = true;
@@ -521,6 +527,9 @@ function Screens({ core }: { core: Core }) {
   const signedInNow = () => {
     setSigningIn(false);
     setSignedIn(true);
+    // Another account may have signed in with no sign-out, which leaves
+    // nothing else here changed.
+    void readOrganizations();
     setDisconnected(undefined);
     setAccountFailure(undefined);
     // The language this account chose, which may be another than this
@@ -1393,6 +1402,7 @@ function Screens({ core }: { core: Core }) {
                       openLink={core.openLink}
                       openCowork={openCowork}
                       newBot={newBot}
+                      openAccounts={openAccounts}
                       composing={composing}
                       setComposing={setComposing}
                       openChat={(participant, message) => {

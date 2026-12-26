@@ -181,6 +181,41 @@ refused "a secret that is not the committed key's" 'nothing written'
 test ! -e "$work/c/update.json.sig" || fail 'a signature nobody can check was written'
 unset public
 
+# --- packages.json ---
+rm -rf "$work/c"
+cp -r "$work/out2" "$work/c"
+for name in garam-0.1.7-x86_64.pkg.tar.zst garam_0.1.7_amd64.deb garam-0.1.7.x86_64.rpm; do
+	echo "$name" >"$work/c/$name"
+done
+run check "$work/c"
+refused 'packages beside an update nobody signed' 'no update.json.sig'
+run sign "$work/c"
+accepted 'an update and its packages'
+node -e '
+const { deepStrictEqual } = require("assert");
+const { createHash } = require("crypto");
+const said = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+const of = (format, name) => ({ format, name, size: name.length + 1, sha256: createHash("sha256").update(`${name}\n`).digest("hex") });
+deepStrictEqual(said, {
+  product: "garam", system: "linux", architecture: "amd64", version: "0.1.7",
+  packages: [of("arch", "garam-0.1.7-x86_64.pkg.tar.zst"), of("deb", "garam_0.1.7_amd64.deb"), of("rpm", "garam-0.1.7.x86_64.rpm")],
+});
+' "$work/c/packages.json" || fail 'packages.json does not say what lies there'
+run check "$work/c"
+accepted 'the packages that are listed'
+test ! -e "$work/out/packages.json" || fail 'an update with no package has a packages.json'
+cp -r "$work/c" "$work/c2"
+echo more >>"$work/c2/garam_0.1.7_amd64.deb"
+run check "$work/c2"
+refused 'a package that was changed' 'does not list these packages'
+cp "$work/c/garam_0.1.7_amd64.deb" "$work/c2/"
+cp "$work/c2/update.json.sig" "$work/c2/packages.json.sig"
+run check "$work/c2"
+refused 'a packages.json with the signature of update.json' 'packages.json is not signed'
+rm "$work/c2/packages.json" "$work/c2/packages.json.sig"
+run check "$work/c2"
+refused 'packages that no packages.json lists' 'no packages.json'
+
 # The time in a signature is what its maker wrote, so one of before the
 # key's end is no better.
 rm -rf "$work/c"

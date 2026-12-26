@@ -129,6 +129,8 @@ type identity struct {
 	asked int
 	hangs bool
 	loses bool
+	// While silent, no reading of the records is answered.
+	silent bool
 }
 
 func (i *identity) DeclarePersonalBot(ctx context.Context, name string, shown account.Shown) (string, error) {
@@ -163,7 +165,11 @@ func (i *identity) DeclarePersonalBot(ctx context.Context, name string, shown ac
 	return i.held[name], nil
 }
 
-func (i *identity) PersonalBots(context.Context) ([]account.PersonalBot, error) {
+func (i *identity) PersonalBots(ctx context.Context) ([]account.PersonalBot, error) {
+	if i.silent {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	if i.down != nil {
 		return nil, i.down
 	}
@@ -493,6 +499,36 @@ func TestServiceShutdown_EndsTheLooksBeingSentAndSendsNoMore(t *testing.T) {
 		assert.Equal(t, 2, i.asked)
 		assert.Empty(t, log.String())
 	})
+}
+
+func TestServiceShutdown_EndsWhatAPageAsksGaram(t *testing.T) {
+	asks := map[string]func(*PersonalBotService) error{
+		"switched": func(s *PersonalBotService) error { _, err := s.SetOn(context.Background(), "bot", true); return err },
+		"looked at": func(s *PersonalBotService) error {
+			_, err := s.Trouble(context.Background())
+			return err
+		},
+	}
+	for name, ask := range asks {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				i := &identity{held: map[string]string{}, silent: true}
+				personal := personalServiceFor(personalOf(i, place.Bot{Name: "bot"}))
+				over := make(chan struct{})
+				go func() { _ = ask(personal); close(over) }()
+				synctest.Wait()
+				require.False(t, personal.mu.TryLock(), "control: garam is still asked")
+				personal.end()
+				synctest.Wait()
+				select {
+				case <-over:
+				default:
+					t.Fatal("it still waits for garam")
+				}
+				require.NoError(t, personal.ServiceShutdown())
+			})
+		})
+	}
 }
 
 func TestServiceShutdown_WaitsForWhatStillReadsTheHub(t *testing.T) {

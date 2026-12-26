@@ -63,8 +63,9 @@ func places(getenv func(string) string, home func() (string, error)) (launch.Pla
 }
 
 // pick answers what a start runs. A version is picked for the app, the
-// person's own daemon and its runners, each started as a person. Every
-// other command is the package's: those of pkexec are root's.
+// keeper of its egress gateway, the person's own daemon and its
+// runners, each started as a person. Every other command is the
+// package's: those of pkexec are root's.
 func pick(l *launch.Launcher, name string, args []string, places launch.Places, own bool) (launch.Program, error) {
 	program := l.PackageProgram(name)
 	if !own {
@@ -76,6 +77,9 @@ func pick(l *launch.Launcher, name string, args []string, places launch.Places, 
 	case len(args) > 1 && args[1] == "--version":
 		// It says its version and runs nothing that a trial counts.
 		return program, nil
+	case name == versions.App && len(args) > 1 && args[1] == "egress-keeper":
+		// The app wrote it before it started the unit.
+		picked, err = l.Keeper(namedIn(args))
 	case name == versions.App:
 		if os.Getenv(launch.EnvHandover) != "" {
 			l.Follows(os.Getppid(), os.Getenv(launch.EnvUndoes))
@@ -84,9 +88,8 @@ func pick(l *launch.Launcher, name string, args []string, places launch.Places, 
 	case len(args) > 1 && args[1] == "daemon" && flag(args[2:], "state-dir") == places.DaemonData:
 		picked, err = l.Start(launch.Daemon)
 	case len(args) > 1 && args[1] == "workspace-runner":
-		// The daemon wrote it before it started the unit.
-		raw, _ := os.ReadFile(filepath.Join(flag(args[2:], "dir"), "version"))
-		picked, err = l.Runner(strings.TrimSpace(string(raw)))
+		// The daemon did the same.
+		picked, err = l.Runner(namedIn(args))
 	default:
 		return program, nil
 	}
@@ -96,6 +99,12 @@ func pick(l *launch.Launcher, name string, args []string, places launch.Places, 
 		return program, nil
 	}
 	return picked, err
+}
+
+// namedIn answers the version that the folder of --dir names.
+func namedIn(args []string) string {
+	raw, _ := os.ReadFile(filepath.Join(flag(args[2:], "dir"), "version"))
+	return strings.TrimSpace(string(raw))
 }
 
 // flag answers the last value args give the flag name.

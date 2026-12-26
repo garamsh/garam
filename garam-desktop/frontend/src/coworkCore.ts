@@ -194,7 +194,7 @@ export interface CoworkPages {
   nameVersion: (id: string, version: number, name: string) => Promise<void>;
   revert: (id: string, version: number, under: boolean) => Promise<StoredPage>;
   takeBack: (id: string, who: string, since: number) => Promise<StoredPage>;
-  createFolder: (after: string) => Promise<StoredPage>;
+  createFolder: (parent: string, after: string) => Promise<StoredPage>;
   // The pages below `under` whose name or body holds `query`.
   search: (under: string, query: string) => Promise<StoredPage[]>;
   queryView: (
@@ -228,8 +228,8 @@ const pagesOf = (space: string) => ({
   get: (id: string) => CoworkPageService.Page(space, id),
   create: async (parent: string, after: string) =>
     await CoworkPageService.Create(space, parent, after),
-  createFolder: async (after: string) =>
-    await CoworkPageService.CreateFolder(space, after),
+  createFolder: async (parent: string, after: string) =>
+    await CoworkPageService.CreateFolder(space, parent, after),
   search: async (under: string, query: string) =>
     (await CoworkPageService.Search(space, under, query)) ?? [],
   change: async (

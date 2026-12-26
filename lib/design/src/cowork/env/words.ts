@@ -110,7 +110,6 @@ export type Word =
   | "untitledFolder"
   | "moved.access"
   | "moved.manager"
-  | "moved.nested"
   | `folder.${"empty" | "writeAbout" | "find" | "noDirectories"}`
   | `folder.${"shareNote" | "showMore" | "new"}`
   | `folder.sort.${"order" | "title" | "changed" | "type" | "size"}`

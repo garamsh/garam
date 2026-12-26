@@ -3,6 +3,8 @@ import {
   BotIcon,
   CalendarDaysIcon,
   CheckSquareIcon,
+  Columns2Icon,
+  Columns3Icon,
   CircleArrowRightIcon,
   FilePlusIcon,
   FileUpIcon,
@@ -10,6 +12,7 @@ import {
   Heading2Icon,
   Heading3Icon,
   KanbanSquareIcon,
+  LightbulbIcon,
   LinkIcon,
   ListIcon,
   ListOrderedIcon,
@@ -29,6 +32,7 @@ import type { BlockType, ViewType } from "../port/model";
 
 export type SlashChoice =
   | { kind: "block"; type: BlockType }
+  | { kind: "columns"; count: 2 | 3 }
   | { kind: "view"; view: ViewType }
   | { kind: "link"; page?: string }
   | { kind: "subpage"; title?: string }
@@ -65,6 +69,9 @@ export type SlashWord =
   | "block.bullet"
   | "block.number"
   | "block.quote"
+  | "block.note"
+  | "slash.two"
+  | "slash.three"
   | "block.divider"
   | "block.canvas"
   | "view.table"
@@ -155,6 +162,27 @@ const ITEMS: Item[] = [
   },
   {
     group: "slash.blocks",
+    word: "block.note",
+    icon: LightbulbIcon,
+    also: "note callout tip 알림",
+    choice: { kind: "block", type: "note" },
+  },
+  {
+    group: "slash.blocks",
+    word: "slash.two",
+    icon: Columns2Icon,
+    also: "columns 2 칸 단",
+    choice: { kind: "columns", count: 2 },
+  },
+  {
+    group: "slash.blocks",
+    word: "slash.three",
+    icon: Columns3Icon,
+    also: "columns 3 칸 단",
+    choice: { kind: "columns", count: 3 },
+  },
+  {
+    group: "slash.blocks",
     word: "block.divider",
     icon: MinusIcon,
     also: "hr --- line 줄",
@@ -240,6 +268,7 @@ export function SlashMenu({
   task,
   omit,
   files,
+  inColumn,
   extras,
   t,
   choose,
@@ -257,6 +286,8 @@ export function SlashMenu({
   omit?: BlockType[];
   // Whether this page keeps files; where not, there is no such line.
   files?: boolean;
+  // Whether the line stands in a column, where no columns are made.
+  inColumn?: boolean;
   extras?: SlashExtra[];
   t: (word: SlashWord) => string;
   choose: (choice: SlashChoice) => void;
@@ -279,6 +310,7 @@ export function SlashMenu({
       (item) =>
         (bot || item.choice.kind !== "bot") &&
         (files || item.choice.kind !== "file") &&
+        !(inColumn && item.choice.kind === "columns") &&
         !(item.choice.kind === "block" && omit?.includes(item.choice.type)),
     ).map((item) =>
       item.choice.kind === "bot"
@@ -304,7 +336,7 @@ export function SlashMenu({
       ...rest.slice(at),
       ...added("slash.links"),
     ];
-  }, [bot, omit, files, task, extras]);
+  }, [bot, omit, files, inColumn, task, extras]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return items;

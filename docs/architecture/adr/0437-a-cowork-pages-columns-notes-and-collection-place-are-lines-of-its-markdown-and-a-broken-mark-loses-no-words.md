@@ -1,6 +1,6 @@
 # ADR 0437: A Cowork page's columns, notes and collection place are lines of its Markdown, and a broken mark loses no words
 
-> Status: accepted, not built
+> Status: accepted, built in part
 > Date: 2026-12-26
 
 ## Context

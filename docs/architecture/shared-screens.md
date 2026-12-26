@@ -96,12 +96,15 @@ over a `LibraryPort` (`skills/library-port.ts`) no app mounts yet.
 **Decided, not built:** one more is drawn here. `chat/` gains the card a
 bot asks with, which the Inbox draws too
 ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
-- **A Cowork page's layout is lines of its Markdown, and is not built**
+- **A Cowork page's layout is lines of its Markdown, and is built in
+  part**
   ([ADR-0437](./adr/0437-a-cowork-pages-columns-notes-and-collection-place-are-lines-of-its-markdown-and-a-broken-mark-loses-no-words.md)):
-  mark lines make two or three columns and place the pages inside a
-  page, `> [!note]` is a note, and a picture or a PDF is previewed from
-  its file line. A mark that is part of no group is drawn as its text,
-  and a change of layout moves the line taken and no other.
+  mark lines make two or three columns, and `> [!note]` is a note; both
+  are drawn and written (`cowork/editor/columns.ts`), made from the `/`
+  menu, a line's handle menu or a drag to a line's side. A mark that is
+  part of no group is drawn as its text, and a change of layout moves
+  the line taken and no other. Not built: the line that places the pages
+  inside a page, and the preview of a picture or a PDF.
 
 ## Rationale
 

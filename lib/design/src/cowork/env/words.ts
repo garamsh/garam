@@ -97,6 +97,8 @@ export type Word =
   | "pageMenu"
   | "skills"
   | "moveUp"
+  | "toLeftColumn"
+  | "toRightColumn"
   | "moveDown"
   | "moveIn"
   | "moveOut"

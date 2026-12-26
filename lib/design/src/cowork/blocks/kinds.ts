@@ -10,6 +10,7 @@ export const TEXTUAL: BlockType[] = [
   "number",
   "todo",
   "quote",
+  "note",
 ];
 
 // The markdown a line may start with, and the block it turns into.
@@ -32,4 +33,5 @@ export const STYLE: Partial<Record<BlockType, string>> = {
   number: "text-page",
   todo: "text-page",
   quote: "text-page",
+  note: "text-page",
 };

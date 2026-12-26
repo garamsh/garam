@@ -70,6 +70,13 @@ export type BlockType =
   | "canvas"
   | "table"
   | "file"
+  // A quote drawn as a note, with a lightbulb.
+  | "note"
+  // The marks of a group of columns (ADR-0437): each a line of the
+  // body, drawn as no line where it is part of a group.
+  | "columns"
+  | "column"
+  | "columnsEnd"
   // A line the screens draw nothing for and keep as it is: a bot's
   // mark in the body. Its Markdown is in `source`.
   | "hidden";

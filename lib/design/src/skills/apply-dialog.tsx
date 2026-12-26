@@ -36,9 +36,12 @@ export function ApplyDialog({
   const { draft, id } = skill;
   const seen = skill.version;
   const [target, setTarget] = useState<SkillTarget>();
+  // A version that cannot be read has no name, and none of it is asked.
+  const unread = seen !== undefined && !skill.name;
   const load = useCallback(
-    async () => (seen === undefined ? null : await port.version(org, id, seen)),
-    [port, org, id, seen],
+    async () =>
+      seen === undefined || unread ? null : await port.version(org, id, seen),
+    [port, org, id, seen, unread],
   );
   const used = useRead(load);
   const first = seen === undefined;
@@ -77,6 +80,7 @@ export function ApplyDialog({
       {used.data === undefined && used.failure === undefined && (
         <Rows label={t("skills.apply.reading")} rows={3} avatar={false} />
       )}
+      {unread && <p className="text-sm">{t("skills.apply.unread")}</p>}
       {used.data !== undefined && (
         <>
           <Bare

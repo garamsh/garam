@@ -552,6 +552,34 @@ describe("a step", () => {
   });
 });
 
+test("a version that cannot be read is named so, and is replaced and switched off", async () => {
+  const unread = { name: "", summary: "", changed: true };
+  const of = port([skill(unread)], {
+    skill: vi.fn(async () => skill(unread)),
+    version: vi.fn(async () => {
+      throw new Error("lost");
+    }),
+  });
+  show(of);
+  await userEvent.click(
+    await screen.findByRole("switch", {
+      name: "skills.switch skills.unreadable",
+    }),
+  );
+  expect(of.change).toHaveBeenCalledWith("o1", "s1", { on: false });
+  cleanup();
+  show(of, "s1");
+  await screen.findByRole("heading", { name: "skills.unreadable" });
+  await press("skills.review");
+  await screen.findByText("skills.apply.unread");
+  await press("skills.apply.action 5");
+  expect(of.apply).toHaveBeenCalledWith("o1", "s1", {
+    pageVersion: 9,
+    seen: 4,
+    target: undefined,
+  });
+});
+
 test("what was read stays where reading again fails", async () => {
   const skills = vi
     .fn()

@@ -645,6 +645,17 @@ test("moves the bot of a seat that another PC runs to this PC after one question
   );
 });
 
+test("says in a bot's profile how many skills wait to be accepted for it", async () => {
+  const core = stubCore({
+    ...withBots(["mira"]),
+    seats: async () => [away({ bot: "mira", here: true, skillsWaiting: 2 })],
+  });
+  show(core, { bots: [own("mira")] });
+
+  const profile = await open("mira");
+  expect(await within(profile).findByText("Skills to accept: 2")).toBeDefined();
+});
+
 test("lists a seat's bot this PC holds none of, and says why a move of it failed", async () => {
   const bringSeatBot = vi.fn(async () => {
     throw new Error("the seat moved meanwhile");

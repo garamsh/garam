@@ -28,7 +28,13 @@ import type {
 import { canEdit, childrenOf } from "@garam/design/cowork/tree/tree";
 import type { SlashExtra } from "@garam/design/cowork/editor/slash-menu";
 import { BotIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import type { CanvasImages } from "./canvasImages";
 import { CommentRecovery } from "./CommentRecovery";
@@ -93,6 +99,8 @@ export interface PageScreenProps {
   // added.
   shared: (sharing: PageSharing | undefined) => void;
   canvasImages?: (id: string) => CanvasImages;
+  // What stands above the page's title, as a skill's line.
+  notice?: ReactNode;
   // A comment to open the page at; another object opens it again.
   openAt?: { comment: string };
   // What the page's list of comments left out.
@@ -149,6 +157,7 @@ export function PageScreen({
   canvasImages,
   openAt,
   unread,
+  notice,
   extras,
   focusTitle,
   titleFocused,
@@ -861,6 +870,7 @@ export function PageScreen({
         }
         page={page}
         pages={all}
+        notice={notice}
         sheet={sheetAbove}
         role={p.role}
         // A page of one's own has no organization.

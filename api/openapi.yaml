@@ -2101,7 +2101,6 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: List the caller's own contacts. Requires the `member` role, or is a bot of the organization's.
       description: >-
         What is near where the caller stands and not everyone:
@@ -2173,7 +2172,6 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: Find a person, a bot or a team by name or by the work it does. Requires the `member` role, or is a bot of the organization's.
       description: >-
         `q` is a name, or the work somebody is looked for to do. Given
@@ -2265,7 +2263,6 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: Read the contacts at addresses the caller holds. Requires the `member` role, or is a bot of the organization's.
       description: >-
         Answers each address of `id` that names an entry the caller may
@@ -2361,7 +2358,6 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
       description: >-
         The team's contact receives it, a person or a bot, and answers in
@@ -4008,7 +4004,6 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
       description: >-
         What the caller itself sent by `sendSeatMail` and no bot has been
@@ -4046,7 +4041,6 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: Take back a message that waits at an empty seat. Requires having sent it, as a person or a bot.
       description: >-
         The message is deleted. One the seat's next bot has been given
@@ -4075,7 +4069,6 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
       description: >-
         A member's bot is found and written to as its seat, whose address
@@ -6860,16 +6853,15 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
       description: >-
         Stores mail for an `active` registered bot. A registration in any
         other state refuses it with 409. The organization cannot wake,
         create or change the bot by it, and the owner cannot read this
         mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the
-        organization. A bot of the organization mails another with its own
-        credential, authorized as `iam:message.send`, and one that mails
-        itself is refused 400 `message.self`; the mail starts nothing at the
+        organization. A bot of the organization mails another as itself,
+        authorized as `iam:message.send`, and one that mails itself is
+        refused 400 `message.self`; the mail starts nothing at the
         bot that receives it (ADR-0389). A bot that may not mail this one,
         or may not read it by `iam:bot.read`, is answered 404 as where there
         is none, and 403 only where its token does not carry
@@ -12884,7 +12876,6 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: Put a page and its children in the trash. Requires `iam:document.write`.
       description: >-
         Marks the page trashed, keeping its parent and its place, so who may
@@ -12916,7 +12907,6 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: Bring a page back from the trash. Requires `iam:document.write`.
       description: >-
         Clears the page's trashed mark, so it returns with its children under
@@ -12950,7 +12940,6 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
       description: >-
         The page and its children go under `parent`, the top where absent,
@@ -13001,7 +12990,6 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
       description: >-
         Takes what the move takes and refuses what it would refuse. It
@@ -13822,7 +13810,6 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: The pages of the organization's Cowork the caller is to do. Requires `iam:document.read`.
       description: >-
         The pages of the whole Cowork, outside the trash and the bots' memory,
@@ -13857,7 +13844,6 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
       summary: The pages of the organization's Cowork the caller is to attend, by time. Requires `iam:document.read`.
       description: >-
         The pages of the whole Cowork, outside the trash and the bots' memory,
@@ -24381,6 +24367,9 @@ components:
             repeat the request and do not poll; an operator reads the
             set-aside link. It names the organization in `resource`
             as the answer above does.
+            Writes: `other_site`, on the 403 that refuses a write
+            authenticated by the session cookie and made from another
+            origin.
         path:
           type: string
           description: >-
@@ -29044,10 +29033,9 @@ components:
         places as itself (ADR-0275), and the organization's Cowork and the
         bot's own memory there (ADR-0295). It also asks for the organization's app
         connections' short access tokens for that bot's gateway
-        (ADR-0346), and finds and reads the organization's contacts and
-        mails a seat (ADR-0396), and lists and reads the skills the bot
-        is given (ADR-0429). The bot is the principal the policy
-        service decides there, and a route that does not name it refuses it.
+        (ADR-0346), and lists and reads the skills the bot is given
+        (ADR-0429). The bot is the principal the policy service decides
+        there, and a route that does not name it refuses it.
     sessionCookie:
       type: apiKey
       in: cookie

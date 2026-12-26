@@ -359,7 +359,7 @@ func (l *Launcher) tidyVersions(brought string) error {
 	}
 	empty(l.runningDir(), func(name string) bool { return l.reads(name) != nil })
 	for _, p := range []*PartState{&s.App, &s.Daemon} {
-		for _, v := range append(p.onTrial(), p.On, p.Current, p.Passed, p.Before) {
+		for _, v := range p.needed() {
 			needed[v] = true
 		}
 	}
@@ -388,6 +388,13 @@ func (l *Launcher) tidyVersions(brought string) error {
 	return nil
 }
 
+// needed are the versions the part runs or may go back to.
+func (p *PartState) needed() []string {
+	return append(p.onTrial(), p.On, p.Current, p.Passed, p.Before)
+}
+
+func (p *PartState) needs(v string) bool { return slices.Contains(p.needed(), v) }
+
 // isPast says whether the part is through with a version that it does
 // not need: one that was turned on, or one below what runs. A newer one
 // is a download that waits for the press.
@@ -404,6 +411,21 @@ func (l *Launcher) Brought(version string) error {
 	}
 	if _, err := d.owned(version); err != nil {
 		return err
+	}
+	// One that ran here before, and was gone on from, waits for the press
+	// once more.
+	for _, part := range []Part{App, Daemon} {
+		err := l.locked(part, func(s *State) error {
+			p := s.part(part)
+			if p.needs(version) || !slices.Contains(p.EverOn, version) {
+				return nil
+			}
+			p.EverOn = slices.DeleteFunc(p.EverOn, func(v string) bool { return v == version })
+			return l.save(s, part)
+		})
+		if err != nil {
+			return err
+		}
 	}
 	return l.brief(func() error { return l.tidyVersions(version) })
 }

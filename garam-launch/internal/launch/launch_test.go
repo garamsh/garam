@@ -1058,6 +1058,29 @@ func TestBrought_DropsTheDownloadsBeforeIt(t *testing.T) {
 	assert.Equal(t, []string{"1.5.0", "1.6.0", "1.7.0"}, names(t, p.places.Versions))
 }
 
+// An administrator put an older package back, and the person takes the
+// version once more that ran before.
+func TestBrought_KeepsAVersionThatRanHereBefore(t *testing.T) {
+	p := newPC(t)
+	p.install("1.0.0")
+	p.start(launch.App).pass()
+	p.press(launch.App, "1.1.0")
+	p.start(launch.App).pass()
+	p.install("1.2.0")
+	p.start(launch.App).pass()
+	p.start(launch.Daemon).pass()
+	p.install("1.0.0")
+	p.start(launch.App).pass()
+	p.start(launch.Daemon).pass()
+
+	p.unpack("1.1.0")
+	require.NoError(t, p.launcher().Brought("1.1.0"))
+	p.start(launch.Daemon).pass()
+	require.Contains(t, names(t, p.places.Versions), "1.1.0")
+	p.turnOn(launch.App, "1.1.0")
+	assert.Equal(t, "1.1.0", p.start(launch.App).Version)
+}
+
 func TestTidy_DropsWhatWasBegunOfAVersionThatRunsOrIsPast(t *testing.T) {
 	p := newPC(t)
 	p.install("1.1.0")

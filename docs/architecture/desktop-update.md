@@ -346,9 +346,11 @@ the task has ended (interface 12's STOP-10).
   program's life: a descriptor a daemon inherits would reach its bots'
   sandboxes. Every other version that either part ran, or that is below
   what either runs, goes at the next start, though the other part never
-  ran it: a press changes the app alone at first. A download that nobody
-  pressed goes once a later one lies there whole and checked, and what
-  was begun of one goes once that version or a later one runs.
+  ran it: a press changes the app alone at first. One that ran and is
+  brought anew, as after the package went down, is a download again. A
+  download that nobody pressed goes once a later one lies there whole
+  and checked, and what was begun of one goes once that version or a
+  later one runs.
 
 The launcher's state is `$XDG_DATA_HOME/garam/launcher/`, with the
 copies of data beside it. The app and the daemon have a file and a lock

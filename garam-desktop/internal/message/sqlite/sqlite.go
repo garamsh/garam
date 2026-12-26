@@ -29,12 +29,12 @@ func New(db *sql.DB) *Repository {
 }
 
 const insert = "INSERT INTO messages " +
-	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing, own, for_organization, outside, outside_cut) " +
-	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing, own, for_organization, outside, outside_cut, card, card_note) " +
+	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 
 const columns = "m.id, m.kind, m.sender, m.recipient, m.group_id, m.body, COALESCE(m.replied_to, ''), " +
 	"m.sent_at, m.state, m.chain, m.depth, m.result, m.automation, m.standing, m.own, m.for_organization, " +
-	"m.outside, m.outside_cut"
+	"m.outside, m.outside_cut, m.card, m.card_note"
 
 // Add implements message.Repository.
 func (r *Repository) Add(ctx context.Context, m message.Message, bot string) error {
@@ -304,7 +304,7 @@ func values(m message.Message) []any {
 	return []any{
 		m.ID, m.Kind, m.Sender, m.Recipient, m.Group, m.Body, m.RepliedTo, m.SentAt.UnixMilli(),
 		m.State, m.Chain, m.Depth, m.Result, m.Automation, m.Standing, m.Own, m.ForOrganization,
-		m.Outside, m.OutsideCut,
+		m.Outside, m.OutsideCut, m.Card, m.CardNote,
 	}
 }
 
@@ -314,7 +314,7 @@ func scan(row interface{ Scan(...any) error }, m *message.Message, more ...any) 
 	into := append([]any{
 		&m.ID, &m.Kind, &m.Sender, &m.Recipient, &m.Group, &m.Body, &m.RepliedTo, &sentAt,
 		&m.State, &m.Chain, &m.Depth, &m.Result, &m.Automation, &m.Standing, &m.Own, &m.ForOrganization,
-		&m.Outside, &m.OutsideCut,
+		&m.Outside, &m.OutsideCut, &m.Card, &m.CardNote,
 	}, more...)
 	if err := row.Scan(into...); err != nil {
 		return err

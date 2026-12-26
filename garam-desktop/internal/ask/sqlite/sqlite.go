@@ -1,0 +1,230 @@
+// Package sqlite keeps the cards in the hub's database.
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/ask"
+	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
+	"github.com/garamsh/garam/lib/card"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// Repository is the ask.Repository over the hub's database.
+type Repository struct {
+	db *sql.DB
+}
+
+var _ ask.Repository = (*Repository)(nil)
+
+// New returns the repository over db, which store opened.
+func New(db *sql.DB) *Repository {
+	return &Repository{db: db}
+}
+
+const columns = "id, bot, task, kind, message, choices, facts, effect, revision, state, answer, ref_kind, ref, told, asked_at"
+
+func (r *Repository) write(ctx context.Context, change func(*sql.Tx) error) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := change(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// Add implements ask.Repository.
+func (r *Repository) Add(ctx context.Context, row ask.Row, withdraw bool) error {
+	choices, err := json.Marshal(row.Choices)
+	if err != nil {
+		return errorx.Wrap(err, "keep the card")
+	}
+	facts, err := json.Marshal(row.Facts)
+	if err != nil {
+		return errorx.Wrap(err, "keep the card")
+	}
+	err = r.write(ctx, func(tx *sql.Tx) error {
+		if withdraw {
+			if _, err := tx.ExecContext(ctx,
+				"UPDATE cards SET state = ? WHERE bot = ? AND state = ? AND kind <> ?",
+				card.StateWithdrawn, row.Bot, card.StateOpen, card.KindSend); err != nil {
+				return err
+			}
+		}
+		_, err := tx.ExecContext(ctx,
+			"INSERT INTO cards ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0, ?)",
+			row.ID, row.Bot, row.Task, row.Kind, row.Message, string(choices), string(facts), row.Effect,
+			row.Revision, row.State, row.RefKind, row.Ref, row.AskedAt.UnixMilli())
+		return err
+	})
+	if err != nil {
+		return errorx.Wrap(err, "keep the card")
+	}
+	return nil
+}
+
+func scan(row interface{ Scan(...any) error }) (ask.Row, error) {
+	var r ask.Row
+	var choices, facts, answer string
+	var askedAt int64
+	if err := row.Scan(&r.ID, &r.Bot, &r.Task, &r.Kind, &r.Message, &choices, &facts, &r.Effect,
+		&r.Revision, &r.State, &answer, &r.RefKind, &r.Ref, &r.Told, &askedAt); err != nil {
+		return ask.Row{}, err
+	}
+	r.AskedAt = time.UnixMilli(askedAt).UTC()
+	if err := errors.Join(json.Unmarshal([]byte(choices), &r.Choices), json.Unmarshal([]byte(facts), &r.Facts)); err != nil {
+		return ask.Row{}, err
+	}
+	if answer != "" {
+		if err := json.Unmarshal([]byte(answer), &r.Answer); err != nil {
+			return ask.Row{}, err
+		}
+	}
+	return r, nil
+}
+
+// Get implements ask.Repository.
+func (r *Repository) Get(ctx context.Context, id string) (ask.Row, error) {
+	row, err := scan(r.db.QueryRowContext(ctx, "SELECT "+columns+" FROM cards WHERE id = ?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return ask.Row{}, ask.ErrUnknown
+	}
+	if err != nil {
+		return ask.Row{}, errorx.Wrap(err, "read the card")
+	}
+	return row, nil
+}
+
+func (r *Repository) list(ctx context.Context, where string, args ...any) (all []ask.Row, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT "+columns+" FROM cards WHERE "+where+" ORDER BY asked_at, rowid", args...)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the cards")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		row, err := scan(rows)
+		if err != nil {
+			return nil, errorx.Wrap(err, "list the cards")
+		}
+		all = append(all, row)
+	}
+	return all, rows.Err()
+}
+
+// Open implements ask.Repository.
+func (r *Repository) Open(ctx context.Context) ([]ask.Row, error) {
+	return r.list(ctx, "state = ?", card.StateOpen)
+}
+
+// Of implements ask.Repository.
+func (r *Repository) Of(ctx context.Context, bot string) ([]ask.Row, error) {
+	return r.list(ctx, "bot = ?", bot)
+}
+
+// Change implements ask.Repository.
+func (r *Repository) Change(ctx context.Context, row ask.Row) error {
+	facts, err := json.Marshal(row.Facts)
+	if err == nil {
+		_, err = r.db.ExecContext(ctx, "UPDATE cards SET facts = ?, revision = ? WHERE id = ? AND state = ?",
+			string(facts), row.Revision, row.ID, card.StateOpen)
+	}
+	if err != nil {
+		return errorx.Wrap(err, "keep the card's facts")
+	}
+	return nil
+}
+
+// Withdraw implements ask.Repository.
+func (r *Repository) Withdraw(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE cards SET state = ? WHERE id = ? AND state = ?",
+		card.StateWithdrawn, id, card.StateOpen); err != nil {
+		return errorx.Wrap(err, "withdraw the card")
+	}
+	return nil
+}
+
+// Delete implements ask.Repository.
+func (r *Repository) Delete(ctx context.Context, bot string) error {
+	if _, err := r.db.ExecContext(ctx, "DELETE FROM cards WHERE bot = ?", bot); err != nil {
+		return errorx.Wrap(err, "delete the cards")
+	}
+	return nil
+}
+
+// errClosed rolls back the writes of an answer to a card that is not
+// open.
+var errClosed = errors.New("the card is not open")
+
+// Commit implements ask.Repository.
+func (r *Repository) Commit(ctx context.Context, w ask.Writes) (bool, error) {
+	answer, err := json.Marshal(w.Answer)
+	if err != nil {
+		return false, errorx.Wrap(err, "keep the answer")
+	}
+	err = r.write(ctx, func(tx *sql.Tx) error {
+		done, err := tx.ExecContext(ctx,
+			"UPDATE cards SET state = ?, answer = ?, answered_at = ? WHERE id = ? AND state = ?",
+			card.StateAnswered, string(answer), w.Answer.At.UnixMilli(), w.Card, card.StateOpen)
+		if err != nil {
+			return err
+		}
+		if n, err := done.RowsAffected(); err != nil || n == 0 {
+			return errors.Join(err, errClosed)
+		}
+		return apply(ctx, tx, w)
+	})
+	if errors.Is(err, errClosed) {
+		return false, nil
+	}
+	if err != nil {
+		return false, errorx.Wrap(err, "keep the answer")
+	}
+	return true, nil
+}
+
+// apply makes the changes of w besides the card's answer.
+func apply(ctx context.Context, tx *sql.Tx, w ask.Writes) error {
+	exec := func(query string, args ...any) error {
+		_, err := tx.ExecContext(ctx, query, args...)
+		return err
+	}
+	if g := w.Grant; g != nil {
+		if err := exec("INSERT INTO grants (principal, action, resource) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+			g.Principal, g.Action, g.Resource); err != nil {
+			return err
+		}
+	}
+	if w.Request != "" {
+		if err := exec("UPDATE grant_requests SET state = ? WHERE id = ? AND state = 'open'",
+			w.RequestState, w.Request); err != nil {
+			return err
+		}
+	}
+	if w.Release != "" {
+		if err := exec("UPDATE messages SET state = 'sent' WHERE id = ? AND state = 'held'", w.Release); err != nil {
+			return err
+		}
+	}
+	if w.Refuse != "" {
+		if err := exec("UPDATE messages SET state = 'refused' WHERE id = ? AND state = 'held'", w.Refuse); err != nil {
+			return err
+		}
+	}
+	for _, id := range w.Told {
+		if err := exec("UPDATE cards SET told = 1 WHERE id = ?", id); err != nil {
+			return err
+		}
+	}
+	if w.Message == nil {
+		return nil
+	}
+	return messagesqlite.AddIn(ctx, tx, *w.Message, w.Bot)
+}

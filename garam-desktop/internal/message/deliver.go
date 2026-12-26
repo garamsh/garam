@@ -283,8 +283,24 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 	if err != nil {
 		return "", err
 	}
+	said := m.Body
+	if m.CardNote != "" {
+		body, said = m.CardNote+"\n\n"+body, m.CardNote+"\n\n"+m.Body
+	} else if s.openCard != nil && m.Kind == KindChat && m.Sender == participant.OwnerID && m.Own {
+		open, err := s.openCard(ctx, m.Recipient)
+		if err != nil {
+			return "", err
+		}
+		if open {
+			body, said = OpenCardNote+"\n\n"+body, OpenCardNote+"\n\n"+m.Body
+		}
+	}
 	content := input(m.Sender, body, unread)
-	// A message near the longest a task takes goes without its quote.
+	// A message near the longest a task takes goes without its quote,
+	// and then without garam's line.
+	if !s.bots.Fits(content) {
+		content = input(m.Sender, said, unread)
+	}
 	if !s.bots.Fits(content) {
 		content = input(m.Sender, m.Body, unread)
 	}
@@ -294,11 +310,12 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 // mayBegin says whether the task may begin now. An automation's may
 // where its bot's engine runs on an API key (ADR-0377), and waits where
 // the bot was given one that it has not started on. One the owner
-// runs again is the owner's press, and may. A request from outside is
+// runs again is the owner's press, and may, as is one that answers a
+// card. A request from outside is
 // not asked about here: the Bot that does it is another, and Bots
 // decides for it.
 func (s *service) mayBegin(ctx context.Context, task Task) (runs, waits bool, err error) {
-	if s.engines == nil || task.Message.Automation == "" || task.Message.RepliedTo != "" || task.Message.Outside != "" {
+	if s.engines == nil || task.Message.Automation == "" || task.Message.RepliedTo != "" || task.Message.Card != "" || task.Message.Outside != "" {
 		return true, false, nil
 	}
 	runs, err = s.engines.RunsUnattended(ctx, task.Bot)

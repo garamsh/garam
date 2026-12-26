@@ -1,0 +1,390 @@
+package ask
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/card"
+)
+
+// Service asks and answers cards. Everything that changes one holds the
+// lock every decision of the messages is made under, so a card is
+// answered once and no held message is decided beside it.
+type Service struct {
+	repository  Repository
+	messages    Messages
+	permissions Permissions
+	world       World
+	now         func() time.Time
+}
+
+// NewService returns the Service over its parts, which tells the time
+// by now.
+func NewService(
+	repository Repository, messages Messages, permissions Permissions, world World, now func() time.Time,
+) *Service {
+	return &Service{repository: repository, messages: messages, permissions: permissions, world: world, now: now}
+}
+
+// turn answers the turn task of bot's, which is of the owner's chat and
+// has asked nothing yet.
+func (s *Service) turn(ctx context.Context, bot, task string) error {
+	m, ok, err := s.messages.InHandOf(ctx, bot)
+	if err != nil {
+		return err
+	}
+	if !ok || task == "" || m.ID != task || !message.OfOwnersChat(m, bot) {
+		return ErrOwnersChat
+	}
+	all, err := s.repository.Of(ctx, bot)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(all, func(r Row) bool { return r.Task == task && r.Kind != card.KindSend }) {
+		return ErrAsked
+	}
+	return nil
+}
+
+// Askable refuses a turn that may not ask, before anything is made for
+// its card.
+func (s *Service) Askable(ctx context.Context, bot, task string) error {
+	return s.messages.Deciding(func() error { return s.turn(ctx, bot, task) })
+}
+
+// Ask keeps the card bot asks d with in the turn task, and takes back
+// the one it asked before.
+func (s *Service) Ask(ctx context.Context, bot, task string, d card.Draft) error {
+	if err := card.Check(d); err != nil {
+		return err
+	}
+	// A connector's request is filed by the messages themselves, outside
+	// the lock they file it under.
+	ref := ""
+	if d.Kind == card.KindConnector {
+		if err := s.Askable(ctx, bot, task); err != nil {
+			return err
+		}
+		var err error
+		if ref, err = s.file(ctx, bot, d.Refs[0]); err != nil {
+			return err
+		}
+	}
+	return s.messages.Deciding(func() error {
+		if err := s.turn(ctx, bot, task); err != nil {
+			return err
+		}
+		r := s.row(bot, task, d.Kind, d.Message)
+		var e effect
+		switch d.Kind {
+		case card.KindChoose:
+			for i, c := range d.Choices {
+				r.Choices = append(r.Choices, card.Choice{Const: strconv.Itoa(i), Title: c.Title, Note: c.Note})
+			}
+		case card.KindContact:
+			e.Targets = d.Refs
+			for i := range d.Refs {
+				r.Choices = append(r.Choices, card.Choice{Const: strconv.Itoa(i)})
+			}
+		case card.KindConnector:
+			e.Connector, r.RefKind, r.Ref = d.Refs[0], RefGrant, ref
+			r.Choices = []card.Choice{{Const: card.AllowAlways}, {Const: card.RejectOnce}}
+		default:
+			return card.ErrDraft
+		}
+		err := s.keep(ctx, r, e, true)
+		if errors.Is(err, errGone) {
+			return ErrNobody
+		}
+		return err
+	})
+}
+
+// file files the request for bot to be given the connector, or answers
+// the one filed already.
+func (s *Service) file(ctx context.Context, bot, connector string) (string, error) {
+	if _, ok, err := s.world.Connector(ctx, connector); err != nil || !ok {
+		if err != nil {
+			return "", err
+		}
+		return "", ErrNoConnector
+	}
+	switch err := s.messages.UseTool(ctx, bot, connector); {
+	case err == nil:
+		return "", ErrGiven
+	case !errors.Is(err, message.ErrNeedsGrant):
+		return "", err
+	}
+	return s.request(ctx, bot, connector)
+}
+
+// Question keeps the card of the question the turn task asked on the
+// task page, with its buttons.
+func (s *Service) Question(ctx context.Context, bot, task, page, question, text string, buttons []string) error {
+	return s.messages.Deciding(func() error {
+		if err := s.turn(ctx, bot, task); err != nil {
+			return err
+		}
+		r := s.row(bot, task, card.KindChoose, text)
+		for i, b := range buttons {
+			r.Choices = append(r.Choices, card.Choice{Const: strconv.Itoa(i), Title: b})
+		}
+		r.RefKind, r.Ref = RefQuestion, page
+		return s.keep(ctx, r, effect{Page: page, Question: question}, true)
+	})
+}
+
+// Held makes the card of a send of bot's that waits for the owner,
+// where the turn in hand is of the owner's chat. One held outside a
+// chat waits in the inbox alone.
+func (s *Service) Held(ctx context.Context, bot string, ref Ref, id string) error {
+	return s.messages.Deciding(func() error {
+		m, ok, err := s.messages.InHandOf(ctx, bot)
+		if err != nil || !ok || !message.OfOwnersChat(m, bot) {
+			return err
+		}
+		all, err := s.repository.Of(ctx, bot)
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(all, func(r Row) bool { return r.RefKind == ref && r.Ref == id }) {
+			return nil
+		}
+		r := s.row(bot, m.ID, card.KindSend, "")
+		r.Choices = []card.Choice{{Const: card.AllowOnce}, {Const: card.AllowAlways}, {Const: card.RejectOnce}}
+		r.RefKind, r.Ref = ref, id
+		return s.keep(ctx, r, effect{}, false)
+	})
+}
+
+func (s *Service) row(bot, task string, k card.Kind, text string) Row {
+	return Row{Card: Card{
+		Card: card.Card{
+			ID: rand.Text(), Kind: k, Message: text, State: card.StateOpen, AskedAt: s.now().UTC(),
+		},
+		Bot: bot, Task: task,
+	}}
+}
+
+// keep reads r's facts, takes its revision and keeps it.
+func (s *Service) keep(ctx context.Context, r Row, e effect, withdraw bool) error {
+	data, err := json.Marshal(e)
+	if err != nil {
+		return err
+	}
+	r.Effect = data
+	if r.Facts, err = kinds[r.Kind].facts(s, ctx, r, e); err != nil {
+		return err
+	}
+	r.Revision = card.Revision(r.Card.Card, r.Effect)
+	return s.repository.Add(ctx, r, withdraw)
+}
+
+// read reads r's facts again: it is withdrawn where its target is gone,
+// and kept with its new revision where they changed.
+func (s *Service) read(ctx context.Context, r Row) (Row, effect, error) {
+	var e effect
+	if err := json.Unmarshal(r.Effect, &e); err != nil {
+		return r, e, err
+	}
+	facts, err := kinds[r.Kind].facts(s, ctx, r, e)
+	if errors.Is(err, errGone) {
+		r.State = card.StateWithdrawn
+		return r, e, s.repository.Withdraw(ctx, r.ID)
+	}
+	if err != nil {
+		return r, e, err
+	}
+	r.Facts = facts
+	if revision := card.Revision(r.Card.Card, r.Effect); revision != r.Revision {
+		r.Revision = revision
+		return r, e, s.repository.Change(ctx, r)
+	}
+	return r, e, nil
+}
+
+// Cards answers the cards of the owner's chat with bot, the open ones
+// as they stand now.
+func (s *Service) Cards(ctx context.Context, bot string) ([]Card, error) {
+	return s.list(ctx, func() ([]Row, error) { return s.repository.Of(ctx, bot) })
+}
+
+// OpenCards answers every card that waits for the owner.
+func (s *Service) OpenCards(ctx context.Context) ([]Card, error) {
+	all, err := s.list(ctx, func() ([]Row, error) { return s.repository.Open(ctx) })
+	return slices.DeleteFunc(all, func(c Card) bool { return c.State != card.StateOpen }), err
+}
+
+func (s *Service) list(ctx context.Context, rows func() ([]Row, error)) ([]Card, error) {
+	out := []Card{}
+	err := s.messages.Deciding(func() error {
+		all, err := rows()
+		if err != nil {
+			return err
+		}
+		for _, r := range all {
+			if r.State == card.StateOpen {
+				read, _, err := s.read(ctx, r)
+				if err != nil {
+					// One that cannot be read now is shown as it was
+					// kept, and checked again as it is pressed.
+					read = r
+				}
+				r = read
+			}
+			out = append(out, r.Card)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// HasOpen says whether bot has asked a card that is still open. A held
+// send is none.
+func HasOpen(ctx context.Context, r Repository, bot string) (bool, error) {
+	all, err := r.Of(ctx, bot)
+	return slices.ContainsFunc(all, func(one Row) bool {
+		return one.State == card.StateOpen && one.Kind != card.KindSend
+	}), err
+}
+
+// Answer answers the card id as the person saw it at revision, and says
+// it in the chat as said. Only a person's screen calls it. The bot goes
+// on once the last open card of the asking turn is answered. It answers
+// the card as it stands, with card.ErrChanged where it changed.
+func (s *Service) Answer(
+	ctx context.Context, id, revision string, a card.Answer, said string,
+) (Card, error) {
+	var out Card
+	err := s.messages.Deciding(func() error {
+		r, err := s.repository.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		e := effect{}
+		if r.State == card.StateOpen {
+			if r, e, err = s.read(ctx, r); err != nil {
+				return err
+			}
+		}
+		out = r.Card
+		a.By, a.At = participant.OwnerID, s.now().UTC()
+		answered, err := card.Answered(r.Card.Card, revision, a)
+		if err != nil {
+			return err
+		}
+		if said = strings.TrimSpace(said); said == "" {
+			return ErrSaid
+		}
+		r.Card.Card = answered
+		w := Writes{Card: id, Answer: a, Bot: r.Bot}
+		asked, err := s.messages.Turn(ctx, r.Task)
+		if err != nil {
+			return err
+		}
+		// The message is made before the press, so that nothing is done
+		// whose answer could not then be said.
+		next, err := s.following(ctx, r, e, asked, said, &w)
+		if err != nil {
+			return err
+		}
+		if err := kinds[r.Kind].press(s, ctx, r, e, a, &w); err != nil {
+			return err
+		}
+		w.Message = next
+		done, err := s.repository.Commit(ctx, w)
+		if err != nil {
+			return err
+		}
+		if !done {
+			return card.ErrAnswered
+		}
+		out = r.Card
+		return nil
+	})
+	return out, err
+}
+
+// following is the owner's next message, which tells the bot of every
+// answer it was not told of. It is nil while the asking turn has another
+// card open.
+func (s *Service) following(
+	ctx context.Context, r Row, e effect, asked message.Message, said string, w *Writes,
+) (*message.Message, error) {
+	all, err := s.repository.Of(ctx, r.Bot)
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	var told []string
+	for _, one := range all {
+		switch {
+		case one.ID == r.ID:
+		case one.Task == r.Task && one.State == card.StateOpen:
+			return nil, nil
+		case one.State == card.StateAnswered && !one.Told && one.Answer != nil:
+			var other effect
+			if err := json.Unmarshal(one.Effect, &other); err != nil {
+				return nil, err
+			}
+			lines, told = append(lines, note(one, other)), append(told, one.ID)
+		}
+	}
+	lines, told = append(lines, note(r, e)), append(told, r.ID)
+	body := said
+	if w.Answer.Words != "" {
+		body = w.Answer.Words
+	}
+	next, err := s.messages.Following(asked, body, r.ID, strings.Join(lines, "\n\n"))
+	if err != nil {
+		return nil, err
+	}
+	w.Told = told
+	return &next, nil
+}
+
+// Forget drops the cards of the owner's chat with bot, and refuses what
+// an open one points at: the chat or the bot is being deleted.
+func (s *Service) Forget(ctx context.Context, bot string) error {
+	return s.messages.Deciding(func() error {
+		all, err := s.repository.Of(ctx, bot)
+		if err != nil {
+			return err
+		}
+		for _, r := range all {
+			if r.State != card.StateOpen {
+				continue
+			}
+			w := Writes{Card: r.ID, Answer: card.Answer{Action: card.Decline, By: participant.OwnerID, At: s.now().UTC()}}
+			switch r.RefKind {
+			case RefGrant:
+				w.Request, w.RequestState = r.Ref, message.RequestRefused
+			case RefHeldMessage:
+				w.Refuse = r.Ref
+			case RefHeldTask, RefHeldComment:
+				// One that is gone already has nothing left to refuse.
+				_, waits, err := s.world.Held(ctx, r.RefKind, r.Ref)
+				if err != nil {
+					return err
+				}
+				if waits {
+					if err := s.world.Decide(ctx, r.RefKind, r.Ref, false, false); err != nil {
+						return err
+					}
+				}
+			}
+			if _, err := s.repository.Commit(ctx, w); err != nil {
+				return err
+			}
+		}
+		return s.repository.Delete(ctx, bot)
+	})
+}

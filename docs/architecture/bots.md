@@ -93,6 +93,24 @@ How garam-server stores, wakes and judges these is garam-server's
   built:** garam-server answers none of the routes, which the tools tell
   apart from having no skill, and the desktop asks no owner to accept
   one.
+- **Decided, not built: a personal bot has the skills its owner gives
+  it, through the same two tools**
+  ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
+  They are written, imported or taken from garam's list of public texts,
+  are kept on the owner's PC at the version that was added, and are text
+  alone. garam checks none of them and says so. A member may turn an
+  organization's skill on for a personal bot of theirs.
+- **Decided, not built: a bot asks in a chat with a card**
+  ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
+  One tool asks for a choice, a contact, a skill or a connector, and a
+  held send is drawn as a card too. garam looks up what a press does,
+  and never reads it from the card's words. The person's press is the
+  answer, and the bot goes on in that chat at once, whichever engine and
+  place it runs on.
+- **Decided, not built: garam has one skill of its own**
+  ([ADR-0433](./adr/0433-garams-own-skill-is-one-text-hub-serves-and-says-only-when-to-use-what.md)),
+  served by `hub` with its version. It says when to use a chat, a mail,
+  a task, a page or a card, and holds no rule that must not be broken.
 - **Decided, not built: a bot is online, working or offline**, by what
   runs it: a PC for its bots, a process for a cluster's. That tells a
   change and a sign of life, and without the sign the bot is offline

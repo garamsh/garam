@@ -15,7 +15,12 @@
 > superseded in part by
 > [ADR-0398](./0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
 > (decision 18's last sentence: a personal bot does an organization's
-> task as its assignee's errand, not built)
+> task as its assignee's errand, not built);
+> superseded in part by
+> [ADR-0432](./0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)
+> (decision 5's "wakes no bot" for a question drawn as a card in a chat,
+> and decision 15: a question to the owner is a card and makes no task;
+> not built)
 > Date: 2026-12-22
 
 Drafted for the task and Inbox bundle of the first release. sauce

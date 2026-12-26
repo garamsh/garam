@@ -51,11 +51,11 @@ func (r *runRecords) Forget(ctx context.Context, bot string, runs []string, mayR
 		if info.UID == "" || attachment.Template == nil || attachment.Template.Lifetime != declaration.LifetimeBot {
 			continue
 		}
-		class, ok := r.svc.WorkspaceClass(attachment.Template.Class)
+		home, ok := r.svc.Home(bot, attachment.Name)
 		if !ok {
-			return "", fmt.Errorf("%w: the place declares no WorkspaceClass %q", ErrNotKept, attachment.Template.Class)
+			return "", fmt.Errorf("%w: %s", ErrNotKept, noClass(home.Class))
 		}
-		if err := r.forget(ctx, class.Provider, bot, info.UID, attachment.Name, runs, mayRun); err != nil {
+		if err := r.forget(ctx, home.Provider, bot, info.UID, attachment.Name, runs, mayRun); err != nil {
 			return "", err
 		}
 	}

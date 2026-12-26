@@ -48,7 +48,7 @@ func (h *harness) keepTrustPolicy(spec *connection.TrustPolicySpec) {
 
 func TestRun_WritesTheOrganizationsTrustPolicyOnlyWhereItsAccessIsWrite(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	h.objects.trustPolicy = &clusters
 	h.keepTrustPolicy(&organizations)
 	cfg, _ := pacedReports(h.config())
@@ -64,7 +64,7 @@ func TestRun_WritesTheOrganizationsTrustPolicyOnlyWhereItsAccessIsWrite(t *testi
 		"DECL-17: the organization's policy is written once, and the report names the cluster's as read")
 
 	h.keepTrustPolicy(nil)
-	h.declare(poolA, pool(watched, "a", 2))
+	h.declare(spaceA, space(watched, "a", 2))
 	h.lastReport(func(r map[string]any) bool { return carries("a")(r) })
 	assert.Len(t, h.objects.writtenTrustPolicies(), 1,
 		"DECL-17: an answer without the member changes nothing on the cluster")
@@ -83,7 +83,7 @@ func TestRun_WritesNoTrustPolicyWithoutWriteAccess(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t)
-			h.declare(poolA, pool(watched, "a", 1))
+			h.declare(spaceA, space(watched, "a", 1))
 			h.objects.trustPolicy = &clusters
 			h.keepTrustPolicy(&organizations)
 			cfg, _ := pacedReports(h.config())

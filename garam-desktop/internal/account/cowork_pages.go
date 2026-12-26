@@ -310,12 +310,14 @@ func (c *Client) OrgSetPageSheet(ctx context.Context, org, id string, sheet cowo
 }
 
 // OrgMovePage puts a page under parent after the sibling after.
-func (c *Client) OrgMovePage(ctx context.Context, org, id, parent, after string) (document.CoworkPage, error) {
+// confirmed is the stamp of the change of access the person agreed to,
+// empty where they were asked nothing.
+func (c *Client) OrgMovePage(ctx context.Context, org, id, parent, after, confirmed string) (document.CoworkPage, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.CoworkPage{}, err
 	}
-	resp, err := api.MoveCoworkPageWithResponse(ctx, org, id, platformsdk.CoworkPageMove{Parent: optional(parent), After: optional(after)})
+	resp, err := api.MoveCoworkPageWithResponse(ctx, org, id, platformsdk.CoworkPageMove{Parent: optional(parent), After: optional(after), Confirmed: optional(confirmed)})
 	if err != nil {
 		return answeredPage(err, nil, nil, nil)
 	}

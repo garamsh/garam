@@ -42,6 +42,11 @@ func (g *Gate) Reason(name string) (bool, string) {
 	if !read {
 		return true, ""
 	}
+	return reason(name, entries)
+}
+
+// reason answers whether entries announce name at a version garam knows, and where they do not, why.
+func reason(name string, entries []string) (bool, string) {
 	announced := make([]connection.Capability, 0, len(entries))
 	for _, entry := range entries {
 		if c, ok := connection.ParseCapability(entry); ok {
@@ -60,16 +65,34 @@ func (g *Gate) Reason(name string) (bool, string) {
 
 // On answers whether name is on, and logs a change of that answer since the last call.
 func (g *Gate) On(name string) bool {
-	on, reason := g.Reason(name)
+	on, why := g.Reason(name)
+	g.note(name, on, why)
+	return on
+}
+
+// Announced answers whether the cluster announces name, and whether its announcement was read, for a
+// function that must stay as it is, and not turn on, while it is not. It logs a change of that answer
+// as On does.
+func (g *Gate) Announced(name string) (announced, read bool) {
+	entries, read := g.read()
+	if !read {
+		return false, false
+	}
+	on, why := reason(name, entries)
+	g.note(name, on, why)
+	return on, true
+}
+
+// note logs whether name is on where that differs from the last answer noted for it.
+func (g *Gate) note(name string, on bool, why string) {
 	g.mu.Lock()
 	previous, seen := g.last[name]
 	g.last[name] = on
 	g.mu.Unlock()
 	switch {
 	case !on && (!seen || previous):
-		g.log.Warn("a capability is off", "capability", name, "reason", reason)
+		g.log.Warn("a capability is off", "capability", name, "reason", why)
 	case on && seen && !previous:
 		g.log.Info("a capability is on", "capability", name)
 	}
-	return on
 }

@@ -20,7 +20,6 @@ import {
   FileTextIcon,
   MessagesSquareIcon,
   MoreHorizontalIcon,
-  PencilIcon,
   PenToolIcon,
   PlusIcon,
   SettingsIcon,
@@ -1164,17 +1163,6 @@ function Screens({ core }: { core: Core }) {
                                 back: {
                                   onSelect: () => goBack(beforeCowork.current),
                                 },
-                                action: (
-                                  <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label={t("cowork.ui.newPage")}
-                                    title={t("cowork.ui.newPage")}
-                                    onClick={() => askCowork("top")}
-                                  >
-                                    <PlusIcon aria-hidden />
-                                  </Button>
-                                ),
                                 find: {
                                   label: t("cowork.find"),
                                   run: () => {
@@ -1249,15 +1237,6 @@ function Screens({ core }: { core: Core }) {
                           </Button>
                         ) : active === "documents" ? (
                           <>
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              aria-label={t("cowork.ui.newPage")}
-                              title={t("cowork.ui.newPage")}
-                              onClick={() => askCowork("top")}
-                            >
-                              <PlusIcon aria-hidden />
-                            </Button>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button
@@ -1292,17 +1271,6 @@ function Screens({ core }: { core: Core }) {
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </>
-                        ) : active === "inbox" ? (
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={t("inbox.newMessage")}
-                            title={t("inbox.newMessage")}
-                            aria-pressed={composing}
-                            onClick={() => setComposing(!composing)}
-                          >
-                            <PencilIcon aria-hidden />
-                          </Button>
                         ) : (
                           active === "teams" &&
                           teamsPart === "bots" && (

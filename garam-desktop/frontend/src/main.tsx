@@ -16,11 +16,19 @@ import { CloseGuard } from "./CloseGuard";
 import { LanguageProvider } from "./i18n";
 import { core } from "./place";
 import { refuseDrop } from "./refuse-drop";
+import { undoWriting } from "./undo-writing";
+import { mendDrags } from "./webkit-drags";
 import { followSystemTheme } from "./theme";
 import { VersionChange } from "./VersionChange";
 
 followSystemTheme();
 refuseDrop(window);
+// The core names WebKitGTK, and what draws its window, in the address.
+const webkitgtk = new URLSearchParams(location.search).get("webkitgtk");
+if (webkitgtk) {
+  mendDrags(window, webkitgtk === "x11");
+  undoWriting(window);
+}
 
 // The window that takes another's place opens on what that one showed.
 const { page, missed } = await core.takeHanded().catch((error: unknown) => {

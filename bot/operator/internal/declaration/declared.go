@@ -3,8 +3,10 @@ package declaration
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
@@ -23,6 +25,8 @@ type declared struct {
 	// else empty, and the resource is then known by the GRN its identifier makes.
 	grn string
 	ref Ref
+	// services are the services a Bot's declaration names.
+	services []botv1.ServicePermission
 	// traceparent is the declaration's DECL-18 traceparent where it reads as one, else empty.
 	traceparent string
 	// object is what is applied: the declaration's object, marked as this record's. It is nil where
@@ -45,6 +49,10 @@ func declare(record string, c change) declared {
 		return d
 	}
 	kind := parsed.GetObjectKind().GroupVersionKind().Kind
+	if !slices.Contains(Kinds, kind) {
+		d.invalid = "a cluster takes no " + kind + ": it declares " + strings.Join(Kinds, " and ") + " alone (DECL-7)"
+		return d
+	}
 	d.ref = Ref{Kind: kind, Namespace: parsed.GetNamespace(), Name: parsed.GetName()}
 	if c.GRN != "" {
 		if !resourceGRN(record, kind, c.GRN) {
@@ -63,6 +71,9 @@ func declare(record string, c change) declared {
 		return d
 	}
 	d.object = applied
+	if bot, ok := parsed.(*botv1.Bot); ok {
+		d.services = bot.Spec.Permissions.Services
+	}
 	return d
 }
 

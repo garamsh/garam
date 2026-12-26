@@ -445,13 +445,13 @@ type Declaration struct {
 }
 
 // OfBot is the declaration of bot.
-func OfBot(bot declared.Bot) Declaration {
+func OfBot(bot v1alpha1.Bot) Declaration {
 	bot.TypeMeta = typeOf(v1alpha1.KindBot)
 	return Declaration{kind: v1alpha1.KindBot, name: bot.Name, object: bot}
 }
 
 // OfWorkspaceClass is the declaration of class.
-func OfWorkspaceClass(class declared.WorkspaceClass) Declaration {
+func OfWorkspaceClass(class v1alpha1.WorkspaceClass) Declaration {
 	class.TypeMeta = typeOf(v1alpha1.KindWorkspaceClass)
 	return Declaration{kind: v1alpha1.KindWorkspaceClass, name: class.Name, object: class}
 }

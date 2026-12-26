@@ -24,15 +24,15 @@ import (
 )
 
 func ref(namespace, name string) declaration.Ref {
-	return declaration.Ref{Kind: kindPool, Namespace: namespace, Name: name}
+	return declaration.Ref{Kind: kindWorkspace, Namespace: namespace, Name: name}
 }
 
 func TestRun_AppliesTheFullSetEachMarkedAsThisRecordsObject(t *testing.T) {
 	h := newHarness(t)
-	labelled := pool(watched, "a", 3)
+	labelled := space(watched, "a", 3)
 	labelled["metadata"].(map[string]any)["labels"] = map[string]any{team: "a"}
-	first := h.declare(poolA, labelled)
-	h.declare("pool-b", pool(other, "b", 5))
+	first := h.declare(spaceA, labelled)
+	h.declare("pool-b", space(other, "b", 5))
 
 	service := h.run(h.config())
 
@@ -43,20 +43,20 @@ func TestRun_AppliesTheFullSetEachMarkedAsThisRecordsObject(t *testing.T) {
 	require.NoError(t, err)
 	got, garamOwned := marker.Garam()
 	require.True(t, garamOwned, "DECL-11: applied as a garam-owned object")
-	assert.Equal(t, declaration.Origin{Cluster: h.record, ID: poolA, Generation: first}, got)
-	assert.Equal(t, int64(3), applied.Object["spec"].(map[string]any)[maxField])
+	assert.Equal(t, declaration.Origin{Cluster: h.record, ID: spaceA, Generation: first}, got)
+	assert.Equal(t, "3", cpusOf(applied))
 	assert.Equal(t, map[string]string{team: "a", botv1.LabelManagedBy: declaration.Controller}, applied.GetLabels(),
 		"the declared labels, and the marker")
 	_, ok = h.objects.get(ref(other, "b"))
 	assert.True(t, ok)
-	result, _ := outcome(mustStatus(t, service), poolA)
-	assert.Equal(t, declaration.Result{ID: poolA, Generation: first, Outcome: declaration.Applied}, result)
+	result, _ := outcome(mustStatus(t, service), spaceA)
+	assert.Equal(t, declaration.Result{ID: spaceA, Generation: first, Outcome: declaration.Applied}, result)
 }
 
 func TestRun_AppliesAFullSetOnlyAtItsLastPage(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
-	h.declare("pool-b", pool(watched, "b", 1))
+	h.declare(spaceA, space(watched, "a", 1))
+	h.declare("pool-b", space(watched, "b", 1))
 	release := make(chan struct{})
 	var held atomic.Bool
 	h.setIntercept(func(w http.ResponseWriter, r *http.Request, next http.Handler) bool {
@@ -93,12 +93,12 @@ func TestRun_AppliesAFullSetOnlyAtItsLastPage(t *testing.T) {
 
 func TestRun_ReadsTheFullSetAgainAfter410(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	service := h.run(h.config())
-	h.settled(service, hasOutcome(poolA, declaration.Applied))
+	h.settled(service, hasOutcome(spaceA, declaration.Applied))
 
 	h.fix("expire-cursors", referenceCluster(h))
-	h.declare("pool-b", pool(watched, "b", 1))
+	h.declare("pool-b", space(watched, "b", 1))
 
 	h.settled(service, hasOutcome("pool-b", declaration.Applied))
 	full := 0
@@ -113,38 +113,38 @@ func TestRun_ReadsTheFullSetAgainAfter410(t *testing.T) {
 
 func TestRun_NeverAppliesALowerGenerationThanTheOneApplied(t *testing.T) {
 	h := newHarness(t)
-	h.objects.put(garamOwned(watched, "a", h.record, poolA, 7))
-	generation := h.declare(poolA, pool(watched, "a", 9))
+	h.objects.put(garamOwned(watched, "a", h.record, spaceA, 7))
+	generation := h.declare(spaceA, space(watched, "a", 9))
 	require.Less(t, generation, int64(7), "setup: the declaration's generation is below the one applied")
 
 	service := h.run(h.config())
 
-	status := h.settled(service, hasOutcome(poolA, declaration.Applied))
-	result, _ := outcome(status, poolA)
+	status := h.settled(service, hasOutcome(spaceA, declaration.Applied))
+	result, _ := outcome(status, spaceA)
 	assert.Equal(t, int64(7), result.Generation, "the generation applied is reported")
 	assert.Empty(t, h.objects.written(), "DECL-10")
 }
 
 func TestRun_AppliesTheSameGenerationAgainOnEveryChange(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 3))
+	h.declare(spaceA, space(watched, "a", 3))
 	service := h.run(h.config())
-	h.settled(service, hasOutcome(poolA, declaration.Applied))
+	h.settled(service, hasOutcome(spaceA, declaration.Applied))
 	require.Eventually(t, func() bool { return len(h.objects.written()) >= 1 }, eventually, tick)
 	edited, _ := h.objects.get(ref(watched, "a"))
-	edited.Object["spec"].(map[string]any)[maxField] = int64(99)
+	edited.Object["spec"] = specOf(99)
 
 	h.objects.put(edited)
 
 	require.Eventually(t, func() bool {
 		got, _ := h.objects.get(ref(watched, "a"))
-		return got.Object["spec"].(map[string]any)[maxField] == int64(3)
+		return cpusOf(got) == "3"
 	}, eventually, tick, "the hand edit is reverted at the pass the change woke")
 }
 
 func TestRun_AppliesEveryDeclarationAgainEvery10Minutes(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 3))
+	h.declare(spaceA, space(watched, "a", 3))
 	var mu sync.Mutex
 	resync := make(chan time.Time)
 	asked := map[time.Duration]int{}
@@ -159,7 +159,7 @@ func TestRun_AppliesEveryDeclarationAgainEvery10Minutes(t *testing.T) {
 		return time.After(d)
 	}
 	service := h.run(cfg)
-	h.settled(service, hasOutcome(poolA, declaration.Applied))
+	h.settled(service, hasOutcome(spaceA, declaration.Applied))
 	require.Eventually(t, func() bool { return len(h.objects.asked()) >= 1 }, eventually, tick)
 	asks := len(h.objects.asked())
 
@@ -187,7 +187,7 @@ func TestRun_RefusesANameHeldByAnotherObject(t *testing.T) {
 			return object(watched, "a", nil)
 		}},
 		{"a garam-owned object of another record", "another cluster record", func(*harness) *unstructured.Unstructured {
-			return garamOwned(watched, "a", "grn:acme/iam/cluster/another", poolA, 1)
+			return garamOwned(watched, "a", "grn:acme/iam/cluster/another", spaceA, 1)
 		}},
 		{"this record's object for another declaration", "declaration pool-z", func(h *harness) *unstructured.Unstructured {
 			return garamOwned(watched, "a", h.record, "pool-z", 1)
@@ -208,22 +208,44 @@ func TestRun_RefusesANameHeldByAnotherObject(t *testing.T) {
 			h := newHarness(t)
 			held := c.object(h)
 			h.objects.put(held)
-			h.declare(poolA, pool(watched, "a", 3))
-			h.declare("pool-b", pool(watched, "b", 3))
+			h.declare(spaceA, space(watched, "a", 3))
+			h.declare("pool-b", space(watched, "b", 3))
 
 			service := h.run(h.config())
 
 			status := h.settled(service, func(s declaration.Status) bool {
-				return hasOutcome(poolA, declaration.Conflict)(s) && hasOutcome("pool-b", declaration.Applied)(s)
+				return hasOutcome(spaceA, declaration.Conflict)(s) && hasOutcome("pool-b", declaration.Applied)(s)
 			})
-			result, _ := outcome(status, poolA)
+			result, _ := outcome(status, spaceA)
 			assert.Contains(t, result.Message, c.says)
 			got, _ := h.objects.get(ref(watched, "a"))
 			assert.Equal(t, held.Object["spec"], got.Object["spec"], "DECL-14: the object holding the name is left as it is")
 			assert.Equal(t, held.GetLabels(), got.GetLabels())
-			assert.NotContains(t, h.objects.written(), "apply BotPool bots/a")
-			assert.Contains(t, h.objects.written(), "create BotPool bots/b", "control: the other declaration was applied")
+			assert.NotContains(t, h.objects.written(), "apply Workspace bots/a")
+			assert.Contains(t, h.objects.written(), "create Workspace bots/b", "control: the other declaration was applied")
 		})
+	}
+}
+
+// The organization's guide has an administrator who registered the cluster again hand a Bot over so, since a
+// Bot made again would be another UID and so have another workspace.
+func TestRun_TakesOverAnObjectOfAnotherRecordOnceItsMarkerNamesThisDeclaration(t *testing.T) {
+	h := newHarness(t)
+	h.objects.put(garamOwned(watched, "a", "grn:acme/iam/cluster/another", "pool-old", 7))
+	held, _ := h.objects.get(ref(watched, "a"))
+	h.declare(spaceA, space(watched, "a", 3))
+	service := h.run(h.config())
+	h.settled(service, hasOutcome(spaceA, declaration.Conflict))
+
+	h.objects.put(garamOwned(watched, "a", h.record, spaceA, 1))
+
+	h.settled(service, hasOutcome(spaceA, declaration.Applied))
+	got, _ := h.objects.get(ref(watched, "a"))
+	assert.Equal(t, held.GetUID(), got.GetUID())
+	assert.Equal(t, "3", cpusOf(got))
+	for _, write := range h.objects.written() {
+		assert.NotContains(t, write, "delete ")
+		assert.NotContains(t, write, "create ")
 	}
 }
 
@@ -234,36 +256,38 @@ func TestRun_RefusesAnInvalidDeclarationAndAppliesNothingOfIt(t *testing.T) {
 	}
 	cases := map[string]map[string]any{
 		"an undeclared kind (DECL-7)": declaredObject("v1", "ConfigMap", watched, "a", map[string]any{}),
-		"no namespace (DECL-7)":       declaredObject(declaration.APIVersion, kindPool, "", "a", map[string]any{maxField: 1}),
-		"an image (DECL-9)": declaredObject(declaration.APIVersion, kindPool, watched, "a",
-			map[string]any{maxField: 1, "image": "ghcr.io/x/y:1"}),
+		"a kind a cluster takes none of (DECL-7)": declaredObject(declaration.APIVersion, "WorkspaceClass", watched, "a",
+			map[string]any{"provider": "pod", "resources": map[string]any{"cpu": "1", "memory": "1Gi", "disk": "1Gi"}}),
+		"no namespace (DECL-7)": declaredObject(declaration.APIVersion, kindWorkspace, "", "a", specOf(1)),
+		"an image (DECL-9)": declaredObject(declaration.APIVersion, kindWorkspace, watched, "a",
+			map[string]any{"image": "ghcr.io/x/y:1"}),
 		"a secret value in place of a reference (DECL-8)": declaredObject(declaration.APIVersion, kindBot, watched, "a", bot),
 	}
 	for name, invalid := range cases {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t)
-			h.declare("pool-b", pool(watched, "b", 1))
-			h.setIntercept(injectChange(t, poolA, 1, invalid))
+			h.declare("pool-b", space(watched, "b", 1))
+			h.setIntercept(injectChange(t, spaceA, 1, invalid))
 
 			service := h.run(h.config())
 
 			status := h.settled(service, func(s declaration.Status) bool {
-				return hasOutcome(poolA, declaration.Invalid)(s) && hasOutcome("pool-b", declaration.Applied)(s)
+				return hasOutcome(spaceA, declaration.Invalid)(s) && hasOutcome("pool-b", declaration.Applied)(s)
 			})
-			result, _ := outcome(status, poolA)
+			result, _ := outcome(status, spaceA)
 			assert.NotEmpty(t, result.Message)
-			assert.Equal(t, []string{"create BotPool bots/b"}, h.objects.written(), "DECL-12: nothing of it is applied")
+			assert.Equal(t, []string{"create Workspace bots/b"}, h.objects.written(), "DECL-12: nothing of it is applied")
 		})
 	}
 }
 
 func TestRun_ReportsADeclarationForANamespaceItDoesNotWatch(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool("elsewhere", "a", 1))
+	h.declare(spaceA, space("elsewhere", "a", 1))
 
 	service := h.run(h.config())
 
-	h.settled(service, hasOutcome(poolA, declaration.NamespaceNotWatched))
+	h.settled(service, hasOutcome(spaceA, declaration.NamespaceNotWatched))
 	assert.Empty(t, h.objects.written())
 }
 
@@ -271,27 +295,27 @@ func TestRun_TakesTheAPIServersRefusalAsInvalid(t *testing.T) {
 	h := newHarness(t)
 	h.objects.refuse = func(op string, o *unstructured.Unstructured) error {
 		if o.GetName() == "a" {
-			return apierrors.NewInvalid(schema.GroupKind{Group: "bot.garam.sh", Kind: kindPool}, "a", nil)
+			return apierrors.NewInvalid(schema.GroupKind{Group: "bot.garam.sh", Kind: kindWorkspace}, "a", nil)
 		}
 		return nil
 	}
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 
 	service := h.run(h.config())
 
-	status := h.settled(service, hasOutcome(poolA, declaration.Invalid))
-	result, _ := outcome(status, poolA)
+	status := h.settled(service, hasOutcome(spaceA, declaration.Invalid))
+	result, _ := outcome(status, spaceA)
 	assert.Contains(t, result.Message, "the API server refused the object")
 }
 
 func TestRun_DeletesOnlyOnATombstone(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
-	h.declare("pool-b", pool(watched, "b", 1))
+	h.declare(spaceA, space(watched, "a", 1))
+	h.declare("pool-b", space(watched, "b", 1))
 	service := h.run(h.config())
 	h.settled(service, func(s declaration.Status) bool { return len(s.Declarations) == 2 })
 
-	h.tombstone(poolA)
+	h.tombstone(spaceA)
 
 	h.settled(service, func(s declaration.Status) bool { return len(s.Declarations) == 1 })
 	require.Eventually(t, func() bool { _, ok := h.objects.get(ref(watched, "a")); return !ok }, eventually, tick)
@@ -303,17 +327,17 @@ func TestRun_DeletesOnlyOnATombstone(t *testing.T) {
 // files. An edit of a declaration is therefore applied to the object held: the UID stays.
 func TestRun_AppliesAnEditedDeclarationToTheObjectHeldWithoutDeletingIt(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	service := h.run(h.config())
-	h.settled(service, hasOutcome(poolA, declaration.Applied))
+	h.settled(service, hasOutcome(spaceA, declaration.Applied))
 	require.Eventually(t, func() bool { _, ok := h.objects.get(ref(watched, "a")); return ok }, eventually, tick)
 	held, _ := h.objects.get(ref(watched, "a"))
 
-	h.declare(poolA, pool(watched, "a", 2))
+	h.declare(spaceA, space(watched, "a", 2))
 
 	require.Eventually(t, func() bool {
 		got, ok := h.objects.get(ref(watched, "a"))
-		return ok && got.Object["spec"].(map[string]any)[maxField] == int64(2)
+		return ok && cpusOf(got) == "2"
 	}, eventually, tick)
 	edited, _ := h.objects.get(ref(watched, "a"))
 	assert.Equal(t, held.GetUID(), edited.GetUID())
@@ -327,12 +351,12 @@ func TestRun_ReportsAnOwnObjectTheFullSetDoesNotNameAsOrphaned(t *testing.T) {
 	h.objects.put(garamOwned(watched, "gone", h.record, "pool-gone", 2))
 	h.objects.put(garamOwned(watched, "theirs", "grn:acme/iam/cluster/another", "pool-x", 1))
 	// The object of a declaration held, at a name its latest generation no longer names.
-	h.objects.put(garamOwned(watched, "renamed", h.record, poolA, 1))
-	h.declare(poolA, pool(watched, "a", 1))
+	h.objects.put(garamOwned(watched, "renamed", h.record, spaceA, 1))
+	h.declare(spaceA, space(watched, "a", 1))
 
 	service := h.run(h.config())
 
-	status := h.settled(service, hasOutcome(poolA, declaration.Applied))
+	status := h.settled(service, hasOutcome(spaceA, declaration.Applied))
 	assert.Equal(t, []declaration.Ref{ref(watched, "gone"), ref(watched, "renamed")}, status.Orphans,
 		"DECL-13; another record's object is not this record's orphan")
 	_, ok := h.objects.get(ref(watched, "gone"))
@@ -343,7 +367,7 @@ func TestRun_DeletesAnOrphanOnATombstoneItReadsAfterTheFullSet(t *testing.T) {
 	h := newHarness(t)
 	h.objects.put(garamOwned(watched, "deleted", h.record, "pool-deleted", 1))
 	h.objects.put(garamOwned(watched, "never-asked", h.record, "pool-never-placed", 1))
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	// DECL-16: once the connector reports the orphan, garam writes the tombstone of the declaration it
 	// deleted again, for that one only.
 	reported := make(chan struct{})
@@ -379,19 +403,19 @@ func TestRun_DeletesAnOrphanOnATombstoneItReadsAfterTheFullSet(t *testing.T) {
 
 func TestRun_InReportOnlyAppliesAndDeletesNothing(t *testing.T) {
 	h := newHarness(t)
-	h.objects.put(garamOwned(watched, "a", h.record, poolA, 1))
+	h.objects.put(garamOwned(watched, "a", h.record, spaceA, 1))
 	h.objects.put(object(watched, "c", nil))
-	h.declare(poolA, pool(watched, "a", 1))
-	h.declare("pool-b", pool(watched, "b", 1))
-	h.declare("pool-c", pool(watched, "c", 1))
+	h.declare(spaceA, space(watched, "a", 1))
+	h.declare("pool-b", space(watched, "b", 1))
+	h.declare("pool-c", space(watched, "c", 1))
 	cfg := h.config()
 	cfg.ReportOnly = true
 	service := h.run(cfg)
 	h.settled(service, hasOutcome("pool-c", declaration.Conflict))
 
-	h.tombstone(poolA)
+	h.tombstone(spaceA)
 
-	status := h.settled(service, func(s declaration.Status) bool { _, held := outcome(s, poolA); return !held })
+	status := h.settled(service, func(s declaration.Status) bool { _, held := outcome(s, spaceA); return !held })
 	assert.True(t, status.ReportOnly)
 	assert.Empty(t, h.objects.written(), "DECL-15")
 	_, ok := h.objects.get(ref(watched, "a"))
@@ -411,18 +435,18 @@ func TestRun_ActsOnlyInNamespacesClaimedForItsRelease(t *testing.T) {
 			h := newHarness(t)
 			claim(h)
 			h.objects.put(garamOwned(other, "stale", h.record, "pool-stale", 1))
-			h.declare(poolA, pool(watched, "a", 1))
-			h.declare("pool-b", pool(other, "b", 1))
+			h.declare(spaceA, space(watched, "a", 1))
+			h.declare("pool-b", space(other, "b", 1))
 
 			service := h.run(h.config())
 
-			status := h.settled(service, hasOutcome(poolA, declaration.Applied))
+			status := h.settled(service, hasOutcome(spaceA, declaration.Applied))
 			assert.Equal(t, []string{watched}, status.Namespaces)
 			assert.Equal(t, []string{other}, status.ClaimedElsewhere, "CLAIM-2")
 			_, held := outcome(status, "pool-b")
 			assert.False(t, held, "nothing is reported for a namespace claimed elsewhere")
 			assert.Empty(t, status.Orphans, "nor are its objects")
-			assert.Equal(t, []string{"create BotPool bots/a"}, h.objects.written(), "nothing is written there")
+			assert.Equal(t, []string{"create Workspace bots/a"}, h.objects.written(), "nothing is written there")
 		})
 	}
 }
@@ -430,7 +454,7 @@ func TestRun_ActsOnlyInNamespacesClaimedForItsRelease(t *testing.T) {
 func TestRun_ActsInANamespaceOnceItsClaimAppears(t *testing.T) {
 	h := newHarness(t)
 	h.objects.unclaim(other)
-	h.declare("pool-b", pool(other, "b", 1))
+	h.declare("pool-b", space(other, "b", 1))
 	service := h.run(h.config())
 	h.settled(service, func(s declaration.Status) bool { return len(s.ClaimedElsewhere) == 1 })
 
@@ -459,11 +483,11 @@ func TestRun_BacksOffAPollThatWasNotAnswered(t *testing.T) {
 		mu.Unlock()
 		return ctx.Err()
 	}
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 
 	service := h.run(cfg)
 
-	h.settled(service, hasOutcome(poolA, declaration.Applied))
+	h.settled(service, hasOutcome(spaceA, declaration.Applied))
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Equal(t, []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}, waits, "T-6")
@@ -482,11 +506,11 @@ func TestRun_RunsAPassThatFailedAgain(t *testing.T) {
 		}
 		return nil
 	}
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 
 	service := h.run(h.config())
 
-	h.settled(service, hasOutcome(poolA, declaration.Applied))
+	h.settled(service, hasOutcome(spaceA, declaration.Applied))
 	require.Eventually(t, func() bool { _, ok := h.objects.get(ref(watched, "a")); return ok }, eventually, tick)
 }
 
@@ -540,18 +564,18 @@ func TestRun_ReportsNothingAppliedForAWriteThatFailed(t *testing.T) {
 	h := newHarness(t)
 	h.objects.refuse = func(_ string, o *unstructured.Unstructured) error {
 		if o.GetName() == "a" {
-			return apierrors.NewForbidden(schema.GroupResource{Group: "bot.garam.sh", Resource: "botpools"}, "a",
+			return apierrors.NewForbidden(schema.GroupResource{Group: "bot.garam.sh", Resource: "workspaces"}, "a",
 				errors.New("the Role grants no create"))
 		}
 		return nil
 	}
-	h.declare(poolA, pool(watched, "a", 1))
-	h.declare("pool-b", pool(watched, "b", 1))
+	h.declare(spaceA, space(watched, "a", 1))
+	h.declare("pool-b", space(watched, "b", 1))
 
 	service := h.run(h.config())
 
 	status := h.settled(service, hasOutcome("pool-b", declaration.Applied))
-	_, reported := outcome(status, poolA)
+	_, reported := outcome(status, spaceA)
 	assert.False(t, reported, "a create the API server forbade is not reported applied")
 	_, ok := h.objects.get(ref(watched, "a"))
 	assert.False(t, ok)
@@ -578,11 +602,11 @@ func TestRun_WaitsARetryAfterOfAtMost60Seconds(t *testing.T) {
 		mu.Unlock()
 		return ctx.Err()
 	}
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 
 	service := h.run(cfg)
 
-	h.settled(service, hasOutcome(poolA, declaration.Applied))
+	h.settled(service, hasOutcome(spaceA, declaration.Applied))
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Equal(t, []time.Duration{60 * time.Second}, waits, "an hour asked for is cut to T-6's last wait")

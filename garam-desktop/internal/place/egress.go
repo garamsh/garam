@@ -62,17 +62,17 @@ func narrowed(hosts, denied []string) []string {
 func (c *Client) NarrowEgress(ctx context.Context, name string, denied []string) error {
 	return c.editObject(ctx, name, nil,
 		func(bot Described) bool {
-			_, recorded := declaredEgress(bot.object)
+			_, recorded := declaredEgress(bot.object.Bot)
 			return recorded && slices.Equal(narrowed(bot.Settings.Environment.Internet, denied), egressOf(bot.object.Spec)) &&
-				screenNarrowed(bot.object, denied)
+				screenNarrowed(bot.object.Bot, denied)
 		},
-		func(bot *declared.Bot) {
-			owner, ok := declaredEgress(*bot)
+		func(bot *v1alpha1.Bot) {
+			owner, ok := declaredEgress(bot.Bot)
 			if !ok {
 				owner = egressOf(bot.Spec)
 			}
-			setEgress(bot, owner, narrowed(owner, denied))
-			narrowScreenTargets(bot, denied)
+			setEgress(&bot.Bot, owner, narrowed(owner, denied))
+			narrowScreenTargets(&bot.Bot, denied)
 		})
 }
 
@@ -87,12 +87,12 @@ func (c *Client) Unnarrow(ctx context.Context, name string) error {
 			_, screen := bot.object.Annotations[AnnotationDeclaredScreenEgress]
 			return !egress && !screen
 		},
-		func(bot *declared.Bot) {
-			if owner, ok := declaredEgress(*bot); ok {
-				setEgress(bot, owner, owner)
+		func(bot *v1alpha1.Bot) {
+			if owner, ok := declaredEgress(bot.Bot); ok {
+				setEgress(&bot.Bot, owner, owner)
 			}
-			if _, ok := screenOwner(*bot); ok {
-				narrowScreenTargets(bot, nil)
+			if _, ok := screenOwner(bot.Bot); ok {
+				narrowScreenTargets(&bot.Bot, nil)
 			}
 			delete(bot.Annotations, AnnotationDeclaredEgress)
 			delete(bot.Annotations, AnnotationDeclaredScreenEgress)

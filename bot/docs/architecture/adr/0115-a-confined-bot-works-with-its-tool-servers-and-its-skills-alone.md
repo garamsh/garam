@@ -1,6 +1,6 @@
 # ADR 0115: A confined Bot works with its tool servers and its skills alone
 
-> Status: accepted
+> Status: accepted; that a declaration naming no host is refused (decision 5) superseded by garam ADR 0442 decision 11: such a Bot reaches none
 > Date: 2026-12-23
 
 [garam ADR-0398](../../../../docs/architecture/adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md) decides that a task an organization gives a person's Bot runs on that person's PC with none of the person's files, memory, connectors or programs in reach. This record says how a Bot is held to that.

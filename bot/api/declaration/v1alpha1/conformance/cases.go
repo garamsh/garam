@@ -66,9 +66,9 @@ func metadata(fields string) string {
 	return strings.Replace(bot(""), "{name: mira}", "{name: mira, "+fields+"}", 1)
 }
 
-// workspaceClass returns a WorkspaceClass named small whose spec is spec, a YAML flow mapping.
-func workspaceClass(spec string) string {
-	return header + "kind: WorkspaceClass\nmetadata: {name: small}\nspec: " + spec + "\n"
+// workspace returns a Workspace named neocity-main whose spec is spec, a YAML flow mapping.
+func workspace(spec string) string {
+	return header + "kind: Workspace\nmetadata: {name: neocity-main}\nspec: " + spec + "\n"
 }
 
 // Cases returns every case of the suite.
@@ -77,29 +77,31 @@ func Cases() []Case {
 		{Requirement: "SCH-1", Name: "a minimal Bot is admitted", Manifest: bot(""), Admit: true},
 		{Requirement: "SCH-1", Name: "a Bot with every field is admitted", Admit: true, Manifest: strings.Replace(bot(`  workspaces:
   - {name: main, ref: {name: neocity-main, access: SharedRead}}
-  - {name: scratch, template: {class: small, lifetime: Session}}
+  - {name: scratch, template: {lifetime: Session}}
   permissions:
     tools: [{name: git}, {name: shell}]
     secrets: [deploy-key/ssh]
     egress: [{host: github.com}, {host: api.github.com}]
   placement: Shared
-  pool: game-team
 `), "{role: Game Lead}", `{role: Game Lead, instructions: "Lead the game team."}`, 1)},
-		{Requirement: "SCH-1", Name: "a Workspace is admitted", Admit: true,
-			Manifest: header + "kind: Workspace\nmetadata: {name: neocity-main}\nspec: {class: small}\n"},
-		{Requirement: "SCH-1", Name: "a WorkspaceClass is admitted", Admit: true,
-			Manifest: workspaceClass("{provider: agent-sandbox, resources: {cpu: 2, memory: 4Gi, disk: 20Gi}, idle: {sleepAfter: 15m}}")},
-		{Requirement: "SCH-1", Name: "a BotPool is admitted", Admit: true,
-			Manifest: header + "kind: BotPool\nmetadata: {name: game-team}\nspec: {maxBotsPerPod: 50}\n"},
+		{Requirement: "SCH-1", Name: "a Workspace is admitted", Admit: true, Manifest: workspace("{}")},
 
 		{Requirement: "SCH-2", Name: "another version of the group is refused",
 			Manifest: strings.Replace(bot(""), "v1alpha1", "v1", 1)},
 		{Requirement: "SCH-2", Name: "a kind the spec does not declare is refused",
 			Manifest: strings.Replace(bot(""), "kind: Bot", "kind: Agent", 1)},
+		{Requirement: "SCH-2", Name: "a WorkspaceClass, a kind release 0.18.0 removed, is refused",
+			Manifest: header + "kind: WorkspaceClass\nmetadata: {name: small}\nspec: {provider: agent-sandbox, resources: {cpu: 2, memory: 4Gi, disk: 20Gi}}\n"},
+		{Requirement: "SCH-2", Name: "a BotPool, a kind release 0.18.0 removed, is refused",
+			Manifest: header + "kind: BotPool\nmetadata: {name: game-team}\nspec: {maxBotsPerPod: 50}\n"},
 
 		{Requirement: "SCH-3", Name: "an unknown field in spec is refused", Manifest: bot("  triggers: [mail]\n")},
 		{Requirement: "SCH-3", Name: "an unknown field in a nested object is refused",
 			Manifest: bot("  workspaces: [{name: main, ref: {name: neocity-main, mode: rw}}]\n")},
+		{Requirement: "SCH-3", Name: "a template's class, removed in release 0.18.0, is refused",
+			Manifest: bot("  workspaces: [{name: main, template: {class: small, lifetime: Bot}}]\n")},
+		{Requirement: "SCH-3", Name: "a Workspace's class, removed in release 0.18.0, is refused", Manifest: workspace("{class: small}")},
+		{Requirement: "SCH-3", Name: "a Bot's pool, removed in release 0.18.0, is refused", Manifest: bot("  pool: game-team\n")},
 
 		{Requirement: "SCH-4", Name: "a Bot without persona.role is refused",
 			Manifest: strings.Replace(bot(""), "{role: Game Lead}", "{instructions: x}", 1)},
@@ -109,7 +111,7 @@ func Cases() []Case {
 			Manifest: strings.Replace(bot(""), "claude-code", "Claude_Code", 1)},
 		{Requirement: "SCH-4", Name: "a placement outside its enum is refused", Manifest: bot("  placement: Anywhere\n")},
 		{Requirement: "SCH-4", Name: "an attachment with both ref and template is refused",
-			Manifest: bot("  workspaces: [{name: main, ref: {name: neocity-main}, template: {class: small, lifetime: Bot}}]\n")},
+			Manifest: bot("  workspaces: [{name: main, ref: {name: neocity-main}, template: {lifetime: Bot}}]\n")},
 		{Requirement: "SCH-4", Name: "an attachment with neither ref nor template is refused",
 			Manifest: bot("  workspaces: [{name: main}]\n")},
 		{Requirement: "SCH-4", Name: "two attachments of one name are refused",
@@ -119,22 +121,12 @@ func Cases() []Case {
 			Manifest: bot("  permissions: {egress: [{host: github.com}, {host: github.com}]}\n")},
 		{Requirement: "SCH-4", Name: "an egress host that is an IP address is refused",
 			Manifest: bot("  permissions: {egress: [{host: 10.0.0.1}]}\n")},
-		{Requirement: "SCH-4", Name: "a Dedicated bot naming a pool is refused",
-			Manifest: bot("  placement: Dedicated\n  pool: game-team\n")},
-		{Requirement: "SCH-4", Name: "a Dedicated bot without a pool is admitted", Admit: true,
+		{Requirement: "SCH-4", Name: "a Dedicated bot is admitted", Admit: true,
 			Manifest: bot("  placement: Dedicated\n")},
 		{Requirement: "SCH-4", Name: "a template lifetime outside its enum is refused",
-			Manifest: bot("  workspaces: [{name: main, template: {class: small, lifetime: Forever}}]\n")},
-		{Requirement: "SCH-4", Name: "a BotPool of zero bots per pod is refused",
-			Manifest: header + "kind: BotPool\nmetadata: {name: game-team}\nspec: {maxBotsPerPod: 0}\n"},
-		{Requirement: "SCH-4", Name: "a WorkspaceClass that sleeps after zero is refused",
-			Manifest: workspaceClass("{provider: agent-sandbox, resources: {cpu: 2, memory: 4Gi, disk: 20Gi}, idle: {sleepAfter: 0s}}")},
-		{Requirement: "SCH-4", Name: "a negative resource is refused",
-			Manifest: workspaceClass("{provider: agent-sandbox, resources: {cpu: \"-2\", memory: 4Gi, disk: 20Gi}}")},
-		{Requirement: "SCH-4", Name: "a zero resource is refused",
-			Manifest: workspaceClass("{provider: agent-sandbox, resources: {cpu: 2, memory: \"0\", disk: 20Gi}}")},
+			Manifest: bot("  workspaces: [{name: main, template: {lifetime: Forever}}]\n")},
 		{Requirement: "SCH-4", Name: "a resource that is not a quantity is refused",
-			Manifest: workspaceClass("{provider: agent-sandbox, resources: {cpu: two, memory: 4Gi, disk: 20Gi}}")},
+			Manifest: workspace("{resources: {cpu: two}}")},
 		{Requirement: "SCH-4", Name: "an object whose name is not a DNS subdomain is refused",
 			Manifest: strings.Replace(bot(""), "{name: mira}", "{name: Mira}", 1)},
 		{Requirement: "SCH-4", Name: "a label value with a space is refused", Manifest: metadata("labels: {team: \"a b\"}")},
@@ -158,15 +150,9 @@ func Cases() []Case {
 			Manifest: bot("") + "status: {junk: 1}\n"},
 		{Requirement: "SCH-6", Name: "a condition with an unknown field is refused",
 			Manifest: bot("") + "status: {conditions: [{type: Running, junk: 1}]}\n"},
-		{Requirement: "SCH-6", Name: "a status on a WorkspaceClass, which has none, is refused",
-			Manifest: workspaceClass("{provider: agent-sandbox, resources: {cpu: 2, memory: 4Gi, disk: 20Gi}}") + "status: {x: 1}\n"},
-		{Requirement: "SCH-6", Name: "a status on a BotPool, which has none, is refused",
-			Manifest: header + "kind: BotPool\nmetadata: {name: game-team}\nspec: {maxBotsPerPod: 5}\nstatus: {x: 1}\n"},
 
 		{Requirement: "IMG-1", Name: "a Bot naming an image is refused",
 			Manifest: strings.Replace(bot(""), "{harness: claude-code}", "{harness: claude-code, image: example.com/agent:1}", 1)},
-		{Requirement: "IMG-1", Name: "a WorkspaceClass naming an image is refused",
-			Manifest: workspaceClass("{provider: agent-sandbox, image: example.com/ws:1, resources: {cpu: 2, memory: 4Gi, disk: 20Gi}}")},
 
 		{Requirement: "SEC-1", Name: "a reference of a name and a key is admitted", Manifest: secrets("deploy-key/ssh"), Admit: true},
 		{Requirement: "SEC-1", Name: "a dotted name and a dotted key are admitted",
@@ -245,20 +231,22 @@ func Cases() []Case {
 			Manifest: tool("server: \"https://mcp.example.com\", federated: {tokenURL: \"https://sts.example.com/token\", audience: a, scope: \"repo\\\"\"}")},
 
 		{Requirement: "SVC-1", Name: "a codehub service is admitted", Admit: true,
-			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com")},
+			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com, scope: [\"repo:read\"]")},
 		{Requirement: "SVC-1", Name: "a service of no name in the release is refused",
-			Manifest: service("name: gitea, server: \"https://codehub.example.com\", audience: codehub.example.com")},
-		{Requirement: "SVC-1", Name: "a service with no server is refused", Manifest: service("name: codehub, audience: codehub.example.com")},
-		{Requirement: "SVC-1", Name: "a service with no audience is refused", Manifest: service("name: codehub, server: \"https://codehub.example.com\"")},
+			Manifest: service("name: gitea, server: \"https://codehub.example.com\", audience: codehub.example.com, scope: [\"repo:read\"]")},
+		{Requirement: "SVC-1", Name: "a service with no server is refused", Manifest: service("name: codehub, audience: codehub.example.com, scope: [\"repo:read\"]")},
+		{Requirement: "SVC-1", Name: "a service with no audience is refused", Manifest: service("name: codehub, server: \"https://codehub.example.com\", scope: [\"repo:read\"]")},
 		{Requirement: "SVC-1", Name: "a service server that is not https is refused",
-			Manifest: service("name: codehub, server: \"http://codehub.example.com\", audience: codehub.example.com")},
+			Manifest: service("name: codehub, server: \"http://codehub.example.com\", audience: codehub.example.com, scope: [\"repo:read\"]")},
 		{Requirement: "SVC-1", Name: "a service server at a cluster Service is refused",
-			Manifest: service("name: codehub, server: \"https://codehub.tools.svc\", audience: codehub.example.com")},
+			Manifest: service("name: codehub, server: \"https://codehub.tools.svc\", audience: codehub.example.com, scope: [\"repo:read\"]")},
 		{Requirement: "SVC-1", Name: "a service named twice is refused",
 			Manifest: bot("  permissions:\n    services:\n" +
-				"    - {name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com}\n" +
-				"    - {name: codehub, server: \"https://other.example.com\", audience: other.example.com}\n")},
-		{Requirement: "SVC-1", Name: "a service with a scope is admitted", Admit: true,
+				"    - {name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com, scope: [\"repo:read\"]}\n" +
+				"    - {name: codehub, server: \"https://other.example.com\", audience: other.example.com, scope: [\"repo:read\"]}\n")},
+		{Requirement: "SVC-1", Name: "a service with no scope is refused",
+			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com")},
+		{Requirement: "SVC-1", Name: "a scope of two tokens is admitted", Admit: true,
 			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com, scope: [\"repo:read\", \"repo:write\"]")},
 		{Requirement: "SVC-1", Name: "a service with an empty scope is refused",
 			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com, scope: []")},
@@ -271,7 +259,7 @@ func Cases() []Case {
 		{Requirement: "SVC-1", Name: "a scope of 32 tokens is admitted", Admit: true,
 			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: codehub.example.com, scope: [" + scopeTokens(32) + "]")},
 		{Requirement: "SVC-1", Name: "an audience with a space is refused",
-			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: \"a b\"")},
+			Manifest: service("name: codehub, server: \"https://codehub.example.com\", audience: \"a b\", scope: [\"repo:read\"]")},
 
 		{Requirement: "MODEL-1", Name: "a Bot naming a model is admitted", Admit: true, Manifest: model("claude-opus-5-5")},
 		{Requirement: "MODEL-1", Name: "a model with a gateway's provider prefix is admitted", Admit: true, Manifest: model("anthropic/claude-sonnet-5-5")},
@@ -294,8 +282,8 @@ func Cases() []Case {
 
 		{Requirement: "CONF-1", Name: "a confined Bot that names its hosts is admitted", Admit: true,
 			Manifest: agent("confined: true") + "  permissions: {egress: [{host: api.anthropic.com}]}\n"},
-		{Requirement: "CONF-1", Name: "a confined Bot that names no host is refused", Manifest: agent("confined: true")},
-		{Requirement: "CONF-1", Name: "a confined Bot whose permissions name no host is refused",
+		{Requirement: "CONF-1", Name: "a confined Bot that names no host is admitted", Admit: true, Manifest: agent("confined: true")},
+		{Requirement: "CONF-1", Name: "a confined Bot whose egress is empty is admitted", Admit: true,
 			Manifest: agent("confined: true") + "  permissions: {egress: []}\n"},
 		{Requirement: "CONF-1", Name: "a confined Bot with a screen is refused",
 			Manifest: agent("confined: true") + "  permissions: {egress: [{host: api.anthropic.com}]}\n  screenTargets:\n  - {kind: browser, enabled: true}\n"},
@@ -317,19 +305,17 @@ func Cases() []Case {
 		{Requirement: "SCREEN-1", Name: "a target that does not say whether it is on is refused", Manifest: bot("  screenTargets:\n  - {kind: browser}\n")},
 		{Requirement: "SCREEN-1", Name: "more than 64 hosts are refused", Manifest: bot("  screenTargets:\n  - kind: browser\n    enabled: true\n    hosts:\n" + strings.Repeat("    - {host: example.com}\n", 1) + hostsBeyond64())},
 
-		{Requirement: "RES-1", Name: "a template with no class and no resources is admitted", Admit: true,
+		{Requirement: "RES-1", Name: "a template with no resources is admitted", Admit: true,
 			Manifest: bot("  workspaces: [{name: main, template: {lifetime: Bot}}]\n")},
 		{Requirement: "RES-1", Name: "a template's resources are kept as declared, one left out staying out", Admit: true,
 			Manifest: bot("  workspaces: [{name: main, template: {lifetime: Bot, resources: {cpu: \"2\", disk: 20Gi}}}]\n"),
 			WantSpec: `{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code"},"placement":"Shared","workspaces":[{"name":"main","template":{"lifetime":"Bot","resources":{"cpu":"2","disk":"20Gi"}}}]}`},
-		{Requirement: "RES-1", Name: "a template with a class and resources is admitted", Admit: true,
-			Manifest: bot("  workspaces: [{name: main, template: {class: small, lifetime: Bot, resources: {memory: 4Gi}}}]\n")},
-		{Requirement: "RES-1", Name: "a Workspace with resources and no class is admitted", Admit: true,
-			Manifest: header + "kind: Workspace\nmetadata: {name: neocity-main}\nspec: {resources: {cpu: 2, memory: 4Gi, disk: 20Gi}}\n"},
+		{Requirement: "RES-1", Name: "a Workspace with resources is admitted", Admit: true,
+			Manifest: workspace("{resources: {cpu: 2, memory: 4Gi, disk: 20Gi}}")},
 		{Requirement: "RES-1", Name: "a zero resource of a template is refused",
 			Manifest: bot("  workspaces: [{name: main, template: {lifetime: Bot, resources: {disk: 0}}}]\n")},
 		{Requirement: "RES-1", Name: "a zero resource of a Workspace, written as text, is refused",
-			Manifest: header + "kind: Workspace\nmetadata: {name: neocity-main}\nspec: {resources: {cpu: \"0\"}}\n"},
+			Manifest: workspace("{resources: {cpu: \"0\"}}")},
 		{Requirement: "RES-1", Name: "a negative resource of a template is refused",
 			Manifest: bot("  workspaces: [{name: main, template: {lifetime: Bot, resources: {memory: -1Gi}}}]\n")},
 		{Requirement: "RES-1", Name: "a resource the release does not name is refused",

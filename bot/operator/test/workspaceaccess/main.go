@@ -65,11 +65,10 @@ const (
 	// namespaces is how many conformance-<n> namespaces the release watches, as the suite names one per
 	// bot it places.
 	namespaces = 400
-	// provider and class are the one provider the place runs and the one class its Bots name.
+	// podProvider is the one provider the place runs.
 	podProvider = "pod"
 	// linkCommand is the subcommand that plants a link.
 	linkCommand = "link"
-	class       = "standard"
 )
 
 // The fixture's answers (conformance.md §The fixture).
@@ -179,6 +178,7 @@ func serve(ctx context.Context, dir string) error {
 			Provider: p.provider, ModelURL: "https://gateway.harness.invalid/v1", ToolProxyURL: "https://tools.harness.invalid",
 			Model: p, Tools: p,
 		}},
+		Provider: podProvider, DefaultResources: workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30},
 		Images: map[string]string{harness: image},
 		Now:    p.now, BindingFresh: time.Millisecond, Recheck: 100 * time.Millisecond,
 	})
@@ -290,7 +290,7 @@ func (p *place) Bot(_ context.Context, b workspaceaccess.Bot) (workspaceaccess.D
 		PaidKeys: true,
 	}
 	for name, unsupported := range held.attachments {
-		declared.Attachments[name] = workspaceaccess.Attachment{Class: class, Unsupported: unsupported}
+		declared.Attachments[name] = workspaceaccess.Attachment{Unsupported: unsupported}
 	}
 	return declared, true, nil
 }
@@ -304,14 +304,6 @@ func (p *place) UID(_ context.Context, b workspaceaccess.Bot) (string, bool, err
 		return "", false, nil
 	}
 	return held.uid, true, nil
-}
-
-func (p *place) Class(_ context.Context, _, name string) (workspaceaccess.Class, bool, error) {
-	if name != class {
-		return workspaceaccess.Class{}, false, nil
-	}
-	resources := workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}
-	return workspaceaccess.Class{Provider: podProvider, Resources: resources}, true, nil
 }
 
 // ModelRoutes answers one route its place takes for every Bot while the issuer is on, and none while it

@@ -46,7 +46,7 @@ export function SettingsEntries({
     if (drawn.length === 0) return null;
     return (
       <div className="pb-2">
-        <MenuGroup label={label}>
+        <MenuGroup label={label} spaced>
           {drawn.map((key) => (
             <MenuEntry
               key={key}

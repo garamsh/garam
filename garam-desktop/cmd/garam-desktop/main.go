@@ -12,11 +12,13 @@ import (
 	"io/fs"
 	"log"
 	"log/slog"
+	"net/url"
 	"os"
 	"os/signal"
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -47,6 +49,7 @@ import (
 	skillgithub "github.com/garamsh/garam/garam-desktop/internal/skill/github"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
+	"github.com/garamsh/garam/garam-desktop/internal/webkitgtk"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/versions"
 )
@@ -212,7 +215,8 @@ func main() {
 	accountService := app.WithOrganizationList(app.WithKeyringRead(
 		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked),
 		hub.Organizations)
-	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes),
+	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
+		disk.OpenMenus(disk.MenusPath(cowork.Location()))),
 		func(ctx context.Context) error {
 			// A locked Cowork took none of the hub's documents at start.
 			return app.MoveDocuments(ctx, hub.Documents, cowork)
@@ -328,7 +332,7 @@ func main() {
 			app.Bound(registeredBots),
 			app.Bound(app.NewSeatMemoryService(hub.Registered, local, chats)),
 			app.Bound(personalBots),
-			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered, hub.Skills.Left)),
+			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered, app.LeftSkills(hub.Skills, account.SkillAdmin{Client: signedIn}))),
 			app.Bound(app.NewTeamService(app.AccountTeams{Client: signedIn})),
 			app.Bound(app.NewSeatAdminService(account.SeatAdmin{Client: signedIn})),
 			app.Bound(app.NewSkillAdminService(account.SkillAdmin{Client: signedIn})),
@@ -361,11 +365,13 @@ func main() {
 			}
 		}
 	}()
+	options.KeyBindings = pageKeys(runtime.GOOS)
 	handKey := fileserve.Shut(&options, files.Origin())
 	wails = application.New(options)
 	window = wails.Window.NewWithOptions(placed(windowOptions(), handed))
 	moveTo(window, handed)
 	handKey(window)
+	webkitgtk.ForgetPresses(window)
 	links.Attach(func() {
 		window.Show()
 		window.UnMinimise()
@@ -439,7 +445,7 @@ const keyringWatch = 5 * time.Second
 func windowOptions() application.WebviewWindowOptions {
 	return application.WebviewWindowOptions{
 		Title:  "garam",
-		URL:    "/",
+		URL:    pageURL(runtime.GOOS, os.Getenv),
 		Width:  1100,
 		Height: 750,
 		// Narrower, Settings' list leaves its page too little room beside
@@ -447,6 +453,32 @@ func windowOptions() application.WebviewWindowOptions {
 		MinWidth:  900,
 		MinHeight: 600,
 	}
+}
+
+// pageURL is the window's page. On Linux its address says that the
+// engine is WebKitGTK and what GTK draws the window over, since both end
+// a drag in ways of their own (frontend/src/webkit-drags.ts).
+func pageURL(goos string, getenv func(string) string) string {
+	if goos != "linux" {
+		return "/"
+	}
+	backend, _, _ := strings.Cut(getenv("GDK_BACKEND"), ",")
+	if backend == "" && getenv("WAYLAND_DISPLAY") == "" {
+		backend = "x11"
+	}
+	return "/?webkitgtk=" + url.QueryEscape(cmp.Or(backend, "wayland"))
+}
+
+// pageKeys are the keys that Wails acts on by itself unless they are
+// bound. On Linux it takes back writing at each Ctrl+Z, also where the
+// page took back something else, so the page does it alone
+// (frontend/src/undo-writing.ts).
+func pageKeys(goos string) map[string]func(application.Window) {
+	if goos != "linux" {
+		return nil
+	}
+	left := func(application.Window) {}
+	return map[string]func(application.Window){"Ctrl+Z": left, "Ctrl+Shift+Z": left}
 }
 
 // notices are what the core shows on the screen: a personal bot opening

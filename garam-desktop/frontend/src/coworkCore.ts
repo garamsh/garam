@@ -185,7 +185,24 @@ export interface CoworkPages {
     values: Record<string, unknown>,
   ) => Promise<StoredPage>;
   setSheet: (id: string, sheet: Sheet, version: number) => Promise<StoredPage>;
-  move: (id: string, parent: string, after: string) => Promise<StoredPage>;
+  // `confirmed` is the stamp of the change of access the person agreed
+  // to (previewMove).
+  move: (
+    id: string,
+    parent: string,
+    after: string,
+    confirmed?: string,
+  ) => Promise<StoredPage>;
+  // What a move would change of who reaches the page, asked before it.
+  previewMove: (
+    id: string,
+    parent: string,
+    after: string,
+  ) => Promise<MoveEffect>;
+  // How the person's menu of the space stands, and a change of the
+  // lists it names.
+  menu: () => Promise<CoworkMenuState>;
+  changeMenu: (change: Partial<CoworkMenuState>) => Promise<void>;
   trash: (id: string) => Promise<void>;
   restore: (id: string) => Promise<void>;
   // Deletes a page in the trash for good.
@@ -219,6 +236,28 @@ export interface CoworkPages {
   unlock: () => Promise<void>;
 }
 
+export interface CoworkMenuState {
+  order: string[];
+  collapsed: string[];
+  hidden: string[];
+  // Absent while the person has made none of their own.
+  favorites?: string[];
+}
+
+export interface MoveEffect {
+  changesAccess: boolean;
+  stamp?: string;
+  // The space's server cannot say.
+  unknown?: boolean;
+}
+
+const menuOf = (menu: document.CoworkMenu): CoworkMenuState => ({
+  order: menu.order ?? [],
+  collapsed: menu.collapsed ?? [],
+  hidden: menu.hidden ?? [],
+  ...(menu.favorites && { favorites: menu.favorites }),
+});
+
 // The page calls every space answers the same way.
 const pagesOf = (space: string) => ({
   list: async (trashed: boolean) => {
@@ -240,8 +279,14 @@ const pagesOf = (space: string) => ({
     await CoworkPageService.SetValues(space, id, values),
   setSheet: async (id: string, sheet: Sheet, version: number) =>
     await CoworkPageService.SetSheet(space, id, sheet, version),
-  move: async (id: string, parent: string, after: string) =>
-    await CoworkPageService.Move(space, id, parent, after),
+  move: async (id: string, parent: string, after: string, confirmed?: string) =>
+    await CoworkPageService.Move(space, id, parent, after, confirmed ?? ""),
+  previewMove: async (id: string, parent: string, after: string) =>
+    await CoworkPageService.PreviewMove(space, id, parent, after),
+  menu: async () => menuOf(await CoworkPageService.Menu(space)),
+  changeMenu: async (change: Partial<CoworkMenuState>) => {
+    await CoworkPageService.ChangeMenu(space, change);
+  },
   trash: async (id: string) => await CoworkPageService.Trash(space, id),
   restore: async (id: string) => await CoworkPageService.Restore(space, id),
   versions: async (id: string) =>

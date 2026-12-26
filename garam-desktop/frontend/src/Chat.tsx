@@ -296,10 +296,8 @@ export function Chat({
             (one) =>
               [
                 one.grn,
-                t("place.named", {
-                  place: t("place.cluster"),
-                  name: one.instanceName,
-                }),
+                // By its name, which says which of them it is.
+                one.instanceName,
               ] as const,
           ),
         ]),
@@ -876,7 +874,7 @@ export function Chat({
                   <ClaudeInstall
                     openLink={openLink}
                     about={t("chat.noClaudeCode", { name: open.name })}
-                    onCheck={() => void readClaude()}
+                    onCheck={readClaude}
                   />
                 </div>
               )

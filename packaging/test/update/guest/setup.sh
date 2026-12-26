@@ -25,7 +25,7 @@ fedora)
 arch)
 	pacman -Syu --noconfirm --needed \
 		systemd git ca-certificates gtk4 webkitgtk-6.0 libsoup3 bubblewrap \
-		polkit xorg-server-xvfb openbox xdotool at-spi2-core python-gobject gnome-keyring curl openssl iproute2
+		polkit xorg-server-xvfb openbox xdotool labwc cosmic-comp at-spi2-core python-gobject gnome-keyring curl openssl iproute2
 	usermod -aG wheel tester
 	;;
 esac

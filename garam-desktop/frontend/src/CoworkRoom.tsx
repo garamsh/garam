@@ -503,10 +503,7 @@ function MeetingPanel({
         timeStyle: "short",
       }),
     ],
-    [
-      t("cowork.room.attendees"),
-      members.map((m) => m.name || m.id).join(" · "),
-    ],
+    [t("cowork.room.attendees"), members.map((m) => m.name || m.id).join(", ")],
     [t("cowork.room.room"), <ReferenceChip kind="node" name={room.name} />],
     ...(taker
       ? ([
@@ -681,7 +678,7 @@ function StartMeeting({
   const t = useT();
   const today = new Date();
   const [name, setName] = useState(
-    `${room.name} · ${String(today.getMonth() + 1).padStart(2, "0")}-${String(
+    `${room.name} ${String(today.getMonth() + 1).padStart(2, "0")}-${String(
       today.getDate(),
     ).padStart(2, "0")}`,
   );
@@ -718,7 +715,7 @@ function StartMeeting({
               <option value="">{t("cowork.room.noNoteTaker")}</option>
               {people.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.bot ? `${p.name} · ${t("cowork.room.bot")}` : p.name}
+                  {p.bot ? `${p.name} (${t("cowork.room.bot")})` : p.name}
                 </option>
               ))}
             </select>

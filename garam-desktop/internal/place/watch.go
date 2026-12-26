@@ -75,7 +75,7 @@ func heldOf(e v1alpha1.Entry) Held {
 type WorkspaceClass struct {
 	Name string `json:"name"`
 	Held
-	Spec declared.WorkspaceClassSpec `json:"spec"`
+	Spec v1alpha1.WorkspaceClassSpec `json:"spec"`
 }
 
 // Bot is one Bot of the place, as far as a list shows it.
@@ -307,7 +307,7 @@ func (c *Client) WorkspaceClasses(ctx context.Context) ([]WorkspaceClass, error)
 	}
 	classes := []WorkspaceClass{}
 	for _, e := range objects {
-		var class declared.WorkspaceClass
+		var class v1alpha1.WorkspaceClass
 		if json.Unmarshal(e.Object, &class) != nil || class.Kind != v1alpha1.KindWorkspaceClass {
 			continue
 		}

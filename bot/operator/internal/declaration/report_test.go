@@ -29,7 +29,7 @@ func reportedObjects(report map[string]any) map[string]map[string]any {
 	objects, _ := report["objects"].([]any)
 	for _, o := range objects {
 		object, _ := o.(map[string]any)
-		name, _ := object["name"].(string)
+		name, _ := object[memberName].(string)
 		out[name] = object
 	}
 	return out
@@ -85,15 +85,15 @@ func TestRun_ReportsTheWholeViewOfTheClaimedNamespaces(t *testing.T) {
 	h.objects.put(garamOwned(watched, "theirs", "grn:acme/iam/cluster/another", "pool-x", 1))
 	h.objects.put(object(watched, "malformed", map[string]string{botv1.LabelManagedBy: declaration.Controller}))
 	h.objects.put(object(other, "elsewhere", nil))
-	h.declare(poolA, pool(watched, "a", 3))
-	h.declare("pool-n", pool("unwatched", "n", 1))
+	h.declare(spaceA, space(watched, "a", 3))
+	h.declare("pool-n", space("unwatched", "n", 1))
 
 	h.run(h.config())
 
 	report := h.lastReport(carries("a", "cluster-made", "gone"))
 	assert.Equal(t, map[string]any{"version": version, "mode": opApply, "namespaces": []any{watched},
 		"claimedElsewhere": []any{other}, "trustPolicyAccess": connection.TrustPolicyAccessNone}, report["connector"])
-	assert.Equal(t, map[string]string{poolA: "applied", "pool-n": "namespaceNotWatched"}, outcomes(report))
+	assert.Equal(t, map[string]string{spaceA: "applied", "pool-n": "namespaceNotWatched"}, outcomes(report))
 	assert.NotEmpty(t, report["observedAt"])
 	objects := reportedObjects(report)
 	assert.ElementsMatch(t, []string{"a", "cluster-made", "gone"}, keys(objects),
@@ -101,7 +101,7 @@ func TestRun_ReportsTheWholeViewOfTheClaimedNamespaces(t *testing.T) {
 	applied := objects["a"]
 	assert.Equal(t, declaration.Controller, applied["owner"])
 	assert.Equal(t, h.record, applied["cluster"])
-	assert.Equal(t, poolA, applied["declarationId"])
+	assert.Equal(t, spaceA, applied["declarationId"])
 	assert.Equal(t, false, applied["orphaned"])
 	assert.NotContains(t, applied, "spec", "REP-2: a garam-owned object carries no spec")
 	assert.Equal(t, map[string]any{}, applied["status"], "an object with no status reports an empty one")
@@ -111,7 +111,7 @@ func TestRun_ReportsTheWholeViewOfTheClaimedNamespaces(t *testing.T) {
 	assert.Equal(t, true, objects["gone"]["orphaned"], "DECL-13")
 	reportedMade := objects["cluster-made"]
 	assert.Equal(t, "cluster", reportedMade["owner"])
-	assert.Equal(t, map[string]any{maxField: float64(1)}, reportedMade["spec"], "REP-2: a cluster-owned object carries its spec")
+	assert.Equal(t, specOf(1), reportedMade["spec"], "REP-2: a cluster-owned object carries its spec")
 	assert.Equal(t, map[string]any{"observedGeneration": float64(1), "phase": "Running"}, reportedMade["status"],
 		"REP-2: every object carries its status")
 	assert.NotContains(t, reportedMade, "declarationId")
@@ -125,7 +125,7 @@ func TestRun_ReportsTheWholeViewOfTheClaimedNamespaces(t *testing.T) {
 
 func TestRun_ReportsWithinMomentsOfAChange(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	cfg, _ := pacedReports(h.config())
 	h.run(cfg)
 	h.lastReport(carries("a"))
@@ -139,7 +139,7 @@ func TestRun_ReportsWithinMomentsOfAChange(t *testing.T) {
 
 func TestRun_ReportsAtLeastEvery5Minutes(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	clock := &shiftedClock{}
 	cfg, fire := pacedReports(h.config())
 	cfg.Now = clock.now
@@ -178,7 +178,7 @@ func TestRun_GoesOnApplyingDeclarationsAfterA413(t *testing.T) {
 		_, _ = w.Write([]byte(`{"error":"report_too_large","message":"over 4 MiB"}`))
 		return true
 	})
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	var logged syncBuffer
 	cfg, _ := pacedReports(h.config())
 	cfg.Log = slog.New(slog.NewTextHandler(&logged, nil))
@@ -189,7 +189,7 @@ func TestRun_GoesOnApplyingDeclarationsAfterA413(t *testing.T) {
 		"a refused view is not sent again until it changes")
 	assert.Contains(t, logged.String(), "the report is too large for garam", "REP-6: the error is reported")
 
-	h.declare("pool-b", pool(watched, "b", 1))
+	h.declare("pool-b", space(watched, "b", 1))
 
 	h.settled(service, hasOutcome("pool-b", declaration.Applied))
 	_, ok := h.objects.get(ref(watched, "b"))
@@ -222,7 +222,7 @@ func TestRun_SendsAReportNotTakenAgainAfterABackOff(t *testing.T) {
 		}
 		return nil
 	}
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	service := h.run(cfg)
 	h.lastReport(carries("a"))
 	failOnce.Store(true)
@@ -244,7 +244,7 @@ func TestRun_SendsAReportNotTakenAgainAfterABackOff(t *testing.T) {
 
 func TestRun_ReportsItsMode(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	cfg := h.config()
 	cfg.ReportOnly, cfg.ServesHub = true, true
 
@@ -300,7 +300,7 @@ func TestRun_BacksOffAReportPastItsDeadline(t *testing.T) {
 	clock := &shiftedClock{}
 	cfg := h.config()
 	cfg.Now = clock.now
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	h.run(cfg)
 	h.lastReport(carries("a"))
 	failing.Store(true)
@@ -328,7 +328,7 @@ func TestRun_HoldsAReportUntilRetryAfterWhateverPassesEnd(t *testing.T) {
 			var limited atomic.Bool
 			h.setIntercept(answering(&limited, http.StatusTooManyRequests, tc.retryAfter))
 			cfg, waits := recordedWaits(h.config())
-			h.declare(poolA, pool(watched, "a", 1))
+			h.declare(spaceA, space(watched, "a", 1))
 			service := h.run(cfg)
 			h.lastReport(carries("a"))
 			limited.Store(true)
@@ -363,7 +363,7 @@ func TestRun_WaitsRetryAfterFromTheAnswer(t *testing.T) {
 	})
 	cfg, waits := recordedWaits(h.config())
 	cfg.Now = clock.now
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	h.run(cfg)
 	h.lastReport(carries("a"))
 	limited.Store(true)
@@ -380,11 +380,11 @@ func TestRun_SendsTheDegradedFormOfAReportOver4MiB(t *testing.T) {
 	var logged syncBuffer
 	cfg := h.config()
 	cfg.Log = slog.New(slog.NewTextHandler(&logged, nil))
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	service := h.run(cfg)
 	h.lastReport(carries("a"))
 	huge := object(watched, "huge", nil)
-	huge.Object["spec"] = map[string]any{maxField: int64(1), "padding": strings.Repeat("x", 5<<20)}
+	huge.Object["spec"] = map[string]any{"padding": strings.Repeat("x", 5<<20)}
 
 	h.objects.put(huge)
 
@@ -394,7 +394,7 @@ func TestRun_SendsTheDegradedFormOfAReportOver4MiB(t *testing.T) {
 	assert.EqualValues(t, len(status.Objects), degraded["objectsOmitted"], "REP-6: the count of own objects left out")
 	assert.NotEmpty(t, degraded["declarations"], "REP-6: the outcomes are kept")
 	assert.Contains(t, logged.String(), "sending its degraded form")
-	h.declare("pool-b", pool(watched, "b", 1))
+	h.declare("pool-b", space(watched, "b", 1))
 	h.settled(service, hasOutcome("pool-b", declaration.Applied))
 }
 
@@ -414,7 +414,7 @@ func TestRun_LogsAReportGaramRefusedAtError(t *testing.T) {
 			var logged syncBuffer
 			cfg := h.config()
 			cfg.Log = slog.New(slog.NewTextHandler(&logged, nil))
-			h.declare(poolA, pool(watched, "a", 1))
+			h.declare(spaceA, space(watched, "a", 1))
 			h.run(cfg)
 
 			require.Eventually(t, func() bool {
@@ -467,9 +467,8 @@ func definitionsOf(r map[string]any) any {
 
 func TestRun_ReportsTheLowestReleaseTheDeclaredKindsDefinitionsCarry(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
-	h.objects.setReleases(map[string]string{kindBot: releaseBot, "Workspace": "0.10.0", "WorkspaceClass": "0.9.0",
-		"BotPool": releaseBot}, nil)
+	h.declare(spaceA, space(watched, "a", 1))
+	h.objects.setReleases(map[string]string{kindBot: releaseBot, kindWorkspace: "0.9.0"}, nil)
 	cfg, _ := pacedReports(h.config())
 
 	h.run(cfg)
@@ -480,7 +479,7 @@ func TestRun_ReportsTheLowestReleaseTheDeclaredKindsDefinitionsCarry(t *testing.
 }
 
 func TestRun_ReportsNoReleaseWhereTheDefinitionsCannotAllBeRead(t *testing.T) {
-	all := map[string]string{kindBot: releaseBot, "Workspace": releaseBot, "WorkspaceClass": releaseBot, "BotPool": releaseBot}
+	all := map[string]string{kindBot: releaseBot, kindWorkspace: releaseBot}
 	without := func(kind string) map[string]string {
 		r := maps.Clone(all)
 		delete(r, kind)
@@ -492,7 +491,7 @@ func TestRun_ReportsNoReleaseWhereTheDefinitionsCannotAllBeRead(t *testing.T) {
 		return r
 	}
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	h.objects.setReleases(all, nil)
 	cfg, _ := pacedReports(h.config())
 	h.run(cfg)
@@ -502,8 +501,8 @@ func TestRun_ReportsNoReleaseWhereTheDefinitionsCannotAllBeRead(t *testing.T) {
 		releases map[string]string
 		err      error
 	}{
-		"a definition it may not read": {releases: without("BotPool")},
-		"a definition with no release": {releases: with("Workspace", "")},
+		"a definition it may not read": {releases: without(kindWorkspace)},
+		"a definition with no release": {releases: with(kindWorkspace, "")},
 		"a release that is not one":    {releases: with(kindBot, "0.15")},
 		"a release with a leading 0":   {releases: with(kindBot, "0.015.0")},
 		"a read that failed":           {err: errors.New("the API server is away")},

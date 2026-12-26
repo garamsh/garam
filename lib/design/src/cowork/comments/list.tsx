@@ -30,8 +30,8 @@ function Row({ thread, open }: { thread: Thread; open: () => void }) {
               {called}
             </span>
             <span className="shrink-0 text-xs text-muted-foreground">
-              {thread.unshared && `${t("comment.unshared")} · `}
-              {count > 1 && `${t("comment.count", { n: count })} · `}
+              {thread.unshared && `${t("comment.unshared")}, `}
+              {count > 1 && `${t("comment.count", { n: count })}, `}
               {ago(say, thread.lastAt)}
             </span>
           </span>

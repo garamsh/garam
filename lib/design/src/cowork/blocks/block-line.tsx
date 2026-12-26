@@ -46,6 +46,7 @@ export function BlockLine({
   onInput,
   onKey,
   onPasteLines,
+  onPasteOwn,
   onPasteFiles,
   onRefuseFiles,
   patch,
@@ -74,6 +75,8 @@ export function BlockLine({
   onInput: (html: string) => void;
   onKey: (e: KeyboardEvent<HTMLDivElement>) => void;
   onPasteLines: (lines: string[]) => void;
+  // Lines copied from a page: false where the clipboard holds none.
+  onPasteOwn: (data: DataTransfer) => boolean;
   // Absent where a file cannot be kept: what else was pasted is.
   onPasteFiles?: (files: File[]) => void;
   onRefuseFiles?: () => void;
@@ -188,6 +191,7 @@ export function BlockLine({
       onChange={onInput}
       onKeyDown={onKey}
       onPasteLines={onPasteLines}
+      onPasteOwn={onPasteOwn}
       onPasteFiles={onPasteFiles}
       onRefuseFiles={onRefuseFiles}
       placeholder={placeholder}

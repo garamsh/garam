@@ -48,7 +48,7 @@ func definitions(t *testing.T) []definition {
 	return out
 }
 
-func TestCRDs_SCH1_DefineTheFourKindsNamespacedInOneGroupVersion(t *testing.T) {
+func TestCRDs_SCH1_DefineTheTwoKindsNamespacedInOneGroupVersion(t *testing.T) {
 	var kinds []string
 	for _, d := range definitions(t) {
 		kinds = append(kinds, d.Spec.Names.Kind)
@@ -58,7 +58,7 @@ func TestCRDs_SCH1_DefineTheFourKindsNamespacedInOneGroupVersion(t *testing.T) {
 		assert.Equal(t, "v1alpha1", d.Spec.Versions[0].Name, d.Spec.Names.Kind)
 	}
 	slices.Sort(kinds)
-	assert.Equal(t, []string{"Bot", "BotPool", "Workspace", "WorkspaceClass"}, kinds)
+	assert.Equal(t, []string{"Bot", "Workspace"}, kinds)
 }
 
 func TestCRDs_VER1_EachNamesTheSpecRelease(t *testing.T) {

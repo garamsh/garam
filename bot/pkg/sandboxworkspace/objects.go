@@ -184,10 +184,10 @@ func (p *Provider) podTemplate(name v1alpha1.Name, spec v1alpha1.Spec) (map[stri
 		labels[k] = v
 	}
 
-	metadata := map[string]any{"labels": labels}
-	if len(spec.SecretBindings) > 0 || len(spec.GatewayHosts) > 0 {
-		// The node agent gives the gateway the routes and hosts of the policy the Pod names (mvmd ADR 0173).
-		metadata["annotations"] = map[string]any{annotationEgressPolicy: string(name)}
+	// Every Pod names its workspace's policy, since SetEgress may write one without a new Pod. A Pod whose
+	// policy its namespace does not hold reaches no host through the gateway (specs/sandbox-capabilities).
+	metadata := map[string]any{
+		"labels": labels, "annotations": map[string]any{annotationEgressPolicy: string(name)},
 	}
 
 	return map[string]any{"metadata": metadata, "spec": encoded}, nil

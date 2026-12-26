@@ -107,7 +107,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
 
   "ask.busy": "지금 작업을 진행하는 중입니다.",
   "ask.idle": "지금 보고된 작업이 없습니다.",
-  "ask.doing": "지금 하는 일 · {age}",
+  "ask.doing": "지금 하는 일, {age}",
   "ask.cancel": "취소",
 
   "age.minutes": "{count}분",

@@ -14,7 +14,7 @@ import (
 // +kubebuilder:printcolumn:name="Placement",type=string,JSONPath=`.spec.placement`
 // +kubebuilder:printcolumn:name="Running",type=string,JSONPath=`.status.conditions[?(@.type=="Running")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.17.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.18.0"
 type Bot struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -26,8 +26,6 @@ type Bot struct {
 
 // BotSpec is the declared state of a Bot.
 //
-// +kubebuilder:validation:XValidation:rule="!has(self.pool) || !has(self.placement) || self.placement != 'Dedicated'",message="a Dedicated bot names no pool"
-// +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || (has(self.permissions) && has(self.permissions.egress) && self.permissions.egress.size() > 0)",message="a confined bot names the hosts it reaches"
 // +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || !has(self.screenTargets) || self.screenTargets.size() == 0",message="a confined bot works at no screen"
 // +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || !has(self.permissions) || !has(self.permissions.internet) || self.permissions.internet != 'Open'",message="a confined bot reaches the hosts it names alone"
 // +kubebuilder:validation:XValidation:rule="(has(self.agent.confined) && self.agent.confined) == (has(oldSelf.agent.confined) && oldSelf.agent.confined)",message="whether a bot is confined does not change: make another bot"
@@ -50,12 +48,6 @@ type BotSpec struct {
 	// +optional
 	// +kubebuilder:default=Shared
 	Placement Placement `json:"placement,omitempty"`
-
-	// Pool names the BotPool, in the bot's namespace, whose pods a Shared bot runs in.
-	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
-	Pool string `json:"pool,omitempty"`
 
 	// WorkspaceStart is when someone answerable for the bot last asked that a workspace its place
 	// stopped on its own run again. The place starts such a workspace only where this is after the
@@ -218,13 +210,6 @@ type WorkspaceRef struct {
 
 // WorkspaceTemplate makes a workspace for the bot alone.
 type WorkspaceTemplate struct {
-	// Class names the WorkspaceClass, in the bot's namespace, the workspace is made from.
-	// From release 0.18.0 it may be left out, for the place's own way of making a workspace.
-	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
-	Class string `json:"class,omitempty"`
-
 	// Resources are what the workspace asks for, each value left out being the place's default
 	// (RES-1). Added in release 0.18.0.
 	// +optional
@@ -305,7 +290,8 @@ type Permissions struct {
 	// +kubebuilder:validation:MaxItems=64
 	Secrets []SecretKeyRef `json:"secrets,omitempty"`
 
-	// Egress are the hosts the bot may reach, each named once.
+	// Egress are the hosts the bot may reach, each named once. A confined bot, and one whose Internet is
+	// Listed, reaches no other, and so none where Egress names none (CONF-1, INET-1).
 	// +optional
 	// +listType=map
 	// +listMapKey=host
@@ -347,8 +333,8 @@ type ServicePermission struct {
 	Audience string `json:"audience"`
 
 	// Scope are the scope tokens the place's exchange asks for, each once and as RFC 6749 spells
-	// one. Absent, the place asks for its own (SVC-1). Added in release 0.18.0.
-	// +optional
+	// one (SVC-1). Added in release 0.18.0.
+	// +required
 	// +listType=set
 	// +kubebuilder:validation:MinItems=1
 	// +kubebuilder:validation:MaxItems=32
@@ -445,8 +431,8 @@ const (
 	// ReasonNoRoute is the reason of a False condition: the place holds no route for a service, and the
 	// condition's message names the services.
 	ReasonNoRoute = "NoRoute"
-	// ReasonRoutesUnreadable is the reason of a False condition: the place may not list its routes, so
-	// it can bind none (a cluster whose connector has no read of EgressRoutes).
+	// ReasonRoutesUnreadable is the reason of a False condition: the place binds a route it must list,
+	// and may not list it. A connector that names a service's connection itself lists none.
 	ReasonRoutesUnreadable = "RoutesUnreadable"
 )
 

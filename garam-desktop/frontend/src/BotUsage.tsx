@@ -47,7 +47,7 @@ export function BotUsage({
         >
           {notices.map((notice) => (
             <li key={`${notice.kind}-${notice.bot}-${notice.at}`}>
-              {t(NOTICES[notice.kind], { bot: notice.bot })} ·{" "}
+              {t(NOTICES[notice.kind], { bot: notice.bot })},{" "}
               {date(notice.at, { month: "short", day: "numeric" })}
             </li>
           ))}

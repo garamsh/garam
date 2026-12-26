@@ -127,9 +127,6 @@ func (b *pluginBots) Bot(_ context.Context, bot Bot) (Declared, bool, error) {
 	}
 	return b.declared, true, nil
 }
-func (b *pluginBots) Class(context.Context, string, string) (Class, bool, error) {
-	return Class{}, false, nil
-}
 func (b *pluginBots) UID(context.Context, Bot) (string, bool, error) {
 	return b.declared.UID, true, nil
 }
@@ -165,20 +162,15 @@ type pluginHarness struct {
 
 func newPluginHarness(t *testing.T, plugins ...botv1.Plugin) *pluginHarness {
 	t.Helper()
-	return newBoundPluginHarness(t, nil, plugins...)
-}
-
-// newBoundPluginHarness is a harness whose workspace is made holding bindings.
-func newBoundPluginHarness(t *testing.T, bindings []workspace.SecretBinding, plugins ...botv1.Plugin) *pluginHarness {
-	t.Helper()
 	h := &pluginHarness{
 		bots: &pluginBots{declared: Declared{UID: miraUID, Plugins: plugins}},
 		mvmd: newFakeMvmd(),
 	}
-	provider := workspacefake.New(workspace.Capabilities{Labels: true, SecretBindings: true})
+	provider := workspacefake.New(workspace.Capabilities{Labels: true})
 	built, err := NewService(Config{
 		Release: sweepRelease, Namespaces: []string{team}, Origins: []string{"https://garam.invalid"},
 		Keys: noKeys{}, Pods: pods{}, Bots: h.bots, LiveBots: h.bots, PluginStatus: h.bots,
+		Provider: sandboxworkspace.Name, DefaultResources: testDefaults,
 		Places: map[string]Place{sandboxworkspace.Name: {Provider: provider, Plugins: h.mvmd}},
 	})
 	require.NoError(t, err)
@@ -187,7 +179,7 @@ func newBoundPluginHarness(t *testing.T, bindings []workspace.SecretBinding, plu
 	_, _, err = provider.Create(context.Background(), h.name, workspace.Spec{
 		Image:     "registry.invalid/agent@sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		Resources: workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}, Ports: []uint16{7700},
-		Labels: labelsOf(sweepRelease, mira, miraUID, "main"), SecretBindings: bindings,
+		Labels: labelsOf(sweepRelease, mira, miraUID, "main"),
 	})
 	require.NoError(t, err)
 	return h
@@ -295,51 +287,4 @@ func TestGivePlugins_AWorkspaceJustMadeIsNotRestartedForAWordAskedBeforeItExiste
 	require.NoError(t, h.service.givePlugins(context.Background(), target, declared, false))
 	_, restarts = h.mvmd.read(h.name)
 	assert.Equal(t, 1, restarts, "a later word still restarts it")
-}
-
-// The services and the stand-in the place answers for the first.
-const (
-	codehubService = "codehub"
-	wikiService    = "wiki"
-	codehubStandIn = "{sandbox-route:codehub}"
-)
-
-// unreadableRoutes is a service issuer of a place that may not list its routes.
-type unreadableRoutes struct{}
-
-func (unreadableRoutes) ServiceRoutes(context.Context, []string) ([]workspace.SecretBinding, error) {
-	return nil, ErrServicesUnreadable
-}
-
-func TestSyncPlugins_STA3_TheBotsServicesConditionSaysWhichServiceHasNoBindingAndWhy(t *testing.T) {
-	bound := []workspace.SecretBinding{{Placeholder: codehubStandIn, Secret: codehubService}}
-	for name, test := range map[string]struct {
-		bindings []workspace.SecretBinding
-		issuer   ServiceIssuer
-		services []string
-		want     *ServicesReport
-	}{
-		"each service is bound": {bindings: bound, services: []string{codehubService}, want: &ServicesReport{}},
-		"one has no binding and the place lists its routes": {
-			bindings: bound, services: []string{wikiService, codehubService},
-			want: &ServicesReport{Unavailable: []string{wikiService}, Reason: botv1.ReasonNoRoute},
-		},
-		"the place may not list its routes": {
-			issuer: unreadableRoutes{}, services: []string{codehubService},
-			want: &ServicesReport{Unavailable: []string{codehubService}, Reason: botv1.ReasonRoutesUnreadable},
-		},
-		"a Bot that declares none has no condition": {bindings: bound, want: nil},
-	} {
-		t.Run(name, func(t *testing.T) {
-			h := newBoundPluginHarness(t, test.bindings)
-			h.bots.set(func(d *Declared) { d.Services = test.services })
-			place := h.service.cfg.Places[sandboxworkspace.Name]
-			place.Services = test.issuer
-			h.service.cfg.Places[sandboxworkspace.Name] = place
-
-			h.pass()
-
-			assert.Equal(t, test.want, h.bots.last(t).Services)
-		})
-	}
 }

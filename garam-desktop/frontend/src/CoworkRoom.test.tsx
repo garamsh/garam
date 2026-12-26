@@ -78,13 +78,13 @@ test("people and bots talk in one room, with page links and mentions drawn as ch
   const box = region.getByRole("combobox", { name: "Message #Launch room" });
   fireEvent.change(box, { target: { value: "See #Lau" } });
   const pages = within(
-    region.getByRole("listbox", { name: "Link a page · #" }),
+    region.getByRole("listbox", { name: "Link a page (#)" }),
   );
   fireEvent.click(pages.getByRole("option", { name: /Launch plan/ }));
   const link = `See ${linkTo(plan.name, plan.id)} `;
   expect((box as HTMLTextAreaElement).value).toBe(link);
   fireEvent.change(box, { target: { value: `${link}@Scr` } });
-  const named = within(region.getByRole("listbox", { name: "Mention · @" }));
+  const named = within(region.getByRole("listbox", { name: "Mention (@)" }));
   fireEvent.click(named.getByRole("option", { name: /Scribe/ }));
   fireEvent.keyDown(box, { key: "Enter" });
 
@@ -143,7 +143,7 @@ test("a meeting started in the room keeps its notes in its page, and its action 
   });
   fireEvent.click(dialog.getByRole("button", { name: "Start" }));
 
-  expect(await screen.findByText(/Meeting on now · Launch sync/)).toBeTruthy();
+  expect(await screen.findByText(/Meeting on now: Launch sync/)).toBeTruthy();
   expect(await panel().findByText("@Scribe")).toBeTruthy();
   expect(
     panel().getByText(

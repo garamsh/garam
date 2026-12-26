@@ -28,11 +28,11 @@ signed_in() {
 		printf garam | setsid gnome-keyring-daemon --daemonize --unlock --components=secrets >/dev/null
 }
 
-# at_the_screen signs the person in at the PC's own screen, for as long
-# as the VM runs. The session is a graphical one, which counts for the
-# person before one over ssh.
+# at_the_screen [<x11|wayland>]: signs the person in at the PC's own
+# screen, for as long as the VM runs. The session is a graphical one,
+# which counts for the person before one over ssh.
 at_the_screen() {
-	sudo sed -i '1i session optional pam_systemd.so type=x11 class=user' /etc/pam.d/login
+	sudo sed -i "1i session optional pam_systemd.so type=${1:-x11} class=user" /etc/pam.d/login
 	sudo mkdir -p /etc/systemd/system/getty@tty1.service.d
 	printf '[Service]\nExecStart=\nExecStart=-/sbin/agetty --autologin tester --noclear tty1 linux\n' |
 		sudo tee /etc/systemd/system/getty@tty1.service.d/tester.conf >/dev/null
@@ -45,6 +45,28 @@ at_the_screen() {
 	done
 	loginctl list-sessions >&2
 	return 1
+}
+
+# on_wayland <labwc|cosmic-comp>: that compositor has the PC's screen,
+# and the mouse and the keyboard are the kernel's (hands.py). labwc puts
+# a window in the screen's corner. at_the_screen wayland goes before.
+on_wayland() {
+	sudo modprobe uinput
+	sudo chmod 0666 /dev/uinput
+	mkdir -p ~/.config/labwc
+	cat >~/.config/labwc/rc.xml <<-'EOF'
+		<labwc_config><windowRules>
+		<windowRule identifier="*" serverDecoration="no">
+		<action name="ResizeTo" width="1100" height="700"/><action name="MoveTo" x="0" y="0"/>
+		</windowRule>
+		</windowRules></labwc_config>
+	EOF
+	unset DISPLAY
+	while pkill -x 'labwc|cosmic-comp'; do sleep 0.5; done
+	rm -f "$XDG_RUNTIME_DIR"/wayland-*
+	as_unit "$1" env -u DISPLAY -u WAYLAND_DISPLAY WLR_RENDERER=pixman COSMIC_BACKEND=kms "$1"
+	until WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && ls -d wayland-? 2>/dev/null); do sleep 0.2; done
+	export WAYLAND_DISPLAY
 }
 
 # package <version>: installs that version's package as the system does.

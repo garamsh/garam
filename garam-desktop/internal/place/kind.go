@@ -125,22 +125,23 @@ func (c *Client) SetKind(ctx context.Context, name string, kind WorkspaceKind) e
 			return errorx.Wrap(ErrKindNotReady, fmt.Sprintf("%s: %s", kind, s.Message))
 		}
 	}
-	return c.editUnless(ctx, name, func() error { return c.ensureClass(ctx, kind.Class()) },
-		func(bot Described) bool { return bot.Settings.Environment.Size == kind.Class() },
-		func(spec *declared.BotSpec) { moveHome(spec, kind.Class()) })
+	return c.editObject(ctx, name, func() error { return c.ensureClass(ctx, kind.Class()) },
+		func(bot Described) bool { return bot.Settings.Environment.Kind == kind },
+		func(bot *v1alpha1.Bot) { moveHome(bot, kind.Class()) })
 }
 
-// moveHome has the home workspace of spec be made in class, adding it
-// where spec has none.
-func moveHome(spec *declared.BotSpec, class string) {
-	for i, w := range spec.Workspaces {
+// moveHome has the home workspace of bot be made in class, adding it
+// where bot has none.
+func moveHome(bot *v1alpha1.Bot, class string) {
+	spec := &bot.Spec
+	bot.NameClass(homeWorkspace, class)
+	for _, w := range spec.Workspaces {
 		if w.Name == homeWorkspace && w.Template != nil {
-			spec.Workspaces[i].Template.Class = class
 			return
 		}
 	}
 	spec.Workspaces = append(spec.Workspaces, declared.WorkspaceAttachment{
-		Name: homeWorkspace, Template: &declared.WorkspaceTemplate{Class: class, Lifetime: declared.LifetimeBot},
+		Name: homeWorkspace, Template: &declared.WorkspaceTemplate{Lifetime: declared.LifetimeBot},
 	})
 }
 
@@ -153,5 +154,5 @@ func (c *Client) ThroughGateway(ctx context.Context, name string) (bool, error) 
 	if err != nil {
 		return false, err
 	}
-	return KindOfClass(bot.Settings.Environment.Size) == KindHostSandbox, nil
+	return bot.Settings.Environment.Kind == KindHostSandbox, nil
 }

@@ -22,6 +22,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/sync/errgroup"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 )
@@ -222,6 +223,21 @@ func (s *service) holdNames(names Names) {
 	s.names = names
 }
 
+// declare reads an apply change for the service's record. It logs a class other than the one garam-server
+// gives where a person chose none, since the workspace then takes the place's default sizes instead of
+// that class's (ADR 0135).
+func (s *service) declare(c change) declared {
+	d := declare(s.cfg.Record, c)
+	for _, at := range slices.Sorted(maps.Keys(d.classes)) {
+		class := d.classes[at]
+		if class != defaultClass {
+			s.cfg.Log.Warn("a declaration names a workspace class, which is not read; its workspace has the place's default sizes",
+				"declaration", d.id, "generation", d.generation, "class", bounded(class))
+		}
+	}
+	return d
+}
+
 // replace holds a full set in place of everything held. A full set names every live declaration, so
 // a tombstone not carried out is dropped with the rest: what it named is reported as an orphan.
 func (s *service) replace(full map[string]declared) {
@@ -244,7 +260,7 @@ func (s *service) take(changes []change) {
 		}
 		switch c.Op {
 		case opApply:
-			s.held[c.ID] = declare(s.cfg.Record, c)
+			s.held[c.ID] = s.declare(c)
 			delete(s.tombstones, c.ID)
 		case opDelete:
 			delete(s.held, c.ID)
@@ -521,17 +537,30 @@ func (s *service) carry(ctx context.Context, w write, results map[string]Result)
 		}
 		span.End()
 	}()
-	var uid string
-	switch w.op {
-	case create:
-		created := w.declaration.object.DeepCopy()
-		err = s.cfg.Objects.Create(ctx, created)
-		uid = string(created.GetUID())
-	case apply:
-		err = s.cfg.Objects.Apply(ctx, w.declaration.object.DeepCopy(), w.held)
-		uid = w.held.UID
-	case remove:
+	uid := w.held.UID
+	put := func(object *unstructured.Unstructured) error {
+		if w.op == create {
+			err := s.cfg.Objects.Create(ctx, object)
+			uid = string(object.GetUID())
+			return err
+		}
+		return s.cfg.Objects.Apply(ctx, object, w.held)
+	}
+	switch {
+	case w.op == remove:
 		err = s.cfg.Objects.Delete(ctx, w.held)
+	case len(w.declaration.classes) == 0:
+		err = put(w.declaration.object.DeepCopy())
+	default:
+		// A definition before release 0.18.0 requires a class and a later one knows none (ADR 0135). The
+		// definition can be replaced at any moment, so the API server's answer says which is served.
+		if err = put(w.declaration.withClasses()); refusedObject(err) {
+			if bare := put(w.declaration.object.DeepCopy()); refusedObject(bare) {
+				err = errors.Join(bare, err)
+			} else {
+				err = bare
+			}
+		}
 	}
 	switch {
 	case err == nil && w.op != remove:
@@ -546,12 +575,17 @@ func (s *service) carry(ctx context.Context, w write, results map[string]Result)
 		return nil
 	case err == nil, errors.Is(err, ErrNameTaken), errors.Is(err, ErrChanged):
 		return nil
-	case w.op != remove && (apierrors.IsInvalid(err) || apierrors.IsBadRequest(err)):
+	case w.op != remove && refusedObject(err):
 		results[w.declaration.id] = Result{ID: w.declaration.id, Generation: w.declaration.generation,
 			Outcome: Invalid, Message: bounded("the API server refused the object: " + err.Error())}
 		return nil
 	}
 	return err
+}
+
+// refusedObject says whether err is the API server's refusal of the object written.
+func refusedObject(err error) bool {
+	return apierrors.IsInvalid(err) || apierrors.IsBadRequest(err)
 }
 
 // sleep waits d, or until ctx ends.

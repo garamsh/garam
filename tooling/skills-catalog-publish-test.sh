@@ -25,6 +25,7 @@ STUB
 cat >"$work/bin/aws" <<'STUB'
 #!/bin/sh
 echo "$*" >>"$STUB_DIR/aws.log"
+echo "${AWS_MAX_ATTEMPTS:-}" >>"$STUB_DIR/attempts.log"
 STUB
 cat >"$work/bin/sleep" <<'STUB'
 #!/bin/sh
@@ -55,6 +56,7 @@ test "$status" -eq 0 || fail "the published list read back, yet it failed: $(cat
 grep -qF "s3://bucket/garam/skills/v1/catalog.json --content-type application/json --cache-control public, max-age=300" "$work/aws.log" ||
 	fail "the list was not sent where apps read it: $(cat "$work/aws.log")"
 grep -qx 'configure set default.s3.max_concurrent_requests 4' "$work/aws.log" || fail "the concurrency was not set"
+grep -qx 10 "$work/attempts.log" || fail "the upload was not tried ten times"
 
 cases=$((cases + 1))
 printf '{"format":1,"items":[1]}' >"$work/served"

@@ -5,11 +5,11 @@ import { Button } from "../../ui/button";
 
 // The box of a card. Every kind is drawn in it.
 export const cardBox =
-  "w-fit max-w-full min-w-0 rounded-2xl border bg-card px-4 py-0.5 text-read leading-chat";
+  "w-fit max-w-full min-w-0 rounded-xl border bg-card px-4 py-0.5 text-read leading-chat";
 
 // The button of a card's row.
 export const cardButton =
-  "h-8.5 rounded-row border-foreground/16 px-3.25 text-sm leading-none font-choice max-md:h-10";
+  "h-8 rounded-row border-foreground/16 px-3 text-sm leading-none font-choice max-md:h-10";
 
 /**
  * One target of a card: its mark, what garam says of it, and the button
@@ -37,7 +37,7 @@ export function CardRow({
   button?: ReactNode;
 }) {
   return (
-    <li className="flex min-h-16.5 flex-wrap items-center gap-x-3.5 gap-y-2 border-t py-3 first:border-t-0 *:last:ml-auto">
+    <li className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 border-t py-3 first:border-t-0 *:last:ml-auto">
       <span aria-hidden className="shrink-0">
         {mark}
       </span>

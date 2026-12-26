@@ -63,7 +63,7 @@ const head = (name: string) =>
 describe("the menu's parts", () => {
   it("stands each folder at the top as a part, in the person's order", () => {
     tree({ menu: menu({ order: ["two", "gone"] }) });
-    expect(rows()).toEqual(["two", "in", "one", "loose"]);
+    expect(rows()).toEqual(["two", "in", "one", "", "loose"]);
   });
 
   it("leaves a hidden folder out unless the page open is in it", () => {
@@ -103,6 +103,22 @@ describe("the menu's parts", () => {
     const calls = tree();
     fireEvent.keyDown(head("Two"), { key: "ArrowLeft" });
     expect(calls.onMenu).toHaveBeenCalledWith({ collapsed: ["two"] });
+  });
+
+  it("holds nothing in the tree that no item of it holds", () => {
+    tree();
+    const loose = screen.getByRole("tree").querySelectorAll("button");
+    expect(loose.length).toBeGreaterThan(0);
+    for (const button of loose)
+      expect(button.closest("[role=treeitem]")).not.toBeNull();
+  });
+
+  it("walks through the line over the loose pages", () => {
+    tree();
+    const pagesLine = head("^pages$");
+    pagesLine.focus();
+    fireEvent.keyDown(pagesLine, { key: "ArrowDown" });
+    expect(document.activeElement?.getAttribute("data-tree-row")).toBe("loose");
   });
 
   it("draws no + where nothing may be made", () => {

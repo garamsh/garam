@@ -975,7 +975,8 @@ once the registered bot's record carries the value (#2779;
   `internal/skill/catalog` reads the published list at start, every
   hour and when it is asked five minutes after the last try, checks
   each entry's hash and rules again, and keeps the last list in a file
-  beside `hub.db`. Nothing is added from a list read more than 24 hours
+  beside `hub.db`. A list of a lower sequence than the one kept is not
+  taken. Nothing is added from a list read more than 24 hours
   ago. A newer version of a kept public skill is shown and is taken
   only when the owner asks.
   `internal/skill/github` asks `api.github.com` and

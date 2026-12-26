@@ -1,6 +1,8 @@
 # ADR 0442: A cluster's administrator declares a model provider and a trust policy, garam declares bots and workspaces, and a cluster bot reaches the internet but never the cluster's own network
 
-> Status: accepted; supersedes in part
+> Status: accepted; superseded in part by
+> [operator ADR 0135](../../../bot/operator/docs/architecture/adr/0135-read-past-the-workspace-class-an-earlier-garam-server-writes-so-each-step-of-the-upgrade-keeps-every-bot-running.md)
+> where decision 16's step 5 has a bot wait; supersedes in part
 > [ADR-0341](./0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md)
 > where it names the `EgressRoute` as the route's object (decisions 2
 > and 6) and puts a limit on the route (decision 5's last sentence), bot

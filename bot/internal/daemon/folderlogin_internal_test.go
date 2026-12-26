@@ -1115,3 +1115,21 @@ func TestSetLoginFolders_FillsInOnceWhichLoginAnAccountOfAnEarlierRecordHas(t *t
 	g.mu.Unlock()
 	assert.Equal(t, v1alpha1.MethodConsole, restart())
 }
+
+func TestFolderLogin_ATaskRefusedOnALoginOfAnUnknownOwnerAsksForASignInAndALimitDoesNot(t *testing.T) {
+	e := &loginEngine{unnamed: ErrSignedOut, written: "one"}
+	s, _ := guardedPlace(t, e)
+	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	_, err := s.EngineAccount("ada")
+	require.NoError(t, err)
+
+	askedOf(t, s, "m1", func() {}, saidLimit)
+	list, err := s.Accounts(hostworkspace.ClaudeHarness)
+	require.NoError(t, err)
+	require.Equal(t, string(accounts.StateResting), list[0].State)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+
+	assert.Equal(t, bot.RetryRun, askedOf(t, s, "m2", func() {}, refusedLogin))
+	loginState(t, s, v1alpha1.LoginExpired)
+}

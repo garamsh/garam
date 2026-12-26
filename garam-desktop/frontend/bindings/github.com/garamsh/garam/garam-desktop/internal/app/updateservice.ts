@@ -33,6 +33,16 @@ export function DaemonWentBackFrom(): $CancellablePromise<string> {
 }
 
 /**
+ * InstallUpdate installs the package of a version that PrepareUpdate
+ * answered AsksPassword for. The package's scripts start the daemon
+ * again, and the app stays as it is until ChangeService changes it. It
+ * is what a person's press calls.
+ */
+export function InstallUpdate(version: string): $CancellablePromise<void> {
+    return $Call.ByID(2755890002, version);
+}
+
+/**
  * PrepareUpdate brings the newest release this app may be followed by
  * to this PC, and answers once it lies there whole and has run. Where
  * the newest needs one between first, that one is brought. It turns

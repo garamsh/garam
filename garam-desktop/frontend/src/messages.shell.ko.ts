@@ -59,8 +59,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "update.verify":
     "설치하기 전에 내려받기 페이지에 표시된 키 지문과 패키지를 대조해 주세요. signing-key.asc에 gpg --show-keys를 실행해 지문을 비교한 다음, 패키지의 서명에 gpg --verify를 실행합니다.",
   "update.download": "내려받기",
-  "update.install": "패키지를 내려받아 설치하세요. 봇이 하던 일은 이어집니다.",
+  "update.install": "패키지를 내려받아 설치하세요.",
   "update.turnOn": "업데이트",
+  "update.goesOn": "봇이 하던 일은 그대로 이어집니다.",
+  "update.cuts": "설치하면 봇이 하던 일이 끊깁니다.",
   "update.wentBack":
     "새 버전 {version}이(가) 켜지지 않아 앞 버전으로 실행 중입니다.",
   "update.daemonWentBack":
@@ -69,6 +71,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "update.missed": "새 버전 {version}(으)로 바꾸지 못했습니다.",
   "update.tryAgain": "다시 시도",
   "update.later": "나중에",
+  "update.asksPassword":
+    "garam이 PC에 설치한 시스템 파일도 바뀌어, 설치할 때 관리자 비밀번호를 한 번 묻습니다.",
+  "update.installing":
+    "관리자 비밀번호를 입력하면 설치합니다. 봇이 하던 일은 이어집니다.",
   "update.finishing":
     "봇이 앱에 맡긴 일을 마치는 중입니다. 계속 쓰셔도 됩니다.",
   "update.waiting":
@@ -179,6 +185,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "내려받기가 끝나지 않았습니다. 다음에 멈춘 곳부터 이어 받습니다.",
   "error.update.launcher":
     "이 PC에서 버전을 바꿀 준비를 하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+  "error.update.password":
+    "관리자 비밀번호가 입력되지 않아 설치하지 않았습니다.",
+  "error.update.install":
+    "패키지를 설치하지 못했습니다. 다른 설치가 진행 중이면 끝난 뒤 다시 시도해 주세요.",
   "error.update.reopen":
     "버전을 바꾸다가 garam을 다시 띄우지 못했습니다. 이 창을 닫고 garam을 다시 열어 주세요.",
   "error.update.clock":

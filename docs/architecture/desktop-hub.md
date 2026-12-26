@@ -417,23 +417,27 @@ The app around them is [desktop-app.md](./desktop-app.md).
   which retires ADR-0263 decision 1; migration 0057 drops
   `mvmd_host`). The app calls no Machine API and holds no caller
   certificate to renew (garam-bot ADR 0096 decision 7).
-- `internal/egress/` runs the PC's egress gateway, `sluice`, on its own
-  as the owner's process (garam-bot ADR 0096 decision 5), of the
-  release whose `egressapi` and `sealed` modules the app links, which
-  go.mod names as a tool. Every package carries it at
-  `/usr/lib/garam/sluice`, the AppImage at that path in its AppDir, and
-  `FindBinary` looks there, beside the app, then on PATH, in that
-  order. Its folder is
-  `$XDG_STATE_HOME/garam/egress` (`bot/api/egresssocket`), mode 0700
-  with `keys/` and `sock/`, and the gateway makes its key there the
-  first time (`--create-key`). `Process.Keep` starts the gateway again
-  when it exits or fails to start, after a wait that doubles from one
-  second to one minute, and the hub puts the table in each time the
-  gateway answers, since the gateway holds it in memory. `Gateway`
-  sets the gateway's whole table
-  on its control socket (`PUT /v1/table`): each bot given and allowed
-  an HTTP secret or a model key is a workspace known by its own proxy
-  and LLM sockets in `sock/`, each copy a secret of the caller `garam`
+- `internal/egress/` runs the PC's egress gateway, `sluice`, as the
+  owner's process (garam-bot ADR 0096 decision 5), under a keeper in a
+  user unit that goes on while the app is replaced
+  ([desktop-update.md](./desktop-update.md) §What a bot is served while
+  something is replaced), or as the app's own child where the unit does
+  not start. It is of the release whose `egressapi` and `sealed` modules
+  the app links, which go.mod names as a tool. Every package carries it
+  at `/usr/lib/garam/sluice`, the AppImage at that path in its AppDir,
+  and `FindBinary` looks there, beside the app, then on PATH, in that
+  order. Its folder is `$XDG_STATE_HOME/garam/egress`
+  (`bot/api/egresssocket`), mode 0700 with `keys/`, a folder for each
+  generation of the gateway's program, and `sock`, a link to the sockets
+  of the one in use. The gateway makes its key in `keys/` the first time
+  (`--create-key`). `Process.Keep` starts the gateway again when it
+  exits or fails to start, after a wait that doubles from one second to
+  one minute, and the hub puts the table in each time the gateway
+  answers, since the gateway holds it in memory. `Gateway` sets the
+  gateway's whole table on its control socket (`PUT /v1/table`): each
+  bot given and allowed an HTTP secret or a model key is a workspace
+  known by its own proxy and LLM sockets in `sock/`, each copy a secret
+  of the caller `garam`
   named by `secret.GatewayName`, its value sealed with `sealed` to the
   first key `GET /v1/keys` answers, under every other field of it; a
   model key is an `llm` secret with its model API, models and limits.
@@ -476,8 +480,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   nothing: it takes that bot's copy out of the table the gateway was last
   given, with the keyring locked too, as a sync does that a keyring
   which gives no value holds back, with each copy that is allowed no
-  longer, those an organization now denies included. A copy the gateway did not take out
-  is tried again each minute, the keyring locked or not. What a bot was
+  longer, those an organization now denies included. A gateway that an app
+  before this one filled is emptied of every copy then, until the next
+  sync (desktop-update.md). A copy the gateway did not take out is tried
+  again each minute, the keyring locked or not. What a bot was
   allowed before an organization decided for it does not stand after.
   A sync the gateway did not take is tried again each minute, as is one
   whose check denied a bot a secret it was given, and one a locked
@@ -1408,8 +1414,10 @@ hub decides is how a bot reaches them:
   the PC's egress gateway, and never sees a token
   ([ADR-0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)).
   `internal/tokenbroker/` serves sluice's `TokenBroker/IssueToken` on
-  `egresssocket.TokenBroker`, mode 0600 in the gateway's folder, and
-  `internal/egress/` starts sluice with `--token-broker` naming it.
+  the socket `egress.Runner.TokenBroker` names, mode 0600 in the
+  gateway's folder. `internal/egress/` starts sluice with
+  `--token-broker` naming the generation's own, which the keeper passes
+  on to the app's.
   Each round of the carrier reads, with the owner's session, the
   organization's connections and the providers' hosts, and the gateway's
   table gives each active registered bot a workspace naming the Sandbox {`garam-desktop`, its workspace

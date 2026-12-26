@@ -1,0 +1,17 @@
+package egress
+
+import (
+	"context"
+	"time"
+)
+
+// UnitBy has unit do what systemctl does to the keeper.
+func (r *Runner) UnitBy(unit func(ctx context.Context, verb string) error) { r.unit = unit }
+
+// Hurry has a keeper wait for no longer than a test does, and answers
+// what puts its times back.
+func Hurry(alone, broker time.Duration) (back func()) {
+	was := []time.Duration{lease, brokerWait, drainLook, restartAfter}
+	lease, brokerWait, drainLook, restartAfter = alone, broker, 50*time.Millisecond, 50*time.Millisecond
+	return func() { lease, brokerWait, drainLook, restartAfter = was[0], was[1], was[2], was[3] }
+}

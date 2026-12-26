@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -114,6 +115,12 @@ type PreparedUpdate struct {
 	Urgent string `json:"urgent"`
 	// TurnedOn is true once it was pressed: the next start runs it.
 	TurnedOn bool `json:"turnedOn"`
+	// AsksPassword is true where the version comes as a package, since it
+	// changes the system part too: UpdateService.InstallUpdate installs it,
+	// for which an administrator is asked for their password.
+	AsksPassword bool `json:"asksPassword"`
+	// CutsWork is true where a press ends what a bot has in hand.
+	CutsWork bool `json:"cutsWork"`
 	// Package says why this PC takes the package's update instead, and is
 	// empty where it does not.
 	Package PackageReason `json:"package"`
@@ -150,6 +157,8 @@ type UpdateService struct {
 	bringer  bringer
 	// daemon has the daemon follow the app, nil where it does not.
 	daemon *DaemonUpdate
+	// cutsWork answers PreparedUpdate.CutsWork, nil for never.
+	cutsWork func(ctx context.Context) bool
 	// running is the version this app is of, read once as the app starts,
 	// since a package's upgrade puts another in its folder. unread is why
 	// it could not be read.
@@ -169,6 +178,8 @@ type launcherState interface {
 // bringer puts a version on this PC (update.Updater).
 type bringer interface {
 	Bring(ctx context.Context, pc update.PC, version string) (versions.Manifest, error)
+	BringPackage(ctx context.Context, pc update.PC, version string) error
+	InstallPackage(ctx context.Context, pc update.PC, version string) error
 }
 
 // UpdateOption sets one part of the service.
@@ -186,6 +197,11 @@ func InApp(launcher launcherState, bringer bringer, dir string) UpdateOption {
 // WithDaemon has the service answer for the daemon's update too.
 func WithDaemon(daemon *DaemonUpdate) UpdateOption {
 	return func(s *UpdateService) { s.daemon = daemon }
+}
+
+// CutsWork has the service tell what a press ends, as cuts answers.
+func CutsWork(cuts func(ctx context.Context) bool) UpdateOption {
+	return func(s *UpdateService) { s.cutsWork = cuts }
 }
 
 // NewUpdateService returns the service for an app of version current,
@@ -365,6 +381,15 @@ func (s *UpdateService) TryDaemonAgain(ctx context.Context, version string) erro
 func (s *UpdateService) PrepareUpdate(ctx context.Context) (PreparedUpdate, error) {
 	s.preparing.Lock()
 	defer s.preparing.Unlock()
+	prepared, err := s.prepare(ctx)
+	if prepared.Version != "" && s.cutsWork != nil {
+		prepared.CutsWork = s.cutsWork(ctx)
+	}
+	return prepared, err
+}
+
+// prepare is PrepareUpdate for the one that holds preparing.
+func (s *UpdateService) prepare(ctx context.Context) (PreparedUpdate, error) {
 	current, ok := parseVersion(s.current)
 	pc, report, err := s.pc(ctx)
 	if errors.Is(err, errNotInApp) || !ok {
@@ -401,6 +426,14 @@ func (s *UpdateService) PrepareUpdate(ctx context.Context) (PreparedUpdate, erro
 		case errors.Is(err, update.ErrNone):
 			unread = true
 			continue
+		case errors.Is(err, update.ErrSystemPart):
+			err = s.bringer.BringPackage(ctx, pc, v.raw)
+			if err == nil {
+				return PreparedUpdate{Version: v.raw, Date: m.Date, Urgent: m.Urgent, AsksPassword: true}, nil
+			}
+			if errors.Is(err, update.ErrNone) {
+				err = fmt.Errorf("%w: %w", update.ErrSystemPart, err)
+			}
 		}
 		if why := packageReason(err); why != "" {
 			slog.WarnContext(ctx, "the update comes with the package", "version", v.raw, "error", err)
@@ -412,6 +445,23 @@ func (s *UpdateService) PrepareUpdate(ctx context.Context) (PreparedUpdate, erro
 		return PreparedUpdate{Version: releases[0].raw, Package: PackageNone}, nil
 	}
 	return PreparedUpdate{}, nil
+}
+
+// InstallUpdate installs the package of a version that PrepareUpdate
+// answered AsksPassword for. The package's scripts start the daemon
+// again, and the app stays as it is until ChangeService changes it. It
+// is what a person's press calls.
+func (s *UpdateService) InstallUpdate(ctx context.Context, version string) error {
+	s.preparing.Lock()
+	defer s.preparing.Unlock()
+	pc, report, err := s.pc(ctx)
+	if err != nil {
+		return err
+	}
+	if versions.Compare(version, report.Package) <= 0 {
+		return nil
+	}
+	return s.bringer.InstallPackage(ctx, pc, version)
 }
 
 func packageReason(err error) PackageReason {

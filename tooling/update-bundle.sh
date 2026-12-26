@@ -12,6 +12,9 @@
 #     signs update.json with every signing subkey in the file
 #     PACKAGES_SIGNING_KEY_FILE names, and checks the result. The key is
 #     imported into a keyring in a private folder and never printed.
+#     Where <dir> holds the packages too, it writes and signs
+#     packages.json, which lists them for root's helper. No package can
+#     hold its own hash, so that is a file of its own.
 #   update-bundle.sh check <dir> [<version>]
 #     reads <dir> as an app does, with the public key alone: each
 #     signature, the archive's hash and every file in it, and that it is
@@ -83,31 +86,51 @@ sign_bundle() {
 	test $# -gt 2 || die 'the signing key file holds no subkey that signs: nothing signed'
 	dir=$1
 	shift 2
-	gpg --batch --quiet --yes --detach-sign "$@" --output "$work/update.json.sig" "$dir/update.json" || die 'nothing signed'
+	made=$work/made
+	mkdir "$made"
+	cp "$dir/update.json" "$made/"
+	node "$here/update-manifest.mjs" packages "$dir/update.json" "$dir" >"$made/packages.json" || die 'nothing signed'
+	test -s "$made/packages.json" || rm "$made/packages.json"
+	for file in "$made"/*.json; do
+		gpg --batch --quiet --yes --detach-sign "$@" --output "$file.sig" "$file" || die 'nothing signed'
+	done
 	unset GNUPGHOME
-	(check_bundle "$dir" "$work/update.json.sig") || die 'what was signed does not pass the check: nothing written'
-	cp "$work/update.json.sig" "$dir/update.json.sig"
-	chmod 0644 "$dir/update.json.sig"
-	echo "update-bundle: signed update.json with $(($# / 2)) subkey(s)"
+	(check_bundle "$dir" "$made") || die 'what was signed does not pass the check: nothing written'
+	for file in "$made"/*; do
+		install -m 0644 "$file" "$dir/"
+	done
+	echo "update-bundle: signed $(cd "$made" && echo *.json) with $(($# / 2)) subkey(s)"
 }
 
-# check_bundle <dir> <signature> [<version>]
-check_bundle() {
-	test -s "$1/update.json" || die "$1 holds no update.json"
-	test -s "$2" || die "$1 holds no update.json.sig"
-	test -r "$public" || die "the public key file $public is not readable"
-	mkdir "$work/check"
-	gpg --batch --quiet --homedir "$work/check" --dearmor <"$public" >"$work/check/public.gpg" || die "$public is no armored key"
+# signed <dir> <name> dies where the file is not signed by the public key.
+signed() {
+	test -s "$1/$2" || die "it holds no $2"
+	test -s "$1/$2.sig" || die "it holds no $2.sig"
 	# Every signature has to hold, and not one of them alone: a release
 	# signed by two subkeys is checked by apps that know either.
-	gpgv --quiet --status-fd 3 --homedir "$work/check" --keyring "$work/check/public.gpg" "$2" "$1/update.json" 2>"$work/check/log" 3>"$work/check/status" ||
+	gpgv --quiet --status-fd 3 --homedir "$work/check" --keyring "$work/check/public.gpg" "$1/$2.sig" "$1/$2" 2>"$work/check/log" 3>"$work/check/status" ||
 		{
 			cat "$work/check/log" >&2
-			die 'update.json is not signed by the committed key'
+			die "$2 is not signed by the committed key"
 		}
 	# gpgv passes these, and the time in a signature is its maker's word.
 	! grep -qE '^\[GNUPG:\] (EXPKEYSIG|REVKEYSIG|EXPSIG) ' "$work/check/status" ||
-		die 'update.json is signed by a subkey that expired or was revoked'
+		die "$2 is signed by a subkey that expired or was revoked"
+}
+
+# check_bundle <dir> <folder of what was signed> [<version>]
+check_bundle() {
+	test -r "$public" || die "the public key file $public is not readable"
+	mkdir "$work/check"
+	gpg --batch --quiet --homedir "$work/check" --dearmor <"$public" >"$work/check/public.gpg" || die "$public is no armored key"
+	signed "$2" update.json
+	cmp -s "$2/update.json" "$1/update.json" || die 'update.json is another'
+	node "$here/update-manifest.mjs" packages "$1/update.json" "$1" >"$work/check/packages.json" || die 'the packages cannot be read'
+	if test -s "$work/check/packages.json" || test -e "$2/packages.json"; then
+		signed "$2" packages.json
+		node "$here/update-manifest.mjs" check-packages "$2/packages.json" "$1/update.json" "$1" ||
+			die 'packages.json does not list these packages'
+	fi
 	# Nothing is read of the archive before its hash holds.
 	archive=$(node "$here/update-manifest.mjs" archive "$1/update.json" "$1") || die 'the archive is not the one update.json names'
 	# gzip fails on data after its end, and tar reads none after its own.
@@ -126,6 +149,6 @@ shift
 case $verb:$# in
 make:5) make_bundle "$@" ;;
 sign:1) sign_bundle "$1" ;;
-check:1 | check:2) check_bundle "$1" "$1/update.json.sig" "${2:-}" ;;
+check:1 | check:2) check_bundle "$1" "$1" "${2:-}" ;;
 *) usage ;;
 esac

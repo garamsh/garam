@@ -271,6 +271,9 @@ func startEgress(path string, rules egressRules, log *slog.Logger, network hostn
 					var d net.Dialer
 					return d.DialContext(ctx, "unix", egresssocket.LLM(g.dir, g.bot))
 				},
+				// The gateway that serves the folder may be another by the next request, and the one
+				// before ends once no connection to it is left.
+				DisableKeepAlives:     true,
 				ResponseHeaderTimeout: 5 * time.Minute,
 			},
 			ErrorHandler: e.refuse,

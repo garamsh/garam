@@ -3119,6 +3119,24 @@ func (e ProductKind) Valid() bool {
 	}
 }
 
+// Defines values for PublicSkillAdditionLanguage.
+const (
+	PublicSkillEnglish PublicSkillAdditionLanguage = "en"
+	PublicSkillKorean  PublicSkillAdditionLanguage = "ko"
+)
+
+// Valid indicates whether the value is a known member of the PublicSkillAdditionLanguage enum.
+func (e PublicSkillAdditionLanguage) Valid() bool {
+	switch e {
+	case PublicSkillEnglish:
+		return true
+	case PublicSkillKorean:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RegisteredBotState.
 const (
 	RegisteredBotStateActive    RegisteredBotState = "active"
@@ -4827,7 +4845,7 @@ type ChatCardRefusal struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -6691,7 +6709,7 @@ type CoworkQuestionConflict struct {
 	// Question A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 	Question *CoworkQuestion `json:"question,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -7688,7 +7706,7 @@ type Error struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -9145,6 +9163,9 @@ type OrgSkill struct {
 	// Page `trash` is a page in the trash and `gone` one deleted for good. Neither takes anything from a bot.
 	Page OrgSkillPage `json:"page"`
 
+	// Source Where the version in use is from; absent unless the skill was made from a public one.
+	Source *OrgSkillSource `json:"source,omitempty"`
+
 	// Summary The first paragraph, of the version in use, or of the page where the skill was never applied; empty where there is none. Cut at its 200th character.
 	Summary string `json:"summary"`
 
@@ -9202,6 +9223,19 @@ type OrgSkillCreate struct {
 	Title string `json:"title"`
 }
 
+// OrgSkillCurrent defines model for OrgSkillCurrent.
+type OrgSkillCurrent struct {
+	Body string `json:"body"`
+
+	// Latest The version in use.
+	Latest  int    `json:"latest"`
+	Name    string `json:"name"`
+	Summary string `json:"summary"`
+
+	// Version The version answered.
+	Version int `json:"version"`
+}
+
 // OrgSkillDraft What the bots would be given if the page were applied now.
 type OrgSkillDraft struct {
 	// Body The bare text, character for character.
@@ -9231,6 +9265,28 @@ type OrgSkillList struct {
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
+// OrgSkillSource The public skill a skill was made from. A later version applied from the page carries it too, so `sha256` is that of the list's text and not of an edited one.
+type OrgSkillSource struct {
+	Author string `json:"author"`
+	Commit string `json:"commit"`
+
+	// License The licence's SPDX identifier.
+	License string `json:"license"`
+
+	// LicenseText The licence in full.
+	LicenseText string `json:"licenseText"`
+	Repository  string `json:"repository"`
+
+	// Sha256 The SHA-256 of the list's text.
+	Sha256 string `json:"sha256"`
+
+	// Skill The public skill's ID in the list.
+	Skill string `json:"skill"`
+
+	// Version The list's number for the text.
+	Version int `json:"version"`
+}
+
 // OrgSkillTarget Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them. A body sends `all: true` or `teams`, and one that sends both or neither is 400.
 type OrgSkillTarget struct {
 	// All Every bot of the organization.
@@ -9251,8 +9307,11 @@ type OrgSkillVersion struct {
 	AppliedBy string `json:"appliedBy"`
 	Body      string `json:"body"`
 	Name      string `json:"name"`
-	Summary   string `json:"summary"`
-	Version   int    `json:"version"`
+
+	// Source Absent unless the skill was made from a public one.
+	Source  *OrgSkillSource `json:"source,omitempty"`
+	Summary string          `json:"summary"`
+	Version int             `json:"version"`
 }
 
 // Organization defines model for Organization.
@@ -9889,6 +9948,79 @@ type ProjectPatch struct {
 	Roles *ScopedRoles `json:"roles,omitempty"`
 }
 
+// PublicSkill A skill of garam's public list (ADR-0431 decision 6).
+type PublicSkill struct {
+	// Body The text a bot reads, as its author wrote it.
+	Body string `json:"body"`
+
+	// Categories Known values are `docs`, `mail`, `calendar`, `research`, `support`, `development` and `design`. A later list may hold another.
+	Categories []string `json:"categories"`
+	Id         string   `json:"id"`
+
+	// Left The files of the source's folder that are not taken.
+	Left    int                `json:"left"`
+	License PublicSkillLicense `json:"license"`
+	Name    PublicSkillWords   `json:"name"`
+
+	// Sha256 The SHA-256 of `body`.
+	Sha256  string            `json:"sha256"`
+	Source  PublicSkillOrigin `json:"source"`
+	Summary PublicSkillWords  `json:"summary"`
+
+	// Version The list's number for the text.
+	Version int `json:"version"`
+}
+
+// PublicSkillAddition defines model for PublicSkillAddition.
+type PublicSkillAddition struct {
+	// Language The language of the skill's name and line.
+	Language PublicSkillAdditionLanguage `json:"language"`
+
+	// Sha256 The SHA-256 of the text the caller was shown.
+	Sha256 string `json:"sha256"`
+
+	// Skill The public skill's ID in the list.
+	Skill string `json:"skill"`
+
+	// Target Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them. A body sends `all: true` or `teams`, and one that sends both or neither is 400.
+	Target OrgSkillTarget `json:"target"`
+
+	// Version The list's number the caller was shown.
+	Version int `json:"version"`
+}
+
+// PublicSkillAdditionLanguage The language of the skill's name and line.
+type PublicSkillAdditionLanguage string
+
+// PublicSkillLicense defines model for PublicSkillLicense.
+type PublicSkillLicense struct {
+	Spdx string `json:"spdx"`
+
+	// Text The licence in full.
+	Text string `json:"text"`
+}
+
+// PublicSkillList defines model for PublicSkillList.
+type PublicSkillList struct {
+	// AsOf When garam read the list.
+	AsOf  time.Time     `json:"asOf"`
+	Items []PublicSkill `json:"items"`
+}
+
+// PublicSkillOrigin defines model for PublicSkillOrigin.
+type PublicSkillOrigin struct {
+	Author     string `json:"author"`
+	Commit     string `json:"commit"`
+	Path       string `json:"path"`
+	Repository string `json:"repository"`
+}
+
+// PublicSkillWords defines model for PublicSkillWords.
+type PublicSkillWords struct {
+	En string `json:"en"`
+	Ko string `json:"ko"`
+}
+
 // RegisteredBot defines model for RegisteredBot.
 type RegisteredBot struct {
 	// Ai Which AI runs a bot. It is shown, and nothing is decided by it. A bot whose AI garam was not told carries none.
@@ -9974,7 +10106,7 @@ type RegistrationGone struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// RegistrationState The registration ended. Absent where the caller is not told there is one.
@@ -11830,6 +11962,12 @@ type ListOrgSkillsParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// GetCurrentOrgSkillParams defines parameters for GetCurrentOrgSkill.
+type GetCurrentOrgSkillParams struct {
+	// Accepted The number of the version the member accepted.
+	Accepted *int `form:"accepted,omitempty" json:"accepted,omitempty"`
+}
+
 // ListWorkItemsParams defines parameters for ListWorkItems.
 type ListWorkItemsParams struct {
 	// Assignee The GRN of the member or bot.
@@ -12372,6 +12510,9 @@ type DeclineBotSeatTermsJSONRequestBody = BotSeatTermsAnswer
 
 // CreateOrgSkillJSONRequestBody defines body for CreateOrgSkill for application/json ContentType.
 type CreateOrgSkillJSONRequestBody = OrgSkillCreate
+
+// AddPublicSkillJSONRequestBody defines body for AddPublicSkill for application/json ContentType.
+type AddPublicSkillJSONRequestBody = PublicSkillAddition
 
 // ChangeOrgSkillJSONRequestBody defines body for ChangeOrgSkill for application/json ContentType.
 type ChangeOrgSkillJSONRequestBody = OrgSkillChange
@@ -17778,6 +17919,28 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/skills (the `CreateOrgSkill` operationId).
 	CreateOrgSkill(ctx context.Context, org Org, body CreateOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// AddPublicSkillWithBody Apply a public skill to the organization. Requires `iam:document.write` and `iam:bot.configure` on the organization; takes a person's session alone.
+	//
+	// Makes the skill's page and applies the list's text as its first version, switched on, with `target`, in one step. It asks what `createOrgSkill` and `applyOrgSkill` ask. garam takes the text from its own copy of the list and keeps `source` with the version. The name and the line are those of `language`.
+	//
+	// A skill that is not in the list is 404. Where `version` or `sha256` is not the list's the answer is 409 `skill.changed`, and where the organization has this public skill already it is 409 `skill.exists`. Past 50 skills switched on it is 409 `skill.too_many`. A list read more than 24 hours ago is applied from no longer: the answer is then 503.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/skills/public (the `AddPublicSkill` operationId).
+	AddPublicSkillWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddPublicSkill Apply a public skill to the organization. Requires `iam:document.write` and `iam:bot.configure` on the organization; takes a person's session alone.
+	//
+	// Makes the skill's page and applies the list's text as its first version, switched on, with `target`, in one step. It asks what `createOrgSkill` and `applyOrgSkill` ask. garam takes the text from its own copy of the list and keeps `source` with the version. The name and the line are those of `language`.
+	//
+	// A skill that is not in the list is 404. Where `version` or `sha256` is not the list's the answer is 409 `skill.changed`, and where the organization has this public skill already it is 409 `skill.exists`. Past 50 skills switched on it is 409 `skill.too_many`. A list read more than 24 hours ago is applied from no longer: the answer is then 503.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/skills/public (the `AddPublicSkill` operationId).
+	AddPublicSkill(ctx context.Context, org Org, body AddPublicSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteOrgSkill Delete a skill with its versions. Requires `iam:bot.configure` on the organization; takes a person's session alone.
 	//
 	// Its versions and their acceptances go with it. Only a skill whose page is deleted for good is deleted: while the page is there, in the trash too, the answer is 409 `skill.page_exists`.
@@ -17823,6 +17986,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/skills/{skill} (the `ChangeOrgSkill` operationId).
 	ChangeOrgSkill(ctx context.Context, org Org, skillID SkillID, body ChangeOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCurrentOrgSkill Read the applied text of a skill for a personal bot. Requires being a member and `iam:document.read` on the page; takes a person's session alone.
+	//
+	// What a member's PC gives a personal bot of theirs (ADR-0431 decision 4). Without `accepted` it answers the version in use. With it, it answers that version, and `latest` says which is in use. A skill that is off or was never applied is 404, as is an `accepted` greater than the version in use or one the skill does not have, and a page the caller may not read. Where the key cannot be had the answer is 503.
+	//
+	// Corresponds with GET /v1/orgs/{org}/skills/{skill}/current (the `GetCurrentOrgSkill` operationId).
+	GetCurrentOrgSkill(ctx context.Context, org Org, skillID SkillID, params *GetCurrentOrgSkillParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ApplyOrgSkillWithBody Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
 	//
@@ -17978,6 +18148,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
 	ChangeWorkItem(ctx context.Context, org Org, item string, body ChangeWorkItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPublicSkills List garam's public skills. Takes a person's session alone.
+	//
+	// Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
+	//
+	// Corresponds with GET /v1/public-skills (the `ListPublicSkills` operationId).
+	ListPublicSkills(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPublishedCoworkPage Read a published page.
 	//
@@ -29084,6 +29261,48 @@ func (c *Client) CreateOrgSkill(ctx context.Context, org Org, body CreateOrgSkil
 	return c.Client.Do(req)
 }
 
+// AddPublicSkillWithBody Apply a public skill to the organization. Requires `iam:document.write` and `iam:bot.configure` on the organization; takes a person's session alone.
+//
+// Makes the skill's page and applies the list's text as its first version, switched on, with `target`, in one step. It asks what `createOrgSkill` and `applyOrgSkill` ask. garam takes the text from its own copy of the list and keeps `source` with the version. The name and the line are those of `language`.
+//
+// A skill that is not in the list is 404. Where `version` or `sha256` is not the list's the answer is 409 `skill.changed`, and where the organization has this public skill already it is 409 `skill.exists`. Past 50 skills switched on it is 409 `skill.too_many`. A list read more than 24 hours ago is applied from no longer: the answer is then 503.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/skills/public (the `AddPublicSkill` operationId).
+func (c *Client) AddPublicSkillWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddPublicSkillRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddPublicSkill Apply a public skill to the organization. Requires `iam:document.write` and `iam:bot.configure` on the organization; takes a person's session alone.
+//
+// Makes the skill's page and applies the list's text as its first version, switched on, with `target`, in one step. It asks what `createOrgSkill` and `applyOrgSkill` ask. garam takes the text from its own copy of the list and keeps `source` with the version. The name and the line are those of `language`.
+//
+// A skill that is not in the list is 404. Where `version` or `sha256` is not the list's the answer is 409 `skill.changed`, and where the organization has this public skill already it is 409 `skill.exists`. Past 50 skills switched on it is 409 `skill.too_many`. A list read more than 24 hours ago is applied from no longer: the answer is then 503.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/skills/public (the `AddPublicSkill` operationId).
+func (c *Client) AddPublicSkill(ctx context.Context, org Org, body AddPublicSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddPublicSkillRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // DeleteOrgSkill Delete a skill with its versions. Requires `iam:bot.configure` on the organization; takes a person's session alone.
 //
 // Its versions and their acceptances go with it. Only a skill whose page is deleted for good is deleted: while the page is there, in the trash too, the answer is 409 `skill.page_exists`.
@@ -29160,6 +29379,23 @@ func (c *Client) ChangeOrgSkillWithBody(ctx context.Context, org Org, skillID Sk
 // Corresponds with PATCH /v1/orgs/{org}/skills/{skill} (the `ChangeOrgSkill` operationId).
 func (c *Client) ChangeOrgSkill(ctx context.Context, org Org, skillID SkillID, body ChangeOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeOrgSkillRequest(c.Server, org, skillID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCurrentOrgSkill Read the applied text of a skill for a personal bot. Requires being a member and `iam:document.read` on the page; takes a person's session alone.
+//
+// What a member's PC gives a personal bot of theirs (ADR-0431 decision 4). Without `accepted` it answers the version in use. With it, it answers that version, and `latest` says which is in use. A skill that is off or was never applied is 404, as is an `accepted` greater than the version in use or one the skill does not have, and a page the caller may not read. Where the key cannot be had the answer is 503.
+//
+// Corresponds with GET /v1/orgs/{org}/skills/{skill}/current (the `GetCurrentOrgSkill` operationId).
+func (c *Client) GetCurrentOrgSkill(ctx context.Context, org Org, skillID SkillID, params *GetCurrentOrgSkillParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCurrentOrgSkillRequest(c.Server, org, skillID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -29485,6 +29721,23 @@ func (c *Client) ChangeWorkItemWithBody(ctx context.Context, org Org, item strin
 // Corresponds with PATCH /v1/orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
 func (c *Client) ChangeWorkItem(ctx context.Context, org Org, item string, body ChangeWorkItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeWorkItemRequest(c.Server, org, item, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPublicSkills List garam's public skills. Takes a person's session alone.
+//
+// Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
+//
+// Corresponds with GET /v1/public-skills (the `ListPublicSkills` operationId).
+func (c *Client) ListPublicSkills(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPublicSkillsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -51895,6 +52148,53 @@ func NewCreateOrgSkillRequestWithBody(server string, org Org, contentType string
 	return req, nil
 }
 
+// NewAddPublicSkillRequest calls the generic AddPublicSkill builder with application/json body
+func NewAddPublicSkillRequest(server string, org Org, body AddPublicSkillJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddPublicSkillRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewAddPublicSkillRequestWithBody constructs an http.Request for the AddPublicSkill method, with any body, and a specified content type
+func NewAddPublicSkillRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/skills/public"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeleteOrgSkillRequest constructs an http.Request for the DeleteOrgSkill method
 func NewDeleteOrgSkillRequest(server string, org Org, skillID SkillID) (*http.Request, error) {
 	var err error
@@ -52027,6 +52327,74 @@ func NewChangeOrgSkillRequestWithBody(server string, org Org, skillID SkillID, c
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetCurrentOrgSkillRequest constructs an http.Request for the GetCurrentOrgSkill method
+func NewGetCurrentOrgSkillRequest(server string, org Org, skillID SkillID, params *GetCurrentOrgSkillParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "skill", skillID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/skills/" + pathParam1 + "/current"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Accepted != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "accepted", *params.Accepted, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -52544,6 +52912,33 @@ func NewChangeWorkItemRequestWithBody(server string, org Org, item string, conte
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListPublicSkillsRequest constructs an http.Request for the ListPublicSkills method
+func NewListPublicSkillsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/public-skills"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -58899,6 +59294,28 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/skills (the `CreateOrgSkill` operationId).
 	CreateOrgSkillWithResponse(ctx context.Context, org Org, body CreateOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateOrgSkillResponse, error)
 
+	// AddPublicSkillWithBodyWithResponse Apply a public skill to the organization. Requires `iam:document.write` and `iam:bot.configure` on the organization; takes a person's session alone.
+	//
+	// Makes the skill's page and applies the list's text as its first version, switched on, with `target`, in one step. It asks what `createOrgSkill` and `applyOrgSkill` ask. garam takes the text from its own copy of the list and keeps `source` with the version. The name and the line are those of `language`.
+	//
+	// A skill that is not in the list is 404. Where `version` or `sha256` is not the list's the answer is 409 `skill.changed`, and where the organization has this public skill already it is 409 `skill.exists`. Past 50 skills switched on it is 409 `skill.too_many`. A list read more than 24 hours ago is applied from no longer: the answer is then 503.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/skills/public (the `AddPublicSkill` operationId).
+	AddPublicSkillWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddPublicSkillResponse, error)
+
+	// AddPublicSkillWithResponse Apply a public skill to the organization. Requires `iam:document.write` and `iam:bot.configure` on the organization; takes a person's session alone.
+	//
+	// Makes the skill's page and applies the list's text as its first version, switched on, with `target`, in one step. It asks what `createOrgSkill` and `applyOrgSkill` ask. garam takes the text from its own copy of the list and keeps `source` with the version. The name and the line are those of `language`.
+	//
+	// A skill that is not in the list is 404. Where `version` or `sha256` is not the list's the answer is 409 `skill.changed`, and where the organization has this public skill already it is 409 `skill.exists`. Past 50 skills switched on it is 409 `skill.too_many`. A list read more than 24 hours ago is applied from no longer: the answer is then 503.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/skills/public (the `AddPublicSkill` operationId).
+	AddPublicSkillWithResponse(ctx context.Context, org Org, body AddPublicSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*AddPublicSkillResponse, error)
+
 	// DeleteOrgSkillWithResponse Delete a skill with its versions. Requires `iam:bot.configure` on the organization; takes a person's session alone.
 	//
 	// Its versions and their acceptances go with it. Only a skill whose page is deleted for good is deleted: while the page is there, in the trash too, the answer is 409 `skill.page_exists`.
@@ -58948,6 +59365,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/skills/{skill} (the `ChangeOrgSkill` operationId).
 	ChangeOrgSkillWithResponse(ctx context.Context, org Org, skillID SkillID, body ChangeOrgSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeOrgSkillResponse, error)
+
+	// GetCurrentOrgSkillWithResponse Read the applied text of a skill for a personal bot. Requires being a member and `iam:document.read` on the page; takes a person's session alone.
+	//
+	// What a member's PC gives a personal bot of theirs (ADR-0431 decision 4). Without `accepted` it answers the version in use. With it, it answers that version, and `latest` says which is in use. A skill that is off or was never applied is 404, as is an `accepted` greater than the version in use or one the skill does not have, and a page the caller may not read. Where the key cannot be had the answer is 503.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/skills/{skill}/current (the `GetCurrentOrgSkill` operationId).
+	GetCurrentOrgSkillWithResponse(ctx context.Context, org Org, skillID SkillID, params *GetCurrentOrgSkillParams, reqEditors ...RequestEditorFn) (*GetCurrentOrgSkillResponse, error)
 
 	// ApplyOrgSkillWithBodyWithResponse Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
 	//
@@ -59113,6 +59539,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
 	ChangeWorkItemWithResponse(ctx context.Context, org Org, item string, body ChangeWorkItemJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeWorkItemResponse, error)
+
+	// ListPublicSkillsWithResponse List garam's public skills. Takes a person's session alone.
+	//
+	// Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/public-skills (the `ListPublicSkills` operationId).
+	ListPublicSkillsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPublicSkillsResponse, error)
 
 	// GetPublishedCoworkPageWithResponse Read a published page.
 	//
@@ -90120,6 +90555,89 @@ func (r CreateOrgSkillResponse) ContentType() string {
 	return ""
 }
 
+type AddPublicSkillResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *OrgSkill
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddPublicSkillResponse) GetJSON201() *OrgSkill {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AddPublicSkillResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AddPublicSkillResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AddPublicSkillResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AddPublicSkillResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AddPublicSkillResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r AddPublicSkillResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AddPublicSkillResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddPublicSkillResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddPublicSkillResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddPublicSkillResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteOrgSkillResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -90335,6 +90853,82 @@ func (r ChangeOrgSkillResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangeOrgSkillResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCurrentOrgSkillResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrgSkillCurrent
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCurrentOrgSkillResponse) GetJSON200() *OrgSkillCurrent {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetCurrentOrgSkillResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetCurrentOrgSkillResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetCurrentOrgSkillResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetCurrentOrgSkillResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetCurrentOrgSkillResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCurrentOrgSkillResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCurrentOrgSkillResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCurrentOrgSkillResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCurrentOrgSkillResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -91150,6 +91744,68 @@ func (r ChangeWorkItemResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangeWorkItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListPublicSkillsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PublicSkillList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPublicSkillsResponse) GetJSON200() *PublicSkillList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListPublicSkillsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListPublicSkillsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListPublicSkillsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPublicSkillsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPublicSkillsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPublicSkillsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPublicSkillsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -101296,6 +101952,40 @@ func (c *ClientWithResponses) CreateOrgSkillWithResponse(ctx context.Context, or
 	return ParseCreateOrgSkillResponse(rsp)
 }
 
+// AddPublicSkillWithBodyWithResponse Apply a public skill to the organization. Requires `iam:document.write` and `iam:bot.configure` on the organization; takes a person's session alone.
+//
+// Makes the skill's page and applies the list's text as its first version, switched on, with `target`, in one step. It asks what `createOrgSkill` and `applyOrgSkill` ask. garam takes the text from its own copy of the list and keeps `source` with the version. The name and the line are those of `language`.
+//
+// A skill that is not in the list is 404. Where `version` or `sha256` is not the list's the answer is 409 `skill.changed`, and where the organization has this public skill already it is 409 `skill.exists`. Past 50 skills switched on it is 409 `skill.too_many`. A list read more than 24 hours ago is applied from no longer: the answer is then 503.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/skills/public (the `AddPublicSkill` operationId).
+func (c *ClientWithResponses) AddPublicSkillWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddPublicSkillResponse, error) {
+	rsp, err := c.AddPublicSkillWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddPublicSkillResponse(rsp)
+}
+
+// AddPublicSkillWithResponse Apply a public skill to the organization. Requires `iam:document.write` and `iam:bot.configure` on the organization; takes a person's session alone.
+//
+// Makes the skill's page and applies the list's text as its first version, switched on, with `target`, in one step. It asks what `createOrgSkill` and `applyOrgSkill` ask. garam takes the text from its own copy of the list and keeps `source` with the version. The name and the line are those of `language`.
+//
+// A skill that is not in the list is 404. Where `version` or `sha256` is not the list's the answer is 409 `skill.changed`, and where the organization has this public skill already it is 409 `skill.exists`. Past 50 skills switched on it is 409 `skill.too_many`. A list read more than 24 hours ago is applied from no longer: the answer is then 503.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/skills/public (the `AddPublicSkill` operationId).
+func (c *ClientWithResponses) AddPublicSkillWithResponse(ctx context.Context, org Org, body AddPublicSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*AddPublicSkillResponse, error) {
+	rsp, err := c.AddPublicSkill(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddPublicSkillResponse(rsp)
+}
+
 // DeleteOrgSkillWithResponse Delete a skill with its versions. Requires `iam:bot.configure` on the organization; takes a person's session alone.
 //
 // Its versions and their acceptances go with it. Only a skill whose page is deleted for good is deleted: while the page is there, in the trash too, the answer is 409 `skill.page_exists`.
@@ -101368,6 +102058,21 @@ func (c *ClientWithResponses) ChangeOrgSkillWithResponse(ctx context.Context, or
 		return nil, err
 	}
 	return ParseChangeOrgSkillResponse(rsp)
+}
+
+// GetCurrentOrgSkillWithResponse Read the applied text of a skill for a personal bot. Requires being a member and `iam:document.read` on the page; takes a person's session alone.
+//
+// What a member's PC gives a personal bot of theirs (ADR-0431 decision 4). Without `accepted` it answers the version in use. With it, it answers that version, and `latest` says which is in use. A skill that is off or was never applied is 404, as is an `accepted` greater than the version in use or one the skill does not have, and a page the caller may not read. Where the key cannot be had the answer is 503.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/skills/{skill}/current (the `GetCurrentOrgSkill` operationId).
+func (c *ClientWithResponses) GetCurrentOrgSkillWithResponse(ctx context.Context, org Org, skillID SkillID, params *GetCurrentOrgSkillParams, reqEditors ...RequestEditorFn) (*GetCurrentOrgSkillResponse, error) {
+	rsp, err := c.GetCurrentOrgSkill(ctx, org, skillID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCurrentOrgSkillResponse(rsp)
 }
 
 // ApplyOrgSkillWithBodyWithResponse Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
@@ -101635,6 +102340,21 @@ func (c *ClientWithResponses) ChangeWorkItemWithResponse(ctx context.Context, or
 		return nil, err
 	}
 	return ParseChangeWorkItemResponse(rsp)
+}
+
+// ListPublicSkillsWithResponse List garam's public skills. Takes a person's session alone.
+//
+// Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/public-skills (the `ListPublicSkills` operationId).
+func (c *ClientWithResponses) ListPublicSkillsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPublicSkillsResponse, error) {
+	rsp, err := c.ListPublicSkills(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPublicSkillsResponse(rsp)
 }
 
 // GetPublishedCoworkPageWithResponse Read a published page.
@@ -126891,6 +127611,74 @@ func ParseCreateOrgSkillResponse(rsp *http.Response) (*CreateOrgSkillResponse, e
 	return response, nil
 }
 
+// ParseAddPublicSkillResponse parses an HTTP response from a AddPublicSkillWithResponse call
+func ParseAddPublicSkillResponse(rsp *http.Response) (*AddPublicSkillResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddPublicSkillResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest OrgSkill
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDeleteOrgSkillResponse parses an HTTP response from a DeleteOrgSkillWithResponse call
 func ParseDeleteOrgSkillResponse(rsp *http.Response) (*DeleteOrgSkillResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -127057,6 +127845,67 @@ func ParseChangeOrgSkillResponse(rsp *http.Response) (*ChangeOrgSkillResponse, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCurrentOrgSkillResponse parses an HTTP response from a GetCurrentOrgSkillWithResponse call
+func ParseGetCurrentOrgSkillResponse(rsp *http.Response) (*GetCurrentOrgSkillResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCurrentOrgSkillResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrgSkillCurrent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -127713,6 +128562,53 @@ func ParseChangeWorkItemResponse(rsp *http.Response) (*ChangeWorkItemResponse, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPublicSkillsResponse parses an HTTP response from a ListPublicSkillsWithResponse call
+func ParseListPublicSkillsResponse(rsp *http.Response) (*ListPublicSkillsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPublicSkillsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PublicSkillList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

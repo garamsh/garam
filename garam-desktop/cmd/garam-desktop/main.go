@@ -214,7 +214,8 @@ func main() {
 	accountService := app.WithOrganizationList(app.WithKeyringRead(
 		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked),
 		hub.Organizations)
-	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes),
+	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
+		disk.OpenMenus(disk.MenusPath(cowork.Location()))),
 		func(ctx context.Context) error {
 			// A locked Cowork took none of the hub's documents at start.
 			return app.MoveDocuments(ctx, hub.Documents, cowork)

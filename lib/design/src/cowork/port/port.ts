@@ -165,7 +165,14 @@ export interface CoworkPort extends Partial<TaskPort & CommentPort> {
   ): Promise<Page>;
   trashPage(id: string): Promise<void>;
   restorePage(id: string): Promise<void>;
-  movePage(id: string, parent: string | null, after?: string): Promise<void>;
+  // `confirmed` is the stamp of a change of access the person agreed to
+  // before the move.
+  movePage(
+    id: string,
+    parent: string | null,
+    after?: string,
+    confirmed?: string,
+  ): Promise<void>;
 
   // The page as the person has it open: what others and bots write
   // reaches `onChange` as it happens, and `close` ends the watch. A port

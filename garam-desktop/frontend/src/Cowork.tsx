@@ -18,8 +18,19 @@ import type { Page, Role } from "@garam/design/cowork/port/model";
 import type { Named } from "@garam/design/cowork/port/port";
 import { CoworkMenu } from "@garam/design/cowork/menu/cowork-menu";
 import { PageTree } from "@garam/design/cowork/tree/page-tree";
-import { movedNotice } from "@garam/design/cowork/tree/moved";
+import { EMPTY_MENU } from "@garam/design/cowork/tree/sections";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@garam/design/ui/alert-dialog";
+import {
+  moveTargets,
   canEdit,
   childrenOf,
   countUnder,
@@ -49,6 +60,8 @@ import {
   NodeType,
   type PageSharing,
   depthOf,
+  type CoworkMenuState,
+  type MoveEffect,
 } from "./coworkCore";
 import { Trash } from "./CoworkDesk";
 import { skillsPort, useSkills, useSkillsEnv } from "./skillsPort";
@@ -387,6 +400,13 @@ function SpaceCowork({
   const port = own.port;
   const tree = useRead(cowork.tree);
   const pins = useRead(cowork.pins);
+  // How the person's menu stands, absent until read: a change made
+  // before that would replace a list not seen.
+  const [menu, setMenu] = useState<CoworkMenuState>();
+  const [asking, setAsking] = useState<{
+    about: string;
+    move: () => void;
+  }>();
   const readNotices = useCallback(() => cowork.pages.notices(), [cowork]);
   const notices = useRead(readNotices).data;
   const [place, setPlace] = useState<Place>(() => own.place);
@@ -458,6 +478,33 @@ function SpaceCowork({
     pins.refresh();
   };
   useEffect(load, [load]);
+  const readMenu = useCallback(
+    () =>
+      cowork.pages
+        .menu()
+        .then(setMenu, (error: unknown) =>
+          setFailure(t("cowork.readFailed", { reason: message(error, t) })),
+        ),
+    [cowork],
+  );
+  useEffect(() => void readMenu(), [readMenu]);
+  const changeMenu = (change: Partial<CoworkMenuState>) => {
+    if (!menu) return;
+    setMenu({ ...menu, ...change });
+    cowork.pages.changeMenu(change).catch((error: unknown) => {
+      setFailure(t("cowork.writeFailed", { reason: message(error, t) }));
+      void readMenu();
+    });
+  };
+  // An organization's favorites are the person's preferences there,
+  // the pins of this PC until they have made their own.
+  const favorites =
+    (space === "" ? undefined : menu?.favorites) ?? pins.data ?? [];
+  const setFavorite = (id: string, on: boolean) => {
+    if (space === "") return void write(on ? cowork.pin(id) : cowork.unpin(id));
+    const rest = favorites.filter((one) => one !== id);
+    changeMenu({ favorites: on ? [...rest, id] : rest });
+  };
   // A file sent into a folder is a new page, and the folder may not be
   // the one open. The pages are read once, when nothing is on its way
   // any more: a finished file keeps its line until the order of its
@@ -537,8 +584,9 @@ function SpaceCowork({
     narrow?: Omit<NonNullable<typeof palette>, "pick">,
   ) => setPalette({ pick, ...narrow });
 
-  // The grants a place goes by: its own, or the nearest above it that
-  // has any.
+  // The person's own space has no server to ask what a move changes, so
+  // it is read off the shares here. The grants a place goes by are its
+  // own, or the nearest above it that has any.
   const reach = async (at: string | null) => {
     for (let id = at; id; id = pages[id]?.parent ?? null) {
       const grants = await port.listShares(id);
@@ -547,10 +595,8 @@ function SpaceCowork({
     }
     return "[]";
   };
-  // Whether a move changes who reaches a page. What narrows it from
-  // above is read of the page itself, as who moves it may not read the
-  // page that does. Grants of its own go with it, and where the grants
-  // cannot be read nothing is said.
+  // Grants of its own go with a page, and where the grants cannot be
+  // read nothing is said.
   const reaches = async (
     id: string,
     from: string | null,
@@ -579,34 +625,60 @@ function SpaceCowork({
   ) => {
     const from = pages[id]?.parent ?? null;
     const row = childrenOf(pages, from);
-    const after = row[row.findIndex((p) => p.id === id) - 1]?.id;
-    void write(
-      (async () => {
-        const changesAccess =
-          from !== parent && (await reaches(id, from, parent));
-        await port.movePage(
-          id,
-          parent,
-          follows(pages, parent, id, before) || undefined,
-        );
-        const notice = movedNotice(
-          env.t,
-          { changesAccess },
-          (port.stored(id)?.role as Role) || null,
-          parent ? pages[parent]?.title || t("cowork.untitled") : title,
-        );
-        if (notice) {
+    const was = row[row.findIndex((p) => p.id === id) - 1]?.id;
+    const after = follows(pages, parent, id, before) || undefined;
+    const words = {
+      name: pages[id]?.title || t("cowork.untitled"),
+      place: parent ? pages[parent]?.title || t("cowork.untitled") : title,
+    };
+    const make = (confirmed?: string, changesAccess?: boolean) =>
+      void write(
+        port.movePage(id, parent, after, confirmed).then(() => {
+          if (from === parent) return;
           setGone(undefined);
+          // Only who manages the page is sure to be let back.
+          const back = !changesAccess || port.stored(id)?.role === "manage";
           setMoved({
             name: id,
             icon: "move",
-            says: notice.text,
-            back: notice.undo
-              ? () => void write(port.movePage(id, from, after))
+            says: [t("cowork.movedTo", words), !back && env.t("moved.manager")]
+              .filter(Boolean)
+              .join(" "),
+            back: back
+              ? () =>
+                  void write(
+                    cowork.pages
+                      .previewMove(id, from ?? "", was ?? "")
+                      .then((effect) =>
+                        port.movePage(id, from, was, effect.stamp),
+                      ),
+                  )
               : undefined,
           });
-        }
-      })(),
+        }),
+      );
+    // Nothing changes of who reaches a page reordered where it is.
+    if (from === parent) return make();
+    // Asked once, as the move is made (ADR-0439 decision 12).
+    const preview =
+      space === ""
+        ? reaches(id, from, parent).then((changesAccess): MoveEffect => ({
+            changesAccess,
+          }))
+        : cowork.pages.previewMove(id, parent ?? "", after ?? "");
+    preview.then(
+      (effect) => {
+        if (!effect.changesAccess && !effect.unknown) return make();
+        setAsking({
+          about: t(
+            effect.unknown ? "cowork.moveAskMaybe" : "cowork.moveAskAbout",
+            words,
+          ),
+          move: () => make(effect.stamp, true),
+        });
+      },
+      (error: unknown) =>
+        setFailure(t("cowork.writeFailed", { reason: message(error, t) })),
     );
   };
   // A server that knows no folders leaves a page behind, and is said
@@ -617,10 +689,10 @@ function SpaceCowork({
     changed();
     setFailure(t("cowork.noFolders"));
   };
-  const newFolder = () => {
-    const last = childrenOf(pages, null).at(-1)?.id;
+  const newFolder = (parent: string | null = null) => {
+    const last = childrenOf(pages, parent).at(-1)?.id;
     return write(
-      port.createPage(null, last, { folder: true }).then((page) => {
+      port.createPage(parent, last, { folder: true }).then((page) => {
         setMade(page.id);
         go(page.id);
       }, folderRefused),
@@ -665,9 +737,7 @@ function SpaceCowork({
     return () => offerCommands?.();
   }, [folders, marked?.id, marked?.folder, marked?.parent, offerCommands, t]);
   const currentNode = nodes.find((n) => n.id === current);
-  const pinned = (pins.data ?? []).flatMap((id) =>
-    pages[id] ? [pages[id]] : [],
-  );
+  const pinned = favorites.flatMap((id) => (pages[id] ? [pages[id]] : []));
   // Said as a page goes to the trash, with the way back and how many
   // pages inside went with it.
   const sayTrashed = (id: string, title: string) => {
@@ -811,6 +881,7 @@ function SpaceCowork({
             pages: env.t("pages"),
             untitled: t("cowork.untitled"),
           }}
+          sectioned
           recent={{ onSelect: () => go(null), current: place.at === "home" }}
           files={{
             label: t("cowork.files"),
@@ -894,6 +965,33 @@ function SpaceCowork({
                     : undefined
                 }
                 mayBeFolder={mayBeFolder}
+                sections={{
+                  menu: menu ?? EMPTY_MENU,
+                  onMenu: changeMenu,
+                  mayCreate: true,
+                  onNewTop: () => void newPage(null),
+                  onNewFolder: folders
+                    ? (parent) => void newFolder(parent)
+                    : undefined,
+                  onRename: (id) => {
+                    setMade(id);
+                    go(id);
+                  },
+                }}
+                onPickMove={(child) =>
+                  openPalette(
+                    (picked) => {
+                      if (typeof picked === "string")
+                        moveAndSay(child, picked, null);
+                    },
+                    {
+                      allow: moveTargets(pages, child, (to) =>
+                        canEdit((port.stored(to.id)?.role as Role) ?? null),
+                      ),
+                      top: () => moveAndSay(child, null, null),
+                    },
+                  )
+                }
                 onDuplicate={duplicateFromTree}
                 mayDuplicate={(p) => port.stored(p.id)?.kind !== "file"}
                 onFiles={(id, files, directory) => {
@@ -958,10 +1056,8 @@ function SpaceCowork({
               owner={space === "" ? OWNER : ""}
               people={people.data ?? []}
               nodes={nodes}
-              pinned={(pins.data ?? []).includes(place.id)}
-              pin={(on) =>
-                void write(on ? cowork.pin(place.id) : cowork.unpin(place.id))
-              }
+              pinned={favorites.includes(place.id)}
+              pin={(on) => setFavorite(place.id, on)}
               go={show}
               guard={(leave) => (leaving.current = leave)}
               changed={changed}
@@ -1028,6 +1124,22 @@ function SpaceCowork({
             />
           )}
         </div>
+        {asking && (
+          <AlertDialog open onOpenChange={(on) => !on && setAsking(undefined)}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("cowork.moveAsk")}</AlertDialogTitle>
+                <AlertDialogDescription>{asking.about}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("cowork.cancel")}</AlertDialogCancel>
+                <AlertDialogAction onClick={asking.move}>
+                  {t("cowork.moveYes")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
         <Palette
           pages={plain}
           open={!!palette}

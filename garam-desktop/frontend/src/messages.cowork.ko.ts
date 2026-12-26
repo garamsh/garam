@@ -13,6 +13,13 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.name": "이름",
   "cowork.save": "저장",
   "cowork.cancel": "취소",
+  "cowork.moveAsk": "볼 수 있는 사람이 달라집니다",
+  "cowork.moveAskAbout":
+    "“{name}”을(를) {place} 안으로 옮기면 볼 수 있는 사람이 달라집니다.",
+  "cowork.moveAskMaybe":
+    "“{name}”을(를) {place} 안으로 옮기면 볼 수 있는 사람이 달라질 수 있습니다.",
+  "cowork.moveYes": "옮기기",
+  "cowork.movedTo": "“{name}”을(를) {place} 안으로 옮겼습니다.",
   "cowork.saved": "저장했습니다",
   "cowork.trash": "휴지통",
   "cowork.home": "최근",

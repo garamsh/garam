@@ -47,7 +47,11 @@ export function Face({ person, size }: { person: Person; size: FaceSize }) {
             status: person.status === "working" ? undefined : person.status,
           })}
       size={size}
-      label={person.status ? t(`team.status.${person.status}`) : ""}
+      label={
+        person.status
+          ? (person.statusLabel ?? t(`team.status.${person.status}`))
+          : ""
+      }
     >
       {face}
     </StatusFace>

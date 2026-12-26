@@ -114,7 +114,10 @@ func main() {
 	local := place.New(nil)
 	gateway := gatewayRunner(run.Tool() != "")
 	var wails *application.App
-	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, gateway.Dir(), notices{
+	speech := app.NewSpeech(signedIn.Language, systemLocale())
+	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, gateway.Dir(), app.HubParts{
+		PublicSkills: publicSkills, Tongue: speech.Tongue,
+	}, notices{
 		opened: func(n app.Notice) {
 			if wails != nil {
 				wails.Event.Emit(app.NoticeEvent, n)
@@ -130,7 +133,6 @@ func main() {
 		log.Fatal(err)
 	}
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
-	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	var window *application.WebviewWindow
 	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), speech: speech, open: func(event string, data any) {
 		window.Show()
@@ -457,7 +459,9 @@ type notices struct {
 // operating system's user as the owner and the egress gateway in
 // egressDir, and opens the personal Cowork kept beside it. It answers
 // the folder the automations are kept in, beside it too.
-func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, egressDir string, notify notices) (*sql.DB, app.Hub, *disk.Store, string, error) {
+func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, egressDir string, skills app.HubParts,
+	notify notices,
+) (*sql.DB, app.Hub, *disk.Store, string, error) {
 	path, err := store.Path(os.Getenv, os.UserHomeDir)
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err
@@ -501,6 +505,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,
 		EgressDir: egressDir, TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
+		PublicSkills:     skills.PublicSkills, Tongue: skills.Tongue,
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err

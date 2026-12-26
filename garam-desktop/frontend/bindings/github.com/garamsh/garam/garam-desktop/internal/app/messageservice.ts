@@ -370,6 +370,14 @@ export function SetSuggestions(bot: string, on: boolean): $CancellablePromise<vo
 }
 
 /**
+ * SkillCardText answers the text the skill in place pick of the card id
+ * would add.
+ */
+export function SkillCardText(id: string, pick: string): $CancellablePromise<string> {
+    return $Call.ByID(4269186286, id, pick);
+}
+
+/**
  * StopWork stops the work of the message id, and no other of the bot's,
  * which the bot's record holds.
  */

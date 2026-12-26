@@ -76,6 +76,12 @@ type World interface {
 	Name(ctx context.Context, id string) (string, error)
 	// Connector answers what the connector id is called, false for none.
 	Connector(ctx context.Context, id string) (string, bool, error)
+	// Skill answers the skill id as it can be added to bot, false where
+	// it cannot be. It is read from this PC alone.
+	Skill(ctx context.Context, bot, id string) (Offer, bool, error)
+	// AddSkill has bot given the text pin names and answers the ID it
+	// reads it by. Another text by now is card.ErrChanged.
+	AddSkill(ctx context.Context, bot string, pin SkillPin) (string, error)
 	// Held answers the held task or comment id, false where it no longer
 	// waits.
 	Held(ctx context.Context, ref Ref, id string) (Held, bool, error)

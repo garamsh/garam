@@ -25,6 +25,7 @@ export const stubHub: HubCore = {
   orgCards: async () => [],
   answerCard: async () => {},
   answerOrgCard: async () => {},
+  skillCardText: async () => "",
   conversations: async () => [],
   setChat: async () => {},
   deleteChat: async () => ({ keptBy: "", botRemoved: false }),

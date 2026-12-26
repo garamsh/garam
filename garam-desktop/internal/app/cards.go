@@ -29,6 +29,7 @@ type cardWorld struct {
 	connectors   connectors.Service
 	held         *bottool.HeldTasks
 	tasks        *document.TaskService
+	skills       skillOffers
 	// organization answers the name of the organization bot is
 	// registered with.
 	organization func(ctx context.Context, bot string) (string, error)
@@ -62,6 +63,16 @@ func (w cardWorld) Connector(ctx context.Context, id string) (string, bool, erro
 		}
 	}
 	return "", false, nil
+}
+
+// Skill implements cardask.World.
+func (w cardWorld) Skill(ctx context.Context, bot, id string) (cardask.Offer, bool, error) {
+	return w.skills.offer(ctx, bot, id)
+}
+
+// AddSkill implements cardask.World.
+func (w cardWorld) AddSkill(ctx context.Context, bot string, pin cardask.SkillPin) (string, error) {
+	return w.skills.add(ctx, bot, pin)
 }
 
 // Held implements cardask.World. One that is being sent, or may have
@@ -325,6 +336,15 @@ func (s *MessageService) AnswerCard(
 	}
 	return s.cards.Answer(ctx, id, revision,
 		card.Answer{Action: card.Action(action), Pick: pick, Words: words}, said)
+}
+
+// SkillCardText answers the text the skill in place pick of the card id
+// would add.
+func (s *MessageService) SkillCardText(ctx context.Context, id, pick string) (string, error) {
+	if s.cards == nil {
+		return "", cardask.ErrUnknown
+	}
+	return s.cards.SkillText(ctx, id, pick)
 }
 
 // carded answers what the open cards point at, which is answered as a

@@ -1,0 +1,9 @@
+[
+  {"name": "no bot", "abouts": [], "texts": ["회의록 정리"], "want": []},
+  {"name": "no shared letters", "abouts": ["요리"], "texts": ["회의록 정리"], "want": []},
+  {"name": "one shared pair", "abouts": ["회의"], "texts": ["회의"], "want": []},
+  {"name": "two shared pairs", "abouts": ["회의록을 쓴다"], "texts": ["회의록"], "want": [[0, 0]]},
+  {"name": "the bot that shares most", "abouts": ["메일 답장", "메일 답장 초안"], "texts": ["메일 답장 초안"], "want": [[0, 1]]},
+  {"name": "three at most, the closest first", "abouts": ["alpha bravo charlie delta"], "texts": ["alp", "charlie", "delta", "bravo alpha"], "want": [[3, 0], [1, 0], [2, 0]]},
+  {"name": "case and punctuation aside", "abouts": ["Meeting-Notes!"], "texts": ["meeting notes"], "want": [[0, 0]]}
+]

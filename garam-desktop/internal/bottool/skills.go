@@ -25,6 +25,30 @@ func WithOwnSkills(k Skills) Option {
 	return func(s *service) { s.ownSkills = k }
 }
 
+// SkillFinder is the looking for skills that could be added to one of
+// the owner's bots (ADR-0432).
+type SkillFinder interface {
+	Find(ctx context.Context, bot, work string) ([]hubtool.FoundSkill, error)
+}
+
+// WithSkillFinder lets the owner's bots find skills with f.
+func WithSkillFinder(f SkillFinder) Option {
+	return func(s *service) { s.finder = f }
+}
+
+// findAs is SkillFinder as one bot.
+type findAs struct {
+	finder SkillFinder
+	bot    string
+}
+
+var _ hubtool.SkillFinder = findAs{}
+
+// Find implements hubtool.SkillFinder.
+func (a findAs) Find(ctx context.Context, work string) ([]hubtool.FoundSkill, error) {
+	return a.finder.Find(ctx, a.bot, work)
+}
+
 // skillsAs is Skills as one bot.
 type skillsAs struct {
 	skills Skills

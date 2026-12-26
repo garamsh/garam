@@ -20,6 +20,10 @@ type effect struct {
 	// Page and Question are the task's question a card asks.
 	Page     string `json:"page,omitempty"`
 	Question string `json:"question,omitempty"`
+	// Skills are the skills offered, by place, and Bot whom a press adds
+	// one to.
+	Skills []SkillPin `json:"skills,omitempty"`
+	Bot    string     `json:"bot,omitempty"`
 }
 
 // errGone is a card whose target is no longer there.
@@ -33,11 +37,15 @@ type kind struct {
 	// press adds to w what a's press does, once facts was read again. A
 	// press whose effect is outside the hub's database does it here.
 	press func(s *Service, ctx context.Context, r Row, e effect, a card.Answer, w *Writes) error
+	// current is e as its targets now are, so that a press does what is
+	// shown. Nil where e names nothing that changes.
+	current func(ctx context.Context, w World, bot string, e effect) (effect, error)
 }
 
 var kinds = map[card.Kind]kind{
 	card.KindChoose:    {facts: chooseFacts, press: choosePress},
 	card.KindContact:   {facts: contactFacts, press: noPress},
+	card.KindSkill:     {facts: skillFacts, press: skillPress, current: skillCurrent},
 	card.KindConnector: {facts: connectorFacts, press: connectorPress},
 	card.KindSend:      {facts: sendFacts, press: sendPress},
 }

@@ -192,7 +192,7 @@ func names(tools []bottool.Tool) []string {
 var hubTools = append([]string{
 	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListContacts, bottool.FindContacts,
 	hubtool.ListSkills, hubtool.ReadSkill,
-	bottool.ListConnectors, hubtool.AskInChat, bottool.ApplyForSeat, bottool.ListSecrets, bottool.SendWithSecret,
+	bottool.ListConnectors, hubtool.AskInChat, hubtool.FindSkills, bottool.ApplyForSeat, bottool.ListSecrets, bottool.SendWithSecret,
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
 	bottool.SuggestChange, bottool.ListSuggestions, bottool.DecideSuggestion,
 	bottool.WriteDraft, bottool.ReadDraft, bottool.DecideDraft, bottool.ListVersions, bottool.UndoVersion, bottool.ReadCanvas, bottool.ExportCanvasPage,
@@ -725,5 +725,36 @@ func TestCall_ASeatsBotIsToldAMailIsARequestToActOnOnlyAsItsOwnerSaid(t *testing
 		a := s.Call(t.Context(), call(bottool.ReadMail, `{"id":"m1"}`))
 		require.False(t, a.Failed, a.Text)
 		assert.Contains(t, a.Text, note)
+	}
+}
+
+// finderFor finds one skill named for the bot that looks.
+type finderFor struct{}
+
+func (finderFor) Find(_ context.Context, bot, _ string) ([]hubtool.FoundSkill, error) {
+	return []hubtool.FoundSkill{{ID: "for-" + bot, Name: "n", From: "public"}}, nil
+}
+
+func TestFindSkills_IsForABotOfTheOwnersAlone(t *testing.T) {
+	for who, registered := range map[string]bool{"registered": true, "the owner's": false} {
+		t.Run(who, func(t *testing.T) {
+			s := bottool.NewService(&messages{}, twoBots{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil,
+				func(context.Context, string) (bool, error) { return registered, nil },
+				bottool.WithSkillFinder(finderFor{}))
+			lists, err := s.Lists(t.Context())
+			require.NoError(t, err)
+			var served bool
+			for _, tool := range lists.For("mira") {
+				served = served || tool.Name == hubtool.FindSkills
+			}
+
+			found := s.Call(t.Context(), call(hubtool.FindSkills, `{"work":"mail"}`))
+
+			assert.Equal(t, !registered, served)
+			assert.Equal(t, registered, found.Failed, found.Text)
+			if !registered {
+				assert.Contains(t, string(found.Structured), "for-mira")
+			}
+		})
 	}
 }

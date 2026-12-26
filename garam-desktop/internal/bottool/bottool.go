@@ -138,7 +138,10 @@ type service struct {
 	skills Skills
 	// ownSkills is the skills the owner's bots are given; nil gives none.
 	ownSkills Skills
-	remotes   Remotes
+	// finder finds the skills the owner's bots could be given; nil finds
+	// none.
+	finder  SkillFinder
+	remotes Remotes
 	// held keeps what a bot sends another in a task until the owner
 	// approves it; nil has the hub refuse it.
 	held *HeldTasks

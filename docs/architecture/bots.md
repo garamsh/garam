@@ -110,12 +110,13 @@ How garam-server stores, wakes and judges these is garam-server's
   words. The person's press is the answer, and the bot goes on in that
   chat at once, whichever engine and place it runs on. The rules of a
   card are `lib/card/` and the words of the tool `bot/api/hubtool/`. A
-  bot of the owner's asks on its PC for a choice, a contact or a
-  connector, and a registered one for a choice or a contact. A bot on a
-  cluster asks for a choice or a contact by `askInBotChat`, which finds
-  the chat and the person from the turn the bot is working on; outside a
-  chat turn nobody is asked, and it is told to say it in the task or the
-  mail instead. **Decided, not built:** a card that adds a skill.
+  bot of the owner's asks on its PC for a choice, a contact, a skill or
+  a connector, and a registered one for a choice or a contact. A bot on
+  a cluster asks for a choice or a contact by `askInBotChat`, which
+  finds the chat and the person from the turn the bot is working on;
+  outside a chat turn nobody is asked, and it is told to say it in the
+  task or the mail instead. **Decided, not built:** a card that offers a
+  cluster bot a skill, or offers an organization's skill.
 - **garam has one skill of its own**
   ([ADR-0433](./adr/0433-garams-own-skill-is-one-text-hub-serves-and-says-only-when-to-use-what.md)),
   served by `hub` with its version: `bot/api/hubtool/garam.md`, at most

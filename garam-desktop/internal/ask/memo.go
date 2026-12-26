@@ -40,6 +40,20 @@ func (m *memo) Name(ctx context.Context, id string) (string, error) {
 	return once(m, "name\x00"+id, func() (string, error) { return m.World.Name(ctx, id) })
 }
 
+type skillRead struct {
+	offer Offer
+	ok    bool
+}
+
+// Skill implements World.
+func (m *memo) Skill(ctx context.Context, bot, id string) (Offer, bool, error) {
+	r, err := once(m, "skill\x00"+bot+"\x00"+id, func() (skillRead, error) {
+		offer, ok, err := m.World.Skill(ctx, bot, id)
+		return skillRead{offer, ok}, err
+	})
+	return r.offer, r.ok, err
+}
+
 type heldRead struct {
 	held  Held
 	waits bool

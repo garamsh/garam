@@ -93,7 +93,7 @@ export function placeCards(
 // What the app does for a card. answered is called once a press was
 // taken or refused, to read again what it may have changed.
 export function useCardPort(
-  core: Pick<HubCore, "answerCard" | "answerOrgCard">,
+  core: Pick<HubCore, "answerCard" | "answerOrgCard" | "skillCardText">,
   answered: () => void,
 ): CardPort {
   const t = useT();
@@ -133,6 +133,8 @@ export function useCardPort(
       },
       changed: (error) => codeOf(error)?.code === "card.changed",
       why: (error) => message(error, t),
+      // Only a card of this PC's offers a skill.
+      read: (card, pick) => core.skillCardText(card.id, pick),
     }),
     [core, answered, t, format],
   );

@@ -35,7 +35,9 @@ func WithCards(c Cards) Option {
 
 // The kinds a bot of the owner's and a registered one ask for.
 var (
-	askTool     = servedOne(hubtool.AskTool(hubtool.AskChoose, hubtool.AskContact, hubtool.AskConnector))
+	askTool = servedOne(hubtool.AskTool(
+		hubtool.AskChoose, hubtool.AskContact, hubtool.AskSkill, hubtool.AskConnector,
+	))
 	seatAskTool = servedOne(hubtool.AskTool(hubtool.AskChoose, hubtool.AskContact))
 )
 
@@ -77,7 +79,7 @@ func (a asksAs) Ask(ctx context.Context, d hubtool.AskDraft) (bool, error) {
 	s, c := a.service, a.call
 	switch {
 	// A registered bot asks on no task by a card.
-	case d.Kind == hubtool.AskSkill, a.limited && (d.Kind == hubtool.AskConnector || d.Task != nil):
+	case a.limited && (d.Kind == hubtool.AskSkill || d.Kind == hubtool.AskConnector || d.Task != nil):
 		return false, errKind
 	case d.Task != nil:
 		return true, a.onTask(ctx, d)
@@ -86,7 +88,10 @@ func (a asksAs) Ask(ctx context.Context, d hubtool.AskDraft) (bool, error) {
 	for _, one := range d.Choices {
 		draft.Choices = append(draft.Choices, card.Choice{Title: one.Label, Note: one.Note})
 	}
-	if d.Kind == hubtool.AskConnector {
+	switch d.Kind {
+	case hubtool.AskSkill:
+		draft.Refs = d.Skills
+	case hubtool.AskConnector:
 		draft.Refs = []string{d.Connector}
 	}
 	if err := s.cards.Ask(ctx, c.Bot, c.Task, draft); err != nil {

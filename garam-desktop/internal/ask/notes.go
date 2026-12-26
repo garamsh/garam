@@ -51,6 +51,15 @@ func note(r Row, e effect) string {
 	if err != nil || i < 0 {
 		return head + "They pressed a button." + asked
 	}
+	if r.Kind == card.KindSkill && i < len(e.Skills) && e.Skills[i].Added != "" {
+		name := ""
+		for _, f := range r.Facts {
+			if f.Name == card.FactName && f.Of == a.Pick {
+				name = f.Value
+			}
+		}
+		return head + "They added the skill " + name + ". Read it with read_skill " + e.Skills[i].Added + "."
+	}
 	if r.Kind == card.KindContact && i < len(e.Targets) {
 		return head + fmt.Sprintf("They picked: %s %s\n", a.Pick, e.Targets[i]) +
 			"Picking a recipient approves no send: what you write to them is held as it would be." + asked

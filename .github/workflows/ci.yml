@@ -76,14 +76,7 @@ jobs:
           go-version-file: tooling/go.mod
           cache: false
       - if: steps.catalog.outputs.changed == 'true'
-        run: |
-          set -euo pipefail
-          before=$RUNNER_TEMP/before
-          mkdir "$before"
-          if git cat-file -e HEAD^1:skills/catalog 2>/dev/null; then
-            git archive HEAD^1 skills/catalog | tar -x -C "$before"
-          fi
-          go run ./tooling/skills-catalog check skills/catalog "$before/skills/catalog"
+        run: tooling/ci/catalog-versions.sh HEAD^1
       - id: affected
         env:
           BASE: HEAD^1

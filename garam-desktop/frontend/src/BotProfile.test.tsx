@@ -1036,10 +1036,21 @@ test("the page's menu pauses and deletes as the row's does", async () => {
   });
   expect(
     (await screen.findAllByRole("menuitem")).map((one) => one.textContent),
-  ).toEqual(["Pause", "Delete"]);
+  ).toEqual(["Chat", "Pause", "Delete"]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
 
   expect(
     await screen.findByRole("checkbox", { name: "Delete the chat too" }),
   ).toBeDefined();
+});
+
+test("the page's menu opens the chat, for a screen too narrow for the button", async () => {
+  await openBot(fake(busy));
+
+  fireEvent.keyDown(screen.getByRole("button", { name: "Menu of reviewer" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Chat" }));
+
+  expect(screen.queryByRole("tab", { name: "Doing" })).toBeNull();
 });

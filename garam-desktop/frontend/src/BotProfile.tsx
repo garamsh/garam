@@ -1,6 +1,7 @@
 import { type Kept, useTellKept } from "./KeptNotices";
 import { useStars } from "./stars";
 import { usePanelKeys } from "./usePanelKeys";
+import { SettingsButton } from "@garam/design/settings/frame";
 import {
   BotPage,
   type BotTab,
@@ -142,16 +143,10 @@ function Top({
   );
 }
 
-export function ChatButton({
-  chat,
-  outline,
-}: {
-  chat: () => void;
-  outline?: boolean;
-}) {
+export function ChatButton({ chat }: { chat: () => void }) {
   const t = useT();
   return (
-    <Button size="sm" variant={outline ? "outline" : "default"} onClick={chat}>
+    <Button size="sm" onClick={chat}>
       <MessageSquareIcon aria-hidden />
       {t("botProfile.chat")}
     </Button>
@@ -467,7 +462,16 @@ export function BotProfile({
           name={called}
           about={page.about}
           back={page.back}
-          actions={chat && <ChatButton outline chat={chat} />}
+          actions={
+            chat && (
+              <SettingsButton
+                className="rounded-row max-md:hidden"
+                onClick={chat}
+              >
+                {t("menu.chat")}
+              </SettingsButton>
+            )
+          }
           more={
             <BotMenu
               name={called}
@@ -475,6 +479,7 @@ export function BotProfile({
               start={start}
               pause={() => setAsking("pause")}
               remove={() => setAsking("delete")}
+              chat={chat}
             />
           }
           tab={tab}

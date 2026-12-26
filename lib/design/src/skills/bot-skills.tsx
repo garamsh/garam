@@ -175,7 +175,9 @@ export function BotSkillsTab({
   const addable = !seat && !!library;
 
   return (
-    <div>
+    // The drawn space under the tabs, which the narrow screen's gap
+    // between them and a tab's content falls short of.
+    <div className="max-md:pt-5">
       {failed && (
         <div className="mb-3">
           <SettingsFailure>{failed}</SettingsFailure>

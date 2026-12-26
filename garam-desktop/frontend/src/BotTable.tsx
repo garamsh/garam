@@ -49,6 +49,7 @@ export function BotMenu({
   start,
   pause,
   remove,
+  chat,
 }: {
   name: string;
   bot: Bot;
@@ -56,6 +57,9 @@ export function BotMenu({
   start: () => void;
   pause: () => void;
   remove: () => void;
+  // Given on a bot's own page, whose narrow bar has no room beside the
+  // name for the button.
+  chat?: () => void;
 }) {
   const t = useT();
   const paused = bot.stopped || bot.stopping;
@@ -72,6 +76,9 @@ export function BotMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-44">
+        {chat && (
+          <DropdownMenuItem onSelect={chat}>{t("menu.chat")}</DropdownMenuItem>
+        )}
         <DropdownMenuItem disabled={working} onSelect={paused ? start : pause}>
           {t(paused ? "bots.start" : "botScreen.pauseButton")}
         </DropdownMenuItem>

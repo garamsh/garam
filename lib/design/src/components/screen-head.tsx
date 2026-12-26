@@ -28,7 +28,7 @@ export function ScreenHead({
       {lead && <span className="flex md:hidden max-md:pl-3">{lead}</span>}
       <h1
         className={cn(
-          "screen-title flex min-w-0 flex-1 items-baseline gap-3 max-md:gap-2 max-md:py-3.5 max-md:text-base max-md:leading-6 max-md:font-semibold",
+          "screen-title flex min-w-0 flex-1 items-baseline gap-3 max-md:gap-2 max-md:py-3 max-md:text-base max-md:leading-6 max-md:font-semibold",
           !lead && "max-md:pl-4",
         )}
       >
@@ -61,7 +61,7 @@ export function ScreenAction({
       variant="outline"
       size="lg"
       className={cn(
-        "px-3.5 max-md:mr-1.5 max-md:size-11 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:text-muted-foreground",
+        "px-3 max-md:mr-1.5 max-md:size-11 max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:text-muted-foreground",
         className,
       )}
       {...props}

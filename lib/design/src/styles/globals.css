@@ -93,14 +93,19 @@
   --color-warn: var(--warn);
   --color-danger: var(--danger);
   --color-info: var(--info);
-  /* Secondary text is 13px, as tables are; the caption is for number
-     badges and the names over a menu's groups. */
+  /* Text takes one of eight sizes: 12, 13, 14, 15, 16, 18, 22 and 26
+     px. Secondary text is 13px, as tables are; the caption is for
+     number badges and the names over a menu's groups. */
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.25rem;
   --text-table: 0.8125rem;
   --text-table--line-height: 1.25rem;
   --text-caption: 0.75rem;
   --text-caption--line-height: 1rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 2rem;
   /* Who a chat is with, and who said a message. */
   --text-name: 0.9375rem;
   --text-name--line-height: 1.25rem;
@@ -111,13 +116,13 @@
   --text-title: clamp(1.75rem, 1.4rem + 1.3vw, 2.375rem);
   --text-title--line-height: 1.15;
   --text-title--letter-spacing: -0.025em;
-  --text-lead: 1.0625rem;
+  --text-lead: 1rem;
   --text-lead--line-height: 1.65;
   /* What is read in a conversation or a task, a step over controls. */
   --text-read: 0.9375rem;
   --text-read--line-height: 1.65;
   /* When a message was said, under it. */
-  --text-stamp: 0.78125rem;
+  --text-stamp: 0.8125rem;
   --text-stamp--line-height: 1rem;
   /* The initial in an organization's 14px mark, drawn and not read. */
   --text-badge: 0.5625rem;
@@ -131,29 +136,30 @@
   --leading-chat: 1.6;
   --leading-page: 1.75;
   --spacing-section: 6rem;
+  /* Buttons and rows are 32, 36, 40 or 44px high. */
   --spacing-row: 2.25rem;
   --spacing-row-compact: 2rem;
   --spacing-topbar: 3rem;
   --container-shell: 72rem;
   --container-content: 75rem;
-  /* Controls take `rounded-lg`, cards and popovers `rounded-xl`, and
-     dialogs `rounded-2xl` in the shadcn primitives. */
+  /* Corners take one of four: 4px for what is small, 8px for buttons
+     and rows, 12px for cards and popovers, 16px for dialogs. */
   --radius-sm: 0.25rem;
-  --radius-md: 0.3125rem;
-  --radius-lg: 0.375rem;
-  --radius-action: 0.4375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.5rem;
+  --radius-action: 0.5rem;
   --radius-row: 0.5rem;
-  --radius-card: 0.6875rem;
-  --radius-xl: 0.625rem;
-  --radius-2xl: 0.75rem;
+  --radius-card: 0.75rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
   --radius-3xl: 1rem;
-  --radius-4xl: 1.5rem;
+  --radius-4xl: 1rem;
   /* A chat's message box and the bubble of one's own message. */
-  --radius-composer: 0.875rem;
+  --radius-composer: 0.75rem;
   /* The send button of that box. */
-  --radius-send: 0.5625rem;
+  --radius-send: 0.5rem;
   /* A notice in the stack of toasts, and what lifts it off the page. */
-  --radius-toast: 0.875rem;
+  --radius-toast: 0.75rem;
   --shadow-toast: 0 12px 36px oklch(0 0 0 / 30%);
 }
 
@@ -199,7 +205,7 @@
   --chart-3: oklch(0.439 0.01 260);
   --chart-4: oklch(0.371 0.01 260);
   --chart-5: oklch(0.269 0.008 260);
-  --radius: 0.375rem;
+  --radius: 0.5rem;
   --sidebar: oklch(0.96 0.004 260);
   --sidebar-foreground: oklch(0.36 0.01 260);
   --sidebar-primary: oklch(0.55 0.19 264);
@@ -285,7 +291,7 @@
 @theme {
   --text-page: 1rem;
   --text-page--line-height: 1.7;
-  --text-heading-1: 1.4375rem;
+  --text-heading-1: 1.375rem;
   --text-heading-2: 1.125rem;
 }
 

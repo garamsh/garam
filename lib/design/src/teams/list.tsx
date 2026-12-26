@@ -74,7 +74,7 @@ export function TeamList({
               key={team.id}
               onContextMenu={openMore}
               // A phone lists each team by its name and how many it has.
-              className={`${COLUMNS} border-t max-md:flex max-md:min-h-13 ${team.about ? "min-h-15" : "min-h-11.5"}`}
+              className={`${COLUMNS} border-t max-md:flex max-md:min-h-13 ${team.about ? "min-h-15" : "min-h-11"}`}
             >
               <div
                 className={`flex min-w-0 items-center gap-1 ${INDENT[Math.min(depth, INDENT.length - 1)]}`}

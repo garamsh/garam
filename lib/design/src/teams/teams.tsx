@@ -186,7 +186,7 @@ export function TeamsScreen({
     <Tabs
       {...tabs}
       ref={scrolled}
-      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-7.5 max-md:gap-4 md:px-10 md:pt-7.5"
+      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-7 max-md:gap-4 md:px-10 md:pt-7"
     >
       {panels(
         <>

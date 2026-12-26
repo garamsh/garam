@@ -38,7 +38,7 @@ export function PlaceTag({
     <span
       title={title}
       data-place={place}
-      className="inline-flex min-h-5 max-w-full min-w-0 items-center gap-1 rounded-[0.625rem] bg-muted px-2 text-xs font-medium text-muted-foreground"
+      className="inline-flex min-h-5 max-w-full min-w-0 items-center gap-1 rounded-xl bg-muted px-2 text-xs font-medium text-muted-foreground"
     >
       <Icon aria-hidden className="size-3 shrink-0" />
       {/* A narrow screen gives a long name a second line. */}
@@ -107,7 +107,7 @@ export function ProfileTop({
     <div className="flex flex-col items-center gap-1.5 border-b px-5 pt-5 pb-4 text-center">
       {avatar}
       <h2 className="mt-1 text-lg font-semibold wrap-anywhere">{name}</h2>
-      <div className="flex max-w-full flex-wrap items-center justify-center gap-2 text-[13px] text-muted-foreground">
+      <div className="flex max-w-full flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
         {state}
         {place}
       </div>
@@ -181,7 +181,7 @@ export function BotPage({
               </span>
               {more}
             </div>
-            <Breadcrumb className="mb-3.5 max-md:hidden">
+            <Breadcrumb className="mb-3 max-md:hidden">
               <BreadcrumbList>
                 <BreadcrumbItem>
                   <BreadcrumbLink asChild>
@@ -198,7 +198,7 @@ export function BotPage({
             </Breadcrumb>
           </>
         )}
-        <header className="mb-4 flex flex-wrap items-center gap-3.5 max-md:my-4">
+        <header className="mb-4 flex flex-wrap items-center gap-3 max-md:my-4">
           {avatar}
           <div className="min-w-0 flex-1 basis-40">
             <h1 className="screen-title break-words md:leading-8">{name}</h1>

@@ -96,7 +96,7 @@ export function ManagedRules({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex min-h-12 w-full cursor-pointer items-center gap-2 px-4.5 py-2.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="flex min-h-12 w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <span className="min-w-0">{t("prefs.managedRules")}</span>
         <span className="text-muted-foreground">{count}</span>

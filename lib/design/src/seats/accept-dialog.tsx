@@ -98,7 +98,7 @@ export function AcceptSeatDialog({
         </div>
       )}
       {chosen?.subscription && (
-        <p className="-mt-2.5 text-xs text-muted-foreground">
+        <p className="-mt-2 text-xs text-muted-foreground">
           {t("seat.accept.codex")}
         </p>
       )}
@@ -123,7 +123,7 @@ export function AcceptSeatDialog({
           type="button"
           variant="ghost"
           size="sm"
-          className="-ml-2.5"
+          className="-ml-2"
           aria-expanded={more}
           aria-controls={details}
           onClick={() => setMore(!more)}

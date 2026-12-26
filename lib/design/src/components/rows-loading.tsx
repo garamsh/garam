@@ -27,7 +27,7 @@ export function Rows({
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, row) => (
         // The rows are alike and never move, so their place keys them.
-        <div key={row} className="flex min-h-8 items-center gap-2.5 px-2 py-1">
+        <div key={row} className="flex min-h-8 items-center gap-2 px-2 py-1">
           {avatar && <Bar className="size-6 shrink-0 rounded-full" />}
           <Bar className={`h-3 ${WIDTHS[row % WIDTHS.length]}`} />
         </div>

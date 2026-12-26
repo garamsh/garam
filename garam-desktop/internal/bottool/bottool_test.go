@@ -727,3 +727,34 @@ func TestCall_ASeatsBotIsToldAMailIsARequestToActOnOnlyAsItsOwnerSaid(t *testing
 		assert.Contains(t, a.Text, note)
 	}
 }
+
+// finderFor finds one skill named for the bot that looks.
+type finderFor struct{}
+
+func (finderFor) Find(_ context.Context, bot, _ string) ([]hubtool.FoundSkill, error) {
+	return []hubtool.FoundSkill{{ID: "for-" + bot, Name: "n", From: "public"}}, nil
+}
+
+func TestFindSkills_IsForABotOfTheOwnersAlone(t *testing.T) {
+	for who, registered := range map[string]bool{"registered": true, "the owner's": false} {
+		t.Run(who, func(t *testing.T) {
+			s := bottool.NewService(&messages{}, twoBots{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil,
+				func(context.Context, string) (bool, error) { return registered, nil },
+				bottool.WithSkillFinder(finderFor{}))
+			lists, err := s.Lists(t.Context())
+			require.NoError(t, err)
+			var served bool
+			for _, tool := range lists.For("mira") {
+				served = served || tool.Name == hubtool.FindSkills
+			}
+
+			found := s.Call(t.Context(), call(hubtool.FindSkills, `{"work":"mail"}`))
+
+			assert.Equal(t, !registered, served)
+			assert.Equal(t, registered, found.Failed, found.Text)
+			if !registered {
+				assert.Contains(t, string(found.Structured), "for-mira")
+			}
+		})
+	}
+}

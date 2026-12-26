@@ -135,8 +135,8 @@ func (r *Repository) Change(ctx context.Context, row ask.Row) error {
 	facts, errFacts := json.Marshal(row.Facts)
 	err := errors.Join(errChoices, errFacts)
 	if err == nil {
-		_, err = r.db.ExecContext(ctx, "UPDATE cards SET choices = ?, facts = ?, revision = ? WHERE id = ? AND state = ?",
-			string(choices), string(facts), row.Revision, row.ID, card.StateOpen)
+		_, err = r.db.ExecContext(ctx, "UPDATE cards SET choices = ?, facts = ?, effect = ?, revision = ? WHERE id = ? AND state = ?",
+			string(choices), string(facts), string(row.Effect), row.Revision, row.ID, card.StateOpen)
 	}
 	if err != nil {
 		return errorx.Wrap(err, "keep the card's facts")
@@ -223,6 +223,11 @@ func apply(ctx context.Context, tx *sql.Tx, w ask.Writes) error {
 	if g := w.Grant; g != nil {
 		if err := exec("INSERT INTO grants (principal, action, resource) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
 			g.Principal, g.Action, g.Resource); err != nil {
+			return err
+		}
+	}
+	if w.Effect != nil {
+		if err := exec("UPDATE cards SET effect = ? WHERE id = ?", string(w.Effect), w.Card); err != nil {
 			return err
 		}
 	}

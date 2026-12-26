@@ -60,6 +60,8 @@ type Writes struct {
 	Answer card.Answer
 	// Grant is given for good.
 	Grant *permission.Grant
+	// Effect, where set, is kept in place of the card's.
+	Effect []byte
 	// Request is the grant request answered with RequestState.
 	Request      string
 	RequestState message.RequestState
@@ -85,7 +87,7 @@ type Repository interface {
 	Open(ctx context.Context) ([]Row, error)
 	// Of answers bot's cards, the oldest first.
 	Of(ctx context.Context, bot string) ([]Row, error)
-	// Change keeps r's choices, facts and revision.
+	// Change keeps r's choices, facts, effect and revision.
 	Change(ctx context.Context, r Row) error
 	// Withdraw takes back the card id, whose target is gone.
 	Withdraw(ctx context.Context, id string) error
@@ -119,6 +121,12 @@ var (
 	ErrNoConnector = errorx.New(errorx.KindNotFound, "there is no such connector: list_connectors lists them")
 	// ErrGiven is a connector the bot already has.
 	ErrGiven = errorx.New(errorx.KindFailedPrecondition, "you are already given that connector")
+	// ErrNoSkill is a skill that cannot be added to the bot.
+	ErrNoSkill = errorx.New(errorx.KindNotFound,
+		"one of those is not a skill that can be added to you: look with find_skills and give its ids")
+	// ErrHasSkill is a skill the bot is given already.
+	ErrHasSkill = errorx.New(errorx.KindFailedPrecondition,
+		"you are already given one of those skills: read it with read_skill")
 	// ErrSaid is an answer with nothing to say in the chat.
 	ErrSaid = errorx.New(errorx.KindInvalidArgument, "an answer says in the chat what was answered")
 )

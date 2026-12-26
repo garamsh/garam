@@ -60,6 +60,7 @@ var tools = slices.Concat(served(hubtool.MessageTools()), served(hubtool.Contact
 		Schema: json.RawMessage(`{"type":"object","additionalProperties":false}`),
 	},
 	askTool,
+	servedOne(hubtool.FindSkillsTool()),
 	applyTool,
 }, secretTools[:], documentTools[:], served(hubtool.CoworkTools()), served(hubtool.CommentTools()), served(tasktool.Tools()), []Tool{workTool})
 
@@ -197,6 +198,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	}
 	switch {
 	case hubtool.IsAsk(c.Name):
+		return s.callHub(ctx, c, limited, nil)
+	case hubtool.IsFind(c.Name) && !limited:
 		return s.callHub(ctx, c, limited, nil)
 	case hubtool.Is(c.Name):
 		// Either bot is served the contacts and the Cowork's tools, each

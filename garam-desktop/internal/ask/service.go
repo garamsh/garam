@@ -90,6 +90,12 @@ func (s *Service) Ask(ctx context.Context, bot, task string, d card.Draft) error
 		}
 	}
 	world := s.memo()
+	if d.Kind == card.KindSkill {
+		// Read again under the lock, from world.
+		for _, id := range d.Refs {
+			_, _, _ = world.Skill(ctx, bot, id)
+		}
+	}
 	if d.Kind == card.KindContact {
 		// keep reads them again under the lock, from world.
 		_, _ = world.Contacts(ctx, bot, d.Refs)
@@ -113,6 +119,21 @@ func (s *Service) Ask(ctx context.Context, bot, task string, d card.Draft) error
 		case card.KindConnector:
 			e.Connector, r.RefKind, r.Ref = d.Refs[0], RefGrant, ref
 			r.Choices = []card.Choice{{Const: card.AllowAlways}, {Const: card.RejectOnce}}
+		case card.KindSkill:
+			e.Bot = bot
+			for i, id := range d.Refs {
+				offer, ok, err := world.Skill(ctx, bot, id)
+				switch {
+				case err != nil:
+					return err
+				case !ok:
+					return ErrNoSkill
+				case offer.Given:
+					return ErrHasSkill
+				}
+				e.Skills = append(e.Skills, offer.Pin)
+				r.Choices = append(r.Choices, card.Choice{Const: strconv.Itoa(i)})
+			}
 		default:
 			return card.ErrDraft
 		}
@@ -197,9 +218,17 @@ func (s *Service) row(bot, task string, k card.Kind, text string) Row {
 	}}
 }
 
+func encoded(e effect) ([]byte, error) { return json.Marshal(e) }
+
+func decoded(raw []byte) (effect, error) {
+	var e effect
+	err := json.Unmarshal(raw, &e)
+	return e, err
+}
+
 // keep reads r's facts, takes its revision and keeps it.
 func (s *Service) keep(ctx context.Context, w World, r Row, e effect, withdraw bool) error {
-	data, err := json.Marshal(e)
+	data, err := encoded(e)
 	if err != nil {
 		return err
 	}
@@ -227,9 +256,17 @@ func (s *Service) ahead(ctx context.Context, w World, r Row) {
 // read reads r's facts again: it is withdrawn where its target is gone,
 // and kept with its new revision where they changed.
 func (s *Service) read(ctx context.Context, w World, r Row) (Row, effect, error) {
-	var e effect
-	if err := json.Unmarshal(r.Effect, &e); err != nil {
+	e, err := decoded(r.Effect)
+	if err != nil {
 		return r, e, err
+	}
+	if current := kinds[r.Kind].current; current != nil {
+		if e, err = current(ctx, w, r.Bot, e); err != nil {
+			return r, e, err
+		}
+		if r.Effect, err = encoded(e); err != nil {
+			return r, e, err
+		}
 	}
 	facts, err := kinds[r.Kind].facts(s, ctx, w, r, e)
 	if errors.Is(err, errGone) {
@@ -409,6 +446,17 @@ func (s *Service) Answer(
 		}
 		if err := press(); err != nil {
 			return err
+		}
+		// A press that changed what is kept of its effect is told of by
+		// what it now holds.
+		if w.Effect != nil && w.Message != nil {
+			pressed, err := decoded(w.Effect)
+			if err != nil {
+				return err
+			}
+			if w.Message, err = s.following(ctx, r, pressed, asked, said, &w); err != nil {
+				return err
+			}
 		}
 		return commit()
 	})

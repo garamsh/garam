@@ -542,7 +542,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   model key. Nothing of it reaches `hub.db` or a plan limit.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_contacts`,
-  `find_contacts`, `list_skills`, `read_skill`, `list_secrets`,
+  `find_contacts`, `list_skills`, `read_skill`, `find_skills`,
+  `list_secrets`,
   `send_with_secret`,
   `list_documents`, `read_document`, `create_document`,
   `change_document`, `suggest_change`, `list_suggestions`,
@@ -625,6 +626,17 @@ The app around them is [desktop-app.md](./desktop-app.md).
     connector. A registered bot is offered `choose` and `contact`, on no
     task. With a `task` the question is asked on the task page (ADR 0377
     decision 4), and the card draws that question.
+  - `skill` offers one to three skills the asking bot is not given: the
+    owner's own and those of garam's public list, which `find_skills`
+    finds by the words of a piece of work and answers without their
+    text. A bot of the owner's alone has both. The bot names IDs only;
+    the card's name, summary, source and pinned version and text are
+    what the hub read, and the person can read the text before adding.
+    A press adds that text to that bot and no other, and the bot is told
+    the ID to read it by. A list read over 24 hours ago refuses the
+    press, and a skill that left it takes the card back. An
+    organization's skills are not offered. Adding one that is given to
+    all bots and switched off for all gives it to the asking bot alone.
   - The hub makes a `send` card of a mail, task or comment held in such
     a task. It names the recipient and shows the whole of what is sent,
     with what else the send does and how far allowing it for good

@@ -58,6 +58,8 @@ type world struct {
 	contacts map[string]string
 	held     map[string]ask.Held
 	asking   bool
+	// skills are those that can be added, by ID.
+	skills map[string]ask.Offer
 	// done are the presses made outside the hub's database, and fails
 	// fails the next one.
 	done  []string
@@ -91,6 +93,24 @@ func (w *world) Name(_ context.Context, id string) (string, error) {
 		return name, nil
 	}
 	return id, nil
+}
+
+func (w *world) Skill(_ context.Context, _, id string) (ask.Offer, bool, error) {
+	w.read("skill")
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	offer, ok := w.skills[id]
+	return offer, ok, w.unread
+}
+
+func (w *world) AddSkill(_ context.Context, bot string, pin ask.SkillPin) (string, error) {
+	added := "p-" + pin.ID
+	err := w.press("added "+pin.ID+" "+pin.SHA256+" to "+bot, func() {
+		offer := w.skills[pin.ID]
+		offer.Given = true
+		w.skills[pin.ID] = offer
+	})
+	return added, err
 }
 
 func (w *world) Connector(_ context.Context, id string) (string, bool, error) {
@@ -167,7 +187,7 @@ func newHub(t *testing.T) *hub {
 	require.NoError(t, err)
 	var ticks atomic.Int64
 	base := time.Now()
-	h := &hub{world: &world{contacts: map[string]string{}, held: map[string]ask.Held{}}}
+	h := &hub{world: &world{contacts: map[string]string{}, held: map[string]ask.Held{}, skills: map[string]ask.Offer{}}}
 	h.api = reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}, Now: func() time.Time {
 		return base.Add(time.Duration(ticks.Add(1)) * time.Second)
 	}})

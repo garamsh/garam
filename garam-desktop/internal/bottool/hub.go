@@ -26,6 +26,9 @@ func (s *service) callHub(ctx context.Context, c Call, limited bool, standing er
 	if s.cards != nil {
 		place.Asks = asksAs{service: s, call: c, limited: limited}
 	}
+	if !limited && s.finder != nil {
+		place.Finder = findAs{finder: s.finder, bot: c.Bot}
+	}
 	switch {
 	case !limited:
 		place.Contacts = personalContacts{service: s, bot: c.Bot}

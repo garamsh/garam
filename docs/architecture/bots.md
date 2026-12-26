@@ -103,14 +103,16 @@ How garam-server stores, wakes and judges these is garam-server's
   from a file, from garam's list of public texts or from GitHub, and a
   member turning an organization's skill on for a personal bot of
   theirs.
-- **Decided, not built: a bot asks in a chat with a card**
+- **A bot asks in a chat with a card**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   One tool asks for a choice, a contact, a skill or a connector, and a
   held send is drawn as a card too. garam looks up what a press does,
   and never reads it from the card's words. The person's press is the
   answer, and the bot goes on in that chat at once, whichever engine and
   place it runs on. The rules of a card are `lib/card/` and the words of
-  `ask_in_chat` are `bot/api/hubtool/`; no place serves the tool yet.
+  `ask_in_chat` are `bot/api/hubtool/`. The desktop's hub serves it to
+  its bots; a cluster's place does not yet. **Decided, not built:** a
+  cluster bot's card, and an organization's skill offered on one.
 - **Decided, not built: garam has one skill of its own**
   ([ADR-0433](./adr/0433-garams-own-skill-is-one-text-hub-serves-and-says-only-when-to-use-what.md)),
   served by `hub` with its version. It says when to use a chat, a mail,

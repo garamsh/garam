@@ -130,6 +130,10 @@ type Hub struct {
 
 // HubParts is what the hub is given from outside it.
 type HubParts struct {
+	// PublicSkills is garam's public list, which a bot finds skills in;
+	// nil finds none there. Tongue is the language they are named in.
+	PublicSkills SkillList
+	Tongue       func(context.Context) Tongue
 	// PersonalRemovals are the deleted personal bots whose record garam
 	// still holds, which the binder binds no bot of the name to; nil
 	// holds none.
@@ -352,6 +356,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}
 	apps, broker := appsOf(platform2, registered, gateway, local, participants, parts.TokenServices, parts.PersonalRemovals)
 	ownKept := skill.NewService(skillsqlite.New(db), ownBots(participants, registeredBots{registered}.Registered), parts.Now)
+	offers := skillOffers{kept: ownKept, list: parts.PublicSkills, tongue: parts.Tongue}
 	toolOptions := []bottool.Option{
 		bottool.WithAutomations(automationTasks{messages: kept, automations: automations}),
 		bottool.WithApplications(applicationAsks{
@@ -361,6 +366,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		bottool.WithContacts(contactsOf(platform2, registered)),
 		bottool.WithSkills(skillsOf(platform2, registered)),
 		bottool.WithOwnSkills(ownSkills{skills: ownKept}),
+		bottool.WithSkillFinder(offers),
 		bottool.WithRemotes(registered.Remote),
 		bottool.WithLeftMemory(registered.LeftAtGaram),
 	}
@@ -398,7 +404,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}
 	cards := cardask.NewService(cardRepository, messages, permissions, cardWorld{
 		participants: participants, messages: kept, restricted: restricted, contacts: contactsOf(platform2, registered),
-		connectors: connected, held: held, tasks: tasks,
+		connectors: connected, held: held, tasks: tasks, skills: offers,
 		organization: func(ctx context.Context, bot string) (string, error) {
 			id, _, ok, err := registered.Standing(ctx, bot)
 			switch {

@@ -25,6 +25,7 @@ type Place struct {
 	Cowork   Cowork
 	Comments Comments
 	Asks     Asks
+	Finder   SkillFinder
 }
 
 // Kind is how a message is sent.
@@ -279,6 +280,8 @@ func Call(ctx context.Context, p Place, name string, arguments json.RawMessage) 
 		return commentCall{p.Comments, arguments}.do(ctx, name)
 	case IsAsk(name) && p.Asks != nil:
 		return callAsk(ctx, p.Asks, arguments)
+	case IsFind(name) && p.Finder != nil:
+		return callFind(ctx, p.Finder, arguments)
 	case IsMessage(name):
 		return Answer{}, errNoMessages
 	case IsContact(name):
@@ -287,6 +290,8 @@ func Call(ctx context.Context, p Place, name string, arguments json.RawMessage) 
 		return Answer{}, errNoSkills
 	case IsAsk(name):
 		return Answer{}, errNoAsks
+	case IsFind(name):
+		return Answer{}, errNoFinding
 	case Is(name):
 		return Answer{}, ErrNoCowork
 	}

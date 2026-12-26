@@ -285,6 +285,8 @@ export const hubCore = {
   ) => {
     await MessageService.AnswerCard(id, revision, action, pick, words, said);
   },
+  skillCardText: (id: string, pick: string) =>
+    MessageService.SkillCardText(id, pick),
   // The platform words a cluster bot's line itself.
   answerOrgCard: async (
     bot: string,

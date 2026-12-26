@@ -265,3 +265,36 @@ test("draws a card under the answer of the turn that asked, once it ended", () =
     false,
   );
 });
+
+test("says in the chat and the Inbox that a listed skill is unchecked, and reads its text", async () => {
+  const skillCardText = vi.fn(async () => "Answer within a day.");
+  const offered = card({
+    Kind: "skill",
+    Message: "Shall I learn this?",
+    Choices: [{ Const: "0", Title: "", Note: "" }],
+    Facts: [
+      { Name: "name", Value: "Mail replies", Of: "0" },
+      { Name: "source", Value: "public", Of: "0" },
+    ],
+  } as Partial<HubCard>);
+  const core = hubOf({
+    conversation: async () => [entry({})],
+    cards: async () => [offered],
+    openCards: async () => [offered],
+    skillCardText,
+  });
+
+  const view = render(chat(core));
+  expect(await screen.findByText("Unchecked text")).toBeDefined();
+  view.unmount();
+
+  render(<Inbox core={core} />);
+  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Shall I learn this/ }),
+  );
+  expect(await screen.findByText("Unchecked text")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Read" }));
+  expect(await screen.findByText("Answer within a day.")).toBeDefined();
+  expect(skillCardText).toHaveBeenCalledWith("c1", "0");
+});

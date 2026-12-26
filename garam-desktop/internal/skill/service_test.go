@@ -291,3 +291,48 @@ func mustID(t *testing.T, s skill.Service) string {
 	require.Len(t, kept, 1)
 	return kept[0].ID
 }
+
+func TestAddTo(t *testing.T) {
+	s, _ := open(t)
+	given := func(id string) []string {
+		var out []string
+		for _, bot := range []string{"mira", "noor"} {
+			all, err := s.For(t.Context(), bot)
+			require.NoError(t, err)
+			for _, one := range all {
+				if one.ID == id {
+					out = append(out, bot)
+				}
+			}
+		}
+		return out
+	}
+	mine, err := s.Create(t.Context(), draft("mine"), skill.Target{Bots: []string{"noor"}})
+	require.NoError(t, err)
+	_, err = s.AddTo(t.Context(), mine.ID, "mira")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"mira", "noor"}, given(mine.ID), "who had it keeps it")
+
+	// Off for the bot is turned on for it and for no other.
+	for _, bot := range []string{"mira", "noor"} {
+		_, err = s.Switch(t.Context(), mine.ID, bot, false)
+		require.NoError(t, err)
+	}
+	_, err = s.AddTo(t.Context(), mine.ID, "mira")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"mira"}, given(mine.ID))
+
+	// Given to all bots and turned off for all, it reaches this one alone.
+	every, err := s.Create(t.Context(), draft("every"), skill.Target{AllBots: true})
+	require.NoError(t, err)
+	_, err = s.SwitchAll(t.Context(), every.ID, false)
+	require.NoError(t, err)
+	_, err = s.AddTo(t.Context(), every.ID, "mira")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"mira"}, given(every.ID))
+
+	_, err = s.AddTo(t.Context(), mine.ID, "sam")
+	assert.ErrorIs(t, err, skill.ErrNotABot)
+	_, err = s.AddTo(t.Context(), "p-nothing", "mira")
+	assert.ErrorIs(t, err, skill.ErrUnknown)
+}

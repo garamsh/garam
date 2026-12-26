@@ -18,9 +18,9 @@ import (
 	"github.com/garamsh/garam/lib/skilltext"
 )
 
-// idPrefix keeps a skill kept here apart from an organization's, whose
-// ID is its page's.
-const idPrefix = "p-"
+// IDPrefix keeps a skill kept here apart from an organization's, whose
+// ID is its page's, and from one of the public list.
+const IDPrefix = "p-"
 
 // Personal says whether bot is one of the person's own: not one of an
 // organization's seat, not one that does a task and not one that reads a
@@ -47,6 +47,9 @@ type Service interface {
 	// Switch turns the skill id off or on for bot, one of the person's
 	// own.
 	Switch(ctx context.Context, id, bot string, on bool) (Skill, error)
+	// AddTo has the skill id reach bot, one of the person's own, and no
+	// other bot it did not reach.
+	AddTo(ctx context.Context, id, bot string) (Skill, error)
 	// SwitchAll turns the giving of the skill id to all bots off or on.
 	SwitchAll(ctx context.Context, id string, on bool) (Skill, error)
 	// Delete forgets the skill id.
@@ -108,7 +111,7 @@ func (s *service) keep(ctx context.Context, c Content, t Target) (Skill, error) 
 	}
 	now := s.now()
 	made := Skill{
-		ID: idPrefix + uuid.NewString(), Name: d.Name, Summary: d.Summary, Body: d.Body, SHA256: skilltext.Sum(d.Body),
+		ID: IDPrefix + uuid.NewString(), Name: d.Name, Summary: d.Summary, Body: d.Body, SHA256: skilltext.Sum(d.Body),
 		Kind: c.Kind, Source: c.Source, CreatedAt: now, ChangedAt: now,
 	}
 	if made.Target, err = s.fit(ctx, all, made.ID, t); err != nil {
@@ -199,6 +202,37 @@ func (s *service) Switch(ctx context.Context, id, bot string, on bool) (Skill, e
 			kept.Off = slices.Sorted(slices.Values(append(kept.Off, bot)))
 		}
 	})
+}
+
+func (s *service) AddTo(ctx context.Context, id, bot string) (Skill, error) {
+	own, err := s.personal(ctx, bot)
+	if err != nil {
+		return Skill{}, err
+	}
+	if !own {
+		return Skill{}, ErrNotABot
+	}
+	s.writing.Lock()
+	defer s.writing.Unlock()
+	kept, all, err := s.get(ctx, id)
+	if err != nil {
+		return Skill{}, err
+	}
+	kept.Off = slices.DeleteFunc(kept.Off, func(one string) bool { return one == bot })
+	// A giving to all bots that is on reaches it once it is not off.
+	if !kept.AllBots || kept.AllOff {
+		// A giving to all bots that is off reaches nobody, and turning it
+		// on would reach every bot: it makes way for this one.
+		bots := append(slices.Clone(kept.Bots), bot)
+		if kept.Target, err = s.fit(ctx, all, id, Target{Bots: bots}); err != nil {
+			return Skill{}, err
+		}
+		kept.AllOff = false
+		if err := s.repository.SetTarget(ctx, id, kept.Target); err != nil {
+			return Skill{}, err
+		}
+	}
+	return kept, s.repository.SetSwitches(ctx, id, kept.AllOff, kept.Off)
 }
 
 func (s *service) SwitchAll(ctx context.Context, id string, on bool) (Skill, error) {

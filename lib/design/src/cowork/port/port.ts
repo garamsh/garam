@@ -129,14 +129,14 @@ export interface CoworkPort extends Partial<TaskPort & CommentPort> {
     },
   ): Promise<Page[]>;
   getPage(id: string): Promise<Page>;
-  // `drawer` makes it a drawer, at the top alone (ADR-0388).
+  // `folder` makes it a folder, at the top alone (ADR-0388).
   createPage(
     parent: string | null,
     after?: string,
-    options?: { drawer?: boolean },
+    options?: { folder?: boolean },
   ): Promise<Page>;
-  // Makes a top page a drawer or back; absent where the app makes none.
-  setDrawer?(id: string, on: boolean): Promise<Page>;
+  // Makes a top page a folder or back; absent where the app makes none.
+  setFolder?(id: string, on: boolean): Promise<Page>;
   changePage(
     id: string,
     change: { title?: string; blocks?: Block[] },

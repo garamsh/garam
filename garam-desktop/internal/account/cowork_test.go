@@ -28,7 +28,9 @@ type coworkAPI struct {
 	bare bool
 	// noTree is a server from before the tree, which also says nothing of
 	// drawers.
-	noTree  bool
+	noTree bool
+	// renamed is a server that says `folders` and no more `drawers`.
+	renamed bool
 	signIn  shopAPI
 	created string
 	// The bodies the page's shares were set with, in order.
@@ -122,7 +124,11 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		under := orgPage("x", "m", "Kept by a bot")
-		_ = json.NewEncoder(w).Encode(map[string]any{"drawers": true, "pages": []any{
+		knows := "drawers"
+		if c.renamed {
+			knows = "folders"
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{knows: true, "pages": []any{
 			orgPage("a", "", "Plans"), reservedPage("m"), orgPage("b", "", "Notes"), under, orgPage("c", "a", "Q1"),
 		}})
 	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/pages":

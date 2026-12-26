@@ -2,6 +2,7 @@ package cowork_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -175,54 +176,54 @@ func TestFitKeepsATasksOwnValuesUnderAnySheet(t *testing.T) {
 }
 
 func TestSheetKeep_AWriteWithoutTheMarkLeavesIt(t *testing.T) {
-	cur := cowork.NewDrawer()
+	cur := cowork.NewFolder()
 	require.True(t, cowork.NewSheet().Keep(&cur).Marked())
 	off := false
 	cleared := cowork.NewSheet()
-	cleared.Drawer = &off
+	cleared.SetMark(&off)
 	require.False(t, cleared.Keep(&cur).Marked())
-	require.Nil(t, cowork.NewSheet().Keep(nil).Drawer)
+	require.Nil(t, cowork.NewSheet().Keep(nil).Folder)
 }
 
-func TestIsDrawer_OnlyAMarkedPageAtTheTop(t *testing.T) {
-	drawer, plain := cowork.NewDrawer(), cowork.NewSheet()
-	require.True(t, cowork.IsDrawer(cowork.PageKindPage, "", &drawer))
-	require.False(t, cowork.IsDrawer(cowork.PageKindPage, "p", &drawer))
-	require.False(t, cowork.IsDrawer(cowork.PageKindFile, "", &drawer))
-	require.False(t, cowork.IsDrawer(cowork.PageKindPage, "", &plain))
-	require.False(t, cowork.IsDrawer(cowork.PageKindPage, "", nil))
-	require.NoError(t, drawer.Check(nil))
+func TestIsFolder_OnlyAMarkedPageAtTheTop(t *testing.T) {
+	folder, plain := cowork.NewFolder(), cowork.NewSheet()
+	require.True(t, cowork.IsFolder(cowork.PageKindPage, "", &folder))
+	require.False(t, cowork.IsFolder(cowork.PageKindPage, "p", &folder))
+	require.False(t, cowork.IsFolder(cowork.PageKindFile, "", &folder))
+	require.False(t, cowork.IsFolder(cowork.PageKindPage, "", &plain))
+	require.False(t, cowork.IsFolder(cowork.PageKindPage, "", nil))
+	require.NoError(t, folder.Check(nil))
 }
 
-func TestCheckDrawer_RefusesMarkingWhatMayNotBeOne(t *testing.T) {
-	drawer, plain := cowork.NewDrawer(), cowork.NewSheet()
-	require.NoError(t, cowork.CheckDrawer(cowork.PageKindPage, "", "", false, drawer, &plain))
-	require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindPage, "p", "", false, drawer, &plain), cowork.ErrDrawer)
-	require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindFile, "", "", false, drawer, nil), cowork.ErrDrawer)
-	require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindPage, "", ".memory", false, drawer, nil), cowork.ErrDrawer)
-	require.NoError(t, cowork.CheckDrawer(cowork.PageKindPage, "p", "", false, drawer, &drawer),
-		"a drawer moved under a page keeps its mark")
-	require.NoError(t, cowork.CheckDrawer(cowork.PageKindFile, "p", "", false, plain, nil))
+func TestCheckFolder_RefusesMarkingWhatMayNotBeOne(t *testing.T) {
+	folder, plain := cowork.NewFolder(), cowork.NewSheet()
+	require.NoError(t, cowork.CheckFolder(cowork.PageKindPage, "", "", false, folder, &plain))
+	require.ErrorIs(t, cowork.CheckFolder(cowork.PageKindPage, "p", "", false, folder, &plain), cowork.ErrFolder)
+	require.ErrorIs(t, cowork.CheckFolder(cowork.PageKindFile, "", "", false, folder, nil), cowork.ErrFolder)
+	require.ErrorIs(t, cowork.CheckFolder(cowork.PageKindPage, "", ".memory", false, folder, nil), cowork.ErrFolder)
+	require.NoError(t, cowork.CheckFolder(cowork.PageKindPage, "p", "", false, folder, &folder),
+		"a folder moved under a page keeps its mark")
+	require.NoError(t, cowork.CheckFolder(cowork.PageKindFile, "p", "", false, plain, nil))
 }
 
-func TestCheckDrawer_RefusesMarkingAToDoOrASchedule(t *testing.T) {
-	drawer, plain := cowork.NewDrawer(), cowork.NewSheet()
+func TestCheckFolder_RefusesMarkingAToDoOrASchedule(t *testing.T) {
+	folder, plain := cowork.NewFolder(), cowork.NewSheet()
 	for _, id := range []cowork.PropertyID{
 		cowork.PropertyAssignee, cowork.PropertyStatus, cowork.PropertyAccountable, cowork.PropertyWhen,
 	} {
 		tasked := cowork.Tasked(cowork.Values{id: cowork.Text("x")})
 		require.True(t, tasked, id)
-		require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindPage, "", "", tasked, drawer, &plain), cowork.ErrDrawer, id)
-		require.NoError(t, cowork.CheckDrawer(cowork.PageKindPage, "", "", tasked, drawer, &drawer), id)
+		require.ErrorIs(t, cowork.CheckFolder(cowork.PageKindPage, "", "", tasked, folder, &plain), cowork.ErrFolder, id)
+		require.NoError(t, cowork.CheckFolder(cowork.PageKindPage, "", "", tasked, folder, &folder), id)
 	}
 	require.False(t, cowork.Tasked(cowork.Values{cowork.PropertyNext: cowork.Text("x")}))
 }
 
-func TestSheetAddList_AStandingPageMadeADrawerGetsAListFirst(t *testing.T) {
+func TestSheetAddList_AStandingPageMadeAFolderGetsAListFirst(t *testing.T) {
 	marked := true
 	plain := cowork.NewSheet()
 	made := cowork.NewSheet()
-	made.Drawer = &marked
+	made.SetMark(&marked)
 
 	got := made.AddList(&plain)
 	require.Equal(t, cowork.LayoutList, got.Views[0].Layout)
@@ -232,12 +233,12 @@ func TestSheetAddList_AStandingPageMadeADrawerGetsAListFirst(t *testing.T) {
 	require.Equal(t, got, made.AddList(nil), "a page without a sheet gets one too")
 
 	require.Equal(t, plain, plain.AddList(nil))
-	require.Equal(t, made, made.AddList(&got), "a list removed from a drawer stays removed")
+	require.Equal(t, made, made.AddList(&got), "a list removed from a folder stays removed")
 }
 
 func TestSheetAddList_KeepsAListAndTakesAFreeID(t *testing.T) {
 	marked := true
-	sheet := cowork.Sheet{Drawer: &marked, Views: []cowork.View{{ID: "mine", Name: "mine", Layout: cowork.LayoutList}}}
+	sheet := cowork.Sheet{Folder: &marked, Views: []cowork.View{{ID: "mine", Name: "mine", Layout: cowork.LayoutList}}}
 	require.Equal(t, sheet, sheet.AddList(nil))
 
 	sheet.Views = []cowork.View{{ID: "list", Name: "list", Layout: cowork.LayoutTable}}
@@ -335,8 +336,8 @@ func TestMadeForOwn(t *testing.T) {
 	gives := own
 	gives.Properties = []cowork.Definition{{ID: "b", Name: "B", Kind: cowork.KindText}}
 	empty := cowork.NewSheet()
-	drawer := cowork.NewDrawer()
-	drawer.Own = own.Own
+	folder := cowork.NewFolder()
+	folder.Own = own.Own
 
 	assert.True(t, cowork.MadeForOwn(false, nil, own), "a first sheet of its own properties")
 	assert.True(t, cowork.MadeForOwn(false, nil, sentBack))
@@ -346,11 +347,75 @@ func TestMadeForOwn(t *testing.T) {
 	viewed.Views = []cowork.View{{ID: "list", Name: "list", Layout: cowork.LayoutList}}
 	assert.True(t, cowork.MadeForOwn(false, nil, viewed), "a first sheet of views alone")
 	off := false
-	was, unmarked := cowork.NewDrawer(), cowork.NewDrawer()
-	unmarked.Drawer = &off
-	assert.True(t, cowork.MadeForOwn(false, &was, unmarked), "a drawer turned back to a page")
+	was, unmarked := cowork.NewFolder(), cowork.NewFolder()
+	unmarked.SetMark(&off)
+	assert.True(t, cowork.MadeForOwn(false, &was, unmarked), "a folder turned back to a page")
 	unmarked.Properties = gives.Properties
 	assert.False(t, cowork.MadeForOwn(false, &was, unmarked), "one turned back that gives a field")
 	assert.False(t, cowork.MadeForOwn(true, &own, gives), "one that now gives a field")
-	assert.False(t, cowork.MadeForOwn(true, &own, drawer), "one now marked")
+	assert.False(t, cowork.MadeForOwn(true, &own, folder), "one now marked")
+}
+
+// A sheet is stored and sent with the mark under both its names, and one
+// that has either alone says the same (ADR-0439).
+func TestSheetMark_IsReadUnderEitherNameAndWrittenUnderBoth(t *testing.T) {
+	for stored, want := range map[string]bool{
+		`{"drawer":true}`:                true,
+		`{"folder":true}`:                true,
+		`{"folder":true,"drawer":false}`: true,
+		`{"folder":false,"drawer":true}`: false,
+	} {
+		var s cowork.Sheet
+		require.NoError(t, json.Unmarshal([]byte(stored), &s), stored)
+		require.Equal(t, want, s.Marked(), stored)
+		b, err := json.Marshal(s)
+		require.NoError(t, err)
+		require.Contains(t, string(b), fmt.Sprintf(`"folder":%t,"drawer":%t`, want, want), stored)
+	}
+	var none cowork.Sheet
+	require.NoError(t, json.Unmarshal([]byte(`{}`), &none))
+	b, err := json.Marshal(none)
+	require.NoError(t, err)
+	require.NotContains(t, string(b), "folder")
+	require.NotContains(t, string(b), "drawer")
+}
+
+// A writer from before ADR-0439 reads `drawer` and drops `folder`; what
+// it writes, with the mark or without, leaves the page a folder.
+func TestSheetMark_SurvivesAWriterThatKnowsTheOldNameAlone(t *testing.T) {
+	type before struct {
+		Properties []cowork.Definition `json:"properties"`
+		Views      []cowork.View       `json:"views"`
+		Drawer     *bool               `json:"drawer,omitempty"`
+	}
+	cur := cowork.NewFolder()
+	b, err := json.Marshal(cur)
+	require.NoError(t, err)
+	var old before
+	require.NoError(t, json.Unmarshal(b, &old))
+	require.NotNil(t, old.Drawer)
+	require.True(t, *old.Drawer, "a reader from before sees the mark")
+
+	for name, write := range map[string]before{"written back": old, "written without it": {Views: old.Views}} {
+		b, err := json.Marshal(write)
+		require.NoError(t, err)
+		var next cowork.Sheet
+		require.NoError(t, json.Unmarshal(b, &next))
+		require.True(t, next.Keep(&cur).Marked(), name)
+	}
+}
+
+func TestMark_RefusesTwoNamesThatDiffer(t *testing.T) {
+	on, off := true, false
+	for _, c := range []struct{ folder, drawer, want *bool }{
+		{&on, nil, &on}, {nil, &on, &on}, {&off, &off, &off}, {nil, nil, nil},
+	} {
+		got, err := cowork.Mark(c.folder, c.drawer)
+		require.NoError(t, err)
+		require.Equal(t, c.want, got)
+	}
+	_, err := cowork.Mark(&on, &off)
+	require.ErrorIs(t, err, cowork.ErrFolder)
+	require.ErrorIs(t, cowork.UnderOldName(err), cowork.ErrDrawer)
+	require.ErrorIs(t, cowork.UnderOldName(cowork.ErrSheet), cowork.ErrSheet)
 }

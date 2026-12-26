@@ -6390,8 +6390,12 @@ type CoworkPageDraft struct {
 	After *string `json:"after,omitempty"`
 	Body  *string `json:"body,omitempty"`
 
-	// Drawer Makes the page a drawer: its sheet is marked and has a list as its first view. Refused with 400 `cowork.drawer` under a `parent` or with a `kind` other than `page` (ADR-0388).
+	// Drawer The name `folder` had before ADR-0439, read where `folder` is absent; its refusal is `cowork.drawer`. A draft whose two differ is refused with 400 `cowork.folder`.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Drawer *bool `json:"drawer,omitempty"`
+
+	// Folder Makes the page a folder: its sheet is marked and has a list as its first view. Refused with 400 `cowork.folder` under a `parent` or with a `kind` other than `page` (ADR-0388).
+	Folder *bool `json:"folder,omitempty"`
 
 	// Kind What a page's body is. Any kind holds children, values and a sheet (ADR-0356).
 	Kind *CoworkPageKind `json:"kind,omitempty"`
@@ -6445,8 +6449,12 @@ type CoworkPageKind string
 
 // CoworkPageList defines model for CoworkPageList.
 type CoworkPageList struct {
-	// Drawers Sent `true` by a server that knows drawers (ADR-0388). Absent means it is not known whether the server does.
+	// Drawers The name `folders` had before ADR-0439, sent with its value.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Drawers *bool `json:"drawers,omitempty"`
+
+	// Folders Sent `true` by a server that knows folders (ADR-0388). Absent, with `drawers` absent too, means it is not known whether the server does.
+	Folders *bool `json:"folders,omitempty"`
 
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string      `json:"nextPageToken,omitempty"`
@@ -6999,8 +7007,12 @@ type CoworkSharing struct {
 
 // CoworkSheet What a page says of its children (ADR-0356 decision 2), and the properties it has of its own (ADR-0409).
 type CoworkSheet struct {
-	// Drawer Marks the page a drawer, which a page at the top is drawn as (ADR-0388). A sheet written without the field leaves the mark as it is; `false` clears it.
+	// Drawer The name `folder` had before ADR-0439. Answered with the value of `folder` and read where `folder` is absent; a sheet whose two differ is refused with 400 `cowork.folder`.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Drawer *bool `json:"drawer,omitempty"`
+
+	// Folder Marks the page a folder, which a page at the top is drawn as (ADR-0388). A sheet written without the mark, under this name or `drawer`, leaves it as it is; `false` clears it.
+	Folder *bool `json:"folder,omitempty"`
 
 	// OwnProperties The properties this page alone has, which its children do not. A sheet written without the field keeps them; an empty list takes them away. A page's sheet is always answered with the list, empty where it has none, and a screen offers a page at the top a property only where the answer carries it (ADR-0409).
 	OwnProperties *[]CoworkPropertyDefinition `json:"ownProperties,omitempty"`
@@ -11638,7 +11650,7 @@ type ListCoworkPagesParams struct {
 	// Trashed List the trash rather than a page's children.
 	Trashed *bool `form:"trashed,omitempty" json:"trashed,omitempty"`
 
-	// Recent List the organization's pages that changed last, the latest first, rather than a page's children: no drawer, task, file under a page or page in the trash, and `parentTitle` where the caller may read the page above. Answered in one page of at most `pageSize` (20 where absent, at most 50) with no token; a caller who may read few of the latest is answered fewer, marked `partial` (ADR-0415). Not with `parent`, `trashed` or `files`.
+	// Recent List the organization's pages that changed last, the latest first, rather than a page's children: no folder, task, file under a page or page in the trash, and `parentTitle` where the caller may read the page above. Answered in one page of at most `pageSize` (20 where absent, at most 50) with no token; a caller who may read few of the latest is answered fewer, marked `partial` (ADR-0415). Not with `parent`, `trashed` or `files`.
 	Recent *bool `form:"recent,omitempty" json:"recent,omitempty"`
 
 	// Files List the organization's pages that keep a file, wherever they lie, rather than a page's children: the latest changed first and those changed at one time by id, with no page in the trash and none of a bot's memory, and `parentTitle` where the caller may read the page above. Read on with `nextPageToken` until it is absent: a page the caller may not read is left out, so an answer may hold fewer than `pageSize`, even none, and still carry a token. A file changed while the list is read on moves ahead of where it is, and is met by reading from the start again. Not with `parent`, `trashed`, `recent` or `withoutFiles`.
@@ -15159,7 +15171,7 @@ type ClientInterface interface {
 
 	// CreateCoworkPageWithBody Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 	//
-	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15168,7 +15180,7 @@ type ClientInterface interface {
 
 	// CreateCoworkPage Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 	//
-	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15404,7 +15416,7 @@ type ClientInterface interface {
 
 	// ChangeCoworkPageSheetWithBody Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
-	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15413,7 +15425,7 @@ type ClientInterface interface {
 
 	// ChangeCoworkPageSheet Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
-	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -23317,7 +23329,7 @@ func (c *Client) ListCoworkPages(ctx context.Context, org Org, params *ListCowor
 
 // CreateCoworkPageWithBody Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 //
-// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 //
 // Takes any type of body and a specified content type.
 //
@@ -23336,7 +23348,7 @@ func (c *Client) CreateCoworkPageWithBody(ctx context.Context, org Org, contentT
 
 // CreateCoworkPage Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 //
-// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -23852,7 +23864,7 @@ func (c *Client) AddCoworkPageActionItem(ctx context.Context, org Org, coworkPag
 
 // ChangeCoworkPageSheetWithBody Replace the sheet a page's children follow. Requires `iam:document.write`.
 //
-// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 //
 // Takes any type of body and a specified content type.
 //
@@ -23871,7 +23883,7 @@ func (c *Client) ChangeCoworkPageSheetWithBody(ctx context.Context, org Org, cow
 
 // ChangeCoworkPageSheet Replace the sheet a page's children follow. Requires `iam:document.write`.
 //
-// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -56296,7 +56308,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateCoworkPageWithBodyWithResponse Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 	//
-	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -56305,7 +56317,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateCoworkPageWithResponse Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 	//
-	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -56557,7 +56569,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeCoworkPageSheetWithBodyWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
-	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -56566,7 +56578,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeCoworkPageSheetWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
-	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -97038,7 +97050,7 @@ func (c *ClientWithResponses) ListCoworkPagesWithResponse(ctx context.Context, o
 
 // CreateCoworkPageWithBodyWithResponse Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 //
-// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -97053,7 +97065,7 @@ func (c *ClientWithResponses) CreateCoworkPageWithBodyWithResponse(ctx context.C
 
 // CreateCoworkPageWithResponse Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 //
-// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -97473,7 +97485,7 @@ func (c *ClientWithResponses) AddCoworkPageActionItemWithResponse(ctx context.Co
 
 // ChangeCoworkPageSheetWithBodyWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
 //
-// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -97488,7 +97500,7 @@ func (c *ClientWithResponses) ChangeCoworkPageSheetWithBodyWithResponse(ctx cont
 
 // ChangeCoworkPageSheetWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
 //
-// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

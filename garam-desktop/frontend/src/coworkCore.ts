@@ -161,10 +161,10 @@ export interface SortKey {
 
 export interface CoworkPages {
   // Every page outside the trash, or those in it, without bodies, and
-  // whether the space is known to keep drawers.
+  // whether the space is known to keep folders.
   list: (
     trashed: boolean,
-  ) => Promise<{ pages: StoredPage[]; drawers: boolean }>;
+  ) => Promise<{ pages: StoredPage[]; folders: boolean }>;
   get: (id: string) => Promise<StoredPage>;
   create: (parent: string, after: string) => Promise<StoredPage>;
   // A null title or body is left as it is.
@@ -186,7 +186,7 @@ export interface CoworkPages {
   nameVersion: (id: string, version: number, name: string) => Promise<void>;
   revert: (id: string, version: number, under: boolean) => Promise<StoredPage>;
   takeBack: (id: string, who: string, since: number) => Promise<StoredPage>;
-  createDrawer: (after: string) => Promise<StoredPage>;
+  createFolder: (after: string) => Promise<StoredPage>;
   // The pages below `under` whose name or body holds `query`.
   search: (under: string, query: string) => Promise<StoredPage[]>;
   queryView: (
@@ -208,13 +208,13 @@ export interface CoworkPages {
 const pagesOf = (space: string) => ({
   list: async (trashed: boolean) => {
     const listed = await CoworkPageService.Pages(space, trashed);
-    return { pages: listed.pages ?? [], drawers: listed.drawers };
+    return { pages: listed.pages ?? [], folders: listed.folders };
   },
   get: (id: string) => CoworkPageService.Page(space, id),
   create: async (parent: string, after: string) =>
     await CoworkPageService.Create(space, parent, after),
-  createDrawer: async (after: string) =>
-    await CoworkPageService.CreateDrawer(space, after),
+  createFolder: async (after: string) =>
+    await CoworkPageService.CreateFolder(space, after),
   search: async (under: string, query: string) =>
     (await CoworkPageService.Search(space, under, query)) ?? [],
   change: async (

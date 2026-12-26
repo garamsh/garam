@@ -76,7 +76,7 @@ func TestCoworkPageService_ALockedCoworkSaysSoAndUnlockOpensWhatTheDiskHeld(t *t
 		ids = append(ids, p.ID)
 	}
 	assert.Contains(t, ids, kept.ID)
-	assert.True(t, pages.Drawers, "this PC's pages keep drawers")
+	assert.True(t, pages.Folders, "this PC's pages keep folders")
 	assert.Equal(t, []string{app.CoworkChanged}, told)
 	assert.Equal(t, 1, moved)
 }

@@ -183,7 +183,7 @@ export function Blocks({
     stamp,
   );
   const sendings = useUploads(filePort).filter(
-    (s) => s.host === page.id && "parent" in s.target && !s.drawer,
+    (s) => s.host === page.id && "parent" in s.target && !s.folder,
   );
   const drafts = useDrafts(page.id);
   // Until the tasks are read, a page line may yet be a task's.

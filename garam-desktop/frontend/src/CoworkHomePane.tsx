@@ -40,7 +40,7 @@ export function HomePane({
 }) {
   const t = useT();
   const latest = pages
-    .filter((page) => !page.drawer && !page.trashed)
+    .filter((page) => !page.folder && !page.trashed)
     .sort((a, b) => b.at - a.at)
     .slice(0, LATEST);
   return (

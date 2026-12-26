@@ -6,12 +6,12 @@ const t = (word: string, vars?: Record<string, string | number>) =>
   vars ? `${word} ${vars.place}` : word;
 const said = (
   changesAccess: boolean,
-  drawerNested: boolean,
+  folderNested: boolean,
   role: "edit" | "manage",
-) => movedNotice(t, { changesAccess, drawerNested }, role, "Plans");
+) => movedNotice(t, { changesAccess, folderNested }, role, "Plans");
 
 describe("what is said after a move", () => {
-  it("says nothing where neither access nor a drawer changed", () => {
+  it("says nothing where neither access nor a folder changed", () => {
     expect(said(false, false, "manage")).toBeNull();
   });
 
@@ -26,7 +26,7 @@ describe("what is said after a move", () => {
     });
   });
 
-  it("offers anyone the way back where a drawer only went under a page", () => {
+  it("offers anyone the way back where a folder only went under a page", () => {
     expect(said(false, true, "edit")).toEqual({
       text: "moved.nested",
       undo: true,

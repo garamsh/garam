@@ -247,7 +247,7 @@ describe("the trash in the palette", () => {
 
 describe("the palette narrowed or picking", () => {
   const held = byId(
-    makePage("d", { title: "Drawer", drawer: true }),
+    makePage("d", { title: "Folder", folder: true }),
     makePage("a", { title: "Alpha", parent: "d" }),
     makePage("f", { title: "Alfa.png", file: { type: "image/png", size: 1 } }),
     makePage("o", { title: "Other" }),
@@ -308,7 +308,7 @@ describe("the palette narrowed or picking", () => {
     expect(icon("Notes")).toContain("lucide-file-text");
   });
 
-  // A search below a drawer picks no link and has missed nothing before
+  // A search below a folder picks no link and has missed nothing before
   // it was asked.
   it("asks to search, and says nothing was found only after looking", async () => {
     let answer: (named: []) => void = () => {};
@@ -326,8 +326,8 @@ describe("the palette narrowed or picking", () => {
     expect(under).toHaveBeenCalledTimes(1);
   });
 
-  // What one drawer answered, late or not, is not another's.
-  it("never shows one drawer what was found below another", async () => {
+  // What one folder answered, late or not, is not another's.
+  it("never shows one folder what was found below another", async () => {
     let late: (named: { id: string; name: string }[]) => void = () => {};
     const first = vi.fn(async () => [{ id: "a", name: "Of the first" }]);
     const second = vi.fn(
@@ -371,7 +371,7 @@ describe("the palette narrowed or picking", () => {
     const top = vi.fn();
     const allow = moveTargets(held, "d", (p) => p.id !== "o");
     palette({ picking: true, allow, top });
-    for (const not of ["Drawer", "Alpha", "Alfa.png", "Other"])
+    for (const not of ["Folder", "Alpha", "Alfa.png", "Other"])
       expect(screen.queryByText(not)).toBeNull();
     await userEvent.click(screen.getByText("row.top"));
     expect(top).toHaveBeenCalled();

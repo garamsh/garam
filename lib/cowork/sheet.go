@@ -2,6 +2,7 @@ package cowork
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
 	"slices"
 	"strconv"
@@ -96,13 +97,63 @@ type Sheet struct {
 	Properties []Definition `json:"properties"`
 	Views      []View       `json:"views"`
 	Template   string       `json:"template,omitempty"`
-	// Drawer marks the page a drawer (ADR-0388). A write that leaves it
-	// out says nothing of the mark: see [Sheet.Keep].
+	// Folder marks the page a folder (ADR-0388, ADR-0439). A write that
+	// leaves the mark out says nothing of it: see [Sheet.Keep].
+	Folder *bool `json:"folder,omitempty"`
+	// Drawer is the mark under the name it had before ADR-0439, written
+	// with the value of Folder so that a reader from before keeps it.
+	//
+	// Deprecated: read [Sheet.Marked] and write [Sheet.SetMark].
 	Drawer *bool `json:"drawer,omitempty"`
 	// Own are the properties this page alone has, which its children
 	// do not. A write that leaves them out keeps them and an empty list
 	// takes them away: see [Sheet.Keep].
 	Own []Definition `json:"ownProperties,omitzero"`
+}
+
+// UnmarshalJSON reads a sheet whose mark is under either name, folder
+// before drawer, and holds it under both.
+func (s *Sheet) UnmarshalJSON(b []byte) error {
+	type plain Sheet
+	var in plain
+	if err := json.Unmarshal(b, &in); err != nil {
+		return err
+	}
+	*s = Sheet(in)
+	s.SetMark(s.mark())
+	return nil
+}
+
+// SetMark writes the folder mark, under both its names. A nil mark says
+// nothing of it.
+func (s *Sheet) SetMark(mark *bool) { s.Folder, s.Drawer = mark, mark }
+
+func (s Sheet) mark() *bool {
+	if s.Folder != nil {
+		return s.Folder
+	}
+	return s.Drawer
+}
+
+// Mark is the folder mark of a request that may say it under its name,
+// its old one or both. Two that differ are refused.
+func Mark(folder, drawer *bool) (*bool, error) {
+	if folder == nil {
+		return drawer, nil
+	}
+	if drawer != nil && *drawer != *folder {
+		return nil, ErrFolder
+	}
+	return folder, nil
+}
+
+// UnderOldName is err as a request that named the mark `drawer` alone is
+// answered: a caller from before ADR-0439 reads the code it knows.
+func UnderOldName(err error) error {
+	if errors.Is(err, ErrFolder) {
+		return ErrDrawer
+	}
+	return err
 }
 
 // NewSheet is the sheet of a page nobody has given one: no properties
@@ -118,18 +169,18 @@ func NewSheet() Sheet {
 	}
 }
 
-// NewDrawer is the sheet of a page made a drawer: the one [NewSheet]
+// NewFolder is the sheet of a page made a folder: the one [NewSheet]
 // makes, marked, with a list as its first view.
-func NewDrawer() Sheet {
+func NewFolder() Sheet {
 	marked := true
 	s := NewSheet()
-	s.Drawer = &marked
+	s.SetMark(&marked)
 	return s.AddList(nil)
 }
 
 // AddList is s as written over cur: where the write marks a page that
 // was not marked and s has no view of [LayoutList], one is put first
-// (ADR-0388 decision 1). A page already a drawer keeps the views s
+// (ADR-0388 decision 1). A page already a folder keeps the views s
 // says, so a list someone removed stays removed. A sheet full of views
 // is one over [MaxViews] with it, which [Sheet.Check] refuses.
 func (s Sheet) AddList(cur *Sheet) Sheet {
@@ -145,11 +196,14 @@ func (s Sheet) AddList(cur *Sheet) Sheet {
 	return s
 }
 
-// Marked says the sheet marks its page a drawer.
-func (s Sheet) Marked() bool { return s.Drawer != nil && *s.Drawer }
+// Marked says the sheet marks its page a folder.
+func (s Sheet) Marked() bool {
+	mark := s.mark()
+	return mark != nil && *mark
+}
 
 // bare says whether s says nothing of what its page is to the pages
-// under it: no property for them, no template and no drawer mark. Its
+// under it: no property for them, no template and no folder mark. Its
 // views only say how they are shown (ADR-0410).
 func (s Sheet) bare() bool {
 	return len(s.Properties) == 0 && s.Template == "" && !s.Marked()
@@ -158,23 +212,25 @@ func (s Sheet) bare() bool {
 // MadeForOwn says whether next, written over cur, is a sheet that does
 // not make its page a drawer where a node type is read off the sheet
 // (ADR-0410). was is what was said of cur. It is so where next is the
-// page's first sheet, or takes a drawer's mark away, and gives the pages
+// page's first sheet, or takes a folder's mark away, and gives the pages
 // under it nothing; and it stays so until it does. It is never read off
-// what a sheet holds alone: a drawer with no property holds the same.
+// what a sheet holds alone: a folder with no property holds the same.
 func MadeForOwn(was bool, cur *Sheet, next Sheet) bool {
 	return next.bare() && (was || cur == nil || cur.Marked())
 }
 
-// Keep is s as written over cur: where s says nothing of the drawer
+// Keep is s as written over cur: where s says nothing of the folder
 // mark or of the page's own properties, cur's stay, so that a writer
 // that does not know a field cannot clear it. A nil cur is a page
 // without a sheet.
 func (s Sheet) Keep(cur *Sheet) Sheet {
+	mark := s.mark()
+	if mark == nil && cur != nil {
+		mark = cur.mark()
+	}
+	s.SetMark(mark)
 	if cur == nil {
 		return s
-	}
-	if s.Drawer == nil {
-		s.Drawer = cur.Drawer
 	}
 	if s.Own == nil {
 		s.Own = cur.Own
@@ -182,24 +238,24 @@ func (s Sheet) Keep(cur *Sheet) Sheet {
 	return s
 }
 
-// IsDrawer says a page is drawn as a drawer: a page at the top whose
+// IsFolder says a page is drawn as a folder: a page at the top whose
 // sheet marks it. A marked page under another is one page like any,
-// and a drawer again once it is back at the top. Screens and bots ask
+// and a folder again once it is back at the top. Screens and bots ask
 // this and nothing else.
-func IsDrawer(kind PageKind, parent string, sheet *Sheet) bool {
+func IsFolder(kind PageKind, parent string, sheet *Sheet) bool {
 	return kind == PageKindPage && parent == "" && sheet != nil && sheet.Marked()
 }
 
-// CheckDrawer refuses marking a page that may not be a drawer: one
+// CheckFolder refuses marking a page that may not be a folder: one
 // under another, one of another kind, one with a reserved name, or a
 // to-do or a schedule, which tasked says (ADR-0410). A page that already
 // has the mark keeps it wherever it is.
-func CheckDrawer(kind PageKind, parent, reserved string, tasked bool, next Sheet, cur *Sheet) error {
+func CheckFolder(kind PageKind, parent, reserved string, tasked bool, next Sheet, cur *Sheet) error {
 	if !next.Marked() || cur != nil && cur.Marked() {
 		return nil
 	}
 	if kind != PageKindPage || parent != "" || reserved != "" || tasked {
-		return ErrDrawer
+		return ErrFolder
 	}
 	return nil
 }

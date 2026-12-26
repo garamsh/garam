@@ -233,7 +233,7 @@ describe("a server that takes few parts at once", () => {
       ["a.bin", "b.bin"].map((name) =>
         sending("", {
           blob: megabytes(9, name),
-          drawer: true,
+          folder: true,
           target: { parent: "pg" },
         }),
       ),
@@ -305,7 +305,7 @@ describe("a server that takes few parts at once", () => {
       [4, 20, 20].map((n) =>
         sending("", {
           blob: megabytes(n, `${n}-${Math.random()}.bin`),
-          drawer: true,
+          folder: true,
           target: { parent: "pg" },
         }),
       ),

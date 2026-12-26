@@ -10,7 +10,7 @@ import {
 } from "../../../testing/cowork";
 import type { Role } from "../../port/model";
 import { held, memoryFiles, refusal } from "../../../testing/files";
-import { sendToDrawer } from "../../files/drawer-uploads";
+import { sendToFolder } from "../../files/folder-uploads";
 import { PageTree } from "../page-tree";
 import { countUnder } from "../tree";
 
@@ -168,7 +168,7 @@ describe("the tree of pages", () => {
       parent: null,
       before: "a",
       changesAccess: false,
-      drawerNested: false,
+      folderNested: false,
     });
     fireEvent.keyDown(row(/Beta/), { key: "ArrowRight", altKey: true });
     expect(move).toHaveBeenLastCalledWith({
@@ -176,7 +176,7 @@ describe("the tree of pages", () => {
       parent: "a",
       before: null,
       changesAccess: true,
-      drawerNested: false,
+      folderNested: false,
     });
   });
 
@@ -251,15 +251,15 @@ describe("the tree of pages", () => {
   });
 });
 
-describe("drawers in the tree", () => {
+describe("folders in the tree", () => {
   const held = byId(
     makePage("p", { title: "Plain" }),
-    makePage("d", { title: "", drawer: true }),
+    makePage("d", { title: "", folder: true }),
     makePage("f", { title: "Photo" }),
     makePage("under", { parent: "p", title: "Under" }),
   );
-  function drawers(role: Role = "edit") {
-    const calls = { drawer: vi.fn(), move: vi.fn() };
+  function folders(role: Role = "edit") {
+    const calls = { folder: vi.fn(), move: vi.fn() };
     mount(
       <PageTree
         pages={held}
@@ -269,8 +269,8 @@ describe("drawers in the tree", () => {
         onOpen={() => {}}
         onNewPage={() => {}}
         onMove={calls.move}
-        onDrawer={calls.drawer}
-        mayBeDrawer={(page) => page.id !== "f"}
+        onFolder={calls.folder}
+        mayBeFolder={(page) => page.id !== "f"}
       />,
     );
     return calls;
@@ -281,46 +281,46 @@ describe("drawers in the tree", () => {
   };
 
   it("has no heading over the pages", () => {
-    drawers();
+    folders();
     expect(screen.queryByRole("heading")).toBeNull();
-    expect(row(/untitledDrawer/)).toBeInTheDocument();
+    expect(row(/untitledFolder/)).toBeInTheDocument();
   });
 
-  it("turns a top page into a drawer and back from the keyboard", async () => {
-    const calls = drawers();
+  it("turns a top page into a folder and back from the keyboard", async () => {
+    const calls = folders();
     let open = await menu(/Plain/);
-    await userEvent.click(within(open).getByText("makeDrawer"));
-    expect(calls.drawer).toHaveBeenLastCalledWith("p", true);
-    open = await menu(/untitledDrawer/);
+    await userEvent.click(within(open).getByText("makeFolder"));
+    expect(calls.folder).toHaveBeenLastCalledWith("p", true);
+    open = await menu(/untitledFolder/);
     await userEvent.click(within(open).getByText("makePage"));
-    expect(calls.drawer).toHaveBeenLastCalledWith("d", false);
+    expect(calls.folder).toHaveBeenLastCalledWith("d", false);
   });
 
-  it.each([/Under/, /Photo/])("offers %s no drawer", async (name) => {
-    drawers();
+  it.each([/Under/, /Photo/])("offers %s no folder", async (name) => {
+    folders();
     const open = await menu(name);
-    expect(within(open).queryByText("makeDrawer")).toBeNull();
+    expect(within(open).queryByText("makeFolder")).toBeNull();
   });
 
-  it("says a drawer moved under a page is nested", () => {
-    const calls = drawers();
-    fireEvent.keyDown(row(/untitledDrawer/), {
+  it("says a folder moved under a page is nested", () => {
+    const calls = folders();
+    fireEvent.keyDown(row(/untitledFolder/), {
       key: "ArrowRight",
       altKey: true,
     });
     expect(calls.move).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: "d", parent: "p", drawerNested: true }),
+      expect.objectContaining({ id: "d", parent: "p", folderNested: true }),
     );
   });
 });
 
-it("takes files on a drawer's row alone", () => {
+it("takes files on a folder's row alone", () => {
   const onFiles = vi.fn();
   mount(
     <PageTree
       pages={byId(
         makePage("p", { title: "Plain" }),
-        makePage("d", { title: "Drawer", drawer: true }),
+        makePage("d", { title: "Folder", folder: true }),
       )}
       current={null}
       roleOn={() => "edit"}
@@ -335,11 +335,11 @@ it("takes files on a drawer's row alone", () => {
   const dataTransfer = { types: ["Files"], items: [], files: [file] };
   fireEvent.drop(screen.getByText("Plain"), { dataTransfer });
   expect(onFiles).not.toHaveBeenCalled();
-  fireEvent.drop(screen.getByText("Drawer"), { dataTransfer });
+  fireEvent.drop(screen.getByText("Folder"), { dataTransfer });
   expect(onFiles).toHaveBeenCalledWith("d", [file], false);
 });
 
-it("says on a closed drawer's row that a file of it was not sent", async () => {
+it("says on a closed folder's row that a file of it was not sent", async () => {
   const { port } = memoryFiles();
   const made = held();
   port.finishUpload = async () => {
@@ -348,7 +348,7 @@ it("says on a closed drawer's row that a file of it was not sent", async () => {
   };
   mount(
     <PageTree
-      pages={byId(makePage("d", { title: "Drawer", drawer: true }))}
+      pages={byId(makePage("d", { title: "Folder", folder: true }))}
       current={null}
       roleOn={() => "edit"}
       rules={{ owner: "me", orgDefault: "view" }}
@@ -358,7 +358,7 @@ it("says on a closed drawer's row that a file of it was not sent", async () => {
     />,
     { files: port },
   );
-  act(() => sendToDrawer({ files: port }, "d", [new File(["abc"], "a")]));
+  act(() => sendToFolder({ files: port }, "d", [new File(["abc"], "a")]));
   expect(screen.getByRole("img", { name: "tree.sending" })).toBeVisible();
   await act(async () => made.release());
   expect(
@@ -419,7 +419,7 @@ describe("the skills' page", () => {
   const draw = (
     held: ReturnType<typeof byId>,
     skills?: { current: boolean; onOpen: () => void },
-    more: { onMove?: () => void; onDrawer?: () => void } = {},
+    more: { onMove?: () => void; onFolder?: () => void } = {},
   ) =>
     mount(
       <PageTree
@@ -430,7 +430,7 @@ describe("the skills' page", () => {
         onOpen={() => {}}
         onNewPage={() => {}}
         onMove={more.onMove ?? (() => {})}
-        onDrawer={more.onDrawer}
+        onFolder={more.onFolder}
         onTrash={() => {}}
         skills={skills}
       />,
@@ -466,24 +466,24 @@ describe("the skills' page", () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 
-  it("is made no drawer", async () => {
+  it("is made no folder", async () => {
     draw(
       byId(
         makePage("a", { title: "plain" }),
         makePage("k", { reserved: "skills" }),
       ),
       undefined,
-      { onDrawer: () => {} },
+      { onFolder: () => {} },
     );
     const menuOf = (name: RegExp) =>
       userEvent.click(
         within(row(name)).getByRole("button", { name: /pageMenu/ }),
       );
     await menuOf(/plain/);
-    expect(screen.getByRole("menuitem", { name: /makeDrawer/ })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: /makeFolder/ })).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await menuOf(/skills/);
-    expect(screen.queryByRole("menuitem", { name: /makeDrawer/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /makeFolder/ })).toBeNull();
   });
 
   it("is left upwards for the row above", async () => {

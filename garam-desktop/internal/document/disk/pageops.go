@@ -262,10 +262,10 @@ func (s *Store) CreatePage(_ context.Context, author, parent, after string) (doc
 	return s.createPage(author, parent, after, nil)
 }
 
-// CreateDrawer makes a blank drawer at the top after the sibling after,
+// CreateFolder makes a blank folder at the top after the sibling after,
 // first where empty.
-func (s *Store) CreateDrawer(_ context.Context, author, after string) (document.CoworkPage, error) {
-	sheet := cowork.NewDrawer()
+func (s *Store) CreateFolder(_ context.Context, author, after string) (document.CoworkPage, error) {
+	sheet := cowork.NewFolder()
 	return s.createPage(author, "", after, &sheet)
 }
 
@@ -375,16 +375,16 @@ func (s *Store) SetPageSheet(_ context.Context, editor, id string, sheet cowork.
 		return document.CoworkPage{}, document.ErrStalePage
 	}
 	sheet = sheet.Keep(p.Sheet)
-	if err := cowork.CheckDrawer(p.Kind, s.parentOf(p), p.Reserved, cowork.Tasked(p.Properties), sheet, p.Sheet); err != nil {
+	if err := cowork.CheckFolder(p.Kind, s.parentOf(p), p.Reserved, cowork.Tasked(p.Properties), sheet, p.Sheet); err != nil {
 		return document.CoworkPage{}, err
 	}
 	// A page in the trash is turned neither way.
 	if s.inTrash(p) && sheet.Marked() != (p.Sheet != nil && p.Sheet.Marked()) {
-		return document.CoworkPage{}, cowork.ErrDrawer
+		return document.CoworkPage{}, cowork.ErrFolder
 	}
 	sheet = sheet.AddList(p.Sheet)
 	// Every page is answered an empty list, which a writer sends back: it
-	// is not kept on a sheet that never held one, or a drawer that holds
+	// is not kept on a sheet that never held one, or a folder that holds
 	// nothing would stop being one (see typeOf).
 	if len(sheet.Own) == 0 && p.Sheet != nil && p.Sheet.Own == nil {
 		sheet.Own = nil

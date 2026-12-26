@@ -133,7 +133,7 @@ export interface Managers {
   partial?: boolean;
 }
 
-// The order a drawer's list is in (ADR-0388 decision 7): the one people
+// The order a folder's list is in (ADR-0388 decision 7): the one people
 // dragged it into, or by a fact of each page. The choice is the
 // person's and is never written in the sheet.
 export interface ViewSort {
@@ -169,10 +169,10 @@ export interface Page {
   by: string;
   at: number;
   trashed?: boolean;
-  // A drawer (ADR-0388), which the app sets as `IsDrawer` of lib/cowork
+  // A folder (ADR-0388), which the app sets as `IsFolder` of lib/cowork
   // rules: the sheet marks the page and it is at the top. No screen
   // works it out again.
-  drawer?: boolean;
+  folder?: boolean;
   // The page garam keeps for the organization's skills (ADR-0429),
   // which every screen calls by its own word. It is not renamed, moved
   // or deleted.

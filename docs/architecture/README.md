@@ -3151,3 +3151,9 @@ ADRs:
   person neither joins one on a PC nor takes one off it; a bot its owner
   cut off that way stays cut off until they start it; supersedes in part
   0225 and 0270; accepted, built
+- [0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)
+  — a Cowork drawer is called a folder, with the old names still taken,
+  answered and kept in the sealed sheet; a folder is one at any depth,
+  the top folders are sections of the left menu in an order of each
+  person's own, and a move that changes who can see is confirmed first;
+  supersedes 0388 in part; accepted, the names built

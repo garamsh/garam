@@ -17,6 +17,8 @@ export interface Person {
   owner?: string;
   // Only a bot is ever at work.
   status?: BotStatus;
+  // What the status's mark is called, where the app says why it stands.
+  statusLabel?: string;
   // The line they say of what they do.
   about?: string;
   // What the person is on, of the tasks the viewer may read.
@@ -28,7 +30,7 @@ interface Read {
   people: Person[];
   botsUnread: boolean;
   peopleUnread: boolean;
-  presence: { who: string; status: string; doing?: string }[];
+  presence: Awaited<ReturnType<TeamsPort["presence"]>>;
   doing: ReadonlyMap<string, string>;
   abouts: ReadonlyMap<string, string>;
 }
@@ -144,6 +146,7 @@ export function useTeams(port: TeamsPort, org: string) {
           ...one,
           about: data?.abouts.get(one.id),
           status: STATUSES.find((s) => s === reported.get(one.id)?.status),
+          statusLabel: reported.get(one.id)?.label,
           doing: data?.doing.get(one.id) || reported.get(one.id)?.doing,
         },
       ]),

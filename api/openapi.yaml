@@ -23913,6 +23913,23 @@ components:
           description: What the organization calls the instance.
         ai:
           $ref: '#/components/schemas/BotAI'
+        availability:
+          $ref: '#/components/schemas/ChatBotAvailability'
+    ChatBotAvailability:
+      type: object
+      description: >-
+        Whether the bot can take a message, as `getBotAvailability`
+        judges it (ADR-0197). Absent where garam did not judge it,
+        which says nothing of the bot.
+      required: [status, reason]
+      properties:
+        status:
+          type: string
+          enum: ['True', 'False', Unknown]
+          description: As `BotAvailability.status`.
+        reason:
+          type: string
+          description: As `BotAvailability.reason`.
     ChatBotList:
       type: object
       required: [bots]

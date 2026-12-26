@@ -73,6 +73,8 @@ type hub struct {
 	close func()
 	// onKey and givenKey are what the bot's engine runs on and was given.
 	onKey, givenKey bool
+	// unreadable fails every read of a bot's suggestion setting.
+	unreadable error
 	// stops counts the stops asked of the daemon.
 	stops int
 	// begins has a task begin just before its stop reaches the daemon,
@@ -152,7 +154,7 @@ func (h *hub) start(t *testing.T) {
 	h.kept = kept
 	h.participants = participants
 	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, time.Now)
-	h.Service = message.NewService(kept, participants, h.permissions, h, time.Now, message.WithRegistrar(&h.applications),
+	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, time.Now, message.WithRegistrar(&h.applications),
 		message.WithEngines(h))
 	all, err := participants.List(t.Context())
 	require.NoError(t, err)
@@ -160,6 +162,19 @@ func (h *hub) start(t *testing.T) {
 		_, err = participants.CreateBot(t.Context(), participant.NewBot{Name: "mira", Role: "Lead", Harness: "claude-code"})
 		require.NoError(t, err)
 	}
+}
+
+// settings is the store whose read of a suggestion setting h fails.
+type settings struct {
+	*sqlite.Repository
+	h *hub
+}
+
+func (s settings) Suggestions(ctx context.Context, bot string) (bool, error) {
+	if s.h.unreadable != nil {
+		return false, s.h.unreadable
+	}
+	return s.Repository.Suggestions(ctx, bot)
 }
 
 // listen starts a reference daemon on a socket of its own, whose place
@@ -734,6 +749,23 @@ func TestDeliver_HoldsNoSuggestionTurnedOffSinceTheTaskWasGiven(t *testing.T) {
 			assert.Equal(t, test.want, h.Suggested("mira", replies[0].ID))
 		})
 	}
+}
+
+// The answer is kept before the setting is read, so a read that fails
+// costs the suggestion and not the answer.
+func TestDeliver_AnswersWhereTheSuggestionSettingCannotBeRead(t *testing.T) {
+	h := newHub(t)
+	h.suggestion = "run the tests"
+	m := h.send(t, "one")
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeDone, "done"))
+	h.unreadable = errors.New("disk I/O error")
+
+	replies := h.deliver(t)
+
+	require.Len(t, replies, 1)
+	h.unreadable = nil
+	assert.Empty(t, h.Suggested("mira", replies[0].ID))
 }
 
 // A deleted Bot's chat is archived where its conversations are kept.

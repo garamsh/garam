@@ -241,14 +241,14 @@ export function SettingsSwitch({
       onClick={() => onChange(!checked)}
       className={cn(
         "relative h-5 w-9 shrink-0 rounded-full transition-colors outline-none after:absolute after:-inset-3 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
-        checked ? "bg-primary" : "bg-input",
+        checked ? "bg-foreground" : "bg-input",
       )}
     >
       <span
         aria-hidden
         className={cn(
-          "absolute top-0.5 left-0.5 size-4 rounded-full transition-transform motion-reduce:transition-none",
-          checked ? "translate-x-4 bg-primary-foreground" : "bg-background",
+          "absolute top-0.5 left-0.5 size-4 rounded-full bg-background transition-transform motion-reduce:transition-none",
+          checked && "translate-x-4",
         )}
       />
     </button>

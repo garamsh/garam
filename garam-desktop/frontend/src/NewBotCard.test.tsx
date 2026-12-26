@@ -56,8 +56,8 @@ test("words the worker model in Korean where the account speaks it", async () =>
   ).toBeDefined();
   for (const label of [
     "이름",
-    "무엇을 위한 봇인가요?",
-    "더 알려 줄 내용이 있나요? (선택)",
+    "무엇을 위한 봇입니까?",
+    "더 알려 줄 내용이 있습니까? (선택)",
   ]) {
     expect(screen.getByLabelText(label)).toBeDefined();
   }

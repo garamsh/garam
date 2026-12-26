@@ -11,7 +11,7 @@ export function TeamSeatRow({ seat }: { seat: TeamSeat }) {
   return (
     <li
       onContextMenu={openMore}
-      className="flex min-h-14.5 items-center gap-3.5 border-t px-1.5 py-2 max-md:min-h-17 max-md:gap-2.5 max-md:px-0 max-md:py-2.5"
+      className="flex min-h-14 items-center gap-3 border-t px-1.5 py-2 max-md:min-h-17 max-md:gap-2 max-md:px-0 max-md:py-2"
     >
       <span
         aria-hidden

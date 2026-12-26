@@ -140,8 +140,8 @@ export function MembersSettings({
       action={invite}
     >
       {/* The search stands closer under the name than a box would. */}
-      <div className="-mt-2 flex flex-col gap-3.5">
-        <div className="flex flex-wrap gap-2.5">
+      <div className="-mt-2 flex flex-col gap-3">
+        <div className="flex flex-wrap gap-2">
           <div className="relative min-w-48 flex-1">
             <SearchIcon
               aria-hidden
@@ -153,7 +153,7 @@ export function MembersSettings({
               placeholder={t("prefs.searchName")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              className={cn("h-8.5 pl-9", SETTINGS_FIELD)}
+              className={cn("h-8 pl-9", SETTINGS_FIELD)}
             />
           </div>
           {!!teams?.length &&

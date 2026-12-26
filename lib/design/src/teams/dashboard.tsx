@@ -72,7 +72,7 @@ export function TeamDashboard({
             {roll.state === "read" ? (
               <Faces work={work} members={roll.members} most={CARD_FACES} />
             ) : (
-              <p className="flex h-7.5 items-center text-xs text-muted-foreground">
+              <p className="flex h-8 items-center text-xs text-muted-foreground">
                 {t(`team.members.${roll.state}`)}
               </p>
             )}

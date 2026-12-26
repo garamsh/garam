@@ -313,7 +313,7 @@ describe("the clusters", () => {
     );
     const end = screen.getByRole("button", { name: "more" })
       .parentElement as HTMLElement;
-    expect(end.className).toContain("mr-[calc(--spacing(4.5)+1px)]");
+    expect(end.className).toContain("mr-[calc(--spacing(4)+1px)]");
     expect(end.textContent).toBe("registermore");
   });
 

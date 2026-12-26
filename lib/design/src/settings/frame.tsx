@@ -17,7 +17,7 @@ export function SettingsButton({
   return (
     <Button
       variant={variant}
-      className={cn("h-9.5 px-3.75 font-[550]", className)}
+      className={cn("h-9 px-4 font-[550]", className)}
       {...props}
     />
   );
@@ -45,7 +45,7 @@ export function SettingsPage({
   return (
     <section
       aria-label={title}
-      className="mx-auto flex w-full max-w-220 flex-col gap-8.5"
+      className="mx-auto flex w-full max-w-220 flex-col gap-8"
     >
       <div className="flex min-h-11 items-center gap-3">
         <h1 className="screen-title">{title}</h1>
@@ -96,7 +96,7 @@ export function SettingsSection({
           </h2>
           {menu ? (
             // A row ends 1px of border and its padding in from the box.
-            <div className="mr-[calc(--spacing(4.5)+1px)] flex items-center gap-3.5">
+            <div className="mr-[calc(--spacing(4)+1px)] flex items-center gap-3">
               {action}
               {menu}
             </div>
@@ -210,7 +210,7 @@ export function SettingsRow({
       data-setting={id}
       tabIndex={id ? -1 : undefined}
       className={cn(
-        "relative flex min-h-16 items-center gap-x-3.5 gap-y-2 px-4.5 py-2.5",
+        "relative flex min-h-16 items-center gap-x-3 gap-y-2 px-4 py-2",
         menu === undefined && "flex-wrap",
         SHOWN,
       )}
@@ -222,9 +222,9 @@ export function SettingsRow({
         </>
       ) : (
         <>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
             {/* The tile stays with the name it stands for. */}
-            <div className="flex min-w-0 flex-1 basis-32 items-center gap-x-3.5">
+            <div className="flex min-w-0 flex-1 basis-32 items-center gap-x-3">
               {name}
             </div>
             {children}
@@ -241,9 +241,7 @@ export function SettingsRow({
 // stand in.
 export function SettingsEmpty({ children }: { children: ReactNode }) {
   return (
-    <p
-      className={cn(SETTINGS_BOX, "px-4.5 py-5 text-sm text-muted-foreground")}
-    >
+    <p className={cn(SETTINGS_BOX, "px-4 py-5 text-sm text-muted-foreground")}>
       {children}
     </p>
   );

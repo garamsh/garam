@@ -152,7 +152,7 @@ export function TeamPage({
             <Button
               variant="outline"
               size="lg"
-              className="px-3.5 max-md:h-9"
+              className="px-3 max-md:h-9"
               onClick={() => seats.add?.run(team)}
             >
               {seats.add.label}
@@ -219,7 +219,7 @@ export function TeamPage({
     </>
   );
   return (
-    <div data-team-page className="flex grow flex-col gap-7 max-md:gap-5.5">
+    <div data-team-page className="flex grow flex-col gap-7 max-md:gap-5">
       {/* On a phone the way up is one bar, with the team's menu. */}
       <div
         data-own-bar={menu ? "" : undefined}
@@ -240,7 +240,7 @@ export function TeamPage({
         </span>
         <TeamMenu team={team} work={work} ask={ask} />
       </div>
-      <header className="flex flex-col gap-3.5">
+      <header className="flex flex-col gap-3">
         <Breadcrumb className="max-md:hidden">
           <BreadcrumbList>
             {[undefined, ...work.tree.above(team)].map((one) => (
@@ -265,7 +265,7 @@ export function TeamPage({
           onContextMenu={(event) =>
             openMore(event, event.currentTarget.closest("[data-team-page]"))
           }
-          className="group/head flex items-start gap-3 max-md:flex-wrap max-md:gap-x-2.5 max-md:gap-y-4"
+          className="group/head flex items-start gap-3 max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-4"
         >
           <div className="flex min-w-0 flex-1 flex-col gap-2 max-md:basis-full">
             <h1
@@ -288,7 +288,7 @@ export function TeamPage({
             <Button
               variant="outline"
               size="lg"
-              className="h-9.25 px-3.5 max-md:h-10 max-md:flex-1"
+              className="h-9 px-3 max-md:h-10 max-md:flex-1"
               disabled={roll.state !== "read"}
               onClick={(event) => {
                 setGiven(false);
@@ -303,10 +303,10 @@ export function TeamPage({
             variant={onSkills ? "outline" : "default"}
             className={cn(
               // As tall on both tabs, so that what is under it stays.
-              "h-9.25 max-md:h-10 max-md:flex-1",
+              "h-9 max-md:h-10 max-md:flex-1",
               onSkills
-                ? "rounded-row border-edge px-3.75 font-[550] dark:border-edge"
-                : "bg-foreground px-3.5 text-background hover:bg-foreground/85",
+                ? "rounded-row border-edge px-4 font-[550] dark:border-edge"
+                : "bg-foreground px-3 text-background hover:bg-foreground/85",
             )}
             onClick={() => ask({ kind: "mail", team })}
           >
@@ -351,7 +351,7 @@ export function TeamPage({
           </TabsList>
           <TabsContent
             value="members"
-            className="flex flex-col gap-7 max-md:gap-5.5"
+            className="flex flex-col gap-7 max-md:gap-5"
           >
             {members}
           </TabsContent>
@@ -386,7 +386,7 @@ function SubteamCard({
   return (
     <li
       {...press}
-      className="group/card relative flex min-h-15.5 items-center gap-3 rounded-xl border bg-card px-4 py-2 select-none [--status-surface:var(--card)] hover:bg-muted hover:pr-12 has-focus-visible:pr-12 has-aria-expanded:pr-12 touch:pr-4 touch:[-webkit-touch-callout:none]"
+      className="group/card relative flex min-h-15 items-center gap-3 rounded-xl border bg-card px-4 py-2 select-none [--status-surface:var(--card)] hover:bg-muted hover:pr-12 has-focus-visible:pr-12 has-aria-expanded:pr-12 touch:pr-4 touch:[-webkit-touch-callout:none]"
     >
       <button
         type="button"

@@ -929,6 +929,7 @@ export function PageScreen({
             />
           ) : (
             <Blocks
+              people={p.people}
               stamp={returned}
               page={{ ...page, blocks }}
               extras={[

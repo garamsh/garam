@@ -521,7 +521,7 @@ export function coworkPort(
     movePage: async (id, parent, after) => {
       keep(await call(cowork.pages.move(id, parent ?? "", after ?? "")));
     },
-    openLive: (id, onChange, onLost) => {
+    openLive: (id, onChange, onLost, onCursors) => {
       const lost = (e: Error) => {
         // A read that only failed is read again at the next change.
         if (gone(e)) onLost?.(e);
@@ -533,9 +533,13 @@ export function coworkPort(
         told = page.commentsState?.revision;
         onChange(page);
       };
-      const stop = cowork.pages.watch(id, () => {
-        getPage(id).then(tell, lost);
-      });
+      const stop = cowork.pages.watch(
+        id,
+        () => {
+          getPage(id).then(tell, lost);
+        },
+        onCursors,
+      );
       // The live document of an organization's page does not tell of a
       // comment, which moves the page's revision and nothing else. The
       // next read is asked once the one before it is over.
@@ -565,6 +569,7 @@ export function coworkPort(
           clearTimeout(timer);
           stop();
         },
+        place: stop.place,
       };
     },
     queryView: async (id, view, options) => {

@@ -1,4 +1,6 @@
 import * as Y from "yjs";
+import { shifted } from "@garam/design/cowork/editor/cursor-place";
+import type { PageCursor } from "@garam/design/cowork/port/port";
 
 import { codeOf } from "./message";
 
@@ -10,6 +12,17 @@ import { codeOf } from "./message";
 // for by asking the node for what the document lacks, or by taking its
 // state again.
 
+// Where another screen of a page is, as its stream tells it.
+export interface LiveCursor {
+  follow: string;
+  cursor: {
+    connection: string;
+    name: string;
+    color: number;
+    // Absent once the cursor is gone.
+    at: string | null;
+  };
+}
 // The core's calls and events the editor stands on, which a test stands
 // in for.
 export interface LiveSync {
@@ -33,6 +46,15 @@ export interface LiveCalls {
   // ended, for its end; answers how to stop.
   onUpdate: (handler: (update: LiveUpdate) => void) => () => void;
   onEnded: (handler: (follow: string) => void) => () => void;
+  // Where the platform tells the places of a page's screens; a node no
+  // screen draws cursors on has neither.
+  cursor?: (
+    org: string,
+    id: string,
+    connection: string,
+    at: string | null,
+  ) => Promise<void>;
+  onCursor?: (handler: (said: LiveCursor) => void) => () => void;
 }
 
 // The code the core gives an update or a state vector the platform
@@ -55,6 +77,14 @@ export interface LiveEditor {
     handler: (text: string, through: (position: number) => number) => void,
   ) => () => void;
   onState: (handler: (state: LiveState) => void) => () => void;
+  // Where the person's caret is in body, the page as their screen holds
+  // it; null once it is in no line of the page.
+  place: (at: number | null, body: string) => void;
+  // Called with where the other people are, and the body their
+  // positions are in.
+  onCursors: (
+    handler: (cursors: PageCursor[], body: string) => void,
+  ) => () => void;
   // Sends what is not sent yet and stops. It throws, and goes on, where
   // the platform cannot be reached: nothing the person wrote is dropped.
   close: () => Promise<void>;
@@ -65,16 +95,27 @@ export interface LiveEditor {
 const RETRY = 2000;
 const RETRY_UP_TO = 15000;
 const REFUSALS = 5;
+// A stream that held this long was not one of a run of failures.
+const HELD = 60_000;
+// A moving caret is told no more often than this, one that stays again
+// at this beat, and another's is let go after this long unheard of
+// (ADR-0428 of the platform).
+const SEND_EVERY = 250;
+const BEAT = 10_000;
+const UNHEARD = 30_000;
 
-// Whether the call did not reach the platform, rather than being refused
-// by it: the core says so with status 0.
-const unreached = (error: unknown) => {
+// The status the core says a call was answered with.
+const statusOf = (error: unknown) => {
   const { status, cause } = (error ?? {}) as {
     status?: unknown;
     cause?: { status?: unknown };
   };
-  return status === 0 || cause?.status === 0;
+  return cause?.status ?? status;
 };
+
+// Whether the call did not reach the platform, rather than being refused
+// by it: the core says so with status 0.
+const unreached = (error: unknown) => statusOf(error) === 0;
 
 const bytes = (b64: string | null): Uint8Array =>
   b64 ? Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) : new Uint8Array();
@@ -170,6 +211,90 @@ export async function openLive(
 
   const text = () => doc.getText("content").toString();
 
+  // The person's own caret, as their screen last said it.
+  let mine: { at: number; body: string } | null = null;
+  // What the platform was last told of it, and when.
+  let told: string | null = null;
+  let sentAt = -SEND_EVERY;
+  let later: ReturnType<typeof setTimeout> | undefined;
+  let beat: ReturnType<typeof setInterval> | undefined;
+  // Set once the platform has no way to be told.
+  let untold = !calls.cursor;
+
+  const position = () => {
+    if (!mine) return null;
+    const at = shifted(mine.body, text(), mine.at);
+    return base64(
+      Y.encodeRelativePosition(
+        Y.createRelativePositionFromTypeIndex(doc.getText("content"), at),
+      ),
+    );
+  };
+  const say = (at: string | null) => {
+    told = at;
+    sentAt = Date.now();
+    // A place that did not arrive is told again at the next beat.
+    calls.cursor!(org, id, follow, at).catch((error) => {
+      if (statusOf(error) === 404) untold = true;
+    });
+  };
+  // Tells where the caret is, where that is not what was told last.
+  const tell = () => {
+    if (untold || !open || later !== undefined) return;
+    if (position() === told) return;
+    const soon = sentAt + SEND_EVERY - Date.now();
+    if (soon <= 0) return say(position());
+    later = setTimeout(() => {
+      later = undefined;
+      tell();
+    }, soon);
+  };
+
+  const others = new Map<
+    string,
+    LiveCursor["cursor"] & { gone: ReturnType<typeof setTimeout> }
+  >();
+  const watching = new Set<(cursors: PageCursor[], body: string) => void>();
+  // Where a position another sent is in this document, if it can be
+  // read at all: what cannot is that screen's fault and is not drawn.
+  const indexOf = (at: string): number | undefined => {
+    try {
+      const found = Y.createAbsolutePositionFromRelativePosition(
+        Y.decodeRelativePosition(bytes(at)),
+        doc,
+      );
+      return found?.type === doc.getText("content") ? found.index : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const show = () => {
+    if (watching.size === 0) return;
+    const cursors: PageCursor[] = [];
+    for (const { connection, name, color, at } of others.values()) {
+      const index = indexOf(at!);
+      if (index !== undefined)
+        cursors.push({ id: connection, name, color, at: index });
+    }
+    for (const handler of watching) handler(cursors, text());
+  };
+  const forget = (connection: string) => {
+    clearTimeout(others.get(connection)?.gone);
+    others.delete(connection);
+  };
+  const hear = ({ cursor }: LiveCursor) => {
+    forget(cursor.connection);
+    if (cursor.at)
+      others.set(cursor.connection, {
+        ...cursor,
+        gone: setTimeout(() => {
+          others.delete(cursor.connection);
+          show();
+        }, UNHEARD),
+      });
+    show();
+  };
+
   const attach = (d: Y.Doc) => {
     d.on("update", (update: Uint8Array, origin: unknown) => {
       if (origin === REMOTE) return;
@@ -182,6 +307,8 @@ export async function openLive(
       const now = d.getText("content").toString();
       for (const handler of remote)
         handler(now, (position) => through(delta, position));
+      show();
+      tell();
     });
   };
   attach(doc);
@@ -315,23 +442,31 @@ export async function openLive(
     return sending;
   };
 
-  // The stream again after it was cut, then what was missed.
+  // The stream again after it was cut, then what was missed. A fault of
+  // the platform's cuts every screen's stream at once, so each waits a
+  // time of its own, longer where its streams keep being cut.
   let reconnecting = false;
+  let cuts = 0;
+  let followedAt = 0;
+  const spread = (most: number) => most / 2 + (Math.random() * most) / 2;
   const reconnect = async () => {
     reconnecting = true;
-    let pause = RETRY;
+    cuts = Date.now() - followedAt < HELD ? cuts + 1 : 0;
+    let pause = Math.min(RETRY * 2 ** cuts, RETRY_UP_TO);
+    await wait(spread(pause));
     while (open) {
       try {
         if (!following) {
           await calls.follow(org, id, follow);
           following = true;
+          followedAt = Date.now();
         }
         await turn(catchUp);
         if (following) break;
       } catch {
         setState("offline");
-        await wait(pause);
         pause = Math.min(pause * 2, RETRY_UP_TO);
+        await wait(spread(pause));
       }
     }
     reconnecting = false;
@@ -353,8 +488,16 @@ export async function openLive(
     following = false;
     if (!reconnecting) void reconnect();
   });
+  const stopCursors = calls.onCursor?.((said) => {
+    if (said.follow === follow && open) hear(said);
+  });
   const stop = async () => {
+    if (told !== null) say(null);
     open = false;
+    clearTimeout(later);
+    clearInterval(beat);
+    for (const connection of others.keys()) forget(connection);
+    stopCursors?.();
     stopUpdates();
     stopEnded();
     if (following) await calls.unfollow(follow);
@@ -364,6 +507,7 @@ export async function openLive(
   try {
     await calls.follow(org, id, follow);
     following = true;
+    followedAt = Date.now();
     const sync = await calls.join(org, id);
     apply(sync.update);
     revision = sync.revision;
@@ -395,6 +539,22 @@ export async function openLive(
     onState: (handler) => {
       states.add(handler);
       return () => states.delete(handler);
+    },
+    place: (at, body) => {
+      mine = at === null ? null : { at, body };
+      clearInterval(beat);
+      beat =
+        mine && !untold
+          ? setInterval(() => {
+              if (!untold) say(position());
+            }, BEAT)
+          : undefined;
+      tell();
+    },
+    onCursors: (handler) => {
+      watching.add(handler);
+      show();
+      return () => watching.delete(handler);
     },
     close: async () => {
       await sending;

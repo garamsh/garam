@@ -1,10 +1,11 @@
 import * as Y from "yjs";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   difference,
   LIVE_UPDATE,
   type LiveCalls,
+  type LiveCursor,
   type LiveUpdate,
   openLive,
   through,
@@ -24,6 +25,11 @@ class Platform {
   cut = false;
   refuse = false;
   handler: (u: LiveUpdate) => void = () => undefined;
+  // Every place any screen told, and who listens for them.
+  told: (string | null)[] = [];
+  screens = new Map<string, (said: LiveCursor) => void>();
+  listening: (said: LiveCursor) => void = () => undefined;
+  deaf?: number;
 
   constructor(text = "") {
     this.doc.getText("content").insert(0, text);
@@ -73,8 +79,23 @@ class Platform {
       follow: async (_o, _i, follow) => {
         mine = follow;
         this.follows.set(follow, this.handler);
+        this.screens.set(follow, this.listening);
       },
       unfollow: async (follow) => void this.follows.delete(follow),
+      cursor: async (_o, _i, connection, at) => {
+        this.told.push(at);
+        if (this.deaf) throw new Error("no", { cause: { status: this.deaf } });
+        for (const [follow, send] of this.screens)
+          if (follow !== connection)
+            send({
+              follow,
+              cursor: { connection, name: "Mina", color: 1, at },
+            });
+      },
+      onCursor: (handler) => {
+        this.listening = handler;
+        return () => undefined;
+      },
       onUpdate: (handler) => {
         this.handler = handler;
         return () => undefined;
@@ -266,5 +287,163 @@ describe("difference", () => {
   it("moves a position through a change", () => {
     expect(through([{ insert: "xx" }, { retain: 5 }], 3)).toBe(5);
     expect(through([{ retain: 2 }, { delete: 2 }], 3)).toBe(2);
+  });
+});
+
+describe("other people's cursors", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+  const two = async (text: string) => {
+    const platform = new Platform(text);
+    const a = await openLive(platform.calls(), "acme", "p", quick);
+    const b = await openLive(platform.calls(), "acme", "p", quick);
+    const seen: number[][] = [];
+    b.onCursors((cursors) => seen.push(cursors.map((c) => c.at)));
+    return { platform, a, b, seen };
+  };
+
+  it("tells a caret that stays in the text as others write before it", async () => {
+    const { a, b, seen } = await two("one two");
+    a.place(4, "one two");
+    await tick();
+    expect(seen.at(-1)).toEqual([4]);
+
+    b.replace("zero one two");
+    await tick(50);
+    let at: number[] = [];
+    b.onCursors((cursors) => (at = cursors.map((c) => c.at)))();
+    expect(at).toEqual([9]);
+    await a.leave();
+    await b.leave();
+  });
+
+  it("finds the caret of a screen that is ahead of the document", async () => {
+    const { a, b, seen } = await two("one two");
+    a.place(6, "xx one two");
+    await tick();
+    expect(seen.at(-1)).toEqual([3]);
+    await a.leave();
+    await b.leave();
+  });
+
+  it("tells a moving caret four times a second at most, and a still one at the beat", async () => {
+    const { platform, a, b } = await two("abcdefgh");
+    for (let at = 0; at < 8; at++) {
+      a.place(at, "abcdefgh");
+      await tick(50);
+    }
+    await tick(250);
+    expect(platform.told.length).toBeLessThanOrEqual(3);
+    const before = platform.told.length;
+    await tick(10_000);
+    expect(platform.told.length).toBe(before + 1);
+
+    a.place(null, "");
+    await tick(250);
+    expect(platform.told.at(-1)).toBeNull();
+    const gone = platform.told.length;
+    await tick(30_000);
+    expect(platform.told.length).toBe(gone);
+    await a.leave();
+    await b.leave();
+  });
+
+  it("takes a caret away as its screen leaves, or says nothing for long", async () => {
+    const { a, b, seen } = await two("abc");
+    a.place(1, "abc");
+    await tick();
+    await a.leave();
+    expect(seen.at(-1)).toEqual([]);
+
+    const c: LiveCursor["cursor"] = {
+      connection: "c",
+      name: "Jun",
+      color: 2,
+      at: null,
+    };
+    const platform = new Platform("abc");
+    const d = await openLive(platform.calls(), "acme", "p", quick);
+    let held: number[] = [];
+    d.onCursors((cursors) => (held = cursors.map((x) => x.at)));
+    const [follow] = platform.follows.keys();
+    const at = b64(
+      Y.encodeRelativePosition(
+        Y.createRelativePositionFromTypeIndex(
+          platform.doc.getText("content"),
+          2,
+        ),
+      ),
+    );
+    platform.screens.get(follow)!({ follow, cursor: { ...c, at } });
+    expect(held).toEqual([2]);
+    await tick(30_000);
+    expect(held).toEqual([]);
+    await d.leave();
+    await b.leave();
+  });
+
+  it("drops a place it cannot read and goes on", async () => {
+    const platform = new Platform("abc");
+    const a = await openLive(platform.calls(), "acme", "p", quick);
+    let held: string[] = [];
+    a.onCursors((cursors) => (held = cursors.map((c) => c.id)));
+    const [follow] = platform.follows.keys();
+    const hear = platform.screens.get(follow)!;
+    for (const [connection, at] of [
+      ["not base64", "%%%"],
+      ["no position", b64(new Uint8Array([250, 250, 250]))],
+      ["empty", b64(new Uint8Array([0]))],
+    ])
+      hear({ follow, cursor: { connection, name: "x", color: 0, at } });
+    expect(held).toEqual([]);
+
+    platform.botWrites("abcd");
+    await tick();
+    expect(a.text()).toBe("abcd");
+    await a.leave();
+  });
+
+  it("stops telling a platform that has no such call", async () => {
+    const { platform, a, b } = await two("abc");
+    platform.deaf = 404;
+    a.place(1, "abc");
+    await tick();
+    a.place(2, "abc");
+    await tick(30_000);
+    expect(platform.told.length).toBe(1);
+    await a.leave();
+    await b.leave();
+  });
+});
+
+describe("a stream that is cut", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is opened again after a wait that grows and differs by screen", async () => {
+    const platform = new Platform("a");
+    const waited: number[] = [];
+    let random = 0;
+    vi.spyOn(Math, "random").mockImplementation(() => random);
+    const a = await openLive(platform.calls(), "acme", "p", async (ms) => {
+      waited.push(ms);
+    });
+    const cut = async () => {
+      for (const ended of platform.ended)
+        ended([...platform.follows.keys()][0]);
+      await settle();
+    };
+    for (let i = 0; i < 4; i++) await cut();
+    random = 1;
+    await cut();
+
+    // The least of each wait, which doubles up to the most, and then
+    // the most of one.
+    expect(waited).toEqual([2000, 4000, 7500, 7500, 15000]);
+    await a.leave();
   });
 });

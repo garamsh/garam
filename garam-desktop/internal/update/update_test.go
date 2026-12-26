@@ -45,7 +45,9 @@ type world struct {
 	files map[string][]byte
 	// answer, where set, answers the archive in place of the storage.
 	answer http.HandlerFunc
-	asked  []string
+	// answerPackage does the same for a package.
+	answerPackage http.HandlerFunc
+	asked         []string
 }
 
 func newWorld(t *testing.T) *world {
@@ -64,6 +66,8 @@ func newWorld(t *testing.T) *world {
 			http.NotFound(rw, r)
 		case w.answer != nil && strings.HasSuffix(r.URL.Path, ".tar.gz"):
 			w.answer(rw, r)
+		case w.answerPackage != nil && strings.HasSuffix(r.URL.Path, ".deb"):
+			w.answerPackage(rw, r)
 		default:
 			http.ServeContent(rw, r, "", now, bytes.NewReader(content))
 		}

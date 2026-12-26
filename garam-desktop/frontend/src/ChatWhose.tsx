@@ -1,5 +1,6 @@
+import { ChatWhose as SharedChatWhose } from "@garam/design/chat/list";
+
 import { useT } from "./i18n";
-import { Mark } from "./OrgFilter";
 
 // Whose a chat is: an organization and the teams the bot is in there,
 // or the person's own where no organization is named.
@@ -23,29 +24,21 @@ export function ChatWhose({
   const [first, ...others] = teams;
   const more = others.length + moreTeams;
   return (
-    <>
-      {org ? (
-        <Mark org={org} />
-      ) : (
-        <span
-          aria-hidden
-          className="flex size-3.5 shrink-0 items-center justify-center rounded-sm bg-foreground/14 text-badge font-semibold"
-        >
-          {[...t("shell.you")][0]}
-        </span>
-      )}
-      <span className="truncate">
-        {doing ??
-          (org
-            ? [
-                org.name,
-                first,
-                more > 0 && t("chat.moreTeams", { count: String(more) }),
-              ]
-                .filter(Boolean)
-                .join(" ")
-            : t("chat.myBot"))}
-      </span>
-    </>
+    <SharedChatWhose
+      org={org}
+      you={t("shell.you")}
+      line={
+        doing ??
+        (org
+          ? [
+              org.name,
+              first,
+              more > 0 && t("chat.moreTeams", { count: String(more) }),
+            ]
+              .filter(Boolean)
+              .join(" ")
+          : t("chat.myBot"))
+      }
+    />
   );
 }

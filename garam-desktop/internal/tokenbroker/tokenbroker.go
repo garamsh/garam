@@ -44,6 +44,9 @@ const (
 	// maxMessage bounds a request: a connection, a Sandbox and a principal
 	// of at most 1024 bytes.
 	maxMessage = 16 << 10
+	// endWait bounds the end of the broker, within which an app that hands
+	// over lets go of its work.
+	endWait = 5 * time.Second
 	// requestTimeout bounds one call to garam. The gateway waits on it and
 	// asks again itself.
 	requestTimeout = 10 * time.Second
@@ -189,13 +192,20 @@ func (b *Broker) Serve(ctx context.Context, path string) error {
 	}
 	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxMessage))
 	tokenv1.RegisterTokenBrokerServer(srv, b)
+	ended := make(chan struct{})
 	go func() {
+		defer close(ended)
 		<-ctx.Done()
-		srv.Stop()
+		// The questions in hand are answered: the app that follows this
+		// one takes the next.
+		late := time.AfterFunc(endWait, srv.Stop)
+		defer late.Stop()
+		srv.GracefulStop()
 	}()
 	if err := srv.Serve(l); err != nil && ctx.Err() == nil {
 		return fmt.Errorf("serve the token broker: %w", err)
 	}
+	<-ended
 	return nil
 }
 

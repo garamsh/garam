@@ -389,12 +389,11 @@ Responsibility documents:
 - [desktop-hub.md](./desktop-hub.md) — the desktop app's local hub:
   participants, a bot's creation, chat, mail and the permission check,
   products, connectors, automations, documents and the organizations
-  a PC joined; not yet built
+  of the signed-in account; not yet built
 - [desktop-update.md](./desktop-update.md) — how an installed garam
   moves to a newer version while its bots go on working: each bot's
   runner, the versions on disk and their launcher, what is checked, and
-  how a version that does not start is undone; built but for
-  the keeper of `sluice` and the system part
+  how a version that does not start is undone
 - [screen-targets.md](./screen-targets.md) — how a bot works a
   browser, a phone or a desktop through the `screen` tools, who
   watches, takes over and stops it, and what each placement needs;
@@ -1866,7 +1865,8 @@ ADRs:
   "registered" since 0249), and the current organization the core
   keeps; leaving forgets the row and keeps the PC's bots and documents;
   amends ADR-0219 decision 3 in part; accepted, built in part (#2481;
-  the organization's mail to the representative is #2501)
+  the organization's mail to the representative is #2501); joining and
+  leaving are superseded in part by 0434
 - [0226](./adr/0226-a-bot-runs-on-the-engine-its-owner-picks-from-the-desktop-cores-catalog-and-a-change-of-engine-carries-the-conversation-by-a-hand-off-file.md)
   — the desktop core holds the catalog of engines a bot runs on (Claude
   Code, Codex, opencode, Google Antigravity, pi), each with its program,
@@ -2182,7 +2182,8 @@ ADRs:
   table of the documents they made; the lists show the organization of a
   mail or document, the scope of a folder and who is editing; an open of a registered bot's
   document is traced and leaving an organization ends its registrations;
-  amends 0264; accepted (#2808, #2831, #2481)
+  amends 0264; accepted (#2808, #2831, #2481); leaving on this PC only
+  is superseded by 0434
 - [0271](./adr/0271-admin-holds-an-overview-members-bots-and-requests-and-people-is-a-directory-of-the-organizations-people-and-bots.md)
   — Admin lists Overview, Members, Bots and Requests, each a section of
   its own, and People is a directory of the organization's people and
@@ -3145,3 +3146,8 @@ ADRs:
   always read and the body on demand; it says only when to use what, and is
   kept only where a trial with and without it comes out better; adds to
   0386 and 0429; accepted, not built
+- [0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md)
+  — the desktop lists every organization of the signed-in account; a
+  person neither joins one on a PC nor takes one off it; a bot its owner
+  cut off that way stays cut off until they start it; supersedes in part
+  0225 and 0270; accepted, built

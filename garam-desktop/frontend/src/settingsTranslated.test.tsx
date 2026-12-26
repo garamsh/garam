@@ -69,7 +69,7 @@ test("joining an organization is in Korean", () => {
   expect(
     screen.getByRole("heading", { name: "조직 참여 또는 만들기" }),
   ).toBeTruthy();
-  expect(screen.getByText("조직에 참여하려면 로그인해야 합니다.")).toBeTruthy();
+  expect(screen.getByText("조직을 보려면 로그인해 주세요.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "로그인" })).toBeTruthy();
 });
 

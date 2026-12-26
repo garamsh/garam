@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import type { Presence } from "./teamCore";
 import type { Core } from "./place";
 import { answeredInTime } from "./tasks";
 
@@ -7,7 +8,7 @@ import { answeredInTime } from "./tasks";
 const HOLDS_MS = 90_000;
 
 // How the members and bots of an organization stand, by GRN.
-export type Standing = ReadonlyMap<string, string>;
+export type Standing = ReadonlyMap<string, Presence>;
 
 // What each organization's members and bots last reported, each asked
 // again every so often and taken as it answers, so one that is slow
@@ -42,7 +43,7 @@ export function useOrgPresence(
           (list) => {
             if (!current) return;
             const standing = new Map(
-              list.map((one) => [one.who, one.status] as const),
+              list.map((one) => [one.who, one] as const),
             );
             setRead((was) => new Map(was).set(org, standing));
             clearTimeout(expiry.current.get(org));

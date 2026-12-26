@@ -482,11 +482,23 @@ func TestSandbox_ReachesNoOtherWorkspacesFolderByPath(t *testing.T) {
 // gateway's control socket, which would let it set its own table, not the desktop's token broker,
 // which would let it ask for any bot's app connection token (garam ADR-0346 decision 1), and not its
 // own Bot's either, which it reaches through its proxy alone. Through its proxy it reaches its own
-// Bot's destinations and not another's (bot ADR 0096 decision 5).
+// Bot's destinations and not another's (bot ADR 0096 decision 5). The same holds for the sockets of
+// the gateway's release before the one in use, which the desktop runs beside it for a while.
 func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 	requireSandbox(t)
 	cfg := testConfig(t)
 	gateway := outsideTmp(t)
+	inUse, before := filepath.Join(gateway, "a1b2c3"), filepath.Join(gateway, "0a0b0c")
+	for _, dir := range []string{inUse, before} {
+		if err := os.MkdirAll(egresssocket.Sockets(dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join("a1b2c3", "sock"), egresssocket.Sockets(gateway)); err != nil {
+		t.Fatal(err)
+	}
+	fakeGateway(t, before, "alpha", "")
+	fakeGateway(t, before, "beta", "")
 	alpha := fakeGateway(t, gateway, "alpha", "")
 	beta := fakeGateway(t, gateway, "beta", "")
 	if err := egresssocket.WriteHosts(gateway, "alpha", []string{"alpha.example.com"}); err != nil {
@@ -496,7 +508,10 @@ func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 	if err := egresssocket.WriteHosts(gateway, "beta", []string{"203.0.113.7"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{egresssocket.Control(gateway), egresssocket.TokenBroker(gateway)} {
+	keeper, asked := filepath.Join(before, "keeper"), filepath.Join(gateway, "app-broker")
+	for _, path := range []string{
+		egresssocket.Control(gateway), egresssocket.TokenBroker(gateway), egresssocket.Control(before), egresssocket.TokenBroker(before), keeper, asked,
+	} {
 		l, err := net.Listen("unix", path)
 		if err != nil {
 			t.Fatal(err)
@@ -541,6 +556,16 @@ func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 		"the gateway's folder":  egresssocket.Sockets(gateway),
 		"beta's egress folder":  filepath.Join(cfg.egressDir("beta"), egressSocketName),
 		"beta's control socket": cfg.controlSocket("beta"),
+
+		"the control socket in use, by its own path": egresssocket.Control(inUse),
+		"beta's LLM socket, by its own path":         egresssocket.LLM(inUse, "beta"),
+		"beta's proxy socket of before":              egresssocket.Proxy(before, "beta"),
+		"its own proxy socket of before":             egresssocket.Proxy(before, "alpha"),
+		"its own LLM socket of before":               egresssocket.LLM(before, "alpha"),
+		"the control socket of before":               egresssocket.Control(before),
+		"the token broker of before":                 egresssocket.TokenBroker(before),
+		"the gateway's keeper":                       keeper,
+		"the desktop's token broker":                 asked,
 	} {
 		if code, out := run(t, p, "alpha", guestHelperPath, "unix-connect", path); code == 0 {
 			t.Errorf("alpha connects to %s at %s: exit 0, want a refusal; it printed %q", name, path, out)
@@ -551,8 +576,10 @@ func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 	if code, out := run(t, p, "alpha", guestHelperPath, "unix-connect", egressMount+"/"+egressSocketName); code != 0 {
 		t.Fatalf("alpha connects to its own proxy's socket: exit %d: %s", code, out)
 	}
-	if code, out := run(t, p, "alpha", "ls", egresssocket.Sockets(gateway)); code == 0 {
-		t.Errorf("alpha lists the gateway's folder: exit 0, want a refusal; it printed %q", out)
+	for _, dir := range []string{egresssocket.Sockets(gateway), gateway, inUse, before, egresssocket.Sockets(before)} {
+		if code, out := run(t, p, "alpha", "ls", dir); code == 0 {
+			t.Errorf("alpha lists %s of the gateway's: exit 0, want a refusal; it printed %q", dir, out)
+		}
 	}
 	if code, out := run(t, p, "alpha", guestHelperPath, "egress-connect", "alpha.example.com:443"); code != 0 {
 		t.Fatalf("alpha reaches its own Bot's destination through its proxy: exit %d: %s", code, out)

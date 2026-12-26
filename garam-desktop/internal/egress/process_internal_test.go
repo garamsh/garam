@@ -131,7 +131,7 @@ func TestProcessKeep_StartsTheGatewayAgainWhenItExits(t *testing.T) {
 	dir, err := os.MkdirTemp("", "egk")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	p := NewProcess(self, dir, slog.New(slog.DiscardHandler))
+	p := NewProcess(self, dir, dir, slog.New(slog.DiscardHandler))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	var starts, again atomic.Int32
@@ -158,7 +158,7 @@ func TestProcessKeep_StartsTheGatewayAgainWhenItExits(t *testing.T) {
 func TestProcessKeep_StopsWithTheContextWhereTheGatewayCannotStart(t *testing.T) {
 	restartAfter, restartMax = 10*time.Millisecond, 10*time.Millisecond
 	t.Cleanup(func() { restartAfter, restartMax = time.Second, time.Minute })
-	p := NewProcess(filepath.Join(t.TempDir(), "missing"), t.TempDir(), slog.New(slog.DiscardHandler))
+	p := NewProcess(filepath.Join(t.TempDir(), "missing"), t.TempDir(), t.TempDir(), slog.New(slog.DiscardHandler))
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 	finished := make(chan struct{})

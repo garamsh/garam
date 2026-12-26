@@ -39,7 +39,7 @@ const joined = (over: Partial<Joined> = {}): Joined => ({
 const overviewOf = (over: Partial<Overview> = {}): Overview => ({
   current: "o1",
   joined: [joined()],
-  joinable: [],
+  unread: false,
   signedIn: true,
   keyringLocked: false,
   owner: "Sam",
@@ -109,59 +109,14 @@ function leave(over: Parameters<typeof stubCore>[0] = {}) {
   return { core, changed };
 }
 
-// Opens ⋯ and picks the one thing in it.
-async function removeFromPC() {
-  fireEvent.pointerDown(
-    await screen.findByRole("button", { name: "More for Acme" }),
-    { button: 0, ctrlKey: false },
-  );
-  fireEvent.click(
-    await screen.findByRole("menuitem", { name: "Remove from this PC" }),
-  );
-}
-
-test("leaving is one red button, and ⋯ holds only Remove from this PC", async () => {
+test("leaving is one red button, with nothing that only forgets it here", async () => {
   leave();
 
   const leaveButton = await screen.findByRole("button", {
     name: "Leave Acme",
   });
   expect(leaveButton.dataset.variant).toBe("destructive");
-  fireEvent.pointerDown(screen.getByRole("button", { name: "More for Acme" }), {
-    button: 0,
-    ctrlKey: false,
-  });
-  const items = within(await screen.findByRole("menu")).getAllByRole(
-    "menuitem",
-  );
-  expect(items.map((item) => item.textContent)).toEqual([
-    "Remove from this PC",
-  ]);
-});
-
-test("removes it from this PC only once confirmed", async () => {
-  const leaveOrganization = vi.fn(async () => {});
-  const leaveMembership = vi.fn(async () => {});
-  const { changed } = leave({ leaveOrganization, leaveMembership });
-  await removeFromPC();
-
-  expect(
-    within(await screen.findByRole("alertdialog")).getByText(
-      "You stay a member. This PC’s bots and documents stay.",
-    ),
-  ).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(leaveOrganization).not.toHaveBeenCalled();
-  await removeFromPC();
-  fireEvent.click(
-    within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Remove",
-    }),
-  );
-
-  await vi.waitFor(() => expect(leaveOrganization).toHaveBeenCalledWith("o1"));
-  await vi.waitFor(() => expect(changed).toHaveBeenCalled());
-  expect(leaveMembership).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "More for Acme" })).toBeNull();
 });
 
 test("leaves the membership only once confirmed, then this PC forgets it", async () => {
@@ -227,12 +182,11 @@ test("leaves the membership once however often confirm is clicked", async () => 
   expect((confirm as HTMLButtonElement).disabled).toBe(true);
 });
 
-test("says it left but could not forget it here, and a retry only forgets", async () => {
+test("says it left where the list could not be changed, and reads it again", async () => {
   const leaveMembership = vi.fn(async () => {});
-  const leaveOrganization = vi
-    .fn<(id: string) => Promise<void>>()
-    .mockRejectedValueOnce(new Error("disk is full"))
-    .mockResolvedValue(undefined);
+  const leaveOrganization = vi.fn(async () => {
+    throw new Error("disk is full");
+  });
   const { changed } = leave({ leaveMembership, leaveOrganization });
   fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
   fireEvent.click(
@@ -242,39 +196,18 @@ test("says it left but could not forget it here, and a retry only forgets", asyn
   );
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "You left Acme, but this PC could not forget it: disk is full. Use ⋯ › “Remove from this PC” to forget it here.",
+    "You left Acme, but the list on this PC could not be changed: disk is full. Open the app again.",
   );
-  expect(changed).not.toHaveBeenCalled();
+  expect(changed).toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "Leave Acme" })).toBeNull();
-
-  await removeFromPC();
-  fireEvent.click(
-    within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Remove",
-    }),
-  );
-
-  await vi.waitFor(() => expect(changed).toHaveBeenCalled());
-  expect(leaveMembership).toHaveBeenCalledTimes(1);
-  expect(leaveOrganization).toHaveBeenCalledTimes(2);
 });
 
-test("joins an organization of the account from its page", async () => {
-  const joinOrganization = vi.fn(async (id: string) => joined({ id }));
-  const { changed } = show(
-    "join",
-    { joinOrganization },
-    overviewOf({
-      current: "",
-      joined: [],
-      joinable: [{ id: "o2", name: "Globex" }],
-    }),
+test("says the organizations could not be read where there is none to show", async () => {
+  show("join", {}, overviewOf({ current: "", joined: [], unread: true }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Your organizations could not be read. Check your connection and open the app again.",
   );
-
-  fireEvent.click(await screen.findByRole("button", { name: "Join" }));
-
-  await vi.waitFor(() => expect(joinOrganization).toHaveBeenCalledWith("o2"));
-  await vi.waitFor(() => expect(changed).toHaveBeenCalled());
 });
 
 test("makes an organization on garam.sh", async () => {
@@ -285,8 +218,9 @@ test("makes an organization on garam.sh", async () => {
     overviewOf({ current: "", joined: [] }),
   );
 
-  expect(await screen.findByText("No organization to join.")).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Create on garam.sh" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Create on garam.sh" }),
+  );
 
   await vi.waitFor(() =>
     expect(openLink).toHaveBeenCalledWith(
@@ -309,7 +243,7 @@ test("offers a signed-out person the sign-in alone", async () => {
   );
 
   expect(
-    await screen.findByText("Sign in to join an organization."),
+    await screen.findByText("Sign in to see your organizations."),
   ).toBeDefined();
   expect(screen.queryByRole("button", { name: /^Create/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
@@ -328,26 +262,6 @@ test("offers a signed-out person the sign-in alone", async () => {
     screen.getByRole("button", { name: "Create on garam.sh" }),
   ).toBeDefined();
   expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
-});
-
-test("shows the failure of a join", async () => {
-  show(
-    "join",
-    {
-      joinOrganization: async () => {
-        throw new Error("not a member");
-      },
-    },
-    overviewOf({
-      current: "",
-      joined: [],
-      joinable: [{ id: "o2", name: "Globex" }],
-    }),
-  );
-
-  fireEvent.click(await screen.findByRole("button", { name: "Join" }));
-
-  expect((await screen.findByRole("alert")).textContent).toBe("not a member");
 });
 
 test("opens joining an organization, on a page of its own, from the list of organizations", async () => {
@@ -414,4 +328,88 @@ test("offers a locked keyring its unlock in place of the sign-in", async () => {
   await waitFor(() => expect(changed).toHaveBeenCalledOnce());
   expect(unlockKeyring).toHaveBeenCalledOnce();
   expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+});
+
+test("lists the account's organizations in the menu once signed in", async () => {
+  const { App } = await import("./App");
+  const signedOut = organizationsOf([], "");
+  const listed = organizationsOf([acme], "o1");
+  let signedIn = false;
+  render(
+    <App
+      core={stubCore({
+        ...listed,
+        signedIn: async () => signedIn,
+        organizations: async () =>
+          await (signedIn ? listed : signedOut).organizations(),
+        finishSignIn: async () => {
+          signedIn = true;
+        },
+      })}
+    />,
+  );
+
+  await screen.findByRole("button", {
+    name: "Join or create an organization",
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  // The sign-in's own screen, whose button starts the browser sign-in.
+  await screen.findByRole("button", { name: "Not now" });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+  expect(
+    await screen.findByRole("button", { name: "Acme, switch organization" }),
+  ).toBeDefined();
+});
+
+// The sign-in was found lapsed by the organizations alone, so nothing
+// else on the screen changes with the next one.
+test("reads the organizations at once after a sign-in with no sign-out", async () => {
+  const { App } = await import("./App");
+  const signedOut = organizationsOf([], "");
+  const listed = organizationsOf([acme], "o1");
+  let finished = false;
+  render(
+    <App
+      core={stubCore({
+        ...listed,
+        signedIn: async () => true,
+        organizations: async () =>
+          finished
+            ? await listed.organizations()
+            : { ...(await signedOut.organizations()), signedIn: false },
+        finishSignIn: async () => {
+          finished = true;
+        },
+      })}
+    />,
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Join or create an organization",
+    }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+  await screen.findByRole("button", { name: "Not now" });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+  expect(
+    await screen.findByRole("button", { name: "Acme, switch organization" }),
+  ).toBeDefined();
+});
+
+test("reads the organizations again on coming back to the window", async () => {
+  const { App } = await import("./App");
+  const organizations = vi.fn(organizationsOf([acme], "o1").organizations);
+  render(<App core={stubCore({ organizations })} />);
+  await screen.findByRole("button", { name: "Acme, switch organization" });
+  const read = organizations.mock.calls.length;
+
+  fireEvent.focus(window);
+
+  await vi.waitFor(() =>
+    expect(organizations.mock.calls.length).toBeGreaterThan(read),
+  );
 });

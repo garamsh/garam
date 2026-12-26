@@ -11,10 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/garamsh/sluice/egressapi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/egresssocket"
+	"github.com/garamsh/garam/garam-desktop/internal/egress"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	orgpolicysqlite "github.com/garamsh/garam/garam-desktop/internal/orgpolicy/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
@@ -283,6 +285,60 @@ func TestSyncGateway_WithALockedKeyringListsNoDroppedKeyAsComplete(t *testing.T)
 	assert.NotContains(t, o.listed, true)
 	assert.False(t, p.listed(t))
 	assert.Empty(t, p.models(t, "ann"))
+}
+
+// The gateway outlives the app that filled it, and the next app may
+// find the keyring locked.
+func TestTakeBack_WithALockedKeyringEmptiesTheGatewayAnAppBeforeFilled(t *testing.T) {
+	p := placeOf(t)
+	open, k, _ := restartable(t)
+	key := claude(t, open(p.gateway), "ann", "bob")
+	require.Len(t, p.holds(), 2)
+	k.locked = true
+	next := open(egress.New(p.dir))
+	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrKeyringLocked)
+	require.Len(t, p.holds(), 2, "nothing was taken back yet")
+
+	require.NoError(t, next.TakeBack(t.Context(), key.ID, "ann"))
+	assert.Empty(t, p.holds())
+	k.locked = false
+	require.NoError(t, next.SyncGateway(t.Context()))
+	assert.Len(t, p.holds(), 1, "bob has it still")
+
+	require.NoError(t, next.Give(t.Context(), key.ID, "ann"))
+	k.locked = true
+	next = open(egress.New(p.dir))
+	p.off.Store(true)
+	require.ErrorIs(t, next.TakeBack(t.Context(), key.ID, "bob"), secret.ErrGateway, "it may hold it still")
+	p.off.Store(false)
+	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrKeyringLocked)
+	assert.Empty(t, p.holds())
+}
+
+// What an organization denies now goes from the gateway too where an
+// app before gave it, and not before the organization was asked.
+func TestSyncGateway_WithALockedKeyringEmptiesTheGatewayOfWhatIsDeniedNow(t *testing.T) {
+	p := placeOf(t)
+	open, k, _ := restartable(t)
+	denies, holds := false, []int{}
+	check := secret.WithCheck(func(_ context.Context, bot, _ string) (bool, time.Time, error) {
+		holds = append(holds, len(p.holds()))
+		return !denies || bot != "ann", time.Now().Add(time.Hour), nil
+	})
+	governs := secret.WithOrganizations(members{"ann"}.decides)
+	p.table.Store(&egressapi.Table{})
+	claude(t, open(p.gateway, check, governs), "ann", "bob")
+	require.Len(t, p.holds(), 2)
+	k.locked = true
+	next := open(egress.New(p.dir), check, governs)
+	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrKeyringLocked)
+	require.Len(t, p.holds(), 2, "control: both are allowed")
+
+	denies, holds = true, nil
+	next = open(egress.New(p.dir), check, governs)
+	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrKeyringLocked)
+	assert.Empty(t, p.holds())
+	assert.Equal(t, []int{2, 2}, holds)
 }
 
 // A gateway given no copy since the start holds none to take back.

@@ -26,7 +26,9 @@ policy service answers it.
    `applied` is what would be decided with the text in force: added to
    the policies that are on for a new policy, or in place of the named
    policy's default version. It is not the state of a policy saved and
-   left off.
+   left off. For a bot the two are what is decided where it acts on
+   its own, and for a bot a user owns `forOwner` adds what is decided
+   where it acts for that user, where that differs.
 3. **Each is `allow`, `deny` or `unknown`.** `unknown` is a decision
    that met a condition it had no value for, and is never shown as a
    denial. Where the action's context declares a value the request
@@ -37,13 +39,16 @@ policy service answers it.
    policy of the kind, read current. The resource is one of the
    organization's that the asker may read now. The subject is a person
    or a bot of the organization the asker may list. A replaced policy is
-   the organization's. Anything else, whether or not it exists, is one
-   404 with one message.
+   the organization's and one the asker may read. Every entity the text,
+   or the replaced policy, names is one the asker may read. Anything
+   else, whether or not it exists, is one 404 with one message.
 6. **The answer names no policy**, only the decisions.
 7. **A trial is recorded, or not answered.** The organization's audit
    holds it as a record of kind `trial`, naming who asked and both
    answers, apart from writes and denials, and without the text.
-8. **A trial shares the bound of a check**: 60 a minute for each person
+8. **An action a person takes only as a bot's owner is tried with a
+   bot.** A person as its subject is a 400.
+9. **A trial shares the bound of a check**: 60 a minute for each person
    between them, refused questions included.
 
 ## Consequences

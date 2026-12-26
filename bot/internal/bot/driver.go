@@ -787,6 +787,9 @@ func (d *Driver) note(events []agent.Event) {
 		}
 		if event.Type == agent.EventConversationStarted {
 			d.anew[event.Task] = true
+			if event.Task == d.run {
+				d.noteAnew()
+			}
 		}
 		if event.Type == agent.EventToolCall || event.Type == agent.EventToolResult {
 			d.acted[event.Task] = true
@@ -1028,13 +1031,24 @@ func filesNote(files []hosting.MessageFile) string {
 // rejects the message likewise, rather than run the task on another model.
 func (d *Driver) give(ctx context.Context) error {
 	task := agent.TaskRequest{ID: d.run, Input: d.current.Content.input()}
-	// Only a chat turn, and every task of a confined Bot (CONF-1), is of a conversation. An adapter before 0.13.0 refuses the member (WIRE-1), so its
-	// turns are each a conversation of their own, as they were.
-	if turn, ok := d.current.Content.(Chat); ok && releaseAtLeast(d.release, 0, 13) {
-		task.Conversation = turn.Conversation
+	record, err := d.record()
+	if err != nil {
+		return err
+	}
+	// A chat turn, a message whose client named its conversation, and every task of a confined Bot (CONF-1) are
+	// of a conversation. An adapter before 0.13.0 refuses the member (WIRE-1), so its turns are each a
+	// conversation of their own, as they were.
+	if releaseAtLeast(d.release, 0, 13) {
+		task.Conversation = record.Conversation
+		if turn, ok := d.current.Content.(Chat); ok {
+			task.Conversation = turn.Conversation
+		}
 	}
 	if d.cfg.Bot.Spec.Agent.Confined {
 		task.Conversation = confinedConversation
+	} else if record.Conversation != "" && task.Conversation == record.Conversation && releaseAtLeast(d.release, 0, 19) {
+		// An adapter before 0.19.0 refuses the member, and begins the conversation without it.
+		task.Earlier = record.Earlier
 	}
 	if releaseAtLeast(d.release, 0, 9) {
 		// Under a home the identifier is also the task's worktree and branch (HOME-3), so one that
@@ -1088,10 +1102,7 @@ func (d *Driver) give(ctx context.Context) error {
 	}
 	// An adapter before 0.18.0 refuses the member (WIRE-1), and gives no suggestion.
 	if releaseAtLeast(d.release, 0, 18) {
-		var err error
-		if task.Suggest, err = d.asksSuggestion(); err != nil {
-			return err
-		}
+		task.Suggest = d.current.suggest || d.cfg.Suggestions != nil && record.Suggest
 	}
 	body, err := json.Marshal(task)
 	if err != nil {
@@ -1111,7 +1122,7 @@ func (d *Driver) give(ctx context.Context) error {
 	if errors.As(err, &refused) && refused.Code == agent.CodeConflict && task.Conversation != "" {
 		// The adapter may hold the turn as an earlier process gave it, before garam or that process named
 		// conversations: it is the same turn, whose end is waited for as any other's.
-		task.Conversation, task.Suggest = "", false
+		task.Conversation, task.Earlier, task.Suggest = "", "", false
 		if body, err = json.Marshal(task); err != nil {
 			return err
 		}
@@ -1349,17 +1360,27 @@ type suggestionTaker interface {
 	suggested(m Message, text string) bool
 }
 
-// asksSuggestion reports whether the current message asks for a suggestion: its source says so, or, for
-// a message a daemon gave, the message's record does.
-func (d *Driver) asksSuggestion() (bool, error) {
-	if d.current.suggest || d.cfg.Records == nil || d.cfg.Suggestions == nil || !ValidTaskID(d.current.ID) {
-		return d.current.suggest, nil
+// record is the record of the current message, an empty one for a message no daemon gave.
+func (d *Driver) record() (MessageRecord, error) {
+	if d.cfg.Records == nil || !ValidTaskID(d.current.ID) {
+		return MessageRecord{}, nil
 	}
 	record, err := d.cfg.Records.Get(d.current.ID)
 	if errors.Is(err, ErrNoMessage) {
-		return false, nil
+		return MessageRecord{}, nil
 	}
-	return record.Suggest, err
+	return record, err
+}
+
+// noteAnew keeps that the conversation of the current message began with its task. A record that cannot be
+// written stops no task.
+func (d *Driver) noteAnew() {
+	if d.cfg.Records == nil || !ValidTaskID(d.current.ID) {
+		return
+	}
+	if err := d.cfg.Records.StartedConversation(d.current.ID); err != nil {
+		d.cfg.Logger.Error("that a conversation began anew was not kept; its message does not say so", "task", d.current.ID, "error", err)
+	}
 }
 
 // handSuggestion hands on the suggestion of a completed task, to the source that answers the message or

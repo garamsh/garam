@@ -15,26 +15,27 @@ func (s *session) conversation(name string) agenthome.Conversation {
 
 // openConversation opens a's ACP session for the next task of the conversation task names (CONV-1): the
 // session the home records, loaded, or a new one where it records none or the agent does not load it,
-// which it reports (CONV-2).
-func (s *session) openConversation(ctx context.Context, a *agent, task v1alpha1.TaskRequest, made agenthome.Task, model string, emit func(v1alpha1.Event)) error {
+// which it reports (CONV-2). It answers the input the conversation is to be given: that of the new one
+// begins with what the caller remembers of it (CONV-4).
+func (s *session) openConversation(ctx context.Context, a *agent, task v1alpha1.TaskRequest, made agenthome.Task, model string, emit func(v1alpha1.Event)) ([]v1alpha1.Input, error) {
 	kept := s.conversation(task.Conversation)
 	if id := kept.Session(); id != "" && a.loads {
 		err := s.loadSession(ctx, a, id, made, model)
 		var refusal *rpcError
 		if err == nil || !errors.As(err, &refusal) || refusal.Code == codeAuthRequired {
-			return err
+			return task.Input, err
 		}
 		s.cfg.Log.Warn("the agent could not continue a conversation; it is started anew", "task", task.ID, "code", refusal.Code)
 	}
 	if err := s.newSession(ctx, a, made.Dir, made.Prompt, model); err != nil {
-		return err
+		return nil, err
 	}
 	if err := kept.Keep(a.id); err != nil {
 		s.cfg.Log.Error("a conversation was not recorded; its next task starts it anew", "task", task.ID, "error", err)
 	}
 	emit(v1alpha1.Event{Type: v1alpha1.EventConversationStarted})
 
-	return nil
+	return task.Opening(), nil
 }
 
 // loadSession continues the session id. The agent replays it as updates, which are no task's events:

@@ -46,10 +46,11 @@ type Service interface {
 	StopAfterCurrent(name string) (v1alpha1.Entry, error)
 	// Activity is a Bot's activity (ACT-2).
 	Activity(name string) (v1alpha1.Activity, error)
-	// GiveMessage gives a Bot one message under id, its task's identifier (MSG-1), holds env, the
-	// variables its task's harness is given, in memory alone (MSG-9), and keeps files, which its task
-	// is given in the Bot's workspace, in the state directory until the message ends (MSG-10).
-	GiveMessage(name, id, content string, env map[string]string, files []v1alpha1.MessageFile, suggest bool) (v1alpha1.Message, error)
+	// GiveMessage gives a Bot one message under id, its task's identifier (MSG-1), holds the variables
+	// its task's harness is given in memory alone (MSG-9), and keeps its files, which its task is given
+	// in the Bot's workspace, and what was said earlier in its conversation in the state directory until
+	// the message ends (MSG-10, MSG-16).
+	GiveMessage(name, id string, given v1alpha1.NewMessage) (v1alpha1.Message, error)
 	// MessageFiles answers the files kept for the message id of the Bot name, none where it has none
 	// (interface 9's FILES-1). A message whose task is done has none, and its files are dropped.
 	MessageFiles(name, id string) ([]v1alpha1.MessageFile, error)
@@ -89,9 +90,9 @@ type Service interface {
 	// KeepsWorkspace reports whether a workspace of the Bot of the name and the identity uid may run on: the
 	// place holds the Bot and it is not stopped, or the place could not read which it holds.
 	KeepsWorkspace(name, uid string) bool
-	// EndForgottenMessages ends the messages whose records are to be removed and answers the
-	// identifiers their tasks may have run under and whether the adapter may run one still (MSG-13).
-	EndForgottenMessages(name string, ids []string) (runs []string, mayRun bool, err error)
+	// EndForgottenMessages ends the messages whose records are to be removed and answers what is to be
+	// removed of them (MSG-13).
+	EndForgottenMessages(name string, ids []string) (Forgotten, error)
 
 	// PutToolList gives the list of the MCP tools a Bot's controller-mode entry offers (TOOLS-1, TOOLS-2).
 	PutToolList(name, tool string, list v1alpha1.ToolList) (v1alpha1.ToolList, error)

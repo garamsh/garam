@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -75,4 +76,30 @@ func TestAdapter_ForgettingAConversationDeletesTheAgentsSession(t *testing.T) {
 	assert.Empty(t, left)
 	_, began := r.turn(oneChat, "two")
 	assert.True(t, began)
+}
+
+func TestAdapter_WhatWasSaidEarlierIsGivenOnlyWhereTheConversationBegins_CONV4(t *testing.T) {
+	for name, c := range map[string]struct {
+		env    []string
+		begins bool
+	}{
+		"an agent that loads one":  {},
+		"an agent that loads none": {env: []string{fakeNoLoad + "=1"}, begins: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := homeRig(t, t.TempDir(), c.env...)
+			r.start("s", r.spec)
+			prompt := func(task, earlier string) []string {
+				events := r.runWith("s", v1alpha1.TaskRequest{ID: task, Conversation: oneChat, Earlier: earlier, Input: []v1alpha1.Input{{Text: askEnv}}})
+				var seen agentSeen
+				require.NoError(t, json.Unmarshal([]byte(said(t, events)), &seen))
+				return seen.Prompt
+			}
+
+			assert.Equal(t, []string{"earlier: plum", askEnv}, prompt("one", "earlier: plum"))
+			second := prompt("two", "earlier: pear")
+			assert.Equal(t, c.begins, slices.Contains(second, "earlier: pear"))
+			assert.Equal(t, askEnv, second[len(second)-1])
+		})
+	}
 }

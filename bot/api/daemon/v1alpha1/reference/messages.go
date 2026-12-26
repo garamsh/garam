@@ -69,6 +69,11 @@ func (s *Server) putMessage(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, err.Error())
 		return
 	}
+	// The reference runs no engine, so it continues no conversation and keeps none of it (MSG-16).
+	if err := agent.CheckTurn(given.Conversation, given.Earlier); err != nil {
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, err.Error())
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.objects[v1alpha1.KindBot+"/"+bot]; !ok {

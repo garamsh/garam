@@ -1,6 +1,7 @@
 package v1alpha1_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -224,5 +225,32 @@ func TestTaskSame_ComparesTheConversation_CONV1(t *testing.T) {
 	}
 	if task.Same(other) || task.Same(none) {
 		t.Error("a task of another conversation, or of none, is the same")
+	}
+}
+
+func TestTaskSame_IgnoresWhatWasSaidEarlier_CONV4(t *testing.T) {
+	task := v1alpha1.TaskRequest{ID: "one", Conversation: "0b6f3f0e-5c1c-4a53-9d2e-1f7f6a0c1a11", Input: []v1alpha1.Input{{Text: "hello"}}}
+	with := task
+	with.Earlier = "the word was plum"
+
+	if !task.Same(with) {
+		t.Error("a task is another for what was said earlier")
+	}
+}
+
+func TestTaskCheck_BoundsWhatWasSaidEarlier_CONV4(t *testing.T) {
+	const conversation = "0b6f3f0e-5c1c-4a53-9d2e-1f7f6a0c1a11"
+	check := func(conversation, earlier string) error {
+		return v1alpha1.TaskRequest{ID: "one", Conversation: conversation, Earlier: earlier, Input: []v1alpha1.Input{{Text: "hello"}}}.Check()
+	}
+
+	if err := check(conversation, strings.Repeat("a", v1alpha1.MaxEarlierBytes)); err != nil {
+		t.Errorf("the most it may be is refused: %v", err)
+	}
+	if check(conversation, strings.Repeat("a", v1alpha1.MaxEarlierBytes+1)) == nil {
+		t.Error("more is taken")
+	}
+	if check("", "the word was plum") == nil {
+		t.Error("it is taken with no conversation")
 	}
 }

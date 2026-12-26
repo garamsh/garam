@@ -1424,3 +1424,56 @@ func TestDriver_HandsOnTheSuggestionOfAMessageWhoseRecordAsksForOne(t *testing.T
 		})
 	}
 }
+
+func TestDriver_GivesAMessagesConversationAndWhatWasSaidEarlier_MSG16(t *testing.T) {
+	const chat = "KRUGKIDROVUWG2ZAMJZG653OEB"
+	for name, c := range map[string]struct {
+		release      string
+		conversation string
+		earlier      string
+		started      bool
+	}{
+		"an adapter of this release":             {agent.SpecRelease, chat, "the word was plum", true},
+		"a 0.18.0 adapter takes no earlier":      {"0.18.0", chat, "", true},
+		"a 0.12.0 adapter takes no conversation": {"0.12.0", "", "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := startAdapter(t)
+			p.release.Store(&c.release)
+			inbox := t.TempDir()
+			records := bot.NewMessageRecords(t.TempDir())
+			for _, id := range []string{"task-1", "task-2", "task-3"} {
+				require.NoError(t, records.Create(id, time.Now()))
+				if id != "task-3" {
+					require.NoError(t, records.TurnOf(id, chat, "the word was plum"))
+				}
+				writeFile(t, filepath.Join(inbox, id), "work")
+			}
+			waits := &sleeps{}
+			logger := slog.New(slog.NewTextHandler(&logs{}, nil))
+			driver, err := bot.NewDriver(bot.DriverConfig{
+				Bot: driverBot(agentfake.Harness), Place: p, Records: records, Sleep: waits.sleep, Logger: logger,
+				Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+			})
+			require.NoError(t, err)
+			runUntilCleanup(t, driver)
+			require.Eventually(t, func() bool { return driver.Status().Completed == 3 }, 5*time.Second, time.Millisecond)
+
+			given := p.tasksGiven()
+			require.Len(t, given, 3)
+			assert.Equal(t, c.conversation, given[0].Conversation)
+			assert.Equal(t, c.conversation, given[1].Conversation)
+			assert.Empty(t, given[2].Conversation, "a message of no conversation, as a mail or a task, is one of its own")
+			first, err := records.Get("task-1")
+			require.NoError(t, err)
+			second, err := records.Get("task-2")
+			require.NoError(t, err)
+			assert.Equal(t, c.started, first.ConversationStarted)
+			assert.False(t, second.ConversationStarted)
+			assert.Empty(t, first.Earlier)
+			if c.earlier != "" {
+				assert.Contains(t, p.events()[1].Text, c.earlier)
+			}
+		})
+	}
+}

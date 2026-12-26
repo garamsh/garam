@@ -674,6 +674,35 @@ test("a message whose task ran again from its start says so in one line", () => 
   expect(screen.queryByText("Started again")).toBeNull();
 });
 
+test("a message its bot forgot the older chat with says so in one line", () => {
+  const draw = (forgot?: boolean) =>
+    render(
+      <Transcript
+        entries={
+          [
+            {
+              id: "1",
+              sender: "me",
+              recipient: "jin",
+              body: "hi",
+              task: "done",
+              forgot,
+            },
+          ] as never
+        }
+        left="jin"
+        names={(id) => id}
+      />,
+    );
+  const line = "The bot no longer remembers the older part of this chat";
+
+  draw(true);
+  expect(screen.getByText(line)).toBeDefined();
+  cleanup();
+  draw();
+  expect(screen.queryByText(line)).toBeNull();
+});
+
 test("a message that waits for a model key or its engine says so in one line", () => {
   for (const [reason, line] of Object.entries({
     modelKeysUnlisted: "Waiting: the keys can’t be read yet",

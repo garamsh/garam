@@ -3202,3 +3202,9 @@ ADRs:
   gateway once the owner's limit is reached, a little over two minutes
   later at the latest; the limit of requests a minute goes; supersedes
   0304 and 0314 in part; accepted
+- [0446](./adr/0446-the-owners-chat-with-a-bot-on-their-pc-is-one-conversation-and-goes-on-from-the-chats-latest-messages-where-the-engine-cannot.md)
+  — the owner's own words in a chat with a bot on their PC are turns of
+  one conversation, under a random name, and nothing from outside is;
+  where the engine cannot go on, it is given the chat's latest messages
+  as material; deleting words deletes the engine's whole record of it;
+  adds to 0413 and 0418; accepted

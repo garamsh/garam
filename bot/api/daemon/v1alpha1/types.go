@@ -392,6 +392,12 @@ type NewMessage struct {
 	Environment map[string]string `json:"environment,omitempty"`
 	// Files are the files the Bot's task is given with the message, each whole (MSG-10). Since 0.12.0.
 	Files []MessageFile `json:"files,omitempty"`
+	// Conversation names the conversation the message is the next turn of, in the client's own random
+	// name; empty, the message is a conversation of its own (MSG-16). Since 0.46.0.
+	Conversation string `json:"conversation,omitempty"`
+	// Earlier is what was said in the conversation before, which the harness is given where the
+	// conversation begins with this message (MSG-16). Since 0.46.0.
+	Earlier string `json:"earlier,omitempty"`
 }
 
 // MessageFile is one file a message carries (MSG-10). Data is base64 in JSON.
@@ -429,6 +435,9 @@ type Message struct {
 	// Restarted says that the task ran again from its start, for what it was running in is gone (MSG-15).
 	// Since 0.43.0.
 	Restarted bool `json:"restarted,omitempty"`
+	// ConversationStarted says that the message's conversation began with it: the Bot held nothing of
+	// the conversation, or could not continue it (MSG-16). Since 0.46.0.
+	ConversationStarted bool `json:"conversationStarted,omitempty"`
 }
 
 // MaxForgotten is the most messages one request forgets (MSG-13). Since 0.32.0.

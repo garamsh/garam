@@ -47,7 +47,7 @@ function Line({ port, org, id, pageVersion }: Props) {
       )}
       {differs && (
         <div className={SETTINGS_BOX}>
-          <div className="flex flex-wrap items-center gap-3 px-4.5 py-3">
+          <div className="flex flex-wrap items-center gap-3 py-3 pr-3 pl-4">
             <p className="min-w-0 flex-1 basis-40 text-sm">
               {/* A skill switched off gives bots no version. */}
               {skill.on
@@ -56,7 +56,7 @@ function Line({ port, org, id, pageVersion }: Props) {
             </p>
             {versions && draft && (
               <Button
-                className={cn("h-9.5", INK)}
+                className={cn("h-9.5 rounded-row px-4 font-[550]", INK)}
                 onClick={() => setApplying(true)}
               >
                 {t("skills.toBots")}

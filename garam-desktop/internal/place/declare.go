@@ -299,7 +299,8 @@ func standardClass() v1alpha1.WorkspaceClass {
 // place that holds it, from a file or from the app, is left as it is;
 // one without the standard class gets it. Another size that is missing
 // is ErrNoClass. A bot that names no class needs none, and neither does
-// a daemon that holds no such kind and answers that it does not know it.
+// a daemon that holds no such kind and answers that it does not know
+// it.
 func (c *Client) ensureClass(ctx context.Context, name string) error {
 	if name == "" {
 		return nil

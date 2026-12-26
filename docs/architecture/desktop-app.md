@@ -1133,8 +1133,9 @@ keyring, and calls the connectors' servers itself.
   ([ADR-0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)):
   called drawers until
   ([ADR-0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)),
-  whose folders at any depth and as the menu's sections are decided and
-  not built: the core marks, keeps and orders them in both spaces, the tree makes
+  whose folders as the menu's sections are decided and not built: a
+  folder stands at any depth but under a file or a page garam keeps, the
+  core marks, keeps and orders them in both spaces, the tree makes
   one and takes files let go on its row, a file under a page is no row,
   "Move…" and the trash stand in a list's rows, and a move says what it
   changed. An organization's pages are read as one tree, a level at a

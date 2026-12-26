@@ -48,10 +48,11 @@ export function Create(space: string, parent: string, after: string): $Cancellab
 }
 
 /**
- * CreateFolder makes a blank folder at the top after the sibling after.
+ * CreateFolder makes a blank folder under parent, the top where empty,
+ * after the sibling after.
  */
-export function CreateFolder(space: string, after: string): $CancellablePromise<document$0.CoworkPage> {
-    return $Call.ByID(1937963733, space, after);
+export function CreateFolder(space: string, parent: string, after: string): $CancellablePromise<document$0.CoworkPage> {
+    return $Call.ByID(1937963733, space, parent, after);
 }
 
 /**

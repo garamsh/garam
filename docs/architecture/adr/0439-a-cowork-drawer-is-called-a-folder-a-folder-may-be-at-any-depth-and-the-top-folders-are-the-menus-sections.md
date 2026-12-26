@@ -91,8 +91,9 @@ sauce decided both: the word, and the left menu.
     reorders from the keyboard and "Move…" picks the place, which
     replaces "Move in" and "Move out".
 
-The names (1 to 5) are built. Decisions 6 to 13 are not; garam-server's
-part of them is its ADR-0429.
+The names (1 to 5) and folders at any depth (6 and 7) are built in this
+repository. Decisions 8 to 13 are not; garam-server's part of them is its
+ADR-0429.
 
 ## Rejected alternatives
 

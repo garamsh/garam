@@ -30,7 +30,7 @@ type PageStore interface {
 	RevertPage(ctx context.Context, editor, id string, version int, under bool) (document.CoworkPage, error)
 	TakeBackPage(ctx context.Context, editor, id, who string, since int) (document.CoworkPage, error)
 	QueryPageView(ctx context.Context, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error)
-	CreateFolder(ctx context.Context, author, after string) (document.CoworkPage, error)
+	CreateFolder(ctx context.Context, author, parent, after string) (document.CoworkPage, error)
 	SearchPages(ctx context.Context, under, query string) ([]document.CoworkPage, error)
 	// Locked is why the Cowork takes no writing, nil where it is open,
 	// Unlock asks the keychain for its key again, and Damaged names the
@@ -58,7 +58,7 @@ type OrgPages interface {
 	OrgRevertPage(ctx context.Context, org, id string, version int, under bool) (document.CoworkPage, error)
 	OrgTakeBackPage(ctx context.Context, org, id, who string, since int) (document.CoworkPage, error)
 	OrgQueryPageView(ctx context.Context, org, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error)
-	OrgCreateFolder(ctx context.Context, org, after string) (document.CoworkPage, error)
+	OrgCreateFolder(ctx context.Context, org, parent, after string) (document.CoworkPage, error)
 	OrgSearchPages(ctx context.Context, org, under, query string) ([]document.CoworkPage, error)
 }
 
@@ -192,13 +192,14 @@ func (s *CoworkPageService) Create(ctx context.Context, space, parent, after str
 	})
 }
 
-// CreateFolder makes a blank folder at the top after the sibling after.
-func (s *CoworkPageService) CreateFolder(ctx context.Context, space, after string) (document.CoworkPage, error) {
+// CreateFolder makes a blank folder under parent, the top where empty,
+// after the sibling after.
+func (s *CoworkPageService) CreateFolder(ctx context.Context, space, parent, after string) (document.CoworkPage, error) {
 	if space != "" {
-		return s.orgs.OrgCreateFolder(ctx, space, after)
+		return s.orgs.OrgCreateFolder(ctx, space, parent, after)
 	}
 	return s.written(func() (document.CoworkPage, error) {
-		return s.own.CreateFolder(ctx, participant.OwnerID, after)
+		return s.own.CreateFolder(ctx, participant.OwnerID, parent, after)
 	})
 }
 

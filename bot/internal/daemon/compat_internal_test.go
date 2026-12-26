@@ -632,3 +632,17 @@ func TestAPoolIsTakenAndAnswered(t *testing.T) {
 		assert.NotContains(t, string(assigned.Bot), `"pool"`, "the host child is given the new form")
 	}
 }
+
+// A Bot written with another class is a changed Bot, whose host child takes it anew.
+func TestAnotherClassIsAnotherGeneration(t *testing.T) {
+	p := newOldPlace(t)
+	svc := p.start(t)
+	generation := func() int64 { return svc.(*service).objects["Bot/fay"].value.GetGeneration() }
+	putHome(t, svc, "fay", `{"class":"standard","lifetime":"Bot"}`, "")
+	putHome(t, svc, "fay", `{"class":"standard","lifetime":"Bot"}`, "")
+	require.Equal(t, int64(1), generation(), "control: the same Bot is not")
+
+	putHome(t, svc, "fay", `{"class":"container","lifetime":"Bot"}`, "")
+
+	assert.Equal(t, int64(2), generation())
+}

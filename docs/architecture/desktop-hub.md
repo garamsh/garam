@@ -936,6 +936,11 @@ once the registered bot's record carries the value (#2779;
   organization applied to the whole of it or to a team it is in, a
   seat's only what its owner accepted. A row opens the text the bot is
   given.
+- **The hub gives garam's own skill** beside them, to the owner's bots
+  and a seat's bot alike
+  ([ADR-0433](./adr/0433-garams-own-skill-is-one-text-hub-serves-and-says-only-when-to-use-what.md)).
+  It is listed where garam answers no skills, which the list then says.
+  A bot's Skills tab names it at the end, and a press shows its text.
 - **The hub adds a skill from garam's list, a file or a GitHub
   address**, and keeps a text only after it was shown: the name, the
   summary, the text and the version that were shown, or none of them.

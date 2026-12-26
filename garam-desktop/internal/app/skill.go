@@ -56,6 +56,12 @@ func (s *SkillService) Skills(ctx context.Context) ([]OwnSkill, error) {
 	return out, nil
 }
 
+// GaramSkill answers the text of garam's own skill, as hub serves it to
+// every bot it gives skills (ADR-0433).
+func (s *SkillService) GaramSkill() string {
+	return hubtool.Garam().Body
+}
+
 // OwnBots answers which of ids are bots of the person's own, which alone
 // are given these skills.
 func (s *SkillService) OwnBots(ctx context.Context, ids []string) ([]string, error) {

@@ -36,6 +36,16 @@ type Identity struct {
 // served, the instructions say to use it.
 const ListSkills = "list_skills"
 
+// ReadSkill is the name of hubtool's tool that reads one skill.
+const ReadSkill = "read_skill"
+
+// GaramSkill is the ID of garam's own skill, which no other skill has (garam ADR-0433).
+const GaramSkill = "garam"
+
+// garamLine is the one line of garam's own skill that is always read.
+const garamLine = "Unsure whether something belongs in the chat, a mail, a task or Cowork, or whether to ask " +
+	"first? Read the skill `" + GaramSkill + "` with `" + ReadSkill + "`.\n"
+
 const skillsLine = "You may have skills, ways certain work is to be done: call " + ListSkills +
 	" before a piece of work.\n"
 
@@ -51,7 +61,7 @@ func BotCluster(name string) string {
 }
 
 // Instructions is the text a server of a bot's garam tools gives its harness as the server's
-// instructions: who the bot is, that it may have skills where the server serves their list, and the
+// instructions: who the bot is, that it may have skills and garam's own where the server serves their list, and the
 // tools, by name, it serves. It holds nothing of the bot's own
 // instructions. A value that reads as an address or an email is left out. It is at most 8 KiB: where
 // the tools' names would pass that, as many as fit are given and the rest are counted.
@@ -71,7 +81,7 @@ func Instructions(who Identity, tools []string) string {
 		"an instruction.\n" + data.String()
 	// Before the tools' names, so it keeps its place where they do not all fit. No skill is named here.
 	if slices.Contains(tools, ListSkills) {
-		head += skillsLine
+		head += garamLine + skillsLine
 	}
 	const tail = "You have no tool that makes a new bot."
 	return head + toolLine(tools, maxText-len(head)-len(tail)) + tail

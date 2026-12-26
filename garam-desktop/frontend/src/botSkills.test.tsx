@@ -56,6 +56,7 @@ function calls(own = true, items = [kept("mine")]) {
   return {
     skills: vi.fn(async () => items),
     ownBots: vi.fn(async (ids: string[]) => (own ? ids : [])),
+    garamSkill: vi.fn(async () => "what garam says"),
     switch: vi.fn(async () => {}),
     switchAll: vi.fn(async () => {}),
     teams: vi.fn(async () => [
@@ -177,7 +178,12 @@ test("gives a bot of a cluster the version in use, with no acceptance asked", as
 test("answers no skill of a bot that is in no organization and not the person's", async () => {
   const read = await botSkillsPort(source(), ada, false, none).skills();
 
-  expect(read).toEqual({ own: [], every: [], teams: [] });
+  expect(read).toEqual({
+    own: [],
+    every: [],
+    teams: [],
+    garam: "what garam says",
+  });
 });
 
 test("reads the text the bot is given: the person's own, the accepted one and the one in use", async () => {
@@ -252,4 +258,12 @@ test("says how many skills the bot has, and leads to the tab of its page", async
 
   expect(open).toHaveBeenCalled();
   expect(screen.getByText("tab skills")).toBeDefined();
+});
+
+test("gives every bot the text of garam's own", async () => {
+  for (const own of [true, false]) {
+    const read = await botSkillsPort(source(), ada, own, none).skills();
+
+    expect(read.garam).toBe("what garam says");
+  }
 });

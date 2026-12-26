@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "통계 분석"
+  en: "Statistical analysis"
+summary:
+  ko: "기술 통계, 추세, 이상값, 가설 검정을 알맞게 골라 씁니다"
+  en: "Picks and applies descriptive statistics, trends, outliers and tests"
+categories: [research]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: data/skills/statistical-analysis
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

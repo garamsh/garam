@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "도움말 글 쓰기"
+  en: "Help articles"
+summary:
+  ko: "해결한 문의를 다음 사람이 찾아 읽을 도움말로 만듭니다"
+  en: "Turns a solved issue into a help article the next person can find"
+categories: [support, docs]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: customer-support/skills/kb-article
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

@@ -129,7 +129,7 @@ root_file() {
 # across folders.
 reaches_no_package() {
 	case $1 in
-	docs/* | *.md) return 0 ;;
+	docs/* | *.md | skills/*) return 0 ;;
 	*_test.go | *.test.ts | *.test.tsx) return 0 ;;
 	testdata/* | */testdata/*) return 0 ;;
 	esac
@@ -167,6 +167,14 @@ else
 				grep -Eq "^([[:space:]]|require[[:space:]]+)$BOT_API[[:space:]]+v" "$n/go.mod" \
 					&& select_module "$n" "requires bot/api, changed ($f)"
 			done
+			;;
+		esac
+		# The public skills are no module; tooling builds and checks
+		# them.
+		case $f in
+		skills/*)
+			select_module tooling "the public skills, changed ($f)"
+			continue
 			;;
 		esac
 		m="$(module_of "$f")"

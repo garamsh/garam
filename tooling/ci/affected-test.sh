@@ -166,6 +166,15 @@ git commit -qm move
 (cd "$repo" && tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 || fail "the script failed on a move: $(cat "$out")"
 has 'affected: package — changed (bot/packaging/unit.service)'
 
+# The public skills are no module: tooling checks them, and no package
+# holds them.
+cases=$((cases + 1))
+mkdir -p "$repo/skills/catalog/one"
+change skills/catalog/one/entry.yaml
+has '  tooling: the public skills, changed (skills/catalog/one/entry.yaml)'
+has 'affected: 1 of 4 modules'
+has 'affected: no package — only documents, tests or test data changed'
+
 # A module given a job of its own that the table does not list is
 # refused, so one renamed there does not join the others unseen.
 cases=$((cases + 1))

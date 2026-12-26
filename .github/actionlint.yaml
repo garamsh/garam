@@ -1,7 +1,11 @@
 # actionlint 1.7.12, the newest release, does not know `queue` of a
 # concurrency group, which GitHub documents and release.yml uses
-# (ADR-0376). The ignore goes with the first release that knows it.
+# (ADR-0376), as skills-catalog.yml does for the same reason. The
+# ignores go with the first release that knows it.
 paths:
   .github/workflows/release.yml:
+    ignore:
+      - 'unexpected key "queue" for "concurrency" section'
+  .github/workflows/skills-catalog.yml:
     ignore:
       - 'unexpected key "queue" for "concurrency" section'

@@ -23,6 +23,7 @@ type devtools struct {
 	mu      sync.Mutex
 	calls   []cdpMessage
 	fail    map[string]bool
+	answers map[string]map[string]any // by method, an empty one where there is none
 }
 
 // pipeEnd is the pipe as the target holds it.
@@ -49,7 +50,7 @@ func newDevtools(t *testing.T, fail ...string) (*devtools, *pipeEnd) {
 	t.Helper()
 	toWebR, toWebW := io.Pipe()
 	fromWebR, fromWebW := io.Pipe()
-	d := &devtools{t: t, toWeb: toWebW, fromWeb: bufio.NewReader(fromWebR), fail: map[string]bool{}}
+	d := &devtools{t: t, toWeb: toWebW, fromWeb: bufio.NewReader(fromWebR), fail: map[string]bool{}, answers: map[string]map[string]any{}}
 	for _, m := range fail {
 		d.fail[m] = true
 	}
@@ -72,9 +73,12 @@ func (d *devtools) serve() {
 		}
 		d.mu.Lock()
 		d.calls = append(d.calls, m)
-		failing := d.fail[m.Method]
+		failing, result := d.fail[m.Method], d.answers[m.Method]
 		d.mu.Unlock()
-		answer := map[string]any{"id": m.ID, "result": map[string]any{}}
+		if result == nil {
+			result = map[string]any{}
+		}
+		answer := map[string]any{"id": m.ID, "result": result}
 		if failing {
 			answer = map[string]any{"id": m.ID, "error": map[string]any{"code": -32000, "message": "refused"}}
 		}
@@ -91,6 +95,25 @@ func (d *devtools) emit(session, method string, params any) {
 	raw, err := json.Marshal(map[string]any{"sessionId": session, "method": method, "params": params})
 	require.NoError(d.t, err)
 	go func() { _, _ = d.toWeb.Write(append(raw, 0)) }()
+}
+
+// tells sends what the browser says of a document of a frame, in the order it is called.
+func (d *devtools) tells(session, frame, loader, name string) {
+	d.t.Helper()
+	raw, err := json.Marshal(map[string]any{
+		"sessionId": session, "method": "Page.lifecycleEvent",
+		"params": map[string]string{"frameId": frame, "loaderId": loader, "name": name},
+	})
+	require.NoError(d.t, err)
+	_, err = d.toWeb.Write(append(raw, 0))
+	require.NoError(d.t, err)
+}
+
+// answer has the browser answer method with result from now on.
+func (d *devtools) answer(method string, result map[string]any) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.answers[method] = result
 }
 
 // sent lists the commands of method that were sent, as their params.
@@ -228,29 +251,75 @@ func TestBrowser_RequestsPassTheFilterByTheirSchemeAndHost(t *testing.T) {
 	}
 }
 
-// TestBrowser_ANavigationWhoseRedirectWentToAForbiddenSchemeIsRefused holds that the tool answers
-// site-refused where a request the navigation led to was failed by the filter.
-func TestBrowser_ANavigationWhoseRedirectWentToAForbiddenSchemeIsRefused(t *testing.T) {
+// navigating is a page that was sent to an address: done has what Navigate answers.
+func navigating(t *testing.T, answer map[string]any) (d *devtools, done chan error) {
+	t.Helper()
 	b, d := newFilteredBrowser(t)
+	d.answer("Page.navigate", answer)
 	d.attach("s1", "page1")
 	d.waitFor("Runtime.runIfWaitingForDebugger", 1)
 	require.Eventually(t, func() bool { _, err := b.session("page1"); return err == nil }, 5*time.Second, 5*time.Millisecond)
-
-	done := make(chan error, 1)
+	done = make(chan error, 1)
 	go func() { done <- b.Navigate(context.Background(), "page1", "https://allowed.test/") }()
 	d.waitFor("Page.navigate", 1)
-	d.paused("s1", "r1", "file:///etc/passwd", "Document")
-	d.waitFor("Fetch.failRequest", 1)
-	d.emit("s1", "Page.frameStoppedLoading", map[string]any{})
 
+	return d, done
+}
+
+func ended(t *testing.T, done chan error) error {
+	t.Helper()
 	select {
 	case err := <-done:
-		var refused *Error
-		require.ErrorAs(t, err, &refused)
-		assert.Equal(t, CodeSiteRefused, refused.Code)
+		return err
 	case <-time.After(5 * time.Second):
 		t.Fatal("the navigation did not end")
+		return nil
 	}
+}
+
+func goesOn(t *testing.T, done chan error, why string) {
+	t.Helper()
+	require.Never(t, func() bool { return len(done) > 0 }, 50*time.Millisecond, 5*time.Millisecond, why)
+}
+
+// A script of the page may go on to an address the target does not open.
+func TestBrowser_ANavigationThatWentOnToAForbiddenSchemeIsRefused(t *testing.T) {
+	d, done := navigating(t, map[string]any{"loaderId": "new"})
+	d.tells("s1", "page1", "new", "init")
+	d.paused("s1", "r1", "file:///etc/passwd", "Document")
+	d.waitFor("Fetch.failRequest", 1)
+	goesOn(t, done, "no document has loaded")
+	d.tells("s1", "page1", "error page", "init")
+	d.tells("s1", "page1", "error page", "load")
+	var refused *Error
+	require.ErrorAs(t, ended(t, done), &refused)
+	assert.Equal(t, CodeSiteRefused, refused.Code)
+}
+
+func TestBrowser_ANavigationEndsOnceItsOwnDocumentHasLoaded(t *testing.T) {
+	d, done := navigating(t, map[string]any{"loaderId": "new"})
+	d.tells("s1", "page1", "error page of the one before", "init")
+	d.tells("s1", "page1", "error page of the one before", "load")
+	goesOn(t, done, "that is the document before")
+	d.tells("s1", "page1", "new", "init")
+	d.tells("s1", "frame of the page", "inner", "init")
+	d.tells("s1", "frame of the page", "inner", "load")
+	goesOn(t, done, "that is a frame in it")
+	d.tells("s1", "page1", "new", "load")
+	require.NoError(t, ended(t, done))
+}
+
+func TestBrowser_ANavigationToAPlaceInThePageEndsThere(t *testing.T) {
+	d, done := navigating(t, nil)
+	goesOn(t, done, "it is not there yet")
+	d.emit("s1", "Page.navigatedWithinDocument", map[string]any{"frameId": "page1"})
+	require.NoError(t, ended(t, done))
+}
+
+// Nothing loads of a download, nor of an answer with no content.
+func TestBrowser_ANavigationThatFailedWaitsForNoDocument(t *testing.T) {
+	_, done := navigating(t, map[string]any{"loaderId": "new", "errorText": "net::ERR_ABORTED"})
+	require.ErrorContains(t, ended(t, done), "net::ERR_ABORTED")
 }
 
 // TestAdoptBrowser_TheBrowserMaySpeakAtOnce is of -race: an event that comes first finds the client made.

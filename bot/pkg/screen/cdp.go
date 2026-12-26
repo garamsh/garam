@@ -40,8 +40,8 @@ type cdpMessage struct {
 	} `json:"error,omitempty"`
 }
 
-// newCDP is a client over rw that reads nothing until read. event is handed each event of the browser on a
-// goroutine of its own, so that a handler may call the browser.
+// newCDP is a client over rw that reads nothing until read. event is handed each event of the browser in the
+// order the browser told them, and holds up what comes after, so it calls the browser on a goroutine of its own.
 func newCDP(rw io.ReadWriteCloser, event func(session, method string, params json.RawMessage)) *cdp {
 	// The answers of a browser that another drove before are told apart by their numbers.
 	return &cdp{rw: rw, event: event, next: rand.IntN(1 << 30), pending: map[int]chan cdpAnswer{}, done: make(chan struct{})} //nolint:gosec // no secret
@@ -61,7 +61,7 @@ func (c *cdp) read() {
 		}
 		if m.Method != "" {
 			if c.event != nil {
-				go c.event(m.SessionID, m.Method, m.Params)
+				c.event(m.SessionID, m.Method, m.Params)
 			}
 			continue
 		}

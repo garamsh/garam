@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mount } from "../../../testing/cowork";
@@ -145,5 +145,29 @@ describe("a PDF", () => {
     expect(
       screen.getByRole("button", { name: /file\.download/ }),
     ).toBeVisible();
+  });
+});
+
+describe("a PDF's preview in a page", () => {
+  it("says which of its pages is in the middle of its box", async () => {
+    opening({ numPages: 8, getPage: async () => pageOf() });
+    const { port } = memoryFiles();
+    const file = fileOf({ name: "a.pdf", type: "application/pdf" });
+    mount(<FileLine file={file} port={port} preview />);
+    const region = await screen.findByRole("region", { name: "a.pdf" });
+    const caption = document.querySelector("figcaption")!;
+    await waitFor(() =>
+      expect(caption).toHaveTextContent("file.pageAt n=1 count=8"),
+    );
+    // Sheets 100 high in a box 200 high, scrolled to the third.
+    [...region.children].forEach((sheet, i) => {
+      Object.defineProperty(sheet, "offsetTop", { value: i * 100 });
+      Object.defineProperty(sheet, "offsetHeight", { value: 100 });
+    });
+    Object.defineProperty(region, "offsetTop", { value: 0 });
+    Object.defineProperty(region, "clientHeight", { value: 200 });
+    region.scrollTop = 250;
+    fireEvent.scroll(region);
+    expect(caption).toHaveTextContent("file.pageAt n=4 count=8");
   });
 });

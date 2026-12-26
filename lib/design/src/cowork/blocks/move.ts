@@ -2,6 +2,7 @@
 // lines, and words moved or copied within and between them. Each
 // answers the page as it then stands and writes nothing itself.
 import { block, plain } from "../editor/blocks";
+import { groupsOf } from "../editor/columns";
 import { clean, escapeHtml, rangeOf } from "../editor/caret";
 import { drawLine } from "../editor/safe-html";
 import type { Block } from "../port/model";
@@ -34,8 +35,14 @@ export function moveLine(
   const moving = blocks.find((b) => b.id === id);
   if (!moving || id === near) return null;
   const rest = blocks.filter((b) => b !== moving);
-  const at = rest.findIndex((b) => b.id === near);
+  let at = rest.findIndex((b) => b.id === near);
   if (at < 0) return null;
+  // The place of the pages inside stands outside columns: let go among
+  // them it lands above or below the whole group.
+  const group =
+    moving.type === "collection" &&
+    groupsOf(rest).find((g) => g.open < at && at < g.close);
+  if (group) at = after ? group.close : group.open;
   rest.splice(at + (after ? 1 : 0), 0, moving);
   return rest.every((b, i) => b === blocks[i]) ? null : rest;
 }

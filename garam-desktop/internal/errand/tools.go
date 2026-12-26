@@ -71,7 +71,10 @@ var own = []tasktool.Tool{
 		Name: editPage,
 		Description: "Change lines of a page. Name the version and the lines as read_page answered them: where a line " +
 			"changed since, nothing is written and you read the page again. A change is a line with was and its new " +
-			"text, a line with was and no text to take it out, or a text with after to put a new line in.",
+			"text, a line with was and no text to take it out, or a text with after to put a new line in. Some lines lay " +
+			"the page out, and are kept as they are unless the layout is to change: <!-- columns -->, <!-- column --> and " +
+			"<!-- /columns --> set the lines between them side by side, <!-- collection --> places the pages inside, and " +
+			"a line starting > [!note] is a note.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` + pageArgument + `,` +
 			`"version":{"type":"integer","description":"The page's version, from read_page"},` +
 			`"changes":{"type":"array","minItems":1,"maxItems":200,"items":{"type":"object","properties":{` +

@@ -77,6 +77,8 @@ export type BlockType =
   | "columns"
   | "column"
   | "columnsEnd"
+  // Where the pages inside the page are drawn (ADR-0437).
+  | "collection"
   // A line the screens draw nothing for and keep as it is: a bot's
   // mark in the body. Its Markdown is in `source`.
   | "hidden";

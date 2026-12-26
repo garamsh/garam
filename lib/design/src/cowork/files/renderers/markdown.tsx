@@ -104,7 +104,10 @@ export function Markdown({ file, port, large, fail }: FileViewProps) {
         {/* A file's columns are read one under another. */}
         {numbered(drawnLines(fromMarkdown(start.text, ""))).map(
           ({ b, number }) =>
-            !isMark(b.type) && <Line key={b.id} b={b} number={number} />,
+            !isMark(b.type) &&
+            b.type !== "collection" && (
+              <Line key={b.id} b={b} number={number} />
+            ),
         )}
       </div>
       <Rest cut={start.cut} />

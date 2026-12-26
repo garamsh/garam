@@ -15,6 +15,7 @@ import {
   makePage,
   mount,
 } from "../../../testing/cowork";
+import { CollectionContext } from "../../blocks/block-line";
 import type { Page, PropDef, Role } from "../../port/model";
 import type { SaveState } from "../header";
 import { PageView, type PageActions } from "../page-view";
@@ -598,4 +599,51 @@ it("draws what the app says above the title", () => {
       .getByText("above")
       .compareDocumentPosition(screen.getByRole("textbox", { name: "title" })),
   ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+describe("where the pages inside are drawn", () => {
+  const child = makePage("child", { parent: "page", title: "Notes" });
+  const drawnWith = (blocks: Page["blocks"]) =>
+    mount(
+      <PageView
+        page={{ ...page, blocks }}
+        pages={byId(top, { ...page, blocks }, child)}
+        sheet={[]}
+        role="manage"
+        orgDefault="edit"
+        owner="me"
+        save="saved"
+        here={[]}
+        chats={0}
+        chatOpen={false}
+        preview={null}
+        closePreview={() => {}}
+        templates={[]}
+        titleRef={createRef<HTMLDivElement>()}
+        actions={actions()}
+        body={() => (
+          <div data-testid="body">
+            <CollectionContext.Consumer>
+              {(inside) =>
+                blocks.some((b) => b.type === "collection") && inside
+              }
+            </CollectionContext.Consumer>
+          </div>
+        )}
+        inside={() => <p>inside</p>}
+      />,
+    );
+  const here = { id: "c", type: "collection" as const, text: "", by: "me" };
+
+  it("is below the body where no line places them", () => {
+    drawnWith(page.blocks);
+    expect(screen.getByText("inside").closest("section")).not.toBeNull();
+  });
+
+  it("is at the line that places them, and once", () => {
+    drawnWith([...page.blocks, here]);
+    expect(
+      screen.getByTestId("body").contains(screen.getByText("inside")),
+    ).toBe(true);
+  });
 });

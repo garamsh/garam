@@ -4,7 +4,13 @@ import {
   type PDFDocumentLoadingTask,
   type PDFDocumentProxy,
 } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type UIEvent,
+} from "react";
 
 import { cn } from "../../../lib/utils";
 import { useEnv } from "../../env/env";
@@ -170,7 +176,7 @@ function Sheet({
   );
 }
 
-export function Pdf({ file, port, large, fail }: FileViewProps) {
+export function Pdf({ file, port, large, framed, at, fail }: FileViewProps) {
   const [opened, setOpened] = useState<{
     doc: PDFDocumentProxy;
     ratio: number;
@@ -198,15 +204,34 @@ export function Pdf({ file, port, large, fail }: FileViewProps) {
     };
   }, [port, page, fail]);
 
+  const count = opened?.doc.numPages;
+  useEffect(() => {
+    if (count) at?.(1, count);
+  }, [count, at]);
+
   if (!opened) return null;
+  // The page that crosses the middle of the box.
+  const scrolled = (e: UIEvent<HTMLDivElement>) => {
+    const box = e.currentTarget;
+    const middle = box.scrollTop + box.clientHeight / 2;
+    const sheets = [...box.children] as HTMLElement[];
+    const i = sheets.findIndex(
+      (s) => s.offsetTop + s.offsetHeight - box.offsetTop > middle,
+    );
+    at?.((i < 0 ? sheets.length - 1 : i) + 1, opened.doc.numPages);
+  };
   return (
     <div
       tabIndex={0}
       role="region"
       aria-label={file.name}
+      onScroll={at && scrolled}
       className={cn(
-        "flex flex-col gap-2 overflow-auto rounded-md border border-border",
-        large ? "max-h-[70vh]" : "max-h-80",
+        "flex flex-col gap-2 overflow-auto",
+        framed
+          ? "h-full items-center bg-muted px-3 pt-5.5 [&>*]:max-w-72.5"
+          : "rounded-md border border-border",
+        !framed && (large ? "max-h-[70vh]" : "max-h-80"),
       )}
     >
       {Array.from({ length: opened.doc.numPages }, (_, i) => (

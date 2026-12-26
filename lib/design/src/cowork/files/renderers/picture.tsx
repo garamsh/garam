@@ -2,7 +2,7 @@ import { cn } from "../../../lib/utils";
 import type { FileViewProps } from "../registry";
 import { useAddress } from "./address";
 
-export function Picture({ file, port, large, fail }: FileViewProps) {
+export function Picture({ file, port, large, framed, fail }: FileViewProps) {
   const address = useAddress(port, file.page, fail);
   if (!address) return null;
   return (
@@ -11,10 +11,14 @@ export function Picture({ file, port, large, fail }: FileViewProps) {
       src={address}
       alt={file.name}
       onError={fail}
-      className={cn(
-        "max-w-full rounded-md object-contain",
-        large ? "max-h-[75vh]" : "max-h-80",
-      )}
+      className={
+        framed
+          ? "size-full object-cover"
+          : cn(
+              "max-w-full rounded-md object-contain",
+              large ? "max-h-[75vh]" : "max-h-80",
+            )
+      }
     />
   );
 }

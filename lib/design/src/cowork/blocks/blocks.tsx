@@ -26,6 +26,7 @@ import {
 import { block, newId, plain } from "../editor/blocks";
 import {
   addColumns,
+  collectionOf,
   columnOf,
   columnsOf,
   drawnLines,
@@ -628,11 +629,19 @@ export function Blocks({
         return;
       }
       case "view": {
-        set(
-          emptyLine && base.length > 1
-            ? base.filter((x) => x.id !== b.id)
-            : base,
-        );
+        // The pages inside are placed where the view was asked for, and
+        // stay where they were when that is in a column.
+        if (columnOf(base, b.id))
+          set(emptyLine ? base.filter((x) => x.id !== b.id) : base);
+        else {
+          const made = collectionOf(base) ?? block("collection", viewer);
+          const next = base.filter((x) => x !== made);
+          const here = next.findIndex((x) => x.id === b.id);
+          next.splice(emptyLine ? here : here + 1, emptyLine ? 1 : 0, made);
+          if (next.at(-1) === made) next.push(block("p", viewer));
+          set(next);
+          focus(next[next.indexOf(made) + 1].id, "start");
+        }
         actions.setView(choice.view);
         return;
       }
@@ -841,8 +850,13 @@ export function Blocks({
     const line = places.find((x) => x.id === id);
     const near = line && places[places.indexOf(line) + by];
     if (!near) return;
+    // The place of the pages inside passes a whole group of columns.
+    const group =
+      line.type === "collection" &&
+      groupsOf(blocks).find((g) => blocks[by > 0 ? g.open : g.close] === near);
+    const past = group ? blocks[by > 0 ? group.close : group.open] : near;
     const next = blocks.filter((x) => x !== line);
-    next.splice(next.indexOf(near) + (by > 0 ? 1 : 0), 0, line);
+    next.splice(next.indexOf(past) + (by > 0 ? 1 : 0), 0, line);
     set(next);
   };
 

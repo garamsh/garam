@@ -4111,6 +4111,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/iam-policies/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a guardrail or a permit without saving it, and read it into choices.
+         * @description Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+         */
+        post: operations["checkIamPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/iam-policies/{iamPolicy}": {
         parameters: {
             query?: never;
@@ -8670,6 +8690,55 @@ export interface components {
         };
         IamPolicyVersionCreate: {
             body: components["schemas"]["IamPolicyBody"];
+        };
+        IamPolicyEntity: {
+            /** @description The entity's type as the policy names it, as `Iam::User` or `Iam::OrgMembers`. */
+            type: string;
+            grn: string;
+        };
+        /** @description One item of who or of where: `entity` alone is that one, `within` alone is all that are in it, `kind` alone is all of that type, and `kind` with `within` is all of that type in it. No other combination is one. */
+        IamPolicyTarget: {
+            entity?: components["schemas"]["IamPolicyEntity"];
+            within?: components["schemas"]["IamPolicyEntity"];
+            /** @description An entity type, as `Iam::User`. */
+            kind?: string;
+        };
+        IamPolicyCondition: {
+            /** @description A context key the manifests declare, as `tool`. */
+            key: string;
+            /** @description What the key equals. */
+            value: string;
+        };
+        /** @description What a policy says, as choices. Within `who`, `actions` and `where` any one suffices, every entry of `when` must hold, and the four lists all hold. An empty list leaves its part open. A permit's `where` is never empty. */
+        IamPolicyChoices: {
+            who: components["schemas"]["IamPolicyTarget"][];
+            actions: string[];
+            where: components["schemas"]["IamPolicyTarget"][];
+            when: components["schemas"]["IamPolicyCondition"][];
+        };
+        /** @description A draft to check, with `text` or `choices` and not both. */
+        IamPolicyCheck: {
+            kind: components["schemas"]["IamPolicyKind"];
+            text?: string;
+            choices?: components["schemas"]["IamPolicyChoices"];
+        };
+        IamPolicyProblem: {
+            /** @description The words a save refuses with. */
+            message: string;
+            /**
+             * Format: int32
+             * @description Present with `column` where the fault has a place in `text`.
+             */
+            line?: number;
+            /** Format: int32 */
+            column?: number;
+        };
+        IamPolicyCheckResult: {
+            /** @description With any, `choices` and `text` are absent. */
+            problems: components["schemas"]["IamPolicyProblem"][];
+            choices?: components["schemas"]["IamPolicyChoices"];
+            /** @description The policy laid out, or written from the choices. */
+            text?: string;
         };
         IamPolicyVersionNumber: {
             /** Format: int32 */
@@ -20968,6 +21037,39 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
+    checkIamPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamPolicyCheck"];
+            };
+        };
+        responses: {
+            /** @description The problems, or else the policy laid out and as choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IamPolicyCheckResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
             504: components["responses"]["Error"];
         };

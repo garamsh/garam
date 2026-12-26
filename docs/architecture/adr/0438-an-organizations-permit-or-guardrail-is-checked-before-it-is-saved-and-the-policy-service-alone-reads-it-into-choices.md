@@ -76,3 +76,12 @@ policy service reads and writes the text.
 - **Store the choices beside the text.** Two truths that drift.
 - **Check by saving a draft.** Every pause in typing would write a
   version and an audit record.
+
+## Errata
+
+- 2026-12-26 — §Decision item 4's "Within a list any one suffices, and the
+  lists all hold" was wrong when written about `when`: every entry of
+  `when` must hold, as garam-server writes and reads it, one `when`
+  clause for each entry. Within `who`, `actions` and `where` any one
+  suffices, and the four lists all hold. The decision that the choices
+  are four lists is unchanged.

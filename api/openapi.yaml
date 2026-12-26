@@ -9370,6 +9370,48 @@ paths:
           $ref: '#/components/responses/Error'
         '504':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/iam-policies/check:
+    post:
+      operationId: checkIamPolicy
+      tags: [policy]
+      summary: Check a guardrail or a permit without saving it, and read it into choices.
+      description: >-
+        Relayed to the policy service as the caller (ADR-0438). It takes
+        a `text` or `choices`, never both, and stores and records
+        nothing. It answers what a save would refuse, in the save's
+        words, and a problem naming another organization's entity says
+        nothing about whether that entity exists. A caller asks by the
+        right a save of the kind asks, read current. The text is bounded
+        as a save bounds it, and one person is answered 60 checks a
+        minute, past which the answer is 429. A role link is not text
+        and is refused with 400.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IamPolicyCheck'
+      responses:
+        '200':
+          description: The problems, or else the policy laid out and as choices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IamPolicyCheckResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        '504':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/iam-policies/{iamPolicy}:
     get:
       operationId: getIamPolicy
@@ -19609,6 +19651,109 @@ components:
       properties:
         body:
           $ref: '#/components/schemas/IamPolicyBody'
+    IamPolicyEntity:
+      type: object
+      required: [type, grn]
+      properties:
+        type:
+          type: string
+          description: >-
+            The entity's type as the policy names it, as `Iam::User` or
+            `Iam::OrgMembers`.
+        grn:
+          type: string
+    IamPolicyTarget:
+      type: object
+      description: >-
+        One item of who or of where: `entity` alone is that one, `within`
+        alone is all that are in it, `kind` alone is all of that type,
+        and `kind` with `within` is all of that type in it. No other
+        combination is one.
+      properties:
+        entity:
+          $ref: '#/components/schemas/IamPolicyEntity'
+        within:
+          $ref: '#/components/schemas/IamPolicyEntity'
+        kind:
+          type: string
+          description: An entity type, as `Iam::User`.
+    IamPolicyCondition:
+      type: object
+      required: [key, value]
+      properties:
+        key:
+          type: string
+          description: A context key the manifests declare, as `tool`.
+        value:
+          type: string
+          description: What the key equals.
+    IamPolicyChoices:
+      type: object
+      required: [who, actions, where, when]
+      description: >-
+        What a policy says, as choices. Within `who`, `actions` and
+        `where` any one suffices, every entry of `when` must hold, and the
+        four lists all hold. An empty list leaves its part open. A
+        permit's `where` is never empty.
+      properties:
+        who:
+          type: array
+          items:
+            $ref: '#/components/schemas/IamPolicyTarget'
+        actions:
+          type: array
+          items:
+            type: string
+            description: A catalogue name, as `iam:org.read`.
+        where:
+          type: array
+          items:
+            $ref: '#/components/schemas/IamPolicyTarget'
+        when:
+          type: array
+          items:
+            $ref: '#/components/schemas/IamPolicyCondition'
+    IamPolicyCheck:
+      type: object
+      required: [kind]
+      description: A draft to check, with `text` or `choices` and not both.
+      properties:
+        kind:
+          $ref: '#/components/schemas/IamPolicyKind'
+        text:
+          type: string
+        choices:
+          $ref: '#/components/schemas/IamPolicyChoices'
+    IamPolicyProblem:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: The words a save refuses with.
+        line:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Present with `column` where the fault has a place in `text`.
+        column:
+          type: integer
+          format: int32
+          minimum: 1
+    IamPolicyCheckResult:
+      type: object
+      required: [problems]
+      properties:
+        problems:
+          type: array
+          description: With any, `choices` and `text` are absent.
+          items:
+            $ref: '#/components/schemas/IamPolicyProblem'
+        choices:
+          $ref: '#/components/schemas/IamPolicyChoices'
+        text:
+          type: string
+          description: The policy laid out, or written from the choices.
     IamPolicyVersionNumber:
       type: object
       required: [version]

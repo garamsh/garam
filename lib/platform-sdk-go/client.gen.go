@@ -7976,6 +7976,43 @@ type IamPolicyBody struct {
 	Text     *string       `json:"text,omitempty"`
 }
 
+// IamPolicyCheck A draft to check, with `text` or `choices` and not both.
+type IamPolicyCheck struct {
+	// Choices What a policy says, as choices. Within `who`, `actions` and `where` any one suffices, every entry of `when` must hold, and the four lists all hold. An empty list leaves its part open. A permit's `where` is never empty.
+	Choices *IamPolicyChoices `json:"choices,omitempty"`
+	Kind    IamPolicyKind     `json:"kind"`
+	Text    *string           `json:"text,omitempty"`
+}
+
+// IamPolicyCheckResult defines model for IamPolicyCheckResult.
+type IamPolicyCheckResult struct {
+	// Choices What a policy says, as choices. Within `who`, `actions` and `where` any one suffices, every entry of `when` must hold, and the four lists all hold. An empty list leaves its part open. A permit's `where` is never empty.
+	Choices *IamPolicyChoices `json:"choices,omitempty"`
+
+	// Problems With any, `choices` and `text` are absent.
+	Problems []IamPolicyProblem `json:"problems"`
+
+	// Text The policy laid out, or written from the choices.
+	Text *string `json:"text,omitempty"`
+}
+
+// IamPolicyChoices What a policy says, as choices. Within `who`, `actions` and `where` any one suffices, every entry of `when` must hold, and the four lists all hold. An empty list leaves its part open. A permit's `where` is never empty.
+type IamPolicyChoices struct {
+	Actions []string             `json:"actions"`
+	When    []IamPolicyCondition `json:"when"`
+	Where   []IamPolicyTarget    `json:"where"`
+	Who     []IamPolicyTarget    `json:"who"`
+}
+
+// IamPolicyCondition defines model for IamPolicyCondition.
+type IamPolicyCondition struct {
+	// Key A context key the manifests declare, as `tool`.
+	Key string `json:"key"`
+
+	// Value What the key equals.
+	Value string `json:"value"`
+}
+
 // IamPolicyCreate defines model for IamPolicyCreate.
 type IamPolicyCreate struct {
 	// Body What one version says: `text` for a guardrail (one Cedar `forbid`) or a permit (one Cedar `permit`), `roleLink` for a role link. The service validates the Cedar text; the platform refuses only the role links it derives from a membership.
@@ -7991,8 +8028,36 @@ type IamPolicyDetail struct {
 	Versions []IamPolicyVersion `json:"versions"`
 }
 
+// IamPolicyEntity defines model for IamPolicyEntity.
+type IamPolicyEntity struct {
+	Grn string `json:"grn"`
+
+	// Type The entity's type as the policy names it, as `Iam::User` or `Iam::OrgMembers`.
+	Type string `json:"type"`
+}
+
 // IamPolicyKind defines model for IamPolicyKind.
 type IamPolicyKind string
+
+// IamPolicyProblem defines model for IamPolicyProblem.
+type IamPolicyProblem struct {
+	Column *int32 `json:"column,omitempty"`
+
+	// Line Present with `column` where the fault has a place in `text`.
+	Line *int32 `json:"line,omitempty"`
+
+	// Message The words a save refuses with.
+	Message string `json:"message"`
+}
+
+// IamPolicyTarget One item of who or of where: `entity` alone is that one, `within` alone is all that are in it, `kind` alone is all of that type, and `kind` with `within` is all of that type in it. No other combination is one.
+type IamPolicyTarget struct {
+	Entity *IamPolicyEntity `json:"entity,omitempty"`
+
+	// Kind An entity type, as `Iam::User`.
+	Kind   *string          `json:"kind,omitempty"`
+	Within *IamPolicyEntity `json:"within,omitempty"`
+}
 
 // IamPolicyVersion defines model for IamPolicyVersion.
 type IamPolicyVersion struct {
@@ -12332,6 +12397,9 @@ type AddGroupMemberJSONRequestBody = MemberRef
 // CreateIamPolicyJSONRequestBody defines body for CreateIamPolicy for application/json ContentType.
 type CreateIamPolicyJSONRequestBody = IamPolicyCreate
 
+// CheckIamPolicyJSONRequestBody defines body for CheckIamPolicy for application/json ContentType.
+type CheckIamPolicyJSONRequestBody = IamPolicyCheck
+
 // RollbackIamPolicyJSONRequestBody defines body for RollbackIamPolicy for application/json ContentType.
 type RollbackIamPolicyJSONRequestBody = PolicyRollback
 
@@ -15898,6 +15966,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/iam-policies (the `CreateIamPolicy` operationId).
 	CreateIamPolicy(ctx context.Context, org Org, body CreateIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckIamPolicyWithBody Check a guardrail or a permit without saving it, and read it into choices.
+	//
+	// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+	CheckIamPolicyWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckIamPolicy Check a guardrail or a permit without saving it, and read it into choices.
+	//
+	// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+	CheckIamPolicy(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteIamPolicy Delete a role link, guardrail or permit.
 	//
@@ -24894,6 +24980,44 @@ func (c *Client) CreateIamPolicyWithBody(ctx context.Context, org Org, contentTy
 // Corresponds with POST /v1/orgs/{org}/iam-policies (the `CreateIamPolicy` operationId).
 func (c *Client) CreateIamPolicy(ctx context.Context, org Org, body CreateIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateIamPolicyRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckIamPolicyWithBody Check a guardrail or a permit without saving it, and read it into choices.
+//
+// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+func (c *Client) CheckIamPolicyWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckIamPolicyRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckIamPolicy Check a guardrail or a permit without saving it, and read it into choices.
+//
+// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+func (c *Client) CheckIamPolicy(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckIamPolicyRequest(c.Server, org, body)
 	if err != nil {
 		return nil, err
 	}
@@ -43450,6 +43574,53 @@ func NewCreateIamPolicyRequestWithBody(server string, org Org, contentType strin
 	return req, nil
 }
 
+// NewCheckIamPolicyRequest calls the generic CheckIamPolicy builder with application/json body
+func NewCheckIamPolicyRequest(server string, org Org, body CheckIamPolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCheckIamPolicyRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCheckIamPolicyRequestWithBody constructs an http.Request for the CheckIamPolicy method, with any body, and a specified content type
+func NewCheckIamPolicyRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/iam-policies/check"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeleteIamPolicyRequest constructs an http.Request for the DeleteIamPolicy method
 func NewDeleteIamPolicyRequest(server string, org Org, iamPolicyId IamPolicyId) (*http.Request, error) {
 	var err error
@@ -57101,6 +57272,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/iam-policies (the `CreateIamPolicy` operationId).
 	CreateIamPolicyWithResponse(ctx context.Context, org Org, body CreateIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateIamPolicyResponse, error)
+
+	// CheckIamPolicyWithBodyWithResponse Check a guardrail or a permit without saving it, and read it into choices.
+	//
+	// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+	CheckIamPolicyWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckIamPolicyResponse, error)
+
+	// CheckIamPolicyWithResponse Check a guardrail or a permit without saving it, and read it into choices.
+	//
+	// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+	CheckIamPolicyWithResponse(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckIamPolicyResponse, error)
 
 	// DeleteIamPolicyWithResponse Delete a role link, guardrail or permit.
 	//
@@ -78334,6 +78523,89 @@ func (r CreateIamPolicyResponse) ContentType() string {
 	return ""
 }
 
+type CheckIamPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IamPolicyCheckResult
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// ApplicationproblemJSON504 the response for an HTTP 504 `application/problem+json` response
+	ApplicationproblemJSON504 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckIamPolicyResponse) GetJSON200() *IamPolicyCheckResult {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CheckIamPolicyResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CheckIamPolicyResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CheckIamPolicyResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CheckIamPolicyResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CheckIamPolicyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetApplicationproblemJSON504 returns the response for an HTTP 504 `application/problem+json` response
+func (r CheckIamPolicyResponse) GetApplicationproblemJSON504() *Error {
+	return r.ApplicationproblemJSON504
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckIamPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckIamPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckIamPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckIamPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteIamPolicyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -98354,6 +98626,36 @@ func (c *ClientWithResponses) CreateIamPolicyWithResponse(ctx context.Context, o
 	return ParseCreateIamPolicyResponse(rsp)
 }
 
+// CheckIamPolicyWithBodyWithResponse Check a guardrail or a permit without saving it, and read it into choices.
+//
+// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+func (c *ClientWithResponses) CheckIamPolicyWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckIamPolicyResponse, error) {
+	rsp, err := c.CheckIamPolicyWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckIamPolicyResponse(rsp)
+}
+
+// CheckIamPolicyWithResponse Check a guardrail or a permit without saving it, and read it into choices.
+//
+// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+func (c *ClientWithResponses) CheckIamPolicyWithResponse(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckIamPolicyResponse, error) {
+	rsp, err := c.CheckIamPolicy(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckIamPolicyResponse(rsp)
+}
+
 // DeleteIamPolicyWithResponse Delete a role link, guardrail or permit.
 //
 // Relayed to the policy service as the caller. The service refuses a writer who may not delete this kind of policy.
@@ -117584,6 +117886,74 @@ func ParseCreateIamPolicyResponse(rsp *http.Response) (*CreateIamPolicyResponse,
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckIamPolicyResponse parses an HTTP response from a CheckIamPolicyWithResponse call
+func ParseCheckIamPolicyResponse(rsp *http.Response) (*CheckIamPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckIamPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IamPolicyCheckResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

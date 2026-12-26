@@ -62,9 +62,29 @@ type world struct {
 	// fails the next one.
 	done  []string
 	fails error
+	// locked is set where a read that can wait on a server was first
+	// made under the messages' lock, which probe says of one.
+	probe  func() bool
+	seen   map[string]bool
+	locked []string
+	// unread fails every read of what is held.
+	unread error
 }
 
-func (w *world) Contacts(context.Context, string) (map[string]string, error) { return w.contacts, nil }
+func (w *world) read(what string) {
+	if w.probe == nil || w.seen[what] {
+		return
+	}
+	w.seen[what] = true
+	if w.probe() {
+		w.locked = append(w.locked, what)
+	}
+}
+
+func (w *world) Contacts(context.Context, string, []string) (map[string]string, error) {
+	w.read("contacts")
+	return w.contacts, nil
+}
 
 func (w *world) Name(_ context.Context, id string) (string, error) {
 	if name, ok := w.contacts[id]; ok {
@@ -78,10 +98,11 @@ func (w *world) Connector(_ context.Context, id string) (string, bool, error) {
 }
 
 func (w *world) Held(_ context.Context, _ ask.Ref, id string) (ask.Held, bool, error) {
+	w.read("held")
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	held, ok := w.held[id]
-	return held, ok, nil
+	return held, ok, w.unread
 }
 
 func (w *world) Decide(_ context.Context, _ ask.Ref, id string, allow, forGood bool) error {
@@ -416,8 +437,8 @@ func TestContact_APickApprovesNoSend(t *testing.T) {
 
 	send := h.only(t)
 	assert.Equal(t, card.KindSend, send.Kind)
-	assert.Equal(t, []card.Fact{{Name: card.FactName, Value: "Noor"}, {Name: ask.FactText, Value: "the whole text"}},
-		send.Facts)
+	assert.Equal(t, []card.Fact{{Name: card.FactName, Value: "Noor"}, {Name: ask.FactText, Value: "the whole text"},
+		{Name: ask.FactScope, Value: string(ask.ScopeRecipient)}}, send.Facts)
 	assert.Len(t, mustHeld(t, h), 1, "nothing goes until it is pressed")
 }
 
@@ -518,9 +539,9 @@ func TestOutside_APressThatFailsLeavesTheCardOpenAndOneThatDoesIsDoneOnce(t *tes
 			pick := card.AllowOnce
 			if tc.kind == ask.RefQuestion {
 				h.world.asking, pick = true, "0"
-				require.NoError(t, h.Question(t.Context(), "mira", turn.ID, "page", "q", "Which?", []string{"a"}))
+				require.NoError(t, h.Question(t.Context(), "mira", turn.ID, "page", "q", "Which?", []card.Choice{{Title: "a"}}))
 			} else {
-				h.world.held["one"] = ask.Held{To: "Noor", Title: "t", Body: "b"}
+				h.world.held["one"] = ask.Held{To: "Noor", Title: "t", Body: "b", Scope: ask.ScopeRecipient}
 				require.NoError(t, h.Held(t.Context(), "mira", tc.kind, "one"))
 			}
 			h.end(t, turn)
@@ -596,4 +617,211 @@ func TestAsk_ARequestFromOutsideAsksWithNoCard(t *testing.T) {
 	all, err := h.OpenCards(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, all)
+}
+
+// heldTask is a card of a task mira is held on as h.
+func (h *hub) heldTask(t *testing.T, held ask.Held) (message.Message, ask.Card) {
+	t.Helper()
+	h.world.held["one"] = held
+	turn := h.turn(t, "do it", true)
+	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldTask, "one"))
+	return turn, h.only(t)
+}
+
+func picks(c ask.Card) []string {
+	var out []string
+	for _, one := range c.Choices {
+		out = append(out, one.Const)
+	}
+	return out
+}
+
+func orgTask() ask.Held {
+	return ask.Held{To: "Noor", Title: "t", Body: "b", Scope: ask.ScopeOrganization, Organization: "Acme"}
+}
+
+func TestHeld_SaysHowFarAllowingForGoodReaches(t *testing.T) {
+	h := newHub(t)
+	held := orgTask()
+	held.Move, held.Due, held.Parent = "assign", "2027-01-02", "Launch"
+	held.Question, held.Buttons = "Which day?", []string{"Monday", "Friday — later"}
+	held.Thread, held.Quote, held.Before, held.After = "Noor: why?", "the date", "Move ", " up"
+
+	_, shown := h.heldTask(t, held)
+
+	for _, f := range []card.Fact{
+		{Name: ask.FactScope, Value: "organization"}, {Name: ask.FactOrganization, Value: "Acme"},
+		{Name: ask.FactMove, Value: "assign"}, {Name: ask.FactDue, Value: "2027-01-02"},
+		{Name: ask.FactParent, Value: "Launch"}, {Name: ask.FactQuestion, Value: "Which day?"},
+		{Name: ask.FactButton, Value: "Monday"}, {Name: ask.FactButton, Value: "Friday — later"},
+		{Name: ask.FactThread, Value: "Noor: why?"}, {Name: ask.FactQuote, Value: "the date"},
+		{Name: ask.FactBefore, Value: "Move "}, {Name: ask.FactAfter, Value: " up"},
+	} {
+		assert.Contains(t, shown.Facts, f)
+	}
+	assert.Equal(t, []string{card.AllowOnce, card.AllowAlways, card.RejectOnce}, picks(shown))
+}
+
+func TestHeld_APressOfAnOlderScopeOrNameDoesNothing(t *testing.T) {
+	for name, change := range map[string]func(*ask.Held){
+		"the scope":        func(h *ask.Held) { h.Scope, h.Organization = ask.ScopeRecipient, "" },
+		"the organization": func(h *ask.Held) { h.Organization = "Everyone" },
+		"the recipient":    func(h *ask.Held) { h.To = "Another" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			_, shown := h.heldTask(t, orgTask())
+			now := orgTask()
+			change(&now)
+			h.world.held["one"] = now
+
+			require.ErrorIs(t, h.press(t, shown, card.AllowAlways), card.ErrChanged)
+
+			assert.Empty(t, h.world.done)
+		})
+	}
+}
+
+func TestHeld_OffersOnlyWhatItCanName(t *testing.T) {
+	for name, tc := range map[string]struct {
+		change func(*ask.Held)
+		picks  []string
+	}{
+		"no organization name": {func(h *ask.Held) { h.Organization = "" }, []string{card.AllowOnce, card.RejectOnce}},
+		"no scope":             {func(h *ask.Held) { h.Scope = "" }, []string{card.AllowOnce, card.RejectOnce}},
+		"no recipient name":    {func(h *ask.Held) { h.To = "" }, []string{card.RejectOnce}},
+		"no thread":            {func(h *ask.Held) { h.Unshown = true }, []string{card.RejectOnce}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			held := orgTask()
+			tc.change(&held)
+
+			_, shown := h.heldTask(t, held)
+
+			assert.Equal(t, tc.picks, picks(shown))
+			for _, f := range shown.Facts {
+				assert.NotEqual(t, ask.FactScope, f.Name)
+			}
+			require.ErrorIs(t, h.press(t, shown, card.AllowAlways), card.ErrAnswer)
+			assert.Empty(t, h.world.done)
+		})
+	}
+}
+
+func TestHeld_AMessageToOneWithNoNameIsOnlyRefused(t *testing.T) {
+	h := newHub(t)
+	h.world.contacts["noor"] = ""
+	turn := h.turn(t, "send it", true)
+	held := h.mail(t, turn, "hello")
+	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+
+	assert.Equal(t, []string{card.RejectOnce}, picks(h.only(t)))
+}
+
+func TestHeld_NothingThatCanWaitIsReadUnderTheMessagesLock(t *testing.T) {
+	h := newHub(t)
+	h.world.seen = map[string]bool{}
+	h.world.contacts["noor"] = "Noor"
+	h.world.probe = func() bool {
+		free := make(chan struct{})
+		go func() { _ = h.messages.Deciding(func() error { close(free); return nil }) }()
+		select {
+		case <-free:
+			return false
+		case <-time.After(time.Second):
+			return true
+		}
+	}
+	turn := h.turn(t, "ask me", true)
+	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, contact("noor")))
+	h.world.held["one"] = orgTask()
+	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldTask, "one"))
+	for _, read := range []func(){
+		func() { h.world.seen = map[string]bool{}; _, _ = h.OpenCards(t.Context()) },
+		func() {
+			all, err := h.OpenCards(t.Context())
+			require.NoError(t, err)
+			h.world.seen = map[string]bool{}
+			for _, c := range all {
+				require.NoError(t, h.press(t, c, c.Choices[0].Const))
+			}
+		},
+	} {
+		read()
+	}
+
+	assert.Empty(t, h.world.locked)
+}
+
+func TestForget_GoesOnWhereWhatIsHeldCannotBeReadAndRefusesItLater(t *testing.T) {
+	h := newHub(t)
+	h.heldTask(t, orgTask())
+	h.world.unread = errors.New("the Cowork is locked")
+
+	require.NoError(t, h.Forget(t.Context(), "mira"))
+
+	all, err := h.Cards(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Empty(t, all)
+	assert.Empty(t, h.world.done)
+
+	h.world.unread = nil
+	_, err = h.OpenCards(t.Context())
+	require.NoError(t, err)
+	_, err = h.OpenCards(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"refused one"}, h.world.done)
+}
+
+func TestCards_OneThatCannotBeReadSaysSoAndOneWhoseTargetIsGoneSaysThat(t *testing.T) {
+	h := newHub(t)
+	_, shown := h.heldTask(t, orgTask())
+	assert.False(t, shown.Unread)
+
+	h.world.unread = errors.New("the Cowork is locked")
+	assert.True(t, h.only(t).Unread)
+
+	h.world.unread = nil
+	delete(h.world.held, "one")
+	now := h.card(t, shown.ID)
+	assert.Equal(t, card.StateWithdrawn, now.State)
+	assert.True(t, now.Gone)
+}
+
+func TestCards_OneWhoseAskedTurnIsGoneSaysItCannotBeRead(t *testing.T) {
+	h := newHub(t)
+	turn, _ := h.heldTask(t, orgTask())
+	h.end(t, turn)
+	_, err := h.messages.DeleteChat(t.Context(), "mira")
+	require.NoError(t, err)
+
+	assert.True(t, h.only(t).Unread)
+}
+
+func TestAnswer_APressThatEndedWhatWasHeldTellsTheBotWhatHappened(t *testing.T) {
+	for name, tc := range map[string]struct {
+		sent bool
+		says string
+	}{
+		"not sent":             {false, "nothing went"},
+		"sent and not allowed": {true, "and it has gone"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			turn, shown := h.heldTask(t, orgTask())
+			h.end(t, turn)
+			refused := errors.New("the task changed")
+			h.world.fails = &ask.Ended{Sent: tc.sent, Err: refused}
+
+			require.ErrorIs(t, h.press(t, shown, card.AllowAlways), refused)
+			h.deliver(t)
+
+			assert.Equal(t, card.StateAnswered, h.card(t, shown.ID).State)
+			next, ok := h.next(t)
+			require.True(t, ok)
+			assert.Contains(t, h.input(next.ID), tc.says)
+		})
+	}
 }

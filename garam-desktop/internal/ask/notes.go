@@ -22,6 +22,10 @@ func note(r Row, e effect) string {
 		return ""
 	}
 	if r.Kind == card.KindSend {
+		if r.Unsent {
+			return "They allowed the send you were held on, but it could no longer be done, so nothing went:\n" +
+				message.Quote(fact(card.FactName))
+		}
 		if a.Action == card.Accept && a.Pick != card.RejectOnce {
 			return "They allowed the send you were held on, to the one named here, and it has gone:\n" +
 				message.Quote(fact(card.FactName))

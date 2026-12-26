@@ -23,6 +23,7 @@ type cardsKept struct {
 	// questions are the tasks' questions a card was made of, by their
 	// text.
 	questions []string
+	buttons   []card.Choice
 	held      []cardask.Ref
 }
 
@@ -36,8 +37,9 @@ func (c *cardsKept) Ask(_ context.Context, _, _ string, d card.Draft) error {
 	return nil
 }
 
-func (c *cardsKept) Question(_ context.Context, _, _, _, _, text string, _ []string) error {
+func (c *cardsKept) Question(_ context.Context, _, _, _, _, text string, buttons []card.Choice) error {
 	c.questions = append(c.questions, text)
+	c.buttons = buttons
 	return nil
 }
 
@@ -78,6 +80,22 @@ func TestAskInChat_ARegisteredBotAsksForNoConnector(t *testing.T) {
 	assert.False(t, chosen.Failed, chosen.Text)
 	assert.True(t, refused.Failed)
 	assert.Len(t, cards.asked, 1)
+}
+
+func TestAskInChat_ARegisteredBotAsksOnNoTask(t *testing.T) {
+	cards := &cardsKept{}
+	s := asking(cards, func(context.Context, string) (bool, error) { return true, nil })
+
+	a := s.Call(t.Context(), call(hubtool.AskInChat,
+		`{"kind":"choose","question":"Which?","choices":[{"label":"a"}],"task":{"id":"p1","over":"o"}}`))
+
+	connector := s.Call(t.Context(), call(hubtool.AskInChat,
+		`{"kind":"connector","question":"Linear","connector":"linear"}`))
+	assert.True(t, a.Failed, a.Text)
+	// Refused for what it is, before the task is looked at.
+	assert.Equal(t, connector.Text, a.Text)
+	assert.Empty(t, cards.asked)
+	assert.Empty(t, cards.questions)
 }
 
 func TestCall_AnOldAskToolAsksWithACard(t *testing.T) {

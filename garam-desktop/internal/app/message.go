@@ -173,12 +173,13 @@ func (s *MessageService) DeleteChat(ctx context.Context, bot string) (message.De
 	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
 		return message.Deletion{}, err
 	}
-	if s.cards != nil {
-		if err := s.cards.Forget(ctx, bot); err != nil {
-			return message.Deletion{}, err
-		}
+	deleted, err := s.messages.DeleteChat(ctx, bot)
+	if err != nil || s.cards == nil {
+		return deleted, err
 	}
-	return s.messages.DeleteChat(ctx, bot)
+	// After, so that what is held while the bot is being stopped is
+	// refused too, and a delete that fails refuses nothing.
+	return deleted, s.cards.Forget(ctx, bot)
 }
 
 // sendCluster says body to the bot placed on a cluster of org, as the

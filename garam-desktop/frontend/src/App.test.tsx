@@ -453,6 +453,7 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
     group: "",
     body,
     repliedTo: "",
+    Card: "",
     sentAt: "2026-12-11T10:00:00Z",
     state: State.StateSent,
     task: TaskState.$zero,

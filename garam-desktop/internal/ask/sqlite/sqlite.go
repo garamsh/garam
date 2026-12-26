@@ -26,7 +26,7 @@ func New(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
-const columns = "id, bot, task, kind, message, choices, facts, effect, revision, state, answer, ref_kind, ref, told, asked_at"
+const columns = "id, bot, task, kind, message, choices, facts, effect, revision, state, answer, ref_kind, ref, told, asked_at, gone, unsent"
 
 func (r *Repository) write(ctx context.Context, change func(*sql.Tx) error) error {
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -59,7 +59,7 @@ func (r *Repository) Add(ctx context.Context, row ask.Row, withdraw bool) error 
 			}
 		}
 		_, err := tx.ExecContext(ctx,
-			"INSERT INTO cards ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0, ?)",
+			"INSERT INTO cards ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0, ?, 0, 0)",
 			row.ID, row.Bot, row.Task, row.Kind, row.Message, string(choices), string(facts), row.Effect,
 			row.Revision, row.State, row.RefKind, row.Ref, row.AskedAt.UnixMilli())
 		return err
@@ -75,7 +75,7 @@ func scan(row interface{ Scan(...any) error }) (ask.Row, error) {
 	var choices, facts, answer string
 	var askedAt int64
 	if err := row.Scan(&r.ID, &r.Bot, &r.Task, &r.Kind, &r.Message, &choices, &facts, &r.Effect,
-		&r.Revision, &r.State, &answer, &r.RefKind, &r.Ref, &r.Told, &askedAt); err != nil {
+		&r.Revision, &r.State, &answer, &r.RefKind, &r.Ref, &r.Told, &askedAt, &r.Gone, &r.Unsent); err != nil {
 		return ask.Row{}, err
 	}
 	r.AskedAt = time.UnixMilli(askedAt).UTC()
@@ -121,20 +121,22 @@ func (r *Repository) list(ctx context.Context, where string, args ...any) (all [
 
 // Open implements ask.Repository.
 func (r *Repository) Open(ctx context.Context) ([]ask.Row, error) {
-	return r.list(ctx, "state = ?", card.StateOpen)
+	return r.list(ctx, "state = ? AND deferred = 0", card.StateOpen)
 }
 
 // Of implements ask.Repository.
 func (r *Repository) Of(ctx context.Context, bot string) ([]ask.Row, error) {
-	return r.list(ctx, "bot = ?", bot)
+	return r.list(ctx, "bot = ? AND deferred = 0", bot)
 }
 
 // Change implements ask.Repository.
 func (r *Repository) Change(ctx context.Context, row ask.Row) error {
-	facts, err := json.Marshal(row.Facts)
+	choices, errChoices := json.Marshal(row.Choices)
+	facts, errFacts := json.Marshal(row.Facts)
+	err := errors.Join(errChoices, errFacts)
 	if err == nil {
-		_, err = r.db.ExecContext(ctx, "UPDATE cards SET facts = ?, revision = ? WHERE id = ? AND state = ?",
-			string(facts), row.Revision, row.ID, card.StateOpen)
+		_, err = r.db.ExecContext(ctx, "UPDATE cards SET choices = ?, facts = ?, revision = ? WHERE id = ? AND state = ?",
+			string(choices), string(facts), row.Revision, row.ID, card.StateOpen)
 	}
 	if err != nil {
 		return errorx.Wrap(err, "keep the card's facts")
@@ -144,7 +146,7 @@ func (r *Repository) Change(ctx context.Context, row ask.Row) error {
 
 // Withdraw implements ask.Repository.
 func (r *Repository) Withdraw(ctx context.Context, id string) error {
-	if _, err := r.db.ExecContext(ctx, "UPDATE cards SET state = ? WHERE id = ? AND state = ?",
+	if _, err := r.db.ExecContext(ctx, "UPDATE cards SET state = ?, gone = 1 WHERE id = ? AND state = ?",
 		card.StateWithdrawn, id, card.StateOpen); err != nil {
 		return errorx.Wrap(err, "withdraw the card")
 	}
@@ -153,8 +155,30 @@ func (r *Repository) Withdraw(ctx context.Context, id string) error {
 
 // Delete implements ask.Repository.
 func (r *Repository) Delete(ctx context.Context, bot string) error {
-	if _, err := r.db.ExecContext(ctx, "DELETE FROM cards WHERE bot = ?", bot); err != nil {
+	if _, err := r.db.ExecContext(ctx, "DELETE FROM cards WHERE bot = ? AND deferred = 0", bot); err != nil {
 		return errorx.Wrap(err, "delete the cards")
+	}
+	return nil
+}
+
+// Defer implements ask.Repository.
+func (r *Repository) Defer(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE cards SET state = ?, deferred = 1 WHERE id = ?",
+		card.StateWithdrawn, id); err != nil {
+		return errorx.Wrap(err, "keep the card to refuse")
+	}
+	return nil
+}
+
+// Deferred implements ask.Repository.
+func (r *Repository) Deferred(ctx context.Context) ([]ask.Row, error) {
+	return r.list(ctx, "deferred = 1")
+}
+
+// Drop implements ask.Repository.
+func (r *Repository) Drop(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, "DELETE FROM cards WHERE id = ?", id); err != nil {
+		return errorx.Wrap(err, "drop the card")
 	}
 	return nil
 }
@@ -199,6 +223,11 @@ func apply(ctx context.Context, tx *sql.Tx, w ask.Writes) error {
 	if g := w.Grant; g != nil {
 		if err := exec("INSERT INTO grants (principal, action, resource) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
 			g.Principal, g.Action, g.Resource); err != nil {
+			return err
+		}
+	}
+	if w.Unsent {
+		if err := exec("UPDATE cards SET unsent = 1 WHERE id = ?", w.Card); err != nil {
 			return err
 		}
 	}

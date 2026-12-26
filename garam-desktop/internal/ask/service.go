@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -88,6 +89,11 @@ func (s *Service) Ask(ctx context.Context, bot, task string, d card.Draft) error
 			return err
 		}
 	}
+	world := s.memo()
+	if d.Kind == card.KindContact {
+		// keep reads them again under the lock, from world.
+		_, _ = world.Contacts(ctx, bot, d.Refs)
+	}
 	return s.locked(func() error {
 		if err := s.turn(ctx, bot, task); err != nil {
 			return err
@@ -110,7 +116,7 @@ func (s *Service) Ask(ctx context.Context, bot, task string, d card.Draft) error
 		default:
 			return card.ErrDraft
 		}
-		err := s.keep(ctx, r, e, true)
+		err := s.keep(ctx, world, r, e, true)
 		if errors.Is(err, errGone) {
 			return ErrNobody
 		}
@@ -138,17 +144,21 @@ func (s *Service) file(ctx context.Context, bot, connector string) (string, erro
 
 // Question keeps the card of the question the turn task asked on the
 // task page, with its buttons.
-func (s *Service) Question(ctx context.Context, bot, task, page, question, text string, buttons []string) error {
+func (s *Service) Question(
+	ctx context.Context, bot, task, page, question, text string, buttons []card.Choice,
+) error {
+	world := s.memo()
+	_, _ = world.Asking(ctx, page, question)
 	return s.locked(func() error {
 		if err := s.turn(ctx, bot, task); err != nil {
 			return err
 		}
 		r := s.row(bot, task, card.KindChoose, text)
 		for i, b := range buttons {
-			r.Choices = append(r.Choices, card.Choice{Const: strconv.Itoa(i), Title: b})
+			r.Choices = append(r.Choices, card.Choice{Const: strconv.Itoa(i), Title: b.Title, Note: b.Note})
 		}
 		r.RefKind, r.Ref = RefQuestion, page
-		return s.keep(ctx, r, effect{Page: page, Question: question}, true)
+		return s.keep(ctx, world, r, effect{Page: page, Question: question}, true)
 	})
 }
 
@@ -156,6 +166,10 @@ func (s *Service) Question(ctx context.Context, bot, task, page, question, text 
 // where the turn in hand is of the owner's chat. One held outside a
 // chat waits in the inbox alone.
 func (s *Service) Held(ctx context.Context, bot string, ref Ref, id string) error {
+	world := s.memo()
+	if ref != RefHeldMessage {
+		_, _, _ = world.Held(ctx, ref, id)
+	}
 	return s.locked(func() error {
 		m, ok, err := s.messages.InHandOf(ctx, bot)
 		if err != nil || !ok || !message.OfOwnersChat(m, bot) {
@@ -169,9 +183,8 @@ func (s *Service) Held(ctx context.Context, bot string, ref Ref, id string) erro
 			return nil
 		}
 		r := s.row(bot, m.ID, card.KindSend, "")
-		r.Choices = []card.Choice{{Const: card.AllowOnce}, {Const: card.AllowAlways}, {Const: card.RejectOnce}}
 		r.RefKind, r.Ref = ref, id
-		return s.keep(ctx, r, effect{}, false)
+		return s.keep(ctx, world, r, effect{}, false)
 	})
 }
 
@@ -185,35 +198,51 @@ func (s *Service) row(bot, task string, k card.Kind, text string) Row {
 }
 
 // keep reads r's facts, takes its revision and keeps it.
-func (s *Service) keep(ctx context.Context, r Row, e effect, withdraw bool) error {
+func (s *Service) keep(ctx context.Context, w World, r Row, e effect, withdraw bool) error {
 	data, err := json.Marshal(e)
 	if err != nil {
 		return err
 	}
 	r.Effect = data
-	if r.Facts, err = kinds[r.Kind].facts(s, ctx, r, e); err != nil {
+	if r.Facts, err = kinds[r.Kind].facts(s, ctx, w, r, e); err != nil {
 		return err
+	}
+	if r.Kind == card.KindSend {
+		r.Choices = sendChoices(r.Facts)
 	}
 	r.Revision = card.Revision(r.Card.Card, r.Effect)
 	return s.repository.Add(ctx, r, withdraw)
 }
 
+// ahead makes the reads of r's facts that may wait on a server, before
+// the messages' lock is held. Their answers, a failure included, stay in
+// w.
+func (s *Service) ahead(ctx context.Context, w World, r Row) {
+	var e effect
+	if r.State == card.StateOpen && json.Unmarshal(r.Effect, &e) == nil {
+		_, _ = kinds[r.Kind].facts(s, ctx, w, r, e)
+	}
+}
+
 // read reads r's facts again: it is withdrawn where its target is gone,
 // and kept with its new revision where they changed.
-func (s *Service) read(ctx context.Context, r Row) (Row, effect, error) {
+func (s *Service) read(ctx context.Context, w World, r Row) (Row, effect, error) {
 	var e effect
 	if err := json.Unmarshal(r.Effect, &e); err != nil {
 		return r, e, err
 	}
-	facts, err := kinds[r.Kind].facts(s, ctx, r, e)
+	facts, err := kinds[r.Kind].facts(s, ctx, w, r, e)
 	if errors.Is(err, errGone) {
-		r.State = card.StateWithdrawn
+		r.State, r.Gone = card.StateWithdrawn, true
 		return r, e, s.repository.Withdraw(ctx, r.ID)
 	}
 	if err != nil {
 		return r, e, err
 	}
 	r.Facts = facts
+	if r.Kind == card.KindSend {
+		r.Choices = sendChoices(facts)
+	}
 	if revision := card.Revision(r.Card.Card, r.Effect); revision != r.Revision {
 		r.Revision = revision
 		return r, e, s.repository.Change(ctx, r)
@@ -235,18 +264,34 @@ func (s *Service) OpenCards(ctx context.Context) ([]Card, error) {
 
 func (s *Service) list(ctx context.Context, rows func() ([]Row, error)) ([]Card, error) {
 	out := []Card{}
-	err := s.locked(func() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refuseDeferred(ctx)
+	all, err := rows()
+	if err != nil {
+		return out, err
+	}
+	world := s.memo()
+	for _, r := range all {
+		s.ahead(ctx, world, r)
+	}
+	err = s.messages.Deciding(func() error {
+		// Read again: a message may have been decided meanwhile.
 		all, err := rows()
 		if err != nil {
 			return err
 		}
 		for _, r := range all {
 			if r.State == card.StateOpen {
-				read, _, err := s.read(ctx, r)
+				read, _, err := s.read(ctx, world, r)
+				if err == nil {
+					_, err = s.messages.Turn(ctx, r.Task)
+				}
 				if err != nil {
 					// One that cannot be read now is shown as it was
 					// kept, and checked again as it is pressed.
 					read = r
+					read.Unread = true
 				}
 				r = read
 			}
@@ -255,6 +300,36 @@ func (s *Service) list(ctx context.Context, rows func() ([]Row, error)) ([]Card,
 		return nil
 	})
 	return out, err
+}
+
+// refuseDeferred refuses what the cards of deleted chats and bots
+// pointed at, where that could not be read as they were deleted. One
+// that still cannot be is left for the next read.
+func (s *Service) refuseDeferred(ctx context.Context) {
+	all, err := s.repository.Deferred(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "the held sends left to refuse could not be read", "error", err)
+		return
+	}
+	for _, r := range all {
+		if err := s.refuseHeld(ctx, r); err != nil {
+			slog.DebugContext(ctx, "a held send of a deleted chat still waits to be refused", "card", r.ID, "error", err)
+			continue
+		}
+		if err := s.repository.Drop(ctx, r.ID); err != nil {
+			slog.WarnContext(ctx, "a refused card was not dropped", "card", r.ID, "error", err)
+		}
+	}
+}
+
+// refuseHeld refuses the held task or comment r points at. One that is
+// gone already has nothing left to refuse.
+func (s *Service) refuseHeld(ctx context.Context, r Row) error {
+	_, waits, err := s.world.Held(ctx, r.RefKind, r.Ref)
+	if err != nil || !waits {
+		return err
+	}
+	return s.world.Decide(ctx, r.RefKind, r.Ref, false, false)
 }
 
 // HasOpen says whether bot has asked a card that is still open. A held
@@ -276,18 +351,25 @@ func (s *Service) Answer(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var (
-		r   Row
-		e   effect
-		w   Writes
-		out Card
+		r     Row
+		e     effect
+		w     Writes
+		out   Card
+		asked message.Message
 	)
+	world := s.memo()
+	before, err := s.repository.Get(ctx, id)
+	if err != nil {
+		return out, err
+	}
+	s.ahead(ctx, world, before)
 	check := func() error {
 		var err error
 		if r, err = s.repository.Get(ctx, id); err != nil {
 			return err
 		}
 		if r.State == card.StateOpen {
-			if r, e, err = s.read(ctx, r); err != nil {
+			if r, e, err = s.read(ctx, world, r); err != nil {
 				return err
 			}
 		}
@@ -302,8 +384,7 @@ func (s *Service) Answer(
 		}
 		r.Card.Card = answered
 		w = Writes{Card: id, Answer: a, Bot: r.Bot}
-		asked, err := s.messages.Turn(ctx, r.Task)
-		if err != nil {
+		if asked, err = s.messages.Turn(ctx, r.Task); err != nil {
 			return err
 		}
 		// The message is made before the press, so that nothing is done
@@ -322,7 +403,7 @@ func (s *Service) Answer(
 		}
 		return err
 	}
-	err := s.messages.Deciding(func() error {
+	err = s.messages.Deciding(func() error {
 		if err := check(); err != nil || outside(r) {
 			return err
 		}
@@ -337,11 +418,27 @@ func (s *Service) Answer(
 	// A press outside the hub's database may wait on a server, which the
 	// messages' lock is not held for. The store it goes to keeps where it
 	// stands, so one cut short is never done again.
-	if err := press(); err != nil {
-		return out, err
+	pressed := press()
+	// Where the owner's approval ended what was held short of what they
+	// asked, the card is still answered: they pressed it.
+	var ended *Ended
+	if pressed != nil && !errors.As(pressed, &ended) {
+		return out, pressed
 	}
-	err = s.messages.Deciding(commit)
-	return out, err
+	err = s.messages.Deciding(func() error {
+		if ended != nil && !ended.Sent {
+			r.Unsent, w.Unsent = true, true
+			said := w.Message
+			if said != nil {
+				var err error
+				if w.Message, err = s.following(ctx, r, e, asked, said.Body, &w); err != nil {
+					return err
+				}
+			}
+		}
+		return commit()
+	})
+	return out, errors.Join(pressed, err)
 }
 
 // outside says whether r's press is kept outside the hub's database.
@@ -406,15 +503,13 @@ func (s *Service) Forget(ctx context.Context, bot string) error {
 			case RefHeldMessage:
 				w.Refuse = r.Ref
 			case RefHeldTask, RefHeldComment:
-				// One that is gone already has nothing left to refuse.
-				_, waits, err := s.world.Held(ctx, r.RefKind, r.Ref)
-				if err != nil {
-					return err
-				}
-				if waits {
-					if err := s.world.Decide(ctx, r.RefKind, r.Ref, false, false); err != nil {
+				if err := s.refuseHeld(ctx, r); err != nil {
+					// The delete goes on: it is refused once it can be.
+					slog.WarnContext(ctx, "a held send is left to refuse", "bot", bot, "error", err)
+					if err := s.repository.Defer(ctx, r.ID); err != nil {
 						return err
 					}
+					continue
 				}
 			}
 			if _, err := s.repository.Commit(ctx, w); err != nil {

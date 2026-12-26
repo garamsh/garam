@@ -32,6 +32,12 @@ type Card struct {
 	Task    string
 	RefKind Ref
 	Ref     string
+	// Gone is set on a card withdrawn because what it asked about no
+	// longer waits, and not because the bot asked again.
+	Gone bool `json:"gone"`
+	// Unread is set on an open card whose asked text could not be read
+	// just now, so what it points at is listed where it waits too.
+	Unread bool `json:"unread"`
 }
 
 // Row is a Card as it is kept.
@@ -41,6 +47,9 @@ type Row struct {
 	Effect []byte
 	// Told is set once the bot was given the answer.
 	Told bool
+	// Unsent is set where the owner allowed a held send that could then
+	// no longer be done.
+	Unsent bool
 }
 
 // Writes is what one answer changes in the hub's database, all of it or
@@ -56,6 +65,8 @@ type Writes struct {
 	RequestState message.RequestState
 	// Release and Refuse are held messages.
 	Release, Refuse string
+	// Unsent is set on the card as Row.Unsent is.
+	Unsent bool
 	// Message is what the owner says next, which gives Bot a task, and
 	// Told the cards it tells the bot of.
 	Message *message.Message
@@ -74,13 +85,21 @@ type Repository interface {
 	Open(ctx context.Context) ([]Row, error)
 	// Of answers bot's cards, the oldest first.
 	Of(ctx context.Context, bot string) ([]Row, error)
-	// Change keeps r's facts and revision.
+	// Change keeps r's choices, facts and revision.
 	Change(ctx context.Context, r Row) error
+	// Withdraw takes back the card id, whose target is gone.
 	Withdraw(ctx context.Context, id string) error
 	// Commit makes w, or answers false where the card is not open.
 	Commit(ctx context.Context, w Writes) (bool, error)
-	// Delete drops bot's cards.
+	// Delete drops bot's cards, but for those deferred.
 	Delete(ctx context.Context, bot string) error
+	// Defer keeps the card id as one whose target is still to be
+	// refused. Of and Open answer it no more.
+	Defer(ctx context.Context, id string) error
+	// Deferred answers every card kept by Defer.
+	Deferred(ctx context.Context) ([]Row, error)
+	// Drop drops the card id.
+	Drop(ctx context.Context, id string) error
 }
 
 // The refusals of a card.

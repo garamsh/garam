@@ -42,6 +42,18 @@ export interface Card {
     "Task": string;
     "RefKind": Ref;
     "Ref": string;
+
+    /**
+     * Gone is set on a card withdrawn because what it asked about no
+     * longer waits, and not because the bot asked again.
+     */
+    "gone": boolean;
+
+    /**
+     * Unread is set on an open card whose asked text could not be read
+     * just now, so what it points at is listed where it waits too.
+     */
+    "unread": boolean;
 }
 
 /**

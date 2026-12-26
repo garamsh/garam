@@ -2,8 +2,11 @@ package app
 
 import (
 	"context"
+	"errors"
 	"slices"
+	"strings"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -24,13 +27,16 @@ type cardWorld struct {
 	connectors   connectors.Service
 	held         *bottool.HeldTasks
 	tasks        *document.TaskService
+	// organization answers the name of the organization bot is
+	// registered with.
+	organization func(ctx context.Context, bot string) (string, error)
 }
 
 var _ cardask.World = cardWorld{}
 
 // Contacts implements cardask.World.
-func (w cardWorld) Contacts(ctx context.Context, bot string) (map[string]string, error) {
-	return bottool.Reachable(ctx, w.participants, nil, w.restricted, w.contacts, bot)
+func (w cardWorld) Contacts(ctx context.Context, bot string, ids []string) (map[string]string, error) {
+	return bottool.Reachable(ctx, w.participants, w.restricted, w.contacts, bot, ids)
 }
 
 // Name implements cardask.World.
@@ -62,63 +68,146 @@ func (w cardWorld) Held(ctx context.Context, ref cardask.Ref, id string) (cardas
 	if w.held == nil {
 		return cardask.Held{}, false, nil
 	}
-	var to []string
-	var out cardask.Held
 	switch ref {
 	case cardask.RefHeldTask:
-		all, err := w.held.List(ctx)
-		if err != nil {
-			return cardask.Held{}, false, err
-		}
-		i := slices.IndexFunc(all, func(t bottool.HeldTask) bool { return t.ID == id && t.State == bottool.TaskHeld })
-		if i < 0 {
-			return cardask.Held{}, false, nil
-		}
-		t := all[i]
-		to, out = []string{t.To}, cardask.Held{Title: t.Title, Body: t.Body}
-		if t.Question != nil {
-			out.Body += "\n" + t.Question.Text
-		}
+		return w.heldTask(ctx, id)
 	case cardask.RefHeldComment:
-		all, err := w.held.Comments(ctx)
-		if err != nil {
-			return cardask.Held{}, false, err
-		}
-		i := slices.IndexFunc(all, func(c bottool.HeldComment) bool { return c.ID == id && c.State == bottool.TaskHeld })
-		if i < 0 {
-			return cardask.Held{}, false, nil
-		}
-		to, out = all[i].Mentions, cardask.Held{Title: all[i].Title, Body: all[i].Body}
-	default:
+		return w.heldComment(ctx, id)
+	}
+	return cardask.Held{}, false, nil
+}
+
+func (w cardWorld) heldTask(ctx context.Context, id string) (cardask.Held, bool, error) {
+	all, err := w.held.List(ctx)
+	if err != nil {
+		return cardask.Held{}, false, err
+	}
+	i := slices.IndexFunc(all, func(t bottool.HeldTask) bool { return t.ID == id && t.State == bottool.TaskHeld })
+	if i < 0 {
 		return cardask.Held{}, false, nil
 	}
-	for i, one := range to {
-		// One of an organization's is shown as it is named there.
-		name, err := w.Name(ctx, one)
-		if err != nil {
-			name = one
+	t := all[i]
+	out := cardask.Held{Title: t.Title, Body: t.Body, Move: string(t.Move), Due: t.Due, Parent: t.Parent}
+	out.To = w.names(ctx, t.Bot, t.Organization, []string{t.To})
+	out.Scope, out.Organization = w.scope(ctx, t.Bot, t.Scope)
+	if t.Parent != "" {
+		// One whose title cannot be read is still told apart.
+		if title, err := w.held.ParentTitle(ctx, t); err == nil && title != "" {
+			out.Parent = title
 		}
-		if i > 0 {
-			out.To += ", "
+	}
+	if q := t.Question; q != nil {
+		out.Question = q.Text
+		for _, b := range q.Buttons {
+			label := b.Label
+			if b.Note != "" {
+				label += " \u2014 " + b.Note
+			}
+			out.Buttons = append(out.Buttons, label)
 		}
-		out.To += name
 	}
 	return out, true, nil
 }
 
+func (w cardWorld) heldComment(ctx context.Context, id string) (cardask.Held, bool, error) {
+	all, err := w.held.Comments(ctx)
+	if err != nil {
+		return cardask.Held{}, false, err
+	}
+	i := slices.IndexFunc(all, func(c bottool.HeldComment) bool { return c.ID == id && c.State == bottool.TaskHeld })
+	if i < 0 {
+		return cardask.Held{}, false, nil
+	}
+	c := all[i]
+	out := cardask.Held{Title: c.Title, Body: c.Body, Quote: c.Quote, Before: c.Before, After: c.After}
+	out.To = w.names(ctx, c.Bot, c.Organization, c.Mentions)
+	out.Scope, out.Organization = w.scope(ctx, c.Bot, c.Scope)
+	if c.Thread != "" {
+		first, quote, err := w.held.Thread(ctx, c)
+		if err != nil {
+			out.Unshown = true
+			return out, true, nil
+		}
+		out.Quote, out.Thread = quote, first.Name
+		if !first.Deleted {
+			out.Thread += ": " + first.Body
+		}
+	}
+	return out, true, nil
+}
+
+// names answers what those of ids are called, as the organization or
+// this PC names them, and empty where one of them cannot be named.
+func (w cardWorld) names(ctx context.Context, bot string, organization bool, ids []string) string {
+	var found map[string]hubtool.Contact
+	if organization {
+		if w.contacts == nil {
+			return ""
+		}
+		var err error
+		if found, err = w.contacts.Lookup(ctx, bot, ids); err != nil {
+			return ""
+		}
+	}
+	names := make([]string, 0, len(ids))
+	for _, id := range ids {
+		name := found[id].Name
+		if !organization {
+			name, _ = w.Name(ctx, id)
+		}
+		if name == "" {
+			return ""
+		}
+		names = append(names, name)
+	}
+	return strings.Join(names, ", ")
+}
+
+// scope is how far allowing bot's held send for good reaches, with the
+// organization's name where it reaches one.
+func (w cardWorld) scope(ctx context.Context, bot string, s bottool.TaskScope) (cardask.Scope, string) {
+	switch s {
+	case bottool.ScopeRecipient:
+		return cardask.ScopeRecipient, ""
+	case bottool.ScopeOrganization:
+		if w.organization == nil {
+			return cardask.ScopeOrganization, ""
+		}
+		name, _ := w.organization(ctx, bot)
+		return cardask.ScopeOrganization, name
+	}
+	return "", ""
+}
+
 // Decide implements cardask.World.
 func (w cardWorld) Decide(ctx context.Context, ref cardask.Ref, id string, allow, forGood bool) error {
+	var err error
 	switch {
 	case w.held == nil:
 		return bottool.ErrNotHeld
 	case ref == cardask.RefHeldTask && allow:
-		return w.held.Approve(ctx, id, forGood)
+		err = w.held.Approve(ctx, id, forGood)
 	case ref == cardask.RefHeldTask:
 		return w.held.Refuse(ctx, id)
 	case allow:
-		return w.held.ApproveComment(ctx, id, forGood)
+		err = w.held.ApproveComment(ctx, id, forGood)
+	default:
+		return w.held.RefuseComment(ctx, id)
 	}
-	return w.held.RefuseComment(ctx, id)
+	return ended(err)
+}
+
+// ended tells apart the approval's refusals that leave nothing held.
+func ended(err error) error {
+	switch {
+	case errors.Is(err, bottool.ErrHeldNotAllowed), errors.Is(err, bottool.ErrCommentNotAllowed):
+		return &cardask.Ended{Sent: true, Err: err}
+	case errors.Is(err, bottool.ErrHeldMoved), errors.Is(err, bottool.ErrHeldNobody),
+		errors.Is(err, bottool.ErrHeldNoPage), errors.Is(err, bottool.ErrCommentMoved),
+		errors.Is(err, bottool.ErrCommentNobody), errors.Is(err, bottool.ErrCommentNoPage):
+		return &cardask.Ended{Err: err}
+	}
+	return err
 }
 
 // Asking implements cardask.World.
@@ -210,7 +299,8 @@ func (s *MessageService) carded(ctx context.Context, ref cardask.Ref) (map[strin
 	}
 	all, err := s.cards.OpenCards(ctx)
 	for _, c := range all {
-		if c.RefKind == ref {
+		// What a card cannot show just now stays where it waits.
+		if c.RefKind == ref && !c.Unread {
 			out[c.Ref] = true
 		}
 	}

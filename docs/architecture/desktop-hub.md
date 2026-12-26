@@ -616,22 +616,28 @@ The app around them is [desktop-app.md](./desktop-app.md).
     apart, and a unique index holds a bot to one.
   - `choose` carries the bot's labels, `contact` IDs among those the bot
     can write to, and `connector` points at the request for that
-    connector. A registered bot is offered `choose` and `contact`. With
-    a `task` the question is asked on the task page (ADR 0377 decision
-    4), and the card draws that question.
+    connector. A registered bot is offered `choose` and `contact`, on no
+    task. With a `task` the question is asked on the task page (ADR 0377
+    decision 4), and the card draws that question.
   - The hub makes a `send` card of a mail, task or comment held in such
-    a task. It names the recipient and shows the whole of what is sent.
-    One held outside a chat waits in the Inbox alone.
+    a task. It names the recipient and shows the whole of what is sent,
+    with what else the send does and how far allowing it for good
+    reaches. Allowing for good is offered only where that reach, the
+    recipient and any organization are named, and a send with no
+    nameable recipient can only be refused. One held outside a chat
+    waits in the Inbox alone.
   - What a press does is the row's `effect`, which no screen or bot is
     told, and the card's facts are what the hub looked up. The revision
     is a digest of both. A press reads the facts again: where they
     changed it is refused and the new card shown, and where the target
-    is gone the card is withdrawn.
+    is gone the card is withdrawn and says so. A read that may wait on a
+    server is made before the messages' lock is held.
   - Keeping the answer, a grant, a release or refusal of a held mail and
     the owner's next message are one transaction. A held task or
     comment and a task's question are kept outside the database: the
     press is made first, in the store that records how far it got, and
-    the answer after it.
+    the answer after it. An approval that could no longer send anything
+    answers the card, and the bot is told that nothing went.
   - The bot goes on once the last open card of the asking task is
     answered. The message is the owner's and says in words what was
     chosen; the hub's note before it quotes the bot's labels. It copies
@@ -640,11 +646,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
     A press starts the turn of a bot signed in with a subscription too.
   - A message the owner writes beside an open card leaves it open, and
     the bot is told it still waits. Deleting the chat or retiring the
-    bot refuses what open cards point at and drops the cards.
+    bot refuses what open cards point at and drops the cards, after the
+    delete succeeds. What cannot be refused then is refused once it can
+    be read.
   - `MessageService` lists what waits as `Cards` and `OpenCards` and
     answers with `AnswerCard`, which no tool calls. `HeldMessages`,
     `HeldTasks`, `HeldComments` and `GrantRequests` leave out what an
-    open card points at, so one question is listed once.
+    open card points at, so one question is listed once. A card that
+    cannot be read now says so, and what it points at stays listed.
   - `ask_owner` and `ask_for_connector` are listed to no bot. A call by
     either name, from a conversation that knew them, asks with a card
     where the task may, and else goes as it did: `ask_owner` puts a

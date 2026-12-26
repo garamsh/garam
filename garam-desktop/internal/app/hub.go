@@ -393,6 +393,16 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	cards := cardask.NewService(cardRepository, messages, permissions, cardWorld{
 		participants: participants, messages: kept, restricted: restricted, contacts: contactsOf(platform2, registered),
 		connectors: connected, held: held, tasks: tasks,
+		organization: func(ctx context.Context, bot string) (string, error) {
+			id, _, ok, err := registered.Standing(ctx, bot)
+			switch {
+			case err != nil:
+				return "", err
+			case !ok:
+				return "", organization.ErrUnknown
+			}
+			return organizations.Named(ctx, id)
+		},
 	}, parts.Now)
 	asking.service = cards
 	toolOptions = append(toolOptions, bottool.WithCards(cards))

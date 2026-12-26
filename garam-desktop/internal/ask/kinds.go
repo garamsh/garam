@@ -29,7 +29,7 @@ var errGone = errors.New("what the card asks about is gone")
 type kind struct {
 	// facts is what garam says of the card's targets now, and errGone
 	// where a press could no longer do anything.
-	facts func(s *Service, ctx context.Context, r Row, e effect) ([]card.Fact, error)
+	facts func(s *Service, ctx context.Context, w World, r Row, e effect) ([]card.Fact, error)
 	// press adds to w what a's press does, once facts was read again. A
 	// press whose effect is outside the hub's database does it here.
 	press func(s *Service, ctx context.Context, r Row, e effect, a card.Answer, w *Writes) error
@@ -44,11 +44,11 @@ var kinds = map[card.Kind]kind{
 
 func noPress(*Service, context.Context, Row, effect, card.Answer, *Writes) error { return nil }
 
-func chooseFacts(s *Service, ctx context.Context, r Row, e effect) ([]card.Fact, error) {
+func chooseFacts(_ *Service, ctx context.Context, w World, r Row, e effect) ([]card.Fact, error) {
 	if r.RefKind != RefQuestion {
 		return nil, nil
 	}
-	asking, err := s.world.Asking(ctx, e.Page, e.Question)
+	asking, err := w.Asking(ctx, e.Page, e.Question)
 	if err == nil && !asking {
 		err = errGone
 	}
@@ -68,8 +68,8 @@ func choosePress(s *Service, ctx context.Context, r Row, e effect, a card.Answer
 	return s.world.Answer(ctx, e.Page, e.Question, pick, a.Words)
 }
 
-func contactFacts(s *Service, ctx context.Context, r Row, e effect) ([]card.Fact, error) {
-	known, err := s.world.Contacts(ctx, r.Bot)
+func contactFacts(_ *Service, ctx context.Context, w World, r Row, e effect) ([]card.Fact, error) {
+	known, err := w.Contacts(ctx, r.Bot, e.Targets)
 	if err != nil {
 		return nil, err
 	}
@@ -84,8 +84,8 @@ func contactFacts(s *Service, ctx context.Context, r Row, e effect) ([]card.Fact
 	return facts, nil
 }
 
-func connectorFacts(s *Service, ctx context.Context, r Row, e effect) ([]card.Fact, error) {
-	name, ok, err := s.world.Connector(ctx, e.Connector)
+func connectorFacts(s *Service, ctx context.Context, w World, r Row, e effect) ([]card.Fact, error) {
+	name, ok, err := w.Connector(ctx, e.Connector)
 	if err != nil {
 		return nil, err
 	}
@@ -132,37 +132,103 @@ func connectorPress(s *Service, ctx context.Context, r Row, e effect, a card.Ans
 	return nil
 }
 
-func sendFacts(s *Service, ctx context.Context, r Row, _ effect) ([]card.Fact, error) {
-	if r.RefKind == RefHeldMessage {
-		m, err := s.messages.Turn(ctx, r.Ref)
-		if errors.Is(err, message.ErrUnknown) || err == nil && m.State != message.StateHeld {
+func sendFacts(s *Service, ctx context.Context, w World, r Row, _ effect) ([]card.Fact, error) {
+	if r.RefKind != RefHeldMessage {
+		held, ok, err := w.Held(ctx, r.RefKind, r.Ref)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
 			return nil, errGone
 		}
-		if err != nil {
-			return nil, err
-		}
-		to, err := s.world.Name(ctx, m.Recipient)
-		if err != nil {
-			return nil, err
-		}
-		return []card.Fact{{Name: card.FactName, Value: to}, {Name: FactText, Value: m.Body}}, nil
+		return heldFacts(held), nil
 	}
-	held, ok, err := s.world.Held(ctx, r.RefKind, r.Ref)
+	m, err := s.messages.Turn(ctx, r.Ref)
+	if errors.Is(err, message.ErrUnknown) || err == nil && m.State != message.StateHeld {
+		return nil, errGone
+	}
 	if err != nil {
 		return nil, err
 	}
-	if !ok {
-		return nil, errGone
+	// One whose name cannot be read is not sent to.
+	to, err := w.Name(ctx, m.Recipient)
+	if err != nil {
+		to = ""
 	}
-	return []card.Fact{
-		{Name: card.FactName, Value: held.To}, {Name: FactTitle, Value: held.Title}, {Name: FactText, Value: held.Body},
-	}, nil
+	return heldFacts(Held{To: to, Body: m.Body, Scope: ScopeRecipient}), nil
 }
 
-// The facts of a held send besides card.FactName.
+// heldFacts is what garam says of a held send. FactScope is among them
+// only where it can be allowed for good and every part of how far that
+// reaches is named.
+func heldFacts(h Held) []card.Fact {
+	var facts []card.Fact
+	add := func(name, value string) {
+		if value != "" {
+			facts = append(facts, card.Fact{Name: name, Value: value})
+		}
+	}
+	add(card.FactName, h.To)
+	add(FactTitle, h.Title)
+	add(FactText, h.Body)
+	add(FactMove, h.Move)
+	add(FactDue, h.Due)
+	add(FactParent, h.Parent)
+	add(FactQuestion, h.Question)
+	for _, one := range h.Buttons {
+		add(FactButton, one)
+	}
+	add(FactThread, h.Thread)
+	add(FactBefore, h.Before)
+	add(FactQuote, h.Quote)
+	add(FactAfter, h.After)
+	if h.Unshown {
+		add(FactUnshown, "thread")
+		return facts
+	}
+	switch {
+	case h.To == "":
+	case h.Scope == ScopeRecipient:
+		add(FactScope, string(h.Scope))
+	case h.Scope == ScopeOrganization && h.Organization != "":
+		add(FactScope, string(h.Scope))
+		add(FactOrganization, h.Organization)
+	}
+	return facts
+}
+
+// sendChoices are the buttons the facts of a held send allow.
+func sendChoices(facts []card.Fact) []card.Choice {
+	has := func(name string) bool {
+		return slices.ContainsFunc(facts, func(f card.Fact) bool { return f.Name == name })
+	}
+	var out []card.Choice
+	if has(card.FactName) && !has(FactUnshown) {
+		out = append(out, card.Choice{Const: card.AllowOnce})
+		if has(FactScope) {
+			out = append(out, card.Choice{Const: card.AllowAlways})
+		}
+	}
+	return append(out, card.Choice{Const: card.RejectOnce})
+}
+
+// The facts of a held send besides card.FactName, which are Held's
+// fields.
 const (
-	FactTitle = "title"
-	FactText  = "text"
+	FactTitle        = "title"
+	FactText         = "text"
+	FactScope        = "scope"
+	FactOrganization = "organization"
+	FactMove         = "move"
+	FactDue          = "due"
+	FactParent       = "parent"
+	FactQuestion     = "question"
+	FactButton       = "button"
+	FactThread       = "thread"
+	FactBefore       = "before"
+	FactQuote        = "quote"
+	FactAfter        = "after"
+	FactUnshown      = "unshown"
 )
 
 // sendPress lets the held send go or refuses it, as approving and

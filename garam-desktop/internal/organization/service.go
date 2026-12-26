@@ -55,6 +55,9 @@ type Service interface {
 	// IDs answers the identifiers of the joined organizations, in the
 	// order they were joined. It reads no account.
 	IDs(ctx context.Context) ([]string, error)
+	// Named answers the name of the joined organization id, ErrUnknown
+	// for one not joined. It reads no account.
+	Named(ctx context.Context, id string) (string, error)
 	// Join joins id, one of the signed-in account's organizations, and
 	// makes it current. Joining one already joined makes it current.
 	Join(ctx context.Context, id string) (Joined, error)
@@ -137,6 +140,18 @@ func (s *service) IDs(ctx context.Context) ([]string, error) {
 		ids = append(ids, r.ID)
 	}
 	return ids, nil
+}
+
+func (s *service) Named(ctx context.Context, id string) (string, error) {
+	records, err := s.repository.List(ctx)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(records, func(r Record) bool { return r.ID == id })
+	if i < 0 {
+		return "", ErrUnknown
+	}
+	return records[i].Name, nil
 }
 
 func (s *service) Role(ctx context.Context, id string) (string, error) {

@@ -23,7 +23,7 @@ type Cards interface {
 	// Askable refuses a turn that may not ask.
 	Askable(ctx context.Context, bot, task string) error
 	Ask(ctx context.Context, bot, task string, d card.Draft) error
-	Question(ctx context.Context, bot, task, page, question, text string, buttons []string) error
+	Question(ctx context.Context, bot, task, page, question, text string, buttons []card.Choice) error
 	Held(ctx context.Context, bot string, ref ask.Ref, id string) error
 }
 
@@ -76,7 +76,8 @@ var _ hubtool.Asks = asksAs{}
 func (a asksAs) Ask(ctx context.Context, d hubtool.AskDraft) (bool, error) {
 	s, c := a.service, a.call
 	switch {
-	case d.Kind == hubtool.AskSkill, a.limited && d.Kind == hubtool.AskConnector:
+	// A registered bot asks on no task by a card.
+	case d.Kind == hubtool.AskSkill, a.limited && (d.Kind == hubtool.AskConnector || d.Task != nil):
 		return false, errKind
 	case d.Task != nil:
 		return true, a.onTask(ctx, d)
@@ -102,16 +103,16 @@ func (a asksAs) onTask(ctx context.Context, d hubtool.AskDraft) error {
 		return err
 	}
 	question := askOwnerArguments{Question: d.Question, ID: d.Task.ID, Over: &d.Task.Over}
-	var buttons []string
+	var buttons []card.Choice
 	for _, one := range d.Choices {
-		buttons = append(buttons, one.Label)
-		question.Buttons = append(question.Buttons, tasktool.Button{Label: one.Label})
+		buttons = append(buttons, card.Choice{Title: one.Label, Note: one.Note})
+		question.Buttons = append(question.Buttons, tasktool.Button{Label: one.Label, Note: one.Note})
 	}
 	return s.askCardOnTask(ctx, c, question, buttons)
 }
 
 // askCardOnTask asks a on its task and keeps the card of the question.
-func (s *service) askCardOnTask(ctx context.Context, c Call, a askOwnerArguments, buttons []string) error {
+func (s *service) askCardOnTask(ctx context.Context, c Call, a askOwnerArguments, buttons []card.Choice) error {
 	t, err := s.askInTask(ctx, c, a)
 	if err != nil {
 		return err
@@ -155,11 +156,16 @@ func (s *service) askOwnerByCard(ctx context.Context, c Call) (Answer, bool) {
 	case err != nil:
 		return asked(err), true
 	}
-	var buttons []string
+	if a.ID != "" {
+		if limited, err := s.isRestricted(ctx, c.Bot); err != nil || limited {
+			return Answer{}, false
+		}
+	}
+	var buttons []card.Choice
 	draft := card.Draft{Kind: card.KindChoose, Message: a.Question}
 	for _, b := range a.Buttons {
-		buttons = append(buttons, b.Label)
-		draft.Choices = append(draft.Choices, card.Choice{Title: b.Label})
+		one := card.Choice{Title: b.Label, Note: b.Note}
+		buttons, draft.Choices = append(buttons, one), append(draft.Choices, one)
 	}
 	if a.ID != "" {
 		return asked(s.askCardOnTask(ctx, c, a, buttons)), true
@@ -223,33 +229,38 @@ func (s *service) allowedToAsk(ctx context.Context, c Call) bool {
 	return err == nil && allowed
 }
 
-// Reachable answers the names of those bot can write to now, by ID: the
-// owner and their other bots for a bot of the owner's, and what
-// contacts answers for a registered one.
+// Reachable answers the names of those of ids that bot can write to
+// now, by ID: among the owner and their other bots for a bot of the
+// owner's, and what contacts finds at them for a registered one.
 func Reachable(
-	ctx context.Context, participants participant.Service, messages Messages, restricted Restricted, contacts Contacts,
-	bot string,
+	ctx context.Context, participants participant.Service, restricted Restricted, contacts Contacts,
+	bot string, ids []string,
 ) (map[string]string, error) {
-	s := &service{participants: participants, messages: messages, restricted: restricted}
+	s := &service{participants: participants, restricted: restricted}
 	limited, err := s.isRestricted(ctx, bot)
 	if err != nil {
 		return nil, err
 	}
-	var all []hubtool.Contact
+	names := map[string]string{}
 	switch {
 	case !limited:
-		all, err = personalContacts{service: s, bot: bot}.all(ctx)
+		all, err := personalContacts{service: s, bot: bot}.all(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, one := range all {
+			if slices.Contains(ids, one.ID) {
+				names[one.ID] = one.Name
+			}
+		}
 	case contacts != nil:
-		var listed hubtool.ContactList
-		listed, err = contacts.List(ctx, bot)
-		all = append(listed.Own, listed.Teams...)
-	}
-	if err != nil {
-		return nil, err
-	}
-	names := map[string]string{}
-	for _, one := range all {
-		names[one.ID] = one.Name
+		found, err := contacts.Lookup(ctx, bot, ids)
+		if err != nil {
+			return nil, err
+		}
+		for id, one := range found {
+			names[id] = one.Name
+		}
 	}
 	return names, nil
 }

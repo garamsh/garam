@@ -18,7 +18,13 @@ CREATE TABLE cards (
     -- told is set once the bot was given the answer.
     told        INTEGER NOT NULL DEFAULT 0,
     asked_at    INTEGER NOT NULL,
-    answered_at INTEGER NOT NULL DEFAULT 0
+    answered_at INTEGER NOT NULL DEFAULT 0,
+    -- gone is a card withdrawn because what it asked about no longer
+    -- waits; unsent an allowed send that could no longer be done; and
+    -- deferred one of a deleted chat whose target is still to be refused.
+    gone        INTEGER NOT NULL DEFAULT 0,
+    unsent      INTEGER NOT NULL DEFAULT 0,
+    deferred    INTEGER NOT NULL DEFAULT 0
 );
 
 -- One open question to a conversation; held sends are counted apart.

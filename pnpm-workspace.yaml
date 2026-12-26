@@ -6,6 +6,7 @@ packages:
   - garam-desktop/frontend
   - lib/design
   - lib/platform-sdk-ts
+  - tooling/screen-compare
 # Versions a parent pins exactly, raised to the patched release.
 # @excalidraw/excalidraw pins nanoid 3.3.3 and its mermaid converter
 # 4.0.2, whose fix is only in 5; chevrotain pins lodash-es 4.17.21.

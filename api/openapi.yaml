@@ -13877,6 +13877,13 @@ paths:
         answers 404 `cowork.origin` as one that does not exist does.
         A bot that gives a task to anyone but itself presents a
         token for `iam:message.send` beside `iam:document.write`.
+        A bot its organization runs has no owner to manage a task
+        without `parent` (garam-server ADR-0434): the one person whose
+        chat turns it holds manages it and is its `requested_by`. With
+        no such turn it is 400 `cowork.no_manager`, with turns of more
+        than one person 409 `cowork.many_askers`, and where that
+        person is not an active member who may make a page 403
+        `cowork.asker`.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:

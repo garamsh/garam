@@ -173,6 +173,7 @@ missing() {
 }
 
 aws configure set default.s3.addressing_style path
+aws configure set default.s3.max_concurrent_requests 4
 
 # apt ----------------------------------------------------------------
 

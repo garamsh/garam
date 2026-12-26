@@ -124,6 +124,7 @@ run "$work/dist" "${free}https://dl.test/garam/index.json 404
 "
 test "$status" -eq 0 || fail "the accepted release was refused"
 test "$(grep -c 's3 cp' "$work/aws.log")" -eq 8 || fail "expected eight uploads"
+grep -qx 'configure set default.s3.max_concurrent_requests 4' "$work/aws.log" || fail "the concurrency was not set"
 tail -n 1 "$work/aws.log" | grep -q 's3://releases/garam/index.json' || fail "the index was not last"
 grep -q -- '--endpoint-url https://s3.test' "$work/aws.log" || fail "the endpoint was not used"
 
@@ -142,9 +143,11 @@ run "$work/dist" "${free}https://dl.test/garam/index.json 404
 " "$work/pin"
 test "$status" -eq 0 || fail "a release with a pin was refused"
 test "$(grep -c 's3 cp' "$work/aws.log")" -eq 10 || fail "expected ten uploads with a pin"
-test "$(sed -n 1p "$work/aws.log" | grep -c 's3://releases/garam/browser/browser-pin.json.sig')" -eq 1 || fail "the signature was not first"
-test "$(sed -n 2p "$work/aws.log" | grep -c 's3://releases/garam/browser/browser-pin.json ')" -eq 1 || fail "the pin was not second"
-sed -n 1,2p "$work/aws.log" | grep -vc -- "--cache-control public, max-age=60" | grep -qx 0 || fail "the pin was not marked max-age=60"
+sed -n 2p "$work/aws.log" | grep -qx 'configure set default.s3.max_concurrent_requests 4' || fail "the pin went up before the settings"
+grep 's3 cp' "$work/aws.log" >"$work/uploads.log"
+test "$(sed -n 1p "$work/uploads.log" | grep -c 's3://releases/garam/browser/browser-pin.json.sig')" -eq 1 || fail "the signature was not first"
+test "$(sed -n 2p "$work/uploads.log" | grep -c 's3://releases/garam/browser/browser-pin.json ')" -eq 1 || fail "the pin was not second"
+sed -n 1,2p "$work/uploads.log" | grep -vc -- "--cache-control public, max-age=60" | grep -qx 0 || fail "the pin was not marked max-age=60"
 tail -n 1 "$work/aws.log" | grep -q 's3://releases/garam/index.json' || fail "the index was not last with a pin"
 grep 's3 cp' "$work/aws.log" | grep -v -e 'garam/0.1.0/' -e 'garam/index.json' -e 'garam/browser/browser-pin.json' && fail "something else was written"
 

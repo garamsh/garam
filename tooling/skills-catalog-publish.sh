@@ -33,6 +33,7 @@ trap 'rm -rf "$work"' EXIT INT TERM
 key=garam/skills/v1/catalog.json
 url=$RELEASES_PUBLIC/$key
 aws configure set default.s3.addressing_style path
+aws configure set default.s3.max_concurrent_requests 4
 aws --endpoint-url "$RELEASES_ENDPOINT" s3 cp "$file" "s3://$RELEASES_BUCKET/$key" \
 	--content-type application/json --cache-control 'public, max-age=300'
 

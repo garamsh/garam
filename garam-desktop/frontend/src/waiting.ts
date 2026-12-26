@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { readApplications, SEATS_CHANGED } from "./applications";
-import { type HubCore, OWNER } from "./hub";
+import { drawnCard, waitsInInbox } from "./cardsPort";
+import { type HubCard, type HubCore, OWNER } from "./hub";
 import { seatWaits } from "./InboxSeat";
 import { botChats } from "./orgChats";
 import { unreadOrg } from "./orgReads";
@@ -70,6 +71,8 @@ export function useYoursCount(
 export function useHeldCount(
   core: Pick<
     HubCore,
+    | "openCards"
+    | "orgCards"
     | "ownerAsks"
     | "grantRequests"
     | "heldMessages"
@@ -80,7 +83,13 @@ export function useHeldCount(
 ) {
   const read = useCallback(async () => {
     // One that does not answer adds nothing and hides none of the rest.
+    // A card that points at something listed here adds nothing while
+    // that is what is listed.
+    const cards = async (read: Promise<HubCard[]>) =>
+      (await read).map(drawnCard).filter(waitsInInbox);
     const all = await Promise.allSettled([
+      answeredInTime(cards(core.openCards())),
+      answeredInTime(cards(core.orgCards())),
       answeredInTime(core.ownerAsks()),
       answeredInTime(core.grantRequests()),
       answeredInTime(core.heldMessages()),

@@ -660,6 +660,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
     `HeldTasks`, `HeldComments` and `GrantRequests` leave out what an
     open card points at, so one question is listed once. A card that
     cannot be read now says so, and what it points at stays listed.
+  - The chat draws a card under the asking turn's answer, or else under
+    its message, once the turn is no longer pending or given. The Inbox
+    lists open cards and its count includes them, a task question's
+    card excepted, which is listed as that question. An unread card
+    that points at something leaves that listed instead. The chat of a
+    bot on a cluster reads and answers its cards on the platform, and a
+    platform that keeps none shows none. A card sends no notification
+    of its own.
   - `ask_owner` and `ask_for_connector` are listed to no bot. A call by
     either name, from a conversation that knew them, asks with a card
     where the task may, and else goes as it did: `ask_owner` puts a

@@ -15,7 +15,7 @@ export const orgChatsOf = (read: account.OrgChats): OrgChats => ({
 
 // A cluster's bot, whose chat is the one kind the desktop opens of an
 // organization's.
-const CLUSTER_BOT = /^grn:[^/]+\/iam\/bot\/./;
+export const CLUSTER_BOT = /^grn:[^/]+\/iam\/bot\/./;
 
 export const botChats = (read: OrgChats | undefined): OrgChat[] =>
   (read?.chats ?? []).filter((one) => !one.group && CLUSTER_BOT.test(one.with));

@@ -58,6 +58,7 @@ export function Transcript({
   marked,
   markedRef,
   tasks,
+  asks,
   above,
   below,
   marks,
@@ -78,6 +79,8 @@ export function Transcript({
   markedRef?: Ref<HTMLLIElement>;
   // What is drawn of tasks for a message, where the app keeps tasks.
   tasks?: (entry: Entry) => MessageTasks;
+  // What the bot asks with, drawn under a message.
+  asks?: (entry: Entry) => ReactNode;
   // What is said of the bot's work before a message and after it.
   above?: (entry: Entry) => ReactNode;
   below?: (entry: Entry) => ReactNode;
@@ -272,6 +275,7 @@ export function Transcript({
               </Button>
             )}
           {task?.cards}
+          {asks?.(entry)}
         </>
       ),
       below: under,

@@ -143,6 +143,15 @@ spec:
                     x-kubernetes-list-map-keys:
                     - host
                     x-kubernetes-list-type: map
+                  internet:
+                    description: |-
+                      Internet is Open, for a bot that reaches any public address beside Egress, or Listed, for one
+                      that reaches Egress alone, none where Egress is empty. Absent, the place decides (INET-1).
+                      Added in release 0.18.0.
+                    enum:
+                    - Open
+                    - Listed
+                    type: string
                   secrets:
                     description: Secrets names the Secret keys the bot may use, in
                       the bot's namespace.
@@ -187,6 +196,18 @@ spec:
                           enum:
                           - codehub
                           type: string
+                        scope:
+                          description: |-
+                            Scope are the scope tokens the place's exchange asks for, each once and as RFC 6749 spells
+                            one. Absent, the place asks for its own (SVC-1). Added in release 0.18.0.
+                          items:
+                            maxLength: 128
+                            pattern: ^[\x21\x23-\x5b\x5d-\x7e]+$
+                            type: string
+                          maxItems: 32
+                          minItems: 1
+                          type: array
+                          x-kubernetes-list-type: set
                         server:
                           description: 'Server is the service''s deployment: an https
                             URL in the form of a tool''s server.'
@@ -545,11 +566,12 @@ spec:
                       type: object
                     template:
                       description: WorkspaceTemplate makes a workspace for the bot
-                        alone from a WorkspaceClass.
+                        alone.
                       properties:
                         class:
-                          description: Class names the WorkspaceClass, in the bot's
-                            namespace, the workspace is made from.
+                          description: |-
+                            Class names the WorkspaceClass, in the bot's namespace, the workspace is made from.
+                            From release 0.18.0 it may be left out, for the place's own way of making a workspace.
                           maxLength: 253
                           pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                           type: string
@@ -560,8 +582,41 @@ spec:
                           - Session
                           - Bot
                           type: string
+                        resources:
+                          description: |-
+                            Resources are what the workspace asks for, each value left out being the place's default
+                            (RES-1). Added in release 0.18.0.
+                          properties:
+                            cpu:
+                              anyOf:
+                              - type: integer
+                              - type: string
+                              pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                              x-kubernetes-int-or-string: true
+                            disk:
+                              anyOf:
+                              - type: integer
+                              - type: string
+                              pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                              x-kubernetes-int-or-string: true
+                            memory:
+                              anyOf:
+                              - type: integer
+                              - type: string
+                              pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                              x-kubernetes-int-or-string: true
+                          type: object
+                          x-kubernetes-validations:
+                          - message: cpu is more than zero
+                            rule: '!has(self.cpu) || (type(self.cpu) == int ? self.cpu
+                              > 0 : quantity(self.cpu).isGreaterThan(quantity(''0'')))'
+                          - message: memory is more than zero
+                            rule: '!has(self.memory) || (type(self.memory) == int
+                              ? self.memory > 0 : quantity(self.memory).isGreaterThan(quantity(''0'')))'
+                          - message: disk is more than zero
+                            rule: '!has(self.disk) || (type(self.disk) == int ? self.disk
+                              > 0 : quantity(self.disk).isGreaterThan(quantity(''0'')))'
                       required:
-                      - class
                       - lifetime
                       type: object
                   required:
@@ -590,6 +645,10 @@ spec:
             - message: a confined bot works at no screen
               rule: '!has(self.agent.confined) || !self.agent.confined || !has(self.screenTargets)
                 || self.screenTargets.size() == 0'
+            - message: a confined bot reaches the hosts it names alone
+              rule: '!has(self.agent.confined) || !self.agent.confined || !has(self.permissions)
+                || !has(self.permissions.internet) || self.permissions.internet !=
+                ''Open'''
             - message: 'whether a bot is confined does not change: make another bot'
               rule: (has(self.agent.confined) && self.agent.confined) == (has(oldSelf.agent.confined)
                 && oldSelf.agent.confined)

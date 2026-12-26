@@ -29,6 +29,7 @@ type Bot struct {
 // +kubebuilder:validation:XValidation:rule="!has(self.pool) || !has(self.placement) || self.placement != 'Dedicated'",message="a Dedicated bot names no pool"
 // +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || (has(self.permissions) && has(self.permissions.egress) && self.permissions.egress.size() > 0)",message="a confined bot names the hosts it reaches"
 // +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || !has(self.screenTargets) || self.screenTargets.size() == 0",message="a confined bot works at no screen"
+// +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || !has(self.permissions) || !has(self.permissions.internet) || self.permissions.internet != 'Open'",message="a confined bot reaches the hosts it names alone"
 // +kubebuilder:validation:XValidation:rule="(has(self.agent.confined) && self.agent.confined) == (has(oldSelf.agent.confined) && oldSelf.agent.confined)",message="whether a bot is confined does not change: make another bot"
 type BotSpec struct {
 	Persona Persona `json:"persona"`
@@ -215,15 +216,33 @@ type WorkspaceRef struct {
 	Access Access `json:"access,omitempty"`
 }
 
-// WorkspaceTemplate makes a workspace for the bot alone from a WorkspaceClass.
+// WorkspaceTemplate makes a workspace for the bot alone.
 type WorkspaceTemplate struct {
 	// Class names the WorkspaceClass, in the bot's namespace, the workspace is made from.
+	// From release 0.18.0 it may be left out, for the place's own way of making a workspace.
+	// +optional
 	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
-	Class string `json:"class"`
+	Class string `json:"class,omitempty"`
+
+	// Resources are what the workspace asks for, each value left out being the place's default
+	// (RES-1). Added in release 0.18.0.
+	// +optional
+	Resources ResourceRequests `json:"resources,omitzero"`
 
 	Lifetime Lifetime `json:"lifetime"`
 }
+
+// Internet is how far a bot reaches beside the hosts it names (INET-1).
+// +kubebuilder:validation:Enum=Open;Listed
+type Internet string
+
+const (
+	// InternetOpen is every public address the place opens, beside permissions.egress.
+	InternetOpen Internet = "Open"
+	// InternetListed is the hosts of permissions.egress alone.
+	InternetListed Internet = "Listed"
+)
 
 // AgentAuth is how a bot's harness reaches its model (AUTH-1).
 // +kubebuilder:validation:Enum=subscription;apiKey
@@ -293,6 +312,12 @@ type Permissions struct {
 	// +kubebuilder:validation:MaxItems=64
 	Egress []EgressPermission `json:"egress,omitempty"`
 
+	// Internet is Open, for a bot that reaches any public address beside Egress, or Listed, for one
+	// that reaches Egress alone, none where Egress is empty. Absent, the place decides (INET-1).
+	// Added in release 0.18.0.
+	// +optional
+	Internet Internet `json:"internet,omitempty"`
+
 	// Services are the services the bot's workspace reaches with their own clients, each named once
 	// (SVC-1). Added in release 0.6.0.
 	// +optional
@@ -320,6 +345,16 @@ type ServicePermission struct {
 	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Pattern=`^[\x21-\x7e]+$`
 	Audience string `json:"audience"`
+
+	// Scope are the scope tokens the place's exchange asks for, each once and as RFC 6749 spells
+	// one. Absent, the place asks for its own (SVC-1). Added in release 0.18.0.
+	// +optional
+	// +listType=set
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=32
+	// +kubebuilder:validation:items:MaxLength=128
+	// +kubebuilder:validation:items:Pattern=`^[\x21\x23-\x5b\x5d-\x7e]+$`
+	Scope []string `json:"scope,omitempty"`
 }
 
 // ServiceCodehub is codehub, a code repository the workspace reaches with its CLI ch.
@@ -394,6 +429,10 @@ const ConditionAvailable = "Available"
 
 // ReasonAvailable is the reason of a True Available condition.
 const ReasonAvailable = "Available"
+
+// ReasonNotFromGaram is the reason of a False Available condition of a Bot garam did not declare, at a
+// place that runs garam's Bots alone (STA-2). Added in release 0.18.0.
+const ReasonNotFromGaram = "NotFromGaram"
 
 // ConditionServicesAvailable is the Bot condition that says whether the place reaches each service the Bot
 // declares (STA-3). It is absent on a Bot that declares none.

@@ -25,9 +25,16 @@ type Workspace struct {
 // WorkspaceSpec is the declared state of a Workspace.
 type WorkspaceSpec struct {
 	// Class names the WorkspaceClass, in the workspace's namespace, the workspace is made from.
+	// From release 0.18.0 it may be left out, for the place's own way of making a workspace.
+	// +optional
 	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
-	Class string `json:"class"`
+	Class string `json:"class,omitempty"`
+
+	// Resources are what the workspace asks for, each value left out being the place's default
+	// (RES-1). Added in release 0.18.0.
+	// +optional
+	Resources ResourceRequests `json:"resources,omitzero"`
 }
 
 // WorkspaceStatus is the observed state of a Workspace, written by what provides it.

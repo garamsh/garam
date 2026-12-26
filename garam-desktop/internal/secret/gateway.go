@@ -35,8 +35,8 @@ type Gateway interface {
 	// answered with why; a model key's is told to the daemon as
 	// MissingRefused. The error is nil where every other copy is set.
 	// errands are the bots that do errands, by whose they are: each
-	// reaches its model as that bot does, with its model keys and against
-	// its limits, and with none of its other secrets.
+	// reaches its model as that bot does, with its model keys and as its
+	// use of them, and with none of its other secrets.
 	Set(ctx context.Context, copies []Copy, errands map[string][]string) (LeftOut, error)
 	// Drop takes the copy of the secret id for bot out of those Set was
 	// last given, and leaves the others as they are. It is false where the
@@ -92,6 +92,10 @@ type Copy struct {
 	Value   Value
 	// LLM is a model key's LLM settings, nil for an HTTP secret.
 	LLM *LLM
+	// Spent says that the bot used up the tokens it may use of a model key
+	// today: the gateway puts the key in for none of its requests, and the
+	// daemon is told of the key as before, so that the bot runs on.
+	Spent bool
 	// Missing says why the bot has no use of a model key it was given,
 	// and is empty for a copy the gateway puts in. Such a copy has no
 	// Value and no LLM: the gateway is given it only to tell the daemon,
@@ -112,12 +116,10 @@ const (
 
 // LLM is what the LLM gateway holds a model key's copy to beside its
 // value (mvmd ADR 0111): the model API, which says the header the key
-// goes in, the models a request may name, and the owner's limits on
-// one Machine's use of it.
+// goes in, and the models a request may name.
 type LLM struct {
 	Provider      Provider
 	AllowedModels []string
-	Limits        Limits
 }
 
 // ErrNoModels is a model key kept from before a key had to name its
@@ -283,7 +285,9 @@ func (s *service) copies(ctx context.Context) (gathered, error) {
 				all.copies = append(all.copies, missing(k, []string{bot}, MissingRefused)...)
 				continue
 			}
-			all.copies = append(all.copies, copyFor(k, bot, value))
+			c := copyFor(k, bot, value)
+			c.Spent = s.spent[use{bot: bot, secret: k.ID}]
+			all.copies = append(all.copies, c)
 		}
 	}
 	return all, nil
@@ -310,7 +314,7 @@ func copyFor(k Secret, bot string, value Value) Copy {
 		Placeholder: StandIn(k.ID, bot), Sites: slices.Clone(k.Sites)}}
 	if k.Kind == KindModel {
 		c.Binding.Model = k.Provider
-		c.LLM = &LLM{Provider: k.Provider, AllowedModels: slices.Clone(k.AllowedModels), Limits: k.Limits}
+		c.LLM = &LLM{Provider: k.Provider, AllowedModels: slices.Clone(k.AllowedModels)}
 	}
 	return c
 }
@@ -564,6 +568,7 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 		s.waits.Store(locked)
 		s.behind.Store(again || err != nil && !locked)
 	}()
+	s.countSpent(ctx)
 	if !s.listed {
 		// A mark of an earlier run says nothing of the grants now.
 		if err := s.gateway.UnlistModelKeys(ctx); err != nil {
@@ -620,8 +625,8 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	return all.left, nil
 }
 
-// dropDenied takes the copies of the uses that are not granted or not
-// allowed now out of the gateway, which needs no value and so no keyring.
+// dropDenied takes the copies of the uses that are not granted, not
+// allowed now or spent for the day out of the gateway, which needs no value and so no keyring.
 // The lists of model keys then name no such key, so they count as listed
 // no more first. s.step is held.
 func (s *service) dropDenied(ctx context.Context) error {
@@ -634,7 +639,7 @@ func (s *service) dropDenied(ctx context.Context) error {
 	}
 	stays, names := map[use]bool{}, []string{}
 	for _, u := range all {
-		if stays[u] = s.stands(u).ok; stays[u] {
+		if stays[u] = s.stands(u).ok && !s.spent[u]; stays[u] {
 			names = append(names, GatewayName(u.secret, u.bot))
 		}
 	}

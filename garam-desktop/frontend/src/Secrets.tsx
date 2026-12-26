@@ -243,21 +243,17 @@ function AllowedModels({
 }
 
 // The fields of a model key's own options: the models it allows and its
-// limits, each optional.
+// limit of a day, which is optional.
 function ModelOptions({
   provider,
   models,
   setModels,
-  requests,
-  setRequests,
   tokens,
   setTokens,
 }: {
   provider: SecretProvider | undefined;
   models: string;
   setModels: (value: string) => void;
-  requests: string;
-  setRequests: (value: string) => void;
   tokens: string;
   setTokens: (value: string) => void;
 }) {
@@ -269,15 +265,6 @@ function ModelOptions({
         models={models}
         setModels={setModels}
       />
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
-        {t("secrets.requestsField")}
-        <Input
-          inputMode="numeric"
-          value={requests}
-          onChange={(event) => setRequests(event.target.value)}
-          className="font-normal"
-        />
-      </label>
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {t("secrets.tokensField")}
         <Input
@@ -308,7 +295,6 @@ function NewSecretForm({
   const [provider, setProvider] = useState(SecretProvider.ProviderAnthropic);
   const [sites, setSites] = useState("");
   const [models, setModels] = useState("");
-  const [requests, setRequests] = useState("");
   const [tokens, setTokens] = useState("");
   // A secret is given to no other window.
   useBusyHands(!!(name || value));
@@ -319,8 +305,7 @@ function NewSecretForm({
     name.trim() !== "" &&
     value !== "" &&
     (kind !== SecretKind.KindHTTP || !!sitesOf(sites).length) &&
-    (kind !== SecretKind.KindModel ||
-      (validLimit(requests) && validLimit(tokens)));
+    (kind !== SecretKind.KindModel || validLimit(tokens));
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -335,10 +320,7 @@ function NewSecretForm({
         kind,
         provider: model ? provider : undefined,
         allowedModels: model ? modelsOf(models) : [],
-        limits: {
-          requestsPerMinute: model ? limitOf(requests) : 0,
-          tokensPerDay: model ? limitOf(tokens) : 0,
-        },
+        limits: { tokensPerDay: model ? limitOf(tokens) : 0 },
         sites: kind === SecretKind.KindHTTP ? sitesOf(sites) : [],
       })
       .then(
@@ -430,8 +412,6 @@ function NewSecretForm({
               provider={provider}
               models={models}
               setModels={setModels}
-              requests={requests}
-              setRequests={setRequests}
               tokens={tokens}
               setTokens={setTokens}
             />
@@ -484,14 +464,12 @@ function SecretCard({
   // The fields' text while a model key's options are being changed.
   const [options, setOptions] = useState<{
     models: string;
-    requests: string;
     tokens: string;
   }>();
   useUnsaved(
     (draft !== undefined && draft !== sites.join("\n")) ||
       (!!options &&
         (options.models !== allowed.join("\n") ||
-          options.requests !== String(secret.limits.requestsPerMinute || "") ||
           options.tokens !== String(secret.limits.tokensPerDay || ""))),
   );
 
@@ -542,12 +520,7 @@ function SecretCard({
   };
   const saveOptions = (event: React.FormEvent) => {
     event.preventDefault();
-    if (
-      !options ||
-      !validLimit(options.requests) ||
-      !validLimit(options.tokens)
-    )
-      return;
+    if (!options || !validLimit(options.tokens)) return;
     step(
       "secrets.optionsFailed",
       () =>
@@ -556,10 +529,7 @@ function SecretCard({
           value: "",
           sites,
           allowedModels: modelsOf(options.models),
-          limits: {
-            requestsPerMinute: limitOf(options.requests),
-            tokensPerDay: limitOf(options.tokens),
-          },
+          limits: { tokensPerDay: limitOf(options.tokens) },
         }),
       () => setOptions(undefined),
     );
@@ -606,7 +576,6 @@ function SecretCard({
                 onClick={() =>
                   setOptions({
                     models: allowed.join("\n"),
-                    requests: String(secret.limits.requestsPerMinute || ""),
                     tokens: String(secret.limits.tokensPerDay || ""),
                   })
                 }
@@ -644,27 +613,17 @@ function SecretCard({
                 ))}
               </ul>
             )}
-            {(secret.limits.requestsPerMinute > 0 ||
-              secret.limits.tokensPerDay > 0) && (
-              <ul
-                aria-label={t("secrets.limits")}
-                className="flex flex-wrap gap-x-3 text-xs text-muted-foreground"
-              >
-                {secret.limits.requestsPerMinute > 0 && (
-                  <li>
-                    {t("secrets.requestsLimit", {
-                      count: secret.limits.requestsPerMinute,
-                    })}
-                  </li>
-                )}
-                {secret.limits.tokensPerDay > 0 && (
-                  <li>
-                    {t("secrets.tokensLimit", {
-                      count: secret.limits.tokensPerDay,
-                    })}
-                  </li>
-                )}
-              </ul>
+            {secret.limits.tokensPerDay > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {t("secrets.tokensLimit", {
+                  count: secret.limits.tokensPerDay,
+                })}
+              </p>
+            )}
+            {secret.unread && (
+              <p role="status" className="text-xs text-danger">
+                {t("secrets.usageUnread")}
+              </p>
             )}
           </>
         )}
@@ -675,8 +634,6 @@ function SecretCard({
                 provider={secret.provider}
                 models={options.models}
                 setModels={(models) => setOptions({ ...options, models })}
-                requests={options.requests}
-                setRequests={(requests) => setOptions({ ...options, requests })}
                 tokens={options.tokens}
                 setTokens={(tokens) => setOptions({ ...options, tokens })}
               />
@@ -687,9 +644,7 @@ function SecretCard({
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={
-                    !validLimit(options.requests) || !validLimit(options.tokens)
-                  }
+                  disabled={!validLimit(options.tokens)}
                 >
                   {t("secrets.save")}
                 </Button>
@@ -734,6 +689,11 @@ function SecretCard({
                 <div className="flex items-center gap-2">
                   {names(use.bot)}
                   <PlaceLabel place={placeOf(secret.kind)} />
+                  {use.spent && (
+                    <span className="text-xs text-danger">
+                      {t("state.keyLimit")}
+                    </span>
+                  )}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -810,19 +770,6 @@ function SecretCard({
   );
 }
 
-// A limit the LLM gateway names, in the words of the owner's own limits
-// where it is one of them.
-const limitName = (t: ReturnType<typeof useT>, limit: string) => {
-  switch (limit) {
-    case "requestsPerMinute":
-      return t("secrets.limitName.requests");
-    case "tokensPerDay":
-      return t("secrets.limitName.tokens");
-    default:
-      return limit;
-  }
-};
-
 // What a bot used of each model through a model key, as the LLM
 // gateway reported it: information only, never part of a plan. Nothing
 // shows where no report came.
@@ -847,15 +794,6 @@ function UsageList({ bot, usage }: { bot: string; usage: ModelUsage[] }) {
             refused: n(u.refused),
             since: format.date(u.since),
           })}
-          {u.limitAt &&
-            ` · ${
-              u.limit
-                ? t("secrets.limitReachedNamed", {
-                    limit: limitName(t, u.limit),
-                    at: format.dateTime(u.limitAt),
-                  })
-                : t("secrets.limitReached", { at: format.dateTime(u.limitAt) })
-            }`}
         </li>
       ))}
     </ul>

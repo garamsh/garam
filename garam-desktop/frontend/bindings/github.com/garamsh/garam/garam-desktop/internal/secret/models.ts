@@ -53,14 +53,17 @@ export enum Kind {
  * limit. They are the owner's own, for their own bot, and no plan limit.
  */
 export interface Limits {
-    "requestsPerMinute": number;
+    /**
+     * TokensPerDay are the tokens in and out, of every model together,
+     * on a day by UTC (ADR-0444).
+     */
     "tokensPerDay": number;
 }
 
 /**
  * ModelUsage is what a bot used of one model through one model key, as
- * the gateway's LLM listener recorded it. It is information only and no
- * part of a plan limit (ADR-0247).
+ * the gateway's LLM listener recorded it since the app started. It is
+ * information only and no part of a plan limit (ADR-0247).
  */
 export interface ModelUsage {
     "model": string;
@@ -73,14 +76,6 @@ export interface ModelUsage {
      * Since is the time of the oldest event counted.
      */
     "since": string;
-
-    /**
-     * LimitAt is when the gateway last said the bot reached a limit with
-     * the model, and Limit which, as the gateway names it; LimitAt is nil
-     * where it never said so.
-     */
-    "limit": string;
-    "limitAt": string | null;
 }
 
 /**
@@ -157,6 +152,12 @@ export interface Secret {
      * Uses are the bots given the secret, in identifier order.
      */
     "uses": Use[] | null;
+
+    /**
+     * Unread is a model key with a limit of a day whose use could not be
+     * read, so that the limit may not hold now.
+     */
+    "unread": boolean;
 }
 
 /**
@@ -168,9 +169,15 @@ export interface Use {
 
     /**
      * Usage is, for a model key, what the bot used of each model through
-     * it as mvmd's LLM gateway reported it, none where no report came,
+     * it as the egress gateway reported it, none where no report came,
      * and nil for a secret of another kind. It is information only and
      * never counted in a plan limit.
      */
     "usage": ModelUsage[] | null;
+
+    /**
+     * Spent says that the bot used up the tokens it may use of the key
+     * today, so its requests get no key until the day is over.
+     */
+    "spent": boolean;
 }

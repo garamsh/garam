@@ -372,8 +372,8 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		if f == nil || len(f.models) == 0 {
 			continue
 		}
-		// The gateway counts a limit by the workspace a request came for, so
-		// an errand's comes by its bot's own socket.
+		// The gateway counts use by the workspace a request came for, so an
+		// errand's comes by its bot's own socket.
 		for _, errand := range errands {
 			files[errand] = &botFiles{models: f.models, of: bot}
 		}
@@ -397,7 +397,7 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 func (g *Gateway) wanted(apps []App) func(grant string) bool {
 	names := map[string]bool{}
 	for _, c := range g.copies {
-		names[c.Binding.Gateway] = c.Missing == ""
+		names[c.Binding.Gateway] = c.Missing == "" && !c.Spent
 	}
 	for _, a := range apps {
 		names[AppSecretName(a.Organization, a.Connection)] = true
@@ -467,6 +467,13 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 			f.models = append(f.models, egresssocket.Model{Provider: string(c.Binding.Model), Missing: missingWord(c.Missing)})
 			continue
 		}
+		if c.Spent {
+			// The bot keeps its workspace, whose listener then knows no such
+			// key, and the daemon runs it as before.
+			workspace(c.Bot)
+			files[c.Bot].models = append(files[c.Bot].models, modelOf(c))
+			continue
+		}
 		s, err := sealedSecret(key, c)
 		if err == nil {
 			err = copyFits(byBot[c.Bot], c, s)
@@ -486,9 +493,7 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 			// A model key is put in at the LLM listener alone, which refuses
 			// a host the workspace does not have.
 			w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
-			files[c.Bot].models = append(files[c.Bot].models, egresssocket.Model{
-				Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder,
-			})
+			files[c.Bot].models = append(files[c.Bot].models, modelOf(c))
 			continue
 		}
 		w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
@@ -516,6 +521,11 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 		table.Workspaces = append(table.Workspaces, *byBot[bot])
 	}
 	return table, files, left
+}
+
+// modelOf is the model key c as the daemon hands it the bot's engine.
+func modelOf(c secret.Copy) egresssocket.Model {
+	return egresssocket.Model{Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder}
 }
 
 // missingWord is why in the words the daemon reads.
@@ -581,16 +591,15 @@ func appFits(w *egressapi.Workspace, a App) bool {
 
 // sealedSecret is c as the gateway's secret: an HTTP secret put in as
 // it is, or a model key with its LLM settings, its value sealed to key
-// under every other field of it.
+// under every other field of it. The owner's limit of a day is the
+// app's to hold (ADR-0444), so the gateway is given none.
 func sealedSecret(key egressapi.Key, c secret.Copy) (egressapi.Secret, error) {
 	s := egressapi.Secret{SecretRef: egressapi.SecretRef{Caller: Caller, Name: c.Binding.Gateway}, Hosts: slices.Clone(c.Binding.Sites), KeyID: key.ID}
 	if c.LLM != nil {
 		models := slices.Clone(c.LLM.AllowedModels)
 		slices.Sort(models)
 		s.Provider = egressapi.ProviderLLM
-		s.LLM = &egressapi.LLM{Provider: string(c.LLM.Provider), AllowedModels: models, Limits: egressapi.LLMLimits{
-			RequestsPerMinute: int64(c.LLM.Limits.RequestsPerMinute), TokensPerDay: int64(c.LLM.Limits.TokensPerDay),
-		}}
+		s.LLM = &egressapi.LLM{Provider: string(c.LLM.Provider), AllowedModels: models}
 	}
 	info, err := s.Fields().Info(sealed.ValueLabel)
 	if err != nil {

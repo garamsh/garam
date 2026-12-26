@@ -35,11 +35,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.provider.openai": "OpenAI",
   "secrets.modelsPick": "허용할 모델 (하나 이상)",
   "secrets.modelsField": "허용할 모델 (한 줄에 하나, 하나 이상)",
-  "secrets.requestsField": "분당 요청 수 (비우면 제한 없음)",
   "secrets.tokensField": "하루 토큰 수 (비우면 제한 없음)",
   "secrets.allowedModels": "허용된 모델",
-  "secrets.limits": "한도",
-  "secrets.requestsLimit": "분당 요청 {count}개",
   "secrets.tokensLimit": "하루 토큰 {count}개",
   "secrets.changeOptions": "모델과 한도 변경",
   "secrets.editOptions": "모델·한도 편집",
@@ -47,10 +44,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.usage": "{bot}의 모델 사용량",
   "secrets.usageLine":
     "요청 {requests}개, 입력 토큰 {input}개, 출력 토큰 {output}개, 거절 {refused}개 ({since}부터)",
-  "secrets.limitReached": "{at}에 한도에 닿음",
-  "secrets.limitReachedNamed": "{at}에 {limit} 한도에 닿음",
-  "secrets.limitName.requests": "분당 요청",
-  "secrets.limitName.tokens": "하루 토큰",
+  "secrets.usageUnread":
+    "봇이 쓴 양을 읽지 못해 지금은 하루 한도가 지켜지지 않을 수 있습니다.",
   "secrets.usageNote":
     "모델 사용량은 LLM 게이트웨이가 알려 준 그대로이며 참고용입니다. 요금제 한도에는 세지 않습니다.",
   "secrets.modelKeyNote":

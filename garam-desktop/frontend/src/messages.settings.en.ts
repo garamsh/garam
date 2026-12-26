@@ -33,22 +33,17 @@ export const settingsEn = {
   "secrets.provider.openai": "OpenAI",
   "secrets.modelsPick": "Allowed models (at least one)",
   "secrets.modelsField": "Allowed models (one per line, at least one)",
-  "secrets.requestsField": "Requests per minute (none for no limit)",
   "secrets.tokensField": "Tokens per day (none for no limit)",
   "secrets.allowedModels": "Allowed models",
-  "secrets.limits": "Limits",
-  "secrets.requestsLimit": "{count} requests per minute",
   "secrets.tokensLimit": "{count} tokens per day",
-  "secrets.changeOptions": "Change models and limits",
-  "secrets.editOptions": "Edit models and limits",
-  "secrets.optionsFailed": "Couldn’t change the models and limits: {reason}",
+  "secrets.changeOptions": "Change models and limit",
+  "secrets.editOptions": "Edit models and limit",
+  "secrets.optionsFailed": "Couldn’t change the models and limit: {reason}",
   "secrets.usage": "{bot}’s model usage",
   "secrets.usageLine":
     "{requests} requests, {input} tokens in, {output} tokens out, {refused} refused, since {since}",
-  "secrets.limitReached": "reached a limit at {at}",
-  "secrets.limitReachedNamed": "reached its {limit} limit at {at}",
-  "secrets.limitName.requests": "requests per minute",
-  "secrets.limitName.tokens": "tokens per day",
+  "secrets.usageUnread":
+    "What the bots used could not be read, so today’s limit may not hold.",
   "secrets.usageNote":
     "Model usage is as the LLM gateway reports it, for your information. It never counts toward a plan.",
   "secrets.modelKeyNote":

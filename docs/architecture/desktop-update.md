@@ -265,10 +265,10 @@ the task has ended (interface 12's STOP-10).
   link there names the one in use. It moves once the new one has a
   table, and each new request of a bot goes where it points. The old one
   ends when its last connection has, or at once where its table grants a
-  bot something that the new one does not: a secret, a host, a model or
-  a wider limit. What a table grants is written down before `sluice`
-  takes it, so a change that is cut off leaves none that grants more
-  than is known.
+  bot something that the new one does not: a secret, a host or a model.
+  A model key whose limit of the day is reached is granted no more.
+  What a table grants is written down before `sluice` takes it, so a
+  change that is cut off leaves none that grants more than is known.
 - **What was taken back is gone, whoever gave it.** The new app may not
   put its table yet, as where the keyring is locked. Where a secret is
   taken back meanwhile, or an organization denies one, it empties

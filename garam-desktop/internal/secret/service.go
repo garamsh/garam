@@ -68,6 +68,10 @@ type Service interface {
 	// Spent answers the bots that used up the tokens a model key of
 	// theirs has for the day, as far as the gateway's records were read.
 	Spent(ctx context.Context) (map[string]bool, error)
+	// HoldLimits takes the key of each bot that used up the tokens it has
+	// for the day out of the gateway, and gives it back once the day is
+	// over (ADR-0444). It does nothing where that is as it was.
+	HoldLimits(ctx context.Context) error
 	// DayLimits names the model keys of the bot that have a limit of
 	// tokens a day, each with it, empty where none has. It changes with
 	// the limits alone.
@@ -143,6 +147,9 @@ type service struct {
 	// usage is the model usage the LLM gateway reported, nil where the
 	// hub reads none.
 	usage *Ledger
+	// spent are the uses whose bot used up its key's tokens of the day,
+	// as the last sync held them. step guards it.
+	spent map[use]bool
 }
 
 // NewService returns the Service over repository, with values in

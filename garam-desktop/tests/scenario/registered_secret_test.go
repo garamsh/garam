@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/egress"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
@@ -29,10 +31,38 @@ import (
 // of its own.
 func serveGateway(t *testing.T) (dir string) {
 	t.Helper()
+	return newControl(t).dir
+}
+
+// control is a gateway in dir that keeps the table it was last given and
+// answers records until they are forgotten.
+type control struct {
+	dir string
+
+	mu      sync.Mutex
+	table   egressapi.Table
+	records []egressapi.Record
+}
+
+// puts are the names of the secrets the gateway puts in.
+func (c *control) puts() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	names := []string{}
+	for _, s := range c.table.Secrets {
+		names = append(names, s.Name)
+	}
+	return names
+}
+
+func newControl(t *testing.T) *control {
+	t.Helper()
+	c := &control{}
 	// A socket's path holds about 100 bytes, which a test's own folder may
 	// be longer than.
 	dir, err := os.MkdirTemp("", "eg")
 	require.NoError(t, err)
+	c.dir = dir
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
@@ -43,7 +73,27 @@ func serveGateway(t *testing.T) (dir string) {
 	mux.HandleFunc("GET /v1/keys", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(egressapi.Keys{Keys: []egressapi.Key{{ID: sealed.KeyID(pub), PublicKey: pub}}})
 	})
-	mux.HandleFunc("PUT /v1/table", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("PUT /v1/table", func(w http.ResponseWriter, r *http.Request) {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.table = egressapi.Table{}
+		if err := json.NewDecoder(r.Body).Decode(&c.table); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("GET /v1/records", func(w http.ResponseWriter, _ *http.Request) {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		_ = json.NewEncoder(w).Encode(egressapi.Records{Epoch: "e", Records: c.records})
+	})
+	mux.HandleFunc("DELETE /v1/records", func(w http.ResponseWriter, _ *http.Request) {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.records = nil
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("GET /v1/workspaces/{id}/ca", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		_ = json.NewEncoder(w).Encode(egressapi.ErrorAnswer{Message: "no such workspace"})
@@ -53,7 +103,7 @@ func serveGateway(t *testing.T) (dir string) {
 	srv := &http.Server{ReadHeaderTimeout: time.Second, Handler: mux}
 	go func() { _ = srv.Serve(l) }()
 	t.Cleanup(func() { _ = srv.Close() })
-	return dir
+	return c
 }
 
 // leaving is garam as signedIn has it, until it is away.
@@ -112,4 +162,35 @@ func TestRegisteredBot_ItsModelKeyLeavesTheGatewayWithWhatItsOrganizationAllowed
 			assert.Equal(t, secret.GatewayName(key.ID, "own"), held("own"), "no organization decides for it")
 		})
 	}
+}
+
+// What the gateway records of a key's use reaches the limit its owner
+// set of a day, and the day after gives the key back.
+func TestModelKey_LeavesTheGatewayOnceItsLimitOfTheDayIsReached(t *testing.T) {
+	c := newControl(t)
+	s, _, _ := registeredScout(t, func(p *app.HubParts) { p.EgressDir = c.dir })
+	_, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "own"})
+	require.NoError(t, err)
+	key, err := s.hub.Secrets.Add(t.Context(), secret.NewSecret{
+		Name: "Claude", Kind: secret.KindModel, Provider: secret.ProviderAnthropic, Value: "sk-ant-1", AllowedModels: []string{"m"},
+		Limits: secret.Limits{TokensPerDay: 100},
+	})
+	require.NoError(t, err)
+	require.NoError(t, s.hub.Secrets.Give(t.Context(), key.ID, "own"))
+	name := secret.GatewayName(key.ID, "own")
+	uses := func(seq, tokens int64) {
+		c.mu.Lock()
+		c.records = []egressapi.Record{{Seq: seq, LLMUsage: &egressapi.LLMUsage{Secret: egressapi.SecretRef{Caller: egress.Caller, Name: name},
+			Model: "m", Minute: s.clock.Now(), Requests: 1, OutputTokens: tokens}}}
+		c.mu.Unlock()
+		require.NoError(t, s.hub.LLMUsage.Step(t.Context()))
+	}
+
+	uses(1, 99)
+	assert.Equal(t, []string{name}, c.puts())
+	uses(2, 1)
+	assert.Empty(t, c.puts())
+	s.clock.advance(24 * time.Hour)
+	require.NoError(t, s.hub.LLMUsage.Step(t.Context()))
+	assert.Equal(t, []string{name}, c.puts())
 }

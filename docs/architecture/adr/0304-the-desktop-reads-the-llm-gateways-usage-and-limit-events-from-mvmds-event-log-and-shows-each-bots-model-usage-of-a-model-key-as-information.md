@@ -1,6 +1,8 @@
 # ADR 0304: The desktop reads the LLM gateway's usage and limit events from mvmd's event log and shows each bot's model usage of a model key as information
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0444](./0444-the-desktop-holds-a-model-keys-limit-of-a-day-itself-from-the-use-it-keeps-and-the-limit-of-requests-a-minute-goes.md)
+> (decisions 1 and 3 for limit events, 4, and 6's second sentence)
 > Date: 2026-12-14
 
 Drafted for #2740, which reserved 0304.

@@ -40,12 +40,13 @@ const STRIPE: Secret = {
   name: "Stripe",
   kind: SecretKind.KindHTTP,
   allowedModels: [],
-  limits: { requestsPerMinute: 0, tokensPerDay: 0 },
+  limits: { tokensPerDay: 0 },
   sites: ["api.stripe.com", "*.stripe.com"],
   uses: [
-    { bot: "ada", usage: null },
-    { bot: "bo", usage: null },
+    { bot: "ada", usage: null, spent: false },
+    { bot: "bo", usage: null, spent: false },
   ],
+  unread: false,
 };
 
 const done = { state: SecretState.SecretDone, detail: "" };
@@ -126,7 +127,7 @@ test("adds a secret, and shows its value nowhere after", async () => {
     kind: SecretKind.KindHTTP,
     provider: undefined,
     allowedModels: [],
-    limits: { requestsPerMinute: 0, tokensPerDay: 0 },
+    limits: { tokensPerDay: 0 },
     sites: ["api.stripe.com", "*.stripe.com"],
   });
   expect(screen.queryByRole("form", { name: "New secret" })).toBeNull();
@@ -234,7 +235,7 @@ test("changes the allowed sites and keeps the value", async () => {
     value: "",
     sites: ["files.stripe.com:8443"],
     allowedModels: [],
-    limits: { requestsPerMinute: 0, tokensPerDay: 0 },
+    limits: { tokensPerDay: 0 },
   });
 });
 
@@ -301,9 +302,10 @@ const CLAUDE_KEY: Secret = {
   kind: SecretKind.KindModel,
   provider: SecretProvider.ProviderAnthropic,
   allowedModels: ["claude-sonnet-5-5"],
-  limits: { requestsPerMinute: 30, tokensPerDay: 0 },
+  limits: { tokensPerDay: 3000 },
   sites: ["api.anthropic.com"],
-  uses: [{ bot: "ada", usage: [] }],
+  uses: [{ bot: "ada", usage: [], spent: false }],
+  unread: false,
 };
 
 test("keeps a model key and an HTTP secret outside the bot, and gives another secret no place", () => {
@@ -427,7 +429,7 @@ test("says on a model key which bots cannot be given one", async () => {
   expect(within(stripe).queryByText(/cannot be given a model key/)).toBeNull();
 });
 
-test("adds a model key with its provider, allowed models and limits", async () => {
+test("adds a model key with its provider, allowed models and limit", async () => {
   const addSecret = vi.fn(async (_: NewSecret) => done);
   render(
     <Secrets
@@ -452,7 +454,8 @@ test("adds a model key with its provider, allowed models and limits", async () =
     target: { value: SecretProvider.ProviderOpenAI },
   });
   type(form, "Allowed models (one per line, at least one)", "a\n\n b \n");
-  type(form, "Requests per minute (none for no limit)", "30");
+  expect(within(form).queryByLabelText(/per minute/)).toBeNull();
+  type(form, "Tokens per day (none for no limit)", "3000");
   expect(within(form).queryByLabelText("Allowed sites")).toBeNull();
   press(form, "Add secret");
 
@@ -463,7 +466,7 @@ test("adds a model key with its provider, allowed models and limits", async () =
     kind: SecretKind.KindModel,
     provider: SecretProvider.ProviderOpenAI,
     allowedModels: ["a", "b"],
-    limits: { requestsPerMinute: 30, tokensPerDay: 0 },
+    limits: { tokensPerDay: 3000 },
     sites: [],
   });
 });
@@ -507,12 +510,12 @@ test("offers no secret of another kind, and refuses a limit that is no count", a
     kind: SecretKind.KindHTTP,
     provider: undefined,
     allowedModels: [],
-    limits: { requestsPerMinute: 0, tokensPerDay: 0 },
+    limits: { tokensPerDay: 0 },
     sites: ["audit.example.com"],
   });
 });
 
-test("changes a model key's models and limits and keeps its value", async () => {
+test("changes a model key's models and limit and keeps its value", async () => {
   const changeSecret = vi.fn(async (_: string, __: SecretChange) => done);
   render(
     <Secrets
@@ -529,11 +532,11 @@ test("changes a model key's models and limits and keeps its value", async () => 
   expect(
     within(card).getByRole("list", { name: "Allowed models" }).textContent,
   ).toBe("Claude Sonnet 5.5");
-  expect(within(card).getByText("30 requests per minute")).toBeTruthy();
+  expect(within(card).getByText("3000 tokens per day")).toBeTruthy();
   expect(within(card).queryByRole("button", { name: "Edit sites" })).toBeNull();
-  press(card, "Edit models and limits");
+  press(card, "Edit models and limit");
   const form = within(card).getByRole("form", {
-    name: "Change models and limits",
+    name: "Change models and limit",
   });
   const tick = (name: string) =>
     fireEvent.click(within(form).getByRole("checkbox", { name }));
@@ -548,7 +551,7 @@ test("changes a model key's models and limits and keeps its value", async () => 
     value: "",
     sites: ["api.anthropic.com"],
     allowedModels: ["claude-opus-5-5"],
-    limits: { requestsPerMinute: 30, tokensPerDay: 5000 },
+    limits: { tokensPerDay: 5000 },
   });
 });
 
@@ -591,14 +594,14 @@ test("shows each bot's model usage of a model key as information, and nothing wh
                     outputTokens: 5600,
                     refused: 2,
                     since: "2026-12-01T09:00:00Z",
-                    limit: "tokensPerDay",
-                    limitAt: "2026-12-14T10:00:00Z",
                   },
                 ],
+                spent: true,
               },
               {
                 bot: "bo",
                 usage: [],
+                spent: false,
               },
             ],
           },
@@ -612,12 +615,31 @@ test("shows each bot's model usage of a model key as information, and nothing wh
     name: "Ada’s model usage",
   });
   expect(ada.textContent).toMatch(
-    /claude-sonnet-5-5 1,200 requests, 34,000 tokens in, 5,600 tokens out, 2 refused, since .*reached its tokens per day limit at/,
+    /claude-sonnet-5-5 1,200 requests, 34,000 tokens in, 5,600 tokens out, 2 refused, since /,
   );
+  expect(within(card).getAllByText("Today’s limit is used up")).toHaveLength(1);
+  expect(within(card).queryByRole("status")).toBeNull();
   expect(
     within(card).queryByRole("list", { name: "Bo’s model usage" }),
   ).toBeNull();
   expect(within(card).getByText(/never counts toward a plan/)).toBeTruthy();
+});
+
+test("says that a limit may not hold where the use could not be read", async () => {
+  render(
+    <Secrets
+      core={{
+        ...stubHub,
+        ...stubWorkspace,
+        secrets: async () => [{ ...CLAUDE_KEY, unread: true }],
+      }}
+    />,
+  );
+
+  const card = await screen.findByRole("article", { name: "Claude key" });
+  expect(within(card).getByRole("status").textContent).toBe(
+    "What the bots used could not be read, so today’s limit may not hold.",
+  );
 });
 
 test("shows no usage note where no bot's usage arrived", async () => {
@@ -641,7 +663,7 @@ const BASE_URL: Secret = {
   ...STRIPE,
   id: "base",
   name: "Base URL",
-  uses: [{ bot: "bo", usage: null }],
+  uses: [{ bot: "bo", usage: null, spent: false }],
 };
 
 test("takes back a use, and says why where the core would not", async () => {

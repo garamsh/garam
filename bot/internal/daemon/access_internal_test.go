@@ -70,7 +70,7 @@ func (p *onePlace) AccessBot(name string) (AccessBot, bool, error) {
 	}
 	return AccessBot{
 		UID: p.uid, Harness: "claude-code", WorkspaceStart: p.workspaceStart,
-		Attachments: []declaration.WorkspaceAttachment{{Name: "main", Template: &declaration.WorkspaceTemplate{Class: "standard", Lifetime: declaration.LifetimeBot}}},
+		Attachments: []declaration.WorkspaceAttachment{{Name: "main", Template: &declaration.WorkspaceTemplate{Lifetime: declaration.LifetimeBot}}},
 	}, p.uid != "", nil
 }
 

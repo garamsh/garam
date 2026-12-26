@@ -713,7 +713,7 @@ func TestChart_RendersNothingThatDeletesADefinition(t *testing.T) {
 		}
 		for _, role := range typed[rbacv1.ClusterRole](t, objects, "ClusterRole") {
 			for _, granted := range rights(role.Rules) {
-				if granted.resource == "customresourcedefinitions" && granted.verb != verbGet {
+				if granted.resource == definitionsResource && granted.verb != verbGet {
 					t.Errorf("%s: %s may %s a definition", name, role.Name, granted.verb)
 				}
 			}

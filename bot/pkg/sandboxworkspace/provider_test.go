@@ -168,7 +168,7 @@ func TestCreate_AWorkspaceWithoutADataClaimHasNoClaimTemplateAndAnEmptyDirAtTheD
 	require.NotNil(t, scratch.EmptyDir)
 	assert.Empty(t, scratch.EmptyDir.Medium, "the data is the VM's disk, not its memory")
 	require.NotNil(t, scratch.EmptyDir.SizeLimit)
-	assert.Equal(t, int64(1<<30), scratch.EmptyDir.SizeLimit.Value(), "the volume holds the WorkspaceClass disk")
+	assert.Equal(t, int64(1<<30), scratch.EmptyDir.SizeLimit.Value(), "the volume holds the disk asked")
 	assert.Nil(t, podSpecOf(t, none).SecurityContext.FSGroup, "the runtime opens the volume to every uid; no group is asked for")
 	container := podSpecOf(t, none).Containers[0].SecurityContext
 	assert.True(t, *container.RunAsNonRoot)

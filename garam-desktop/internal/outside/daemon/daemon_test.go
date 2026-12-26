@@ -25,7 +25,7 @@ import (
 
 // serve starts the reference daemon and answers the Bots written to it
 // by name.
-func serve(t *testing.T) map[string]declared.Bot {
+func serve(t *testing.T) map[string]v1alpha1.Bot {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "outd-")
 	require.NoError(t, err)
@@ -34,12 +34,12 @@ func serve(t *testing.T) map[string]declared.Bot {
 	listener, err := v1alpha1.Listen(socket, -1)
 	require.NoError(t, err)
 	api := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}}).Handler()
-	written := map[string]declared.Bot{}
+	written := map[string]v1alpha1.Bot{}
 	server := &http.Server{ConnContext: v1alpha1.ConnContext, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPut && filepath.Dir(r.URL.Path) == v1alpha1.Prefix+"/objects/Bot" {
 			var body bytes.Buffer
 			_, _ = body.ReadFrom(r.Body)
-			var bot declared.Bot
+			var bot v1alpha1.Bot
 			if json.Unmarshal(body.Bytes(), &bot) == nil {
 				written[bot.Name] = bot
 			}
@@ -56,7 +56,7 @@ func serve(t *testing.T) map[string]declared.Bot {
 func TestDeclare_GivesTheConfinedBotWhoItIsAndAKeyAlone(t *testing.T) {
 	written := serve(t)
 	client := place.New(nil)
-	bot := declared.Bot{}
+	bot := v1alpha1.Bot{}
 	bot.Name = "scout"
 	bot.Spec = declared.BotSpec{
 		Persona: declared.Persona{
@@ -89,16 +89,17 @@ func TestDeclare_GivesTheConfinedBotWhoItIsAndAKeyAlone(t *testing.T) {
 			Egress: []declared.EgressPermission{{Host: "api.anthropic.com"}, {Host: "platform.claude.com"}},
 		},
 		Workspaces: []declared.WorkspaceAttachment{{Name: "home", Template: &declared.WorkspaceTemplate{
-			Class: place.StandardClass, Lifetime: declared.LifetimeBot,
+			Lifetime: declared.LifetimeBot,
 		}}},
 		Placement: declared.PlacementShared,
 	}, written["errand-1"].Spec, "a field that is not named here is one the confined Bot must not have")
+	assert.Equal(t, v1alpha1.OldForm{Classes: map[string]string{"home": place.StandardClass}}, written["errand-1"].OldForm)
 }
 
 func TestDeclareErrand_KeepsHowTheOwnersBotReachesItsModel(t *testing.T) {
 	written := serve(t)
 	client := place.New(nil)
-	bot := declared.Bot{}
+	bot := v1alpha1.Bot{}
 	bot.Name = "scout"
 	bot.Spec = declared.BotSpec{
 		Persona:   declared.Persona{Role: "Lead"},

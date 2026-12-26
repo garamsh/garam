@@ -15,7 +15,7 @@ Six interfaces govern every component boundary (ADR 0031, ADR 0042):
 
 | Interface | Responsibility |
 |---|---|
-| Declaration spec | Bot, Workspace, WorkspaceClass, BotPool objects |
+| Declaration spec | Bot, Workspace objects |
 | Agent | How a harness (Claude Code, Codex) connects and operates a workspace |
 | Workspace provider | Supplies isolated workspaces (the workspace gRPC contract and MCP server are candidates) |
 | Control connection protocol | The optional garam plane's connection to garam-bot |

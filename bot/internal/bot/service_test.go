@@ -181,7 +181,7 @@ func TestRun_RefusesToStartOnAnInvalidBotOrConfiguration(t *testing.T) {
 		}},
 		{name: "no bot file", setup: func(*testing.T, files) {}, want: bot.ReasonBotInvalid},
 		{name: "a bot file that is not a Bot", want: bot.ReasonBotInvalid, setup: func(t *testing.T, f files) {
-			writeFile(t, f.bot, "apiVersion: bot.garam.sh/v1alpha1\nkind: BotPool\nmetadata: {name: p}\nspec: {maxBotsPerPod: 5}\n")
+			writeFile(t, f.bot, "apiVersion: bot.garam.sh/v1alpha1\nkind: Workspace\nmetadata: {name: p}\nspec: {}\n")
 		}},
 		{name: "a Bot the spec refuses", want: bot.ReasonBotInvalid, setup: func(t *testing.T, f files) {
 			writeFile(t, f.bot, mira+"  image: example.com/agent:1\n")

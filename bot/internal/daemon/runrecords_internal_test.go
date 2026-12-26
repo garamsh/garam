@@ -21,7 +21,7 @@ type oneBot struct {
 
 func (b *oneBot) AccessBot(string) (AccessBot, bool, error) {
 	return AccessBot{UID: "u1", Harness: b.harness, Attachments: []declaration.WorkspaceAttachment{
-		{Name: "main", Template: &declaration.WorkspaceTemplate{Class: "standard", Lifetime: declaration.LifetimeBot}},
+		{Name: "main", Template: &declaration.WorkspaceTemplate{Lifetime: declaration.LifetimeBot}},
 	}}, true, nil
 }
 

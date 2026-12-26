@@ -9,12 +9,9 @@ import (
 
 	goyaml "go.yaml.in/yaml/v2"
 	"k8s.io/apimachinery/pkg/api/resource"
-	apivalidation "k8s.io/apimachinery/pkg/api/validation"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation/field"
-	sigsjson "sigs.k8s.io/json"
-	"sigs.k8s.io/yaml"
 
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
@@ -73,30 +70,15 @@ var providerName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
 // ParseWorkspaceClass reads data, one YAML or JSON document holding one WorkspaceClass, and admits
 // what the release before admits.
 func ParseWorkspaceClass(data []byte) (*WorkspaceClass, error) {
-	if !oneDocument(data) {
-		return nil, errors.New("the file is not one YAML or JSON document")
-	}
-	document, err := yaml.YAMLToJSONStrict(data)
-	if err != nil {
-		return nil, err
-	}
 	class := &WorkspaceClass{}
-	strict, err := sigsjson.UnmarshalStrict(document, class)
-	if err != nil {
+	if err := decodeOld(data, class); err != nil {
 		return nil, err
-	}
-	if len(strict) > 0 {
-		return nil, errors.Join(strict...)
 	}
 	if class.APIVersion != declaration.GroupVersion.String() || class.Kind != KindWorkspaceClass {
 		return nil, fmt.Errorf("%s %s is not a WorkspaceClass of %s", class.APIVersion, class.Kind, declaration.GroupVersion)
 	}
-	problems := apivalidation.ValidateObjectMetaAccessor(class, class.Namespace != "",
-		apivalidation.NameIsDNSSubdomain, field.NewPath("metadata"))
+	problems := checkOldMetadata(class)
 	spec := field.NewPath("spec")
-	if class.ResourceVersion != "" {
-		problems = append(problems, field.Forbidden(field.NewPath("metadata", "resourceVersion"), "may not be set on a create"))
-	}
 	if len(class.Spec.Provider) > 63 || !providerName.MatchString(class.Spec.Provider) {
 		problems = append(problems, field.Invalid(spec.Child("provider"), class.Spec.Provider, "a DNS label of at most 63 characters"))
 	}

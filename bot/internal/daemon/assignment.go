@@ -78,18 +78,8 @@ func (s *service) assignedLocked(name string) bool {
 // changes (ASSIGN-3), and with no template naming a class, which only what
 // the place keeps and answers does (garam ADR-0442).
 func fileForm(o *object) json.RawMessage {
-	value := o.value
-	if bot, ok := value.(*declaration.Bot); ok {
-		bot = bot.DeepCopy()
-		for _, w := range bot.Spec.Workspaces {
-			if w.Template != nil {
-				w.Template.Class = ""
-			}
-		}
-		value = bot
-	}
 	var members map[string]json.RawMessage
-	if err := json.Unmarshal(encoded(value), &members); err != nil {
+	if err := json.Unmarshal(encoded(o.value), &members); err != nil {
 		panic(err)
 	}
 	delete(members, "status")

@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -564,4 +565,146 @@ func TestTheHostChildIsAssignedTheNewForm(t *testing.T) {
 		assert.Contains(t, bot.Spec.Workspaces[0].Template, "lifetime", "%s", assigned.Bot)
 	}
 	assert.Equal(t, "standard", answeredOf(t, svc, "fay").Spec.Workspaces[0].Template.Class)
+}
+
+// A service of the old form states no scope, which interface 1 no longer admits: its Bot stays, with
+// its identity, over a restart too, and is not given a scope nobody named.
+func TestABotWhoseServiceStatesNoScopeStays(t *testing.T) {
+	p := newOldPlace(t)
+	svc := p.start(t)
+	putHome(t, svc, "fay", `{"class":"standard","lifetime":"Bot"}`, unscopedPermissions)
+
+	for _, again := range []string{"as written", "after a restart"} {
+		require.Len(t, answeredOf(t, svc, "fay").Spec.Permissions.Services, 1, again)
+		held := svc.(*service).objects["Bot/fay"].value.(*declaration.Bot)
+		assert.Empty(t, held.Spec.Permissions.Services[0].Scope, again)
+		svc = p.start(t)
+	}
+}
+
+// A Bot kept by the release before stays, with its identity and generation, whatever characters its
+// strings hold, over a write of what was answered and over what the daemon keeps itself.
+func TestABotWhoseSoulHoldsControlCharactersStays(t *testing.T) {
+	const soul = "a\u0080c\u0085d\u009fe\ufffff"
+	const escaped = `a\u0080c\u0085d\u009fe\ufffff`
+	p := newOldPlace(t)
+	path := filepath.Join(p.dir, "state", "state.json")
+	before := botUIDs(t, path)
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var kept map[string]any
+	require.NoError(t, json.Unmarshal(data, &kept))
+	for _, o := range kept["objects"].([]any) {
+		one := o.(map[string]any)
+		source, err := base64.StdEncoding.DecodeString(one["source"].(string))
+		require.NoError(t, err)
+		if strings.Contains(string(source), `"name":"ada"`) {
+			written := strings.Replace(string(source), `"role":"Helper"`, `"role":"Helper","soul":"`+escaped+`"`, 1)
+			require.Contains(t, written, escaped)
+			one["source"], one["generation"] = base64.StdEncoding.EncodeToString([]byte(written)), 7
+		}
+	}
+	data, err = json.Marshal(kept)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, data, 0o600))
+	stays := func(svc Service, generation int64, when string) {
+		t.Helper()
+		o, ok := svc.(*service).objects["Bot/ada"]
+		require.True(t, ok, when)
+		assert.Equal(t, soul, o.value.(*declaration.Bot).Spec.Persona.Soul, when)
+		assert.Equal(t, generation, o.value.GetGeneration(), when)
+		assert.Equal(t, before, botUIDs(t, path), when)
+	}
+
+	svc := p.start(t)
+	stays(svc, 7, "taken over")
+	svc = p.start(t)
+	stays(svc, 7, "after a restart")
+	entry, err := svc.Object(v1alpha1.KindBot, "ada")
+	require.NoError(t, err)
+	_, _, err = svc.PutObject(v1alpha1.KindBot, "ada", entry.Object, Precondition{})
+	require.NoError(t, err)
+	stays(svc, 7, "written as answered")
+
+	// What the old form has no place for has the daemon write the source itself.
+	whole := strings.Replace(newHome, "SOUL", escaped, 1)
+	_, _, err = svc.PutObject(v1alpha1.KindBot, "ada", []byte(whole), Precondition{})
+	require.NoError(t, err)
+	svc = p.start(t)
+	stays(svc, 8, "kept in the old form")
+	unscoped := strings.Replace(whole, `,"scope":["repo"]`, "", 1)
+	require.NotEqual(t, whole, unscoped)
+	_, _, err = svc.PutObject(v1alpha1.KindBot, "ada", []byte(unscoped), Precondition{})
+	require.NoError(t, err)
+	stays(p.start(t), 8, "written with no scope")
+}
+
+const newHome = `{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"ada"},` +
+	`"spec":{"persona":{"role":"Helper","soul":"SOUL"},"agent":{"harness":"claude-code"},` +
+	`"workspaces":[{"name":"home","template":` + newTemplate + `}],"permissions":` + newPermissions + `}}`
+
+// What is answered of a service has no scope, so a client that writes back what it read keeps the one
+// the place holds, over a restart too; another audience is another service.
+func TestAWriteOfWhatWasAnsweredKeepsAServicesScope(t *testing.T) {
+	p := newOldPlace(t)
+	svc := p.start(t)
+	putHome(t, svc, "fay", newTemplate, newPermissions)
+	scope := func() []string {
+		return svc.(*service).objects["Bot/fay"].value.(*declaration.Bot).Spec.Permissions.Services[0].Scope
+	}
+	entry, err := svc.Object(v1alpha1.KindBot, "fay")
+	require.NoError(t, err)
+	require.NotContains(t, string(entry.Object), "scope")
+	_, _, err = svc.PutObject(v1alpha1.KindBot, "fay", entry.Object, Precondition{})
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"repo"}, scope())
+	svc = p.start(t)
+	assert.Equal(t, []string{"repo"}, scope())
+
+	putHome(t, svc, "fay", newTemplate, strings.Replace(unscopedPermissions, `"audience":"codehub"`, `"audience":"other"`, 1))
+	assert.Empty(t, scope())
+}
+
+const unscopedPermissions = `{"services":[{"name":"codehub","server":"https://codehub.example","audience":"codehub"}]}`
+
+// The rest of the old form is taken as the release before took it: a Bot may name a pool, and a place
+// may hold a BotPool.
+func TestAPoolIsTakenAndAnswered(t *testing.T) {
+	p := newOldPlace(t)
+	svc := p.start(t)
+	bot := `{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"fay"},"spec":{"persona":{"role":"Helper"},` +
+		`"agent":{"harness":"claude-code"},"pool":"team"}}`
+	pool := `{"apiVersion":"bot.garam.sh/v1alpha1","kind":"BotPool","metadata":{"name":"team"},"spec":{"maxBotsPerPod":5}}`
+	_, _, err := svc.PutObject(v1alpha1.KindBot, "fay", []byte(bot), Precondition{})
+	require.NoError(t, err)
+	_, _, err = svc.PutObject(v1alpha1.KindBotPool, "team", []byte(pool), Precondition{})
+	require.NoError(t, err)
+
+	for range 2 {
+		entry, err := svc.Object(v1alpha1.KindBot, "fay")
+		require.NoError(t, err)
+		assert.Contains(t, string(entry.Object), `"pool":"team"`)
+		_, err = svc.Object(v1alpha1.KindBotPool, "team")
+		require.NoError(t, err)
+		svc = p.start(t)
+	}
+	assignment, _ := svc.Assignment()
+	for _, assigned := range assignment.Bots {
+		assert.NotContains(t, string(assigned.Bot), `"pool"`, "the host child is given the new form")
+	}
+}
+
+// A Bot written with another class is a changed Bot, whose host child takes it anew.
+func TestAnotherClassIsAnotherGeneration(t *testing.T) {
+	p := newOldPlace(t)
+	svc := p.start(t)
+	generation := func() int64 { return svc.(*service).objects["Bot/fay"].value.GetGeneration() }
+	putHome(t, svc, "fay", `{"class":"standard","lifetime":"Bot"}`, "")
+	putHome(t, svc, "fay", `{"class":"standard","lifetime":"Bot"}`, "")
+	require.Equal(t, int64(1), generation(), "control: the same Bot is not")
+
+	putHome(t, svc, "fay", `{"class":"container","lifetime":"Bot"}`, "")
+
+	assert.Equal(t, int64(2), generation())
 }

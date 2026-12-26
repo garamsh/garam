@@ -204,7 +204,7 @@ function Brought() {
       <SettingsButton
         className="self-start"
         disabled={changing.at !== "none"}
-        onClick={() => change(update.version)}
+        onClick={() => change(update.version, update.asksPassword)}
       >
         {t("update.turnOn")}
       </SettingsButton>

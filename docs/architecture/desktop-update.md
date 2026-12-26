@@ -25,8 +25,10 @@ running app for the new version, and the daemon follows it. It says
 where it went back from a version, of the app or of the daemon, and
 tries that one again. The launcher is built, with §Versions on disk and
 the launcher, §A version that does not start and §Data written by a
-newer version. There is no
-egress keeper and no root helper. Each section below describes what
+newer version. `sluice` runs under its keeper, and the root helper
+installs a package where a version needs a newer system part. What is
+not built is the scripts of §How it is verified. Each section below
+describes what
 [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
 decides, in the present tense of the finished design.
 
@@ -244,11 +246,30 @@ the task has ended (interface 12's STOP-10).
 - **The next app takes the calls.** The app that ends says so
   (interface 12's CALL-11), answers what it took and takes no more. A
   daemon that starts waits as long for the app it served before.
+- **The keeper holds `sluice` for the apps that come and go**
+  (`garam-desktop/internal/egress`). It is the app's own program, run as
+  `garam-desktop egress-keeper` in `garam-egress@<generation>.service`.
+  An app that hands over leaves it, and the next one connects to it. It
+  ends when the person quits the app, and by itself after two minutes
+  with no app. Where the unit cannot start, `sluice` is the app's own
+  child and ends with it.
+- **The table is the new app's.** `sluice` keeps it in memory with its
+  open connections, and the new app puts the whole table again, which
+  ends none of them. The keeper listens on the socket `sluice` asks for
+  a token at, passes each question on to the app, and holds one that
+  comes while no app is there for up to a minute.
 - **`sluice` changes only when its program does.** Its control API holds
-  within one release, so a new release starts beside the old one with a
-  folder of its own below the one that holds every generation, the
-  runners send new connections to it, and the old one ends when its last
-  connection has.
+  within one release, so a new release starts beside the old one: a
+  generation, named by the first six digits of a hash of the program,
+  with a folder of its own below the one that holds every generation.
+  A link there names the one in use. It moves once the new one has a
+  table, and each new request of a bot goes where it points. The old one
+  ends when its last connection has, or at once where its table grants a
+  bot something that the new one does not.
+- **A bot reaches the gateway in use and no other thing of it.** The
+  runner outside the sandbox opens the connection, to the socket of that
+  bot. The folder of the generations, with its keys and control sockets,
+  is one no sandbox shows (§What the runner keeps closed).
 - **A sign-in to an engine in progress** delays the daemon's replacement
   until it ends.
 
@@ -767,12 +788,36 @@ was cut off before it does anything else.
   higher one asks for the password once, through a polkit action whose
   text says what changes. The new version waits for it and is not turned
   on before.
-- **The root helper trusts nothing the app tells it.** It copies the
-  package file to a place only root can write and checks the copy: the
-  signature, that the package is named `garam` and is for this
-  architecture, and that it is above the installed one. It reads
-  `/etc/garam/update.conf` itself and does nothing where in-app updates
-  are off. Then it hands the copy to the package manager.
+- **The package is downloaded as a version is,** in the background, and
+  the notice says that it asks for the password. The press asks for it
+  before anything else, so a person who gives none has lost nothing. The
+  package's scripts start the daemon again, as at any upgrade, and the
+  app then changes as §The button says. A PC without `pkexec` or without
+  the helper gets the notice that names the download page.
+- **`packages.json`** lists a release's three packages with their sizes
+  and SHA-256, and `packages.json.sig` signs it as `update.json` is
+  signed. It is a file of its own because the package holds
+  `update.json`, and no file can hold the hash of what it is in.
+  `tooling/update-bundle.sh sign` makes both, and `check` holds a
+  release to them.
+- **The root helper trusts nothing the app tells it**
+  (`/usr/lib/garam/garam-install`, `garam-launch/internal/install`). It
+  reads `/etc/garam/update.conf` itself and does nothing where in-app
+  updates are off. It takes the signed list and the package on its
+  standard input and no path of a file. It holds the list to the
+  packages key as it is now, to this system and architecture and to a
+  version above the installed one. It copies the package into a folder
+  under `/var/lib/garam` that root alone reads, and holds the copy to
+  the size and hash listed for the package manager that installed
+  garam, and to the name `garam` and the architecture the package says
+  itself. Then it hands the copy to `apt-get`, `dnf` or `pacman` with an
+  environment of its own, and reads the installed version back. It is
+  not ended with the app, which would leave a package half installed. A
+  second install waits for the first and is checked after it, so it
+  puts no older package over a newer one.
+- **What the password buys is that one step.** The polkit action
+  `sh.garam.update` runs the helper's `install` alone, asks each time,
+  and can do no more than install a newer package that garam signed.
 - **An administrator turns in-app updates off** in
   `/etc/garam/update.conf`, by the line `in-app-updates = off`. Any
   value but `on`, and a file that cannot be read, turns them off as
@@ -855,8 +900,6 @@ Arch.
 
 - How a PC registered to a repository gets the new signing key before
   2028-12-13. Its copy is where the person put it (ADR-0376).
-- Whether `sluice` keeps its open connections when the same table is put
-  again. If not, the new core compares before it puts.
 
 ## Decisions this rests on
 

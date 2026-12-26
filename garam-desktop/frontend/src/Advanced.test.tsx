@@ -35,6 +35,7 @@ const ready = (over: Partial<PreparedUpdate> = {}): PreparedUpdate => ({
   date: "2026-12-26T12:00:00Z",
   urgent: "",
   turnedOn: false,
+  asksPassword: false,
   package: PackageReason.$zero,
   ...over,
 });
@@ -46,6 +47,7 @@ const core = (
   ...stubCore(),
   checkUpdate: vi.fn(answer),
   prepareUpdate: vi.fn(prepare),
+  installUpdate: vi.fn(async (_version: string) => {}),
   // The launcher takes a moment, as it does.
   prepareChange: vi.fn(
     (_version: string) => new Promise<void>((done) => setTimeout(done, 10)),
@@ -439,4 +441,21 @@ it("says that a press led to another version", async () => {
   expect(
     await screen.findByText("garam couldn’t change to version 0.1.1."),
   ).toBeDefined();
+});
+
+it("a version that changes the system says so, and asks before it changes", async () => {
+  const c = core(
+    async () => update({ inApp: true }),
+    async () => ready({ asksPassword: true }),
+  );
+  c.installUpdate.mockRejectedValueOnce(new Error("nobody typed it"));
+  render(withCheck(c, <UpdateNotice core={c} />));
+  await screen.findByText(/administrator’s password once/);
+  fireEvent.click(screen.getByRole("button", { name: "Update" }));
+  await screen.findByText(/nobody typed it/);
+  expect(c.prepareChange).not.toHaveBeenCalled();
+  // Trying again asks again.
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(c.changeVersion).toHaveBeenCalledOnce());
+  expect(c.installUpdate.mock.calls).toEqual([["0.1.1"], ["0.1.1"]]);
 });

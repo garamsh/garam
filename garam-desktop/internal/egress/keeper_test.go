@@ -1,0 +1,367 @@
+package egress_test
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/egresssocket"
+	"github.com/garamsh/garam/garam-desktop/internal/egress"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
+)
+
+const soon, step = 20 * time.Second, 10 * time.Millisecond
+
+// pc is a person's PC with the programs of two releases of the gateway
+// and what systemd runs.
+type pc struct {
+	t        *testing.T
+	home     string
+	programs [2]string
+	units    sync.WaitGroup
+	ctx      context.Context
+
+	mu    sync.Mutex
+	stops map[string]context.CancelFunc
+}
+
+func newPC(t *testing.T, alone time.Duration) *pc {
+	t.Helper()
+	t.Cleanup(egress.Hurry(alone, 5*time.Second))
+	out, err := exec.Command("go", "tool", "-n", "sluice").Output()
+	require.NoError(t, err)
+	p := &pc{t: t, home: gatewayDir(t), stops: map[string]context.CancelFunc{}}
+	p.programs[0] = strings.TrimSpace(string(out))
+	raw, err := os.ReadFile(p.programs[0])
+	require.NoError(t, err)
+	p.programs[1] = filepath.Join(t.TempDir(), "sluice")
+	require.NoError(t, os.WriteFile(p.programs[1], append(raw, "another"...), 0o700)) //nolint:gosec // it is run
+	ctx, end := context.WithCancel(context.Background())
+	p.ctx = ctx
+	t.Cleanup(func() { end(); p.units.Wait() })
+	return p
+}
+
+// unit is systemctl for the keeper of the generation dir.
+func (p *pc) unit(program, dir string) func(context.Context, string) error {
+	return func(_ context.Context, verb string) error {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if verb == "stop" {
+			if stop := p.stops[dir]; stop != nil {
+				stop()
+			}
+			return nil
+		}
+		if p.stops[dir] != nil {
+			return nil
+		}
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
+		keeper, err := egress.NewKeeper(program, dir, slog.New(slog.DiscardHandler))
+		if err != nil {
+			return err
+		}
+		ctx, stop := context.WithCancel(p.ctx)
+		p.stops[dir] = stop
+		p.units.Go(func() {
+			if err := keeper.Run(ctx); err != nil {
+				p.t.Error(err)
+			}
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			delete(p.stops, dir)
+		})
+		return nil
+	}
+}
+
+// running are how many keepers run.
+func (p *pc) running() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return len(p.stops)
+}
+
+// app is one start of the app.
+type app struct {
+	*egress.Runner
+	pc  *pc
+	end func()
+	// ups receives the again of each start of the gateway.
+	ups chan bool
+}
+
+func (p *pc) app(release int, unit func(ctx context.Context, verb string) error) *app {
+	p.t.Helper()
+	r, err := egress.NewRunner(p.programs[release], p.home, "1.0.0", false, slog.New(slog.DiscardHandler))
+	require.NoError(p.t, err)
+	r.UnitBy(unit)
+	ctx, stop := context.WithCancel(context.Background())
+	a := &app{Runner: r, pc: p, ups: make(chan bool, 10)}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		r.Keep(ctx, func(_ context.Context, again bool) { a.ups <- again })
+	}()
+	a.end = func() { stop(); <-done }
+	p.t.Cleanup(a.end)
+	return a
+}
+
+// kept is app under a keeper.
+func (p *pc) kept(release int) *app {
+	p.t.Helper()
+	program, err := os.Open(p.programs[release])
+	require.NoError(p.t, err)
+	defer func() { _ = program.Close() }()
+	name, err := egress.GenerationOf(program)
+	require.NoError(p.t, err)
+	return p.app(release, p.unit(p.programs[release], filepath.Join(p.home, name)))
+}
+
+// up waits until the gateway answers.
+func (a *app) up() (again bool) {
+	a.pc.t.Helper()
+	select {
+	case again = <-a.ups:
+	case <-time.After(soon):
+		a.pc.t.Fatal("the gateway did not answer")
+	}
+	return again
+}
+
+// serves gives the gateway its table, as the hub does, and takes the
+// bots over.
+func (a *app) serves(copies ...secret.Copy) {
+	a.pc.t.Helper()
+	setAll(a.pc.t, egress.New(a.Dir()), copies)
+	require.NoError(a.pc.t, a.Synced(true))
+}
+
+// open is a bot's connection to its model that stays open.
+type open struct {
+	conn   net.Conn
+	reader *bufio.Reader
+}
+
+func (p *pc) open(bot string) *open {
+	p.t.Helper()
+	conn, err := net.Dial("unix", egresssocket.LLM(p.home, bot))
+	require.NoError(p.t, err)
+	p.t.Cleanup(func() { _ = conn.Close() })
+	return &open{conn, bufio.NewReader(conn)}
+}
+
+// asks asks the model once more over the same connection.
+func (o *open) asks(key secret.Copy) (string, error) {
+	_ = o.conn.SetDeadline(time.Now().Add(soon))
+	body := `{"model":"m"}`
+	r, err := http.NewRequest(http.MethodPost, egresssocket.LLMURL(key.Binding.Gateway)+"v1/messages", strings.NewReader(body)) //nolint:noctx // the connection has a deadline
+	if err != nil {
+		return "", err
+	}
+	r.Header.Set("X-Api-Key", key.Binding.Placeholder)
+	if err := r.Write(o.conn); err != nil {
+		return "", err
+	}
+	a, err := http.ReadResponse(o.reader, r)
+	if err != nil {
+		return "", err
+	}
+	said, err := io.ReadAll(a.Body)
+	return string(said), errors.Join(err, a.Body.Close())
+}
+
+const carried = "did not resolve"
+
+func TestKeeper_GoesOnWhileTheAppIsReplaced(t *testing.T) {
+	p := newPC(t, soon)
+	key := modelKey("ann", secret.Limits{})
+	before := p.kept(0)
+	assert.False(t, before.up())
+	before.serves(key)
+	bot := p.open("ann")
+	said, err := bot.asks(key)
+	require.NoError(t, err)
+	require.Contains(t, said, carried)
+
+	before.end()
+	require.NoError(t, before.Leave())
+	said, err = bot.asks(key)
+	require.NoError(t, err, "no app is there")
+	assert.Contains(t, said, carried)
+
+	next := p.kept(0)
+	assert.Equal(t, before.Dir(), next.Dir())
+	assert.False(t, next.up())
+	next.serves(key)
+	said, err = bot.asks(key)
+	require.NoError(t, err, "the same table was put again")
+	assert.Contains(t, said, carried)
+
+	next.end()
+	require.NoError(t, next.End())
+	require.Eventually(t, func() bool { return p.running() == 0 }, soon, step, "a quit ends it")
+	_, err = bot.asks(key)
+	assert.Error(t, err)
+}
+
+func TestKeeper_AnotherReleaseOfTheGatewayStartsBesideTheOneInUse(t *testing.T) {
+	p := newPC(t, soon)
+	key := modelKey("ann", secret.Limits{})
+	before := p.kept(0)
+	before.up()
+	before.serves(key)
+	bot := p.open("ann")
+	_, err := bot.asks(key)
+	require.NoError(t, err)
+	before.end()
+	require.NoError(t, before.Leave())
+
+	next := p.kept(1)
+	next.up()
+	require.NotEqual(t, before.Dir(), next.Dir())
+	at := func() string {
+		to, err := filepath.EvalSymlinks(egresssocket.Sockets(p.home))
+		require.NoError(t, err)
+		return filepath.Dir(to)
+	}
+	require.NoError(t, next.Synced(false))
+	assert.Equal(t, before.Dir(), at(), "it has no table yet")
+	next.serves(key)
+	assert.Equal(t, next.Dir(), at())
+	said, err := p.open("ann").asks(key)
+	require.NoError(t, err)
+	assert.Contains(t, said, carried)
+
+	time.Sleep(300 * time.Millisecond)
+	said, err = bot.asks(key)
+	require.NoError(t, err, "a connection stays where it was")
+	assert.Contains(t, said, carried)
+	assert.Equal(t, 2, p.running())
+	require.NoError(t, bot.conn.Close())
+	require.Eventually(t, func() bool { return p.running() == 1 }, soon, step, "it ends with its last connection")
+	assert.NoDirExists(t, before.Dir())
+	assert.DirExists(t, next.Dir())
+}
+
+func TestKeeper_WhatWasTakenBackIsLeftToNoConnection(t *testing.T) {
+	p := newPC(t, soon)
+	ann, bob := modelKey("ann", secret.Limits{}), modelKey("bob", secret.Limits{})
+	before := p.kept(0)
+	before.up()
+	before.serves(ann, bob)
+	bot := p.open("ann")
+	_, err := bot.asks(ann)
+	require.NoError(t, err)
+	before.end()
+	require.NoError(t, before.Leave())
+
+	next := p.kept(1)
+	next.up()
+	next.serves(ann, bob)
+	_, err = bot.asks(ann)
+	require.NoError(t, err, "control: it grants the same")
+	next.serves(bob)
+	_, err = bot.asks(ann)
+	require.Error(t, err)
+}
+
+func TestKeeper_EndsWhereNoAppIsThereAnyMore(t *testing.T) {
+	p := newPC(t, 300*time.Millisecond)
+	one := p.kept(0)
+	one.up()
+	time.Sleep(600 * time.Millisecond)
+	assert.Equal(t, 1, p.running(), "an app is there")
+	one.end()
+	require.NoError(t, one.Leave())
+	require.Eventually(t, func() bool { return p.running() == 0 }, soon, step)
+}
+
+func TestKeeper_ThatDiedIsStartedAgainAndGivenItsTable(t *testing.T) {
+	p := newPC(t, soon)
+	one := p.kept(0)
+	assert.False(t, one.up())
+	require.NoError(t, p.unit("", one.Dir())(t.Context(), "stop"))
+	assert.True(t, one.up(), "its table was in its memory")
+}
+
+func TestKeeper_HoldsAQuestionForATokenUntilAnAppAnswers(t *testing.T) {
+	p := newPC(t, soon)
+	one := p.kept(0)
+	one.up()
+	asked, err := net.Dial("unix", egresssocket.TokenBroker(one.Dir()))
+	require.NoError(t, err)
+	defer func() { _ = asked.Close() }()
+	_, err = io.WriteString(asked, "which token?")
+	require.NoError(t, err)
+	time.Sleep(200 * time.Millisecond)
+
+	broker, err := net.Listen("unix", one.TokenBroker())
+	require.NoError(t, err)
+	defer func() { _ = broker.Close() }()
+	got, err := broker.Accept()
+	require.NoError(t, err)
+	question := make([]byte, len("which token?"))
+	_, err = io.ReadFull(got, question)
+	require.NoError(t, err)
+	assert.Equal(t, "which token?", string(question))
+	_, err = io.WriteString(got, "this one")
+	require.NoError(t, err)
+	require.NoError(t, got.Close())
+	answer, err := io.ReadAll(asked)
+	require.NoError(t, err)
+	assert.Equal(t, "this one", string(answer))
+}
+
+func TestRunner_WhereNoKeeperStartsTheGatewayEndsWithTheApp(t *testing.T) {
+	p := newPC(t, soon)
+	key := modelKey("ann", secret.Limits{})
+	for name, unit := range map[string]func(context.Context, string) error{
+		"no launcher": nil,
+		"no unit": func(_ context.Context, verb string) error {
+			if verb == "start" {
+				return errors.New("Unit garam-egress@.service not found")
+			}
+			return nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			one := p.app(0, unit)
+			one.up()
+			one.serves(key)
+			assert.Equal(t, egresssocket.TokenBroker(one.Dir()), one.TokenBroker())
+			said, err := p.open("ann").asks(key)
+			require.NoError(t, err)
+			assert.Contains(t, said, carried)
+			one.end()
+			require.NoError(t, one.End())
+			_, err = net.Dial("unix", egresssocket.LLM(p.home, "ann"))
+			assert.Error(t, err)
+		})
+	}
+}
+
+func TestNewKeeper_RunsNoProgramOfAnotherGeneration(t *testing.T) {
+	p := newPC(t, soon)
+	r, err := egress.NewRunner(p.programs[0], p.home, "1.0.0", false, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	_, err = egress.NewKeeper(p.programs[1], r.Dir(), slog.New(slog.DiscardHandler))
+	assert.Error(t, err)
+}

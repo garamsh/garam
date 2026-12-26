@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -114,6 +115,10 @@ type PreparedUpdate struct {
 	Urgent string `json:"urgent"`
 	// TurnedOn is true once it was pressed: the next start runs it.
 	TurnedOn bool `json:"turnedOn"`
+	// AsksPassword is true where the version comes as a package, since it
+	// changes the system part too: UpdateService.InstallUpdate installs it,
+	// for which an administrator is asked for their password.
+	AsksPassword bool `json:"asksPassword"`
 	// Package says why this PC takes the package's update instead, and is
 	// empty where it does not.
 	Package PackageReason `json:"package"`
@@ -169,6 +174,8 @@ type launcherState interface {
 // bringer puts a version on this PC (update.Updater).
 type bringer interface {
 	Bring(ctx context.Context, pc update.PC, version string) (versions.Manifest, error)
+	BringPackage(ctx context.Context, pc update.PC, version string) error
+	InstallPackage(ctx context.Context, pc update.PC, version string) error
 }
 
 // UpdateOption sets one part of the service.
@@ -401,6 +408,14 @@ func (s *UpdateService) PrepareUpdate(ctx context.Context) (PreparedUpdate, erro
 		case errors.Is(err, update.ErrNone):
 			unread = true
 			continue
+		case errors.Is(err, update.ErrSystemPart):
+			err = s.bringer.BringPackage(ctx, pc, v.raw)
+			if err == nil {
+				return PreparedUpdate{Version: v.raw, Date: m.Date, Urgent: m.Urgent, AsksPassword: true}, nil
+			}
+			if errors.Is(err, update.ErrNone) {
+				err = fmt.Errorf("%w: %w", update.ErrSystemPart, err)
+			}
 		}
 		if why := packageReason(err); why != "" {
 			slog.WarnContext(ctx, "the update comes with the package", "version", v.raw, "error", err)
@@ -412,6 +427,23 @@ func (s *UpdateService) PrepareUpdate(ctx context.Context) (PreparedUpdate, erro
 		return PreparedUpdate{Version: releases[0].raw, Package: PackageNone}, nil
 	}
 	return PreparedUpdate{}, nil
+}
+
+// InstallUpdate installs the package of a version that PrepareUpdate
+// answered AsksPassword for. The package's scripts start the daemon
+// again, and the app stays as it is until ChangeService changes it. It
+// is what a person's press calls.
+func (s *UpdateService) InstallUpdate(ctx context.Context, version string) error {
+	s.preparing.Lock()
+	defer s.preparing.Unlock()
+	pc, report, err := s.pc(ctx)
+	if err != nil {
+		return err
+	}
+	if versions.Compare(version, report.Package) <= 0 {
+		return nil
+	}
+	return s.bringer.InstallPackage(ctx, pc, version)
 }
 
 func packageReason(err error) PackageReason {

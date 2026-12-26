@@ -882,6 +882,13 @@ export interface PreparedUpdate {
     "turnedOn": boolean;
 
     /**
+     * AsksPassword is true where the version comes as a package, since it
+     * changes the system part too: UpdateService.InstallUpdate installs it,
+     * for which an administrator is asked for their password.
+     */
+    "asksPassword": boolean;
+
+    /**
      * Package says why this PC takes the package's update instead, and is
      * empty where it does not.
      */

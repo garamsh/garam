@@ -36,7 +36,7 @@ func sluiceIn(t *testing.T, dir string) (end func()) {
 	out, err := exec.Command("go", "tool", "-n", "sluice").Output()
 	require.NoError(t, err)
 	ctx, stop := context.WithCancel(context.Background())
-	done, err := egress.NewProcess(strings.TrimSpace(string(out)), dir, slog.New(slog.DiscardHandler)).Run(ctx)
+	done, err := egress.NewProcess(strings.TrimSpace(string(out)), dir, dir, slog.New(slog.DiscardHandler)).Run(ctx)
 	if err != nil {
 		stop()
 	}

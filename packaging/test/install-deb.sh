@@ -48,6 +48,9 @@ for file in \
 	/usr/lib/garam/garam-desktop \
 	/usr/lib/garam/garam-bot \
 	/usr/lib/garam/garam-launch \
+	/usr/lib/garam/garam-install \
+	/usr/share/polkit-1/actions/sh.garam.update.policy \
+	/usr/lib/systemd/user/garam-egress@.service \
 	/usr/lib/garam/sluice \
 	/usr/lib/garam/update.json \
 	/usr/share/garam/packages-key.asc \
@@ -68,6 +71,14 @@ grep -qx 'MimeType=x-scheme-handler/garam;' /usr/share/applications/garam-deskto
 [ "$(readlink -f /usr/lib/garam/garam-launch)" = "$(readlink -f /usr/bin/garam-bot)" ] || fail "garam-launch is not the launcher"
 garam-bot --help | grep -q 'garam-bot \[command\]' || fail "/usr/bin/garam-bot does not become the package's garam-bot"
 /usr/lib/garam/garam-launch 2>&1 | grep -q 'settle' || fail "garam-launch does not take its own verbs"
+[ "$(/usr/lib/garam/garam-install format)" = deb ] || fail "garam-install does not find the package installed"
+# Root installs nothing that is not signed, and nothing where the
+# administrator turned updates in the app off.
+if /usr/lib/garam/garam-install install </usr/lib/garam/update.json 2>/dev/null; then fail "garam-install took what nobody signed"; fi
+mkdir -p /etc/garam
+echo 'in-app-updates = off' >/etc/garam/update.conf
+/usr/lib/garam/garam-install install </dev/null 2>&1 | grep -q 'updates in the app are off' || fail "garam-install does not read the administrator's file"
+rm -r /etc/garam
 
 # No host connector (ADR-0331): no account, unit or setting of its own.
 ! getent passwd garam-connector >/dev/null || fail "the package made an account garam-connector"

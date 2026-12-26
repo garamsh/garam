@@ -289,7 +289,7 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 	if err != nil {
 		return nil, err
 	}
-	return left, g.writeFiles(ctx, files)
+	return left, errors.Join(g.writeFiles(ctx, files), narrow(g.dir, table))
 }
 
 func (g *Gateway) keys(ctx context.Context) ([]egressapi.Key, error) {

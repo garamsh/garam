@@ -149,6 +149,7 @@ test("what an update failed on is said in Korean", async () => {
       date: "2026-12-26T12:00:00Z",
       urgent: "",
       turnedOn: false,
+      asksPassword: false,
       package: PackageReason.$zero,
     }),
     prepareChange: failed("update.launcher"),

@@ -7,7 +7,7 @@ import { useFormat, useT } from "./i18n";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
 import { useUpdates } from "./updates";
-import type { WentBackNow } from "./updates";
+import type { Prepared, WentBackNow } from "./updates";
 import { useStored } from "./stored";
 import { useVersionChange } from "./VersionChange";
 
@@ -29,7 +29,7 @@ export const packageWhy = (update: PreparedUpdate): Word | undefined =>
 export function useReady() {
   const t = useT();
   const format = useFormat();
-  return ({ date, urgent, turnedOn }: PreparedUpdate) =>
+  return ({ date, urgent, turnedOn, asksPassword }: PreparedUpdate) =>
     [
       urgent && t("update.urgent", { why: urgent }),
       turnedOn
@@ -37,10 +37,20 @@ export function useReady() {
         : t("update.signed", {
             date: format.date(date, { dateStyle: "medium" }),
           }),
+      asksPassword && t("update.asksPassword"),
     ]
       .filter(Boolean)
       .join(" ");
 }
+
+// Whether an administrator's password is asked for that version.
+export const asksPasswordFor = (
+  prepared: Prepared | undefined,
+  version: string,
+) =>
+  prepared?.state === "done" &&
+  prepared.update.version === version &&
+  prepared.update.asksPassword;
 
 // How a version comes that the app does not bring.
 export const packageHow = ({ managed, viaSystem }: Update): Word =>
@@ -57,6 +67,8 @@ export const useChanging = () => {
         changing.failed &&
         t("update.failed", { reason: changing.failed.reason })
       );
+    case "installing":
+      return t("update.installing");
     case "preparing":
       return t("update.finishing");
     case "waiting":
@@ -110,6 +122,7 @@ function ChangeNotice() {
   const { changing, change, stay } = useVersionChange();
   const says = useChanging();
   const [closed, setClosed] = useState<string>();
+  const { prepared } = useUpdates();
   const version =
     changing.at === "none" ? changing.failed!.version : changing.version;
   // Each step is told of anew.
@@ -124,7 +137,10 @@ function ChangeNotice() {
         changing.at === "waiting"
           ? { label: t("update.later"), run: stay }
           : changing.at === "none"
-            ? { label: t("update.tryAgain"), run: () => change(version) }
+            ? {
+                label: t("update.tryAgain"),
+                run: () => change(version, asksPasswordFor(prepared, version)),
+              }
             : undefined
       }
       close={() => setClosed(says)}
@@ -264,7 +280,7 @@ function ReadyNotice({ update }: { update: PreparedUpdate }) {
       text={says}
       action={{
         label: t("update.turnOn"),
-        run: () => change(update.version),
+        run: () => change(update.version, update.asksPassword),
       }}
       close={() => setDismissed(update.version)}
     />

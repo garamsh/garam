@@ -97,15 +97,24 @@ func (s *service) Refer(ctx context.Context, r Reference) error {
 }
 
 func (s *service) Retarget(ctx context.Context, org, id string, t Target) error {
-	return s.referred(ctx, org, id, func(r *Reference) { r.Target = t })
+	return s.referred(ctx, org, id, func(refs []Reference, r Reference) error {
+		r.Target = t
+		return s.put(ctx, refs, r)
+	})
 }
 
+// TakeVersion changes the version alone, so it asks nothing of the bots
+// the reference reaches: one of them may have joined an organization
+// since it was chosen.
 func (s *service) TakeVersion(ctx context.Context, org, id string, version int) error {
-	return s.referred(ctx, org, id, func(r *Reference) { r.Version = version })
+	return s.referred(ctx, org, id, func(_ []Reference, r Reference) error {
+		r.Version = version
+		return s.repository.PutReference(ctx, r)
+	})
 }
 
-// referred keeps the reference to the skill after change.
-func (s *service) referred(ctx context.Context, org, id string, change func(*Reference)) error {
+// referred hands change the reference to the skill, with every one kept.
+func (s *service) referred(ctx context.Context, org, id string, change func([]Reference, Reference) error) error {
 	s.writing.Lock()
 	defer s.writing.Unlock()
 	refs, err := s.repository.References(ctx)
@@ -116,9 +125,7 @@ func (s *service) referred(ctx context.Context, org, id string, change func(*Ref
 	if i < 0 {
 		return ErrUnknown
 	}
-	r := refs[i]
-	change(&r)
-	return s.put(ctx, refs, r)
+	return change(refs, refs[i])
 }
 
 // put holds r to the bots it may reach and keeps it. refs is every

@@ -173,6 +173,11 @@ func (a SkillAdmin) Current(ctx context.Context, org, id string, accepted int) (
 		}
 		return none, why
 	}
+	// Words the person has not accepted reach no bot, whatever a server
+	// answers.
+	if accepted > 0 && v.Version != accepted {
+		return none, errorx.New(errorx.KindUnavailable, "another version than the accepted one was answered")
+	}
 	return skill.Applied{
 		Draft:   skill.Draft{Name: v.Name, Summary: v.Summary, Body: v.Body},
 		Version: v.Version, Latest: v.Latest,

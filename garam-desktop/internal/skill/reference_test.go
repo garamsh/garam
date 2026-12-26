@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/skill"
+	skillsqlite "github.com/garamsh/garam/garam-desktop/internal/skill/sqlite"
 )
 
 func reference(id string, bots ...string) skill.Reference {
@@ -68,4 +69,20 @@ func TestReferences_CountWithTheSkillsABotIsGiven(t *testing.T) {
 	require.ErrorIs(t, err, skill.ErrBotFull)
 	// Turning on again what reaches the bot adds nothing to it.
 	require.NoError(t, s.Refer(t.Context(), reference("0", "mira")))
+}
+
+func TestTakeVersion_TakesAVersionWhereAChosenBotIsNoLongerThePersonsOwn(t *testing.T) {
+	s, db := open(t)
+	// sam joined an organization after it was chosen.
+	_, err := db.ExecContext(t.Context(), "INSERT INTO participants (id, kind, name, role) VALUES ('sam', 'bot', 'sam', 'r')")
+	require.NoError(t, err)
+	require.NoError(t, skillsqlite.New(db).PutReference(t.Context(), reference("a", "sam")))
+
+	require.NoError(t, s.TakeVersion(t.Context(), "acme", "a", 2))
+
+	refs, err := s.References(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, 2, refs[0].Version)
+	assert.Equal(t, []string{"sam"}, refs[0].Bots)
+	require.ErrorIs(t, s.Retarget(t.Context(), "acme", "a", skill.Target{Bots: []string{"sam"}}), skill.ErrNotABot)
 }

@@ -116,12 +116,26 @@ const referred = (one: Referred, orgName: string): OwnSkill => ({
     : undefined,
 });
 
+// How long the organizations' names are waited for. The person's own
+// skills are listed with theirs, so a garam that does not answer holds
+// them back no longer than this.
+export const NAMES_WAIT = 5_000;
+
+const unanswered = (error: unknown) => {
+  console.error(error);
+  return [];
+};
+
 // The organizations' skills turned on, each under its organization's
-// name.
+// name. What cannot be read takes nothing else out of the list.
 export async function orgSkills(calls: LibraryCalls): Promise<OwnSkill[]> {
-  const turnedOn = await answeredInTime(calls.orgReferences());
+  const turnedOn = await answeredInTime(calls.orgReferences()).catch(
+    unanswered,
+  );
   if (!turnedOn.length) return [];
-  const joined = await answeredInTime(calls.organizations());
+  const joined = await answeredInTime(calls.organizations(), NAMES_WAIT).catch(
+    unanswered,
+  );
   return turnedOn.map((one) =>
     referred(one, joined.find((org) => org.id === one.org)?.name ?? one.org),
   );

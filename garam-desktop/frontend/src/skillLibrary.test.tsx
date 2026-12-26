@@ -2,7 +2,7 @@ import { HeldFor, forgetHeld } from "@garam/design/hooks/use-held";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { libraryPort } from "./libraryPort";
+import { libraryPort, NAMES_WAIT, orgSkillID } from "./libraryPort";
 import type { SkillCalls } from "./skillAdmin";
 import type { LibraryCalls } from "./skillLibrary";
 import { Skills } from "./Skills";
@@ -460,4 +460,32 @@ test("a newer version of an organization's skill is shown with both texts and ta
   );
 
   expect(calls.takeOrgVersion).toHaveBeenCalledWith("acme", "sk", "seen-newer");
+});
+
+test("a garam that does not answer leaves the person's own skills listed", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.useFakeTimers();
+  try {
+    const never = () => new Promise<never>(() => {});
+    const calls = library({
+      orgReferences: vi.fn(async () => [referred("sk", { state: "unread" })]),
+      organizations: vi.fn(never),
+    });
+
+    const listed = libraryPort(calls, "en").mine!();
+    await vi.advanceTimersByTimeAsync(NAMES_WAIT);
+
+    expect((await listed).map((one) => [one.id, one.state])).toEqual([
+      [kept.id, undefined],
+      [orgSkillID("acme", "sk"), "unread"],
+    ]);
+
+    const unreferred = libraryPort(
+      library({ orgReferences: vi.fn(async () => Promise.reject("down")) }),
+      "en",
+    );
+    expect((await unreferred.mine!()).map((one) => one.id)).toEqual([kept.id]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -813,6 +813,19 @@ func (s *Store) Home(harness string, wanted []string) (string, error) {
 	return ordered[0].ID, nil
 }
 
+// goesOnTo reports whether a Bot that reached a limit on from may go on
+// with to, where its engine's switch is on: the one condition on whom a
+// switch moves to. keys is that the switch moves between paid keys.
+func goesOnTo(from, to Account, keys bool) bool {
+	// A switch never changes the kind, so a subscription's limit has no
+	// Bot spend money. A kind not named here moves no Bot.
+	if from.Kind != to.Kind {
+		return false
+	}
+
+	return from.Kind == KindSubscription || from.Kind == KindAPIKey && keys
+}
+
 func (s *Store) orderedLocked(harness string, list []Account, wanted []string, model string) []Account {
 	own := s.ownLocked(harness, list, wanted)
 	if len(own) == 0 {
@@ -821,12 +834,16 @@ func (s *Store) orderedLocked(harness string, list []Account, wanted []string, m
 	use := s.inUseLocked(harness, list)
 	i := max(0, slices.IndexFunc(own, func(a Account) bool { return a.ID == use.Account }))
 	ordered, left := []Account{own[i].For(model)}, use.leftBy(own)
-	if !s.switchingLocked().Auto {
+	chosen := s.switchingLocked()
+	if !chosen.on(harness) {
 		return ordered
 	}
+	// Claude Code's switch is on until turned off, and that alone moves
+	// no Bot from one paid key to another (ADR 0136).
+	keys := harness != claudeHarness || chosen.ClaudeKeys
 	for j, a := range own {
-		// A subscription's limit has no Bot spend money, and one whose login was refused was left.
-		if j == i || a.Kind != own[i].Kind || a.State == StateExpired && slices.Contains(left, a.ID) {
+		// One whose login was refused was left.
+		if j == i || !goesOnTo(own[i], a, keys) || a.State == StateExpired && slices.Contains(left, a.ID) {
 			continue
 		}
 		ordered = append(ordered, a.For(model))

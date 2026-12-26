@@ -807,20 +807,18 @@ func (h *handler) putAccountInUse(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) getAccountSwitching(w http.ResponseWriter, _ *http.Request) {
-	answer(w, http.StatusOK, v1alpha1.AccountSwitching{Auto: h.svc.AccountAuto()})
+	answer(w, http.StatusOK, h.svc.AccountAuto())
 }
 
 // putAccountSwitching sets whether a Bot goes on with another account at a usage limit (ACCT-11).
 func (h *handler) putAccountSwitching(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Auto *bool `json:"auto"`
-	}
+	var body v1alpha1.AccountSwitchingWrite
 	err := decode(r, &body)
-	if err == nil && body.Auto == nil {
-		err = fmt.Errorf("%w: auto is required", ErrInvalidRequest)
+	if err == nil && body.Auto == nil && body.Claude == nil && body.Codex == nil {
+		err = fmt.Errorf("%w: auto, claude or codex is required", ErrInvalidRequest)
 	}
 	if err == nil {
-		err = h.svc.SetAccountAuto(*body.Auto)
+		err = h.svc.SetAccountAuto(body)
 	}
 	if err != nil {
 		h.fail(w, r, err)

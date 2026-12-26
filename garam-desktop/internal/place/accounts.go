@@ -25,7 +25,22 @@ const loginValuesSince = "0.28.0"
 // going on with another at a limit (ACCT-10, ACCT-11).
 const accountInUseSince = "0.34.0"
 
+// switchingPerEngineSince is the release that gave each engine its own
+// switch for going on at a limit.
+const switchingPerEngineSince = "0.44.0"
+
 const switchingPath = v1alpha1.Prefix + "/account-switching"
+
+// claudeHarness is the engine whose switch is its own.
+const claudeHarness = "claude-code"
+
+// AccountSwitching is whether a bot goes on with another account at a
+// usage limit (ACCT-11), by engine.
+type AccountSwitching struct {
+	// Claude is nil where nothing has set it yet.
+	Claude *bool `json:"claude"`
+	Codex  bool  `json:"codex"`
+}
 
 // loginFoldersSince is the first release whose daemon runs each Bot on
 // the place's login folders. ACCT-6 is older, but a daemon of before
@@ -86,15 +101,29 @@ func (c *Client) UseEngineAccount(ctx context.Context, harness, id string) ([]En
 }
 
 // AccountAuto reports whether a Bot goes on with another account at a
-// usage limit (ACCT-11). A daemon older than accountInUseSince is
+// usage limit (ACCT-11). A daemon older than switchingPerEngineSince is
 // ErrUnsupported.
-func (c *Client) AccountAuto(ctx context.Context) (bool, error) {
+func (c *Client) AccountAuto(ctx context.Context) (AccountSwitching, error) {
 	return c.accountAuto(ctx, http.MethodGet, nil)
 }
 
-// SetAccountAuto sets AccountAuto.
-func (c *Client) SetAccountAuto(ctx context.Context, on bool) error {
-	body, err := json.Marshal(v1alpha1.AccountSwitching{Auto: on})
+// SetAccountAuto sets AccountAuto for the engine harness, claude-code
+// or codex.
+func (c *Client) SetAccountAuto(ctx context.Context, harness string, on bool) error {
+	write := v1alpha1.AccountSwitchingWrite{Codex: &on}
+	if harness == claudeHarness {
+		write = v1alpha1.AccountSwitchingWrite{Claude: &on}
+	}
+	return c.writeAccountAuto(ctx, write)
+}
+
+// SettleAccountAuto sets Claude's switch where nothing has set it.
+func (c *Client) SettleAccountAuto(ctx context.Context, on bool) error {
+	return c.writeAccountAuto(ctx, v1alpha1.AccountSwitchingWrite{Claude: &on, IfUnset: true})
+}
+
+func (c *Client) writeAccountAuto(ctx context.Context, write v1alpha1.AccountSwitchingWrite) error {
+	body, err := json.Marshal(write)
 	if err != nil {
 		return errorx.Wrap(err, "write the switch's request", errorx.KindInternal)
 	}
@@ -102,22 +131,26 @@ func (c *Client) SetAccountAuto(ctx context.Context, on bool) error {
 	return err
 }
 
-func (c *Client) accountAuto(ctx context.Context, method string, body []byte) (bool, error) {
-	if err := c.requires(ctx, accountInUseSince); err != nil {
-		return false, err
+func (c *Client) accountAuto(ctx context.Context, method string, body []byte) (AccountSwitching, error) {
+	if err := c.requires(ctx, switchingPerEngineSince); err != nil {
+		return AccountSwitching{}, err
 	}
 	a, err := sendBody(ctx, method, switchingPath, nil, nil, body)
 	if err != nil {
-		return false, err
+		return AccountSwitching{}, err
 	}
 	if a.status != http.StatusOK {
-		return false, a.failure(method, switchingPath)
+		return AccountSwitching{}, a.failure(method, switchingPath)
 	}
-	var switching v1alpha1.AccountSwitching
-	if err := json.Unmarshal(a.body, &switching); err != nil {
-		return false, fmt.Errorf("read the switch's answer: %w", err)
+	var read v1alpha1.AccountSwitching
+	if err := json.Unmarshal(a.body, &read); err != nil {
+		return AccountSwitching{}, fmt.Errorf("read the switch's answer: %w", err)
 	}
-	return switching.Auto, nil
+	out := AccountSwitching{Codex: read.Codex}
+	if read.Claude != v1alpha1.ClaudeUnset {
+		out.Claude = new(read.Claude == v1alpha1.ClaudeOn)
+	}
+	return out, nil
 }
 
 // FollowAccountInUse has the Bot name run on the account in use by

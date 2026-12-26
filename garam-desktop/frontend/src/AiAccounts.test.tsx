@@ -78,6 +78,20 @@ const pasting = session("waitingForCode", {
   takesCode: true,
 });
 
+// A place's switches, both engines' alike.
+const switches = (on: boolean | null, setAuto = vi.fn(async () => {})) => ({
+  auto: async () => ({ claude: on, codex: on === true }),
+  setAuto,
+  settle: vi.fn(async () => {}),
+});
+// A core whose Codex has two accounts and no other engine any.
+const codexCore = (over: Partial<Core>) =>
+  core([], {
+    listAccounts: async (harness: string) =>
+      harness === "codex" ? read([account(), second]) : none,
+    ...over,
+  });
+
 async function show(one: Core, chat?: string) {
   render(
     <AccountsProvider core={one}>
@@ -156,7 +170,7 @@ test("shows the usage, the limit's end and the account in use", async () => {
           ],
         },
       ],
-      { accountSwitching: { use, auto: async () => false, setAuto: vi.fn() } },
+      { accountSwitching: { use, ...switches(false) } },
     ),
   );
 
@@ -171,13 +185,13 @@ test("shows the usage, the limit's end and the account in use", async () => {
   expect(use).toHaveBeenCalledWith("claude-code", "b");
 });
 
-test("asks once before moving on by itself, then offers the order", async () => {
+test("asks once before Codex moves on by itself, then offers the order", async () => {
   const setAuto = vi.fn(async () => {});
   const orderAccounts = vi.fn(async () => read([second, account()]));
   await show(
-    core([account(), second], {
+    codexCore({
       orderAccounts,
-      accountSwitching: { auto: async () => false, setAuto },
+      accountSwitching: switches(false, setAuto),
     }),
   );
 
@@ -186,7 +200,7 @@ test("asks once before moving on by itself, then offers the order", async () => 
   expect(setAuto).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: /^Move / })).toBeNull();
   await click("Turn on");
-  expect(setAuto).toHaveBeenCalledWith(true);
+  expect(setAuto).toHaveBeenCalledWith("codex", true);
   // The rows follow the switch at once, both ways.
   expect(
     screen.getByRole("button", { name: "Move sam@example.com" }),
@@ -197,9 +211,9 @@ test("asks once before moving on by itself, then offers the order", async () => 
 
   cleanup();
   await show(
-    core([account(), second], {
+    codexCore({
       orderAccounts,
-      accountSwitching: { auto: async () => true, setAuto },
+      accountSwitching: switches(true, setAuto),
     }),
   );
   fireEvent.keyDown(
@@ -207,7 +221,74 @@ test("asks once before moving on by itself, then offers the order", async () => 
     { key: "ArrowDown" },
   );
   await act(async () => {});
-  expect(orderAccounts).toHaveBeenCalledWith("claude-code", ["b", "default"]);
+  expect(orderAccounts).toHaveBeenCalledWith("codex", ["b", "default"]);
+});
+
+test("turns Claude's switch off and on again without asking", async () => {
+  const setAuto = vi.fn(async () => {});
+  await show(
+    core([account(), second], {
+      accountSwitching: switches(true, setAuto),
+    }),
+  );
+
+  fireEvent.click(screen.getByRole("switch"));
+  await act(async () => {});
+  expect(setAuto).toHaveBeenLastCalledWith("claude-code", false);
+  fireEvent.click(screen.getByRole("switch"));
+  await act(async () => {});
+  expect(setAuto).toHaveBeenLastCalledWith("claude-code", true);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("has no switch for one account", async () => {
+  await show(core([account()], { accountSwitching: switches(true) }));
+
+  expect(screen.queryByRole("switch")).toBeNull();
+});
+
+// What the app settles Claude's switch to where nothing has set it, by
+// what an older app left on this PC.
+test.each([
+  ["never turned on", undefined, true],
+  ["turned on, then off", "garam-desktop:account-auto-switch-asked", false],
+  ["turned off here", "garam-desktop:account-auto-switch-claude-off", false],
+])("settles a PC that %s", async (_, key, on) => {
+  if (key) localStorage.setItem(key, "1");
+  let claude: boolean | null = null;
+  const settle = vi.fn(async (to: boolean) => {
+    claude = to;
+  });
+  await show(
+    core([account(), second], {
+      accountSwitching: {
+        auto: async () => ({ claude, codex: false }),
+        setAuto: vi.fn(),
+        settle,
+      },
+    }),
+  );
+
+  expect(settle).toHaveBeenCalledWith(on);
+  expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe(
+    String(on),
+  );
+});
+
+test("shows no switch the app could not settle", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  await show(
+    core([account(), second], {
+      accountSwitching: {
+        ...switches(null),
+        settle: vi.fn(async () => {
+          throw new Error("the daemon is gone");
+        }),
+      },
+    }),
+  );
+
+  expect(screen.queryByRole("switch")).toBeNull();
 });
 
 test("a switch the place did not take stays as it was and says so", async () => {
@@ -217,7 +298,7 @@ test("a switch the place did not take stays as it was and says so", async () => 
     .mockRejectedValueOnce(new Error("the daemon is gone"));
   await show(
     core([account(), second], {
-      accountSwitching: { auto: async () => true, setAuto },
+      accountSwitching: switches(true, setAuto),
     }),
   );
 
@@ -532,7 +613,7 @@ test("the code field keeps its own menu, and only the handle drags", async () =>
   await show(
     core([account(), second], {
       startAccountLogin: async () => pasting,
-      accountSwitching: { auto: async () => true, setAuto: vi.fn() },
+      accountSwitching: switches(true),
     }),
   );
   await openMenu("team@example.com");
@@ -805,7 +886,7 @@ test("offers up and down where no switch exists, one order at a time", async () 
 test("offers no order while the switch is off", async () => {
   await show(
     core([account({ inUse: true }), second], {
-      accountSwitching: { auto: async () => false, setAuto: vi.fn() },
+      accountSwitching: switches(false),
     }),
   );
 

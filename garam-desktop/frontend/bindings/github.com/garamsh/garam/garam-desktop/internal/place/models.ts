@@ -9,6 +9,18 @@ import * as v1alpha1$0 from "../../../bot/api/daemon/v1alpha1/models.js";
 import * as v1alpha1$1 from "../../../bot/api/declaration/v1alpha1/models.js";
 
 /**
+ * AccountSwitching is whether a bot goes on with another account at a
+ * usage limit (ACCT-11), by engine.
+ */
+export interface AccountSwitching {
+    /**
+     * Claude is nil where nothing has set it yet.
+     */
+    "claude": boolean | null;
+    "codex": boolean;
+}
+
+/**
  * Availability says whether a Bot can take a message, and why not.
  * Reason is open (VER-2): a reader that does not know it uses Status.
  */

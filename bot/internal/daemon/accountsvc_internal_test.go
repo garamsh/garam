@@ -133,7 +133,7 @@ func TestEngineAccount_ChoosesTheFirstUsableAccountAndNoneForAnEngineThatIsNotKe
 
 func TestAccountFailed_AUsageLimitRestsTheAccountAndTheBotMovesToTheNext(t *testing.T) {
 	s, store, recorder, now, second := accountPlace(t)
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	_, err := s.EngineAccount("mira")
 	require.NoError(t, err)
 
@@ -168,7 +168,7 @@ func TestAccountFailed_AFailureThatIsNoLimitLeavesTheAccountsAlone(t *testing.T)
 
 func TestAccountFailed_ARefusedLoginExpiresTheAccountAndTheBotStaysUntilThePersonChoosesAnother(t *testing.T) {
 	s, store, recorder, _, second := accountPlace(t)
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	_, err := s.EngineAccount("mira")
 	require.NoError(t, err)
 
@@ -302,7 +302,7 @@ func askTask(t *testing.T, s *service, name, id, said string) *bot.MessageRecord
 
 func TestAccountFailed_AHostAskingAboutAUsageLimitIsToldToRunTheMessageAgainOnTheNextAccountOnce(t *testing.T) {
 	s, _, _, _, second := accountPlace(t)
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	_, err := s.EngineAccount("mira")
 	require.NoError(t, err)
 	limit := "You've hit your usage limit. Try again in 2 hours."
@@ -375,7 +375,7 @@ func claudePlace(t *testing.T) (*service, *accounts.Store, *switchRecorder, stri
 
 func TestAccountFailed_AnExhaustedClaudeFolderEndsTheRunAndTheRetryStartsOnTheNextEnabledFolder(t *testing.T) {
 	s, store, recorder, second := claudePlace(t)
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	first, err := s.EngineAccount("kai")
 	require.NoError(t, err)
 	assert.Equal(t, accounts.DefaultID, first.ID, "the PC's own folder is first")

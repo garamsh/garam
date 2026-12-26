@@ -834,12 +834,18 @@ an account.
 The screen draws what the daemon answers and nothing else: the account
 in use, a "Switch" on each other one, the two usage limits of an account
 (`usage`, release 0.31.0), and the setting that has bots go on with the
-next account at a limit. That setting is off until the person turns it
-on, which the app asks about once on each PC; while it is on, a row's
-menu and a drag handle order the accounts. A daemon older than release
-0.34.0 answers no account in use: the screen then shows no badge, no
-"Switch" and no setting, and the menu orders the accounts, in whose
-order such a daemon moves on by itself.
+next account at a limit, each engine's in its card where the engine has
+more than one account (release 0.44.0, bot ADR 0136). Claude Code's is
+on until the person turns it off. Every other engine's is off until they
+turn it on, which the app asks about once on each PC. While an engine's
+is on, a row's menu and a drag handle order its accounts. As it starts,
+the app settles Claude Code's where the daemon answers `unset`
+(`frontend/src/autoSwitch.ts`): off where an older app's mark says this
+PC was asked to turn the one switch on, or this app's says it was turned
+off, and on otherwise. A daemon older than release 0.44.0 shows no
+setting, and the menu orders the accounts. One older than release 0.34.0
+answers no account in use either: the screen then shows no badge and no
+"Switch", and such a daemon moves on by itself in that order.
 
 A bot's profile shows, under its model, the account the bot runs on,
 where its engine has more than one. A bot whose own list

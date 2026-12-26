@@ -45,6 +45,11 @@ func since0340(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T
 	return sinceAccounts(34, "0.34.0", test)
 }
 
+// since0440 is since0100 for a test of release 0.44.0.
+func since0440(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
+	return sinceAccounts(44, "0.44.0", test)
+}
+
 func sinceAccounts(minor int, release string, test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
 	return func(t *testing.T) {
 		var versions v1alpha1.Versions
@@ -216,13 +221,25 @@ func accountsSwitchWhereThePersonSays(t *testing.T, _ []v1alpha1.Account) {
 		return s
 	}
 	before := read()
-	t.Cleanup(func() { putJSON(t, path, before) })
-	for _, auto := range []bool{true, false} {
-		require.Equal(t, http.StatusOK, putJSON(t, path, v1alpha1.AccountSwitching{Auto: auto}).status)
-		assert.Equal(t, auto, read().Auto)
+	t.Cleanup(func() {
+		putJSON(t, path, v1alpha1.AccountSwitchingWrite{Claude: new(before.Claude == v1alpha1.ClaudeOn), Codex: &before.Codex})
+	})
+	put := func(w v1alpha1.AccountSwitchingWrite) {
+		got := putJSON(t, path, w)
+		require.Equal(t, http.StatusOK, got.status, got.raw)
 	}
+	for _, auto := range []bool{true, false} {
+		put(v1alpha1.AccountSwitchingWrite{Auto: &auto})
+		assert.Equal(t, auto, read().Auto)
+		assert.Equal(t, auto, read().Codex)
+	}
+	put(v1alpha1.AccountSwitchingWrite{Claude: new(true)})
+	assert.Equal(t, v1alpha1.ClaudeOn, read().Claude)
+	assert.False(t, read().Codex, "one engine's switch is its own")
+	put(v1alpha1.AccountSwitchingWrite{Claude: new(false), IfUnset: true})
+	assert.Equal(t, v1alpha1.ClaudeOn, read().Claude, "what is set is not set again")
 	assert.Equal(t, http.StatusBadRequest, putJSON(t, path, map[string]any{}).status)
-	assert.False(t, read().Auto, "a refused body changes nothing")
+	assert.Equal(t, v1alpha1.ClaudeOn, read().Claude, "a refused body changes nothing")
 }
 
 // accountsRename holds ACCT-3.

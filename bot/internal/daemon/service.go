@@ -197,9 +197,9 @@ type Service interface {
 	// UseAccount has the harness's Bots run on the account (ACCT-10).
 	UseAccount(harness, id string) error
 	// AccountAuto reports whether a Bot goes on with another account at a usage limit (ACCT-11).
-	AccountAuto() bool
+	AccountAuto() v1alpha1.AccountSwitching
 	// SetAccountAuto sets AccountAuto.
-	SetAccountAuto(on bool) error
+	SetAccountAuto(w v1alpha1.AccountSwitchingWrite) error
 	// SetAccountLabel renames an account (ACCT-3).
 	SetAccountLabel(harness, id, label string) error
 	// RemoveAccount removes an account (ACCT-4).

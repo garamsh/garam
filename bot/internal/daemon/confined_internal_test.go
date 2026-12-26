@@ -145,7 +145,7 @@ func TestConfined_GoesOnAtALimitWithAPersonalAccountAlone_OBJ11(t *testing.T) {
 	third := e.signIns[2].account
 	require.Empty(t, g.Check(t.Context(), hostworkspace.ClaudeHarness, third, ""))
 	planned(g, map[string]LoginPlan{accounts.DefaultID: LoginPersonal, second: LoginShared, third: LoginPersonal})
-	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountAuto(v1alpha1.AccountSwitchingWrite{Auto: new(true)}))
 	require.NoError(t, s.opts.Accounts.Rest(hostworkspace.ClaudeHarness, accounts.DefaultID, time.Now().Add(time.Hour)))
 
 	account, err := s.EngineAccount("ada")

@@ -322,6 +322,13 @@ export interface SeatView {
     "removedAt": string;
 
     /**
+     * SkillsWaiting is how many of the organization's skills wait for
+     * the member to accept them for the seat's bot (ADR-0429), zero
+     * where garam says none.
+     */
+    "skillsWaiting": number;
+
+    /**
      * Bot is the bot of this PC that is or was in the seat, empty for
      * none.
      */

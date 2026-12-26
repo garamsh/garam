@@ -30,6 +30,8 @@ lib/pluginregistry
 lib/platform-sdk-go api
 # The sign-in the CLI and the desktop app share (ADR-0202).
 lib/session
+# The rules of a skill's text (ADR-0431).
+lib/skilltext
 # The trace setup of garam-server (#2961).
 lib/tracing
 # The versions of garam on a PC and their signature (ADR-0395).

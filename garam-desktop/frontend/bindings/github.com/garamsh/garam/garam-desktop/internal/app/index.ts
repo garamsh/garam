@@ -43,6 +43,7 @@ import * as SeatMemoryService from "./seatmemoryservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as ShopService from "./shopservice.js";
+import * as SkillAdminService from "./skilladminservice.js";
 import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
 export {
@@ -88,6 +89,7 @@ export {
     SecretService,
     SettingsService,
     ShopService,
+    SkillAdminService,
     TeamService,
     UpdateService
 };

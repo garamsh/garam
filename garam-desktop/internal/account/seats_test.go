@@ -44,7 +44,7 @@ func seatJSON(id string) string {
 	return `{"organization":{"id":"acme"},"seat":"grn:acme/iam/seat/` + id + `","state":"filled",` +
 		`"terms":{"version":2,"name":"Reviewer","job":"reviews","instructions":"You also deploy.","at":"2026-12-01T00:00:00Z"},` +
 		`"acceptedTerms":{"version":1,"name":"Reviewer","job":"reviews","instructions":"You review.","at":"2026-11-01T00:00:00Z"},` +
-		`"bot":"grn:acme/iam/bot/bot-` + id + `","pc":{"id":"pc-1","name":"desk"}}`
+		`"skillsWaiting":2,"bot":"grn:acme/iam/bot/bot-` + id + `","pc":{"id":"pc-1","name":"desk"}}`
 }
 
 func TestSeats_ReadsEveryPage(t *testing.T) {
@@ -68,6 +68,7 @@ func TestSeats_ReadsEveryPage(t *testing.T) {
 	assert.Equal(t, "s1", seats[0].ID)
 	assert.Equal(t, "bot-s1", seats[0].Slug)
 	assert.Equal(t, "You review.", seats[0].Running().Instructions)
+	assert.Equal(t, 2, seats[0].SkillsWaiting)
 	assert.Equal(t, &registeredbot.PC{ID: "pc-1", Name: "desk"}, seats[1].PC)
 }
 

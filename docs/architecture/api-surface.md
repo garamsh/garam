@@ -970,6 +970,12 @@ The browser listener's contract is versioned by its paths
   ([ADR-0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)). Not
   built in garam-server until it pins the revision that carries the
   rule.
+- **A page's layout is in its body's lines**
+  ([ADR-0437](./adr/0437-a-cowork-pages-columns-notes-and-collection-place-are-lines-of-its-markdown-and-a-broken-mark-loses-no-words.md)):
+  `listCoworkPageBlocks` answers a mark line as any line,
+  `editCoworkPage` refuses no edit for what it does to a group, and the
+  Markdown export keeps the marks. No operation changes. The note a
+  published page and the HTML export draw is not built.
 - **Tasks and the Inbox over Cowork pages are specified and not
   built**
   ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).

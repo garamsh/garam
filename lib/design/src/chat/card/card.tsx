@@ -91,7 +91,7 @@ export function ChatCard({
           )}
         >
           {card.state === "withdrawn" ? (
-            port.say("card.withdrawn")
+            port.say(card.gone ? "card.gone" : "card.withdrawn")
           ) : (
             <>
               <CheckIcon aria-hidden className="size-4 shrink-0" />

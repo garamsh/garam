@@ -473,4 +473,9 @@ export const shellEn = {
   "error.document.image_mismatch":
     "The image’s bytes are not the type it says. Choose the file again.",
   "error.document.image_not_canvas": "Only a canvas holds images.",
+  "error.card.answered": "This was already answered.",
+  "error.card.withdrawn": "The bot withdrew this.",
+  "error.card.changed": "The question changed. Check it again.",
+  "error.card.unknown": "This question is no longer there.",
+  "error.card.answer": "That answer can’t be given here.",
 } as const;

@@ -17,6 +17,7 @@ import { Events } from "@wailsio/runtime";
 import { orgChatsOf } from "./orgChats";
 import type * as account from "../bindings/github.com/garamsh/garam/garam-desktop/internal/account";
 import type * as app from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type * as ask from "../bindings/github.com/garamsh/garam/garam-desktop/internal/ask";
 import type * as automation from "../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 import type * as connectors from "../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
@@ -71,6 +72,9 @@ export type Mail = message.Mail;
 export type GrantRequest = message.Request;
 // A choice a bot asks the owner.
 export type OwnerAsk = message.Ask;
+// A card a bot asks the owner with, of this PC or of a cluster.
+export type HubCard = ask.Card;
+export type OrgCard = account.OrgCard;
 export type Settings = permission.Settings;
 // Who may reach one bot, and the PC-wide limits over them.
 export type { Sender } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
@@ -264,6 +268,33 @@ export const hubCore = {
   },
   refuseGrantRequest: async (id: string) => {
     await MessageService.RefuseGrantRequest(id);
+  },
+  // The cards of the chat with a bot, those of this PC that wait, and
+  // those of cluster bots that wait.
+  cards: async (bot: string) => (await MessageService.Cards(bot)) ?? [],
+  openCards: async () => (await MessageService.OpenCards()) ?? [],
+  orgCards: async () => (await MessageService.OrgCards()) ?? [],
+  // said is the line of the owner's chat that names what was pressed.
+  answerCard: async (
+    id: string,
+    revision: string,
+    action: string,
+    pick: string,
+    words: string,
+    said: string,
+  ) => {
+    await MessageService.AnswerCard(id, revision, action, pick, words, said);
+  },
+  // The platform words a cluster bot's line itself.
+  answerOrgCard: async (
+    bot: string,
+    id: string,
+    revision: string,
+    action: string,
+    pick: string,
+    words: string,
+  ) => {
+    await MessageService.AnswerOrgCard(bot, id, revision, action, pick, words);
   },
   ownerAsks: async () => (await MessageService.OwnerAsks()) ?? [],
   // Takes one of the ask's choices; a retry gives the bot its task

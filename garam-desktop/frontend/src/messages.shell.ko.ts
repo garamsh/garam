@@ -461,4 +461,9 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.document.image_mismatch":
     "이미지 내용이 표시된 형식과 다릅니다. 파일을 다시 고르세요.",
   "error.document.image_not_canvas": "이미지는 캔버스에만 넣을 수 있습니다.",
+  "error.card.answered": "이미 답한 것입니다.",
+  "error.card.withdrawn": "봇이 거둔 것입니다.",
+  "error.card.changed": "묻는 내용이 바뀌었습니다. 다시 확인해 주세요.",
+  "error.card.unknown": "이 질문은 더는 없습니다.",
+  "error.card.answer": "여기서 할 수 없는 답입니다.",
 };

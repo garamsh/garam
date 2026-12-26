@@ -7,12 +7,14 @@ import (
 	"strings"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/garam-desktop/internal/account"
 	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/errorx"
@@ -259,7 +261,13 @@ func (w cardWorld) Answer(ctx context.Context, page, question, pick, words strin
 // Cards answers the cards of the owner's chat with bot, the oldest
 // first.
 func (s *MessageService) Cards(ctx context.Context, bot string) ([]cardask.Card, error) {
-	if _, ok := clusterBot(bot); ok || s.cards == nil {
+	if org, ok := clusterBot(bot); ok {
+		if s.cluster == nil {
+			return []cardask.Card{}, nil
+		}
+		return s.cluster.ChatCards(ctx, org, bot)
+	}
+	if s.cards == nil {
 		return []cardask.Card{}, nil
 	}
 	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
@@ -274,6 +282,35 @@ func (s *MessageService) OpenCards(ctx context.Context) ([]cardask.Card, error) 
 		return []cardask.Card{}, nil
 	}
 	return s.cards.OpenCards(ctx)
+}
+
+// OrgCards answers the cards that wait for the owner in the chats with
+// the bots on clusters; none where the platform is not signed in to.
+func (s *MessageService) OrgCards(ctx context.Context) ([]account.OrgCard, error) {
+	if s.cluster == nil {
+		return []account.OrgCard{}, nil
+	}
+	all, err := s.cluster.MyChatCards(ctx)
+	if errorx.IsKind(err, errorx.KindUnauthenticated) {
+		return []account.OrgCard{}, nil
+	}
+	return all, err
+}
+
+// AnswerOrgCard answers the card id of the chat with bot, one on a
+// cluster, as AnswerCard does a card of this PC's.
+func (s *MessageService) AnswerOrgCard(
+	ctx context.Context, bot, id, revision, action, pick, words string,
+) (cardask.Card, error) {
+	org, ok := clusterBot(bot)
+	if !ok {
+		return cardask.Card{}, cardask.ErrUnknown
+	}
+	if s.cluster == nil {
+		return cardask.Card{}, organization.ErrSignedOut
+	}
+	return s.cluster.AnswerChatCard(ctx, org, id, revision,
+		card.Answer{Action: card.Action(action), Pick: pick, Words: words})
 }
 
 // AnswerCard answers the card id as the screen showed it at revision:

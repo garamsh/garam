@@ -40,6 +40,14 @@ export function AnswerCard(id: string, revision: string, action: string, pick: s
 }
 
 /**
+ * AnswerOrgCard answers the card id of the chat with bot, one on a
+ * cluster, as AnswerCard does a card of this PC's.
+ */
+export function AnswerOrgCard(bot: string, id: string, revision: string, action: string, pick: string, words: string): $CancellablePromise<ask$0.Card> {
+    return $Call.ByID(2482915232, bot, id, revision, action, pick, words);
+}
+
+/**
  * AnswerOwnerAsk answers the ask with one of its choices.
  */
 export function AnswerOwnerAsk(id: string, choice: message$0.Choice): $CancellablePromise<message$0.Ask> {
@@ -245,6 +253,14 @@ export function MessageFile(id: string, index: number): $CancellablePromise<mess
  */
 export function OpenCards(): $CancellablePromise<ask$0.Card[] | null> {
     return $Call.ByID(3698636713);
+}
+
+/**
+ * OrgCards answers the cards that wait for the owner in the chats with
+ * the bots on clusters; none where the platform is not signed in to.
+ */
+export function OrgCards(): $CancellablePromise<account$0.OrgCard[] | null> {
+    return $Call.ByID(3387894127);
 }
 
 /**

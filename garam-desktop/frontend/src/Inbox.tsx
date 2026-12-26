@@ -1,3 +1,4 @@
+import { InboxCardPane, InboxCardRow } from "@garam/design/inbox/card";
 import { useHanded } from "@garam/design/hooks/use-handed";
 import { InboxGroupHeading, InboxRule } from "@garam/design/components/inbox";
 import { SeatApplication } from "@garam/design/seats/application";
@@ -58,6 +59,13 @@ import {
 } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { Avatar, PartyFace, Row } from "./InboxRow";
+import {
+  type AppCard,
+  drawnCard,
+  useCardPort,
+  waitsInInbox,
+} from "./cardsPort";
+import { LIST_EVERY } from "./works";
 import { ORG_REFRESH_MS } from "./orgChats";
 import { useOrgPresence } from "./orgPresence";
 import type { Core } from "./place";
@@ -154,6 +162,7 @@ type Thread = { with: string; mails: Mail[]; unread: number };
 // informs.
 type Notice =
   | { ask: Ask }
+  | { card: AppCard }
   | { grant: GrantRequest }
   | { held: Sent }
   | { heldTask: HeldTask }
@@ -169,25 +178,27 @@ type Notice =
 const noticeKey = (notice: Notice) =>
   "ask" in notice
     ? `ask:${notice.ask.id}`
-    : "grant" in notice
-      ? `grant:${notice.grant.id}`
-      : "held" in notice
-        ? `held:${notice.held.id}`
-        : "heldTask" in notice
-          ? `heldTask:${notice.heldTask.id}`
-          : "heldComment" in notice
-            ? `heldComment:${notice.heldComment.id}`
-            : "orgMail" in notice
-              ? `orgMail:${notice.orgMail.id}`
-              : "seat" in notice
-                ? `seat:${seatKey(notice.seat)}`
-                : "skills" in notice
-                  ? `skills:${seatKey(notice.skills)}`
-                  : "application" in notice
-                    ? `application:${notice.application.org}/${notice.application.seat.id}`
-                    : "cowork" in notice
-                      ? `cowork:${notice.cowork.org ?? ""}/${notice.cowork.id}`
-                      : `answer:${notice.answer.with}`;
+    : "card" in notice
+      ? `card:${notice.card.id}`
+      : "grant" in notice
+        ? `grant:${notice.grant.id}`
+        : "held" in notice
+          ? `held:${notice.held.id}`
+          : "heldTask" in notice
+            ? `heldTask:${notice.heldTask.id}`
+            : "heldComment" in notice
+              ? `heldComment:${notice.heldComment.id}`
+              : "orgMail" in notice
+                ? `orgMail:${notice.orgMail.id}`
+                : "seat" in notice
+                  ? `seat:${seatKey(notice.seat)}`
+                  : "skills" in notice
+                    ? `skills:${seatKey(notice.skills)}`
+                    : "application" in notice
+                      ? `application:${notice.application.org}/${notice.application.seat.id}`
+                      : "cowork" in notice
+                        ? `cowork:${notice.cowork.org ?? ""}/${notice.cowork.id}`
+                        : `answer:${notice.answer.with}`;
 
 const needsYou = (notice: Notice) =>
   !("answer" in notice) && !("orgMail" in notice) && !("cowork" in notice);
@@ -216,7 +227,7 @@ const REASONS: Record<Reason, Word> = {
 };
 
 const reasonOf = (notice: Notice): Reason =>
-  "ask" in notice
+  "ask" in notice || "card" in notice
     ? "ask"
     : "grant" in notice
       ? "grant"
@@ -444,6 +455,21 @@ function InboxOf({
   const [taskSaid, setTaskSaid] = useState<string>();
   const grants = usePolled(core.grantRequests);
   const asks = usePolled(core.ownerAsks);
+  // The cards that wait, of this PC's bots and of cluster bots.
+  const cards = usePolled(
+    useCallback(async () => (await core.openCards()).map(drawnCard), [core]),
+  );
+  const orgCards = usePolled(
+    useCallback(async () => (await core.orgCards()).map(drawnCard), [core]),
+    LIST_EVERY,
+  );
+  const { refresh: refreshCards } = cards;
+  const { refresh: refreshOrgCards } = orgCards;
+  const cardAnswered = useCallback(() => {
+    refreshCards();
+    refreshOrgCards();
+  }, [refreshCards, refreshOrgCards]);
+  const cardPort = useCardPort(core, cardAnswered);
   const chats = usePolled(useCallback(() => core.conversations(OWNER), [core]));
   const connectors = usePolled(core.connectors).data;
   const orgMailRead = usePolled(orgMail);
@@ -604,6 +630,9 @@ function InboxOf({
   const notices: Notice[] = mine
     ? [
         ...(asks.data ?? []).map((one) => ({ ask: one })),
+        ...[...(cards.data ?? []), ...(orgCards.data ?? [])]
+          .filter(waitsInInbox)
+          .map((one) => ({ card: one })),
         ...(grants.data ?? []).map((one) => ({ grant: one })),
         ...(held.data ?? []).map((one) => ({ held: one })),
         ...(heldTasks.data ?? []).map((one) => ({ heldTask: one })),
@@ -652,6 +681,9 @@ function InboxOf({
           ),
           ...heldMails.map(
             (one) => [one.organization, one.organizationName] as const,
+          ),
+          ...(orgCards.data ?? []).map(
+            (one) => [one.org, one.orgName || one.org] as const,
           ),
         ],
   );
@@ -706,6 +738,7 @@ function InboxOf({
     ? notices.filter(
         (one) =>
           ("cowork" in one && one.cowork.org === only) ||
+          ("card" in one && one.card.org === only) ||
           ("orgMail" in one && one.orgMail.organization === only) ||
           ("seat" in one && one.seat.organization === only) ||
           ("skills" in one && one.skills.organization === only) ||
@@ -823,25 +856,27 @@ function InboxOf({
   const noticeSender = (one: Notice) =>
     "ask" in one
       ? one.ask.bot
-      : "grant" in one
-        ? one.grant.principal
-        : "held" in one
-          ? one.held.sender
-          : "heldTask" in one
-            ? one.heldTask.bot
-            : "heldComment" in one
-              ? one.heldComment.bot
-              : "orgMail" in one
-                ? one.orgMail.organization
-                : "seat" in one
-                  ? one.seat.organization
-                  : "skills" in one
-                    ? one.skills.organization
-                    : "application" in one
-                      ? one.application.org
-                      : "cowork" in one
-                        ? one.cowork.by.id
-                        : one.answer.with;
+      : "card" in one
+        ? one.card.bot
+        : "grant" in one
+          ? one.grant.principal
+          : "held" in one
+            ? one.held.sender
+            : "heldTask" in one
+              ? one.heldTask.bot
+              : "heldComment" in one
+                ? one.heldComment.bot
+                : "orgMail" in one
+                  ? one.orgMail.organization
+                  : "seat" in one
+                    ? one.seat.organization
+                    : "skills" in one
+                      ? one.skills.organization
+                      : "application" in one
+                        ? one.application.org
+                        : "cowork" in one
+                          ? one.cowork.by.id
+                          : one.answer.with;
   const noticeFrom = (one: Notice) => {
     const id = noticeSender(one);
     if ("cowork" in one) {
@@ -856,6 +891,16 @@ function InboxOf({
             <Avatar id={id} bot={by.bot} name={name} look={by.look} />
           </PartyFace>
         ),
+      };
+    }
+    // A cluster bot is named by the platform, which lists its cards.
+    if ("card" in one && one.card.org) {
+      const name = one.card.botName || names(id);
+      return {
+        sender: name,
+        organization: one.card.orgName || one.card.org,
+        note: undefined,
+        avatar: <Avatar id={id} bot name={name} />,
       };
     }
     if ("seat" in one || "skills" in one || "application" in one) {
@@ -1074,6 +1119,7 @@ function InboxOf({
         tasks.done.failure ??
         pageNotices.failure ??
         asks.failure ??
+        cards.failure ??
         held.failure ??
         heldTasks.failure ??
         heldComments.failure ??
@@ -1086,6 +1132,7 @@ function InboxOf({
   const shown: Tab = mine ? tab : "notifications";
   const noticesRead = !!(
     asks.data &&
+    cards.data &&
     grants.data &&
     held.data &&
     heldTasks.data &&
@@ -1131,6 +1178,24 @@ function InboxOf({
             mark={t("inbox.needs")}
           />
         </SkillsProvider>
+      );
+    if ("card" in one)
+      return (
+        <InboxCardRow
+          current={selected === noticeKey(one) && !composing}
+          open={(pointer) => openNotice(one, pointer)}
+          more={t("inbox.more.row")}
+          card={one.card}
+          bot={shownAs.sender ?? names(one.card.bot)}
+          avatar={shownAs.avatar}
+          organization={shownAs.organization}
+          time={
+            <time dateTime={one.card.askedAt}>
+              {sentWhen(one.card.askedAt, new Date(), format)}
+            </time>
+          }
+          mark={t("inbox.needs")}
+        />
       );
     const at =
       "ask" in one
@@ -1597,6 +1662,18 @@ function InboxOf({
                 : undefined
             }
           />
+        ) : notice && "card" in notice ? (
+          <div className="flex h-full min-h-0 flex-col">
+            <InboxCardPane
+              key={notice.card.id}
+              card={notice.card}
+              bot={noticeFrom(notice).sender ?? names(notice.card.bot)}
+              avatar={noticeFrom(notice).avatar}
+              organization={noticeFrom(notice).organization}
+              port={cardPort}
+              openChat={() => openChat?.(notice.card.bot, "")}
+            />
+          </div>
         ) : notice ? (
           <div className="flex h-full min-h-0 flex-col">
             <DetailHead

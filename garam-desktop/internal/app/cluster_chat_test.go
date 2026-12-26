@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,9 +12,12 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/card"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 const clusterHelper = "grn:acme/iam/bot/decl-helper"
@@ -28,6 +32,10 @@ type platformChat struct {
 	// for every one, and read is what was marked read.
 	asked []string
 	read  []string
+	// answered is what each card was answered with, and cardsFail what
+	// reading those that wait fails with.
+	answered  []string
+	cardsFail error
 	// changed is what was named, archived or deleted.
 	changed []string
 	// suggestion is what the latest page suggests the person says next.
@@ -65,6 +73,21 @@ func (p *platformChat) DeleteChat(_ context.Context, org, with string) error {
 func (p *platformChat) MyOrgChats(_ context.Context, only string, _ []string) (account.OrgChats, error) {
 	p.asked = append(p.asked, only)
 	return account.OrgChats{Chats: []account.OrgChat{{Org: "acme", With: clusterHelper}}}, nil
+}
+
+func (p *platformChat) ChatCards(_ context.Context, org, with string) ([]cardask.Card, error) {
+	return []cardask.Card{{Card: card.Card{ID: org + "-card"}, Bot: with}}, nil
+}
+
+func (p *platformChat) MyChatCards(context.Context) ([]account.OrgCard, error) {
+	return []account.OrgCard{{BotName: "Helper"}}, p.cardsFail
+}
+
+func (p *platformChat) AnswerChatCard(
+	_ context.Context, org, id, revision string, a card.Answer,
+) (cardask.Card, error) {
+	p.answered = append(p.answered, org+" "+id+" "+revision+" "+string(a.Action)+" "+a.Pick+a.Words)
+	return cardask.Card{}, nil
 }
 
 func (p *platformChat) ReadChat(_ context.Context, org, with, upTo string) error {
@@ -268,4 +291,30 @@ func TestMessageService_KeepsAClusterBotsSuggestionSettingOnThePlatform(t *testi
 	require.NoError(t, err)
 	assert.False(t, on)
 	assert.Equal(t, map[string]bool{"acme " + clusterHelper: true}, chats.unsuggested)
+}
+
+func TestCards_AClusterBotsAreReadAndAnsweredOnThePlatform(t *testing.T) {
+	chat := &platformChat{}
+	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chat)
+
+	read, err := s.Cards(t.Context(), clusterHelper)
+	require.NoError(t, err)
+	require.Len(t, read, 1)
+	assert.Equal(t, clusterHelper, read[0].Bot)
+	_, err = s.AnswerOrgCard(t.Context(), clusterHelper, "c1", "r1", "accept", "0", "")
+	require.NoError(t, err)
+	org, _ := strings.CutSuffix(read[0].ID, "-card")
+	assert.Equal(t, []string{org + " c1 r1 accept 0"}, chat.answered)
+	_, err = s.AnswerOrgCard(t.Context(), "mira", "c1", "r1", "accept", "0", "")
+	require.ErrorIs(t, err, cardask.ErrUnknown)
+}
+
+func TestOrgCards_NoneWithNoOneSignedIn(t *testing.T) {
+	chat := &platformChat{cardsFail: errorx.New(errorx.KindUnauthenticated, "no")}
+	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chat)
+
+	got, err := s.OrgCards(t.Context())
+
+	require.NoError(t, err)
+	assert.Empty(t, got)
 }

@@ -17,6 +17,9 @@ api
 tooling
 # Measures a screen against its design; it reads bot/browser's pin.
 tooling/screen-compare
+# The rules of the card a bot asks with, for the platform and the
+# desktop (ADR-0432).
+lib/card
 # How a contact is found, for the platform and the desktop (ADR-0396).
 lib/contacts
 # The rules of a Cowork page the platform and the desktop share

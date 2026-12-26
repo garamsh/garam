@@ -74,6 +74,10 @@ edges no workspace file declares.
 - **`lib/`**, the code libraries:
   - `lib/errorx/` and `lib/grn/`, a library module each
     ([grn-model.md](./grn-model.md));
+  - `lib/card/`, the card a bot asks a person with: its limits, which
+    answer it takes and the digest a press names, for the platform and
+    the desktop app
+    ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md));
   - `lib/contacts/`, how a contact is found by its name or its work and
     in what order, for the platform and the desktop app
     ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md));

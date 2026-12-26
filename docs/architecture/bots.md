@@ -106,7 +106,8 @@ How garam-server stores, wakes and judges these is garam-server's
   held send is drawn as a card too. garam looks up what a press does,
   and never reads it from the card's words. The person's press is the
   answer, and the bot goes on in that chat at once, whichever engine and
-  place it runs on.
+  place it runs on. The rules of a card are `lib/card/` and the words of
+  `ask_in_chat` are `bot/api/hubtool/`; no place serves the tool yet.
 - **Decided, not built: garam has one skill of its own**
   ([ADR-0433](./adr/0433-garams-own-skill-is-one-text-hub-serves-and-says-only-when-to-use-what.md)),
   served by `hub` with its version. It says when to use a chat, a mail,

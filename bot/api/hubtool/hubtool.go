@@ -1,5 +1,5 @@
 // Package hubtool is the tools a bot is served beside its tasks: messages, whom it can write to, the
-// skills of its organization, the pages of the Cowork, what is said about them, and the bot's memory (garam ADR-0389, ADR-0396). It holds their names, their input schemas, what a
+// skills of its organization, the pages of the Cowork, what is said about them, and the bot's memory (garam ADR-0389, ADR-0396), and the question it asks its person (ADR-0432). It holds their names, their input schemas, what a
 // call does, the form its answer takes and the words of a refusal, as tasktool does for the tasks. A program
 // that serves a bot its tools (the desktop's hub, a cluster's connector) gives it a Place as that bot and
 // hands each call to Call, so a bot is told the same at every place. It is no interface of its own, and
@@ -24,6 +24,7 @@ type Place struct {
 	Skills   Skills
 	Cowork   Cowork
 	Comments Comments
+	Asks     Asks
 }
 
 // Kind is how a message is sent.
@@ -276,12 +277,16 @@ func Call(ctx context.Context, p Place, name string, arguments json.RawMessage) 
 		return coworkCall{p.Cowork, arguments}.do(ctx, name)
 	case IsComment(name) && p.Comments != nil:
 		return commentCall{p.Comments, arguments}.do(ctx, name)
+	case IsAsk(name) && p.Asks != nil:
+		return callAsk(ctx, p.Asks, arguments)
 	case IsMessage(name):
 		return Answer{}, errNoMessages
 	case IsContact(name):
 		return Answer{}, errNoContacts
 	case IsSkill(name):
 		return Answer{}, errNoSkills
+	case IsAsk(name):
+		return Answer{}, errNoAsks
 	case Is(name):
 		return Answer{}, ErrNoCowork
 	}

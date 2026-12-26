@@ -8,6 +8,7 @@ use (
 	./garam-cli
 	./garam-desktop
 	./garam-launch
+	./lib/card
 	./lib/contacts
 	./lib/cowork
 	./lib/errorx

@@ -157,10 +157,13 @@ export interface ChatPage {
  * ADR 0137). It carries no credential.
  */
 export interface CloudAccount {
+    /**
+     * ID is which cloud it is: a secret.Provider.
+     */
     "id": string;
 
     /**
-     * Where names which of the owner's it is: a Foundry resource.
+     * Where names which of the owner's it is, as secret.Cloud.Where does.
      */
     "where": string;
     "inUse": boolean;
@@ -169,6 +172,17 @@ export interface CloudAccount {
      * Gone says that the settings name it no longer, while it is in use.
      */
     "gone": boolean;
+
+    /**
+     * SignIn says that no bot works on it until the owner signs in to it,
+     * while it is in use.
+     */
+    "signIn": boolean;
+
+    /**
+     * Refresh says that the settings name a command that signs in to it.
+     */
+    "refresh": boolean;
 }
 
 /**

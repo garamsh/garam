@@ -934,7 +934,8 @@ once the registered bot's record carries the value (#2779;
   a personal bot's lists the owner's skills given to it, with a switch
   each, and adds to it; a seat's bot's and a cluster's lists what its
   organization applied to the whole of it or to a team it is in, a
-  seat's only what its owner accepted.
+  seat's only what its owner accepted. A row opens the text the bot is
+  given.
 - **The hub adds a skill from garam's list, a file or a GitHub
   address**, and keeps a text only after it was shown: the name, the
   summary, the text and the version that were shown, or none of them.

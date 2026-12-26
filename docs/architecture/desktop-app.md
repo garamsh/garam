@@ -1277,11 +1277,14 @@ builds, so nothing unsigned reaches the storage
 ([ADR-0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)).
 No workflow attaches a package to a GitHub release.
 
-**A release tag is `v0.1.N`, and before it `v0.1.N-dev.M` or
-`v0.1.N-rc.M`** (`tooling/release-version.sh`, which refuses every
-other tag). The package repositories take no pre-release above the
-highest release, so a system update stays on releases
-([ADR-0399](./adr/0399-after-launch-a-release-is-v0-1-n-only-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)).
+**A release tag is `vH.M.L`, and before it `vH.M.L-dev.N` or
+`vH.M.L-rc.N`** (`tooling/release-version.sh`, which refuses every
+other tag). Most releases raise L; M is raised only for a decisive,
+broad change to the product, and H where what exists is replaced. The
+package repositories take no pre-release above the highest release, so a
+system update stays on releases (`tooling/release-order.sh`), and
+`index.json` lists the highest version first
+([ADR-0443](./adr/0443-a-release-is-vh-m-l-most-releases-raise-l-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)).
 Files go under `garam/<version>/` marked immutable for a year, a file
 over 100 MB as a multipart upload, and `index.json` is written last with
 a one-minute lifetime

@@ -52,6 +52,39 @@ describe("buildIndex", () => {
     assert.match(byKind.deb.sha256, /^[0-9a-f]{64}$/u);
   });
 
+  it("lists the highest version first, whichever was published last", () => {
+    let current;
+    for (const version of [
+      "0.1.6",
+      "0.2.0-dev.1",
+      "0.2.0-rc.2",
+      "0.2.0-rc.10",
+      "0.10.0",
+      "0.2.0",
+      "0.1.10",
+    ]) {
+      current = buildIndex({
+        version,
+        prerelease: version.includes("-"),
+        dist,
+        current,
+        now,
+      });
+    }
+    assert.deepEqual(
+      current.releases.map((r) => r.version),
+      [
+        "0.10.0",
+        "0.2.0",
+        "0.2.0-rc.10",
+        "0.2.0-rc.2",
+        "0.2.0-dev.1",
+        "0.1.10",
+        "0.1.6",
+      ],
+    );
+  });
+
   it("puts a new version first and replaces a repeated one", () => {
     const one = buildIndex({
       version: "0.1.0-rc.1",

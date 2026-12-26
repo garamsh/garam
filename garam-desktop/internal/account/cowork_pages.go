@@ -241,16 +241,16 @@ func (c *Client) OrgCreatePage(ctx context.Context, org, parent, after string) (
 	return answeredPage(nil, resp.HTTPResponse, resp.Body, resp.JSON201)
 }
 
-// OrgCreateFolder makes a blank folder at the top after the sibling
-// after.
-func (c *Client) OrgCreateFolder(ctx context.Context, org, after string) (document.CoworkPage, error) {
+// OrgCreateFolder makes a blank folder under parent, the top where
+// empty, after the sibling after.
+func (c *Client) OrgCreateFolder(ctx context.Context, org, parent, after string) (document.CoworkPage, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.CoworkPage{}, err
 	}
 	// Both names, so that a server from before ADR-0439 makes a folder too.
 	marked := true
-	resp, err := api.CreateCoworkPageWithResponse(ctx, org, platformsdk.CoworkPageDraft{Folder: &marked, Drawer: &marked, After: optional(after)})
+	resp, err := api.CreateCoworkPageWithResponse(ctx, org, platformsdk.CoworkPageDraft{Folder: &marked, Drawer: &marked, Parent: optional(parent), After: optional(after)})
 	if err != nil {
 		return answeredPage(err, nil, nil, nil)
 	}

@@ -179,9 +179,10 @@ function fakePages(space: {
       folders: true,
     }),
     get: async (id) => stored(find(id)),
-    createFolder: async (after) => {
+    createFolder: async (parent, after) => {
       made += 1;
-      const n = coworkNode(`untitled-${made}`, NodeType.NodePage, {
+      const at = parent ? find(parent) : undefined;
+      const n = coworkNode(under(at, `untitled-${made}`), NodeType.NodePage, {
         id: `made-${made}`,
         name: "",
       });

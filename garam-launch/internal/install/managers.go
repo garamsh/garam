@@ -20,30 +20,31 @@ type manager struct {
 	installs    []string
 }
 
-// They install as a person who types the command does, and ask nothing:
-// a file an administrator changed is kept, and apt waits for another
-// that is at work, as dnf does by itself.
+// Each program is named by its path, whatever PATH holds. They install
+// as a person who types the command does, and ask nothing: a file an
+// administrator changed is kept, and apt waits for another that is at
+// work, as dnf does by itself.
 var managers = []manager{
 	{
 		format: versions.Deb, arch: "amd64",
-		asks: []string{"dpkg-query", "--show", "--showformat=${db:Status-Status}", name}, says: "installed",
-		reads: []string{"dpkg-deb", "--show", "--showformat=name = ${Package}\narch = ${Architecture}\n"},
+		asks: []string{"/usr/bin/dpkg-query", "--show", "--showformat=${db:Status-Status}", name}, says: "installed",
+		reads: []string{"/usr/bin/dpkg-deb", "--show", "--showformat=name = ${Package}\narch = ${Architecture}\n"},
 		installs: []string{
-			"apt-get", "--yes", "--option=DPkg::Lock::Timeout=120",
+			"/usr/bin/apt-get", "--yes", "--option=DPkg::Lock::Timeout=120",
 			"--option=Dpkg::Options::=--force-confdef", "--option=Dpkg::Options::=--force-confold", "install",
 		},
 	},
 	{
 		format: versions.RPM, arch: "x86_64",
-		asks: []string{"rpm", "--query", "--queryformat=%{NAME}", name}, says: name,
-		reads:    []string{"rpm", "--query", "--queryformat=name = %{NAME}\narch = %{ARCH}\n", "--package"},
-		installs: []string{"dnf", "--assumeyes", "install"},
+		asks: []string{"/usr/bin/rpm", "--query", "--queryformat=%{NAME}", name}, says: name,
+		reads:    []string{"/usr/bin/rpm", "--query", "--queryformat=name = %{NAME}\narch = %{ARCH}\n", "--package"},
+		installs: []string{"/usr/bin/dnf", "--assumeyes", "install"},
 	},
 	{
 		format: versions.Arch, arch: "x86_64",
-		asks: []string{"pacman", "--query", "--quiet", name}, says: name,
-		reads: []string{"bsdtar", "-xOf"}, then: []string{".PKGINFO"},
-		installs: []string{"pacman", "--upgrade", "--noconfirm"},
+		asks: []string{"/usr/bin/pacman", "--query", "--quiet", name}, says: name,
+		reads: []string{"/usr/bin/bsdtar", "-xOf"}, then: []string{".PKGINFO"},
+		installs: []string{"/usr/bin/pacman", "--upgrade", "--noconfirm"},
 	},
 }
 

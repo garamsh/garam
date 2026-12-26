@@ -16,7 +16,7 @@ import (
 
 func TestRun(t *testing.T) {
 	i := install.New(install.Places{}, func(_ context.Context, program string, _ ...string) ([]byte, error) {
-		if program == "pacman" {
+		if program == "/usr/bin/pacman" {
 			return []byte("garam\n"), nil
 		}
 		return nil, errors.New("not installed")

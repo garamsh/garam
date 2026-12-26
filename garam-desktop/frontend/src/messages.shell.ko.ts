@@ -59,7 +59,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "update.verify":
     "설치하기 전에 내려받기 페이지에 표시된 키 지문과 패키지를 대조해 주세요. signing-key.asc에 gpg --show-keys를 실행해 지문을 비교한 다음, 패키지의 서명에 gpg --verify를 실행합니다.",
   "update.download": "내려받기",
-  "update.install": "패키지를 내려받아 설치하세요. 봇이 하던 일은 이어집니다.",
+  "update.install": "패키지를 내려받아 설치하세요.",
   "update.turnOn": "업데이트",
   "update.goesOn": "봇이 하던 일은 그대로 이어집니다.",
   "update.cuts": "설치하면 봇이 하던 일이 끊깁니다.",

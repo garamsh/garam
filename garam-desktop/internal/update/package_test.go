@@ -50,6 +50,7 @@ func (w *world) root(pkexec string) (took string) {
 		require.NoError(w.t, os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+body), 0o700)) //nolint:gosec // a program
 	}
 	program("helper", `case $1 in format) echo deb ;; install) cat >"`+took+`" ;; esac`)
+	program("pkcheck", `[ "$*" = "--action-id sh.garam.update --process $PPID" ] && exit 2; exit 1`)
 	if pkexec != "" {
 		program("pkexec", pkexec)
 	}
@@ -140,6 +141,25 @@ func TestBringPackage_Refuses(t *testing.T) {
 	w := newWorld(t)
 	w.root("exit 0")
 	require.ErrorIs(t, w.u.BringPackage(t.Context(), w.pc, "1.1.0"), ErrNone)
+}
+
+// A session that polkit gives no way to install from is told of the
+// package instead, before anything is downloaded.
+func TestBringPackage_AsksPolkitFirst(t *testing.T) {
+	for exit, want := range map[string]error{"0": nil, "1": ErrSystemPart, "2": nil, "127": nil} {
+		w := newWorld(t)
+		w.root("exit 0")
+		w.packages(nil, nil)
+		pkcheck := filepath.Join(filepath.Dir(w.u.helper), "pkcheck")
+		require.NoError(t, os.WriteFile(pkcheck, []byte("#!/bin/sh\nexit "+exit), 0o700)) //nolint:gosec // a program
+		err := w.u.BringPackage(t.Context(), w.pc, "1.1.0")
+		if want == nil {
+			require.NoError(t, err, exit)
+			continue
+		}
+		require.ErrorIs(t, err, want)
+		assert.Empty(t, w.asked)
+	}
 }
 
 func TestBringPackage_GoesOnWithADownloadThatWasCut(t *testing.T) {

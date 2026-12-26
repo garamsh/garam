@@ -252,7 +252,8 @@ the task has ended (interface 12's STOP-10).
   An app that hands over leaves it, and the next one connects to it. It
   ends when the person quits the app, and by itself after two minutes
   with no app. Where the unit cannot start, `sluice` is the app's own
-  child and ends with it.
+  child and ends with it, and so it is where the home folder's path
+  leaves a socket in a generation's folder no room.
 - **The table is the new app's.** `sluice` keeps it in memory with its
   open connections, and the new app puts the whole table again, which
   ends none of them. The keeper listens on the socket `sluice` asks for
@@ -261,11 +262,19 @@ the task has ended (interface 12's STOP-10).
 - **`sluice` changes only when its program does.** Its control API holds
   within one release, so a new release starts beside the old one: a
   generation, named by the first six digits of a hash of the program,
-  with a folder of its own below the one that holds every generation.
-  A link there names the one in use. It moves once the new one has a
+  with a folder of its own below the one that holds every generation. A
+  link there names the one in use. It moves once the new one has a
   table, and each new request of a bot goes where it points. The old one
   ends when its last connection has, or at once where its table grants a
-  bot something that the new one does not.
+  bot something that the new one does not: a secret, a host, a model or
+  a wider limit. What a table grants is written down before `sluice`
+  takes it, so a change that is cut off leaves none that grants more
+  than is known.
+- **What was taken back is gone, whoever gave it.** The new app may not
+  put its table yet, as where the keyring is locked. Where a secret is
+  taken back meanwhile, or an organization denies one, it empties
+  `sluice` and ends each other generation that grants it. The bots have
+  their secrets again with its first table.
 - **A bot reaches the gateway in use and no other thing of it.** The
   runner outside the sandbox opens the connection, to the socket of that
   bot. The folder of the generations, with its keys and control sockets,
@@ -793,7 +802,9 @@ was cut off before it does anything else.
   before anything else, so a person who gives none has lost nothing. The
   package's scripts start the daemon again, as at any upgrade, and the
   app then changes as §The button says. A PC without `pkexec` or without
-  the helper gets the notice that names the download page.
+  the helper, and a session that is not the active one at the PC's own
+  screen, as over a remote desktop, gets the notice that names the
+  download page.
 - **`packages.json`** lists a release's three packages with their sizes
   and SHA-256, and `packages.json.sig` signs it as `update.json` is
   signed. It is a file of its own because the package holds
@@ -803,21 +814,24 @@ was cut off before it does anything else.
 - **The root helper trusts nothing the app tells it**
   (`/usr/lib/garam/garam-install`, `garam-launch/internal/install`). It
   reads `/etc/garam/update.conf` itself and does nothing where in-app
-  updates are off. It takes the signed list and the package on its
-  standard input and no path of a file. It holds the list to the
-  packages key as it is now, to this system and architecture and to a
-  version above the installed one. It copies the package into a folder
-  under `/var/lib/garam` that root alone reads, and holds the copy to
-  the size and hash listed for the package manager that installed
-  garam, and to the name `garam` and the architecture the package says
-  itself. Then it hands the copy to `apt-get`, `dnf` or `pacman` with an
-  environment of its own, and reads the installed version back. It is
-  not ended with the app, which would leave a package half installed. A
-  second install waits for the first and is checked after it, so it
-  puts no older package over a newer one.
+  updates are off. It runs each program by its path. It takes the signed
+  list and the package on its standard input and no path of a file. It
+  holds the list to the packages key as it is now, to this system and
+  architecture and to a version above the installed one. It copies the
+  package into a folder under `/var/lib/garam` that root alone reads,
+  and holds the copy to the size and hash listed for the package manager
+  that installed garam, and to the name `garam` and the architecture the
+  package says itself. Then it hands the copy to `apt-get`, `dnf` or
+  `pacman` with an environment of its own, and reads the installed
+  version back. It is not ended with the app, which would leave a
+  package half installed. A second install waits for the first and is
+  checked after it, so it puts no older package over a newer one. A
+  package that has not come whole within two minutes is given up, and
+  holds up no other.
 - **What the password buys is that one step.** The polkit action
   `sh.garam.update` runs the helper's `install` alone, asks each time,
-  and can do no more than install a newer package that garam signed.
+  lets the active session at the PC ask and no other, and can do no more
+  than install a newer package that garam signed.
 - **An administrator turns in-app updates off** in
   `/etc/garam/update.conf`, by the line `in-app-updates = off`. Any
   value but `on`, and a file that cannot be read, turns them off as

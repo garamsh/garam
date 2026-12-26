@@ -57,6 +57,8 @@ func newPC(t *testing.T) *pc {
 }
 
 func (p *pc) run(_ context.Context, program string, args ...string) ([]byte, error) {
+	assert.Equal(p.t, "/usr/bin", filepath.Dir(program))
+	program = filepath.Base(program)
 	switch program {
 	case "dpkg-query", "rpm", "pacman":
 		if program == p.knows && strings.HasPrefix(args[0], "--show") {
@@ -237,6 +239,19 @@ func TestInstall_WaitsForAnother(t *testing.T) {
 	require.NoError(t, err)
 	require.ErrorIs(t, <-second, install.ErrNotNewer)
 	assert.Equal(t, []string{"apt-get garam.deb"}, p.ran)
+}
+
+// An app that hands a package and never ends it holds nobody else up.
+func TestInstall_WaitsForAPackageOnlySoLong(t *testing.T) {
+	t.Cleanup(install.CopyWithin(100 * time.Millisecond))
+	p := newPC(t)
+	hangs, app := io.Pipe()
+	t.Cleanup(func() { _ = app.Close() })
+	_, err := p.install(io.MultiReader(p.hand(release("1.1.0"), p.key, content[:3]), hangs))
+	require.ErrorIs(t, err, install.ErrPackage)
+	assert.Empty(t, p.ran)
+	_, err = p.install(p.hand(release("1.1.0"), p.key, content))
+	require.NoError(t, err)
 }
 
 func TestInstall_SaysWhereThePackageManagerInstalledNothing(t *testing.T) {

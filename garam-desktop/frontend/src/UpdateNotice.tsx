@@ -24,6 +24,10 @@ const why: Record<Exclude<PackageReason, PackageReason.$zero>, Word> = {
 export const packageWhy = (update: PreparedUpdate): Word | undefined =>
   update.package === PackageReason.$zero ? undefined : why[update.package];
 
+// What becomes of the bots' work as that version is installed.
+const workOf = ({ cutsWork }: Pick<PreparedUpdate, "cutsWork">): Word =>
+  cutsWork ? "update.cuts" : "update.goesOn";
+
 // Says of a version that lies on this PC what a press does, or when it
 // was signed for Settings, and why not to wait where the release does.
 export function useReady(of: "work" | "date") {
@@ -38,7 +42,7 @@ export function useReady(of: "work" | "date") {
           ? t("update.signed", {
               date: format.date(date, { dateStyle: "medium" }),
             })
-          : t(cutsWork ? "update.cuts" : "update.goesOn"),
+          : t(workOf({ cutsWork })),
       asksPassword && t("update.asksPassword"),
     ]
       .filter(Boolean)
@@ -212,6 +216,7 @@ function NewerNotice({ core }: { core: Pick<Core, "openLink"> }) {
       update={update}
       latest={prepared.update.version}
       reason={reason}
+      work={workOf(prepared.update)}
     />
   ) : (
     <ReadyNotice update={prepared.update} />
@@ -241,11 +246,14 @@ function PackageNotice({
   update,
   latest,
   reason,
+  work,
 }: {
   core: Pick<Core, "openLink">;
   update: Update;
   latest: string;
   reason?: Word;
+  // What becomes of the bots' work, left out where it is not known.
+  work?: Word;
 }) {
   const t = useT();
   const [dismissed, setDismissed] = useState<string>();
@@ -255,11 +263,10 @@ function PackageNotice({
     <Toast
       card
       title={t("update.available", { latest })}
-      text={
-        reason
-          ? `${t(reason)} ${t(how)}`
-          : t(how === "update.install" ? "update.goesOn" : how)
-      }
+      text={[reason, how, how === "update.install" && work]
+        .filter((word) => !!word)
+        .map((word) => t(word))
+        .join(" ")}
       action={
         how === "update.install"
           ? {

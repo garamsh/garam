@@ -59,8 +59,7 @@ export const shellEn = {
   "update.verify":
     "Before installing, check the package against the key fingerprint shown on the download page: run gpg --show-keys on its signing-key.asc and compare the fingerprint, then gpg --verify on the package’s signature.",
   "update.download": "Download",
-  "update.install":
-    "Download the package and install it. What your bots are doing goes on.",
+  "update.install": "Download the package and install it.",
   "update.turnOn": "Update",
   "update.goesOn": "Your bots go on with their work.",
   "update.cuts": "Installing it ends the work your bots have in hand.",

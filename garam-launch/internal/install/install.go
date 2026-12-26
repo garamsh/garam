@@ -134,7 +134,7 @@ func (i *Installer) Install(ctx context.Context, from io.Reader) (string, error)
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	path := filepath.Join(dir, listed.Name)
-	if err := copyOf(path, content, listed); err != nil {
+	if err := copied(path, content, listed); err != nil {
 		return "", err
 	}
 	m := managerOf(format)
@@ -214,6 +214,23 @@ func (i *Installer) folder() (string, error) {
 		}
 	}
 	return os.MkdirTemp(i.places.Copies, copies)
+}
+
+// copyTime is how long a package may take to be read. The app hands a
+// file that lies on the PC, and no other install goes on meanwhile.
+var copyTime = 2 * time.Minute
+
+// copied is copyOf for copyTime at most. A read that hangs ends with
+// the helper.
+func copied(path string, from io.Reader, listed versions.Package) error {
+	done := make(chan error, 1)
+	go func() { done <- copyOf(path, from, listed) }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(copyTime):
+		return fmt.Errorf("%w: it did not come within %s", ErrPackage, copyTime)
+	}
 }
 
 // copyOf copies a package to path, and holds the copy to what is

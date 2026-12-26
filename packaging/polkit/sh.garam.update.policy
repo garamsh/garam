@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!-- The action under which pkexec runs "garam-install install" (ADR-0395), which installs a newer package of garam's
-     that the packages key signed, and nothing else. -->
+     that the packages key signed, and nothing else. Who does not sit at this PC installs the package themselves. -->
 <policyconfig>
   <vendor>garam</vendor>
   <vendor_url>https://garam.sh</vendor_url>
@@ -12,8 +12,8 @@
     <message>Authentication is required to install the new garam, which changes its services, the rules of its sandbox or the libraries it uses on this computer</message>
     <message xml:lang="ko">새 garam을 설치하려면 인증이 필요합니다. 이 컴퓨터에서 garam의 서비스, 샌드박스 규칙 또는 쓰는 라이브러리가 바뀝니다</message>
     <defaults>
-      <allow_any>auth_admin</allow_any>
-      <allow_inactive>auth_admin</allow_inactive>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
       <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/garam/garam-install</annotate>

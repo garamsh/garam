@@ -289,6 +289,31 @@ it("offers the package and says why where the app cannot bring the version", asy
   expect(c.openLink).toHaveBeenCalledWith("https://garam.sh/download");
 });
 
+it("says of a package what becomes of the bots’ work only where that is known", async () => {
+  const goesOn = /Your bots go on with their work/;
+  const ends = /ends the work your bots have in hand/;
+  for (const [cutsWork, says, not] of [
+    [true, ends, goesOn],
+    [false, goesOn, ends],
+  ] as const) {
+    both(
+      core(
+        async () => update({ inApp: true }),
+        async () => ready({ package: PackageReason.PackageSystem, cutsWork }),
+      ),
+    );
+    await screen.findByText("New version 0.1.1");
+    expect(screen.getByText(says)).toBeDefined();
+    expect(screen.queryByText(not)).toBeNull();
+    cleanup();
+  }
+  both(core(async () => update()));
+  await screen.findByText("New version 0.1.1");
+  screen.getByText("Download the package and install it.");
+  expect(screen.queryByText(goesOn)).toBeNull();
+  expect(screen.queryByText(ends)).toBeNull();
+});
+
 it("tells once why a version could not be brought, and Settings goes on saying so", async () => {
   const c = core(
     async () => update({ inApp: true }),

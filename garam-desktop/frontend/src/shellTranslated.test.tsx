@@ -103,7 +103,7 @@ test("the toast and the update notice are in Korean", async () => {
     </Toaster>,
   );
   await screen.findByText("새 버전 0.1.1");
-  screen.getByText("봇이 하던 일은 그대로 이어집니다.");
+  screen.getByText("패키지를 내려받아 설치하세요.");
   screen.getByRole("button", { name: "내려받기" });
   screen.getByRole("button", { name: "닫기" });
 });

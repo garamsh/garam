@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/garamsh/garam/lib/versions"
@@ -26,6 +27,13 @@ const Helper = "/usr/lib/garam/garam-install"
 // reads it.
 const handed = "handed"
 
+// action is what the package's policy names the helper's install.
+const action = "sh.garam.update"
+
+// pkcheckNever is pkcheck's answer for an action that is not authorized
+// and that no password would authorize (pkcheck(1)).
+const pkcheckNever = 1
+
 // pkexec answers so where the dialog was dismissed, and where no
 // administrator could be asked (pkexec(1)).
 const (
@@ -38,6 +46,9 @@ const (
 // install one from the app.
 func (u *Updater) BringPackage(ctx context.Context, pc PC, version string) error {
 	if _, err := exec.LookPath("pkexec"); err != nil {
+		return fmt.Errorf("%w: %w", ErrSystemPart, err)
+	}
+	if err := mayAsk(ctx); err != nil {
 		return fmt.Errorf("%w: %w", ErrSystemPart, err)
 	}
 	format, err := exec.CommandContext(ctx, u.helper, "format").Output() //nolint:gosec // the package's own
@@ -69,6 +80,20 @@ func (u *Updater) BringPackage(ctx context.Context, pc PC, version string) error
 	}
 	defer unlock()
 	return u.fetchPackage(ctx, pc.Folder, version, listed, versions.Handed{Statement: raw, Signatures: signatures})
+}
+
+// mayAsk fails where polkit would let nobody install from this session,
+// even with a password: the package's policy has it so for one that is
+// not at the PC's own screen.
+func mayAsk(ctx context.Context) error {
+	err := exec.CommandContext(ctx, "pkcheck", "--action-id", action, "--process", strconv.Itoa(os.Getpid())).Run() //nolint:gosec // this process's number
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == pkcheckNever {
+		return errors.New("polkit installs no package from this session")
+	}
+	// It answers otherwise where a password is needed. pkexec decides
+	// where there is no pkcheck.
+	return nil
 }
 
 func (u *Updater) fetchPackage(ctx context.Context, folder, version string, listed versions.Package, h versions.Handed) error {

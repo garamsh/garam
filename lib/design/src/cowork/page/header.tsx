@@ -96,7 +96,7 @@ export function PageHeader({
             <span aria-hidden>/</span>
           </span>
         ))}
-        <span className="min-w-12 truncate px-1 text-foreground/80">
+        <span className="min-w-12 truncate px-1 font-medium text-foreground">
           {pageTitle(page, t)}
         </span>
       </nav>
@@ -141,26 +141,13 @@ export function PageHeader({
             </button>
           ))}
       </span>
-      <Button
-        variant="ghost"
-        size="sm"
-        ref={chatButton}
-        aria-pressed={chatOpen}
-        onClick={toggleChat}
-        title={chatLabel ?? t("chat.aboutPage")}
-        className={cn("ml-auto gap-1.5 touch:h-11", chatOpen && "bg-muted")}
-      >
-        <MessageCircleIcon className="size-4" />
-        <span className="tabular-nums">{chats || ""}</span>
-        <span className="sr-only">{chatLabel ?? t("chat.aboutPage")}</span>
-      </Button>
       {openShare && (
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
           ref={shareButton}
           onClick={openShare}
-          className="gap-1.5 touch:h-11"
+          className="ml-auto gap-1.5 touch:h-11"
         >
           {t("share")}
           {shareLabel && (
@@ -170,6 +157,23 @@ export function PageHeader({
           )}
         </Button>
       )}
+      <Button
+        variant="ghost"
+        size="sm"
+        ref={chatButton}
+        aria-pressed={chatOpen}
+        onClick={toggleChat}
+        title={chatLabel ?? t("chat.aboutPage")}
+        className={cn(
+          "gap-1.5 touch:h-11",
+          !openShare && "ml-auto",
+          chatOpen && "bg-muted",
+        )}
+      >
+        <MessageCircleIcon className="size-4" />
+        <span className="tabular-nums">{chats || ""}</span>
+        <span className="sr-only">{chatLabel ?? t("chat.aboutPage")}</span>
+      </Button>
       {design.menu === "inline" ? (
         <span className="flex items-center gap-1">
           {more.map((m) => (

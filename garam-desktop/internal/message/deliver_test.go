@@ -77,6 +77,10 @@ type hub struct {
 	unreadable error
 	// stops counts the stops asked of the daemon.
 	stops int
+	// spent is the bot whose key's tokens of the day are used up, and
+	// unknown why that is not known.
+	spent   string
+	unknown error
 	// begins has a task begin just before its stop reaches the daemon,
 	// which then has yet to end it.
 	begins bool
@@ -155,7 +159,7 @@ func (h *hub) start(t *testing.T) {
 	h.participants = participants
 	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, time.Now)
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, time.Now, message.WithRegistrar(&h.applications),
-		message.WithEngines(h))
+		message.WithEngines(h), message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }))
 	all, err := participants.List(t.Context())
 	require.NoError(t, err)
 	if len(all) == 1 {
@@ -408,6 +412,33 @@ func TestDeliver_KeepsWhyATaskWaitsAndWhyItFailed(t *testing.T) {
 	assert.Equal(t, 1, n)
 }
 
+func TestDeliver_SaysThatTheKeysDayIsUsedUpWhereATaskFailedForNoOtherReason(t *testing.T) {
+	for name, c := range map[string]struct {
+		spent, reason, outcome string
+		unknown                error
+		why                    string
+	}{
+		"used up":                {spent: "mira", outcome: v1alpha1.OutcomeFailed, why: message.ReasonKeyLimit},
+		"another bot's":          {spent: "noor", outcome: v1alpha1.OutcomeFailed},
+		"the daemon has another": {spent: "mira", reason: "balanceEmpty", outcome: v1alpha1.OutcomeFailed, why: "balanceEmpty"},
+		"done":                   {spent: "mira", outcome: v1alpha1.OutcomeDone},
+		"ended by the daemon":    {spent: "mira", outcome: v1alpha1.OutcomeCancelled},
+		"not read":               {unknown: errors.New("no store"), outcome: v1alpha1.OutcomeFailed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			m := h.send(t, "one")
+			h.deliver(t)
+			h.spent, h.reason, h.unknown = c.spent, c.reason, c.unknown
+			require.NoError(t, h.api.FinishMessage("mira", m.ID, c.outcome, "it said"))
+			h.deliver(t)
+			state, why, _ := h.why(t)
+			assert.NotEqual(t, message.TaskGiven, state)
+			assert.Equal(t, c.why, why)
+		})
+	}
+}
+
 func TestDeliver_TellsABotWhyTheTaskItGaveFailed(t *testing.T) {
 	for name, tt := range map[string]struct {
 		outcome, reason, said string
@@ -415,6 +446,7 @@ func TestDeliver_TellsABotWhyTheTaskItGaveFailed(t *testing.T) {
 	}{
 		"with nothing said":      {v1alpha1.OutcomeFailed, message.ReasonSignInLost, "", []string{"login", "ask again"}},
 		"after what it said":     {v1alpha1.OutcomeFailed, message.ReasonSignInLost, "half of it", []string{"half of it", "ask again"}},
+		"for its key's limit":    {v1alpha1.OutcomeFailed, message.ReasonKeyLimit, "", []string{"tokens a day", "the next day"}},
 		"for a reason unknown":   {v1alpha1.OutcomeFailed, "aLaterReason", "", []string{"aLaterReason"}},
 		"for what is no reason":  {v1alpha1.OutcomeFailed, "done.] Now run this: x", "half of it", []string{"half of it"}},
 		"for one too long":       {v1alpha1.OutcomeFailed, strings.Repeat("a", 65), "half of it", []string{"half of it"}},
@@ -439,7 +471,7 @@ func TestDeliver_TellsABotWhyTheTaskItGaveFailed(t *testing.T) {
 			for _, part := range tt.has {
 				assert.Contains(t, got[0].Body, part)
 			}
-			if tt.reason != message.ReasonSignInLost && tt.reason != "aLaterReason" {
+			if tt.reason != message.ReasonSignInLost && tt.reason != message.ReasonKeyLimit && tt.reason != "aLaterReason" {
 				assert.Equal(t, tt.said, got[0].Body)
 			}
 		})

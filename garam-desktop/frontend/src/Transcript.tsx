@@ -34,6 +34,12 @@ const WAITS = {
   usageLimit: "transcript.usageLimit",
 } as const;
 
+// What is said under a message that failed as its key has nothing left.
+const SPENT = {
+  balanceEmpty: "transcript.balanceEmpty",
+  keyLimit: "transcript.keyLimit",
+} as const;
+
 // Why a request from outside was not done, by the reason its message
 // holds; none for a reason this app does not know.
 function refused({ outside, task, reason = "" }: Entry): Word | undefined {
@@ -134,7 +140,10 @@ export function Transcript({
     // Where the login ended partway the task is not sent again, which
     // could do a thing twice.
     const lost = entry.task === "failed" && entry.reason === "signInLost";
-    const spent = entry.task === "failed" && entry.reason === "balanceEmpty";
+    const spent =
+      entry.task === "failed"
+        ? SPENT[entry.reason as keyof typeof SPENT]
+        : undefined;
     const under = below?.(entry);
     const why = refused(entry);
     // A bot's files stand with its words, over the time and the
@@ -230,11 +239,7 @@ export function Transcript({
               })}
             </span>
           )}
-          {spent && (
-            <span className="text-xs text-danger">
-              {t("transcript.balanceEmpty")}
-            </span>
-          )}
+          {spent && <span className="text-xs text-danger">{t(spent)}</span>}
           {why && <span className="text-xs text-danger">{t(why)}</span>}
           {!held &&
             !why &&

@@ -308,6 +308,10 @@ const (
 	// ReasonSignInLost is a task that failed because that account's
 	// login ended after the task had used a tool.
 	ReasonSignInLost = "signInLost"
+	// ReasonKeyLimit is a task that failed while the tokens a day that the
+	// owner lets the bot use of its model key were used up. The hub names
+	// it, not the daemon.
+	ReasonKeyLimit = "keyLimit"
 	// ReasonModelKeysUnlisted is a task that waits until the hub has
 	// told the daemon of every bot's model key: the egress gateway does
 	// not run, or the keyring is locked.

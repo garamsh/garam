@@ -102,7 +102,7 @@ export function OrgBadge({ name, tint }: { name: string; tint?: string }) {
     <span className="flex min-w-16 shrink-999 items-center gap-1 text-muted-foreground">
       <span
         aria-hidden
-        className={`flex size-3.5 shrink-0 items-center justify-center rounded-sm text-badge font-semibold uppercase ${tint ?? "bg-foreground/13 text-foreground/90"}`}
+        className={`flex aspect-square min-w-3.5 shrink-0 items-center justify-center rounded-sm px-0.5 text-badge font-semibold uppercase ${tint ?? "bg-foreground/13 text-foreground/90"}`}
       >
         {[...name][0]}
       </span>
@@ -122,7 +122,7 @@ export function InboxInitial({
   return (
     <span
       aria-hidden
-      className={`flex shrink-0 items-center justify-center rounded-full bg-foreground/8 text-xs text-muted-foreground uppercase ${size === "row" ? "size-9" : "size-9.5"}`}
+      className={`flex aspect-square shrink-0 items-center justify-center rounded-full bg-foreground/8 px-1 text-xs leading-none text-muted-foreground uppercase ${size === "row" ? "min-w-9" : "min-w-9.5"}`}
     >
       {[...name][0]}
     </span>

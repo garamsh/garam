@@ -25,10 +25,13 @@ export function walkRows(event: KeyboardEvent<HTMLElement>) {
 export function MenuGroup({
   label,
   children,
+  spaced = false,
 }: {
   label: string;
   // MenuEntry rows, or the menu's own.
   children: ReactNode;
+  // Whether a hair of room stands between the rows, as in the settings.
+  spaced?: boolean;
 }) {
   return (
     <>
@@ -38,7 +41,10 @@ export function MenuGroup({
       >
         {label}
       </p>
-      <ul aria-label={label} className="flex flex-col">
+      <ul
+        aria-label={label}
+        className={`flex flex-col ${spaced ? "gap-0.5" : ""}`}
+      >
         {children}
       </ul>
     </>

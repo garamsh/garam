@@ -93,10 +93,13 @@ type Environment struct {
 	// Files is how long the bot's files last: Bot keeps them, Session
 	// drops them with each task.
 	Files declared.Lifetime `json:"files"`
-	// Size is the WorkspaceClass the bot works in.
+	// Size is the WorkspaceClass the bot works in, empty for a bot that
+	// names none.
 	Size string `json:"size"`
 	// Kind is where the work runs, read from the class: empty for a
-	// class the app did not make.
+	// class the app did not make. A bot that names no class has the one
+	// the daemon answers its workspace is made in, and none before it
+	// has a workspace.
 	Kind    WorkspaceKind `json:"kind"`
 	Image   string        `json:"image"`
 	Runtime string        `json:"runtime"`
@@ -157,6 +160,11 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 		settings.Environment.Internet = hosts
 	}
 	settings.Screen = screenSettingOf(bot)
+	if namesNoClass(bot.Spec) {
+		if settings.Environment.Kind, err = c.madeIn(ctx, name); err != nil {
+			return Described{}, err
+		}
+	}
 	return Described{
 		Name:        bot.Name,
 		Held:        heldOf(entry),
@@ -169,6 +177,29 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 
 		confinedReason: entry.ConfinedReason,
 	}, nil
+}
+
+// namesNoClass reports whether spec's home workspace is one of a
+// template that names no WorkspaceClass.
+func namesNoClass(spec declared.BotSpec) bool {
+	return slices.ContainsFunc(spec.Workspaces, func(w declared.WorkspaceAttachment) bool {
+		return w.Name == homeWorkspace && w.Template != nil && w.Template.Class == ""
+	})
+}
+
+// madeIn is the kind the daemon answers a workspace of the Bot name is
+// made in, and "" where it holds none of a kind of Kinds.
+func (c *Client) madeIn(ctx context.Context, name string) (WorkspaceKind, error) {
+	var held v1alpha1.List[v1alpha1.Workspace]
+	if err := c.read(ctx, v1alpha1.Prefix+"/workspaces", &held); err != nil {
+		return "", err
+	}
+	for _, w := range held.Items {
+		if kind := WorkspaceKind(w.Provider); w.For.Kind == v1alpha1.KindBot && w.For.Name == name && kind.Valid() {
+			return kind, nil
+		}
+	}
+	return "", nil
 }
 
 func settingsOf(spec declared.BotSpec) Settings {
@@ -224,6 +255,11 @@ func apply(spec *declared.BotSpec, s Settings) {
 	}}
 	for i, w := range spec.Workspaces {
 		if w.Name == homeWorkspace {
+			// What the workspace states of its resources is kept while its
+			// class is; a new class says its own.
+			if w.Template != nil && w.Template.Class == home.Template.Class {
+				home.Template.Resources = w.Template.Resources
+			}
 			spec.Workspaces[i] = home
 			return
 		}
@@ -246,10 +282,10 @@ func declareHub(spec *declared.BotSpec) {
 }
 
 // standardClass is the class the packaged place declares.
-func standardClass() declared.WorkspaceClass {
-	class := declared.WorkspaceClass{Spec: declared.WorkspaceClassSpec{
+func standardClass() v1alpha1.WorkspaceClass {
+	class := v1alpha1.WorkspaceClass{Spec: v1alpha1.WorkspaceClassSpec{
 		Provider: standardProvider,
-		Resources: declared.WorkspaceResources{
+		Resources: v1alpha1.WorkspaceResources{
 			CPU:    resource.MustParse("2"),
 			Memory: resource.MustParse("4Gi"),
 			Disk:   resource.MustParse("20Gi"),
@@ -261,9 +297,18 @@ func standardClass() declared.WorkspaceClass {
 
 // ensureClass makes sure the place holds the class a form names. A
 // place that holds it, from a file or from the app, is left as it is;
-// one without the standard class gets it. Another size that is missing is ErrNoClass.
+// one without the standard class gets it. Another size that is missing
+// is ErrNoClass. A bot that names no class needs none, and neither does
+// a daemon that holds no such kind and answers that it does not know
+// it.
 func (c *Client) ensureClass(ctx context.Context, name string) error {
+	if name == "" {
+		return nil
+	}
 	classes, err := c.WorkspaceClasses(ctx)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}

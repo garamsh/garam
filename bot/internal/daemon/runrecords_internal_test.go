@@ -25,8 +25,8 @@ func (b *oneBot) AccessBot(string) (AccessBot, bool, error) {
 	}}, true, nil
 }
 
-func (b *oneBot) WorkspaceClass(string) (declaration.WorkspaceClassSpec, bool) {
-	return declaration.WorkspaceClassSpec{Provider: "host"}, true
+func (b *oneBot) Home(string, string) (Home, bool) {
+	return Home{Provider: "host"}, true
 }
 
 func (b *oneBot) Place() v1alpha1.Place { return v1alpha1.Place{ID: "place"} }

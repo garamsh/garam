@@ -349,8 +349,17 @@ standard promises a page: where one is that carries nothing, that one
 ended outside the window, and on X11 its Escape and the end of a drop.
 The window makes up for that (`frontend/src/webkit-drags.ts`), so the
 shared screens are written to the standard. Under its row of the
-menu are the pages pinned on this PC and the tree. The row's + makes a
-page and its ⋯ goes to the home or the trash; a page's command menu
+menu are the favorites and the tree, whose top folders are parts of the
+menu with a title line each, before the "Pages" part of the pages in no
+folder
+([ADR-0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)).
+Each part's + makes a page in it, a folder's + also a folder or an
+upload, and New folder ends the menu. The order, folding and hiding of
+the parts are the person's alone: in their preferences for an
+organization, and in `cowork-menu.json` beside `hub.db` for the personal
+space. An organization's favorites are kept the same way; until a person
+changes them there, and in the personal space, they are the pins of this
+PC. The row's ⋯ goes to the home or the trash; a page's command menu
 (`/`) makes a chat room, a schedule or a canvas and asks a bot about
 the page; a bot's memory, its memory index and its `.memory/<bot>`
 pages, is read in that bot's settings
@@ -745,7 +754,14 @@ leave the core as they are.
   written (IMG-1). A name any Bot of the place holds, the app's or
   garam's, is refused. The `standard` WorkspaceClass is created when
   the place holds none, and one it holds, from a file or from the app,
-  is left as it is. A change asks for a stop after the current
+  is left as it is. A daemon that answers that it knows no such kind
+  gets none. A bot the app writes names its class, the form the
+  daemon's release before reads
+  ([ADR-0442](adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)).
+  Where a bot names none, the app takes its kind from the workspace the
+  daemon answers for it, and keeps what its template states of its
+  resources when it changes the bot.
+  A change asks for a stop after the current
   task, waits until the Bot has stopped, which is when the task has
   ended, then replaces the Bot at the revision it then has (the
   pending stop moved it) and starts it again, so the task in hand is
@@ -1137,12 +1153,13 @@ keyring, and calls the connectors' servers itself.
   ([ADR-0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)):
   called drawers until
   ([ADR-0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)),
-  whose folders as the menu's sections are decided and not built: a
+  whose top folders are the menu's parts, as above: a
   folder stands at any depth but under a file or a page garam keeps, the
   core marks, keeps and orders them in both spaces, the tree makes
   one and takes files let go on its row, a file under a page is no row,
-  "Move…" and the trash stand in a list's rows, and a move says what it
-  changed. An organization's pages are read as one tree, a level at a
+  "Move…" and the trash stand in a list's rows, and a move that changes
+  who can see, or that an organization's server cannot answer for, is
+  confirmed before it is made. An organization's pages are read as one tree, a level at a
   time where the server answers none or a tree at its bound, and the two
   controls that make a folder are drawn only where the listing says the
   server knows folders. The pages are read once more after files sent

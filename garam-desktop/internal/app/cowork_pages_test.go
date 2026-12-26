@@ -24,7 +24,7 @@ func TestCoworkPageService_TellsThePageOfEveryWriteOfThePersonsOwnSpace(t *testi
 	nodes := app.NewCoworkService(store, disk.OpenPins(disk.PinsPath(dir)), func(event string, data any) {
 		told = append(told, event)
 	})
-	s := app.NewCoworkPageService(store, nil, nodes)
+	s := app.NewCoworkPageService(store, nil, nodes, nil)
 
 	p, err := s.Create(t.Context(), "", "", "")
 	require.NoError(t, err)
@@ -55,7 +55,7 @@ func TestCoworkPageService_ALockedCoworkSaysSoAndUnlockOpensWhatTheDiskHeld(t *t
 		told = append(told, event)
 	})
 	moved := 0
-	s := app.WithUnlocked(app.NewCoworkPageService(store, nil, nodes), func(context.Context) error {
+	s := app.WithUnlocked(app.NewCoworkPageService(store, nil, nodes, nil), func(context.Context) error {
 		moved++
 		return nil
 	})

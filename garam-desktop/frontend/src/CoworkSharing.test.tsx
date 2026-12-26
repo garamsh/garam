@@ -170,30 +170,49 @@ const press = async (
     altKey: true,
   });
 
-test("moving a page out from under one the mover cannot read says access changed", async () => {
+test("a move the server says changes access is asked first and carries its stamp", async () => {
+  let asked: unknown[] = [];
+  let made: unknown[] = [];
   const tree = await renderPlaces(["Plans", "Plans/Kickoff"], {
-    only: ["n-Plans"],
-    above: () => ({ "n-Plans/Kickoff": "n-Plans" }),
-    refused: ["n-Plans"],
+    only: [],
+    above: () => ({}),
+    space: (space) => {
+      space.pages.previewMove = async (...of) => {
+        asked = of;
+        return { changesAccess: true, stamp: "s-1" };
+      };
+      const move = space.pages.move;
+      space.pages.move = (...of) => {
+        made = of;
+        return move(...of);
+      };
+    },
   });
 
   await press(tree, "ArrowLeft");
 
-  expect(await screen.findByText(/Access now follows/)).toBeTruthy();
+  expect(await screen.findByText(/changes who can see it/)).toBeTruthy();
+  expect(asked[0]).toBe("n-Plans/Kickoff");
+  expect(made).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Move" }));
+  await waitFor(() => expect(made[3]).toBe("s-1"));
 });
 
-test("a move from one narrowed page to another says access changed", async () => {
-  const tree = await renderPlaces(["Plans", "Plans/Secrets", "Plans/Kickoff"], {
-    only: ["n-Plans", "n-Plans/Secrets"],
-    above: () => ({
-      "n-Plans/Secrets": "n-Plans",
-      "n-Plans/Kickoff": "n-Plans",
-    }),
+test("a server that cannot say what a move changes is asked about first", async () => {
+  const tree = await renderPlaces(["Plans", "Plans/Kickoff"], {
+    only: [],
+    above: () => ({}),
+    space: (space) => {
+      space.pages.previewMove = async () => ({
+        changesAccess: false,
+        unknown: true,
+      });
+    },
   });
 
-  await press(tree, "ArrowRight");
+  await press(tree, "ArrowLeft");
 
-  expect(await screen.findByText(/Access now follows/)).toBeTruthy();
+  expect(await screen.findByText(/may change who can see it/)).toBeTruthy();
 });
 
 test("a page open while it moves out reads its sharing again", async () => {
@@ -214,7 +233,7 @@ test("a page open while it moves out reads its sharing again", async () => {
   );
 
   await press(tree, "ArrowLeft");
-  await screen.findByText(/Access now follows/);
+  await screen.findByText(/Moved “Kickoff” into/);
   fireEvent.click(await screen.findByRole("button", { name: /^Share/ }));
   const dialog = within(await screen.findByRole("dialog"));
 
@@ -261,7 +280,7 @@ test("a share write answered after the page moved does not stand", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
   await press(tree, "ArrowLeft");
-  await screen.findByText(/Access now follows/);
+  await screen.findByText(/Moved “Kickoff” into/);
   answer();
 
   dialog = await share();

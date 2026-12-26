@@ -28,6 +28,7 @@ func (s *service) Rescan() {
 	defer s.mu.Unlock()
 	dropped := s.scanBindingsLocked()
 	dropped = s.scanDeclarationsLocked() || dropped
+	dropped = s.holdHomesLocked() || dropped
 	if dropped {
 		if err := s.saveLocked(); err != nil {
 			s.log.Error("keep the place after a scan of its directories", "error", err)

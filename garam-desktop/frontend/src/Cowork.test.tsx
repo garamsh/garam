@@ -163,7 +163,8 @@ test("opens on the pages changed last, its column holding the pages alone", asyn
   expect(screen.queryByText("My schedule")).toBeNull();
   expect(await row("Readme")).toBeTruthy();
   const column = within(screen.getByRole("navigation", { name: "You" }));
-  expect(column.queryByRole("button", { name: "New page" })).toBeNull();
+  // The one + stands on the "Pages" title line.
+  expect(column.getAllByRole("button", { name: "New page" })).toHaveLength(1);
   expect(column.queryByRole("button", { name: "Trash" })).toBeNull();
   expect(screen.queryByText("Stored on this PC")).toBeNull();
 });
@@ -488,6 +489,37 @@ const agendaSample = () =>
     }),
   ]);
 
+// Opens one of an item's selects and takes an option of it.
+const choose = async (label: string, option: string) => {
+  fireEvent.keyDown(await screen.findByLabelText(label), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+};
+
+test("a to-do's due date is picked from a month in the app's language", async () => {
+  const space = agendaSample();
+  show(space);
+
+  await unfold("Work");
+  fireEvent.click(await row("Ship"));
+  const due = () => screen.getByLabelText("Due");
+  fireEvent.click(await screen.findByLabelText("Due"));
+  fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+  const day = screen
+    .getAllByRole("button", { pressed: false })
+    .filter((one) => /day, .* 15, /.test(one.getAttribute("aria-label") ?? ""));
+  fireEvent.click(day[0]!);
+  expect(due().textContent).toMatch(/15, \d{4}/);
+  button("Save");
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.name === "Ship")?.todo?.due).toMatch(
+      /^\d{4}-\d{2}-15$/,
+    ),
+  );
+  fireEvent.click(due());
+  fireEvent.click(screen.getByRole("button", { name: "Clear due date" }));
+  expect(due().textContent).toBe("No due date");
+});
+
 test("a to-do given to a bot keeps the bot accountable, shows its runs and is marked done", async () => {
   const space = agendaSample();
   show(space);
@@ -497,9 +529,7 @@ test("a to-do given to a bot keeps the bot accountable, shows its runs and is ma
   expect(await screen.findByText("No bot has run it yet")).toBeTruthy();
   const fields = () =>
     within(screen.getByLabelText("Assignee").closest("form")!);
-  fireEvent.change(screen.getByLabelText("Assignee"), {
-    target: { value: "loa" },
-  });
+  await choose("Assignee", "Loa");
   expect(screen.getByText("Accountable").nextSibling?.textContent).toBe("Loa");
   button("Save");
   await waitFor(() =>
@@ -514,13 +544,9 @@ test("a to-do given to a bot keeps the bot accountable, shows its runs and is ma
     await fields().findByText("Saved"),
     "a save says it was saved",
   ).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Assignee"), {
-    target: { value: "" },
-  });
+  await choose("Assignee", "Unassigned");
   expect(fields().queryByText("Saved"), "a change takes it back").toBeNull();
-  fireEvent.change(screen.getByLabelText("Assignee"), {
-    target: { value: "loa" },
-  });
+  await choose("Assignee", "Loa");
 
   fireEvent.click(await screen.findByRole("button", { name: "Mark done" }));
   await waitFor(() =>
@@ -561,22 +587,16 @@ test("a to-do changed under its screen is read again and saved over that", async
 
   await unfold("Work");
   fireEvent.click(await row("Ship"));
-  fireEvent.change(await screen.findByLabelText("Assignee"), {
-    target: { value: "loa" },
-  });
+  await choose("Assignee", "Loa");
   button("Save");
 
   expect((await screen.findByRole("alert")).textContent).toContain(
     "make your change again",
   );
   await waitFor(() =>
-    expect((screen.getByLabelText("Status") as HTMLSelectElement).value).toBe(
-      TodoStatus.TodoWaiting,
-    ),
+    expect(screen.getByLabelText("Status").textContent).toBe("Waiting"),
   );
-  fireEvent.change(screen.getByLabelText("Assignee"), {
-    target: { value: "loa" },
-  });
+  await choose("Assignee", "Loa");
   button("Save");
   await waitFor(() =>
     expect(space.nodes.find((n) => n.name === "Ship")?.todo?.assignee).toBe(
@@ -1388,16 +1408,53 @@ test("a row moved out of a shared folder says what changed and goes back", async
   fireEvent.click(await screen.findByRole("menuitem", { name: "Move…" }));
   fireEvent.click(await screen.findByRole("option", { name: "Top level" }));
 
+  // Asked before the move, which has not been made yet.
+  expect(
+    await screen.findByText(/into You changes who can see it/),
+  ).toBeTruthy();
+  expect(space.nodes.find((n) => n.id === inside.id)?.parent).toBe("Papers");
+  button("Move");
   await waitFor(() =>
     expect(space.nodes.find((n) => n.id === inside.id)?.parent).toBe(""),
   );
-  expect(
-    await screen.findByText(/Moved\. Access now follows “You”/),
-  ).toBeTruthy();
+  expect(await screen.findByText(/Moved “Minutes” into You/)).toBeTruthy();
   button("Undo");
   await waitFor(() =>
     expect(space.nodes.find((n) => n.id === inside.id)?.parent).toBe("Papers"),
   );
+});
+
+test("whoever may not manage a moved page is offered no way back", async () => {
+  const { space, folder } = await withFolder(coworkNode("Readme"));
+  const inside = coworkNode("Papers/Minutes");
+  space.nodes.push(inside);
+  await space.setShares(folder, [
+    { recipient: "grn:acme/iam/user/bob", role: ShareRole.RoleComment },
+  ]);
+  const move = space.pages.move.bind(space.pages);
+  vi.spyOn(space.pages, "move").mockImplementation(async (...asked) => ({
+    ...(await move(...asked)),
+    role: "edit",
+  }));
+  show(space);
+  fireEvent.click(await row("Papers"));
+
+  fireEvent.keyDown(
+    await screen.findByRole("button", { name: "More for Minutes" }),
+    { key: "Enter" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Move…" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Top level" }));
+
+  // Asked before the move, which has not been made yet.
+  expect(
+    await screen.findByText(/into You changes who can see it/),
+  ).toBeTruthy();
+  expect(space.nodes.find((n) => n.id === inside.id)?.parent).toBe("Papers");
+  button("Move");
+
+  expect(await screen.findByText(/A manager can move it back$/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 });
 
 test("a folder's list takes the picked order from the core", async () => {
@@ -1825,4 +1882,31 @@ test("says there is no file yet where an organization has none", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Files" }));
 
   expect(await screen.findByText("No files yet")).toBeTruthy();
+});
+
+test("an organization's favorite is kept in the person's menu there, not on this PC", async () => {
+  const space = fakeCowork([coworkNode("Readme")], "server");
+  show(space, "Acme", "acme");
+  fireEvent.click(await row("Readme"));
+
+  await more();
+  fireEvent.click(await screen.findByRole("menuitem", { name: /^Favorite/ }));
+
+  await waitFor(() => expect(space.menu.favorites).toEqual(["n-Readme"]));
+  expect(space.pinned).toEqual([]);
+});
+
+test("a folder hidden from the menu is kept hidden for the person, and moved nowhere", async () => {
+  const { space, folder } = await withFolder(coworkNode("Readme"));
+  const move = vi.spyOn(space.pages, "move");
+  show(space);
+
+  fireEvent.contextMenu(await row("Papers"));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Hide" }));
+
+  await waitFor(() => expect(space.menu.hidden).toEqual([folder]));
+  expect(
+    await screen.findByRole("button", { name: "1 hidden folders" }),
+  ).toBeTruthy();
+  expect(move).not.toHaveBeenCalled();
 });

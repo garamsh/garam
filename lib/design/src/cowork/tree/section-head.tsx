@@ -85,7 +85,7 @@ export function SectionHead({
       onClick={onOpen}
       onKeyDown={onKeyDown}
       className={cn(
-        "group/item relative mt-3 flex h-8 items-center gap-1 rounded-lg pr-1 pl-3 text-xs font-[550] text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:h-11",
+        "group/item relative mt-3 flex min-h-8 items-center gap-1 rounded-lg pr-1 pl-3 text-xs font-[550] text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:min-h-11",
         onOpen &&
           "cursor-pointer hover:bg-sidebar-accent hover:text-foreground has-data-[state=open]:bg-sidebar-accent has-data-[state=open]:text-foreground",
         className,

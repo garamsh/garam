@@ -102,6 +102,7 @@ names:
 rows:
   acceptBotSeatTerms: ""
   applyForBotSeat: ""
+  addPublicSkill: ""
   createOrgSkill: ""
   getOrgSkill: ""
   changeOrgSkill: ""

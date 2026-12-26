@@ -199,6 +199,7 @@ const BY_REASON: Record<string, () => string> = {
   sign_in_again: () => "Sign in again to do this.",
   "skill.changed": () =>
     "The skill or its page changed meanwhile. Read what's there now.",
+  "skill.exists": () => "This organization has that skill already.",
   "skill.page_exists": () =>
     "The skill's page is still there, or in the trash. Delete the page for good first.",
   "skill.text": () =>

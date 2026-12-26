@@ -12,8 +12,11 @@ import (
 // Reference is an organization's skill the person turned on for bots of
 // their own (ADR-0431 decision 4). It holds none of the skill's words.
 type Reference struct {
-	Org   string `json:"org"`
-	Skill string `json:"skill"`
+	// Account is who accepted it, as the platform names the person. It
+	// is theirs alone: another account on this PC is given none of it.
+	Account string `json:"-"`
+	Org     string `json:"org"`
+	Skill   string `json:"skill"`
 	// Version is the one the person accepted.
 	Version int `json:"version"`
 	Target
@@ -30,9 +33,12 @@ type Applied struct {
 
 // Organizations reads an organization's skill as the signed-in person.
 type Organizations interface {
-	// Current answers the version accepted, or the one in use where
-	// accepted is 0. One the organization no longer gives is ErrGone.
-	Current(ctx context.Context, org, skill string, accepted int) (Applied, error)
+	// Account answers who is signed in.
+	Account(ctx context.Context) (string, error)
+	// Current answers, reading as account, the version accepted, or the
+	// one in use where accepted is 0. It fails where another account is
+	// signed in. One the organization no longer gives is ErrGone.
+	Current(ctx context.Context, account, org, skill string, accepted int) (Applied, error)
 }
 
 var (
@@ -53,6 +59,21 @@ type Reading struct {
 // readWithin is how long the references of a list are waited for.
 const readWithin = 5 * time.Second
 
+// Account asks from who is signed in, waiting readWithin.
+func Account(ctx context.Context, from Organizations) (string, error) {
+	if from == nil {
+		return "", errNoOrganizations
+	}
+	ctx, cancel := context.WithTimeout(ctx, readWithin)
+	defer cancel()
+	return from.Account(ctx)
+}
+
+// Accepted answers those of refs that account accepted, in their order.
+func Accepted(refs []Reference, account string) []Reference {
+	return slices.DeleteFunc(slices.Clone(refs), func(r Reference) bool { return r.Account != account })
+}
+
 // Read asks from of every reference at once and waits readWithin for
 // them all. The readings are in the order of refs.
 func Read(ctx context.Context, from Organizations, refs []Reference) []Reading {
@@ -66,7 +87,7 @@ func Read(ctx context.Context, from Organizations, refs []Reference) []Reading {
 			continue
 		}
 		wait.Go(func() {
-			out[i].Applied, out[i].Err = from.Current(ctx, ref.Org, ref.Skill, ref.Version)
+			out[i].Applied, out[i].Err = from.Current(ctx, ref.Account, ref.Org, ref.Skill, ref.Version)
 		})
 	}
 	wait.Wait()
@@ -84,6 +105,7 @@ func (s *service) Refer(ctx context.Context, r Reference) error {
 	if err != nil {
 		return err
 	}
+	refs = Accepted(refs, r.Account)
 	r.CreatedAt = s.now()
 	// One already turned on keeps the bots it reaches.
 	if i := referenceOf(refs, r.Org, r.Skill); i >= 0 {
@@ -96,8 +118,8 @@ func (s *service) Refer(ctx context.Context, r Reference) error {
 	return s.put(ctx, refs, r)
 }
 
-func (s *service) Retarget(ctx context.Context, org, id string, t Target) error {
-	return s.referred(ctx, org, id, func(refs []Reference, r Reference) error {
+func (s *service) Retarget(ctx context.Context, account, org, id string, t Target) error {
+	return s.referred(ctx, account, org, id, func(refs []Reference, r Reference) error {
 		r.Target = t
 		return s.put(ctx, refs, r)
 	})
@@ -106,21 +128,23 @@ func (s *service) Retarget(ctx context.Context, org, id string, t Target) error 
 // TakeVersion changes the version alone, so it asks nothing of the bots
 // the reference reaches: one of them may have joined an organization
 // since it was chosen.
-func (s *service) TakeVersion(ctx context.Context, org, id string, version int) error {
-	return s.referred(ctx, org, id, func(_ []Reference, r Reference) error {
+func (s *service) TakeVersion(ctx context.Context, account, org, id string, version int) error {
+	return s.referred(ctx, account, org, id, func(_ []Reference, r Reference) error {
 		r.Version = version
 		return s.repository.PutReference(ctx, r)
 	})
 }
 
-// referred hands change the reference to the skill, with every one kept.
-func (s *service) referred(ctx context.Context, org, id string, change func([]Reference, Reference) error) error {
+// referred hands change the account's reference to the skill, with all
+// the account accepted.
+func (s *service) referred(ctx context.Context, account, org, id string, change func([]Reference, Reference) error) error {
 	s.writing.Lock()
 	defer s.writing.Unlock()
 	refs, err := s.repository.References(ctx)
 	if err != nil {
 		return err
 	}
+	refs = Accepted(refs, account)
 	i := referenceOf(refs, org, id)
 	if i < 0 {
 		return ErrUnknown
@@ -129,7 +153,7 @@ func (s *service) referred(ctx context.Context, org, id string, change func([]Re
 }
 
 // put holds r to the bots it may reach and keeps it. refs is every
-// reference kept.
+// reference r's account accepted.
 func (s *service) put(ctx context.Context, refs []Reference, r Reference) error {
 	all, err := s.repository.List(ctx)
 	if err != nil {
@@ -151,10 +175,10 @@ func referenceOf(refs []Reference, org, id string) int {
 	return slices.IndexFunc(refs, func(one Reference) bool { return one.Org == org && one.Skill == id })
 }
 
-func (s *service) Unrefer(ctx context.Context, org, id string) error {
+func (s *service) Unrefer(ctx context.Context, account, org, id string) error {
 	s.writing.Lock()
 	defer s.writing.Unlock()
-	return s.repository.RemoveReference(ctx, org, id)
+	return s.repository.RemoveReference(ctx, account, org, id)
 }
 
 func (s *service) Left(ctx context.Context, org string) error {

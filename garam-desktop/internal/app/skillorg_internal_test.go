@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -20,6 +21,7 @@ import (
 	"github.com/garamsh/garam/lib/session/issuertest"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/skill"
 	skillsqlite "github.com/garamsh/garam/garam-desktop/internal/skill/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -44,6 +46,20 @@ type orgGaram struct {
 	skills map[string]orgSkill
 	asked  []string
 	srv    *httptest.Server
+	// who is the person the session is of, u-1 where empty.
+	who string
+}
+
+func (g *orgGaram) signIn(who string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.who = who
+}
+
+func (g *orgGaram) me() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return cmp.Or(g.who, "u-1")
 }
 
 func (g *orgGaram) set(id string, s orgSkill) {
@@ -114,7 +130,7 @@ func orgSignedIn(t *testing.T) (*orgGaram, *account.Client) {
 			g.current(w, r, id)
 		case path == "/v1/me":
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"grn":"grn:user:u-1","nickname":"sam"}`))
+			_, _ = w.Write([]byte(`{"grn":"grn:user:` + g.me() + `","nickname":"sam"}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -309,9 +325,8 @@ func TestOrgSkills_SignedOutAndOfflineAreUnreadAndNeverSaidToBeNone(t *testing.T
 			_, err := bots.Read(t.Context(), "mira", "mail")
 			assert.ErrorIs(t, err, hubtool.ErrSkillsUnread)
 			assert.Len(t, garam.requests(), before)
-			shown, err := s.OrgReferences(t.Context())
-			require.NoError(t, err)
-			assert.Equal(t, skillUnread, shown[0].State)
+			_, err = s.OrgReferences(t.Context())
+			assert.Error(t, err, "whose they are is not told")
 		})
 	}
 }
@@ -351,4 +366,43 @@ func TestOrgSkills_AreGivenToThePersonsOwnBotsAlone(t *testing.T) {
 		_, err := bots.Read(t.Context(), bot, "mail")
 		assert.Equal(t, want == 1, err == nil, bot)
 	}
+}
+
+func TestOrgSkills_AnotherAccountOfTheOrganizationIsGivenNoneOfThem(t *testing.T) {
+	s, bots, garam, _, _ := referring(t, nil)
+	garam.set("mail", orgSkill{latest: 1})
+	turnOn(t, s, "mail", skill.Target{AllBots: true})
+	shownBefore, err := s.PreviewOrg(t.Context(), "acme", "mail")
+	require.NoError(t, err)
+
+	garam.signIn("u-2")
+	before := len(garam.requests())
+
+	ids, unread := listedIDs(t, bots, "mira")
+	assert.Empty(t, ids)
+	assert.Zero(t, unread)
+	_, err = bots.Read(t.Context(), "mira", "mail")
+	assert.ErrorIs(t, err, hubtool.ErrUnknownSkill)
+	shown, err := s.OrgReferences(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, shown)
+	assert.Len(t, garam.requests(), before, "the skill is not read for them")
+	assert.ErrorIs(t, s.TakeOrgVersion(t.Context(), "acme", "mail", shownBefore.Seen), skill.ErrUnknown)
+	assert.ErrorIs(t, s.GiveOrg(t.Context(), "acme", "mail", skill.Target{}), skill.ErrUnknown)
+	require.NoError(t, s.RemoveOrg(t.Context(), "acme", "mail"))
+
+	garam.signIn("u-1")
+	ids, _ = listedIDs(t, bots, "mira")
+	assert.Equal(t, []string{"mail"}, ids, "the first person's stays theirs")
+}
+
+func TestOrgSkills_AReferenceIsNotReadAsAnotherAccount(t *testing.T) {
+	_, _, garam, client, _ := referring(t, nil)
+	garam.set("mail", orgSkill{latest: 1})
+	garam.signIn("u-2")
+
+	_, err := account.SkillAdmin{Client: client}.Current(t.Context(), "grn:user:u-1", "acme", "mail", 1)
+
+	assert.ErrorIs(t, err, organization.ErrOtherAccount)
+	assert.Empty(t, garam.requests())
 }

@@ -142,24 +142,28 @@ func (a SkillAdmin) Skill(ctx context.Context, account, org, id string) (organiz
 
 var _ skill.Organizations = SkillAdmin{}
 
-// Current implements skill.Organizations. It reads as whoever is signed
-// in, which the platform requires to be a person (ADR-0431 decision 4).
-func (a SkillAdmin) Current(ctx context.Context, org, id string, accepted int) (skill.Applied, error) {
-	var none skill.Applied
+// Account implements skill.Organizations.
+func (a SkillAdmin) Account(ctx context.Context) (string, error) {
 	if a.Client == nil {
-		return none, organization.ErrSignedOut
+		return "", organization.ErrSignedOut
 	}
-	ctx, cancel := a.Client.bounded(ctx)
-	defer cancel()
-	api, err := a.Client.session.SignedIn(ctx)
+	return a.Client.Identity(ctx)
+}
+
+// Current implements skill.Organizations. It reads as account, which
+// the platform requires to be a person (ADR-0431 decision 4).
+func (a SkillAdmin) Current(ctx context.Context, account, org, id string, accepted int) (skill.Applied, error) {
+	var none skill.Applied
+	call, err := a.as(ctx, account)
 	if err != nil {
 		return none, err
 	}
+	defer call.done()
 	params := &platformsdk.GetCurrentOrgSkillParams{}
 	if accepted > 0 {
 		params.Accepted = &accepted
 	}
-	resp, err := api.GetCurrentOrgSkillWithResponse(ctx, org, id, params)
+	resp, err := call.api.GetCurrentOrgSkillWithResponse(call.ctx, org, id, params)
 	if err != nil {
 		return none, errorx.Wrap(err, "read the skill in use", errorx.KindUnavailable)
 	}

@@ -69,6 +69,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "transcript.title": "대화",
   "transcript.files": "파일",
   "transcript.outside": "바깥 요청",
+  "transcript.outsideCut": "요청이 길어 앞부분만 봇에게 전했습니다.",
   "transcript.waitedTooLong": "하루 동안 끝내지 못해 멈췄습니다",
   "transcript.said": "{name}의 말",
   "transcript.copy": "복사",

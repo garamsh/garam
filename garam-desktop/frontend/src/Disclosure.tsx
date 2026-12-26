@@ -5,9 +5,12 @@ import { useState } from "react";
 export function Disclosure({
   label,
   children,
+  note,
 }: {
   label: string;
   children: string;
+  // A line of the app's own under the words.
+  note?: string;
 }) {
   const [shown, setShown] = useState(false);
   return (
@@ -22,9 +25,12 @@ export function Disclosure({
         {label}
       </Button>
       {shown && (
-        <p className="w-full font-mono text-xs break-all whitespace-pre-wrap text-muted-foreground">
-          {children}
-        </p>
+        <>
+          <p className="w-full font-mono text-xs break-all whitespace-pre-wrap text-muted-foreground">
+            {children}
+          </p>
+          {note && <p className="w-full text-xs">{note}</p>}
+        </>
       )}
     </>
   );

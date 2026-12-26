@@ -200,3 +200,21 @@ test.each([
   expect(screen.getByText(words)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "다시 보내기" })).toBeNull();
 });
+
+test.each([
+  [true, 1],
+  [false, 0],
+])("a request that was cut says so under it: %s", (outsideCut, lines) => {
+  korean(
+    <Transcript
+      entries={[{ ...fired, task: "done", outsideCut } as never]}
+      left="b"
+      names={(id) => id}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "바깥 요청" }));
+
+  expect(
+    screen.queryAllByText("요청이 길어 앞부분만 봇에게 전했습니다."),
+  ).toHaveLength(lines);
+});

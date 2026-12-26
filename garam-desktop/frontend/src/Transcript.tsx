@@ -179,7 +179,10 @@ export function Transcript({
         ) : entry.outside ? (
           <div className="flex flex-col gap-1">
             <Markdown text={entry.body} />
-            <Disclosure label={t("transcript.outside")}>
+            <Disclosure
+              label={t("transcript.outside")}
+              note={entry.outsideCut ? t("transcript.outsideCut") : undefined}
+            >
               {entry.outside}
             </Disclosure>
           </div>

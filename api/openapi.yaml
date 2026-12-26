@@ -12900,12 +12900,12 @@ paths:
         children with 409 `cowork.page_full`. The page keeps its built-in
         values and those whose property its new parent defines; the version
         before the move keeps the rest (ADR-0356, ADR-0363). A file page,
-        A template is moved under no page, and no page under one (400
-        `cowork.template`, ADR-0436). the bots' memory and what is under it, and the skills' page hold no
+        the bots' memory and what is under it, and the skills' page hold no
         folder: a move of a folder into one is refused with 400
         `cowork.folder`. A move whose
         `confirmed` no longer holds is refused with 409
-        `cowork.move_changed`.
+        `cowork.move_changed`. A template is moved under no page, and no page under one (400
+        `cowork.template`, ADR-0436).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
@@ -27210,7 +27210,8 @@ components:
             The ID of a page to save as a template: the new page is a top
             template with that page's title, body and property definitions
             and nothing else, shared with no one but the caller. Needs
-            read on that page; no other field is taken with it. A file
+            read on that page; no other field is taken with it (400
+            `cowork.template`). A file
             page, the bots' memory and the skills' page are refused with 400
             `cowork.template`, and a registered bot with 403 (ADR-0436).
         fromTemplate:

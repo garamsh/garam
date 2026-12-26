@@ -5634,7 +5634,7 @@ export interface paths {
         put?: never;
         /**
          * Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
-         * @description The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436). the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`.
+         * @description The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
          */
         post: operations["moveCoworkPage"];
         delete?: never;
@@ -12518,7 +12518,7 @@ export interface components {
              * @description The name `folder` had before ADR-0439, read where `folder` is absent; its refusal is `cowork.drawer`. A draft whose two differ is refused with 400 `cowork.folder`.
              */
             drawer?: boolean;
-            /** @description The ID of a page to save as a template: the new page is a top template with that page's title, body and property definitions and nothing else, shared with no one but the caller. Needs read on that page; no other field is taken with it. A file page, the bots' memory and the skills' page are refused with 400 `cowork.template`, and a registered bot with 403 (ADR-0436). */
+            /** @description The ID of a page to save as a template: the new page is a top template with that page's title, body and property definitions and nothing else, shared with no one but the caller. Needs read on that page; no other field is taken with it (400 `cowork.template`). A file page, the bots' memory and the skills' page are refused with 400 `cowork.template`, and a registered bot with 403 (ADR-0436). */
             templateOf?: string;
             /** @description The ID of a template to start from: the new page takes its title, body and property definitions, under `parent` and after `after`, and is no template. Needs read on the template; `kind`, `title`, `body`, `properties` and `folder` are not taken with it (400 `cowork.template`, ADR-0436). */
             fromTemplate?: string;

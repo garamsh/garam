@@ -26,9 +26,8 @@ where it went back from a version, of the app or of the daemon, and
 tries that one again. The launcher is built, with §Versions on disk and
 the launcher, §A version that does not start and §Data written by a
 newer version. `sluice` runs under its keeper, and the root helper
-installs a package where a version needs a newer system part. What is
-not built is the scripts of §How it is verified. Each section below
-describes what
+installs a package where a version needs a newer system part. Each
+section below describes what
 [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
 decides, in the present tense of the finished design.
 
@@ -601,7 +600,7 @@ pressed.
    once no sign-in to an engine is in progress. An app that finds this
    step not done, because the PC went off, does it at its next start.
    Where the daemon went back, the app says so with **Try again**.
-   Settings › This PC › Advanced names the bots that still run on the
+   Settings › This computer names the bots that still run on the
    version before (interface 12's WS-3): until the daemon's trial is
    over, and then until the task in hand has ended.
 
@@ -723,7 +722,7 @@ as it was signed, is passed over. A bad end is any of these:
   remembers the name it left and does not list the folder.
 - **The refused version is not started or offered again**; a later one
   is. While the app runs in its place, a notice says so in one line with
-  **Try again**, and Settings › This PC › Advanced keeps both once the
+  **Try again**, and Settings › This computer keeps both once the
   notice is closed. A closed notice does not come back for that version,
   unless it was tried again and failed again. Trying again has the launcher forget that it was
   undone. The next start picks it as if for the first time, on a trial
@@ -867,9 +866,13 @@ was cut off before it does anything else.
 
 ## How it is verified
 
-By scripts, in fresh VMs with a test account of their own; no person is
-asked to try it. Each on Ubuntu 24.04 and 26.04, Debian 13, Fedora and
-Arch.
+By the scripts of `packaging/test/update/`, in fresh VMs with a test
+account of their own; no person is asked to try it. Each on Ubuntu 24.04
+and 26.04, Debian 13, Fedora and Arch. `build.sh` builds six versions of
+this tree, signed by a key of the test's, and `run.sh <distro>
+<scene>...` runs scenes of them. A stand-in of the engine and one of the
+model number what they say, so a line that is lost or said twice is
+seen, and no account is used.
 
 - **Two bots across an update.** One writes a long answer from a
   stand-in model that numbers its words, one runs a tool that numbers
@@ -909,6 +912,20 @@ Arch.
   turned updates off.
 - **The view:** the text typed and the screen shown are there after the
   press, read through the web view's accessibility tree.
+- **A bot in a container** has its files still, and works on, after an
+  update from a daemon that kept its tool sockets in the folder that
+  systemd removes at each restart.
+- **From the release people have,** the published packages of 0.1.4, in
+  the order a person meets it: its app says to install the package, the
+  version after comes by the button, and two bots go on through both.
+- **Back to that release** while the keeper of the version after waits
+  for its next app: once the keeper is gone, the app of before answers
+  the gateway's questions for a token at the path the keeper had.
+- **The administrator's password:** a session away from the PC's screen
+  is told of the package, and one at the screen is asked once and gets
+  the version.
+- **Two people** signed in to one PC: a package's update ends no work of
+  either.
 
 ## Open questions
 

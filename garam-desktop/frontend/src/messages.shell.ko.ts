@@ -61,6 +61,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "update.download": "내려받기",
   "update.install": "패키지를 내려받아 설치하세요. 봇이 하던 일은 이어집니다.",
   "update.turnOn": "업데이트",
+  "update.goesOn": "봇이 하던 일은 그대로 이어집니다.",
+  "update.cuts": "설치하면 봇이 하던 일이 끊깁니다.",
   "update.wentBack":
     "새 버전 {version}이(가) 켜지지 않아 앞 버전으로 실행 중입니다.",
   "update.daemonWentBack":

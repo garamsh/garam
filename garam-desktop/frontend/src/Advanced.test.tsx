@@ -36,6 +36,7 @@ const ready = (over: Partial<PreparedUpdate> = {}): PreparedUpdate => ({
   urgent: "",
   turnedOn: false,
   asksPassword: false,
+  cutsWork: false,
   package: PackageReason.$zero,
   ...over,
 });
@@ -228,9 +229,13 @@ it("says nothing of a version it brings until it is ready, and changes to it at 
 
   await act(async () => done(ready({ urgent: "a hole" })));
   expect(screen.getByText("New version 0.1.1")).toBeDefined();
+  // Settings says the date too, and the notice only what a press does.
+  expect(
+    screen.getByText(/ready on this PC\..* Signed on Dec 26, 2026\./),
+  ).toBeDefined();
   expect(
     screen.getByText(
-      "Please don’t wait with this one: a hole Signed on Dec 26, 2026.",
+      "Please don’t wait with this one: a hole Your bots go on with their work.",
     ),
   ).toBeDefined();
   expect(
@@ -441,6 +446,18 @@ it("says that a press led to another version", async () => {
   expect(
     await screen.findByText("garam couldn’t change to version 0.1.1."),
   ).toBeDefined();
+});
+
+it("the notice says it where an update ends what a bot has in hand", async () => {
+  const c = core(
+    async () => update({ inApp: true }),
+    async () => ready({ cutsWork: true }),
+  );
+  render(withCheck(c, <UpdateNotice core={c} />));
+  await screen.findByText(
+    "Installing it ends the work your bots have in hand.",
+  );
+  expect(screen.queryByText(/go on with their work/)).toBeNull();
 });
 
 it("a version that changes the system says so, and asks before it changes", async () => {

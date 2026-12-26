@@ -31,6 +31,8 @@ type Runner struct {
 	mu sync.Mutex
 	// kept says that the gateway runs under a keeper.
 	kept bool
+	// settled is closed once kept says how the gateway runs.
+	settled chan struct{}
 	// taken says that the bots come to this gateway.
 	taken bool
 	// keepers are the connections to the keepers, by their generation.
@@ -50,7 +52,8 @@ func NewRunner(binary, home, version string, unit bool, log *slog.Logger) (*Runn
 	if err != nil {
 		return nil, errorOf("read the gateway's program", err)
 	}
-	r := &Runner{binary: binary, home: home, dir: filepath.Join(home, name), log: log, keepers: map[string]net.Conn{}}
+	r := &Runner{binary: binary, home: home, dir: filepath.Join(home, name), log: log, keepers: map[string]net.Conn{},
+		settled: make(chan struct{})}
 	if unit {
 		r.unit = func(ctx context.Context, verb string) error { return keeperUnit(ctx, verb, r.dir, version) }
 	}
@@ -115,7 +118,37 @@ func (r *Runner) Keep(ctx context.Context, up func(ctx context.Context, again bo
 	if err := end(r.dir); err != nil {
 		r.log.Warn("the keeper of the egress gateway did not end", "error", err)
 	}
+	r.settle(false)
 	NewProcess(r.binary, r.home, r.dir, r.log).Keep(ctx, up)
+}
+
+func (r *Runner) settle(kept bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.kept = kept
+	select {
+	case <-r.settled:
+	default:
+		close(r.settled)
+	}
+}
+
+// CutsWork says whether a bot's work that goes through the gateway ends
+// where the app is replaced: the gateway is the app's own process, and
+// its table grants a bot something. It waits until the gateway runs.
+func (r *Runner) CutsWork(ctx context.Context) bool {
+	if r == nil {
+		return false
+	}
+	select {
+	case <-r.settled:
+	case <-ctx.Done():
+		return false
+	}
+	r.mu.Lock()
+	kept := r.kept
+	r.mu.Unlock()
+	return !kept && !within(r.dir, nil)
 }
 
 // hold stays with the keeper until ctx ends, and starts it again where
@@ -154,9 +187,7 @@ func (r *Runner) hold(ctx context.Context, up func(ctx context.Context, again bo
 // listens calls up at each start the keeper tells of, until it goes,
 // and answers whether the gateway ever ran.
 func (r *Runner) listens(ctx context.Context, keeper net.Conn, known bool, up func(ctx context.Context, again bool)) (bool, error) {
-	r.mu.Lock()
-	r.kept = true
-	r.mu.Unlock()
+	r.settle(true)
 	lines := json.NewDecoder(keeper)
 	for heard := 0; ; {
 		var s started

@@ -172,7 +172,7 @@ function WentBackRow({
 function Brought() {
   const t = useT();
   const format = useFormat();
-  const ready = useReady();
+  const ready = useReady("date");
   const { checked, prepared } = useUpdates();
   const { changing, change } = useVersionChange();
   const says = useChanging();

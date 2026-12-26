@@ -889,6 +889,11 @@ export interface PreparedUpdate {
     "asksPassword": boolean;
 
     /**
+     * CutsWork is true where a press ends what a bot has in hand.
+     */
+    "cutsWork": boolean;
+
+    /**
      * Package says why this PC takes the package's update instead, and is
      * empty where it does not.
      */

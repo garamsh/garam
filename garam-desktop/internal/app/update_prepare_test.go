@@ -87,6 +87,14 @@ func allowed(part versions.PartReport) *launcher {
 	return &launcher{report: versions.Report{Allowed: true, Folder: "/versions", SystemPart: 3, App: part}}
 }
 
+func TestPrepareUpdate_SaysWhatAPressEnds(t *testing.T) {
+	for _, cuts := range []bool{true, false} {
+		got, err := service(t, allowed(versions.PartReport{}), &brings{}, app.CutsWork(func(context.Context) bool { return cuts })).PrepareUpdate(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, cuts, got.CutsWork)
+	}
+}
+
 func TestPrepareUpdate(t *testing.T) {
 	date := versionstest.Manifest("0.1.0").Date
 	down := errors.New("down")

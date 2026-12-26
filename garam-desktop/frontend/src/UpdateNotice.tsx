@@ -24,19 +24,21 @@ const why: Record<Exclude<PackageReason, PackageReason.$zero>, Word> = {
 export const packageWhy = (update: PreparedUpdate): Word | undefined =>
   update.package === PackageReason.$zero ? undefined : why[update.package];
 
-// Says of a version that lies on this PC when it was signed, and why not
-// to wait where the release does.
-export function useReady() {
+// Says of a version that lies on this PC what a press does, or when it
+// was signed for Settings, and why not to wait where the release does.
+export function useReady(of: "work" | "date") {
   const t = useT();
   const format = useFormat();
-  return ({ date, urgent, turnedOn, asksPassword }: PreparedUpdate) =>
+  return ({ date, urgent, turnedOn, asksPassword, cutsWork }: PreparedUpdate) =>
     [
       urgent && t("update.urgent", { why: urgent }),
       turnedOn
         ? t("update.turnedOn")
-        : t("update.signed", {
-            date: format.date(date, { dateStyle: "medium" }),
-          }),
+        : of === "date"
+          ? t("update.signed", {
+              date: format.date(date, { dateStyle: "medium" }),
+            })
+          : t(cutsWork ? "update.cuts" : "update.goesOn"),
       asksPassword && t("update.asksPassword"),
     ]
       .filter(Boolean)
@@ -253,7 +255,11 @@ function PackageNotice({
     <Toast
       card
       title={t("update.available", { latest })}
-      text={reason ? `${t(reason)} ${t(how)}` : t(how)}
+      text={
+        reason
+          ? `${t(reason)} ${t(how)}`
+          : t(how === "update.install" ? "update.goesOn" : how)
+      }
       action={
         how === "update.install"
           ? {
@@ -270,7 +276,7 @@ function PackageNotice({
 function ReadyNotice({ update }: { update: PreparedUpdate }) {
   const t = useT();
   const { change } = useVersionChange();
-  const says = useReady()(update);
+  const says = useReady("work")(update);
   const [dismissed, setDismissed] = useState<string>();
   if (dismissed === update.version) return null;
   return (

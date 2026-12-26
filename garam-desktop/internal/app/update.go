@@ -119,6 +119,8 @@ type PreparedUpdate struct {
 	// changes the system part too: UpdateService.InstallUpdate installs it,
 	// for which an administrator is asked for their password.
 	AsksPassword bool `json:"asksPassword"`
+	// CutsWork is true where a press ends what a bot has in hand.
+	CutsWork bool `json:"cutsWork"`
 	// Package says why this PC takes the package's update instead, and is
 	// empty where it does not.
 	Package PackageReason `json:"package"`
@@ -155,6 +157,8 @@ type UpdateService struct {
 	bringer  bringer
 	// daemon has the daemon follow the app, nil where it does not.
 	daemon *DaemonUpdate
+	// cutsWork answers PreparedUpdate.CutsWork, nil for never.
+	cutsWork func(ctx context.Context) bool
 	// running is the version this app is of, read once as the app starts,
 	// since a package's upgrade puts another in its folder. unread is why
 	// it could not be read.
@@ -193,6 +197,11 @@ func InApp(launcher launcherState, bringer bringer, dir string) UpdateOption {
 // WithDaemon has the service answer for the daemon's update too.
 func WithDaemon(daemon *DaemonUpdate) UpdateOption {
 	return func(s *UpdateService) { s.daemon = daemon }
+}
+
+// CutsWork has the service tell what a press ends, as cuts answers.
+func CutsWork(cuts func(ctx context.Context) bool) UpdateOption {
+	return func(s *UpdateService) { s.cutsWork = cuts }
 }
 
 // NewUpdateService returns the service for an app of version current,
@@ -372,6 +381,15 @@ func (s *UpdateService) TryDaemonAgain(ctx context.Context, version string) erro
 func (s *UpdateService) PrepareUpdate(ctx context.Context) (PreparedUpdate, error) {
 	s.preparing.Lock()
 	defer s.preparing.Unlock()
+	prepared, err := s.prepare(ctx)
+	if prepared.Version != "" && s.cutsWork != nil {
+		prepared.CutsWork = s.cutsWork(ctx)
+	}
+	return prepared, err
+}
+
+// prepare is PrepareUpdate for the one that holds preparing.
+func (s *UpdateService) prepare(ctx context.Context) (PreparedUpdate, error) {
 	current, ok := parseVersion(s.current)
 	pc, report, err := s.pc(ctx)
 	if errors.Is(err, errNotInApp) || !ok {

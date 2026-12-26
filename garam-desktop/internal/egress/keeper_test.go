@@ -196,6 +196,7 @@ func TestKeeper_GoesOnWhileTheAppIsReplaced(t *testing.T) {
 	before := p.kept(0)
 	assert.False(t, before.up())
 	before.serves(key)
+	assert.False(t, before.CutsWork(t.Context()))
 	bot := p.open("ann")
 	said, err := bot.asks(key)
 	require.NoError(t, err)
@@ -345,7 +346,10 @@ func TestRunner_WhereNoKeeperStartsTheGatewayEndsWithTheApp(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			one := p.app(0, unit)
 			one.up()
+			one.serves()
+			assert.False(t, one.CutsWork(t.Context()), "no bot's work goes through it")
 			one.serves(key)
+			assert.True(t, one.CutsWork(t.Context()))
 			assert.Equal(t, egresssocket.TokenBroker(one.Dir()), one.TokenBroker())
 			said, err := p.open("ann").asks(key)
 			require.NoError(t, err)

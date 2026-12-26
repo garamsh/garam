@@ -62,6 +62,8 @@ export const shellEn = {
   "update.install":
     "Download the package and install it. What your bots are doing goes on.",
   "update.turnOn": "Update",
+  "update.goesOn": "Your bots go on with their work.",
+  "update.cuts": "Installing it ends the work your bots have in hand.",
   "update.wentBack":
     "Version {version} didn’t start, so you’re on the version before it.",
   "update.daemonWentBack":

@@ -51,8 +51,8 @@ export interface ChatTaskPort<C extends ChatTaskCard> {
   cardsOf: (message: string) => readonly C[];
   // Whether the task made from a message names it as its origin.
   named: boolean;
-  // Keeps a task just made from a message. A rejection says the card may
-  // be lost; the task stands.
+  // Keeps a task just made from a message. A rejection says the card
+  // may be lost; the task stands.
   made: (message: string, task: Task) => void | Promise<unknown>;
   // Reads a card's task. A card out of sight is not read. changed reads
   // it again and keeps its identity.

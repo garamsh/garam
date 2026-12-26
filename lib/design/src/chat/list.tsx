@@ -374,8 +374,8 @@ export function ChatList<C extends ListedChat>({
                         })
                       }
                       label={works.label(chat.name, beside, spread)}
-                      // Above the row's menu button, which is laid over
-                      // this corner and takes the press even while unseen.
+                      // Above the row's menu button, which lies over this
+                      // corner and takes the press even while unseen.
                       className="absolute right-1.5 bottom-1.5 z-10 px-0 text-caption text-sidebar-foreground"
                     />
                   )}

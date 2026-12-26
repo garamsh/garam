@@ -2,6 +2,11 @@
 // the same computer reads and drives garam-bot daemon's place over a Unix socket. These are its names,
 // its wire types and the socket rules every server applies (Listen, PeerUID). README.md beside this
 // file is the normative specification.
+//
+// The package declares no custom resource: the old form's WorkspaceClass here is read by the daemon
+// alone, so controller-gen is told to pass the package by.
+//
+// +kubebuilder:skip
 package v1alpha1
 
 import "time"

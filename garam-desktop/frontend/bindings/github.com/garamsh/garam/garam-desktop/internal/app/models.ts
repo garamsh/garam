@@ -804,6 +804,22 @@ export interface OrgKeys {
 }
 
 /**
+ * OrgPreview is an organization's skill as it is shown before it is
+ * turned on.
+ */
+export interface OrgPreview {
+    "name": string;
+    "summary": string;
+    "body": string;
+    "version": number;
+
+    /**
+     * Seen is handed back to turn it on.
+     */
+    "seen": string;
+}
+
+/**
  * OrganizationDecisions is what the organization a bot is registered with
  * decides of what it does on this PC, over the PC's own rules (bot ADR
  * 0080).
@@ -1011,6 +1027,31 @@ export interface PublicSkills {
      */
     "readAt": string;
     "state": catalog$0.State;
+}
+
+/**
+ * ReferredSkill is an organization's skill turned on for bots of the
+ * person's own, with its words as they were read just now.
+ */
+export interface ReferredSkill {
+    "org": string;
+    "skill": string;
+    "version": number;
+    "name": string;
+    "summary": string;
+    "body": string;
+
+    /**
+     * State is "gone", "unread", or empty where the words were read.
+     */
+    "state": string;
+    "allBots": boolean;
+    "bots": string[] | null;
+
+    /**
+     * Newer is the version in use where it is above the accepted one.
+     */
+    "newer": NewerSkill | null;
 }
 
 /**

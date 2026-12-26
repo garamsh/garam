@@ -209,7 +209,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "card.source.github": "GitHub",
   "card.source.own": "내 것",
   "card.source.public": "공개",
-  "card.unchecked": "확인하지 않은 글입니다",
+  "card.unchecked": "garam이 검사하지 않은 스킬입니다",
   "card.withdrawn": "봇이 다시 물었습니다.",
   "card.write": "직접 답하기",
   "card.write.back": "돌아가기",

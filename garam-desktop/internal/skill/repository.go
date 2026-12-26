@@ -19,6 +19,15 @@ type Repository interface {
 	// Remove forgets the skill id and its target.
 	Remove(ctx context.Context, id string) error
 	// RemoveBot forgets bot as a chosen and as a turned-off bot of every
-	// skill.
+	// skill and reference.
 	RemoveBot(ctx context.Context, bot string) error
+	// References answers every reference, the oldest first.
+	References(ctx context.Context) ([]Reference, error)
+	// PutReference keeps r and its target in place of any to the same
+	// skill.
+	PutReference(ctx context.Context, r Reference) error
+	// RemoveReference forgets the reference to the skill id of org.
+	RemoveReference(ctx context.Context, org, id string) error
+	// RemoveOrganization forgets every reference to org.
+	RemoveOrganization(ctx context.Context, org string) error
 }

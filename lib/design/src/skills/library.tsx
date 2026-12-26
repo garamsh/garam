@@ -25,7 +25,7 @@ import { SkillDialog } from "./dialog";
 import { useEnv, useRead } from "./env";
 import { fit } from "./fit";
 import { GithubDialog } from "./github-dialog";
-import { InUse, useUsedWords } from "./in-use";
+import { InUse, STATES, useUsedWords } from "./in-use";
 import {
   CATEGORIES,
   type Category,
@@ -354,7 +354,7 @@ export function SkillLibrary({
     }
     const skill = mine.data?.find((one) => one.id === view.id);
     if (!skill) return null;
-    const { newer } = skill;
+    const { newer, state } = skill;
     const whole = (of: { name: string; summary: string; body: string }) =>
       // The name and summary are read by the bot too.
       newer && (newer.name !== skill.name || newer.summary !== skill.summary)
@@ -364,15 +364,15 @@ export function SkillLibrary({
     return (
       <SkillView
         crumbs={back}
-        name={skill.name}
-        summary={skill.summary}
+        name={state ? t("library.org.skill") : skill.name}
+        summary={state ? t(STATES[state]) : skill.summary}
         body={skill.body}
         origin={skill.origin}
         unchecked={kind === "public" || kind === "github" || kind === "file"}
         used={{
           words: used(skill.bots),
           change:
-            port.retarget && bots.data
+            !state && port.retarget && bots.data
               ? () => setOpen({ of: "retarget", own: skill })
               : undefined,
         }}

@@ -887,6 +887,8 @@ test.each([
           list: async () => ({ mayApply: true, items: [] }),
         } as unknown as Core["skills"],
         library: {
+          orgReferences: async () => [],
+          organizations: async () => [],
           takesPublic: async () => takes,
           public: async () => ({
             items: [item],

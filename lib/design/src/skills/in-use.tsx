@@ -44,6 +44,12 @@ export function useUsedWords(bots: LibraryBot[] | undefined) {
 }
 
 // The person's own skills, each with where it is from and used.
+// What is said of a skill whose words were not read.
+export const STATES = {
+  gone: "library.gone",
+  unread: "library.unreadNow",
+} as const;
+
 export function InUse({
   skills,
   bots,
@@ -90,7 +96,7 @@ export function InUse({
                     onClick={() => show(skill.id)}
                     className="min-w-0 text-left wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                   >
-                    {skill.name}
+                    {skill.state ? t("library.org.skill") : skill.name}
                   </button>
                   <span className="flex items-center gap-1 text-caption font-medium text-muted-foreground">
                     <Icon aria-hidden className="size-3" />
@@ -109,7 +115,7 @@ export function InUse({
                   )}
                 </span>
               }
-              detail={skill.summary}
+              detail={skill.state ? t(STATES[skill.state]) : skill.summary}
             >
               {drawn ? (
                 <span

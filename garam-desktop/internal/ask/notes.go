@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
+
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/lib/card"
 )
@@ -58,7 +60,9 @@ func note(r Row, e effect) string {
 				name = f.Value
 			}
 		}
-		return head + "They added the skill " + name + ". Read it with read_skill " + e.Skills[i].Added + "."
+		// The name is written elsewhere: one line, in quotation marks.
+		return head + "They added the skill " + strconv.Quote(hubtool.OneName(name)) +
+			". Read it with read_skill " + e.Skills[i].Added + "."
 	}
 	if r.Kind == card.KindContact && i < len(e.Targets) {
 		return head + fmt.Sprintf("They picked: %s %s\n", a.Pick, e.Targets[i]) +

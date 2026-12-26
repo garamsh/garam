@@ -21,7 +21,7 @@ export function MenuEntries({
   // line and its place alone.
   roomy?: boolean;
 }) {
-  const className = roomy ? "h-8.5 gap-2.5 px-2.5 py-0 touch:h-11" : undefined;
+  const className = roomy ? "h-8 gap-2 px-2 py-0 touch:h-11" : undefined;
   return entries.map((e, at) => {
     const Icon = e.icon;
     const keys = e.key && {

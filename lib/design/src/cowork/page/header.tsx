@@ -211,7 +211,7 @@ export function PageHeader({
             // Clear of the window's edge and under the header's line.
             alignOffset={8}
             sideOffset={8}
-            className="w-58 rounded-[10px] border p-1.5 ring-0"
+            className="w-58 rounded-xl border p-1.5 ring-0"
             onCloseAutoFocus={onCloseMenu}
           >
             <MenuEntries

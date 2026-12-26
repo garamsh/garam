@@ -10,6 +10,13 @@ import {
 } from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@garam/design/ui/select";
 import { useUnsaved } from "@garam/design/settings/unsaved";
 import { useCallback, useEffect, useState } from "react";
 
@@ -70,23 +77,26 @@ export function Connectors({ core }: { core: ConnectorsCore }) {
   const { data: all, failure, refresh } = usePolled(core.connectors);
   const participants = usePolled(core.participants).data;
   const bots = participants?.filter((one) => one.kind === "bot") ?? [];
+  const github = useConnect({
+    core,
+    provider: "github",
+    offer: !!all && !all.some((one) => one.provider === "github"),
+    changed: refresh,
+  });
 
   return (
-    <SettingsSection id="services" title={t("connectors.services")}>
+    <SettingsSection
+      id="services"
+      title={t("connectors.services")}
+      action={github.button}
+    >
       <p className="text-sm text-muted-foreground">{t("connectors.about")}</p>
       {failure && (
         <SettingsFailure>
           {t("connectors.unreadable", { reason: failure })}
         </SettingsFailure>
       )}
-      {all && (
-        <Connect
-          core={core}
-          provider="github"
-          offer={!all.some((one) => one.provider === "github")}
-          changed={refresh}
-        />
-      )}
+      {github.said}
       {all?.length === 0 && (
         <SettingsEmpty>{t("connectors.none")}</SettingsEmpty>
       )}
@@ -244,19 +254,18 @@ function ConnectorCard({
           <form onSubmit={give} className="flex items-center gap-2">
             <label className="flex items-center gap-2 text-sm">
               {t("connectors.giveTo")}
-              <select
-                value={chosen}
-                disabled={busy}
-                onChange={(event) => setChosen(event.target.value)}
-                className="h-8 rounded-md border bg-transparent px-2 text-sm"
-              >
-                <option value="">{t("connectors.chooseBot")}</option>
-                {others.map((bot) => (
-                  <option key={bot.id} value={bot.id}>
-                    {bot.name}
-                  </option>
-                ))}
-              </select>
+              <Select value={chosen} disabled={busy} onValueChange={setChosen}>
+                <SelectTrigger className="w-40">
+                  <SelectValue placeholder={t("connectors.chooseBot")} />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  {others.map((bot) => (
+                    <SelectItem key={bot.id} value={bot.id}>
+                      {bot.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </label>
             <SettingsButton type="submit" disabled={busy || !chosen}>
               {t("connectors.give")}
@@ -497,16 +506,19 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
   );
 }
 
-// Connecting a service by signing in to it: the button, then the code
-// the owner enters at the service in the system's browser while the core
-// waits for the sign-in.
-function Connect({
-  core,
-  provider,
-  offer,
-  again = false,
-  changed,
-}: {
+// Signs a kept connector in again.
+function Connect(props: ConnectProps) {
+  const { button, said } = useConnect(props);
+  if (!button && !said) return null;
+  return (
+    <div className="flex flex-col items-start gap-2">
+      {said}
+      {button}
+    </div>
+  );
+}
+
+interface ConnectProps {
   core: ConnectorsCore;
   provider: keyof typeof PROVIDERS;
   // Whether the button shows: not where the connector is kept and
@@ -515,7 +527,18 @@ function Connect({
   // Whether it signs a kept connector in again.
   again?: boolean;
   changed: () => void;
-}) {
+}
+
+// Connecting a service by signing in to it: the button, and what is said
+// under it, the code the owner enters at the service in the system's
+// browser while the core waits for the sign-in among them.
+function useConnect({
+  core,
+  provider,
+  offer,
+  again = false,
+  changed,
+}: ConnectProps) {
   const t = useT();
   const service = PROVIDERS[provider];
   const label = again
@@ -557,33 +580,42 @@ function Connect({
   };
 
   if (signIn) {
-    return (
-      <SignInWaiting core={core} service={service} signIn={signIn} end={end} />
-    );
+    return {
+      button: undefined,
+      said: (
+        <SignInWaiting
+          core={core}
+          service={service}
+          signIn={signIn}
+          end={end}
+        />
+      ),
+    };
   }
-  if (!offer && !ended && !failure) return null;
-  return (
-    <section
-      aria-label={t("connectors.connect", { service })}
-      className="flex flex-col items-start gap-2"
-    >
-      {ended && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {ended}
-        </p>
-      )}
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          {failure}
-        </p>
-      )}
-      {offer && (
-        <Button disabled={busy} onClick={start}>
-          {busy ? t("connectors.starting") : label}
-        </Button>
-      )}
-    </section>
-  );
+  return {
+    button: offer ? (
+      <SettingsButton disabled={busy} onClick={start}>
+        {busy ? t("connectors.starting") : label}
+      </SettingsButton>
+    ) : undefined,
+    said: (ended || failure) && (
+      <section
+        aria-label={t("connectors.connect", { service })}
+        className="flex flex-col items-start gap-2"
+      >
+        {ended && (
+          <p role="status" className="text-xs text-muted-foreground">
+            {ended}
+          </p>
+        )}
+        {failure && (
+          <p role="alert" className="text-xs text-danger">
+            {failure}
+          </p>
+        )}
+      </section>
+    ),
+  };
 }
 
 // What the owner says each way a sign-in ends, but the one that keeps

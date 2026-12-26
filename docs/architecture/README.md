@@ -2736,7 +2736,8 @@ ADRs:
   headings 23 and 18 px; the first bot is made from its name alone; a
   row with a list keeps its mark folded in or out; supersedes decision
   4 and the marking of decision 3 of 0362; the web's side is
-  garam-server ADR-0358; accepted (garam#3214)
+  garam-server ADR-0358; accepted (garam#3214); superseded in
+  part by 0430
 - [0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)
   — a bot is talked to in Chat alone, and its name in the Chat header
   opens its profile; Bots lists every bot of the space in one table
@@ -3123,3 +3124,8 @@ ADRs:
   reaches none until it is applied; bots read it through `hub` at each
   call, a seat's bot only the version its owner accepted; text alone, no
   files yet; adds to 0386 and 0394; accepted, not built
+- [0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)
+  — the desktop opens on Chat, and an organization's home is reached by
+  picking the chosen organization; an empty pane is one line and an
+  outlined button without an icon; supersedes part of 0362 and 0364;
+  accepted

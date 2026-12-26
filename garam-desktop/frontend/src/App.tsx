@@ -438,10 +438,9 @@ function Screens({ core }: { core: Core }) {
       ),
     [hub],
   );
-  // The app opens on the chats where there is a bot, or on an
-  // organization's home, and on making the
-  // first bot where there is none. Until the daemon answers, its own
-  // screen says why.
+  // The app opens on the chats where there is a bot (ADR-0430), and on
+  // making the first bot where there is none. Until the daemon answers,
+  // its own screen says why.
   useEffect(() => {
     if (view !== undefined || hub === undefined) return;
     if (!state.read) {
@@ -454,7 +453,7 @@ function Screens({ core }: { core: Core }) {
     }
     if (state.read.bots.length || looks.size) {
       setAt(org?.id);
-      setView(org ? "home" : "chat");
+      setView("chat");
     }
     // Unread participants leave no telling that there is no bot.
     else setView(hub ? "first" : "bots");

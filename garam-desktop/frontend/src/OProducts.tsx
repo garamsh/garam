@@ -7,11 +7,10 @@ import {
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
-import { StoreIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { EmptyPane } from "@garam/design/components/empty-pane";
 import { useT } from "./i18n";
-import { EmptyPane } from "./EmptyPane";
 import { message } from "./message";
 import type { Word } from "./messages.en";
 import type { Core } from "./place";
@@ -117,7 +116,7 @@ export function OProducts({ core, org }: { core: OProductsCore; org: string }) {
         </p>
       )}
       {products && products.length === 0 && (
-        <EmptyPane icon={StoreIcon} line={t("maker.empty")} />
+        <EmptyPane line={t("maker.empty")} />
       )}
       {products && products.length > 0 && (
         <ul aria-label={t("maker.title")} className="flex flex-wrap gap-2">

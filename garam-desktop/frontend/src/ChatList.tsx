@@ -142,21 +142,19 @@ export function ChatList({
   // each.
   const orgs = new Map<string, { id: string; name: string; yours: number }>();
   let total = 0;
-  let own = false;
   for (const one of listed) {
     const count = unread.get(one.id) ?? 0;
     total += count;
     const org = rows.get(one.id)?.org;
-    if (!org) own = true;
-    else
+    if (org)
       orgs.set(org.id, {
         ...org,
         yours: (orgs.get(org.id)?.yours ?? 0) + count,
       });
   }
-  // Offered only where a choice would leave some chats out; one whose
-  // organization is no longer listed counts as none chosen.
-  const filtered = orgs.size > (own ? 0 : 1);
+  // Offered only where the chats are of two organizations or more; one
+  // whose organization is no longer listed counts as none chosen.
+  const filtered = orgs.size > 1;
   const only = filtered && chosen && orgs.has(chosen) ? chosen : undefined;
   const ofChosen = (one: Participant) =>
     !only || rows.get(one.id)?.org?.id === only;

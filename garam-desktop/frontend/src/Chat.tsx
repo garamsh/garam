@@ -1,7 +1,7 @@
+import { EmptyPane } from "@garam/design/components/empty-pane";
 import { useHanded } from "@garam/design/hooks/use-handed";
 import { type ChatState, useChatManage } from "./chatManage";
 import { Button } from "@garam/design/ui/button";
-import { MessageCircleIcon } from "lucide-react";
 import { useHeld } from "@garam/design/hooks/use-held";
 import { chatDraft } from "./drafts";
 import {
@@ -25,7 +25,6 @@ import { ModelSetting } from "./ModelSetting";
 import { Conversation } from "./Conversation";
 import { ADDS, useAccounts } from "./accounts";
 import { modelKey } from "./botModels";
-import { EmptyPane } from "./EmptyPane";
 import {
   type ChatBot,
   type HubCore,
@@ -897,10 +896,9 @@ export function Chat({
     if (bots?.length === 0 && failed.length === 0) {
       return (
         <EmptyPane
-          icon={MessageCircleIcon}
           heading
           line={t("chat.noneTitle")}
-          action={<Button onClick={newBot}>{t("chat.newBot")}</Button>}
+          action={{ label: t("chat.newBot"), run: newBot }}
         />
       );
     }

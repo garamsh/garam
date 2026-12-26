@@ -4,6 +4,7 @@ import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "@fontsource-variable/geist-mono";
 import "@garam/design/styles/globals.css";
 import "./fonts.css";
+import "./primary.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

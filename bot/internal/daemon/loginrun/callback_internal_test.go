@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"sync"
 	"testing"
 
@@ -141,4 +142,17 @@ func TestCallback_ListensNoMoreOnceClosed(t *testing.T) {
 	c.close()
 	_, err := net.Dial("tcp", address)
 	assert.Error(t, err)
+}
+
+func TestCallback_ListensOnTheLoopbackAlone(t *testing.T) {
+	for _, address := range []string{"0.0.0.0:0", ":0", "[::]:0", "192.0.2.1:0", "localhost:0"} {
+		c, err := listenCallback(address)
+		assert.Error(t, err, address)
+		assert.Nil(t, c, address)
+	}
+	_, err := netip.ParseAddrPort(codexCallbackHost)
+	require.NoError(t, err)
+	c, err := listenCallback("127.0.0.1:0")
+	require.NoError(t, err)
+	c.close()
 }

@@ -2,10 +2,12 @@ package loginrun
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"sync/atomic"
 	"time"
@@ -33,6 +35,9 @@ type callback struct {
 
 // listenCallback opens the way back at address, which is on the loopback.
 func listenCallback(address string) (*callback, error) {
+	if at, err := netip.ParseAddrPort(address); err != nil || !at.Addr().IsLoopback() {
+		return nil, fmt.Errorf("%q is no loopback address", address)
+	}
 	listener, err := net.Listen("tcp4", address)
 	if err != nil {
 		return nil, err

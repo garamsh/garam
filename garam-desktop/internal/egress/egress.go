@@ -67,6 +67,9 @@ type App struct {
 	Connection   string
 	// Hosts are the provider's hosts, in the gateway's hosts grammar.
 	Hosts []string
+	// OwnersHosts says that this PC's settings name Hosts, and not an
+	// organization, so that they may be on the owner's own network.
+	OwnersHosts bool
 }
 
 // AppStandIn is what a bot writes as the whole value of the header an
@@ -101,20 +104,6 @@ var (
 	ErrNoKey = errorx.NewWithCode(errorx.KindFailedPrecondition, "egress.no_key",
 		"the egress gateway holds no key to seal a secret to", nil)
 )
-
-// forbidden are the prefixes no destination of a bot's may resolve
-// into: the private, shared and link-local networks a PC's LAN is on.
-// The gateway refuses loopback and the PC's own addresses whatever the
-// table says.
-var forbidden = []netip.Prefix{
-	netip.MustParsePrefix("10.0.0.0/8"),
-	netip.MustParsePrefix("100.64.0.0/10"),
-	netip.MustParsePrefix("169.254.0.0/16"),
-	netip.MustParsePrefix("172.16.0.0/12"),
-	netip.MustParsePrefix("192.168.0.0/16"),
-	netip.MustParsePrefix("fc00::/7"),
-	netip.MustParsePrefix("fe80::/10"),
-}
 
 // callLimit bounds one call of the gateway's control API, and the calls
 // for the bots' CAs together: a gateway that takes a call and never
@@ -214,8 +203,31 @@ func (g *Gateway) Drop(ctx context.Context, id, bot string) (bool, error) {
 	return true, err
 }
 
+// Pause implements secret.Gateway. The values are those Set was given.
+func (g *Gateway) Pause(ctx context.Context, spent map[string]time.Time) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.set {
+		return nil
+	}
+	copies, due := slices.Clone(g.copies), len(spent) > 0
+	for i, c := range copies {
+		if until := spent[c.Binding.Gateway]; c.LLM != nil && !until.Equal(c.SpentUntil) {
+			copies[i].SpentUntil, due = until, true
+		}
+	}
+	if !due {
+		return nil
+	}
+	g.copies = copies
+	if err := g.setAgain(ctx, g.apps); !errors.Is(err, ErrNotRunning) {
+		return err
+	}
+	return nil
+}
+
 // Leave implements secret.Gateway.
-func (g *Gateway) Leave(ctx context.Context, names []string) error {
+func (g *Gateway) Leave(ctx context.Context, names []string, spent map[string]time.Time) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.took {
@@ -224,7 +236,7 @@ func (g *Gateway) Leave(ctx context.Context, names []string) error {
 	left := func(grant string) bool {
 		name := secretOf(grant)
 		// The token of an app connection is the app's to answer each time.
-		return slices.Contains(names, name) || strings.HasPrefix(name, appSecret)
+		return slices.Contains(names, name) || strings.HasPrefix(name, appSecret) || pausedUntil(grant, spent[name])
 	}
 	if grantsOnly(g.dir, left) {
 		return endOthers(g.dir, left)
@@ -236,7 +248,7 @@ func (g *Gateway) Leave(ctx context.Context, names []string) error {
 // bot's file changes, so a request that needs a secret is refused and
 // goes nowhere else. Set gives back what the bots have.
 func (g *Gateway) empty(ctx context.Context) error {
-	err := g.put(ctx, egressapi.Table{Forbidden: slices.Clone(forbidden), Workspaces: g.bare()})
+	err := g.put(ctx, egressapi.Table{Forbidden: []netip.Prefix{}, Workspaces: g.bare()})
 	switch {
 	case notRunning(err):
 		// One that starts holds nothing.
@@ -372,8 +384,8 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		if f == nil || len(f.models) == 0 {
 			continue
 		}
-		// The gateway counts a limit by the workspace a request came for, so
-		// an errand's comes by its bot's own socket.
+		// The gateway counts use by the workspace a request came for, so an
+		// errand's comes by its bot's own socket.
 		for _, errand := range errands {
 			files[errand] = &botFiles{models: f.models, of: bot}
 		}
@@ -393,11 +405,12 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 	return left, errors.Join(g.writeFiles(ctx, files), writeGranted(g.dir, grants), endOthers(g.dir, among(grants)))
 }
 
-// wanted says of a grant whether its secret is one of g.copies or apps.
+// wanted says of a grant whether its secret is one of g.copies or apps
+// that is not paused.
 func (g *Gateway) wanted(apps []App) func(grant string) bool {
 	names := map[string]bool{}
 	for _, c := range g.copies {
-		names[c.Binding.Gateway] = c.Missing == ""
+		names[c.Binding.Gateway] = c.Missing == "" && c.SpentUntil.IsZero()
 	}
 	for _, a := range apps {
 		names[AppSecretName(a.Organization, a.Connection)] = true
@@ -439,7 +452,7 @@ type botFiles struct {
 // never costs the owner's secrets their table.
 func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (egressapi.Table, map[string]*botFiles, secret.LeftOut) {
 	left := secret.LeftOut{}
-	table := egressapi.Table{Forbidden: slices.Clone(forbidden), Workspaces: []egressapi.Workspace{}}
+	table := egressapi.Table{Forbidden: []netip.Prefix{}, Workspaces: []egressapi.Workspace{}}
 	byBot := map[string]*egressapi.Workspace{}
 	files := map[string]*botFiles{}
 	filesOf := func(bot string) *botFiles {
@@ -481,17 +494,16 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 		}
 		table.Secrets = append(table.Secrets, s)
 		w := workspace(c.Bot)
-		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: c.Binding.Placeholder, Secret: s.SecretRef})
+		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: c.Binding.Placeholder, Secret: s.SecretRef, Paused: pauseOf(c)})
 		if c.LLM != nil {
 			// A model key is put in at the LLM listener alone, which refuses
 			// a host the workspace does not have.
 			w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
-			files[c.Bot].models = append(files[c.Bot].models, egresssocket.Model{
-				Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder,
-			})
+			files[c.Bot].models = append(files[c.Bot].models, modelOf(c))
 			continue
 		}
 		w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
+		w.Internal = addHosts(w.Internal, internal(c.Binding.Sites))
 		files[c.Bot].hosts = addHosts(files[c.Bot].hosts, c.Binding.Sites)
 	}
 	brokered := map[egressapi.SecretRef]bool{}
@@ -510,12 +522,32 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 		w.Sandbox = &egressapi.Sandbox{Namespace: SandboxNamespace, Name: w.ID, UID: a.Registration}
 		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: AppStandIn(a.Connection), Secret: ref})
 		w.Hosts = addHosts(w.Hosts, a.Hosts)
+		if a.OwnersHosts {
+			w.Internal = addHosts(w.Internal, internal(a.Hosts))
+		}
 		files[a.Bot].hosts = addHosts(files[a.Bot].hosts, a.Hosts)
 	}
 	for _, bot := range bots {
 		table.Workspaces = append(table.Workspaces, *byBot[bot])
 	}
 	return table, files, left
+}
+
+// spentReason is what the gateway answers a request with a key whose
+// tokens of the day the bot used up. The bot's engine reads it.
+const spentReason = "the bot used up the tokens a day that its owner lets it use of this key"
+
+// pauseOf is the pause of c's binding, nil where the bot has tokens left.
+func pauseOf(c secret.Copy) *egressapi.Pause {
+	if c.LLM == nil || c.SpentUntil.IsZero() {
+		return nil
+	}
+	return &egressapi.Pause{Reason: spentReason, Until: c.SpentUntil}
+}
+
+// modelOf is the model key c as the daemon hands it the bot's engine.
+func modelOf(c secret.Copy) egresssocket.Model {
+	return egresssocket.Model{Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder}
 }
 
 // missingWord is why in the words the daemon reads.
@@ -546,6 +578,24 @@ func copyFits(w *egressapi.Workspace, c secret.Copy, s egressapi.Secret) error {
 		return errorx.Wrap(ErrRefused, "the bot has more secrets or sites than the gateway takes for one")
 	}
 	return nil
+}
+
+// internal are those of sites the owner named exactly, each with its
+// port: 443 where the site has none, as the gateway reads it. The
+// gateway reaches these on the owner's own network too, and any other
+// destination at a public address alone (ADR-0442 decision 8).
+func internal(sites []string) []string {
+	var exact []string
+	for _, site := range sites {
+		if strings.HasPrefix(site, "*.") {
+			continue
+		}
+		if !strings.Contains(site, ":") {
+			site += ":443"
+		}
+		exact = append(exact, site)
+	}
+	return exact
 }
 
 // addHosts adds each of hosts to have that it lacks.
@@ -581,16 +631,15 @@ func appFits(w *egressapi.Workspace, a App) bool {
 
 // sealedSecret is c as the gateway's secret: an HTTP secret put in as
 // it is, or a model key with its LLM settings, its value sealed to key
-// under every other field of it.
+// under every other field of it. The owner's limit of a day is the
+// app's to hold (ADR-0444), so the gateway is given none.
 func sealedSecret(key egressapi.Key, c secret.Copy) (egressapi.Secret, error) {
 	s := egressapi.Secret{SecretRef: egressapi.SecretRef{Caller: Caller, Name: c.Binding.Gateway}, Hosts: slices.Clone(c.Binding.Sites), KeyID: key.ID}
 	if c.LLM != nil {
 		models := slices.Clone(c.LLM.AllowedModels)
 		slices.Sort(models)
 		s.Provider = egressapi.ProviderLLM
-		s.LLM = &egressapi.LLM{Provider: string(c.LLM.Provider), AllowedModels: models, Limits: egressapi.LLMLimits{
-			RequestsPerMinute: int64(c.LLM.Limits.RequestsPerMinute), TokensPerDay: int64(c.LLM.Limits.TokensPerDay),
-		}}
+		s.LLM = &egressapi.LLM{Provider: string(c.LLM.Provider), AllowedModels: models}
 	}
 	info, err := s.Fields().Info(sealed.ValueLabel)
 	if err != nil {

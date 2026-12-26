@@ -27,9 +27,9 @@ func New(db *sql.DB) *Repository {
 func (r *Repository) Add(ctx context.Context, s secret.Secret) error {
 	return r.inTx(ctx, "keep the secret "+s.ID, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx,
-			"INSERT INTO secrets (id, name, kind, provider, requests_per_minute, tokens_per_day) "+
-				"VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
-			s.ID, s.Name, s.Kind, s.Provider, s.Limits.RequestsPerMinute, s.Limits.TokensPerDay)
+			"INSERT INTO secrets (id, name, kind, provider, tokens_per_day) "+
+				"VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
+			s.ID, s.Name, s.Kind, s.Provider, s.Limits.TokensPerDay)
 		if err != nil {
 			return err
 		}
@@ -48,8 +48,8 @@ func (r *Repository) Add(ctx context.Context, s secret.Secret) error {
 func (r *Repository) Get(ctx context.Context, id string) (secret.Secret, error) {
 	s := secret.Secret{ID: id}
 	err := r.db.QueryRowContext(ctx,
-		"SELECT name, kind, provider, requests_per_minute, tokens_per_day FROM secrets WHERE id = ?", id).
-		Scan(&s.Name, &s.Kind, &s.Provider, &s.Limits.RequestsPerMinute, &s.Limits.TokensPerDay)
+		"SELECT name, kind, provider, tokens_per_day FROM secrets WHERE id = ?", id).
+		Scan(&s.Name, &s.Kind, &s.Provider, &s.Limits.TokensPerDay)
 	if errors.Is(err, sql.ErrNoRows) {
 		return secret.Secret{}, secret.ErrNotFound
 	}
@@ -67,14 +67,14 @@ func (r *Repository) Get(ctx context.Context, id string) (secret.Secret, error) 
 
 // List implements secret.Repository.
 func (r *Repository) List(ctx context.Context) (_ []secret.Secret, err error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, name, kind, provider, requests_per_minute, tokens_per_day FROM secrets ORDER BY id")
+	rows, err := r.db.QueryContext(ctx, "SELECT id, name, kind, provider, tokens_per_day FROM secrets ORDER BY id")
 	if err != nil {
 		return nil, errorx.Wrap(err, "read the secrets")
 	}
 	list := []secret.Secret{}
 	for rows.Next() {
 		var s secret.Secret
-		if err := rows.Scan(&s.ID, &s.Name, &s.Kind, &s.Provider, &s.Limits.RequestsPerMinute, &s.Limits.TokensPerDay); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.Kind, &s.Provider, &s.Limits.TokensPerDay); err != nil {
 			return nil, errors.Join(errorx.Wrap(err, "read a secret"), rows.Close())
 		}
 		list = append(list, s)
@@ -93,11 +93,13 @@ func (r *Repository) List(ctx context.Context) (_ []secret.Secret, err error) {
 	return list, nil
 }
 
-// Change implements secret.Repository.
+// Change implements secret.Repository. The requests a minute that a
+// version before ADR-0444 kept stay as they are, for that version to
+// read where it takes over again.
 func (r *Repository) Change(ctx context.Context, s secret.Secret) error {
 	return r.inTx(ctx, "change the secret "+s.ID, func(tx *sql.Tx) error {
-		result, err := tx.ExecContext(ctx, "UPDATE secrets SET name = ?, requests_per_minute = ?, tokens_per_day = ? WHERE id = ?",
-			s.Name, s.Limits.RequestsPerMinute, s.Limits.TokensPerDay, s.ID)
+		result, err := tx.ExecContext(ctx, "UPDATE secrets SET name = ?, tokens_per_day = ? WHERE id = ?",
+			s.Name, s.Limits.TokensPerDay, s.ID)
 		if err != nil {
 			return err
 		}

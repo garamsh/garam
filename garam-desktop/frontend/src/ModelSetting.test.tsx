@@ -130,9 +130,10 @@ test("offers only what the bot's model key allows, with no model of the engine's
       kind: SecretKind.KindModel,
       provider: SecretProvider.ProviderAnthropic,
       allowedModels: ["claude-opus-5-5"],
-      limits: { requestsPerMinute: 0, tokensPerDay: 0 },
+      limits: { tokensPerDay: 0 },
       sites: [],
-      uses: [{ bot: "reviewer", usage: [] }],
+      uses: [{ bot: "reviewer", usage: [], spent: false }],
+      unread: false,
     },
   ];
   await open(fake(botSettings(), { secrets }).core);

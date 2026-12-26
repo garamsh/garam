@@ -2382,8 +2382,8 @@ ADRs:
   Machine API's event log as the caller it is, sums each binding's
   usage by model in memory, rebuilt from the log at every start, and
   the Secrets screen shows each bot's usage of a model key as
-  information, never in a plan limit; extends 0247 and 0296; accepted
-  (#2740)
+  information, never in a plan limit; extends 0247 and 0296;
+  superseded in part by 0444; accepted (#2740)
 - [0306](./adr/0306-the-desktop-reads-the-persons-own-codex-or-opencode-login-and-hands-it-to-garam-bots-engine-login-import-through-pkexec.md)
   — the first-run card gives the daemon the person's own Codex or
   opencode login: the core reads it as the person and hands it on
@@ -2400,7 +2400,7 @@ ADRs:
   placeholder (interface 12 LINK-6); the daemon draws one for each
   Machine and hands the bot's engine the LLM gateway's URL and that
   placeholder (garam-bot ADR 0092); builds 0263's model-key route,
-  amends 0247 path 1; accepted (#2796)
+  amends 0247 path 1; superseded in part by 0444; accepted (#2796)
 - [0281](./adr/0281-a-bot-asks-the-owner-a-choice-and-the-inbox-shows-it-with-the-answers-retry-leave-it-and-reply-in-chat.md)
   — a bot asks the owner a choice (retry, leave it, reply in chat) that
   the Inbox shows and the core answers; completes 0264; superseded by 0377 (#2826)
@@ -3192,3 +3192,9 @@ ADRs:
   most releases raise L; only the highest is latest; the package
   repositories take no pre-release above it; the download index lists
   the highest first; supersedes 0399; accepted
+- [0444](./adr/0444-the-desktop-holds-a-model-keys-limit-of-a-day-itself-from-the-use-it-keeps-and-the-limit-of-requests-a-minute-goes.md)
+  — the desktop counts the tokens a bot used of a model key on a day,
+  keeps the count in `hub.db`, and leaves the key out of the egress
+  gateway once the owner's limit is reached, a little over two minutes
+  later at the latest; the limit of requests a minute goes; supersedes
+  0304 and 0314 in part; accepted

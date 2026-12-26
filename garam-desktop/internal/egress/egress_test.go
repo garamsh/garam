@@ -108,7 +108,7 @@ func TestSet_WritesWhatTheGatewayMayGrantBeforeItTakesTheTable(t *testing.T) {
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	c := serve(t, dir, key)
-	ann, bob := modelKey("ann", secret.Limits{}), modelKey("bob", secret.Limits{})
+	ann, bob := modelKey("ann"), modelKey("bob")
 	granted := func() string {
 		raw, _ := os.ReadFile(filepath.Join(dir, "granted")) //nolint:gosec // the test's folder
 		return string(raw)
@@ -145,7 +145,7 @@ func TestSet_SealsEachCopyAndSetsEachBotsWorkspaceAndDestinations(t *testing.T) 
 	setAll(t, g, []secret.Copy{
 		{Bot: "ann", Binding: gh, Value: "ghp_value"},
 		{Bot: "ann", Binding: model, Value: "sk-ant", LLM: &secret.LLM{Provider: secret.ProviderAnthropic,
-			AllowedModels: []string{"claude-sonnet", "claude-opus"}, Limits: secret.Limits{TokensPerDay: 1000}}},
+			AllowedModels: []string{"claude-sonnet", "claude-opus"}}},
 	})
 
 	require.Len(t, c.table.Workspaces, 1)
@@ -176,7 +176,6 @@ func TestSet_SealsEachCopyAndSetsEachBotsWorkspaceAndDestinations(t *testing.T) 
 	llm := c.table.Secrets[1]
 	assert.Equal(t, egressapi.ProviderLLM, llm.Provider)
 	assert.Equal(t, []string{"claude-opus", "claude-sonnet"}, llm.LLM.AllowedModels)
-	assert.Equal(t, int64(1000), llm.LLM.Limits.TokensPerDay)
 
 	hosts, err := egresssocket.ReadHosts(dir, "ann")
 	require.NoError(t, err)
@@ -274,25 +273,77 @@ func TestUsage_ReadsTheModelRecordsOfGaramsSecretsAndForgets(t *testing.T) {
 	minute := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	ref := egressapi.SecretRef{Caller: egress.Caller, Name: "g1"}
 	c.records = egressapi.Records{Epoch: "e1", Records: []egressapi.Record{
-		{Seq: 4, LLMUsage: &egressapi.LLMUsage{Workspace: "w", Secret: ref, Model: "m", Minute: minute, Requests: 2, InputTokens: 10, OutputTokens: 5}},
-		{Seq: 5, LLMLimit: &egressapi.LLMLimit{Workspace: "w", Secret: ref, Model: "m", Limit: egressapi.LimitTokensPerDay, At: minute}},
+		{Seq: 4, LLMUsage: &egressapi.LLMUsage{Workspace: "w", Secret: ref, Model: "m", Minute: minute, Requests: 2, InputTokens: 10, OutputTokens: 5, UnreadRequests: 1}},
 		{Seq: 6, SecretUse: &egressapi.SecretUse{Workspace: "w", Secret: ref, Host: "api.github.com", Minute: minute, Count: 1}},
 		{Seq: 7, LLMUsage: &egressapi.LLMUsage{Workspace: "w", Secret: egressapi.SecretRef{Caller: "other", Name: "g1"}, Model: "m", Requests: 9}},
 	}}
 	g := egress.New(dir)
 
-	page, err := g.Usage(t.Context(), "", 0)
+	page, err := g.Usage(t.Context(), dir, "", 0)
 	require.NoError(t, err)
 
 	assert.Equal(t, "e1", page.Epoch)
 	assert.Equal(t, int64(7), page.Through)
 	assert.True(t, page.More)
 	assert.Equal(t, []secret.UsageEvent{
-		{Workspace: "w", At: minute, Binding: "g1", Model: "m", Requests: 2, InputTokens: 10, OutputTokens: 5},
-		{Workspace: "w", At: minute, Binding: "g1", Model: "m", Reached: true, Limit: egressapi.LimitTokensPerDay},
+		{Workspace: "w", At: minute, Binding: "g1", Model: "m", Requests: 2, InputTokens: 10, OutputTokens: 5, UnreadRequests: 1},
 	}, page.Events)
-	require.NoError(t, g.Forget(t.Context(), page.Epoch, page.Through))
+	require.NoError(t, g.Forget(t.Context(), dir, page.Epoch, page.Through))
 	assert.Equal(t, "e1@7", c.forgot)
+}
+
+// A bot's open connection stays with the gateway of before, whose
+// records count too.
+func TestUsage_ReadsEveryGatewayABotMayUse(t *testing.T) {
+	home := gatewayDir(t)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	now, before, gone := filepath.Join(home, "aaaaaa"), filepath.Join(home, "bbbbbb"), filepath.Join(home, "cccccc")
+	require.NoError(t, os.MkdirAll(gone, 0o700))
+	for dir, epoch := range map[string]string{now: "e1", before: "e0"} {
+		serve(t, dir, key).records = egressapi.Records{Epoch: epoch, Records: []egressapi.Record{
+			{Seq: 1, LLMUsage: &egressapi.LLMUsage{Secret: egressapi.SecretRef{Caller: egress.Caller, Name: "g1"}, Model: "m", Requests: 1}},
+		}}
+	}
+	g := egress.New(now)
+
+	require.Equal(t, []string{now, before, gone}, g.Sources())
+	for source, epoch := range map[string]string{now: "e1", before: "e0", gone: ""} {
+		page, err := g.Usage(t.Context(), source, "", 0)
+		require.NoError(t, err)
+		assert.Equal(t, epoch, page.Epoch)
+		assert.Equal(t, epoch != "", page.More, "a gateway that ended holds no record")
+	}
+	assert.Equal(t, []string{home}, egress.New(home).Sources(), "a gateway with no generations is the one there is")
+}
+
+// What may be on the owner's own network is what the owner named, each
+// site as it is written, and nothing an organization or a model key names.
+func TestSet_ListsAsInternalWhatTheOwnerNamedExactly(t *testing.T) {
+	dir := gatewayDir(t)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	c := serve(t, dir, key)
+	g := egress.New(dir)
+	require.NoError(t, g.SetApps(t.Context(), []egress.App{
+		{Bot: "ann", Registration: "R", Organization: "root", Connection: "garam", Hosts: []string{"api.garam.example"}, OwnersHosts: true},
+		{Bot: "ann", Registration: "R", Organization: "acme", Connection: "mail", Hosts: []string{"mail.example"}},
+	}))
+	setAll(t, g, []secret.Copy{
+		httpSecret("wiki", "ann", "wiki.example:8443", "*.wild.example", "wiki.example"),
+		modelKey("ann"),
+		httpSecret("other", "bob", "other.example"),
+	})
+
+	require.Len(t, c.table.Workspaces, 2)
+	ann, bob := c.table.Workspaces[0], c.table.Workspaces[1]
+	assert.Equal(t, []string{"wiki.example:8443", "wiki.example:443", "api.garam.example:443"}, ann.Internal)
+	assert.Contains(t, ann.Hosts, "*.wild.example")
+	assert.Contains(t, ann.Hosts, "mail.example")
+	assert.Equal(t, []string{"other.example:443"}, bob.Internal)
+	assert.Empty(t, c.table.Forbidden, "the gateway itself refuses the networks of before")
+	_, err = c.table.Check()
+	require.NoError(t, err)
 }
 
 func TestSetApps_BindsABrokerSecretToEachRegisteredBotsWorkspaceUnderItsSandbox(t *testing.T) {

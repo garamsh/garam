@@ -29,6 +29,8 @@ type kept struct {
 	value string
 	sites []string
 	llm   *secret.LLM
+	// paused is until when it is not put in, zero where it is.
+	paused time.Time
 }
 
 // gateway is the egress gateway's table as a map, by the copy's name.
@@ -62,7 +64,15 @@ func (g *gateway) Drop(_ context.Context, id, bot string) (bool, error) {
 	return true, nil
 }
 
-func (g *gateway) Leave(context.Context, []string) error { return nil }
+func (g *gateway) Leave(context.Context, []string, map[string]time.Time) error { return nil }
+
+func (g *gateway) Pause(_ context.Context, spent map[string]time.Time) error {
+	for name, k := range g.held {
+		k.paused = spent[name]
+		g.held[name] = k
+	}
+	return nil
+}
 
 func (g *gateway) UnlistModelKeys(context.Context) error { return nil }
 
@@ -77,7 +87,7 @@ func (g *gateway) Set(_ context.Context, copies []secret.Copy, errands map[strin
 		if c.Missing != "" {
 			continue
 		}
-		next[c.Binding.Gateway] = kept{value: string(c.Value), sites: slices.Clone(c.Binding.Sites), llm: c.LLM}
+		next[c.Binding.Gateway] = kept{value: string(c.Value), sites: slices.Clone(c.Binding.Sites), llm: c.LLM, paused: c.SpentUntil}
 	}
 	for _, name := range slices.Sorted(maps.Keys(g.held)) {
 		if _, ok := next[name]; !ok {
@@ -186,8 +196,7 @@ func TestGive_KeepsAModelKeyWithItsLLMSettingsAndNoOtherSecret(t *testing.T) {
 
 	assert.Equal(t, map[string]kept{secret.GatewayName(model.ID, "ann"): {
 		value: value, sites: []string{"api.anthropic.com"},
-		llm: &secret.LLM{Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-sonnet-5-5", "claude-opus-5-5"},
-			Limits: secret.Limits{TokensPerDay: 1000}},
+		llm: &secret.LLM{Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-sonnet-5-5", "claude-opus-5-5"}},
 	}}, g.held)
 }
 

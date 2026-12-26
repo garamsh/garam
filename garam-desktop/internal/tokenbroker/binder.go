@@ -250,7 +250,7 @@ func (b *Binder) serviceApps(bot, uid, organization string) []egress.App {
 	var apps []egress.App
 	for _, name := range slices.Sorted(maps.Keys(b.services)) {
 		apps = append(apps, egress.App{Bot: bot, Registration: uid, Organization: organization,
-			Connection: name, Hosts: slices.Clone(b.services[name].Hosts)})
+			Connection: name, Hosts: slices.Clone(b.services[name].Hosts), OwnersHosts: true})
 	}
 	return apps
 }

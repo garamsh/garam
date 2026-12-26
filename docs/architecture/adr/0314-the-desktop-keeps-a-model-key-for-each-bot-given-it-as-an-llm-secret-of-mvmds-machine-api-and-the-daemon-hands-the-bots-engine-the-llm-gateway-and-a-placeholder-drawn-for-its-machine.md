@@ -2,7 +2,8 @@
 
 > Status: accepted;
 > its Machine part superseded by [bot ADR 0095](../../../bot/docs/architecture/adr/0095-an-organizations-cluster-reaches-mvmd-through-one-agent-sandbox-provider-and-the-machine-resource-and-its-paths-go.md);
-> decision 1's amendment of ADR-0247 path 1 superseded for an organization's model keys by [ADR-0341](./0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md)
+> decision 1's amendment of ADR-0247 path 1 superseded for an organization's model keys by [ADR-0341](./0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md);
+> the limits in the llm secret superseded by [ADR-0444](./0444-the-desktop-holds-a-model-keys-limit-of-a-day-itself-from-the-use-it-keeps-and-the-limit-of-requests-a-minute-goes.md)
 > Date: 2026-12-14
 
 Drafted for #2796. It follows the decision on #2715 (2026-12-12 11:04

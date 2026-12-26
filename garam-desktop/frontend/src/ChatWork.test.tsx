@@ -328,9 +328,13 @@ test("says nothing of an ended work whose daemon told no steps, unless it was st
       ],
     }),
   );
+  // The list beside the chat reads the works apart from the chat, so
+  // what it draws says nothing of the chat's own lines.
   await screen.findByRole("button", { name: "Show what ada is doing: 1" });
   // The stopped one's line, and none for the failed one.
-  expect(screen.getAllByRole("img", { name: "Stopped" })).toHaveLength(1);
+  expect(await screen.findAllByRole("img", { name: "Stopped" })).toHaveLength(
+    1,
+  );
   expect(screen.queryByRole("img", { name: "Failed" })).toBeNull();
 });
 

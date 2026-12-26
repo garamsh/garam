@@ -37,6 +37,10 @@ const (
 
 // words are what a bot is told of each refusal garam codes.
 var words = map[string]string{
+	"chat.no_turn": "You are not in a chat now, so nobody was asked. Say it in the task or the mail you are " +
+		"working on.",
+	"chat.asked": "You have asked with a card in this turn already, so this was not asked. End your turn: " +
+		"the answer comes to you as a new message.",
 	"cowork.task":       "a page is a task while it has an assignee",
 	"cowork.task_move":  "the task's status does not take that move",
 	"cowork.task_party": "the move is another party's of the task",

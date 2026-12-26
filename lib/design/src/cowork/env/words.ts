@@ -121,6 +121,7 @@ export type Word =
   | `folder.way.${"asc" | "desc"}`
   | `folder.${"cards" | "list" | "views" | "filter" | "upload" | "dropHere"}`
   | "folder.pdfPages"
+  | "folder.holds"
   | `folder.kind.${"all" | "page" | "folder" | "document" | "photo" | "web" | "sheet"}`
   | `tree.${"sending" | "notSent"}`
   | `row.${"more" | "move" | "moveTo" | "top"}`

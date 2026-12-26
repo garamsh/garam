@@ -162,7 +162,7 @@ func (s *Store) SearchPages(_ context.Context, under, query string) ([]document.
 	found := []page.Page{}
 	for _, id := range s.under(top.ID) {
 		p := s.pages[id]
-		if isTemplate(p) || !s.visible(p) || s.inTrash(p) && !trashed {
+		if !s.visible(p) || s.inTrash(p) && !trashed {
 			continue
 		}
 		if strings.Contains(strings.ToLower(p.Title), q) || strings.Contains(strings.ToLower(p.Body), q) {

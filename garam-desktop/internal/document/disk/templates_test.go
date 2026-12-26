@@ -111,7 +111,7 @@ func TestATemplate_TakesNoPathFromAPageOfItsName(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, s.TrashPage(t.Context(), "owner", src.ID))
 
-	made, err := s.CreateNode(t.Context(), "owner", document.NodeDraft{Name: "Plan"})
+	made, err := s.CreateNode(t.Context(), "owner", document.NodeDraft{Name: "Plan", Type: document.NodeDrawer})
 
 	require.NoError(t, err)
 	all, err := s.Children(t.Context(), "")
@@ -127,9 +127,9 @@ func TestATemplate_TakesNoPathFromAPageOfItsName(t *testing.T) {
 	assert.NotEqual(t, tpl.ID, made.ID)
 	inside, err := s.CreateNode(t.Context(), "owner", document.NodeDraft{Parent: "Plan", Name: "in"})
 	require.NoError(t, err)
-	page, err := s.Page(t.Context(), inside.ID)
+	got1, err := s.Node(t.Context(), inside.ID)
 	require.NoError(t, err)
-	assert.Equal(t, made.ID, page.Parent, "the path names the page, not the template")
+	assert.Equal(t, "Plan/in", got1.Path, "the path names the folder, not the template")
 }
 
 func TestATemplate_HasNoTaskMeetingOrNotice(t *testing.T) {
@@ -139,7 +139,7 @@ func TestATemplate_HasNoTaskMeetingOrNotice(t *testing.T) {
 	require.NoError(t, err)
 	when := `{"start":"` + tomorrow.Format("2006-01-02T15:04:05Z07:00") + `"}`
 	values := map[string]json.RawMessage{
-		string(cowork.PropertyWhen): json.RawMessage(when), string(cowork.PropertyStatus): json.RawMessage(`"doing"`),
+		string(cowork.PropertyWhen): json.RawMessage(when), string(cowork.PropertyAssignee): json.RawMessage(`"bot-1"`),
 	}
 	_, err = s.SetPageValues(t.Context(), "owner", src.ID, values)
 	require.NoError(t, err)

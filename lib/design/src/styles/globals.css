@@ -317,8 +317,8 @@
 @theme {
   --text-page: 1rem;
   --text-page--line-height: 1.7;
-  --text-heading-1: 1.375rem;
-  --text-heading-2: 1.125rem;
+  --text-heading-1: 1.625rem;
+  --text-heading-2: 1.375rem;
 }
 
 /* An empty line's placeholder goes the moment the line holds anything,

@@ -1,7 +1,11 @@
 import { fireEvent, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { byId, makePage, mount } from "../../../testing/cowork";
+import { memoryFiles } from "../../../testing/files";
+import { sendToFolder } from "../../files/folder-uploads";
+import type { FilePort } from "../../files/port";
 import { PageTree } from "../page-tree";
 import { type MenuOrder, placeSection, shownSections } from "../sections";
 
@@ -25,6 +29,7 @@ function tree(
     current?: string | null;
     mayCreate?: boolean;
     role?: "view" | "edit";
+    files?: FilePort;
   } = {},
 ) {
   const calls = {
@@ -33,8 +38,9 @@ function tree(
     onNewPage: vi.fn(),
     onNewTop: vi.fn(),
     onNewFolder: vi.fn(),
+    onFiles: vi.fn(),
   };
-  mount(
+  const { container } = mount(
     <PageTree
       pages={pages}
       current={over.current ?? null}
@@ -43,6 +49,7 @@ function tree(
       onOpen={() => {}}
       onNewPage={calls.onNewPage}
       onMove={calls.onMove}
+      onFiles={over.files && calls.onFiles}
       sections={{
         menu: over.menu ?? menu(),
         onMenu: calls.onMenu,
@@ -51,8 +58,9 @@ function tree(
         onNewFolder: calls.onNewFolder,
       }}
     />,
+    { files: over.files },
   );
-  return calls;
+  return { ...calls, container };
 }
 
 const rows = () =>
@@ -122,7 +130,7 @@ describe("the menu's parts", () => {
   });
 
   it("draws no + where nothing may be made", () => {
-    tree({ mayCreate: false, role: "view" });
+    tree({ mayCreate: false, role: "view", files: memoryFiles().port });
     expect(screen.queryByRole("button", { name: "make" })).toBeNull();
     expect(
       screen.queryByRole("button", { name: "section.newPage" }),
@@ -130,11 +138,47 @@ describe("the menu's parts", () => {
     expect(screen.queryByRole("button", { name: "newFolder" })).toBeNull();
   });
 
-  it("makes a page at the top from Pages and a folder from the foot", () => {
-    const calls = tree();
-    fireEvent.click(screen.getByRole("button", { name: "section.newPage" }));
-    fireEvent.click(screen.getByRole("button", { name: "newFolder" }));
+  it("offers over the loose pages what a folder's + offers", async () => {
+    const calls = tree({ files: memoryFiles().port });
+    const plus = async (name: string) => {
+      const line = head("^pages$");
+      await userEvent.click(
+        line.querySelector<HTMLElement>('[aria-label="make"]')!,
+      );
+      await userEvent.click(screen.getByRole("menuitem", { name }));
+    };
+
+    await plus("section.newPage");
     expect(calls.onNewTop).toHaveBeenCalled();
+    await plus("newFolder");
+    expect(calls.onNewFolder).toHaveBeenCalledWith(null);
+    await plus("section.upload");
+    const chosen = new File(["a"], "a.txt");
+    await userEvent.upload(
+      calls.container.querySelector<HTMLInputElement>("input[type=file]")!,
+      chosen,
+    );
+    expect(calls.onFiles).toHaveBeenCalledWith("", [chosen], false);
+  });
+
+  it("says a file under no page could not be sent", async () => {
+    const { port } = memoryFiles();
+    port.startUpload = () => Promise.reject(new Error("refused"));
+    tree({ files: port });
+
+    sendToFolder({ files: port, signedIn: undefined }, "", [
+      new File(["a"], "lost.txt"),
+    ]);
+
+    expect(
+      await screen.findByRole("button", { name: /file\.retry/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("lost.txt")).toBeInTheDocument();
+  });
+
+  it("makes a folder from the foot", () => {
+    const calls = tree();
+    fireEvent.click(screen.getByRole("button", { name: "newFolder" }));
     expect(calls.onNewFolder).toHaveBeenCalledWith(null);
   });
 });

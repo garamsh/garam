@@ -164,7 +164,7 @@ test("opens on the pages changed last, its column holding the pages alone", asyn
   expect(await row("Readme")).toBeTruthy();
   const column = within(screen.getByRole("navigation", { name: "You" }));
   // The one + stands on the "Pages" title line.
-  expect(column.getAllByRole("button", { name: "New page" })).toHaveLength(1);
+  expect(column.getAllByRole("button", { name: "Make" })).toHaveLength(1);
   expect(column.queryByRole("button", { name: "Trash" })).toBeNull();
   expect(screen.queryByText("Stored on this PC")).toBeNull();
 });
@@ -1794,6 +1794,20 @@ test("a page of one's own is saved as a template and leaves its parent's alone",
   expect(await screen.findByText("Saved as a template")).toBeTruthy();
   expect(save).toHaveBeenCalledWith("n-Notes/Monday");
   expect((await space.pages.get("n-Notes")).sheet.template).toBe("Kept");
+});
+
+test("a blank page of one's own offers the templates saved there", async () => {
+  const space = fakeCowork([
+    coworkNode("Visit", NodeType.NodePage, { body: "Agenda" }),
+    coworkNode("Blank", NodeType.NodePage, { name: "" }),
+  ]);
+  await space.pages.saveTemplate("n-Visit");
+  show(space)({ id: "n-Blank" });
+
+  const list = await screen.findByRole("region", { name: "My templates" });
+  expect(
+    await within(list).findByRole("button", { name: "Visit" }),
+  ).toBeTruthy();
 });
 
 test("a page in the trash is not offered to be saved as a template", async () => {

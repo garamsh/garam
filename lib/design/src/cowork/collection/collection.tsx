@@ -301,6 +301,7 @@ export function Collection({
         {cards && (
           <Cards
             items={shown}
+            counts={counts}
             fresh={fresh}
             done={props.done}
             actions={actions}

@@ -14,6 +14,7 @@ import {
 import { pageTitle } from "./title";
 import { LitAbove } from "./lit-above";
 import {
+  useCallback,
   useContext,
   type ComponentType,
   type KeyboardEvent,
@@ -31,7 +32,8 @@ import {
 import { cn } from "../../lib/utils";
 import { droppedFiles } from "../files/folder-uploads";
 import { useKeeps } from "../files/use-keeps";
-import { useUploads } from "../files/upload";
+import { SendingLine } from "../files/sending-line";
+import { uploadsOf, useUploads } from "../files/upload";
 import { useLongPress } from "../../hooks/use-long-press";
 import { reveal } from "../env/design";
 import { useDesign, useEnv, useT } from "../env/env";
@@ -167,6 +169,11 @@ export function PageTree({
   // The folder whose + asked for files.
   const chooser = useRef<HTMLInputElement>(null);
   const chosenFor = useRef("");
+  // Asks for files to go into `into`, the top where that is empty.
+  const choose = useCallback((into: string) => {
+    chosenFor.current = into;
+    chooser.current?.click();
+  }, []);
 
   const move = (id: string, parent: string | null, before: string | null) =>
     onMove({
@@ -738,12 +745,14 @@ export function PageTree({
       </ul>
     );
 
-  const makeEntries = (p: Page): MenuEntry[] => [
+  // What + offers, on a folder's line and on the line over the pages
+  // under none.
+  const makeEntries = (parent: string | null): MenuEntry[] => [
     {
       id: "newPage",
       label: t("section.newPage"),
       icon: FileTextIcon,
-      run: () => onNewPage(p.id),
+      run: () => (parent ? onNewPage(parent) : sections.onNewTop()),
     },
     ...(sections.onNewFolder
       ? [
@@ -751,7 +760,7 @@ export function PageTree({
             id: "newFolder",
             label: t("newFolder"),
             icon: FolderIcon,
-            run: () => sections.onNewFolder!(p.id),
+            run: () => sections.onNewFolder!(parent),
           },
         ]
       : []),
@@ -761,10 +770,7 @@ export function PageTree({
             id: "upload",
             label: t("section.upload"),
             icon: UploadIcon,
-            run: () => {
-              chosenFor.current = p.id;
-              chooser.current?.click();
-            },
+            run: () => choose(parent ?? ""),
           },
         ]
       : []),
@@ -778,7 +784,7 @@ export function PageTree({
     const mark = drop?.id === p.id ? drop.where : null;
     const more: MenuEntry[] = [
       // What + offers stands here too, for the keyboard.
-      ...(editable ? makeEntries(p) : []),
+      ...(editable ? makeEntries(p.id) : []),
       {
         id: "up",
         label: t("moveUp"),
@@ -863,7 +869,7 @@ export function PageTree({
             e.preventDefault();
           }}
           fold={{ open: unfolded, toggle: () => toggle(p) }}
-          add={editable ? makeEntries(p) : undefined}
+          add={editable ? makeEntries(p.id) : undefined}
           more={more}
           menu={
             menuFor === p.id ? "more" : menuFor === `+${p.id}` ? "add" : null
@@ -913,8 +919,9 @@ export function PageTree({
               if (e.target === e.currentTarget && walk(e)) e.preventDefault();
             }}
             label={t("pages")}
-            addLabel={t("section.newPage")}
-            onAdd={sections.mayCreate ? sections.onNewTop : undefined}
+            add={sections.mayCreate ? makeEntries(null) : undefined}
+            menu={menuFor === "+" ? "add" : null}
+            setMenu={(which) => setMenuFor(which ? "+" : null)}
             onDragOver={(e) => {
               if (!dragging) return;
               if (!part(pages[dragging]) && pages[dragging].parent === null)
@@ -933,6 +940,13 @@ export function PageTree({
           </ul>
         </li>
       </ul>
+      {/* A folder says on its own page what is on its way into it; the
+          pages under none have no page, so their files stand here. */}
+      {sendings
+        .filter((s) => s.host === "")
+        .map((s) => (
+          <SendingLine key={s.key} s={s} uploads={uploadsOf(files!)} />
+        ))}
       {sections.mayCreate && sections.onNewFolder && (
         <button
           type="button"

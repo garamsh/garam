@@ -282,8 +282,8 @@ func Cases() []Case {
 
 		{Requirement: "CONF-1", Name: "a confined Bot that names its hosts is admitted", Admit: true,
 			Manifest: agent("confined: true") + "  permissions: {egress: [{host: api.anthropic.com}]}\n"},
-		{Requirement: "CONF-1", Name: "a confined Bot that names no host is refused", Manifest: agent("confined: true")},
-		{Requirement: "CONF-1", Name: "a confined Bot whose permissions name no host is refused",
+		{Requirement: "CONF-1", Name: "a confined Bot that names no host is admitted", Admit: true, Manifest: agent("confined: true")},
+		{Requirement: "CONF-1", Name: "a confined Bot whose egress is empty is admitted", Admit: true,
 			Manifest: agent("confined: true") + "  permissions: {egress: []}\n"},
 		{Requirement: "CONF-1", Name: "a confined Bot with a screen is refused",
 			Manifest: agent("confined: true") + "  permissions: {egress: [{host: api.anthropic.com}]}\n  screenTargets:\n  - {kind: browser, enabled: true}\n"},

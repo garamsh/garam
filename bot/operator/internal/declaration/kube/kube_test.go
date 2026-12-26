@@ -104,6 +104,24 @@ func TestApply_RemovesWhatALaterGenerationDropsFromAnObjectItCreated(t *testing.
 	})
 }
 
+func TestApply_AConfinedBotLeftWithNoHostIsTakenAndItsOldHostGoes_CONF1(t *testing.T) {
+	confined := func(ns string, hosts ...string) *unstructured.Unstructured {
+		o := bot(t, ns, "mira", hosts...)
+		require.NoError(t, unstructured.SetNestedField(o.Object, true, specKey, "agent", "confined"))
+		return o
+	}
+	ns := namespace(t)
+	objects := started(t, cfg, ns)
+	require.NoError(t, objects.Create(context.Background(), confined(ns, "example.org")))
+
+	require.NoError(t, objects.Apply(context.Background(), confined(ns), heldAs(t, objects, ns, "mira", present)))
+
+	got := &botv1.Bot{}
+	require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: "mira"}, got))
+	assert.True(t, got.Spec.Agent.Confined)
+	assert.Empty(t, got.Spec.Permissions.Egress)
+}
+
 func TestApply_RevertsAHandEdit(t *testing.T) {
 	t.Run("a field another manager changed", func(t *testing.T) {
 		ns := namespace(t)

@@ -52,15 +52,6 @@ var rules = map[string]func(self any) bool{
 
 		return len(text) <= 65536
 	},
-	"!has(self.agent.confined) || !self.agent.confined || (has(self.permissions) && has(self.permissions.egress) && self.permissions.egress.size() > 0)": func(self any) bool {
-		object, _ := self.(map[string]any)
-		agent, _ := object["agent"].(map[string]any)
-		confined, _ := agent["confined"].(bool)
-		permissions, _ := object["permissions"].(map[string]any)
-		egress, _ := permissions["egress"].([]any)
-
-		return !confined || len(egress) > 0
-	},
 	"!has(self.agent.confined) || !self.agent.confined || !has(self.screenTargets) || self.screenTargets.size() == 0": func(self any) bool {
 		object, _ := self.(map[string]any)
 		agent, _ := object["agent"].(map[string]any)

@@ -7,7 +7,8 @@
 > ADR 0108 decision 5 and the chart's `tokenBroker.services` of its
 > decision 1, operator ADR 0120 decisions 1 to 3 where they name the
 > `EgressRoute`, operator ADR 0099 decision 1 where garam is on, and bot
-> ADR 0047 where it names the `BotPool`
+> ADR 0047 where it names the `BotPool`, and bot ADR 0115 decision 5
+> where it refuses a confined bot that names no host
 > Date: 2026-12-26
 
 garam-server ADR 0431 decides garam-server's part. The wire is

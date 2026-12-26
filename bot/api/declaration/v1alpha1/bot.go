@@ -26,7 +26,6 @@ type Bot struct {
 
 // BotSpec is the declared state of a Bot.
 //
-// +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || (has(self.permissions) && has(self.permissions.egress) && self.permissions.egress.size() > 0)",message="a confined bot names the hosts it reaches"
 // +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || !has(self.screenTargets) || self.screenTargets.size() == 0",message="a confined bot works at no screen"
 // +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || !has(self.permissions) || !has(self.permissions.internet) || self.permissions.internet != 'Open'",message="a confined bot reaches the hosts it names alone"
 // +kubebuilder:validation:XValidation:rule="(has(self.agent.confined) && self.agent.confined) == (has(oldSelf.agent.confined) && oldSelf.agent.confined)",message="whether a bot is confined does not change: make another bot"
@@ -291,7 +290,8 @@ type Permissions struct {
 	// +kubebuilder:validation:MaxItems=64
 	Secrets []SecretKeyRef `json:"secrets,omitempty"`
 
-	// Egress are the hosts the bot may reach, each named once.
+	// Egress are the hosts the bot may reach, each named once. A confined bot, and one whose Internet is
+	// Listed, reaches no other, and so none where Egress names none (CONF-1, INET-1).
 	// +optional
 	// +listType=map
 	// +listMapKey=host

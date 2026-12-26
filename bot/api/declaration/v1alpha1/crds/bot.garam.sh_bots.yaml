@@ -124,8 +124,9 @@ spec:
                   bot acts.
                 properties:
                   egress:
-                    description: Egress are the hosts the bot may reach, each named
-                      once.
+                    description: |-
+                      Egress are the hosts the bot may reach, each named once. A confined bot, and one whose Internet is
+                      Listed, reaches no other, and so none where Egress names none (CONF-1, INET-1).
                     items:
                       description: EgressPermission is one host the bot may reach.
                       properties:
@@ -623,10 +624,6 @@ spec:
             - persona
             type: object
             x-kubernetes-validations:
-            - message: a confined bot names the hosts it reaches
-              rule: '!has(self.agent.confined) || !self.agent.confined || (has(self.permissions)
-                && has(self.permissions.egress) && self.permissions.egress.size()
-                > 0)'
             - message: a confined bot works at no screen
               rule: '!has(self.agent.confined) || !self.agent.confined || !has(self.screenTargets)
                 || self.screenTargets.size() == 0'

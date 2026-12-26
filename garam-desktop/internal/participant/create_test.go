@@ -264,19 +264,19 @@ func TestCreateBot_RefusesABotOnAnEngineWithNoHostsWhenGivenNone(t *testing.T) {
 	daemon := &bots{held: map[string]bool{}}
 	s := serviceOver(t, daemon)
 
-	_, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira", Harness: "opencode"})
+	_, err := s.CreateBot(t.Context(), participant.NewBot{Name: "Mira", Harness: "pi"})
 	require.ErrorIs(t, err, participant.ErrNoHosts)
 	assert.Empty(t, daemon.declared, "a bot that could reach no model is not declared")
 
 	bot, err := s.CreateBot(t.Context(), participant.NewBot{
-		Name: "Mira", Harness: "opencode", Internet: []string{"openrouter.ai"},
+		Name: "Mira", Harness: "pi", Internet: []string{"openrouter.ai"},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, "opencode", bot.Harness)
-	assert.Equal(t, "opencode", daemon.declared[0].Harness, "the Bot is declared on the engine chosen")
+	assert.Equal(t, "pi", bot.Harness)
+	assert.Equal(t, "pi", daemon.declared[0].Harness, "the Bot is declared on the engine chosen")
 	all, err := s.List(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, "opencode", all[0].Harness, "the hub keeps the engine with the bot")
+	assert.Equal(t, "pi", all[0].Harness, "the hub keeps the engine with the bot")
 }
 
 func TestRetire_RemovesTheBotAndKeepsTheParticipant(t *testing.T) {

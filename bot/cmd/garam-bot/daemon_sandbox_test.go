@@ -108,11 +108,10 @@ func TestHostEngines_NameThePersonsOwnFolderOfEachEngine(t *testing.T) {
 		assert.Equal(t, []string{defaultSandboxACPEntrypoint, h}, e.Entrypoint)
 	}
 	assert.Equal(t, filepath.Join(home, ".codex"), engines["codex"].LoginDir, "what the records of earlier runs are copied from")
-	assert.Empty(t, engines["opencode"].LoginDir, "no folder, no login")
 	assert.Empty(t, engines["antigravity"].LoginDir, "its login is in the OS keyring")
 
 	cfg.loginsDir = filepath.Join(home, "logins")
-	assert.Equal(t, filepath.Join(home, ".local", "share", "opencode"), hostEngines(cfg)["opencode"].LoginDir, "looked for while a Bot waits")
+	assert.Equal(t, filepath.Join(home, ".codex"), hostEngines(cfg)["codex"].LoginDir)
 	assert.Empty(t, hostEngines(cfg)["antigravity"].LoginDir)
 
 	cfg.userLoginDir = ""
@@ -121,20 +120,20 @@ func TestHostEngines_NameThePersonsOwnFolderOfEachEngine(t *testing.T) {
 	}
 }
 
-func TestHostEngines_FindOpencodesLoginFolderBelowXDGDataHome(t *testing.T) {
+func TestHostEngines_NameNoFolderOfThePersonsForOpencode(t *testing.T) {
 	home, data := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
-	inHome, inData := filepath.Join(home, ".local", "share", "opencode"), filepath.Join(data, "opencode")
-	require.NoError(t, os.MkdirAll(inHome, 0o700))
-	require.NoError(t, os.MkdirAll(inData, 0o700))
-	cfg := daemonConfig{userLoginDir: filepath.Join(home, ".claude"), sandbox: sandboxConfig{acpEntrypoint: defaultSandboxACPEntrypoint}}
-
-	t.Setenv("XDG_DATA_HOME", data)
-	assert.Equal(t, inData, hostEngines(cfg)["opencode"].LoginDir, "the data folder the person moved is where opencode keeps its login")
-
-	// The control: with no XDG_DATA_HOME the folder is the one below the home, as before.
-	t.Setenv("XDG_DATA_HOME", "")
-	assert.Equal(t, inHome, hostEngines(cfg)["opencode"].LoginDir)
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".codex"), 0o700))
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".local", "share", "opencode"), 0o700))
+	require.NoError(t, os.MkdirAll(filepath.Join(data, "opencode"), 0o700))
+	for _, loginsDir := range []string{"", filepath.Join(home, "logins")} {
+		for _, xdg := range []string{"", data} {
+			t.Setenv("XDG_DATA_HOME", xdg)
+			engines := hostEngines(daemonConfig{userLoginDir: filepath.Join(home, ".claude"), loginsDir: loginsDir})
+			assert.Empty(t, engines["opencode"].LoginDir)
+			assert.NotEmpty(t, engines["codex"].LoginDir, "control: the person's folders are looked for")
+		}
+	}
 }
 
 func TestDaemonOptions_ReportsDeveloperModeOnlyWhereTheHostSandboxIsLinked(t *testing.T) {

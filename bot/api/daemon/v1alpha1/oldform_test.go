@@ -47,6 +47,51 @@ func TestBot_KeepsTheOldFormOverJSON(t *testing.T) {
 	assert.Equal(t, "standard", bot.OldForm.Classes["home"], "a copy is changed alone")
 }
 
+// A string of a Bot may hold any character its schema takes, written escaped where YAML takes it no
+// other way.
+func TestParseObject_TakesEveryCharacterAndPutsItBack(t *testing.T) {
+	var every strings.Builder
+	every.WriteString("\t\n\r")
+	for r := ' '; r <= 0x10ffff; r++ {
+		if r == 0x7f {
+			// The schema refuses it, as the other control characters of ASCII.
+			continue
+		}
+		if r < 0xd800 || r >= 0xe000 && r < 0x10000 || r&0xffff >= 0xfff0 {
+			every.WriteRune(r)
+		}
+	}
+	bot := func(soul string) []byte {
+		document, err := v1alpha1.MarshalDocument(map[string]any{
+			"apiVersion": "bot.garam.sh/v1alpha1", "kind": "Bot", "metadata": map[string]any{"name": "mira"},
+			"spec": map[string]any{
+				"persona": map[string]any{"role": "Helper", "soul": soul}, "agent": map[string]any{"harness": "claude-code"},
+				"pool": "team",
+			},
+		})
+		require.NoError(t, err)
+
+		return document
+	}
+	var chunks []string
+	for runes := []rune(every.String()); len(runes) > 0; {
+		n := min(1000, len(runes))
+		chunks, runes = append(chunks, string(runes[:n])), runes[n:]
+	}
+	for _, soul := range chunks {
+		value, form, err := v1alpha1.ParseObject(bot(soul))
+		require.NoError(t, err)
+		require.Equal(t, soul, value.(*declaration.Bot).Spec.Persona.Soul)
+		written, err := json.Marshal(value)
+		require.NoError(t, err)
+		written, err = form.Put(written)
+		require.NoError(t, err)
+		again, _, err := v1alpha1.ParseObject(written)
+		require.NoError(t, err)
+		require.Equal(t, soul, again.(*declaration.Bot).Spec.Persona.Soul)
+	}
+}
+
 func specOf(t *testing.T, document []byte) string {
 	t.Helper()
 	var object struct {

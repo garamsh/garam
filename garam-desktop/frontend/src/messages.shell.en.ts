@@ -401,6 +401,16 @@ export const shellEn = {
     "The teams are set, but the bot could still be given rights of a team the seat left. Try again.",
   "error.organization.registration_none":
     "The organization keeps no such registration.",
+  "error.organization.skill_changed":
+    "This skill changed since you read it. Look again.",
+  "error.organization.skill_too_many":
+    "No more skills can be switched on. Switch one off first.",
+  "error.organization.skill_page_exists":
+    "Its page is still there, so the skill is not deleted.",
+  "error.organization.skill_text":
+    "This page cannot be applied. It is empty or too long, or its title is missing or too long.",
+  "error.organization.skill_line":
+    "Line {line} holds a character that cannot be seen or turns the text around.",
   "error.organization.unanswered":
     "garam did not answer, so this may have been done. Look before you try again.",
   "error.organization.other_account":

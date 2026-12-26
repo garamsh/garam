@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "조직과 인원 계획"
+  en: "Organization planning"
+summary:
+  ko: "필요한 인원과 팀 구조를 따져 계획을 세웁니다"
+  en: "Plans headcount and how teams are arranged"
+categories: [docs, research]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: human-resources/skills/org-planning
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

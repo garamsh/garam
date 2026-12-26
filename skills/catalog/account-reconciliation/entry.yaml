@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "계정 대사"
+  en: "Account reconciliation"
+summary:
+  ko: "장부 잔액을 보조 장부나 은행 내역과 맞춰 차이를 찾습니다"
+  en: "Matches ledger balances to subledgers and bank statements and finds the gaps"
+categories: [docs]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: finance/skills/reconciliation
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

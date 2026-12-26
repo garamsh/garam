@@ -75,6 +75,10 @@ type Seat struct {
 	PC        *PC       `json:"pc"`
 	Since     time.Time `json:"since"`
 	RemovedAt time.Time `json:"removedAt"`
+	// SkillsWaiting is how many of the organization's skills wait for
+	// the member to accept them for the seat's bot (ADR-0429), zero
+	// where garam says none.
+	SkillsWaiting int `json:"skillsWaiting"`
 }
 
 // Running is the version the seat's bot runs with.

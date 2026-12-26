@@ -1,6 +1,9 @@
 import { useHanded } from "@garam/design/hooks/use-handed";
 import { InboxGroupHeading, InboxRule } from "@garam/design/components/inbox";
 import { SeatApplication } from "@garam/design/seats/application";
+import { SeatSkills } from "@garam/design/skills/accept";
+import { SkillsProvider } from "@garam/design/skills/env";
+import { SkillsWaitingRow } from "@garam/design/skills/waiting-row";
 import { InboxTabs } from "@garam/design/inbox/heading";
 import { InboxEmpty, NoticeList } from "@garam/design/inbox/notice-list";
 import {
@@ -72,6 +75,7 @@ import {
   SEATS_CHANGED,
 } from "./applications";
 import { seatsPort, useSeatsEnv } from "./seatsPort";
+import { seatSkillsPort, useSkillsEnv } from "./skillsPort";
 import {
   ChatRow,
   Compose,
@@ -158,6 +162,8 @@ type Notice =
   | { cowork: document.TaskNotice }
   | { orgMail: OrgMail }
   | { seat: SeatView }
+  // The organization's skills that wait for the owner of a seat's bot.
+  | { skills: SeatView }
   | { application: Application };
 
 const noticeKey = (notice: Notice) =>
@@ -175,11 +181,13 @@ const noticeKey = (notice: Notice) =>
               ? `orgMail:${notice.orgMail.id}`
               : "seat" in notice
                 ? `seat:${seatKey(notice.seat)}`
-                : "application" in notice
-                  ? `application:${notice.application.org}/${notice.application.seat.id}`
-                  : "cowork" in notice
-                    ? `cowork:${notice.cowork.org ?? ""}/${notice.cowork.id}`
-                    : `answer:${notice.answer.with}`;
+                : "skills" in notice
+                  ? `skills:${seatKey(notice.skills)}`
+                  : "application" in notice
+                    ? `application:${notice.application.org}/${notice.application.seat.id}`
+                    : "cowork" in notice
+                      ? `cowork:${notice.cowork.org ?? ""}/${notice.cowork.id}`
+                      : `answer:${notice.answer.with}`;
 
 const needsYou = (notice: Notice) =>
   !("answer" in notice) && !("orgMail" in notice) && !("cowork" in notice);
@@ -218,7 +226,7 @@ const reasonOf = (notice: Notice): Reason =>
           ? "orgMail"
           : "cowork" in notice
             ? "cowork"
-            : "seat" in notice || "application" in notice
+            : "seat" in notice || "skills" in notice || "application" in notice
               ? "seat"
               : "answer";
 
@@ -457,6 +465,14 @@ function InboxOf({
     [keeper, account],
   );
   const calls = cowork?.tasks;
+  const skillsEnv = useSkillsEnv();
+  const seatSkills = useMemo(
+    () =>
+      cowork?.skills && account
+        ? seatSkillsPort(cowork.skills, account)
+        : undefined,
+    [cowork, account],
+  );
   const alone = useOrgsAlone(
     useCallback(
       async (org: string): Promise<OrgPart> => {
@@ -592,6 +608,11 @@ function InboxOf({
         ...(seatsRead.data ?? [])
           .filter(seatWaits)
           .map((one) => ({ seat: one })),
+        ...(seatSkills
+          ? (seatsRead.data ?? [])
+              .filter((one) => one.skillsWaiting > 0)
+              .map((one) => ({ skills: one }))
+          : []),
         ...(applications.data?.list ?? []).map((one) => ({
           application: one,
         })),
@@ -684,6 +705,7 @@ function InboxOf({
           ("cowork" in one && one.cowork.org === only) ||
           ("orgMail" in one && one.orgMail.organization === only) ||
           ("seat" in one && one.seat.organization === only) ||
+          ("skills" in one && one.skills.organization === only) ||
           ("application" in one && one.application.org === only),
       )
     : notices;
@@ -810,11 +832,13 @@ function InboxOf({
                 ? one.orgMail.organization
                 : "seat" in one
                   ? one.seat.organization
-                  : "application" in one
-                    ? one.application.org
-                    : "cowork" in one
-                      ? one.cowork.by.id
-                      : one.answer.with;
+                  : "skills" in one
+                    ? one.skills.organization
+                    : "application" in one
+                      ? one.application.org
+                      : "cowork" in one
+                        ? one.cowork.by.id
+                        : one.answer.with;
   const noticeFrom = (one: Notice) => {
     const id = noticeSender(one);
     if ("cowork" in one) {
@@ -831,7 +855,7 @@ function InboxOf({
         ),
       };
     }
-    if ("seat" in one || "application" in one) {
+    if ("seat" in one || "skills" in one || "application" in one) {
       const name = organizations.get(id) ?? id;
       return {
         sender: name,
@@ -1085,8 +1109,26 @@ function InboxOf({
         threads.length === 0 &&
         (!mine || (noticesRead && notices.length === 0));
 
+  // A seat's bot by the name the owner knows it by.
+  const botAt = (seat: SeatView) =>
+    ownBots.find((one) => one.id === seat.bot)?.name ?? seat.terms.name;
   const noticeRow = (one: Notice) => {
     const shownAs = noticeFrom(one);
+    if ("skills" in one)
+      return (
+        <SkillsProvider env={skillsEnv}>
+          <SkillsWaitingRow
+            current={selected === noticeKey(one) && !composing}
+            open={(pointer) => openNotice(one, pointer)}
+            more={t("inbox.more.row")}
+            bot={botAt(one.skills)}
+            count={one.skills.skillsWaiting}
+            organization={shownAs.sender}
+            reason={t(reasonWord(one))}
+            mark={t("inbox.needs")}
+          />
+        </SkillsProvider>
+      );
     const at =
       "ask" in one
         ? one.ask.askedAt
@@ -1672,6 +1714,24 @@ function InboxOf({
                     dispatchEvent(new Event(TASK_CHANGED));
                   }}
                 />
+              )}
+              {"skills" in notice && seatSkills && (
+                <SkillsProvider env={skillsEnv}>
+                  <SeatSkills
+                    key={noticeKey(notice)}
+                    port={seatSkills}
+                    org={notice.skills.organization}
+                    seat={notice.skills.id}
+                    bot={botAt(notice.skills)}
+                    done={() => {
+                      seatsRead.refresh();
+                      dispatchEvent(new Event(SEATS_CHANGED));
+                      // The count beside the menu is read again with
+                      // it.
+                      dispatchEvent(new Event(TASK_CHANGED));
+                    }}
+                  />
+                </SkillsProvider>
               )}
               {"answer" in notice && <Answer last={notice.answer.last} />}
               {"cowork" in notice && (

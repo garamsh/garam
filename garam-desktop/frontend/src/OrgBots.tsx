@@ -142,6 +142,16 @@ function Bots({
         }}
       />
     );
+  // How many of the organization's skills wait to be accepted for the
+  // bot in its seat (ADR-0429); the Inbox is where they are read.
+  const waitingSkills = (bot: string) => {
+    const count = (seats.data ?? []).find(
+      (s) => s.organization === org.id && s.bot === bot,
+    )?.skillsWaiting;
+    return count ? (
+      <p className="text-sm">{t("skills.inbox", { count: String(count) })}</p>
+    ) : null;
+  };
   const done = () => {
     refresh();
     botsChanged();
@@ -225,6 +235,7 @@ function Bots({
           chat={() => chat(bot.name)}
         >
           {moveHere(elsewhere.find((s) => s.bot === bot.name))}
+          {waitingSkills(bot.name)}
           <h3 className="text-sm font-semibold">{org.name}</h3>
           {registration ? (
             <RegistrationCard

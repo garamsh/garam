@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "사용자 조사"
+  en: "User research"
+summary:
+  ko: "인터뷰와 조사의 계획을 세우고 결과를 읽습니다"
+  en: "Plans interviews and studies and reads what they found"
+categories: [design, research]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: design/skills/user-research
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

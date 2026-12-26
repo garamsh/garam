@@ -92,11 +92,13 @@ unit is responsible for.
   generated from `api/`.
 - `lib/session/` — the person's session the CLI and the desktop app
   share.
+- `lib/skilltext/` — the rules of a skill's text.
 - `lib/grn/` and `lib/errorx/` — the identifier and the typed errors.
 - `lib/pluginregistry/` — a workspace plugin's versions and garam's
   default plugin list.
 - `lib/design/` — the design package the web pages share, and the
   Cowork screens both apps mount.
+- `skills/` — garam's list of public skills.
 - `packaging/` — the `garam` package.
 
 ## Core abstractions

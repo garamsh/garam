@@ -72,6 +72,7 @@ function show(
         finding={false}
         retry={() => {}}
         setFinding={() => {}}
+        openPage={() => {}}
         account={{
           signedIn: true,
           person: { id: "grn:user:sam", name: "Sam", orgs: [] },

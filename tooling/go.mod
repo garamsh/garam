@@ -1,8 +1,8 @@
 // The repository's Go tools (#3014). The tool directives every module's
 // Makefile runs through `go tool` (tooling/make/go.mk, tooling/Makefile)
-// are declared here; go.work makes them every module's. This module
-// holds no package: its go.sum records each tool's version and
-// Dependabot's gomod ecosystem proposes their bumps.
+// are declared here; go.work makes them every module's. Its go.sum
+// records each tool's version and Dependabot's gomod ecosystem
+// proposes their bumps. Its one program is skills-catalog/.
 module github.com/garamsh/garam/tooling
 
 go 1.27.4
@@ -15,9 +15,16 @@ tool (
 )
 
 require (
+	github.com/garamsh/garam/lib/skilltext v0.0.0-00010101000000-000000000000
+	github.com/stretchr/testify v1.12.1
+	go.yaml.in/yaml/v3 v3.0.6
+)
+
+require (
 	github.com/bmatcuk/doublestar/v4 v4.10.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/fatih/color v1.19.0 // indirect
+	github.com/garamsh/garam/lib/errorx v0.0.0-00010101000000-000000000000 // indirect
 	github.com/getkin/kin-openapi v0.153.0 // indirect
 	github.com/go-openapi/jsonpointer v1.0.2 // indirect
 	github.com/google/renameio/v2 v2.0.2 // indirect
@@ -46,6 +53,9 @@ require (
 )
 
 replace (
+	github.com/garamsh/garam/lib/errorx => ../lib/errorx
+	github.com/garamsh/garam/lib/skilltext => ../lib/skilltext
+
 	// actionlint 1.7.12, the newest release, compiles only against
 	// go.yaml.in/yaml/v4's pre-4.0.0 API, while oapi-codegen 2.9.0
 	// raises kin-openapi to v0.153.0, which needs v4.0.0. Hold both at

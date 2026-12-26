@@ -105,6 +105,12 @@ export function InboxSeat({
         accept={accept}
         decline={decline}
       />
+      {/* Accepted apart from the terms, on its own row of the Inbox. */}
+      {seat.skillsWaiting > 0 && (
+        <p className="text-sm">
+          {t("skills.inbox", { count: String(seat.skillsWaiting) })}
+        </p>
+      )}
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {t("seat.failed", { reason: failure })}

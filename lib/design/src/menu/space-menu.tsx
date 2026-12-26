@@ -11,7 +11,6 @@ import {
   NotebookTextIcon,
   PlusIcon,
   SearchIcon,
-  SettingsIcon,
   UsersIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -40,7 +39,7 @@ import { type MenuPlace, Place } from "./place";
 import type { Word } from "./words";
 
 export type MenuKey =
-  "chat" | "inbox" | "bots" | "documents" | "teams" | "cowork" | "admin";
+  "chat" | "inbox" | "bots" | "documents" | "teams" | "cowork";
 
 export const MENU_WORDS: Record<MenuKey, Word> = {
   chat: "menu.chat",
@@ -49,7 +48,6 @@ export const MENU_WORDS: Record<MenuKey, Word> = {
   documents: "menu.documents",
   teams: "menu.teams",
   cowork: "menu.cowork",
-  admin: "menu.admin",
 };
 
 // The icon set of mockup 14's icon board: Lucide, one stroke. The
@@ -61,7 +59,6 @@ export const MENU_ICONS: Record<MenuKey, LucideIcon> = {
   documents: FileIcon,
   teams: UsersIcon,
   cowork: NotebookTextIcon,
-  admin: SettingsIcon,
 };
 
 export interface MenuRow extends MenuPlace {

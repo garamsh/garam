@@ -1,0 +1,51 @@
+name: skills-catalog
+
+# Action pins take the form ci.yml states.
+
+# ADR-0431 decision 6: the list of public skills is published when a
+# change to it is merged into dev, so a skill is added or taken off
+# without a release of any app. The storage key is a secret of the
+# environment `skills-catalog`, which only dev may use, and which holds
+# no signing key. The storage itself is repository variables, as in
+# release.yml.
+on:
+  push:
+    branches: [dev]
+    paths: ["skills/catalog/**"]
+
+permissions: read-all
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: skills-catalog
+    # One writer at a time, each in turn, so the list left published is
+    # the newest.
+    concurrency:
+      group: skills-catalog
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tooling/record-runner-image.sh
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tooling/go.mod
+          cache: false
+      - run: go run ./tooling/skills-catalog build skills/catalog "$RUNNER_TEMP/catalog.json"
+      - env:
+          RELEASES_ENDPOINT: ${{ vars.RELEASES_ENDPOINT }}
+          RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
+          RELEASES_PUBLIC: ${{ vars.RELEASES_PUBLIC }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASES_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASES_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          CLOUDFLARE_ZONE_ID: 378f17032f7b9e9dff2e35d933d217a6
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+        run: tooling/skills-catalog-publish.sh "$RUNNER_TEMP/catalog.json"

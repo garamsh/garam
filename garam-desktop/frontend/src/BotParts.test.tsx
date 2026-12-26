@@ -69,6 +69,8 @@ const mail: Automation = {
     unchecked: false,
     restart: false,
     checkKey: false,
+    address: "",
+    waiting: "",
   },
 };
 

@@ -78,6 +78,10 @@ type hub struct {
 	clock   clock
 	sender  sender
 	engines engines
+	// registered are the bots in an organization; unread fails reading
+	// them.
+	registered map[string]bool
+	unread     error
 	automation.Service
 }
 
@@ -121,7 +125,10 @@ func (h *hub) service() automation.Service {
 		h.t.Fatal(err)
 	}
 	participants := participant.NewService(sqlite.New(h.db), noDaemon{})
-	return automation.NewService(files, participants, &h.sender, &h.engines, func() time.Time { return h.clock.now })
+	return automation.NewService(files, participants, &h.sender, &h.engines, func() time.Time { return h.clock.now },
+		automation.WithRegistrations(func(_ context.Context, bot string) (bool, error) {
+			return h.registered[bot], h.unread
+		}))
 }
 
 // draft is an automation of mira on schedule that reads its inbox.

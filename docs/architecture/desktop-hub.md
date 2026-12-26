@@ -934,7 +934,7 @@ hub decides is how a bot reaches them:
   (ADR-0320 §Errata).
 - **A request from outside is read by a confined Bot**
   ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)).
-  Nothing sends such a message yet. It is an automation's firing that
+  It is an automation's firing that
   keeps the request apart from the owner's instruction, and
   `internal/outside` stands between delivery and the daemon so that the
   request never reaches the owner's bot.
@@ -956,9 +956,31 @@ hub decides is how a bot reaches them:
     day at most. Neither day ends anything in the first minutes after
     the app starts. A bot with no key it can come to run on does not
     wait for one.
-- **Decided, not built:** `webhook: true` takes the place of an
-  automation's schedule; garam-server takes the request and checks its
-  signature, and the PC fetches one at a time for each bot (ADR-0428).
+- **A request from outside starts an automation** whose spec says
+  `webhook: true` in place of a schedule (ADR-0428). garam takes the
+  request at the automation's address and checks its signature; the app
+  core makes and removes that address and fetches what waits. The screen
+  for it is not built.
+  - It allows outputs alone, and its bot is in no organization. The
+    webhooks of a bot that is in one are deleted at a start, at a
+    sign-in and as a registration is kept, where this PC made them, so
+    that a copy of another PC's files deletes none of its webhooks, and
+    a deletion that failed is tried again.
+  - The app looks when garam says a request waits, hourly without that,
+    and every few seconds while one waits for its bot to be free or able.
+    One at a time is given for each bot.
+  - A request is recorded as sent, sent, then taken from garam, which
+    drops its body as it is taken. A take that failed is made again
+    and nothing is sent twice. A send that failed for a passing reason
+    is made again; one too long for a message is taken, with the reason
+    in the automation's status.
+  - A request whose automation is off, or that came while it was, is
+    taken and not sent.
+  - A webhook whose automation file is gone at two looks in a row is
+    deleted; a file that cannot be read deletes nothing.
+  - Only a file the app named can be a webhook's.
+  - The secret is answered once, to the call that made it, and the PC
+    keeps none.
 - A bot's own permissions are the Bots screen's Permissions tab, served
   by `BotPermissionService` over `internal/permission/`: who holds a
   standing allow to chat with, mail and wake the bot, made or taken back

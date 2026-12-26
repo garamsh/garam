@@ -207,6 +207,13 @@ export const shellEn = {
     "A condition’s scope is the organization or anyone the message server can tell.",
   "error.automation.allow":
     "An allow list names tools and the outputs chat, mail, document and todo, and only an automation from before allows every tool.",
+  "error.automation.webhook_id":
+    "Only an automation made in the app can start from a request. Make a new one.",
+  "error.automation.webhook_bot":
+    "A bot in an organization cannot be used. Choose another bot.",
+  "error.automation.not_webhook":
+    "This automation is not started by a request from outside.",
+  "error.automation.unserved": "This cannot be used now. Try again later.",
   "error.automation.file":
     "This file holds no automation: it opens with a head between --- lines that names its bot.",
   "error.document.canvas": "This canvas can’t be read as pages of elements.",

@@ -8145,8 +8145,11 @@ paths:
         its place for its egress, or `DiskFull`, a Machine stopped
         because it filled its disk, which its manager starts once and
         stops again, saying the start was refused, while the disk is
-        still full; another reason is 409. A bot of
-        another organization and one that does not exist are both 404.
+        still full; another reason is 409. A bot whose place is not
+        known to carry interface 1 release 0.18.0, its latest report
+        naming an earlier one or none, answers 409
+        `cluster_update_needed` and nothing is written. A bot of another
+        organization and one that does not exist are both 404.
         Authorized as `iam:bot.read` on the organization, then
         `iam:bot.place` on the instance the bot is placed on, which the
         owner and administrator roles hold.
@@ -8209,17 +8212,20 @@ paths:
         Replaces the bot's `spec.plugins` with the list given, the next
         generation of its declaration (garam-bot ADR 0098). Each entry's
         tag is resolved to its manifest's digest now, so the declaration
-        names `<repository>@sha256:…` and keeps the tag as `version`, and
-        its `name` is the Feature id the plugin's config blob gives. A
-        reference that is not a built plugin answers 422, as does a
+        names `<repository>@sha256:…` and keeps the tag as `version`,
+        and its `name` is the Feature id the plugin's config blob gives.
+        A reference that is not a built plugin answers 422, as does a
         Feature named twice; a registry that cannot be reached answers
         503 and writes nothing. Only an organization's bot carries
         plugins. A list naming a plugin, for a bot whose place is not
         known to carry interface 1 release 0.15.0, answers 409
-        `plugins_unsupported` and writes nothing (`pluginsSupported`);
-        an empty list is taken. The bot's `workspaceStart` and
-        `workspaceRestart` are kept. Authorized as `iam:bot.read` on the organization, then
-        `iam:bot.place` on the instance the bot is placed on.
+        `plugins_unsupported` and writes nothing (`pluginsSupported`).
+        Any list, an empty one too, for a bot whose place is not known
+        to carry release 0.18.0 answers 409 `cluster_update_needed` and
+        writes nothing. The bot's `workspaceStart` and
+        `workspaceRestart` are kept. Authorized as `iam:bot.read` on the
+        organization, then `iam:bot.place` on the instance the bot is
+        placed on.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/botDeclaration'
@@ -8262,10 +8268,12 @@ paths:
         that do not name it. The place restarts each workspace once for
         the value, keeping its disk, and never on its own. A bot whose
         place is not known to carry interface 1 release 0.15.0 answers
-        409 `plugins_unsupported` and nothing is written. A bot of
-        another organization and one that does not exist are both 404.
-        Authorized as `iam:bot.read` on the organization, then
-        `iam:bot.place` on the instance the bot is placed on.
+        409 `plugins_unsupported`, and one not known to carry release
+        0.18.0 answers 409 `cluster_update_needed`; either way nothing
+        is written. A bot of another organization and one that does not
+        exist are both 404. Authorized as `iam:bot.read` on the
+        organization, then `iam:bot.place` on the instance the bot is
+        placed on.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/botDeclaration'
@@ -23578,13 +23586,14 @@ components:
             interface 1 release 0.15.0, whose definitions name
             `spec.plugins` and `spec.workspaceRestart` (bot ADR 0098):
             its latest report's `connector.definitions.release`
-            (cluster-connection REP-12) is that or later. A cluster with older
-            definitions refuses a Bot naming either
-            (SCH-3), so where this is false garam writes neither: setting
-            a plugin, asking a restart, and saving a declaration that
-            names either are refused 409 `plugins_unsupported`, and a
-            screen turns installing off. Setting an empty list, which
-            names no plugin, is still taken.
+            (cluster-connection REP-12) is that or later. A cluster with
+            older definitions refuses a Bot naming either (SCH-3), so
+            where this is false garam writes neither: setting a plugin,
+            asking a restart, and saving a declaration that names either
+            are refused 409 `plugins_unsupported`, and a screen turns
+            installing off. True does not say a write is taken: below
+            release 0.18.0 every write of a bot, an empty plugin list
+            included, is refused 409 `cluster_update_needed`.
         pluginsUnsupportedReason:
           type: string
           description: >-
@@ -24280,6 +24289,10 @@ components:
             that refuses writing a bot's plugins or a restart of its
             workspaces where its place is not known to carry interface 1
             release 0.15.0 (`BotPlugins.pluginsSupported`).
+            `cluster_update_needed`, on the 409 that refuses writing a bot,
+            its plugins, or a start or restart of its workspaces where its
+            place is not known to carry interface 1 release 0.18.0: a screen
+            says to update the cluster's connector.
             `bot_not_connected`, on the 503 that answers a call on a
             bot's workspace (its ports and their preview) where the
             cluster the bot is placed on holds no live channel now

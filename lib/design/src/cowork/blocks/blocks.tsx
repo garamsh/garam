@@ -69,6 +69,7 @@ import { AuthorMark, BlockLine } from "./block-line";
 import { CONTINUES, SHORTCUTS, TEXTUAL } from "./kinds";
 import { RowHandles } from "./row-handles";
 import { useDrag } from "./use-drag";
+import { pastedLines, usePick } from "./use-pick";
 
 // What the body does to the page around it: each call is one change
 // the app keeps through its port.
@@ -270,11 +271,35 @@ export function Blocks({
   };
 
   const root = useRef<HTMLDivElement>(null);
+  // Takes lines out. The caret goes to the end of the line above them,
+  // or of the one below where they were the first.
+  const removeLines = (ids: string[]) => {
+    const gone = (b: Block) => ids.includes(b.id);
+    const left = blocks.filter((b) => !gone(b));
+    if (!left.some(drawn)) left.push(block("p", viewer));
+    const near = [
+      ...blocks.slice(0, blocks.findIndex(gone)).reverse(),
+      ...blocks.slice(blocks.findLastIndex(gone) + 1),
+      left.at(-1)!,
+    ].find((b) => TEXTUAL.includes(b.type) && !gone(b));
+    drag.change(left);
+    if (near) focus(near.id, "end");
+  };
+  const pick = usePick({
+    root,
+    blocks,
+    seen,
+    readOnly,
+    titleOf: (id) => titleOf(id) ?? "",
+    change: (next) => drag.change(next),
+    remove: removeLines,
+  });
   const drag = useDrag({
     root,
     page: blocks === page.blocks ? page : { ...page, blocks },
     readOnly,
     viewer,
+    picked: pick.ids,
     setBlocks: set,
     focus: (id, at) => focus(id, at),
   });
@@ -743,6 +768,7 @@ export function Blocks({
         return;
       }
     }
+    if (pick.fromLine(b.id, e)) return;
     // The line's handle and checkbox are out of the Tab order: one Tab
     // stop a line. Ctrl+/ opens the handle's menu and Ctrl+Enter ticks
     // a to-do, from the line itself.
@@ -876,6 +902,22 @@ export function Blocks({
     next.splice(index + 1, 0, ...made);
     set(next);
     if (made.length) focus(made[made.length - 1].id, "end");
+  };
+
+  // Lines copied from a page come after this one, or in its place where
+  // it says nothing.
+  const pasteOwn = (b: Block, data: DataTransfer) => {
+    const made = pastedLines(data, viewer).filter(
+      (x) => x.type === "question" || drawn(x),
+    );
+    if (!made.length) return false;
+    const next = [...blocks];
+    const empty = b.type === "p" && b.text === "";
+    next.splice(blocks.indexOf(b) + (empty ? 0 : 1), empty ? 1 : 0, ...made);
+    drag.change(next);
+    const last = made.findLast((x) => TEXTUAL.includes(x.type));
+    if (last) focus(last.id, "end");
+    return true;
   };
 
   // Files dropped or pasted are sent, each shown after the line they
@@ -1064,6 +1106,7 @@ export function Blocks({
         }}
         onKey={(e) => onKey(b, index, e)}
         onPasteLines={(lines) => pasteLines(index, lines)}
+        onPasteOwn={(data) => pasteOwn(b, data)}
         onPasteFiles={
           takesFiles ? (chosen) => addFiles(chosen, b.id) : undefined
         }
@@ -1078,12 +1121,14 @@ export function Blocks({
       <Fragment key={b.id}>
         <div
           data-block={b.id}
+          data-picked={pick.ids.includes(b.id) || undefined}
           onDragOver={(e) => drag.over(e, b)}
           onDrop={(e) => drag.drop(e, b)}
           className={cn(
             "group/row relative -mx-1 rounded px-1 touch:pr-12",
             b.writing && "bot-line-in",
-            drag.line?.id === b.id && "opacity-40",
+            pick.ids.includes(b.id) && "bg-primary/15",
+            drag.line?.ids.includes(b.id) && "opacity-40",
             drag.line?.over === b.id &&
               (drag.line.side === "left"
                 ? "shadow-[-2px_0_0_0_var(--color-primary)]"
@@ -1098,7 +1143,11 @@ export function Blocks({
             <RowHandles
               b={b}
               menuOpen={menuFor === b.id}
-              setMenuOpen={(on) => setMenuFor(on ? b.id : null)}
+              setMenuOpen={(on) => {
+                // The menu is of its own line.
+                if (on) pick.clear();
+                setMenuFor(on ? b.id : null);
+              }}
               backToLine={() => {
                 const el = refs.current.get(b.id);
                 if (el && document.contains(el)) placeCaret(el, "end");
@@ -1116,20 +1165,7 @@ export function Blocks({
                 replace(b.id, tick ? { checked: !b.checked } : { type });
                 focus(b.id, "end");
               }}
-              remove={() => {
-                // The caret goes to the end of the line above, or of
-                // the one below where this was the first.
-                const keep =
-                  seen.length > 1 ? blocks : [...blocks, block("p", viewer)];
-                const left = keep.filter((x) => x.id !== b.id);
-                const near = [
-                  ...blocks.slice(0, index).reverse(),
-                  ...blocks.slice(index + 1),
-                ].find((x) => TEXTUAL.includes(x.type));
-                set(left);
-                if (seen.length === 1) focus(left.at(-1)!.id, "end");
-                else if (near) focus(near.id, "end");
-              }}
+              remove={() => removeLines([b.id])}
               onDragStart={(e) => drag.start(b.id, e)}
               top={
                 b.type === "h1"
@@ -1222,8 +1258,16 @@ export function Blocks({
   return (
     <div
       ref={root}
-      className="flex flex-col gap-0.5"
-      onDragEnd={drag.end}
+      tabIndex={-1}
+      className={cn(
+        "flex flex-col gap-0.5 outline-none focus-visible:ring-0",
+        pick.pulling && "select-none",
+      )}
+      onKeyDown={pick.onKey}
+      onDragEnd={() => {
+        drag.end();
+        pick.hold();
+      }}
       onDragOver={(e) => {
         drag.overGap(e);
         filesOver(e);
@@ -1235,6 +1279,11 @@ export function Blocks({
       onBlur={references.close}
     >
       {laid(rows)}
+      {pick.ids.length > 0 && (
+        <p role="status" className="sr-only">
+          {t("linesPicked", { n: pick.ids.length })}
+        </p>
+      )}
       {sendings
         .filter((s) => !seen.some((b) => b.id === s.after))
         .map(sendingLine)}

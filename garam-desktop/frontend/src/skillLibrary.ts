@@ -59,6 +59,7 @@ export const skillLibraryCore = {
     await SkillService.SwitchAll(id, on);
   },
   participants: async () => (await ParticipantService.Participants()) ?? [],
+  garamSkill: async () => await SkillService.GaramSkill(),
   ownBots: async (ids: string[]) => (await SkillService.OwnBots(ids)) ?? [],
   organizations: async () =>
     (await OrganizationService.Overview()).joined ?? [],

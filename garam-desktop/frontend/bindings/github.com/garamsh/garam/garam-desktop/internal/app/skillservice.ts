@@ -69,6 +69,14 @@ export function Edit(id: string, d: skill$0.Draft): $CancellablePromise<skill$0.
 }
 
 /**
+ * GaramSkill answers the text of garam's own skill, as hub serves it to
+ * every bot it gives skills (ADR-0433).
+ */
+export function GaramSkill(): $CancellablePromise<string> {
+    return $Call.ByID(1928075025);
+}
+
+/**
  * Give changes who the skill id reaches.
  */
 export function Give(id: string, t: skill$0.Target): $CancellablePromise<skill$0.Skill> {

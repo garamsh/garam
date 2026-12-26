@@ -27,7 +27,7 @@ const (
 // The names of the tools for the skills a bot is given.
 const (
 	ListSkills = tasktool.ListSkills
-	ReadSkill  = "read_skill"
+	ReadSkill  = tasktool.ReadSkill
 )
 
 // The names of the Cowork's tools.

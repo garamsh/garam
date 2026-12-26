@@ -65,15 +65,21 @@ func callSkills(ctx context.Context, skills Skills, name string, arguments json.
 		return Answer{}, err
 	}
 	listed, err := skills.List(ctx)
-	if err != nil {
+	// garam's own is read all the same, so a garam that answers no skills still lists it, and says that
+	// the others were not read.
+	unread := ""
+	switch {
+	case errors.Is(err, ErrSkillsNotAnswered):
+		unread = "the skills of your organization were not read: this garam does not answer them yet"
+	case errors.Is(err, ErrSkillsUnread):
+		unread = err.Error()
+	case err != nil:
 		return Answer{}, err
-	}
-	if listed == nil {
-		listed = []Skill{}
 	}
 	return structured(struct {
 		Skills []Skill `json:"skills"`
-	}{listed})
+		Unread string  `json:"unread,omitempty"`
+	}{withGaram(listed), unread})
 }
 
 func readSkill(ctx context.Context, skills Skills, arguments json.RawMessage) (Answer, error) {
@@ -87,6 +93,9 @@ func readSkill(ctx context.Context, skills Skills, arguments json.RawMessage) (A
 	id := strings.TrimSpace(a.Skill)
 	if id == "" || id == "." || id == ".." {
 		return Answer{}, errSkill
+	}
+	if id == tasktool.GaramSkill {
+		return once(Garam())
 	}
 	text, err := skills.Read(ctx, id)
 	if err != nil {

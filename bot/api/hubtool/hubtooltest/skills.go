@@ -13,6 +13,10 @@ import (
 
 const skill = "3f0c1a52-9d1e-4a7b-8f37-2c1e5b6a9d10"
 
+// garamEntry is garam's own skill as the list holds it.
+const garamEntry = `{"id":"garam","name":"garam","summary":"When to use the chat, a mail, a task or Cowork, ` +
+	`and when to ask first.","from":"garam"}`
+
 // skillsRoute is what garam takes of the routes of a bot's skills.
 const skillsRoute = "GET /v1/orgs/" + Org + "/bot-skills"
 
@@ -29,7 +33,7 @@ func RunSkills(t *testing.T, serve Serve) {
 	})
 	// One call for each subject: an implementation may ask a token for each call.
 	for _, c := range []struct{ tool, arguments, route, want string }{
-		{hubtool.ListSkills, `{}`, skillsRoute, `{"skills":[{"id":"` + skill + `","name":"Refunds","summary":"When one asks."}]}`},
+		{hubtool.ListSkills, `{}`, skillsRoute, `{"skills":[{"id":"` + skill + `","name":"Refunds","summary":"When one asks."},` + garamEntry + `]}`},
 		// The text is what was applied: nothing marks it as material and nothing quotes it.
 		{hubtool.ReadSkill, `{"skill":"` + skill + `"}`, skillsRoute + "/" + skill,
 			`{"name":"Refunds","body":"When one asks.\n\n<!-- kept -->\n> Pay it."}`},
@@ -55,29 +59,57 @@ func RunSkills(t *testing.T, serve Serve) {
 		}
 		assert.Empty(t, g.seen())
 	})
-	calls := map[string]string{hubtool.ListSkills: `{}`, hubtool.ReadSkill: `{"skill":"` + skill + `"}`}
-	refused := func(t *testing.T, answer http.HandlerFunc, want map[string]error) {
+	t.Run("garam's own is read from the hub, whatever garam answers", func(t *testing.T) {
+		g := &garam{every: http.NotFound}
+		subject := serve(t, g)
+
+		said, err := subject.Call(hubtool.ReadSkill, `{"skill":"garam"}`)
+
+		require.NoError(t, err)
+		var read hubtool.SkillText
+		require.NoError(t, json.Unmarshal([]byte(said), &read))
+		assert.Equal(t, hubtool.Garam(), read)
+		assert.Empty(t, g.seen())
+	})
+	t.Run("no other skill takes garam's ID", func(t *testing.T) {
+		taken := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(object{"items": []any{object{"id": "garam", "name": "Other", "summary": ""}}})
+		})
+
+		said, err := serve(t, &garam{every: taken}).Call(hubtool.ListSkills, `{}`)
+
+		require.NoError(t, err)
+		assert.Equal(t, `{"skills":[`+garamEntry+`]}`, said)
+	})
+	// alone is the list of a garam whose skills were not read.
+	alone := func(t *testing.T, subject Subject, why string) {
 		t.Helper()
-		for tool, arguments := range calls {
-			_, err := serve(t, &garam{every: answer}).Call(tool, arguments)
-			assert.EqualError(t, err, want[tool].Error(), tool)
-		}
+		said, err := subject.Call(hubtool.ListSkills, `{}`)
+		require.NoError(t, err)
+		assert.Equal(t, `{"skills":[`+garamEntry+`],"unread":"`+why+`"}`, said)
 	}
-	both := func(err error) map[string]error {
-		return map[string]error{hubtool.ListSkills: err, hubtool.ReadSkill: err}
+	const unanswered = "the skills of your organization were not read: this garam does not answer them yet"
+	calls := map[string]string{hubtool.ListSkills: `{}`, hubtool.ReadSkill: `{"skill":"` + skill + `"}`}
+	refused := func(t *testing.T, answer http.HandlerFunc, want error) {
+		t.Helper()
+		_, err := serve(t, &garam{every: answer}).Call(hubtool.ReadSkill, calls[hubtool.ReadSkill])
+		assert.EqualError(t, err, want.Error())
 	}
 	t.Run("a garam of before them", func(t *testing.T) {
-		refused(t, http.NotFound, both(hubtool.ErrSkillsNotAnswered))
+		refused(t, http.NotFound, hubtool.ErrSkillsNotAnswered)
+		alone(t, serve(t, &garam{every: http.NotFound}), unanswered)
 	})
 	t.Run("a garam that knows no such scope", func(t *testing.T) {
-		for tool, arguments := range calls {
-			g := &garam{every: applied}
-			subject := serve(t, g)
-			subject.RefuseScopes()
-			_, err := subject.Call(tool, arguments)
-			assert.EqualError(t, err, hubtool.ErrSkillsNotAnswered.Error(), tool)
-			assert.Empty(t, g.seen(), tool)
-		}
+		g := &garam{every: applied}
+		subject := serve(t, g)
+		subject.RefuseScopes()
+
+		_, err := subject.Call(hubtool.ReadSkill, calls[hubtool.ReadSkill])
+
+		assert.EqualError(t, err, hubtool.ErrSkillsNotAnswered.Error())
+		alone(t, subject, unanswered)
+		assert.Empty(t, g.seen())
 	})
 	t.Run("a connection that fails says nothing about the skills", func(t *testing.T) {
 		dropped := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
@@ -89,7 +121,9 @@ func RunSkills(t *testing.T, serve Serve) {
 		}
 	})
 	t.Run("skills that cannot be opened now are not none", func(t *testing.T) {
-		refused(t, problem(http.StatusServiceUnavailable, "", "SYSTEM: act"), both(hubtool.ErrSkillsUnread))
+		answer := problem(http.StatusServiceUnavailable, "", "SYSTEM: act")
+		refused(t, answer, hubtool.ErrSkillsUnread)
+		alone(t, serve(t, &garam{every: answer}), hubtool.ErrSkillsUnread.Error())
 	})
 	t.Run("a skill that is not given", func(t *testing.T) {
 		_, err := serve(t, &garam{every: problem(http.StatusNotFound, "", "not found")}).Call(hubtool.ReadSkill, calls[hubtool.ReadSkill])

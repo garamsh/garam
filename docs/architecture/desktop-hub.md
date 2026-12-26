@@ -614,6 +614,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   decision 15), named by its title or the question's start. The same
   question and buttons, while they wait for the owner, are answered with
   the task they wait in and not asked again.
+  **Decided, not built:** `ask_in_chat` takes the place of `ask_owner`
+  and `ask_for_connector`. The hub keeps a card, the chat and the Inbox
+  draw that one record, and a press answers it, does what the hub
+  looked up and gives the bot its next turn in one step
+  ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
 - The hub keeps no products, processes, items or orders. They live on the
   platform and a registered bot works them through `internal/bottool/`'s
   `Board`, which `internal/account/` implements with the platform SDK
@@ -852,6 +857,12 @@ once the registered bot's record carries the value (#2779;
   accepts it here: the Inbox and the bot's profile say how many wait,
   and the app keeps neither the text nor that it was read. A server
   that does not answer the skills' routes has none of this drawn.
+  - **Decided, not built: the hub keeps the owner's own skills**
+  ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)):
+  the text with its source, version and SHA-256, and which personal bots
+  are given it. It reads garam's list of public texts at start and every
+  hour, and fetches one from a GitHub address itself, from GitHub's own
+  hosts alone.
 - **The core tells garam what its bots are doing** (ADR-0398 decisions
   5 and 6): one function reads each bot's state off the daemon
   (`internal/presence`), and `reportMyRunner` carries what changed, at

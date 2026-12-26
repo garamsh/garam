@@ -68,6 +68,13 @@ change nothing themselves. A bot's model is picked in
 writing a letter, the rest of chat and a bot's settings are each app's
 own.
 
+**Decided, not built:** two more are drawn here. `skills/` gains the
+screen a person browses and adds skills on and the "Skills" tab of a bot
+and of a team
+([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
+`chat/` gains the card a bot asks with, which the Inbox draws too
+([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
+
 ## Rationale
 
 Two drawings of one screen drifted apart in shape and behaviour, and

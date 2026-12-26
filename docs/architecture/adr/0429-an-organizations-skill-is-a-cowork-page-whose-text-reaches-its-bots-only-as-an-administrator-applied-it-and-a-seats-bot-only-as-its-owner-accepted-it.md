@@ -1,6 +1,10 @@
 # ADR 0429: An organization's skill is a Cowork page whose text reaches its bots only as an administrator applied it, and a seat's bot only as its owner accepted it
 
-> Status: accepted, not built; adds to ADR-0386 and ADR-0394
+> Status: accepted, not built; adds to ADR-0386 and ADR-0394; added to
+> by
+> [ADR-0431](./0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)
+> (decision 15's member turning a skill on for a bot of their own is
+> decided, and an administrator may apply a public skill)
 > Date: 2026-12-26
 
 This is the whole decision, garam-server's part included.

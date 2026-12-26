@@ -948,6 +948,19 @@ once the registered bot's record carries the value (#2779;
   organization applied to the whole of it or to a team it is in, a
   seat's only what its owner accepted. A row opens the text the bot is
   given.
+- **A member turns an organization's skill on for a personal bot**
+  ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)
+  decision 4). `internal/skill` keeps the organization, the skill, the
+  version the person took and which personal bots are given it, and no
+  name or text. At each call the hub asks garam as the member for that
+  version, all of them at once and for at most five seconds, and lists
+  them after the owner's own, as from the organization. One garam
+  answers as gone is not given, and the screen offers to remove it; one
+  that cannot be read, signed out or offline, is answered as unread and
+  never as absent. A newer version is shown beside the one in use until
+  the person takes it. Leaving the organization removes its rows, and
+  the organization is told nothing. `find_skills` and a skill card
+  offer none of them.
 - **The hub gives garam's own skill** beside them, to the owner's bots
   and a seat's bot alike
   ([ADR-0433](./adr/0433-garams-own-skill-is-one-text-hub-serves-and-says-only-when-to-use-what.md)).

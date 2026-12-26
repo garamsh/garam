@@ -20,8 +20,8 @@ type Reference struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-// Applied is what garam answers of an organization's skill: the words of
-// Version, and Latest the version in use.
+// Applied is what garam answers of an organization's skill: the words
+// of Version, and Latest the version in use.
 type Applied struct {
 	Draft
 	Version int

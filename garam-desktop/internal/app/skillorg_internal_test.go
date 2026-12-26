@@ -32,7 +32,7 @@ type orgSkill struct {
 	// routeless answers 404 with no problem, as a server without the
 	// route does.
 	routeless bool
-	latest int
+	latest    int
 	// hangs answers nothing until the request is given up.
 	hangs bool
 }
@@ -85,7 +85,7 @@ func (g *orgGaram) current(w http.ResponseWriter, r *http.Request, id string) {
 		status = http.StatusOK
 	}
 	if s.routeless {
-		w.WriteHeader(http.StatusNotFound)
+		http.NotFound(w, r)
 		return
 	}
 	w.WriteHeader(status)
@@ -132,8 +132,8 @@ func orgSignedIn(t *testing.T) (*orgGaram, *account.Client) {
 	return g, client
 }
 
-// referring is the person's skills over a fresh store, in which mira and
-// noor are bots, read from a fake garam.
+// referring is the person's skills over a fresh store, in which mira
+// and noor are bots, read from a fake garam.
 func referring(t *testing.T, personal skill.Personal) (
 	*SkillService, ownSkills, *orgGaram, *account.Client, string,
 ) {
@@ -293,7 +293,7 @@ func TestOrgSkills_SignedOutAndOfflineAreUnreadAndNeverSaidToBeNone(t *testing.T
 			// The fake ends no session: the device forgets it anyway.
 			_, _ = c.Disconnect(t.Context())
 		},
-		"offline":    func(_ *testing.T, g *orgGaram, _ *account.Client) { g.srv.Close() },
+		"offline": func(_ *testing.T, g *orgGaram, _ *account.Client) { g.srv.Close() },
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, bots, garam, client, _ := referring(t, nil)

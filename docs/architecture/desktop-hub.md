@@ -1216,7 +1216,10 @@ hub decides is how a bot reaches them:
   `document.TaskService` and `account.BotTasks` from the platform, with
   a delegated token for `iam:document.read` to list, read and answer,
   `iam:document.write` for the rest, and `iam:message.send` beside it
-  where a task goes to anyone but the bot. What others wrote is in an
+  where a task goes to anyone but the bot. Sharing the task's page with
+  whoever it goes to is part of giving it: no token names
+  `iam:document.manage` for it, and the platform decides it by what the
+  bot and its owner both may do. What others wrote is in an
   answer only under `material`, quoted, with its writer's standing.
   `read_node` quotes every line of a body, those of the nodes it follows
   too, and puts a page's questions and answers after their lines outside

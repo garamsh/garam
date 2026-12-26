@@ -5614,9 +5614,29 @@ export interface paths {
         put?: never;
         /**
          * Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
-         * @description The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363).
+         * @description The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`.
          */
         post: operations["moveCoworkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/move/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
+         * @description Takes what the move takes and refuses what it would refuse. It answers whether who may reach the page would change, naming no page the caller may not read, and leaves no version, event or audit entry (ADR-0439).
+         */
+        post: operations["previewCoworkPageMove"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7902,6 +7922,21 @@ export interface components {
         Preferences: {
             notifications: components["schemas"]["Notifications"];
             language: components["schemas"]["Language"];
+            /** @description How the person's Cowork menu stands, keyed by organization slug (ADR-0439), for the organizations they are a member of. One they chose nothing in has no entry. */
+            cowork?: {
+                [key: string]: components["schemas"]["CoworkMenu"];
+            };
+        };
+        /** @description One organization's Cowork menu as one person keeps it: page IDs and no name. An ID of a page the person has none of is passed over. */
+        CoworkMenu: {
+            /** @description The top folders in the person's order. */
+            order?: string[];
+            /** @description The folders drawn folded. */
+            collapsed?: string[];
+            /** @description The folders left out of the menu. */
+            hidden?: string[];
+            /** @description The person's favorites. Absent while they have none of their own, when a client shows the organization's pins. */
+            favorites?: string[];
         };
         /**
          * @description The language of the apps' words: English, Korean, or the one the computer uses.
@@ -7922,6 +7957,10 @@ export interface components {
         PreferencesPatch: {
             notifications?: components["schemas"]["NotificationsPatch"];
             language?: components["schemas"]["Language"];
+            /** @description Menus keyed by organization slug. Each list an entry names replaces that list whole; a list left out, and every other organization's entry, stays. */
+            cowork?: {
+                [key: string]: components["schemas"]["CoworkMenu"];
+            };
         };
         NotificationsPatch: {
             chats?: boolean;
@@ -12459,6 +12498,14 @@ export interface components {
             parent?: string;
             /** @description The ID of the sibling it follows, first where absent. */
             after?: string;
+            /** @description The `stamp` of the preview the person confirmed. Where the move would now change access otherwise, it is refused with 409 `cowork.move_changed`. A move without it is made as it stands. `previewCoworkPageMove` passes it over. */
+            confirmed?: string;
+        };
+        CoworkPageMovePreview: {
+            /** @description Whether who may reach the page would change. */
+            changesAccess: boolean;
+            /** @description Names that change, for `confirmed` of the move. */
+            stamp: string;
         };
         CoworkViewQuery: {
             /** @description Used in place of the view's filter where present, without changing the view. */
@@ -24090,6 +24137,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    previewCoworkPageMove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageMove"];
+            };
+        };
+        responses: {
+            /** @description What the move would change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageMovePreview"];
                 };
             };
             400: components["responses"]["Error"];

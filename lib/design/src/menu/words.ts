@@ -1,7 +1,6 @@
 // The words the menu draws. Each app answers every one of them from its
 // own messages files.
 export type Word =
-  | "menu.admin"
   | "menu.chat"
   | "menu.cowork"
   | "menu.documents"

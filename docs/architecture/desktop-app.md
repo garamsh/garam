@@ -745,7 +745,14 @@ leave the core as they are.
   written (IMG-1). A name any Bot of the place holds, the app's or
   garam's, is refused. The `standard` WorkspaceClass is created when
   the place holds none, and one it holds, from a file or from the app,
-  is left as it is. A change asks for a stop after the current
+  is left as it is. A daemon that answers that it knows no such kind
+  gets none. A bot the app writes names its class, the form the
+  daemon's release before reads
+  ([ADR-0442](adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)).
+  Where a bot names none, the app takes its kind from the workspace the
+  daemon answers for it, and keeps what its template states of its
+  resources when it changes the bot.
+  A change asks for a stop after the current
   task, waits until the Bot has stopped, which is when the task has
   ended, then replaces the Bot at the revision it then has (the
   pending stop moved it) and starts it again, so the task in hand is

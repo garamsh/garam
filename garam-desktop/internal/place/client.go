@@ -451,7 +451,7 @@ func OfBot(bot declared.Bot) Declaration {
 }
 
 // OfWorkspaceClass is the declaration of class.
-func OfWorkspaceClass(class declared.WorkspaceClass) Declaration {
+func OfWorkspaceClass(class v1alpha1.WorkspaceClass) Declaration {
 	class.TypeMeta = typeOf(v1alpha1.KindWorkspaceClass)
 	return Declaration{kind: v1alpha1.KindWorkspaceClass, name: class.Name, object: class}
 }

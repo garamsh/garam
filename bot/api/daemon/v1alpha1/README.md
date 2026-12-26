@@ -149,6 +149,8 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 
 `GET /daemon/v1alpha1/objects`, `GET /daemon/v1alpha1/objects/{kind}`, and `GET`, `PUT` and `DELETE` on `/daemon/v1alpha1/objects/{kind}/{name}`. `{kind}` is `Bot`, `Workspace`, `WorkspaceClass` or `BotPool`.
 
+`garam-bot daemon` takes a Bot or a Workspace in either form of interface 1: one whose template names a WorkspaceClass, and one that names none and states `resources`, `permissions.internet` or a service's `scope`. It keeps and answers the form with a class, which the release before reads: it names a class where the write named none, and leaves those three members out of what it answers. It holds them, and applies `resources` to the workspaces it makes; a PC's workspaces reach the network as `permissions.egress` says either way, and nothing at a PC reads a service's `scope` ([garam ADR-0442](../../../../docs/architecture/adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)). A client therefore sends the whole object on each `PUT` (OBJ-2): one that sends back what it read sends none of the three, and the daemon then drops them, except a disk once stated, which it keeps.
+
 - **OBJ-1.** A read answers each object in an entry with these members:
 
   | Member | Type | What |

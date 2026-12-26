@@ -1,0 +1,80 @@
+{
+  "ada": {
+    "name": "gb-effced9c1f5d5ee0398812e111baa4ff92802adb",
+    "provider": "host-sandbox",
+    "spec": {
+      "Image": "",
+      "Resources": {
+        "CPU": 2,
+        "MemoryBytes": 4294967296,
+        "DiskBytes": 21474836480
+      },
+      "Env": null,
+      "Ports": [
+        7700
+      ],
+      "Egress": null,
+      "FromSnapshot": "",
+      "Labels": {
+        "bot.garam.sh/attachment": "home",
+        "bot.garam.sh/bot-name": "ada",
+        "bot.garam.sh/bot-uid": "ac51866c-7fbe-405b-8e7a-64f0d63b4e95"
+      },
+      "SocketDirs": null,
+      "GatewayHosts": null,
+      "SecretBindings": null
+    }
+  },
+  "cy": {
+    "name": "gb-cc81fd0604d11b8b4cb2b750e0cfe4380ac2d069",
+    "provider": "container",
+    "spec": {
+      "Image": "registry.example/claude-code@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "Resources": {
+        "CPU": 2,
+        "MemoryBytes": 4294967296,
+        "DiskBytes": 21474836480
+      },
+      "Env": null,
+      "Ports": [
+        7700
+      ],
+      "Egress": null,
+      "FromSnapshot": "",
+      "Labels": {
+        "bot.garam.sh/attachment": "home",
+        "bot.garam.sh/bot-name": "cy",
+        "bot.garam.sh/bot-uid": "be43a594-6610-4bc3-8a5d-c5953889cab1"
+      },
+      "SocketDirs": null,
+      "GatewayHosts": null,
+      "SecretBindings": null
+    }
+  },
+  "dee": {
+    "name": "gb-875673cf90abf1e02d28a487c5c4f8bb4ea1ec73",
+    "provider": "container",
+    "spec": {
+      "Image": "registry.example/claude-code@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "Resources": {
+        "CPU": 4,
+        "MemoryBytes": 8589934592,
+        "DiskBytes": 107374182400
+      },
+      "Env": null,
+      "Ports": [
+        7700
+      ],
+      "Egress": null,
+      "FromSnapshot": "",
+      "Labels": {
+        "bot.garam.sh/attachment": "home",
+        "bot.garam.sh/bot-name": "dee",
+        "bot.garam.sh/bot-uid": "548defbb-958c-4e70-95ad-27a7f889e6bc"
+      },
+      "SocketDirs": null,
+      "GatewayHosts": null,
+      "SecretBindings": null
+    }
+  }
+}

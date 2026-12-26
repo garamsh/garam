@@ -328,13 +328,13 @@ test("says nothing of an ended work whose daemon told no steps, unless it was st
       ],
     }),
   );
-  // The list beside the chat reads the works apart from the chat, so
-  // what it draws says nothing of the chat's own lines.
-  await screen.findByRole("button", { name: "Show what ada is doing: 1" });
+  // Every read answers at once, so the chat is drawn once what they set
+  // off has run: turns of the queue, however slow the machine, where a
+  // wait by the clock runs out on a slow one.
+  for (let turn = 0; turn < 10; turn++) await act(async () => {});
+  screen.getByRole("button", { name: "Show what ada is doing: 1" });
   // The stopped one's line, and none for the failed one.
-  expect(await screen.findAllByRole("img", { name: "Stopped" })).toHaveLength(
-    1,
-  );
+  expect(screen.getAllByRole("img", { name: "Stopped" })).toHaveLength(1);
   expect(screen.queryByRole("img", { name: "Failed" })).toBeNull();
 });
 

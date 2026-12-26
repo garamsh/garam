@@ -521,6 +521,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "library.org.skill": "조직의 스킬",
   "library.gone": "조직에서 더 쓰지 않습니다",
   "library.unreadNow": "지금 읽을 수 없습니다",
+  "library.denied": "읽을 권한이 없습니다",
+  "library.raises": "이미 받고 있는 봇도 이 버전으로 바뀝니다.",
   "library.edit": "고치기",
   "library.remove": "빼기",
   "library.remove.title": "{name}을(를) 뺄까요?",

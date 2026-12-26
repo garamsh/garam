@@ -291,6 +291,7 @@ test("lists the organizations' skills turned on for the person's bot, and none t
       referred("others", { bots: ["bo"] }),
       referred("gone", { state: "gone" }),
       referred("unread", { state: "unread", name: "" }),
+      referred("denied", { state: "denied", name: "" }),
     ]),
   };
   const port = botSkillsPort(source(library), ada, true, none);
@@ -304,6 +305,7 @@ test("lists the organizations' skills turned on for the person's bot, and none t
         { name: "ordering", unread: false },
         { name: "everyones", unread: false },
         { name: "", unread: true },
+        { name: "", unread: true, denied: true },
       ],
     },
   ]);
@@ -313,4 +315,52 @@ test("lists the organizations' skills turned on for the person's bot, and none t
   render(tab(source(library)));
   expect(await screen.findByText("From all of Acme")).toBeDefined();
   expect(screen.getByText("It cannot be read now")).toBeDefined();
+  expect(
+    screen.getByText("You do not have permission to read it"),
+  ).toBeDefined();
+});
+
+const RAISES = "Bots that already receive it move to this version too.";
+
+test("says that adding a skill moves the bots that read an older version", async () => {
+  for (const [accepted, said] of [
+    [1, true],
+    [2, false],
+  ] as const) {
+    const library = {
+      ...calls(true, []),
+      orgReferences: vi.fn(async () => [
+        {
+          org: "acme",
+          skill: "whole",
+          version: accepted,
+          name: "whole",
+          summary: "",
+          body: "",
+          state: "",
+          allBots: false,
+          bots: ["bo"],
+          newer: null,
+        },
+      ]),
+      previewOrg: vi.fn(async () => ({
+        name: "whole",
+        summary: "",
+        body: "text of whole",
+        version: 2,
+        seen: "seen",
+      })),
+    };
+    render(tab(source(library)));
+    fireEvent.click(await screen.findByRole("button", { name: "Add skill" }));
+    const theirs = await screen.findByRole("tab", { name: "Acme" });
+    fireEvent.mouseDown(theirs);
+    fireEvent.click(theirs);
+    fireEvent.click(await screen.findByRole("button", { name: "Add whole" }));
+
+    expect(await screen.findByText("text of whole")).toBeDefined();
+    expect(screen.queryByText(RAISES) !== null).toBe(said);
+    cleanup();
+    forgetHeld();
+  }
 });

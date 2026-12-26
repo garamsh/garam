@@ -15,6 +15,7 @@ import {
   PageView,
   type PageActions,
 } from "@garam/design/cowork/page/page-view";
+import { useSavedTemplates } from "./useSavedTemplates";
 import { NotSaved, usePage } from "@garam/design/cowork/page/use-page";
 import type {
   Kind,
@@ -240,6 +241,14 @@ export function PageScreen({
   };
   useEffect(() => shared(sharing), [sharing]);
 
+  const saved = useSavedTemplates(
+    port,
+    // Read where its cards are drawn: an organization's blank page.
+    !owner &&
+      !!p.page?.blocks.every(
+        (b) => b.type === "hidden" || (b.type === "p" && b.text === ""),
+      ),
+  );
   const shown = useShownView(p.page);
   const page = p.page && {
     ...p.page,
@@ -457,9 +466,12 @@ export function PageScreen({
     ? [...(above.collection ? builtins : []), ...above.sheet]
     : [];
   // A page's template is kept by the page above it, for the pages there.
+  // An organization keeps templates of its own too (ADR-0436).
   const template = parent ? port.stored(parent)?.sheet?.template : undefined;
   const saveTemplate = (under: string) => {
     setTemplated(undefined);
+    if (!owner)
+      return quietly(write(port.saveTemplate(id)).then(() => setTemplated(id)));
     const text = toMarkdown(page.blocks, (of) => all[of]?.title);
     quietly(
       changeSheet(under, (sheet) => ({ ...sheet, template: text })).then(() =>
@@ -670,8 +682,19 @@ export function PageScreen({
           }),
         ),
     }),
-    applyTemplate: () => {
-      if (template) p.setBlocks(fromMarkdown(template, port.viewer()));
+    applyTemplate: (of) => {
+      if (of === parent) {
+        if (template) p.setBlocks(fromMarkdown(template, port.viewer()));
+        return;
+      }
+      // A page of its own is made from the template, in one write that
+      // tells nobody it names, and the blank one it was picked on goes.
+      quietly(
+        write(port.startTemplate(of, parent, id)).then(async (made) => {
+          await write(port.trashPage(id));
+          open(made.id);
+        }),
+      );
     },
     // A canvas has no lines.
     ...((stored?.kind ?? "page") === "page" && {
@@ -686,6 +709,13 @@ export function PageScreen({
         !page.trashed &&
         canEdit((port.stored(parent)?.role ?? null) as Role | null) && {
           saveTemplate: () => saveTemplate(parent),
+        }),
+      ...(!owner &&
+        !page.trashed && {
+          copiesTemplate: true,
+          saveTemplate: () => saveTemplate(id),
+          newTemplate: () =>
+            quietly(write(port.saveTemplate(id)).then((made) => open(made.id))),
         }),
     }),
     setShare: (grants, restricted) =>
@@ -895,8 +925,8 @@ export function PageScreen({
       )}
       <PageView
         key={recovered}
-        templates={
-          parent && template && (stored?.kind ?? "page") === "page"
+        templates={[
+          ...(parent && template && (stored?.kind ?? "page") === "page"
             ? [
                 {
                   id: parent,
@@ -908,8 +938,9 @@ export function PageScreen({
                   ),
                 },
               ]
-            : []
-        }
+            : []),
+          ...saved,
+        ]}
         page={page}
         pages={all}
         notice={notice}

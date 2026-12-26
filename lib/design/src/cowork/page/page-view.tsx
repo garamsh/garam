@@ -89,6 +89,12 @@ export interface PageActions {
   duplicate?: () => void;
   // Absent where the app keeps no templates.
   saveTemplate?: () => void;
+  // Saving makes a template of its own and writes over none, so nothing
+  // is asked first (ADR-0436).
+  copiesTemplate?: boolean;
+  // Makes a template to be written from nothing. Absent where the app
+  // makes none.
+  newTemplate?: () => void;
   applyTemplate: (id: string) => void;
   // What starting from a built-in template writes. Absent where the
   // page takes no lines: none is offered there.
@@ -421,7 +427,9 @@ export function PageView({
       saveTemplate:
         actions.saveTemplate &&
         (() =>
-          templates?.length ? setReplacing(page.id) : actions.saveTemplate?.()),
+          !actions.copiesTemplate && templates?.length
+            ? setReplacing(page.id)
+            : actions.saveTemplate?.()),
     },
     moreExtra,
   );
@@ -634,7 +642,7 @@ export function PageView({
     blank &&
     !readOnly &&
     !unstarted &&
-    builtins.length + (templates?.length ?? 0) > 0;
+    (builtins.length + (templates?.length ?? 0) > 0 || !!actions.newTemplate);
   // A page opened blank keeps the width its cards stand in until it is
   // left, so that the first letter typed moves nothing.
   const [fresh, setFresh] = useState<string>();
@@ -875,6 +883,7 @@ export function PageView({
             key={page.id}
             own={templates ?? []}
             builtins={builtins}
+            create={actions.newTemplate}
             failed={refused?.page === page.id ? refused.why : undefined}
             apply={(id) => {
               const builtin = BUILTIN_TEMPLATES.find((b) => b.id === id);

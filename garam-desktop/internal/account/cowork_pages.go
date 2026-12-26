@@ -228,6 +228,60 @@ func (c *Client) OrgPage(ctx context.Context, org, id string) (document.CoworkPa
 	return answeredPage(nil, resp.HTTPResponse, resp.Body, resp.JSON200)
 }
 
+// OrgTemplates reads every template the person may read, by title,
+// without their bodies (ADR-0436).
+func (c *Client) OrgTemplates(ctx context.Context, org string) ([]document.CoworkPage, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []document.CoworkPage{}
+	params := platformsdk.ListCoworkTemplatesParams{}
+	for {
+		resp, err := api.ListCoworkTemplatesWithResponse(ctx, org, &params)
+		if err != nil {
+			return nil, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+		}
+		if resp.JSON200 == nil {
+			return nil, pageRefusal(resp.HTTPResponse, resp.Body)
+		}
+		for _, p := range resp.JSON200.Pages {
+			page, err := orgPage(p, len(out)+1)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, page)
+		}
+		if resp.JSON200.NextPageToken == nil {
+			return out, nil
+		}
+		params.PageToken = resp.JSON200.NextPageToken
+	}
+}
+
+// OrgSaveTemplate makes a template of the page id, the person's alone.
+func (c *Client) OrgSaveTemplate(ctx context.Context, org, id string) (document.CoworkPage, error) {
+	return c.orgDrafted(ctx, org, platformsdk.CoworkPageDraft{TemplateOf: &id})
+}
+
+// OrgStartTemplate makes a page from template under parent after the
+// sibling after.
+func (c *Client) OrgStartTemplate(ctx context.Context, org, template, parent, after string) (document.CoworkPage, error) {
+	return c.orgDrafted(ctx, org, platformsdk.CoworkPageDraft{FromTemplate: &template, Parent: optional(parent), After: optional(after)})
+}
+
+func (c *Client) orgDrafted(ctx context.Context, org string, draft platformsdk.CoworkPageDraft) (document.CoworkPage, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	resp, err := api.CreateCoworkPageWithResponse(ctx, org, draft)
+	if err != nil {
+		return answeredPage(err, nil, nil, nil)
+	}
+	return answeredPage(nil, resp.HTTPResponse, resp.Body, resp.JSON201)
+}
+
 // OrgCreatePage makes a blank page under parent after the sibling after.
 func (c *Client) OrgCreatePage(ctx context.Context, org, parent, after string) (document.CoworkPage, error) {
 	api, err := c.session.SignedIn(ctx)

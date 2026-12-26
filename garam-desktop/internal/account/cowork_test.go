@@ -25,7 +25,9 @@ import (
 // for "rev"; and a purge, refused for "m". The
 // sign-in routes are shopAPI's.
 type coworkAPI struct {
-	bare bool
+	// drafted is each page asked to be made, as sent.
+	drafted []map[string]any
+	bare    bool
 	// noTree is a server from before the tree, which also says nothing of
 	// drawers.
 	noTree bool
@@ -118,6 +120,20 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/page-search":
 		c.searched = append(c.searched, r.URL.Query())
 		_ = json.NewEncoder(w).Encode(map[string]any{"pages": []any{reservedPage("m"), orgPage("c", "a", "Q1")}})
+	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/templates":
+		page := `{"pages":[{"id":"t1","title":"Visit","kind":"page","version":1}],"nextPageToken":"two"}`
+		if r.URL.Query().Get("pageToken") == "two" {
+			page = `{"pages":[{"id":"t2","title":"Weekly","kind":"page","version":1}]}`
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(page))
+	case r.Method == http.MethodPost && path == "/v1/orgs/acme/cowork/pages":
+		var draft map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&draft)
+		c.drafted = append(c.drafted, draft)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":"n","title":"Visit","kind":"page","version":1}`))
 	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/page-tree":
 		if c.noTree {
 			http.NotFound(w, r)

@@ -182,6 +182,15 @@ const sortKey = (sort: ViewSort | undefined) =>
     : undefined;
 
 export interface Port extends CoworkPort {
+  // An organization's templates, a page from one, and one made of a
+  // page (ADR-0436). The person's own space keeps none.
+  templates: () => Promise<Page[]>;
+  saveTemplate: (id: string) => Promise<Page>;
+  startTemplate: (
+    template: string,
+    parent: string | null,
+    after: string,
+  ) => Promise<Page>;
   // Every page outside the trash, or in it, without its lines.
   all: (trashed?: boolean) => Promise<Page[]>;
   // Whether the space is known to keep folders, as the pages last read
@@ -508,6 +517,13 @@ export function coworkPort(
         : asked.filter((p) => p.parent === parent);
     },
     getPage,
+    templates: async () =>
+      (await call(cowork.pages.templates())).map((p) => keep(p)),
+    saveTemplate: async (id) => keep(await call(cowork.pages.saveTemplate(id))),
+    startTemplate: async (template, parent, after) =>
+      keep(
+        await call(cowork.pages.startTemplate(template, parent ?? "", after)),
+      ),
     createPage: async (parent, after, options) =>
       options?.folder
         ? marked(

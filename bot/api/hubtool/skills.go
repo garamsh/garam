@@ -16,6 +16,9 @@ type Skill struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Summary string `json:"summary"`
+	// From is who gave the skill: bot, owner, organization or garam. It
+	// is empty where the answer does not say.
+	From string `json:"from,omitempty"`
 }
 
 // SkillText is the text of one skill, as an administrator applied it.
@@ -24,8 +27,8 @@ type SkillText struct {
 	Body string `json:"body"`
 }
 
-// Skills is the skills of one bot's organization that the bot is given. garam decides which, at each call,
-// and no implementation keeps a text.
+// Skills is the skills one bot is given. The server decides which at each call, listed with the one to be
+// followed first where two disagree, and no implementation keeps a text it asks another for.
 type Skills interface {
 	List(ctx context.Context) ([]Skill, error)
 	// Read answers ErrUnknownSkill for one the bot is not given.

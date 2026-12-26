@@ -142,7 +142,7 @@ func main() {
 		log.Fatal(err)
 	}
 	garam := account.RegisteredBots{Client: signedIn, PC: pc}
-	personalBots := app.NewPersonalBotService(local, hub.Participants, hub.Registered, garam, hub.PersonalRemovals, hub.Errands.Removed)
+	personalBots := app.NewPersonalBotService(local, hub.Participants, hub.Registered, garam, hub.PersonalRemovals, hub.Errands.Removed, hub.Skills.Removed)
 	app.ConnectRequests(hub, pc, garam.Webhooks(), app.RecordsOf(personalBots))
 	// What a start missed is taken up now, and what a sign-in comes
 	// after, by the account service below.
@@ -265,6 +265,7 @@ func main() {
 			app.Bound(app.NewSettingsService(hub.Permissions)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
+			app.Bound(app.NewSkillService(hub.Skills)),
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
 			parts.of(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,

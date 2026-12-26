@@ -1,0 +1,117 @@
+package app
+
+import (
+	"context"
+	"errors"
+
+	"github.com/garamsh/garam/bot/api/hubtool"
+
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/skill"
+)
+
+// SkillService is the person's own skills (ADR-0431), as the page reads
+// and changes them.
+type SkillService struct {
+	skills skill.Service
+}
+
+// NewSkillService returns the service over kept.
+func NewSkillService(kept skill.Service) *SkillService {
+	return &SkillService{skills: kept}
+}
+
+// Skills answers every skill kept, with who each reaches.
+func (s *SkillService) Skills(ctx context.Context) ([]skill.Skill, error) {
+	return s.skills.List(ctx)
+}
+
+// Create keeps a skill the person wrote.
+func (s *SkillService) Create(ctx context.Context, d skill.Draft, t skill.Target) (skill.Skill, error) {
+	return s.skills.Create(ctx, d, t)
+}
+
+// Edit changes the words of a skill the person wrote.
+func (s *SkillService) Edit(ctx context.Context, id string, d skill.Draft) (skill.Skill, error) {
+	return s.skills.Edit(ctx, id, d)
+}
+
+// Give changes who the skill id reaches.
+func (s *SkillService) Give(ctx context.Context, id string, t skill.Target) (skill.Skill, error) {
+	return s.skills.Give(ctx, id, t)
+}
+
+// Switch turns the skill id off or on for the bot.
+func (s *SkillService) Switch(ctx context.Context, id, bot string, on bool) (skill.Skill, error) {
+	return s.skills.Switch(ctx, id, bot, on)
+}
+
+// SwitchAll turns the giving of the skill id to all bots off or on.
+func (s *SkillService) SwitchAll(ctx context.Context, id string, on bool) (skill.Skill, error) {
+	return s.skills.SwitchAll(ctx, id, on)
+}
+
+// Delete forgets the skill id.
+func (s *SkillService) Delete(ctx context.Context, id string) error {
+	return s.skills.Delete(ctx, id)
+}
+
+// participantNames is what ownBots asks of the participants.
+type participantNames interface {
+	Resolve(ctx context.Context, id string) (participant.Participant, error)
+}
+
+// ownBots is the skill.Personal of this hub: a bot that is a
+// participant and is registered with no organization. The bot of a task
+// and the one that reads a request from outside are no participants.
+func ownBots(participants participantNames, registered bottool.Restricted) skill.Personal {
+	return func(ctx context.Context, bot string) (bool, error) {
+		p, err := participants.Resolve(ctx, bot)
+		if errors.Is(err, participant.ErrUnknown) {
+			return false, nil
+		}
+		// Resolve answers a group's lead for the group's ID.
+		if err != nil || p.ID != bot || p.Kind != participant.KindBot {
+			return false, err
+		}
+		isRegistered, err := registered(ctx, bot)
+		return err == nil && !isRegistered, err
+	}
+}
+
+// fromOwner says, in a list a bot reads, that its owner gave the skill.
+const fromOwner = "owner"
+
+// ownSkills is the bottool.Skills of the person's own bots. Each call
+// reads the store, so a change holds from the bot's next one.
+type ownSkills struct {
+	skills skill.Service
+}
+
+var _ bottool.Skills = ownSkills{}
+
+// List implements bottool.Skills.
+func (o ownSkills) List(ctx context.Context, bot string) ([]hubtool.Skill, error) {
+	all, err := o.skills.For(ctx, bot)
+	out := make([]hubtool.Skill, 0, len(all))
+	for _, s := range all {
+		out = append(out, hubtool.Skill{ID: s.ID, Name: s.Name, Summary: s.Summary, From: fromOwner})
+	}
+	return out, err
+}
+
+// Read implements bottool.Skills. A skill the bot is not given is
+// answered as one that does not exist.
+func (o ownSkills) Read(ctx context.Context, bot, id string) (hubtool.SkillText, error) {
+	all, err := o.skills.For(ctx, bot)
+	if err != nil {
+		return hubtool.SkillText{}, err
+	}
+	for _, s := range all {
+		if s.ID == id {
+			return hubtool.SkillText{Name: s.Name, Body: s.Body}, nil
+		}
+	}
+	return hubtool.SkillText{}, hubtool.ErrUnknownSkill
+}

@@ -1,0 +1,318 @@
+package skill
+
+import (
+	"context"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/garamsh/garam/lib/skilltext"
+)
+
+// idPrefix keeps a skill kept here apart from an organization's, whose
+// ID is its page's.
+const idPrefix = "p-"
+
+// Personal says whether bot is one of the person's own: not one of an
+// organization's seat, not one that does a task and not one that reads a
+// request from outside.
+type Personal func(ctx context.Context, bot string) (bool, error)
+
+// Service is the person's own skills.
+type Service interface {
+	// List answers every skill kept, the oldest first.
+	List(ctx context.Context) ([]Skill, error)
+	// Create keeps a skill written here.
+	Create(ctx context.Context, d Draft, t Target) (Skill, error)
+	// Add keeps a skill from a file, a GitHub address or the public
+	// list, at the version c is.
+	Add(ctx context.Context, c Content, t Target) (Skill, error)
+	// Edit changes the words of a skill written here.
+	Edit(ctx context.Context, id string, d Draft) (Skill, error)
+	// TakeNew puts c, a later version of the source of the skill id, in
+	// place of its text. seen is the SHA-256 of the text the person was
+	// shown; another is ErrChanged.
+	TakeNew(ctx context.Context, id string, c Content, seen string) (Skill, error)
+	// Give changes who the skill id reaches.
+	Give(ctx context.Context, id string, t Target) (Skill, error)
+	// Switch turns the skill id off or on for bot, one of the person's
+	// own.
+	Switch(ctx context.Context, id, bot string, on bool) (Skill, error)
+	// SwitchAll turns the giving of the skill id to all bots off or on.
+	SwitchAll(ctx context.Context, id string, on bool) (Skill, error)
+	// Delete forgets the skill id.
+	Delete(ctx context.Context, id string) error
+	// Removed forgets the deleted bot as a chosen bot.
+	Removed(bot string)
+	// For answers the skills bot is given now and that are not turned
+	// off: those given to it, then those given to all the person's bots. A bot that is not one of the
+	// person's own, or that cannot be told to be one, is given none.
+	For(ctx context.Context, bot string) ([]Skill, error)
+}
+
+type service struct {
+	repository Repository
+	personal   Personal
+	now        func() time.Time
+	// writing holds a change from the count it is held to until it is
+	// kept.
+	writing sync.Mutex
+}
+
+// NewService returns the service over repository. now is the clock.
+func NewService(repository Repository, personal Personal, now func() time.Time) Service {
+	return &service{repository: repository, personal: personal, now: now}
+}
+
+func (s *service) List(ctx context.Context) ([]Skill, error) {
+	return s.repository.List(ctx)
+}
+
+func (s *service) Create(ctx context.Context, d Draft, t Target) (Skill, error) {
+	return s.keep(ctx, Content{Draft: d, Kind: KindOwn}, t)
+}
+
+func (s *service) Add(ctx context.Context, c Content, t Target) (Skill, error) {
+	switch c.Kind {
+	case KindFile, KindGitHub, KindPublic:
+		return s.keep(ctx, c, t)
+	}
+	return Skill{}, ErrKind
+}
+
+func (s *service) keep(ctx context.Context, c Content, t Target) (Skill, error) {
+	d, err := checked(c.Draft)
+	if err != nil {
+		return Skill{}, err
+	}
+	s.writing.Lock()
+	defer s.writing.Unlock()
+	all, err := s.repository.List(ctx)
+	if err != nil {
+		return Skill{}, err
+	}
+	if len(all) >= MaxSkills {
+		return Skill{}, ErrTooMany
+	}
+	now := s.now()
+	made := Skill{
+		ID: idPrefix + uuid.NewString(), Name: d.Name, Summary: d.Summary, Body: d.Body, SHA256: skilltext.Sum(d.Body),
+		Kind: c.Kind, Source: c.Source, CreatedAt: now, ChangedAt: now,
+	}
+	if made.Target, err = s.fit(ctx, all, made.ID, t); err != nil {
+		return Skill{}, err
+	}
+	return made, s.repository.Add(ctx, made)
+}
+
+func (s *service) Edit(ctx context.Context, id string, d Draft) (Skill, error) {
+	d, err := checked(d)
+	if err != nil {
+		return Skill{}, err
+	}
+	s.writing.Lock()
+	defer s.writing.Unlock()
+	kept, _, err := s.get(ctx, id)
+	if err != nil {
+		return Skill{}, err
+	}
+	if kept.Kind != KindOwn {
+		return Skill{}, ErrNotOwn
+	}
+	return s.update(ctx, kept, d, kept.Source)
+}
+
+func (s *service) TakeNew(ctx context.Context, id string, c Content, seen string) (Skill, error) {
+	d, err := checked(c.Draft)
+	if err != nil {
+		return Skill{}, err
+	}
+	if skilltext.Sum(d.Body) != seen {
+		return Skill{}, ErrChanged
+	}
+	s.writing.Lock()
+	defer s.writing.Unlock()
+	kept, _, err := s.get(ctx, id)
+	if err != nil {
+		return Skill{}, err
+	}
+	// A new version is of the same source, never a change of kind.
+	if kept.Kind == KindOwn || c.Kind != kept.Kind {
+		return Skill{}, ErrKind
+	}
+	return s.update(ctx, kept, d, c.Source)
+}
+
+func (s *service) update(ctx context.Context, kept Skill, d Draft, source Source) (Skill, error) {
+	kept.Name, kept.Summary, kept.Body, kept.SHA256 = d.Name, d.Summary, d.Body, skilltext.Sum(d.Body)
+	kept.Source, kept.ChangedAt = source, s.now()
+	return kept, s.repository.Update(ctx, kept)
+}
+
+func (s *service) Give(ctx context.Context, id string, t Target) (Skill, error) {
+	s.writing.Lock()
+	defer s.writing.Unlock()
+	kept, all, err := s.get(ctx, id)
+	if err != nil {
+		return Skill{}, err
+	}
+	before := kept.Target
+	if kept.Target, err = s.fit(ctx, all, id, t); err != nil {
+		return Skill{}, err
+	}
+	// What is given anew is on, whatever was turned off before.
+	if kept.AllBots && !before.AllBots {
+		kept.AllOff, kept.Off = false, nil
+	}
+	kept.Off = slices.DeleteFunc(kept.Off, func(bot string) bool {
+		return slices.Contains(kept.Bots, bot) && !slices.Contains(before.Bots, bot)
+	})
+	if err := s.repository.SetTarget(ctx, id, kept.Target); err != nil {
+		return Skill{}, err
+	}
+	return kept, s.repository.SetSwitches(ctx, id, kept.AllOff, kept.Off)
+}
+
+func (s *service) Switch(ctx context.Context, id, bot string, on bool) (Skill, error) {
+	own, err := s.personal(ctx, bot)
+	if err != nil {
+		return Skill{}, err
+	}
+	if !own {
+		return Skill{}, ErrNotABot
+	}
+	return s.switched(ctx, id, func(kept *Skill) {
+		kept.Off = slices.DeleteFunc(kept.Off, func(one string) bool { return one == bot })
+		if !on {
+			kept.Off = slices.Sorted(slices.Values(append(kept.Off, bot)))
+		}
+	})
+}
+
+func (s *service) SwitchAll(ctx context.Context, id string, on bool) (Skill, error) {
+	return s.switched(ctx, id, func(kept *Skill) { kept.AllOff = !on })
+}
+
+// switched keeps what of the skill id is off after turn.
+func (s *service) switched(ctx context.Context, id string, turn func(*Skill)) (Skill, error) {
+	s.writing.Lock()
+	defer s.writing.Unlock()
+	kept, _, err := s.get(ctx, id)
+	if err != nil {
+		return Skill{}, err
+	}
+	turn(&kept)
+	return kept, s.repository.SetSwitches(ctx, id, kept.AllOff, kept.Off)
+}
+
+func (s *service) Delete(ctx context.Context, id string) error {
+	s.writing.Lock()
+	defer s.writing.Unlock()
+	return s.repository.Remove(ctx, id)
+}
+
+func (s *service) Removed(bot string) {
+	s.writing.Lock()
+	defer s.writing.Unlock()
+	// The deletion is done, whatever becomes of the call that asked it.
+	if err := s.repository.RemoveBot(context.Background(), bot); err != nil {
+		slog.Warn("the skills of a deleted bot were not forgotten", "bot", bot, "error", err)
+	}
+}
+
+func (s *service) For(ctx context.Context, bot string) ([]Skill, error) {
+	own, err := s.personal(ctx, bot)
+	if err != nil {
+		slog.WarnContext(ctx, "whether a bot is one of the person's own was not read, so it is given no skill",
+			"bot", bot, "error", err)
+		return nil, nil
+	}
+	if !own {
+		return nil, nil
+	}
+	all, err := s.repository.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var this, every []Skill
+	for _, one := range all {
+		switch {
+		case slices.Contains(one.Off, bot):
+		case slices.Contains(one.Bots, bot):
+			this = append(this, one)
+		case one.AllBots && !one.AllOff:
+			every = append(every, one)
+		}
+	}
+	return append(this, every...), nil
+}
+
+// get answers the skill id and every skill kept.
+func (s *service) get(ctx context.Context, id string) (Skill, []Skill, error) {
+	all, err := s.repository.List(ctx)
+	if err != nil {
+		return Skill{}, nil, err
+	}
+	i := slices.IndexFunc(all, func(one Skill) bool { return one.ID == id })
+	if i < 0 {
+		return Skill{}, nil, ErrUnknown
+	}
+	return all[i], all, nil
+}
+
+// fit answers t as it is kept for the skill id, and refuses a bot that
+// is not the person's own or that would be given more than MaxForABot.
+// all is every skill kept.
+func (s *service) fit(ctx context.Context, all []Skill, id string, t Target) (Target, error) {
+	if t.AllBots {
+		t.Bots = nil
+	}
+	t.Bots = slices.Compact(slices.Sorted(slices.Values(t.Bots)))
+	for _, bot := range t.Bots {
+		own, err := s.personal(ctx, bot)
+		if err != nil {
+			return Target{}, err
+		}
+		if !own {
+			return Target{}, ErrNotABot
+		}
+	}
+	every, chosen := 0, map[string]int{}
+	for _, one := range all {
+		if one.ID == id {
+			continue
+		}
+		if one.AllBots {
+			every++
+		}
+		for _, bot := range one.Bots {
+			chosen[bot]++
+		}
+	}
+	if t.AllBots {
+		most := 0
+		for _, n := range chosen {
+			most = max(most, n)
+		}
+		if every+most >= MaxForABot {
+			return Target{}, ErrBotFull
+		}
+	}
+	for _, bot := range t.Bots {
+		if every+chosen[bot] >= MaxForABot {
+			return Target{}, ErrBotFull
+		}
+	}
+	return t, nil
+}
+
+// checked answers d as it is kept, held to the rules of a skill's text.
+func checked(d Draft) (Draft, error) {
+	d.Name, d.Summary = strings.TrimSpace(d.Name), strings.TrimSpace(d.Summary)
+	d.Body = strings.ReplaceAll(d.Body, "\r\n", "\n")
+	return d, skilltext.Check(skilltext.Text{Name: d.Name, Summary: d.Summary, Body: d.Body})
+}

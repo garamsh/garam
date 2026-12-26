@@ -102,7 +102,7 @@ Governs the runtime that runs one Bot or hosts several: what `garam-bot run` rea
 
 ### A host of several Bots
 
-ADR 0047. `--bots-dir` is built (garam-bot#1355), as are `--hosting-url`, interface 9's reports and the `Garam-Bot` header of interfaces 6 and 7 (garam-bot#1231). `garam-bot daemon` starts a host with `--hosting-url` as its one host child; a BotPool's hosts are garam-bot#1357.
+ADR 0047. `--bots-dir` is built (garam-bot#1355), as are `--hosting-url`, interface 9's reports and the `Garam-Bot` header of interfaces 6 and 7 (garam-bot#1231). `garam-bot daemon` starts a host with `--hosting-url` as its one host child; a cluster's hosts of several Bots are garam-bot#1357.
 
 **The daemon's host child** is `garam-bot run` from the daemon's own binary (ADR 0047 decision 8):
 

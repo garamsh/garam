@@ -17,8 +17,7 @@ import (
 	"github.com/garamsh/garam/bot/pkg/podguest"
 )
 
-// Name is the provider's name, which a WorkspaceClass's spec.provider gives to choose it (bot ADR
-// 0095).
+// Name is the provider's name, by which a place's configuration chooses it (bot ADR 0095).
 const Name = "agent-sandbox"
 
 // sandboxes is the resource a workspace is.

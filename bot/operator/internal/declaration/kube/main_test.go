@@ -93,8 +93,8 @@ func readDefinitions() ([]*apiextv1.CustomResourceDefinition, error) {
 		out = append(out, definition)
 		return nil
 	})
-	if err == nil && len(out) != 4 {
-		err = fmt.Errorf("interface 1 carries %d definitions, not 4", len(out))
+	if err == nil && len(out) != 2 {
+		err = fmt.Errorf("interface 1 carries %d definitions, not 2", len(out))
 	}
 	return out, err
 }

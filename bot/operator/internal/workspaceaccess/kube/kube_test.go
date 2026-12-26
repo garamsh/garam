@@ -44,7 +44,6 @@ const (
 	mira      = "mira"
 	botUID    = "bot-uid"
 	runtimeID = "containerd://runtime"
-	standard  = "standard"
 	rin       = "rin"
 )
 
@@ -170,8 +169,8 @@ func TestBots_ReadsTheBotsAttachmentsAndToolsAndRefusesWhatThisReleaseDoesNotSer
 		Spec: botv1.BotSpec{
 			Agent: botv1.Agent{Harness: "claude-code"},
 			Workspaces: []botv1.WorkspaceAttachment{
-				{Name: "main", Template: &botv1.WorkspaceTemplate{Class: standard, Lifetime: botv1.LifetimeBot}},
-				{Name: "scratch", Template: &botv1.WorkspaceTemplate{Class: standard, Lifetime: botv1.LifetimeSession}},
+				{Name: "main", Template: &botv1.WorkspaceTemplate{Lifetime: botv1.LifetimeBot}},
+				{Name: "scratch", Template: &botv1.WorkspaceTemplate{Lifetime: botv1.LifetimeSession}},
 				{Name: "shared", Ref: &botv1.WorkspaceRef{Name: "repo"}},
 			},
 			Permissions: botv1.Permissions{Tools: []botv1.ToolPermission{{Name: "github"}, {Name: "linear"}}},

@@ -280,7 +280,7 @@ func ignoresAnUnknownAccess(t *testing.T, r Readers) {
 func ignoresAnUnknownLifetime(t *testing.T, r Readers) {
 	template := func(lifetime v1alpha1.Lifetime) v1alpha1.Bot {
 		return withWorkspaces("mira", 0, v1alpha1.WorkspaceAttachment{Name: "scratch",
-			Template: &v1alpha1.WorkspaceTemplate{Class: "small", Lifetime: lifetime}})
+			Template: &v1alpha1.WorkspaceTemplate{Lifetime: lifetime}})
 	}
 	if got := attached(r, template("Forever")); len(got["mira"]) > 0 {
 		t.Fatalf("VER-2: a template of a lifetime the reader does not know is attached: %v", got)

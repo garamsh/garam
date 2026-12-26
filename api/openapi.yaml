@@ -23905,7 +23905,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [Bot, Workspace, WorkspaceClass, BotPool]
+          enum: [Bot, Workspace]
         namespace:
           type: string
         name:

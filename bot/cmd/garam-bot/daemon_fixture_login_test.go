@@ -49,6 +49,8 @@ func (e *fixtureEngine) File(_ context.Context, harness, account string) (hostwo
 	return file, nil
 }
 
+func (e *fixtureEngine) Console(string, string) bool { return false }
+
 func (e *fixtureEngine) Running(context.Context, string, string) ([]string, error) { return nil, nil }
 
 func (e *fixtureEngine) Stop(context.Context, string, string) error { return nil }

@@ -62,6 +62,12 @@ var _ = BeforeSuite(func() {
 	env.installChart()
 })
 
+var _ = AfterEach(func() {
+	if CurrentSpecReport().Failed() {
+		env.diagnose()
+	}
+})
+
 // checkMachine refuses a start where the load average is above maxLoad or a naru qemu-system process runs.
 func checkMachine() error {
 	raw, err := os.ReadFile("/proc/loadavg")

@@ -270,7 +270,11 @@ workflows that build and test them (ADR-0334).
   `v*` tag (ADR-0039); `bot-release.yml` on a `bot/v*` tag and
   `operator-release.yml` on a `bot/operator/v*` tag.
   `operator-checks.yml` runs only when
-  another workflow calls it. `dev` is the default branch, and every
+  another workflow calls it. `operator-connector-e2e.yml`, the
+  connector chart's end-to-end run, triggers by hand and on a pull
+  request into the same branches that changes what it covers, a draft
+  included; no required check needs it, and a connector release does
+  (`bot/operator/docs/architecture/integration.md`). `dev` is the default branch, and every
   pull request but the promotion pull request targets it
   (`docs/convention/git.md` §Promotion).
 - **A pull request runs the modules it can affect, and one check

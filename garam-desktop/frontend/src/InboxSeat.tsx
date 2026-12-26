@@ -47,6 +47,7 @@ export function InboxSeat({
   seat,
   organization,
   bots,
+  addAccount,
   done,
 }: {
   core: SeatCore;
@@ -55,6 +56,8 @@ export function InboxSeat({
   organization: string;
   // The owner's bots the seat's bot may be shown as one with.
   bots: { id: string; name: string }[];
+  // Goes to Settings' AI accounts.
+  addAccount: () => void;
   // The seat was answered.
   done: () => void;
 }) {
@@ -121,6 +124,7 @@ export function InboxSeat({
           core={core}
           organization={organization}
           bots={bots}
+          addAccount={addAccount}
           accept={(choice) =>
             core.acceptSeat(
               accepting.organization,
@@ -145,12 +149,14 @@ function Accept({
   core,
   organization,
   bots,
+  addAccount,
   accept,
   close,
 }: {
   core: SeatCore;
   organization: string;
   bots: { id: string; name: string }[];
+  addAccount: () => void;
   accept: (choice: {
     engine: string;
     model: string;
@@ -175,6 +181,7 @@ function Accept({
       bots={bots}
       accounts={data.accounts}
       developerMode={data.developerMode}
+      addAccount={addAccount}
       accept={({ bot, account, model }) => {
         const colon = account.indexOf(":");
         return accept({

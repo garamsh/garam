@@ -40,8 +40,13 @@ type Gateway interface {
 	Set(ctx context.Context, copies []Copy, errands map[string][]string) (LeftOut, error)
 	// Drop takes the copy of the secret id for bot out of those Set was
 	// last given, and leaves the others as they are. It is false where
-	// Set was given none yet.
+	// Set was given none yet: every copy an app before this one gave is
+	// then forgotten, until the next Set.
 	Drop(ctx context.Context, id, bot string) (bool, error)
+	// Leave leaves a gateway that Set was given nothing for the copies an
+	// app before this one gave it, where each is one of names, a
+	// GatewayName each. Where one is not, every copy is forgotten.
+	Leave(ctx context.Context, names []string) error
 	// UnlistModelKeys records that what each bot was given a model key
 	// for is not known, until the next Set or HoldNoModelKeys: the PC's
 	// daemon then runs no bot that may have one on the owner's login.
@@ -142,6 +147,7 @@ type noGateway struct{}
 
 func (noGateway) Ready(context.Context) (bool, error)                               { return false, nil }
 func (noGateway) Set(context.Context, []Copy, map[string][]string) (LeftOut, error) { return nil, nil }
+func (noGateway) Leave(context.Context, []string) error                             { return nil }
 func (noGateway) Drop(context.Context, string, string) (bool, error)                { return false, nil }
 func (noGateway) UnlistModelKeys(context.Context) error                             { return nil }
 func (noGateway) HoldNoModelKeys(context.Context) error                             { return nil }
@@ -475,9 +481,9 @@ func (s *service) end(id, bot string) {
 // keyring does not answer.
 func (s *service) SyncGateway(ctx context.Context) error {
 	q := s.toAsk(ctx)
-	left, err := s.askAndSync(ctx, q.near, q.turn)
+	left, err := s.askAndSync(ctx, q.near, q.turn, len(q.far) == 0)
 	if len(q.far) > 0 {
-		left, err = s.askAndSync(ctx, q.far, q.turn)
+		left, err = s.askAndSync(ctx, q.far, q.turn, true)
 	}
 	if err != nil {
 		return err
@@ -486,12 +492,13 @@ func (s *service) SyncGateway(ctx context.Context) error {
 }
 
 // askAndSync asks about uses and brings the gateway in step with the
-// answers.
-func (s *service) askAndSync(ctx context.Context, uses []use, turn int) (LeftOut, error) {
+// answers. last says that every use was asked about then.
+func (s *service) askAndSync(ctx context.Context, uses []use, turn int, last bool) (LeftOut, error) {
 	answers := s.ask(ctx, uses, turn)
 	s.step.Lock()
 	defer s.step.Unlock()
 	s.note(answers)
+	s.asked = s.asked || last
 	return s.sync(ctx)
 }
 
@@ -616,9 +623,18 @@ func (s *service) dropDenied(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	stays := map[use]bool{}
+	stays, names := map[use]bool{}, []string{}
 	for _, u := range all {
-		stays[u] = s.stands(u).ok
+		if stays[u] = s.stands(u).ok; stays[u] {
+			names = append(names, GatewayName(u.secret, u.bot))
+		}
+	}
+	// s.given knows nothing of what an app before this one gave. A use
+	// that was not asked about yet is no denied one.
+	if s.asked {
+		if err := s.gateway.Leave(ctx, names); err != nil {
+			return gatewayFailed(err)
+		}
 	}
 	for u := range s.given {
 		if stays[u] {

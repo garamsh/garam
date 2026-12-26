@@ -153,6 +153,7 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
     }),
     start: vi.fn(async () => {
       bot = busy;
+      return { notReconnected: false };
     }),
     restart: vi.fn(async () => {}),
     deleteBot: vi.fn(async () => deleted()),

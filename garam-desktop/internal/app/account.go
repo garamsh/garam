@@ -22,6 +22,22 @@ type AccountService struct {
 	hooks     AccountHooks
 	// locked reads whether the keyring is locked, showing no prompt.
 	locked func() (bool, error)
+	// list is the organizations kept on this PC, nil where there is none.
+	list OrganizationList
+}
+
+// OrganizationList is the kept organizations, as far as a change of the
+// account touches them.
+type OrganizationList interface {
+	// Unconfirm says the account may have changed.
+	Unconfirm(ctx context.Context) error
+}
+
+// WithOrganizationList has s say that the account may have changed to
+// list, at each sign-in and sign-out (ADR-0434).
+func WithOrganizationList(s *AccountService, list OrganizationList) *AccountService {
+	s.list = list
+	return s
 }
 
 // AccountHooks are what the PC does besides the account's own when the
@@ -115,7 +131,7 @@ func (s *AccountService) FinishSignIn(ctx context.Context) error {
 	// are the decisions of the organizations they were in, which a hook
 	// asks for again.
 	forgotten := s.decisions.Forget(ctx, "")
-	s.signedOut()
+	s.signedOut(true)
 	s.gate.Reset()
 	s.speech.Reset()
 	_ = s.gate.Refresh(ctx)
@@ -133,7 +149,8 @@ func (s *AccountService) SignOut(ctx context.Context) error {
 	}
 	err := s.client.SignOut(ctx)
 	forgotten := s.decisions.Forget(ctx, "")
-	s.signedOut()
+	// A sign-out that left the session held changed no account.
+	s.signedOut(err == nil || !s.client.HasSession(ctx))
 	// The session is gone or going; the settings are not the next
 	// person's.
 	s.gate.Reset()
@@ -141,7 +158,14 @@ func (s *AccountService) SignOut(ctx context.Context) error {
 	return errors.Join(err, forgotten)
 }
 
-func (s *AccountService) signedOut() {
+func (s *AccountService) signedOut(changed bool) {
+	if changed && s.list != nil {
+		// A sign-in or sign-out is not undone by a list that cannot be
+		// marked.
+		if err := s.list.Unconfirm(context.Background()); err != nil {
+			slog.Warn("the organization list could not be marked for reading again", "error", err)
+		}
+	}
 	if s.hooks.SignedOut != nil {
 		s.hooks.SignedOut()
 	}
@@ -164,7 +188,7 @@ func (s *AccountService) DisconnectDevice(ctx context.Context) (Disconnected, er
 	}
 	revoked, err := s.client.Disconnect(ctx)
 	forgotten := s.decisions.Forget(ctx, "")
-	s.signedOut()
+	s.signedOut(true)
 	// The session is gone or going; the settings are not the next
 	// person's.
 	s.gate.Reset()

@@ -185,6 +185,8 @@ export const botsEn = {
   "place.noPkexec": "This PC can’t ask for your password here.",
   "place.refused": "The password was not accepted.",
   "place.startFailed": "The service did not start: {detail}.",
+  "place.notReconnected":
+    "The bot started but was not reconnected to its organization. Pause it, then start it again.",
   "place.notAdmittedTitle": "Your account can’t see this PC’s bots",
   "place.notAdmittedBody":
     "This PC’s bots are shared with the accounts its service allows. Allow {user}, with your password.",

@@ -1,6 +1,8 @@
 import { BOT_STATUS, type StatusTone } from "@garam/design/lib/bot-status";
 
 import { type Availability, AvailabilityStatus } from "./hub";
+import type { Presence } from "./teamCore";
+import type { useT } from "./i18n";
 
 // The state of a bot on a cluster, one of the console's
 // (`BOT_STATUS`), or not checked where garam did not answer.
@@ -28,7 +30,7 @@ const STARTING = new Set([
 export function availabilityState({
   status,
   reason,
-}: Availability): keyof typeof BOT_STATUS {
+}: Pick<Availability, "status" | "reason">): keyof typeof BOT_STATUS {
   if (status === AvailabilityStatus.StatusTrue) return "working";
   if (status === AvailabilityStatus.StatusFalse) {
     if (reason === "BotInvalid") return "setupFailed";
@@ -39,4 +41,18 @@ export function availabilityState({
   if (reason === "PlaceUnreachable") return "placeOffline";
   if (reason === "NotReported") return "noReport";
   return "notResponding";
+}
+
+// Why a bot on a cluster is marked as not there, in the words its state
+// is shown in; nothing for anyone else, whose status says it.
+export function whyAway(
+  t: ReturnType<typeof useT>,
+  { status, judged, reason }: Presence,
+): string | undefined {
+  if (status !== "offline" || !judged) return undefined;
+  const state = availabilityState({
+    status: judged as AvailabilityStatus,
+    reason,
+  });
+  return t(`orgBots.state.${state}`);
 }

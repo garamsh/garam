@@ -35,4 +35,8 @@ type Presence struct {
 	Status string `json:"status"`
 	// Doing is the title of the page a bot is working on.
 	Doing string `json:"doing"`
+	// Judged and Reason are what garam judges of a bot on a cluster;
+	// empty for anyone else.
+	Judged string `json:"judged"`
+	Reason string `json:"reason"`
 }

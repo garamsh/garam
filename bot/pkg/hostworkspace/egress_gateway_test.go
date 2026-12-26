@@ -10,7 +10,9 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -174,7 +176,6 @@ func TestEgressProxy_ABotWhoseLLMSocketIsALinkReachesThatListenerAlone(t *testin
 	assert.Empty(t, owners)
 
 	require.NoError(t, os.Remove(link))
-	e.llm.Transport.(*http.Transport).CloseIdleConnections()
 	code, _ := ask()
 	assert.GreaterOrEqual(t, code, http.StatusBadRequest, "with no socket there is no way round it")
 }
@@ -300,4 +301,55 @@ func connectListener(t *testing.T, path, name string) gatewayRun {
 	}()
 
 	return run
+}
+
+// The desktop has a new release of the gateway take the place of the one before by the link alone, so
+// the next request goes to it, and no connection is left that would keep the one before running.
+func TestEgressProxy_FollowsTheGatewayInUseWithItsNextRequest(t *testing.T) {
+	home := gatewayDir(t)
+	var open atomic.Int32
+	link := egresssocket.Sockets(home)
+	use := func(name string) {
+		require.NoError(t, os.RemoveAll(link))
+		require.NoError(t, os.Symlink(filepath.Join(name, "sock"), link))
+	}
+	for _, name := range []string{"one", "two"} {
+		require.NoError(t, os.MkdirAll(egresssocket.Sockets(filepath.Join(home, name)), 0o700))
+		llm, err := net.Listen("unix", egresssocket.LLM(filepath.Join(home, name), "bot-a"))
+		require.NoError(t, err)
+		srv := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, name) }),
+			ConnState: func(_ net.Conn, s http.ConnState) {
+				switch s {
+				case http.StateNew:
+					open.Add(1)
+				case http.StateClosed:
+					open.Add(-1)
+				}
+			}}
+		go func() { _ = srv.Serve(llm) }()
+		t.Cleanup(func() { _ = srv.Close() })
+	}
+	rules := newEgressRules(nil, false)
+	rules.gateway = &gatewayRoute{dir: home, bot: "bot-a"}
+	socket := filepath.Join(home, "p")
+	e, err := startEgress(socket, rules, slog.New(slog.DiscardHandler), hostnet.Net{})
+	require.NoError(t, err)
+	t.Cleanup(e.close)
+	client := &http.Client{Transport: &http.Transport{
+		Proxy: http.ProxyURL(&url.URL{Scheme: "http", Host: "proxy"}),
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "unix", socket)
+		},
+	}}
+	for _, name := range []string{"one", "two"} {
+		use(name)
+		got, err := client.Get("http://" + egresssocket.LLMHost + "/llm/key/")
+		require.NoError(t, err)
+		said, err := io.ReadAll(got.Body)
+		require.NoError(t, err)
+		require.NoError(t, got.Body.Close())
+		assert.Equal(t, name, string(said))
+		require.Eventually(t, func() bool { return open.Load() == 0 }, 10*time.Second, 10*time.Millisecond)
+	}
 }

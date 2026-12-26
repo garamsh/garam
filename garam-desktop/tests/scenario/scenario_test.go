@@ -203,7 +203,7 @@ func beginWith(t *testing.T, set func(*app.HubParts)) *story {
 	set(&parts)
 	hub, err := app.NewHub(t.Context(), db, "Ada", parts)
 	require.NoError(t, err)
-	_, err = hub.Organizations.Join(t.Context(), "acme")
+	_, err = hub.Organizations.Follow(t.Context())
 	require.NoError(t, err)
 	return &story{hub: hub, daemon: d, clock: c, connector: serveConnector(t), db: db}
 }

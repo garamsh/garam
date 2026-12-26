@@ -27,6 +27,7 @@ const writeAll = vi.mocked(guard.writeAll);
 
 const core = () =>
   stubCore({
+    installUpdate: vi.fn(async () => {}),
     prepareChange: vi.fn(async () => {}),
     stayOnVersion: vi.fn(async () => {}),
     changeVersion: vi.fn(() => new Promise<void>(() => {})),
@@ -41,6 +42,7 @@ function Page({ busy = false }: { busy?: boolean }) {
       <textarea value={text} onChange={(e) => setText(e.target.value)} />
       <p>stands {changing.at}</p>
       <button onClick={() => change("1.2.0")}>update</button>
+      <button onClick={() => change("1.2.0", true)}>install</button>
       <button onClick={stay}>later</button>
       <div data-slot="toaster">a notice</div>
     </div>
@@ -174,6 +176,99 @@ test("staying while the bots are being stopped leaves them stopped by nothing", 
   await waitFor(() => expect(said.at(-1)).toBe("take back"));
   expect(said).toContain("prepared");
   expect(c.changeVersion).not.toHaveBeenCalled();
+});
+
+test("a press after staying gives back what the one before stops at last", async () => {
+  const c = core();
+  const said: string[] = [];
+  const ready: (() => void)[] = [];
+  vi.mocked(c.prepareChange).mockImplementation(
+    () =>
+      new Promise((done) => {
+        said.push("prepare");
+        ready.push(done);
+      }),
+  );
+  vi.mocked(c.stayOnVersion).mockImplementation(async () => {
+    said.push("take back");
+  });
+  const page = (busy: boolean) => (
+    <VersionChange core={c}>
+      <Page busy={busy} />
+    </VersionChange>
+  );
+  const { rerender } = render(page(false));
+  press();
+  await waitFor(() => expect(said).toEqual(["prepare"]));
+  fireEvent.click(screen.getByText("later"));
+  rerender(page(true));
+  press();
+  await screen.findByText("stands waiting");
+  ready[0]!();
+  await waitFor(() =>
+    expect(said).toEqual(["prepare", "take back", "take back"]),
+  );
+  rerender(page(false));
+  await waitFor(() => expect(said.at(-1)).toBe("prepare"));
+  ready[1]!();
+  await waitFor(() => expect(c.changeVersion).toHaveBeenCalledOnce());
+  expect(said).toHaveLength(4);
+});
+
+test("a second press stops the bots once the first gave them back", async () => {
+  const c = core();
+  const said: string[] = [];
+  const ready: (() => void)[] = [];
+  vi.mocked(c.prepareChange).mockImplementation(
+    () =>
+      new Promise((done) => {
+        said.push("prepare");
+        ready.push(done);
+      }),
+  );
+  vi.mocked(c.stayOnVersion).mockImplementation(async () => {
+    said.push("take back");
+  });
+  render(
+    <VersionChange core={c}>
+      <Page />
+    </VersionChange>,
+  );
+  press();
+  await waitFor(() => expect(said).toEqual(["prepare"]));
+  fireEvent.click(screen.getByText("later"));
+  press();
+  await act(() => new Promise((next) => setTimeout(next, 50)));
+  expect(said).toEqual(["prepare", "take back"]);
+  ready[0]!();
+  await waitFor(() =>
+    expect(said).toEqual(["prepare", "take back", "take back", "prepare"]),
+  );
+});
+
+test("the password is asked before anything is stopped", async () => {
+  const c = core();
+  vi.mocked(c.installUpdate).mockRejectedValueOnce(new Error("no password"));
+  let installed = () => {};
+  render(
+    <VersionChange core={c}>
+      <Page />
+    </VersionChange>,
+  );
+  fireEvent.click(screen.getByText("install"));
+  await waitFor(() => expect(c.stayOnVersion).toHaveBeenCalledOnce());
+  await screen.findByText("stands none");
+  expect(c.prepareChange).not.toHaveBeenCalled();
+
+  vi.mocked(c.installUpdate).mockImplementation(
+    () => new Promise((done) => (installed = done)),
+  );
+  fireEvent.click(screen.getByText("install"));
+  await screen.findByText("stands installing");
+  expect(c.prepareChange).not.toHaveBeenCalled();
+  installed();
+  await waitFor(() => expect(c.changeVersion).toHaveBeenCalledOnce());
+  expect(c.installUpdate).toHaveBeenCalledWith("1.2.0");
 });
 
 test("staying with what cannot be kept changes nothing", async () => {

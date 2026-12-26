@@ -417,23 +417,27 @@ The app around them is [desktop-app.md](./desktop-app.md).
   which retires ADR-0263 decision 1; migration 0057 drops
   `mvmd_host`). The app calls no Machine API and holds no caller
   certificate to renew (garam-bot ADR 0096 decision 7).
-- `internal/egress/` runs the PC's egress gateway, `sluice`, on its own
-  as the owner's process (garam-bot ADR 0096 decision 5), of the
-  release whose `egressapi` and `sealed` modules the app links, which
-  go.mod names as a tool. Every package carries it at
-  `/usr/lib/garam/sluice`, the AppImage at that path in its AppDir, and
-  `FindBinary` looks there, beside the app, then on PATH, in that
-  order. Its folder is
-  `$XDG_STATE_HOME/garam/egress` (`bot/api/egresssocket`), mode 0700
-  with `keys/` and `sock/`, and the gateway makes its key there the
-  first time (`--create-key`). `Process.Keep` starts the gateway again
-  when it exits or fails to start, after a wait that doubles from one
-  second to one minute, and the hub puts the table in each time the
-  gateway answers, since the gateway holds it in memory. `Gateway`
-  sets the gateway's whole table
-  on its control socket (`PUT /v1/table`): each bot given and allowed
-  an HTTP secret or a model key is a workspace known by its own proxy
-  and LLM sockets in `sock/`, each copy a secret of the caller `garam`
+- `internal/egress/` runs the PC's egress gateway, `sluice`, as the
+  owner's process (garam-bot ADR 0096 decision 5), under a keeper in a
+  user unit that goes on while the app is replaced
+  ([desktop-update.md](./desktop-update.md) §What a bot is served while
+  something is replaced), or as the app's own child where the unit does
+  not start. It is of the release whose `egressapi` and `sealed` modules
+  the app links, which go.mod names as a tool. Every package carries it
+  at `/usr/lib/garam/sluice`, the AppImage at that path in its AppDir,
+  and `FindBinary` looks there, beside the app, then on PATH, in that
+  order. Its folder is `$XDG_STATE_HOME/garam/egress`
+  (`bot/api/egresssocket`), mode 0700 with `keys/`, a folder for each
+  generation of the gateway's program, and `sock`, a link to the sockets
+  of the one in use. The gateway makes its key in `keys/` the first time
+  (`--create-key`). `Process.Keep` starts the gateway again when it
+  exits or fails to start, after a wait that doubles from one second to
+  one minute, and the hub puts the table in each time the gateway
+  answers, since the gateway holds it in memory. `Gateway` sets the
+  gateway's whole table on its control socket (`PUT /v1/table`): each
+  bot given and allowed an HTTP secret or a model key is a workspace
+  known by its own proxy and LLM sockets in `sock/`, each copy a secret
+  of the caller `garam`
   named by `secret.GatewayName`, its value sealed with `sealed` to the
   first key `GET /v1/keys` answers, under every other field of it; a
   model key is an `llm` secret with its model API, models and limits.
@@ -476,8 +480,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   nothing: it takes that bot's copy out of the table the gateway was last
   given, with the keyring locked too, as a sync does that a keyring
   which gives no value holds back, with each copy that is allowed no
-  longer, those an organization now denies included. A copy the gateway did not take out
-  is tried again each minute, the keyring locked or not. What a bot was
+  longer, those an organization now denies included. A gateway that an app
+  before this one filled is emptied of every copy then, until the next
+  sync (desktop-update.md). A copy the gateway did not take out is tried
+  again each minute, the keyring locked or not. What a bot was
   allowed before an organization decided for it does not stand after.
   A sync the gateway did not take is tried again each minute, as is one
   whose check denied a bot a secret it was given, and one a locked
@@ -1182,22 +1188,38 @@ hub decides is how a bot reaches them:
 
 ## Organizations
 
-- A PC joins an organization of the signed-in garam.sh account as a
-  record of the hub, and the hub stays this PC's
+- The hub keeps every organization of the signed-in garam.sh account
+  ([ADR-0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md)),
+  each as a record, and stays this PC's
   ([ADR 0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md),
   amending ADR 0219 decision 3 in part, and
   [ADR 0249](./adr/0249-a-personal-bot-is-registered-with-an-organization-the-way-a-person-joins-it-and-its-owner-can-end-the-registration.md)
   for registering a bot rather than publishing it). `internal/organization/` keeps
-  each joined organization with garam's identifier for it, its name,
-  when it was joined and the bots registered with it, and the one organization the app works in, or
-  none for this PC only; its SQLite code is in `sqlite/`.
-- Joining reads the account's organizations at that moment and refuses
-  one it does not list; it makes the joined one current. Joining one
-  already joined takes its new name and keeps its settings.
+  each organization with garam's identifier for it, its name, when it
+  was first listed and the bots registered with it, the one the app
+  works in and the order in which a person chose them; its SQLite code
+  is in `sqlite/`.
+- Each read of `OrganizationService.Overview` reads the account's list:
+  every organization on it is kept under its present name, and one a
+  whole list no longer holds is cut off from its bots, its decisions
+  forgotten and its row deleted, in that order, so that a step that
+  fails is taken again. A list that cannot be read whole takes nothing
+  out. Where none is current, the one chosen last is, else the first by
+  name. Signed out, and after a sign-in or a sign-out until the list is
+  read, none is listed; a locked keyring shows the kept ones. A session
+  that cannot be renewed now keeps them too, answered as unread. A read
+  is given 15 seconds, and one the account changed during is dropped.
+- A registration with no seat that an organization leaving the list
+  ended is set aside (ADR-0434): a sync reads it, and connects the same
+  bot again, stopped, once garam answers it active with its SOUL.
+- A registration ended by an earlier release's "take off this PC" is
+  held (ADR-0434): a sync tells garam nothing of it and does not connect
+  its bot until the owner starts it, accepts its seat, brings it here or
+  the seat is filled anew.
 - **A bot joins an organization by a seat**
   ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)).
   `internal/registeredbot/` follows `listMyBotSeats` for the
-  organizations this PC joined, before anything else of a sync. A list
+  organizations of this PC, before anything else of a sync. A list
   that cannot be read, whole or in part, and a seat the list does not
   hold change nothing; only `removed` cuts a bot off, and a later
   `filled` connects the same bot again, stopped, with its memory.
@@ -1408,8 +1430,10 @@ hub decides is how a bot reaches them:
   the PC's egress gateway, and never sees a token
   ([ADR-0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)).
   `internal/tokenbroker/` serves sluice's `TokenBroker/IssueToken` on
-  `egresssocket.TokenBroker`, mode 0600 in the gateway's folder, and
-  `internal/egress/` starts sluice with `--token-broker` naming it.
+  the socket `egress.Runner.TokenBroker` names, mode 0600 in the
+  gateway's folder. `internal/egress/` starts sluice with
+  `--token-broker` naming the generation's own, which the keeper passes
+  on to the app's.
   Each round of the carrier reads, with the owner's session, the
   organization's connections and the providers' hosts, and the gateway's
   table gives each active registered bot a workspace naming the Sandbox {`garam-desktop`, its workspace
@@ -1594,6 +1618,8 @@ signs.
 - [ADR 0223](./adr/0223-a-bot-lists-the-tools-of-each-connector-it-was-given-under-the-connectors-name-and-the-hub-checks-every-call.md)
   — a connector's tools in the lists of the bots given it, and the
   check of each call
+- [ADR 0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md)
+  — the list of organizations follows the signed-in account's
 - [ADR 0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — joining an organization as a record of the hub, its representative
   bot and the current organization, amending 0219 decision 3 in part

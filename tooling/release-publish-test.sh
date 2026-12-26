@@ -64,8 +64,11 @@ for name in acp-adapter claude-adapter garam-bot garam-desktop sluice; do
 	echo "$name" >"$work/programs/$name"
 done
 printf '{"runnerProtocols":{"oldest":1,"newest":1},"data":{"app":{"writes":1,"oldestReader":1},"daemon":{"writes":1,"oldestReader":1}},"release":{"follows":"0.0.0-0","systemPart":1,"urgent":null}}' >"$work/facts"
-gpg --homedir "$work/gpg" --batch --quiet --passphrase '' --quick-generate-key 'test <test@example.invalid>' ed25519 sign 1d 2>/dev/null
+gpg --homedir "$work/gpg" --batch --quiet --passphrase '' --quick-generate-key 'test <test@example.invalid>' ed25519 cert never 2>/dev/null
+gpg --homedir "$work/gpg" --batch --quiet --passphrase '' --quick-add-key \
+	"$(gpg --homedir "$work/gpg" --batch --quiet --with-colons --list-keys 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')" ed25519 sign 1d
 gpg --homedir "$work/gpg" --batch --quiet --armor --export >"$work/public.asc"
+gpg --homedir "$work/gpg" --batch --quiet --armor --export-secret-subkeys >"$work/secret.asc"
 PACKAGES_PUBLIC_KEY_FILE=$work/public.asc
 export PACKAGES_PUBLIC_KEY_FILE
 # update <dist> <version>: the packages beside an unsigned update.
@@ -74,7 +77,7 @@ update() {
 	"$root/tooling/update-bundle.sh" make "$2" 2026-12-26T00:00:00Z "$work/facts" "$work/programs" "$1" >/dev/null
 }
 sign() {
-	gpg --homedir "$work/gpg" --batch --quiet --detach-sign --output "$1/update.json.sig" "$1/update.json"
+	PACKAGES_SIGNING_KEY_FILE=$work/secret.asc "$root/tooling/update-bundle.sh" sign "$1" >/dev/null 2>&1
 }
 update "$work/dist" 0.1.0
 sign "$work/dist"
@@ -107,22 +110,24 @@ run() {
 parts='https://dl.test/garam/0.1.0/garam-0.1.0-linux-amd64.tar.gz 404
 https://dl.test/garam/0.1.0/update.json 404
 https://dl.test/garam/0.1.0/update.json.sig 404
+https://dl.test/garam/0.1.0/packages.json 404
+https://dl.test/garam/0.1.0/packages.json.sig 404
 '
 free='https://dl.test/garam/0.1.0/garam_0.1.0_amd64.deb 404
 https://dl.test/garam/0.1.0/garam-0.1.0-x86_64.pkg.tar.zst 404
 '"$parts"
 printf '{"releases":[]}' >"$work/index-body"
 
-# Control: files free, no index yet. The two packages and the three files
-# of the update, then the index last.
+# Control: files free, no index yet. The two packages, the list of them
+# and its signature and the three files of the update, then the index last.
 run "$work/dist" "${free}https://dl.test/garam/index.json 404
 "
 test "$status" -eq 0 || fail "the accepted release was refused"
-test "$(grep -c 's3 cp' "$work/aws.log")" -eq 6 || fail "expected six uploads"
+test "$(grep -c 's3 cp' "$work/aws.log")" -eq 8 || fail "expected eight uploads"
 tail -n 1 "$work/aws.log" | grep -q 's3://releases/garam/index.json' || fail "the index was not last"
 grep -q -- '--endpoint-url https://s3.test' "$work/aws.log" || fail "the endpoint was not used"
 
-for f in garam_0.1.0_amd64.deb garam-0.1.0-x86_64.pkg.tar.zst garam-0.1.0-linux-amd64.tar.gz update.json update.json.sig; do
+for f in garam_0.1.0_amd64.deb garam-0.1.0-x86_64.pkg.tar.zst garam-0.1.0-linux-amd64.tar.gz update.json update.json.sig packages.json packages.json.sig; do
 	grep "garam/0.1.0/$f " "$work/aws.log" | grep -q -- "--cache-control public, max-age=31536000, immutable" ||
 		fail "$f was not marked immutable"
 done
@@ -136,7 +141,7 @@ printf 'sig' >"$work/pin/browser-pin.json.sig"
 run "$work/dist" "${free}https://dl.test/garam/index.json 404
 " "$work/pin"
 test "$status" -eq 0 || fail "a release with a pin was refused"
-test "$(grep -c 's3 cp' "$work/aws.log")" -eq 8 || fail "expected eight uploads with a pin"
+test "$(grep -c 's3 cp' "$work/aws.log")" -eq 10 || fail "expected ten uploads with a pin"
 test "$(sed -n 1p "$work/aws.log" | grep -c 's3://releases/garam/browser/browser-pin.json.sig')" -eq 1 || fail "the signature was not first"
 test "$(sed -n 2p "$work/aws.log" | grep -c 's3://releases/garam/browser/browser-pin.json ')" -eq 1 || fail "the pin was not second"
 sed -n 1,2p "$work/aws.log" | grep -vc -- "--cache-control public, max-age=60" | grep -qx 0 || fail "the pin was not marked max-age=60"
@@ -228,6 +233,10 @@ run "$work/dist-short" "$every"
 refused "an update without its update.json"
 run "$work/packages" "$every"
 refused "a release without an update"
+cp -r "$work/dist" "$work/dist-unlisted"
+rm "$work/dist-unlisted/packages.json"
+run "$work/dist-unlisted" "$every"
+refused "packages that no packages.json lists"
 update "$work/dist-other" 0.1.1
 sign "$work/dist-other"
 run "$work/dist-other" "$every"

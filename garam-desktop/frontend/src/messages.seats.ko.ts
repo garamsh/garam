@@ -5,6 +5,7 @@ import type { seatsEn } from "./messages.seats.en";
 export const seatsKo: Record<keyof typeof seatsEn, string> = {
   "seat.accept.account": "AI 계정",
   "seat.accept.action": "승낙",
+  "seat.accept.addAccount": "AI 계정 추가",
   "seat.accept.apart": "개인 기억과 커넥터는 조직 일에 쓰이지 않습니다",
   "seat.accept.bot": "봇",
   "seat.accept.codex":
@@ -14,6 +15,8 @@ export const seatsKo: Record<keyof typeof seatsEn, string> = {
   "seat.accept.model": "모델",
   "seat.accept.modelDefault": "기본 모델",
   "seat.accept.newBot": "새 봇",
+  "seat.accept.noAccount":
+    "이 PC에 쓸 AI 계정이 없습니다. 계정을 먼저 추가해 주세요",
   "seat.accept.title": "{organization}의 자리 승낙",
   "seat.add": "자리 추가",
   "seat.approve": "승인",

@@ -240,7 +240,10 @@ export function BotProfile({
   const fail = (error: unknown) => setFailure(message(error, t));
   const start = () => {
     setFailure(undefined);
-    core.start(name).then(changed, fail);
+    core.start(name).then((answer) => {
+      changed();
+      if (answer.notReconnected) setFailure(t("place.notReconnected"));
+    }, fail);
   };
   const startWorkspace = (
     garam: { org: string; id: string },

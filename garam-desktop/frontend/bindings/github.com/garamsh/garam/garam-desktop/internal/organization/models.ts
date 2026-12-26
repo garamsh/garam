@@ -27,14 +27,14 @@ export interface BotUsage {
 }
 
 /**
- * Joined is an organization this PC joined.
+ * Joined is an organization this PC keeps.
  */
 export interface Joined {
     "id": string;
     "name": string;
 
     /**
-     * JoinedAt is when this PC joined it.
+     * JoinedAt is when this PC added it.
      */
     "joinedAt": string;
 
@@ -73,44 +73,30 @@ export interface Member {
 }
 
 /**
- * Organization is one of the signed-in account's organizations, as
- * garam answers it.
- */
-export interface Organization {
-    /**
-     * ID is what garam's paths name it by.
-     */
-    "id": string;
-    "name": string;
-}
-
-/**
- * Overview is what the app shows of organizations: where it works now,
- * the organizations this PC joined, and those it could join.
+ * Overview is what the app shows of organizations: where it works now
+ * and the organizations this PC keeps.
  */
 export interface Overview {
     /**
-     * Current is the organization the app works in, empty for this PC
-     * only.
+     * Current is the organization the app works in, empty where there
+     * is none.
      */
     "current": string;
 
     /**
-     * Joined are the organizations this PC joined, in the order it
-     * joined them.
+     * Joined are the organizations this PC keeps, in the order it added
+     * them.
      */
     "joined": Joined[] | null;
 
     /**
-     * Joinable are the signed-in account's organizations this PC has
-     * not joined, ordered by name. It is empty while nobody is signed
-     * in.
+     * Unread says the signed-in account's organizations could not be
+     * read, so Joined is what was kept before.
      */
-    "joinable": Organization[] | null;
+    "unread": boolean;
 
     /**
-     * SignedIn says whether an account is signed in, which joining
-     * needs.
+     * SignedIn says whether an account is signed in.
      */
     "signedIn": boolean;
 
@@ -147,6 +133,13 @@ export interface Presence {
      * Doing is the title of the page a bot is working on.
      */
     "doing": string;
+
+    /**
+     * Judged and Reason are what garam judges of a bot on a cluster;
+     * empty for anyone else.
+     */
+    "judged": string;
+    "reason": string;
 }
 
 /**

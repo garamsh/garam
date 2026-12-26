@@ -381,10 +381,13 @@ function InboxOf({
   openCowork,
   openLink = () => {},
   newBot = () => {},
+  openAccounts = () => {},
 }: {
   core: HubCore & Partial<Pick<Core, "presence">>;
   // Goes to making a bot.
   newBot?: () => void;
+  // Goes to Settings' AI accounts.
+  openAccounts?: () => void;
   // The Cowork the tasks and the notices of pages are read from;
   // without tasks in it, neither is shown.
   cowork?: CoworkCore;
@@ -686,9 +689,9 @@ function InboxOf({
   // Only what was reported is said: one nothing is known of has no
   // status. With no organization named, any of those read may say it.
   const standingOf = (org: string | undefined, who: string) => {
-    if (org) return presence.get(org)?.get(who);
+    if (org) return presence.get(org)?.get(who)?.status;
     for (const read of presence.values()) {
-      const said = read.get(who);
+      const said = read.get(who)?.status;
       if (said) return said;
     }
     return undefined;
@@ -1707,6 +1710,7 @@ function InboxOf({
                     notice.seat.organization
                   }
                   bots={ownBots}
+                  addAccount={openAccounts}
                   done={() => {
                     seatsRead.refresh();
                     dispatchEvent(new Event(SEATS_CHANGED));

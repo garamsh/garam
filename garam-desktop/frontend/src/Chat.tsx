@@ -21,6 +21,7 @@ import { type ChatRow, ChatList } from "./ChatList";
 import { ChatPanel, type PanelView } from "./ChatPanel";
 import type { Whose } from "./ChatWhose";
 import { declaredAI, useAIWords } from "./botAI";
+import { whyAway } from "./placedState";
 import { ModelSetting } from "./ModelSetting";
 import { Conversation } from "./Conversation";
 import { ADDS, useAccounts } from "./accounts";
@@ -575,6 +576,7 @@ export function Chat({
             const chat = chatOf.get(one.id);
             // A bot an organization that was read says nothing of is off.
             const standing = presence.get(placed.organization);
+            const said = standing?.get(one.id);
             const was = whose.current.get(one.id);
             const known: Whose = {
               org:
@@ -592,8 +594,9 @@ export function Chat({
                 at,
                 status:
                   standing &&
-                  (STATUSES.find((s) => s === standing.get(one.id)) ??
+                  (STATUSES.find((s) => s === standing.get(one.id)?.status) ??
                     "offline"),
+                statusLabel: said && whyAway(t, said),
               },
             ];
           }

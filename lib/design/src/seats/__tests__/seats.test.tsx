@@ -118,6 +118,7 @@ describe("accepting a seat", () => {
         organization="Acme"
         bots={[{ id: "b1", name: "Jin" }]}
         accounts={accounts}
+        addAccount={() => {}}
         accept={accept}
         close={close}
       />,
@@ -156,6 +157,7 @@ describe("accepting a seat", () => {
         bots={[]}
         accounts={accounts}
         developerMode
+        addAccount={() => {}}
         accept={() => Promise.resolve()}
         close={() => {}}
       />,
@@ -164,6 +166,45 @@ describe("accepting a seat", () => {
     expect(
       screen.getByRole("button", { name: "seat.accept.action" }),
     ).toBeDisabled();
+  });
+
+  it("draws no empty choice without an account, and leads to adding one", async () => {
+    const addAccount = vi.fn();
+    const accept = vi.fn(() => Promise.resolve());
+    const drawn = (held: typeof accounts) => (
+      <SeatsProvider env={env}>
+        <AcceptSeatDialog
+          organization="Acme"
+          bots={[]}
+          accounts={held}
+          addAccount={addAccount}
+          accept={accept}
+          close={() => {}}
+        />
+      </SeatsProvider>
+    );
+    const view = render(drawn([]));
+    const take = screen.getByRole("button", { name: "seat.accept.action" });
+    expect(
+      screen.queryByRole("combobox", { name: "seat.accept.account" }),
+    ).toBeNull();
+    expect(screen.getByText("seat.accept.noAccount")).toBeInTheDocument();
+    expect(take).toBeDisabled();
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: "seat.accept.addAccount" }),
+    );
+    expect(addAccount).toHaveBeenCalled();
+
+    // An account that came while the window was open is taken.
+    view.rerender(drawn(accounts));
+    expect(screen.queryByText("seat.accept.noAccount")).toBeNull();
+    await user.click(take);
+    expect(accept).toHaveBeenCalledWith({
+      bot: "",
+      account: accounts[0].id,
+      model: "",
+    });
   });
 });
 

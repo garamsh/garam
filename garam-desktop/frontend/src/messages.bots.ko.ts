@@ -186,6 +186,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "place.noPkexec": "이 PC에서는 비밀번호를 요청할 수 없습니다.",
   "place.refused": "비밀번호가 받아들여지지 않았습니다.",
   "place.startFailed": "서비스를 시작하지 못했습니다: {detail}.",
+  "place.notReconnected":
+    "봇은 켜졌지만 조직에 다시 연결하지 못했습니다. 일시 중지한 뒤 다시 시작해 주세요.",
   "place.notAdmittedTitle": "이 계정으로는 이 PC의 봇을 볼 수 없습니다",
   "place.notAdmittedBody":
     "이 PC의 봇은 서비스가 허용한 계정과 공유됩니다. 비밀번호로 {user} 계정을 허용해 주세요.",

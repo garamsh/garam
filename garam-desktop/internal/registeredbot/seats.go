@@ -130,6 +130,13 @@ func (s *service) follow(ctx context.Context, seat Seat, again bool) (string, er
 			return "", err
 		}
 	}
+	// A seat filled since is one accepted since, which connects as any
+	// does.
+	if ok && r.Held && r.Seat != "" && r.Seat != seat.ID && seat.State == SeatFilled {
+		if err := s.release(ctx, &r); err != nil {
+			return r.ID, err
+		}
+	}
 	if ok && r.Seat != seat.ID {
 		r.Seat = seat.ID
 		if err := s.repository.Save(ctx, r); err != nil {
@@ -182,6 +189,11 @@ func (s *service) run(ctx context.Context, seat Seat, r Registration, ok bool) (
 		}
 		return r.ID, s.giveUp(ctx, r)
 	}
+	// Nothing is told of a bot its owner cut off here, and it is not
+	// connected again, until they start it (ADR-0434).
+	if ok && r.Held {
+		return r.ID, nil
+	}
 	if seat.PC == nil {
 		if !hasBot {
 			return r.ID, nil
@@ -218,7 +230,7 @@ func (s *service) run(ctx context.Context, seat Seat, r Registration, ok bool) (
 		// A bot that was cut off and is in its seat after all is the
 		// same bot, with its memory, connected again. It is left as
 		// stopped as it is, for its owner to start.
-		r.State, r.EndedAt, r.Disconnected, r.Halted = StateRequested, time.Time{}, false, false
+		r.State, r.EndedAt, r.Disconnected, r.Halted, r.Aside = StateRequested, time.Time{}, false, false, false
 		if err := s.repository.Save(ctx, r); err != nil {
 			return r.ID, err
 		}
@@ -303,7 +315,7 @@ func (s *service) make(ctx context.Context, seat Seat, r Registration, ok bool) 
 	r.SoulVersion, r.SOUL, r.WorkspaceKind = terms.Version, terms.Instructions, kept.WorkspaceKind
 	// An application made before seats was cut off or not yet accepted;
 	// its bot starts here as a new one does.
-	r.State, r.EndedAt, r.Disconnected, r.Halted, r.Paused = StateRequested, time.Time{}, false, false, ""
+	r.State, r.EndedAt, r.Disconnected, r.Halted, r.Paused, r.Aside = StateRequested, time.Time{}, false, false, "", false
 	if err := s.repository.Save(ctx, r); err != nil {
 		return r.ID, errors.Join(err, s.hub.Remove(ctx, bot))
 	}
@@ -352,6 +364,28 @@ func (s *service) answer(ctx context.Context, kept Kept) error {
 	}
 	_, err = s.follow(ctx, seat, false)
 	return err
+}
+
+// release has the held registration r connect again.
+func (s *service) release(ctx context.Context, r *Registration) error {
+	if !r.Held {
+		return nil
+	}
+	if err := s.repository.Unhold(ctx, r.ID); err != nil {
+		return err
+	}
+	r.Held = false
+	return nil
+}
+
+// Started implements Service. It waits for no turn: it writes only what
+// no Sync writes, and the next Sync connects the bot.
+func (s *service) Started(ctx context.Context, bot string) error {
+	r, ok, err := s.repository.ByBot(ctx, bot)
+	if err != nil || !ok {
+		return err
+	}
+	return s.release(ctx, &r)
 }
 
 // sameSeat refuses an answer that is of another seat than the one
@@ -421,6 +455,19 @@ func (s *service) Accept(ctx context.Context, org, request string, version int, 
 	if err != nil {
 		return err
 	}
+	all, err := s.repository.List(ctx)
+	if err != nil {
+		return err
+	}
+	// A seat asked again names no bot yet, so what the seat kept one by
+	// is read.
+	for _, r := range all {
+		if r.Organization == org && r.Seat == seat.ID {
+			if err := s.release(ctx, &r); err != nil {
+				return err
+			}
+		}
+	}
 	kept := Kept{Choice: c, Organization: org, Seat: seat.ID, Request: request, Version: version}
 	if err := s.repository.Choose(ctx, kept); err != nil {
 		return err
@@ -451,6 +498,11 @@ func (s *service) Bring(ctx context.Context, org, id string, c Choice) error {
 	// A bot this PC kept comes back as it was; only a PC with none, or
 	// whose bot was deleted, asks what to make it of.
 	r, ok := held(all, seat)
+	if ok {
+		if err := s.release(ctx, &r); err != nil {
+			return err
+		}
+	}
 	if !ok || r.Bot == "" || r.Gone {
 		if c, err = s.checked(ctx, c); err != nil {
 			return err
@@ -591,7 +643,15 @@ func (s *service) BotDeleted(ctx context.Context, bot string) error {
 	}
 	var failed error
 	for _, r := range all {
-		if r.Bot != bot || r.State == StateEnded {
+		if r.Bot != bot {
+			continue
+		}
+		if r.State == StateEnded {
+			// A deleted bot is not connected again.
+			if r.Aside {
+				r.Aside = false
+				failed = errors.Join(failed, s.repository.Save(ctx, r))
+			}
 			continue
 		}
 		r.Gone = true

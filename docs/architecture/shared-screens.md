@@ -42,6 +42,17 @@ console draw, and how one drawing serves both.
   They are `lib/design`'s and take works and steps as props; each app
   reads them where the chat is. The desktop mounts them; the web does not
   yet.
+- **A screen is drawn in three layers**: `ui/` (buttons, fields,
+  dialogs), `components/` (a bot's face, a status mark, an empty state)
+  and the screens (`chat/`, `inbox/`, `settings/`).
+- **A piece is taken out to be shared once three screens use it in the
+  same sense.** Two leave it where it is, and a likeness of shape alone
+  merges nothing. A screen both apps have is the exception and is one.
+  A piece one screen uses stays in that screen's folder, split only
+  where it is too long to read. One that needs more than a few switches,
+  or branches on which app draws it, is split or takes that part from
+  outside. A screen already shared is brought to this when it is next
+  changed.
 - **What one app alone has is not merged**: conversations saved on the
   PC, the bots that run on this PC and the administration of an
   organization.
@@ -58,15 +69,22 @@ console draw, and how one drawing serves both.
 | Skills               | `skills/`                  | `SkillsPort` and `SeatSkillsPort` (`skills/port.ts`), `SkillsEnv` (`skills/env.tsx`) and the words of `skills/words.ts`, for the settings, a skill's page and the Inbox; the web does not mount it yet                                                                                                                                                                                                                                                                           |
 | Menu                 | `menu/`                    | its rows, organizations and foot buttons as props, `MenuEnv` (`menu/env.tsx`) and the words of `menu/words.ts`                                                                                                                                                                                                                                                                                                                                                                   |
 | Bot profile and list | `bots/`                    | its rows and parts as props, `BotsEnv` (`bots/env.tsx`) and the words of `bots/words.ts`                                                                                                                                                                                                                                                                                                                                                                                         |
-| The Inbox            | `inbox/`                   | what is read and what each row asks of the app, as props (`inbox/task-list.tsx`, `notice-list.tsx`, `row.tsx`, `heading.tsx`, `org-filter.tsx`, `stage-glyph.tsx`, and beside the list `task-pane.tsx`, `reading.tsx`) and the words of `inbox/words.ts`                                                                                                                                                                                                                         |
+| The Inbox            | `inbox/`                   | what is read and what each row asks of the app, as props (`inbox/task-list.tsx`, `notice-list.tsx`, `row.tsx`, `heading.tsx`, `org-filter.tsx`, `stage-glyph.tsx`, and beside the list `task-pane.tsx`, `task-reading.tsx`, `reading.tsx`) and the words of `inbox/words.ts`                                                                                                                                                                                                     |
 | Parts of a chat      | `chat/`                    | the sizes of an open chat (`chat/shape.ts`); each message as drawn, with the message it quotes (`chat/quote.tsx`) and its time, copy, reply and ⋯ under another's and, on hover or focus, under the reader's own, days named once an earlier day's message is there, and no face or name in a chat of two (`chat/transcript.tsx`); the draft and, under it, what is added, the model and sending (`chat/message-box.tsx`); the bots a new chat offers (`chat/new-chat-form.tsx`) |
+| Chats of a list      | `chat/list.tsx`            | the chats as rows of data, `ChatListPort` to name, archive and delete them, the element a row is, and its words; a page's own rows and reading a further page are the web's to give                                                                                                                                                                                                                                                                                              |
+| Tasks of a chat      | `chat/tasks.tsx`           | `ChatTaskPort`: the cards under each message, how one is read and what keeps a task just made, and its words; inside the app's `CoworkProvider`                                                                                                                                                                                                                                                                                                                                  |
 | What a bot does      | `chat/work*.tsx`           | works and steps as props (`chat/work.ts`) and the words of `chat/words.ts`; the Bots table takes a row's works (`bots/table.tsx`)                                                                                                                                                                                                                                                                                                                                                |
+| Bot settings         | not yet                    | the parts both apps have                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Connectors           | not yet                    | the parts of the list both apps have                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 The menu and the bot screens take rows and no port, as they read and
 change nothing themselves. A bot's model is picked in
-`components/model-picker.tsx`. The pane that reads what a row opens,
-writing a letter, the rest of chat and a bot's settings are each app's
-own.
+`components/model-picker.tsx`. A task read beside the Inbox's list is
+drawn once: the app reads it, does its moves and says which box stands
+at the foot, within a `CoworkProvider` of its own. What it opens a
+letter or a notice with and writing a message, which is the desktop's
+alone, stay each app's own, as do a bot's settings and, until a "not
+yet" row is drawn here, the rest of chat.
 
 `skills/` also holds the screen a person browses and adds skills on,
 over a `LibraryPort` (`skills/library-port.ts`) no app mounts yet.

@@ -844,6 +844,12 @@ export interface OwnSkill {
     "off": string[] | null;
     "createdAt": string;
     "changedAt": string;
+
+    /**
+     * Seen is that of a public skill's entry of the list where the list
+     * still holds the version kept, whatever language it was added in.
+     */
+    "seen": string;
     "newer"?: NewerSkill | null;
 }
 

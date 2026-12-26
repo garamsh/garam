@@ -81,7 +81,7 @@ const eight = Array.from({ length: 8 }, (_, i) => ({
   id: `o${i + 1}`,
   name: `Org ${i + 1}`,
 }));
-const upper = ["Chat", "Inbox", "My bots", "My documents"];
+const upper = ["Chat", "Inbox", "My bots", "My documents", "Skills"];
 const lower = ["Teams", "Cowork"];
 
 test.each([
@@ -336,9 +336,11 @@ test("walks the menu by the keys: Up and Down, Right to fold out, Left to fold",
 
   // Down goes on into the organization's group, past the rule.
   fireEvent.keyDown(docs, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(row("Skills"));
+  fireEvent.keyDown(row("Skills"), { key: "ArrowDown" });
   expect(document.activeElement).toBe(row("Teams"));
   fireEvent.keyDown(row("Teams"), { key: "ArrowUp" });
-  expect(document.activeElement).toBe(docs);
+  expect(document.activeElement).toBe(row("Skills"));
   // Teams keeps no list under its row, so there is nothing to fold out.
   expect(row("Teams").hasAttribute("aria-expanded")).toBe(false);
 });
@@ -494,6 +496,7 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
     ["Inbox", "false"],
     ["My bots", "false"],
     ["My documents", "false"],
+    ["Skills", "false"],
     ["Teams", "false"],
     ["Cowork", "false"],
     ["Organization bots", "false"],
@@ -648,7 +651,15 @@ test("words the column and the menu in Korean", async () => {
       .getAllByRole("button")
       .filter((one) => one.hasAttribute("data-row"))
       .map((one) => one.textContent),
-  ).toEqual(["채팅", "받은 편지함", "내 봇", "내 문서", "팀", "Cowork"]);
+  ).toEqual([
+    "채팅",
+    "받은 편지함",
+    "내 봇",
+    "내 문서",
+    "스킬",
+    "팀",
+    "Cowork",
+  ]);
 });
 
 test.each(["Chat", "Inbox", "My bots", "My documents"])(

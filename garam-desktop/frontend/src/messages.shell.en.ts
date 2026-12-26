@@ -410,6 +410,7 @@ export const shellEn = {
     "This skill changed since you read it. Look again.",
   "error.organization.skill_too_many":
     "No more skills can be switched on. Switch one off first.",
+  "error.organization.skill_exists": "The organization already has this skill.",
   "error.organization.skill_page_exists":
     "Its page is still there, so the skill is not deleted.",
   "error.organization.skill_text":

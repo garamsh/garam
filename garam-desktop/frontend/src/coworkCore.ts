@@ -18,6 +18,7 @@ import { type LiveCalls, type LiveEditor, openLive } from "./liveEditor";
 import { type CommentCalls, commentCalls } from "./comments";
 import { type TaskCalls, taskCalls } from "./tasks";
 import { type SkillCalls, skillAdminCore } from "./skillAdmin";
+import { type LibraryCalls, skillLibraryCore } from "./skillLibrary";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type { Sheet } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
@@ -454,6 +455,7 @@ export type ClosingCore = typeof closingCore;
 // own space is the empty id.
 export const coworkCore: CoworkCore = {
   skills: skillAdminCore,
+  library: skillLibraryCore,
   coworkSpace: (space: string): CoworkSpace =>
     space === "" ? personal : organization(space),
   files: filePort,
@@ -470,6 +472,9 @@ export interface CoworkCore {
   comments?: CommentCalls;
   // The organizations' skills; absent, the screens draw none.
   skills?: SkillCalls;
+  // The person's own skills and the public list; absent, the screens
+  // draw neither.
+  library?: LibraryCalls;
 }
 
 // The depth of a path: how many names it has.

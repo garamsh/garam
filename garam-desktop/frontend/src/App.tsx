@@ -59,6 +59,7 @@ import { Chat } from "./Chat";
 import type { OfferViews } from "./CoworkPageScreen";
 import { BotList } from "./BotList";
 import { BotProfile, ClusterProfile } from "./BotProfile";
+import { Skills } from "./Skills";
 import { Inbox } from "./Inbox";
 import { OrgBots } from "./OrgBots";
 import { OrgHome } from "./OrgHome";
@@ -1049,6 +1050,7 @@ function Screens({ core }: { core: Core }) {
                     ((shown === "chat" ||
                       shown === "settings" ||
                       shown === "teams" ||
+                      shown === "skills" ||
                       shown === "inbox" ||
                       shown === "cowork" ||
                       shown === "documents") &&
@@ -1436,6 +1438,12 @@ function Screens({ core }: { core: Core }) {
                       }
                       readAccount={() => setPersonAsked((n) => n + 1)}
                     />
+                  ) : shown === "skills" && core.library ? (
+                    <Skills
+                      library={core.library}
+                      skills={core.skills}
+                      account={person?.id}
+                    />
                   ) : shown === "home" && screenOrg ? (
                     <OrgHome
                       key={screenOrg.id}
@@ -1461,6 +1469,8 @@ function Screens({ core }: { core: Core }) {
                       key={screenOrg.id}
                       core={core}
                       account={person?.id}
+                      orgName={screenOrg.name}
+                      openSkill={(page) => openCowork(screenOrg.id, page)}
                       org={screenOrg.id}
                       part={teamsPart}
                       show={chooseTeamsPart}

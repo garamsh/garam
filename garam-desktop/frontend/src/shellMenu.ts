@@ -10,7 +10,13 @@ export const YOU = "";
 
 // The menu's upper group: the person's own, the same whichever
 // organization is chosen.
-export const UPPER: readonly MenuKey[] = ["chat", "inbox", "bots", "documents"];
+export const UPPER: readonly MenuKey[] = [
+  "chat",
+  "inbox",
+  "bots",
+  "documents",
+  "skills",
+];
 
 // The lower group: the chosen organization's.
 export const LOWER: readonly MenuKey[] = ["teams", "cowork"];
@@ -19,7 +25,7 @@ export const LOWER: readonly MenuKey[] = ["teams", "cowork"];
 // menu's row; the others open straight onto their screen.
 export const NESTS: ReadonlySet<MenuKey> = new Set(["chat", "documents"]);
 
-// The menu: the person's four, and under them the organization's two
+// The menu: the person's five, and under them the organization's two
 // where the person is in one.
 export function menuOf(inOrganization: boolean): MenuKey[] {
   return inOrganization ? [...UPPER, ...LOWER] : [...UPPER];

@@ -18,7 +18,10 @@ type SkillAdmin struct {
 	Client *Client
 }
 
-var _ organization.SkillDirectory = SkillAdmin{}
+var (
+	_ organization.SkillDirectory       = SkillAdmin{}
+	_ organization.PublicSkillDirectory = SkillAdmin{}
+)
 
 func (a SkillAdmin) as(ctx context.Context, account string) (seatCall, error) {
 	return SeatAdmin(a).as(ctx, account)
@@ -32,6 +35,8 @@ func skillRefusal(resp *http.Response, body []byte) error {
 		switch text(e.Reason) {
 		case "skill.changed":
 			return organization.ErrSkillChanged
+		case "skill.exists":
+			return organization.ErrSkillExists
 		case "skill.too_many":
 			return organization.ErrSkillsFull
 		case "skill.page_exists":
@@ -282,6 +287,47 @@ func (a SkillAdmin) AcceptSeatSkill(ctx context.Context, account, org, seat, ski
 		return errorx.Wrap(err, "accept the skill", errorx.KindUnavailable)
 	}
 	if resp.StatusCode() != http.StatusNoContent {
+		return skillRefusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
+// TakesPublic implements organization.PublicSkillDirectory. A server
+// with the list's routes answers 503 until it has read the list.
+func (a SkillAdmin) TakesPublic(ctx context.Context, account string) (bool, error) {
+	call, err := a.as(ctx, account)
+	if err != nil {
+		return false, err
+	}
+	defer call.done()
+	resp, err := call.api.ListPublicSkillsWithResponse(call.ctx)
+	if err != nil {
+		return false, errorx.Wrap(err, "ask for the public skills", errorx.KindUnavailable)
+	}
+	switch resp.StatusCode() {
+	case http.StatusOK, http.StatusServiceUnavailable:
+		return true, nil
+	case http.StatusNotFound:
+		return false, nil
+	}
+	return false, refusal(resp.HTTPResponse, resp.Body)
+}
+
+// AddPublic implements organization.PublicSkillDirectory.
+func (a SkillAdmin) AddPublic(ctx context.Context, account, org string, of organization.PublicAddition) error {
+	call, err := a.as(ctx, account)
+	if err != nil {
+		return err
+	}
+	defer call.done()
+	resp, err := call.api.AddPublicSkillWithResponse(call.ctx, org, platformsdk.PublicSkillAddition{
+		Skill: of.Skill, Version: of.Version, Sha256: of.SHA256,
+		Language: platformsdk.PublicSkillAdditionLanguage(of.Language), Target: *skillTarget(&of.Target),
+	})
+	if err != nil {
+		return errorx.Wrap(err, "add the skill", errorx.KindUnavailable)
+	}
+	if resp.JSON201 == nil {
 		return skillRefusal(resp.HTTPResponse, resp.Body)
 	}
 	return nil

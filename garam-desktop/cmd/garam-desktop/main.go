@@ -283,6 +283,7 @@ func main() {
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.NewSkillService(hub.Skills, app.SkillSources{
 				List: publicSkills, GitHub: skillgithub.New(), Tongue: speech.Tongue,
+				Orgs: account.SkillAdmin{Client: signedIn},
 				PickFile: func() (string, error) {
 					return wails.Dialog.OpenFile().AddFilter("Markdown, text", "*.md;*.txt").PromptForSingleSelection()
 				},

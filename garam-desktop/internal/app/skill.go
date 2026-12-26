@@ -41,7 +41,10 @@ func (s *SkillService) Skills(ctx context.Context) ([]OwnSkill, error) {
 	tongue := s.from.Tongue(ctx)
 	out := make([]OwnSkill, len(kept))
 	for i, one := range kept {
-		out[i] = OwnSkill{Skill: one}
+		out[i] = OwnSkill{Skill: one, Seen: skill.Seen(skill.Draft{Name: one.Name, Summary: one.Summary, Body: one.Body}, one.Source.Version)}
+		if item, found := entryOf(listed, one); found && item.Version == one.Source.Version {
+			out[i].Seen = skill.Seen(inTongue(item, tongue).Draft, item.Version)
+		}
 		if item, found := newerThan(listed, one); found {
 			words := inTongue(item, tongue)
 			out[i].Newer = &NewerSkill{
@@ -51,6 +54,22 @@ func (s *SkillService) Skills(ctx context.Context) ([]OwnSkill, error) {
 		}
 	}
 	return out, nil
+}
+
+// OwnBots answers which of ids are bots of the person's own, which alone
+// are given these skills.
+func (s *SkillService) OwnBots(ctx context.Context, ids []string) ([]string, error) {
+	own := []string{}
+	for _, id := range ids {
+		is, err := s.skills.Own(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if is {
+			own = append(own, id)
+		}
+	}
+	return own, nil
 }
 
 // Create keeps a skill the person wrote.

@@ -5,9 +5,10 @@ import type {
   SkillDetail,
   SkillsPort,
 } from "@garam/design/skills/port";
-import { useCallback, useMemo } from "react";
+import { useCallback, useContext, useMemo } from "react";
 
 import { useFormat, useT } from "./i18n";
+import { LinkOpener } from "./linkOpener";
 import { codeOf, message } from "./message";
 import type { SkillCalls } from "./skillAdmin";
 import { answeredInTime } from "./tasks";
@@ -77,15 +78,20 @@ export function seatSkillsPort(
 export function useSkillsEnv(): SkillsEnv {
   const t = useT();
   const format = useFormat();
+  const openLink = useContext(LinkOpener);
   return useMemo(
     () => ({
       t: (word, values) => t(word, values),
       why: (error) => message(error, t),
-      stale: (error) => codeOf(error)?.code === "organization.skill_changed",
+      stale: (error) =>
+        ["organization.skill_changed", "skill.changed"].includes(
+          codeOf(error)?.code ?? "",
+        ),
+      open: openLink,
       when: (at) =>
         format.dateTime(at, { dateStyle: "medium", timeStyle: "short" }),
     }),
-    [t, format],
+    [t, format, openLink],
   );
 }
 

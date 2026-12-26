@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/skill"
 	"github.com/garamsh/garam/garam-desktop/internal/skill/catalog"
 	"github.com/garamsh/garam/garam-desktop/internal/skill/github"
@@ -308,4 +309,60 @@ func TestKeepSkillList_ReadsAtOnceAndThenEveryHour(t *testing.T) {
 	})
 	assert.Equal(t, 3, list.reads)
 	assert.Equal(t, []time.Duration{time.Hour, time.Hour, time.Hour}, waits)
+}
+
+// orgPublic is a server's public list as an organization takes from it.
+type orgPublic struct {
+	added []organization.PublicAddition
+}
+
+func (o *orgPublic) TakesPublic(context.Context, string) (bool, error) { return true, nil }
+
+func (o *orgPublic) AddPublic(_ context.Context, _, _ string, of organization.PublicAddition) error {
+	o.added = append(o.added, of)
+	return nil
+}
+
+func TestAddPublicToOrg_AppliesTheEntryThatWasShownAlone(t *testing.T) {
+	item := publicItem(3, "Body.\n")
+	orgs := &orgPublic{}
+	s := skillService(t, app.SkillSources{
+		List:   &publicList{list: catalog.List{Items: []catalog.Item{item}, State: catalog.Current}},
+		Tongue: func(context.Context) app.Tongue { return app.Korean },
+		Orgs:   orgs,
+	})
+	shown, err := s.Public(t.Context())
+	require.NoError(t, err)
+	all := organization.SkillTarget{All: true}
+
+	err = s.AddPublicToOrg(t.Context(), "kim", "acme", app.PublicRef{ID: item.ID, Seen: seenOf(item)}, all)
+	assert.ErrorIs(t, err, skill.ErrChanged, "what was shown in another language")
+	require.Empty(t, orgs.added)
+
+	require.NoError(t, s.AddPublicToOrg(t.Context(), "kim", "acme",
+		app.PublicRef{ID: item.ID, Seen: shown.Items[0].Seen}, all))
+
+	assert.Equal(t, []organization.PublicAddition{{
+		Skill: item.ID, Version: 3, SHA256: item.SHA256, Language: "ko", Target: all,
+	}}, orgs.added)
+}
+
+func TestSkills_AnswersTheValueOfTheListForAKeptPublicSkill(t *testing.T) {
+	item := publicItem(1, "Body.\n")
+	tongue := app.English
+	s := skillService(t, app.SkillSources{
+		List:   &publicList{list: catalog.List{Items: []catalog.Item{item}, State: catalog.Current}},
+		Tongue: func(context.Context) app.Tongue { return tongue },
+	})
+	_, err := s.AddPublic(t.Context(), refOf(item), skill.Target{AllBots: true})
+	require.NoError(t, err)
+
+	// The app now speaks another language than the skill was added in.
+	tongue = app.Korean
+	listed, err := s.Public(t.Context())
+	require.NoError(t, err)
+	kept, err := s.Skills(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, listed.Items[0].Seen, kept[0].Seen)
 }

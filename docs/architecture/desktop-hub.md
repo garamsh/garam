@@ -922,8 +922,15 @@ once the registered bot's record carries the value (#2779;
   it, those given to it by name before those given to all of the
   owner's bots. A registered bot, an errand's Bot and an outside
   request's are answered none of them. An owner keeps at most 200 and
-  a bot is given at most 50 by name. **Decided, not built:** the
-  screens that keep them.
+  a bot is given at most 50 by name. The person keeps them on the
+  Skills screen of their own space, the screen `lib/design` draws,
+  which the app fills with its services: it reads the public list,
+  adds from the list, a picked file or a GitHub address, and gives a
+  skill to personal bots. A team has a Skills tab where the server
+  answers its organization's skills, and adding a public skill to an
+  organization or a team is offered only to an administrator over a
+  server that takes public skills. **Decided, not built:** the Skills
+  tab of a bot's own screen.
 - **The hub adds a skill from garam's list, a file or a GitHub
   address**, and keeps a text only after it was shown: the name, the
   summary, the text and the version that were shown, or none of them.

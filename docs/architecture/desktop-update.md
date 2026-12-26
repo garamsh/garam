@@ -934,6 +934,10 @@ seen, and no account is used.
   the version.
 - **Two people** signed in to one PC: a package's update ends no work of
   either.
+- **Drags**, which are no update but need the same window: with the
+  mouse, lines and words of a page and the pages of the menu go where
+  they are let go, one Ctrl+Z takes each back alone, and Escape or the
+  outside of the window leaves all as it was.
 
 ## Open questions
 

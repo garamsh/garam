@@ -3377,7 +3377,7 @@ export interface paths {
         };
         /**
          * List the model routes the organization's clusters reported. Requires the `member` role.
-         * @description Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
+         * @description Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. The answer also carries the engine a new bot is made with (`defaultEngine`, ADR-0445): a Bot declared anew whose `agent` names no `harness` is written with it. Authorized as `iam:org.read` on the organization.
          */
         get: operations["listModelRoutes"];
         put?: never;
@@ -10432,6 +10432,11 @@ export interface components {
         };
         ModelRouteList: {
             routes: components["schemas"]["ModelRoute"][];
+            /**
+             * @description The engine a new bot is made with where its maker names none, as a declaration's `spec.agent.harness` names it. It is the server's setting, the same for every organization, and a client takes a name it does not know as it stands. A server without the setting omits it, and the engine is then `claude-code` (ADR-0445).
+             * @example claude-code
+             */
+            defaultEngine?: string;
         };
         PluginCatalog: {
             plugins: components["schemas"]["PluginCatalogEntry"][];

@@ -3198,3 +3198,8 @@ ADRs:
   gateway once the owner's limit is reached, a little over two minutes
   later at the latest; the limit of requests a minute goes; supersedes
   0304 and 0314 in part; accepted
+- [0445](./adr/0445-a-bots-engine-is-what-its-declaration-names-and-a-new-bots-default-is-the-servers-setting.md)
+  — a bot's engine is what its declaration names, and `claude-code`
+  for good where it names none; a new bot's default is one setting of
+  the server, written into the declaration and read from the model
+  routes; engine names are open; accepted, not built

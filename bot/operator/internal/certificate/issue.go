@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"math/big"
 	"time"
@@ -53,4 +54,34 @@ func Bundle(certificates ...*tls.Certificate) []byte {
 		_ = pem.Encode(&out, &pem.Block{Type: "CERTIFICATE", Bytes: certificate.Leaf.Raw})
 	}
 	return out.Bytes()
+}
+
+// Encode is the PEM of c's certificate and of its key, which Decode reads again.
+func Encode(c *tls.Certificate) (certificate, key []byte, err error) {
+	if c == nil || len(c.Certificate) == 0 {
+		return nil, nil, errors.New("no certificate to encode")
+	}
+	der, err := x509.MarshalPKCS8PrivateKey(c.PrivateKey)
+	if err != nil {
+		return nil, nil, fmt.Errorf("encode the serving key: %w", err)
+	}
+	var out bytes.Buffer
+	for _, block := range c.Certificate {
+		_ = pem.Encode(&out, &pem.Block{Type: "CERTIFICATE", Bytes: block})
+	}
+	return out.Bytes(), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), nil
+}
+
+// Decode reads the certificate and key Encode wrote, with the certificate's leaf parsed. It refuses a pair
+// whose key is not the certificate's.
+func Decode(certificate, key []byte) (*tls.Certificate, error) {
+	pair, err := tls.X509KeyPair(certificate, key)
+	if err != nil {
+		return nil, fmt.Errorf("read the serving certificate and key: %w", err)
+	}
+	pair.Leaf, err = x509.ParseCertificate(pair.Certificate[0])
+	if err != nil {
+		return nil, fmt.Errorf("read the serving certificate: %w", err)
+	}
+	return &pair, nil
 }

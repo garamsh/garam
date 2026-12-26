@@ -96,6 +96,33 @@ test("shows the address, takes the code, forgets it, and shows the result", asyn
   expect(done).toHaveBeenCalledTimes(1);
 });
 
+test("says in its own words that Claude did not finish in time", async () => {
+  const core = stubCore({
+    startBotLogin: async () =>
+      read(
+        sessionOf({
+          state: "failed",
+          reason: "timedOut",
+          message: "the engine's sign-in was not finished in time",
+        }),
+      ),
+  });
+  render(<BotWorkspaceSignIn core={core} bot={bot} done={vi.fn()} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign in to Claude" }),
+  );
+
+  expect(
+    await screen.findByText(
+      "The sign-in didn’t finish in time. Sign in again.",
+    ),
+  ).toBeDefined();
+  expect(document.body.textContent).not.toContain("the engine");
+  expect(
+    screen.getByRole("button", { name: "Sign in to Claude" }),
+  ).toBeDefined();
+});
+
 test("follows its own bot's session by the login's list while another bot signs in beside it", async () => {
   const mine = sessionOf({ id: "mine" });
   const other = sessionOf({
@@ -178,7 +205,7 @@ test("asks again while the bot's workspace is not running yet", async () => {
 
   expect(startBotLogin).toHaveBeenCalledTimes(2);
   expect(screen.getByLabelText("Code from Claude")).toBeDefined();
-  expect(screen.getByRole("button", { name: "Skip for now" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Later" })).toBeDefined();
 });
 
 test("words the step in Korean", async () => {
@@ -196,7 +223,7 @@ test("words the step in Korean", async () => {
   expect(
     await screen.findByRole("heading", { name: "Scout의 Claude 로그인" }),
   ).toBeDefined();
-  expect(screen.getByRole("button", { name: "나중에 하기" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "나중에" })).toBeDefined();
 });
 
 test("follows a bot made in a container with its sign-in before the card ends", async () => {
@@ -208,7 +235,7 @@ test("follows a bot made in a container with its sign-in before the card ends", 
     startBotLogin: async () => read(sessionOf({})),
     openLink: vi.fn(),
   });
-  render(<NewBotCard core={core} created={created} />);
+  render(<NewBotCard core={core} created={created} openAccounts={() => {}} />);
 
   fireEvent.change(await screen.findByLabelText("Name"), {
     target: { value: "Scout" },
@@ -223,6 +250,6 @@ test("follows a bot made in a container with its sign-in before the card ends", 
     await screen.findByRole("heading", { name: "Sign in to Claude for Scout" }),
   ).toBeDefined();
   expect(created).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+  fireEvent.click(screen.getByRole("button", { name: "Later" }));
   await waitFor(() => expect(created).toHaveBeenCalledWith(made));
 });

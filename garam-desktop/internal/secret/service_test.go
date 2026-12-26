@@ -54,7 +54,7 @@ type daemon struct{}
 func (daemon) Fits(string) bool { return true }
 
 func (daemon) Carries(context.Context) error { return nil }
-func (daemon) Give(context.Context, string, string, string, []message.Upload) error {
+func (daemon) Give(context.Context, string, string, string, []message.Upload, bool) error {
 	return message.ErrGone
 }
 
@@ -64,6 +64,14 @@ func (daemon) Read(context.Context, string, string) (message.Result, error) {
 
 func (daemon) Take(context.Context, string, string) error { return nil }
 
+func (daemon) Steps(context.Context, string, string, int64) (message.StepChanges, error) {
+	return message.StepChanges{}, nil
+}
+
+func (daemon) Stop(context.Context, string, string) error { return message.ErrGone }
+
+func (daemon) Forget(context.Context, string, []string) (string, error) { return "", message.ErrGone }
+
 // keyring is the Secret Service as a map. Absent answers as a computer
 // without one; refuse fails a Set with an error that echoes the value.
 type keyring struct {
@@ -72,6 +80,11 @@ type keyring struct {
 	refuse  bool
 	deletes []string
 	reads   int
+	locked  bool
+	// fails is why it answers no value, nil where it does.
+	fails error
+	// reading is called at the start of each read.
+	reading func()
 }
 
 func (k *keyring) Available(context.Context) error {
@@ -83,6 +96,15 @@ func (k *keyring) Available(context.Context) error {
 
 func (k *keyring) Get(_ context.Context, ref string) (secret.Value, error) {
 	k.reads++
+	if k.reading != nil {
+		k.reading()
+	}
+	if k.locked {
+		return "", secret.ErrKeyringLocked
+	}
+	if k.fails != nil {
+		return "", k.fails
+	}
 	v, ok := k.values[ref]
 	if !ok {
 		return "", secret.ErrValueGone
@@ -231,7 +253,7 @@ func TestAdd_KeepsTheKindWithWhatItNeedsAndNothingElse(t *testing.T) {
 	model, err := h.secrets.Add(t.Context(), secret.NewSecret{
 		Name: "Claude key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
 		AllowedModels: []string{"claude-sonnet-5-5", " claude-haiku-5-5 ", "claude-sonnet-5-5"},
-		Limits:        secret.Limits{RequestsPerMinute: 30, TokensPerDay: 200000},
+		Limits:        secret.Limits{TokensPerDay: 200000},
 		Sites:         []string{"evil.example.com"},
 	})
 	require.NoError(t, err)
@@ -244,7 +266,7 @@ func TestAdd_KeepsTheKindWithWhatItNeedsAndNothingElse(t *testing.T) {
 	assert.Equal(t, secret.Secret{
 		ID: "claude-key", Name: "Claude key", Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
 		AllowedModels: []string{"claude-sonnet-5-5", "claude-haiku-5-5"},
-		Limits:        secret.Limits{RequestsPerMinute: 30, TokensPerDay: 200000},
+		Limits:        secret.Limits{TokensPerDay: 200000},
 		Sites:         []string{"api.anthropic.com"}, Uses: []secret.Use{},
 	}, model, "a model key goes to its provider's host alone")
 	assert.Equal(t, secret.Secret{
@@ -257,12 +279,12 @@ func TestAdd_KeepsTheKindWithWhatItNeedsAndNothingElse(t *testing.T) {
 	assert.Equal(t, []secret.Secret{model, http}, listed)
 
 	changed, err := h.secrets.Change(t.Context(), "claude-key", secret.Change{
-		Name: "Claude key", AllowedModels: []string{"claude-opus-5-5"}, Limits: secret.Limits{RequestsPerMinute: 5},
+		Name: "Claude key", AllowedModels: []string{"claude-opus-5-5"}, Limits: secret.Limits{TokensPerDay: 5},
 		Sites: []string{"evil.example.com"},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"claude-opus-5-5"}, changed.AllowedModels)
-	assert.Equal(t, secret.Limits{RequestsPerMinute: 5}, changed.Limits)
+	assert.Equal(t, secret.Limits{TokensPerDay: 5}, changed.Limits)
 	assert.Equal(t, secret.KindModel, changed.Kind, "a change keeps the kind")
 	assert.Equal(t, []string{"api.anthropic.com"}, changed.Sites)
 }

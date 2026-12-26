@@ -2,6 +2,7 @@ package bottool_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -65,4 +66,22 @@ func TestCall_RefusesWhereTheAllowListCannotBeRead(t *testing.T) {
 	answer := s.Call(t.Context(), c)
 	assert.True(t, answer.Failed)
 	assert.Empty(t, checks.checked)
+}
+
+// An allow list written before list_contacts names list_participants,
+// which it is read as for the owner's own bots alone.
+func TestCall_ReadsTheOldNameOfTheContactsForAPersonalBotAlone(t *testing.T) {
+	s := bottool.NewService(&messages{}, crew{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil, onlyGuest,
+		bottool.WithContacts(&organization{}), bottool.WithAutomations(allowList{tools: []string{"list_participants"}}))
+	do := func(bot, tool, arguments string) bottool.Answer {
+		return s.Call(t.Context(), bottool.Call{Bot: bot, Task: "t1", Name: tool, Arguments: json.RawMessage(arguments)})
+	}
+	listed := do("mira", bottool.ListContacts, `{}`)
+	assert.False(t, listed.Failed, listed.Text)
+	for _, refused := range []bottool.Answer{
+		do("mira", bottool.FindContacts, `{"query":["Noor"]}`), do("guest", bottool.ListContacts, `{}`),
+	} {
+		assert.True(t, refused.Failed)
+		assert.Contains(t, refused.Text, "allow list")
+	}
 }

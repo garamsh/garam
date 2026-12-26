@@ -2,8 +2,10 @@ package account
 
 import (
 	"context"
+	"errors"
 	"sync"
 
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/session"
 )
@@ -25,6 +27,24 @@ type Flow struct {
 func (c *Client) SignedIn(ctx context.Context) bool {
 	_, err := c.session.Bearer(ctx)
 	return err == nil
+}
+
+// HasSession reports whether the app holds a session, one that cannot be
+// renewed now, as with garam out of reach, included.
+func (c *Client) HasSession(ctx context.Context) bool {
+	_, err := c.session.Bearer(ctx)
+	return err == nil ||
+		(!errorx.IsKind(err, errorx.KindUnauthenticated) && !errors.Is(err, secret.ErrKeyringLocked))
+}
+
+// ReadSignedIn is SignedIn, except that a session in a locked keyring
+// is an error and not an account signed out of.
+func (c *Client) ReadSignedIn(ctx context.Context) (bool, error) {
+	_, err := c.session.Bearer(ctx)
+	if errors.Is(err, secret.ErrKeyringLocked) {
+		return false, err
+	}
+	return err == nil, nil
 }
 
 // StartSignIn begins a sign-in by the authorization code with PKCE
@@ -66,4 +86,11 @@ func (c *Client) FinishSignIn(ctx context.Context) error {
 func (c *Client) SignOut(ctx context.Context) error {
 	_, err := c.session.Logout(ctx)
 	return err
+}
+
+// Disconnect ends this device's session at garam and deletes the
+// session and the device key from the keychain, whether or not garam
+// could be reached. revoked says garam ended the session.
+func (c *Client) Disconnect(ctx context.Context) (revoked bool, err error) {
+	return c.session.Disconnect(ctx)
 }

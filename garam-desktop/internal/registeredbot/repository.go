@@ -12,8 +12,10 @@ type Repository interface {
 	List(ctx context.Context) ([]Registration, error)
 	// ByBot answers the registration whose local bot is bot.
 	ByBot(ctx context.Context, bot string) (Registration, bool, error)
-	// Save replaces what is kept of r.ID except its SOUL.
+	// Save replaces what is kept of r.ID except its SOUL and Held.
 	Save(ctx context.Context, r Registration) error
+	// Unhold clears Held of the registration id.
+	Unhold(ctx context.Context, id string) error
 	// Delivered says whether the organization's mail remote reached
 	// the registration's bot.
 	Delivered(ctx context.Context, registration, remote string) (bool, error)
@@ -26,4 +28,15 @@ type Repository interface {
 	// ReplyTold says whether the organization's mail remote was answered
 	// already: it is answered once, so a second reply stays local.
 	ReplyTold(ctx context.Context, registration, remote string) (bool, error)
+	// Choose keeps k, in place of an earlier choice for its seat.
+	Choose(ctx context.Context, k Kept) error
+	// Choice answers the choice kept for org's seat.
+	Choice(ctx context.Context, org, seat string) (Kept, bool, error)
+	// Forget drops the choice kept for org's seat, if any.
+	Forget(ctx context.Context, org, seat string) error
+	// MovedMemory answers the version each page of the registration's
+	// memory was written at on this PC.
+	MovedMemory(ctx context.Context, registration string) (map[string]int, error)
+	// KeepMoved keeps that m was written.
+	KeepMoved(ctx context.Context, registration string, m MovedPage) error
 }

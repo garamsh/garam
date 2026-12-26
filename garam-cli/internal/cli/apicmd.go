@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/garamsh/garam/lib/errorx"
+	sdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
 
 // apiOperation is one API operation the CLI serves as a command, as
@@ -66,6 +67,8 @@ type apiField struct {
 	In       string
 	Kind     string // string, integer, boolean, strings or json
 	Required bool
+	// Nullable is whether the word `null` sends JSON null.
+	Nullable bool
 	Help     string
 }
 
@@ -77,7 +80,8 @@ func (f apiField) flagName() string {
 		case r == '_':
 			b.WriteByte('-')
 		case r >= 'A' && r <= 'Z':
-			if i > 0 {
+			// A header's name is already hyphened: `If-Range`.
+			if i > 0 && f.Name[i-1] != '-' {
 				b.WriteByte('-')
 			}
 			b.WriteRune(r + 'a' - 'A')
@@ -255,7 +259,13 @@ func newAPICommand(op apiOperation, flags *userFlags, server apiServer) *cobra.C
 			}
 			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Wrote the answer to %s (mode 0600).\n", out)
 		}
-		return c.renderAnswer(answer, op.Columns, op.Rows)
+		if err := c.renderAnswer(answer, op.Columns, op.Rows); err != nil {
+			return err
+		}
+		if c.flags.output != outputJSON {
+			tellUnread(cmd.ErrOrStderr(), answer)
+		}
+		return nil
 	}
 	return cmd
 }
@@ -347,6 +357,9 @@ func (f apiField) value(v any) (any, error) {
 	case *[]string:
 		return *p, nil
 	case *string:
+		if f.Nullable && *p == "null" {
+			return nil, nil
+		}
 		if f.Kind != "json" {
 			return *p, nil
 		}
@@ -426,6 +439,30 @@ func (s *secretFile) discard() {
 	}
 	_ = s.f.Close()
 	_ = os.Remove(s.path)
+}
+
+// tellUnread names each organization that an answer of every
+// organization has nothing of because it could not be read, which its
+// table does not show. An answer that has no such list is told nothing
+// of.
+func tellUnread(w io.Writer, answer []byte) {
+	var doc struct {
+		Orgs []struct {
+			Org   string `json:"org"`
+			State string `json:"state"`
+		} `json:"orgs"`
+	}
+	if json.Unmarshal(answer, &doc) != nil {
+		return
+	}
+	for _, o := range doc.Orgs {
+		switch sdk.OrgReadState(o.State) {
+		case sdk.OrgReadSlow:
+			_, _ = fmt.Fprintf(w, "%s did not answer in time and is not in the list.\n", o.Org)
+		case sdk.OrgReadUnavailable:
+			_, _ = fmt.Fprintf(w, "%s could not be read and is not in the list.\n", o.Org)
+		}
+	}
 }
 
 // renderAnswer prints an answer: as JSON it is the API's own, for

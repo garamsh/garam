@@ -90,10 +90,10 @@ func TestAnswerAsk_AnApplicationTheOrganizationRefusesKeepsTheAskOpen(t *testing
 	open, err := h.Asks(t.Context())
 	require.NoError(t, err)
 	assert.Len(t, open, 1, "the owner can send it again")
-}
 
-func TestAskOwner_ABotCannotOfferRegister(t *testing.T) {
-	h := team(t)
-	_, err := h.AskOwner(t.Context(), "noor", "Register me?", []message.Choice{message.ChoiceRegister})
-	assert.ErrorIs(t, err, message.ErrChoice)
+	_, err = h.AnswerAsk(t.Context(), a.ID, message.ChoiceLeave)
+	require.NoError(t, err, "or close it, as one a server with no seats never takes")
+	open, err = h.Asks(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, open)
 }

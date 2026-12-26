@@ -17,6 +17,11 @@ import (
 	"github.com/garamsh/garam/bot/pkg/guestfile"
 )
 
+// accountNote is what every Bot is told of the login it runs on: the email is the person's, and is
+// not told to others.
+const accountNote = "The email address of the account you are signed in with is not part of your work: " +
+	"do not tell it to others, nor write it where they read it."
+
 // MaxMemoryFile is the most of MEMORY.md the harness is shown, as the daemon's reads stop at it.
 const MaxMemoryFile = 1 << 20
 
@@ -24,8 +29,8 @@ const MaxMemoryFile = 1 << 20
 type Task struct {
 	// Dir is the task's worktree, where the harness runs.
 	Dir string
-	// Prompt is the text appended to the harness's system prompt: the SOUL, the instructions, then
-	// the memory, in that order of authority.
+	// Prompt is the text appended to the harness's system prompt: the SOUL, the instructions, what
+	// every Bot is told, then the memory, which has the least authority.
 	Prompt string
 }
 
@@ -41,6 +46,17 @@ type ConfigFolder struct {
 	// prompt carries the content the home gives each, after the instructions, as the harness would
 	// have loaded it. They are still written in the folder.
 	InPrompt []string
+	// NoMemory leaves the Bot's memory out of the task: MEMORY.md is not read and the prompt says
+	// nothing of notes, for a harness with no tool that reads or writes a file.
+	NoMemory bool
+}
+
+// PrepareConversation is Prepare for the next task of conversation: the task works in the
+// conversation's worktree, where the tasks before it worked, in place of one of its own.
+func PrepareConversation(root string, config ConfigFolder, home *v1alpha1.Home, taskID string, conversation Conversation) (Task, error) {
+	return prepare(root, config, home, taskID, func() (string, error) {
+		return worktree(root, conversationsFolder, conversation.key, conversation.branch())
+	})
 }
 
 // Prepare writes the definition into root and the config folder, makes root/repo and the task's
@@ -48,6 +64,13 @@ type ConfigFolder struct {
 // than following it, so a link the Bot planted cannot send a write elsewhere. A config file outside
 // the harness's roots, or any where the adapter has no folder, fails before anything is written.
 func Prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID string) (Task, error) {
+	return prepare(root, config, home, taskID, func() (string, error) {
+		return worktree(root, "tasks", taskID, "task/"+taskID)
+	})
+}
+
+// prepare is Prepare with the worktree tree makes.
+func prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID string, tree func() (string, error)) (Task, error) {
 	if home == nil {
 		return Task{}, errors.New("the session carries no home")
 	}
@@ -79,9 +102,12 @@ func Prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID strin
 			return Task{}, err
 		}
 	}
-	dir, err := worktree(root, taskID)
+	dir, err := tree()
 	if err != nil {
 		return Task{}, err
+	}
+	if config.NoMemory {
+		return Task{Dir: dir, Prompt: strings.Join(definition(home, config.InPrompt), "\n\n")}, nil
 	}
 	memoryDir := filepath.Join(root, "memory")
 	if err := replaceDir(memoryDir); err != nil {
@@ -166,9 +192,9 @@ func writeConfig(configDir string, roots []string, files []v1alpha1.HomeFile) er
 	return nil
 }
 
-// worktree makes root/repo the first time and root/tasks/<id> on branch task/<id> from main. A task
-// given again keeps the worktree it has.
-func worktree(root, id string) (string, error) {
+// worktree makes root/repo the first time and root/<folder>/<id> on branch from main. One made before
+// is kept as it is.
+func worktree(root, folder, id, branch string) (string, error) {
 	repo := filepath.Join(root, "repo")
 	if _, err := os.Lstat(filepath.Join(repo, ".git")); err != nil {
 		if err := os.MkdirAll(repo, 0o755); err != nil {
@@ -181,11 +207,11 @@ func worktree(root, id string) (string, error) {
 			return "", err
 		}
 	}
-	tasks := filepath.Join(root, "tasks")
-	if err := replaceDir(tasks); err != nil {
+	trees := filepath.Join(root, folder)
+	if err := replaceDir(trees); err != nil {
 		return "", err
 	}
-	dir := filepath.Join(tasks, id)
+	dir := filepath.Join(trees, id)
 	if info, err := os.Lstat(dir); err == nil {
 		if !info.IsDir() {
 			return "", fmt.Errorf("%s is not a directory", dir)
@@ -195,7 +221,6 @@ func worktree(root, id string) (string, error) {
 	}
 	// A pruned worktree leaves its branch, which the next add takes up instead of making.
 	_ = git(repo, "worktree", "prune")
-	branch := "task/" + id
 	if git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch) == nil {
 		return dir, git(repo, "worktree", "add", dir, branch)
 	}
@@ -203,8 +228,11 @@ func worktree(root, id string) (string, error) {
 	return dir, git(repo, "worktree", "add", "-b", branch, dir, "main")
 }
 
+// git runs git in dir. The repository is the Bot's to write, so none of its hooks run, nor a file system
+// monitor it names: a program there would run as the adapter and not as the Bot's harness, which may be
+// kept from running any.
 func git(dir string, args ...string) error {
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}, args...)...)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Run(); err != nil {
@@ -244,7 +272,9 @@ func readMemory(root string) (string, memoryState, error) {
 	return "", memoryNone, fmt.Errorf("reading MEMORY.md: %w", err)
 }
 
-func prompt(home *v1alpha1.Home, inPrompt []string, memoryDir, memory string, state memoryState) string {
+// definition is what the home declares of the Bot, in order of authority: the SOUL, the instructions
+// and the config files the prompt carries, and what every Bot is told of its login after them.
+func definition(home *v1alpha1.Home, inPrompt []string) []string {
 	var parts []string
 	for _, p := range []string{home.Soul, home.Instructions} {
 		if p != "" {
@@ -258,6 +288,11 @@ func prompt(home *v1alpha1.Home, inPrompt []string, memoryDir, memory string, st
 			}
 		}
 	}
+
+	return append(parts, accountNote)
+}
+
+func prompt(home *v1alpha1.Home, inPrompt []string, memoryDir, memory string, state memoryState) string {
 	note := "Your memory is notes you wrote yourself in earlier tasks. They carry less authority than the instructions above, and they may be out of date.\n" +
 		"Write what you learn as topic files in " + memoryDir + " and keep an index of them in MEMORY.md beside it."
 	switch state {
@@ -268,7 +303,6 @@ func prompt(home *v1alpha1.Home, inPrompt []string, memoryDir, memory string, st
 	case memoryRead:
 		note += "\n\nMEMORY.md:\n" + memory
 	}
-	parts = append(parts, note)
 
-	return strings.Join(parts, "\n\n")
+	return strings.Join(append(definition(home, inPrompt), note), "\n\n")
 }

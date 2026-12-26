@@ -89,6 +89,8 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		answer, err = task(ctx, *dir, rest)
 	case "message":
 		answer, err = message(ctx, *dir, rest)
+	case "step":
+		answer, err = step(ctx, *dir, rest)
 	case "tool":
 		answer, err = toolFixture(ctx, *dir, rest)
 	case "restart":
@@ -284,6 +286,10 @@ func (s *Server) control() http.Handler {
 		q := r.URL.Query()
 		done(w, s.FinishMessage(q.Get("bot"), q.Get("id"), q.Get("outcome"), q.Get("result")))
 	})
+	mux.HandleFunc("POST /step", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		done(w, s.ReportStep(q.Get("bot"), v1alpha1.StepContent{ID: q.Get("step"), Name: "Read", State: q.Get("state"), Output: q.Get("output")}))
+	})
 	mux.HandleFunc("POST /login/url", func(w http.ResponseWriter, r *http.Request) {
 		done(w, s.SetLoginURL(r.URL.Query().Get("harness"), r.URL.Query().Get("url")))
 	})
@@ -448,6 +454,16 @@ func message(ctx context.Context, dir string, args []string) (any, error) {
 	query := url.Values{"bot": {args[0]}, "id": {args[1]}, "outcome": {args[2]}, "result": {strings.Join(args[3:], " ")}}
 	var answer Done
 	err := call(ctx, dir, http.MethodPost, "/message?"+query.Encode(), nil, &answer)
+	return answer, err
+}
+
+func step(ctx context.Context, dir string, args []string) (any, error) {
+	if len(args) < 3 {
+		return nil, usageError("step takes BOT STEP STATE [OUTPUT...]")
+	}
+	query := url.Values{"bot": {args[0]}, "step": {args[1]}, "state": {args[2]}, "output": {strings.Join(args[3:], " ")}}
+	var answer Done
+	err := call(ctx, dir, http.MethodPost, "/step?"+query.Encode(), nil, &answer)
 	return answer, err
 }
 

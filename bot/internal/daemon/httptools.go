@@ -71,10 +71,17 @@ func (h *handler) takeToolCalls(w http.ResponseWriter, r *http.Request) {
 	}
 	calls := h.svc.TakeToolCalls(r.Context(), time.Duration(wait)*time.Second)
 	if r.Context().Err() != nil {
-		// The client went before the answer: the calls it would have read end at their deadline (CALL-4).
+		// The client went before it was answered, so the calls are the next poll's (CALL-4).
+		h.svc.ReturnToolCalls(calls)
 		return
 	}
 	answer(w, http.StatusOK, v1alpha1.ToolCalls{Calls: calls})
+}
+
+// handOverTools takes a client's word that another program serves the tools next (CALL-11).
+func (h *handler) handOverTools(w http.ResponseWriter, _ *http.Request) {
+	h.svc.HandOverTools()
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // answerToolCall takes the client's answer to a call it was given (CALL-5). The answer is never

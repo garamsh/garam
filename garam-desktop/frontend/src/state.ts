@@ -57,12 +57,20 @@ export function clock(
   return write(time, { hour: "2-digit", minute: "2-digit" });
 }
 
+// The word every screen says a state with; none for a bot nothing has
+// reported on, which gets no mark either.
+export function botStateWord(kind: Kind, t: Say): string {
+  return kind === "unreported" ? "" : t(`state.${kind}`);
+}
+
 // stateOf picks a Bot's one state. A pause the person set outranks what
 // the daemon reports, and a fault outranks the task it interrupted.
 export function stateOf(
-  { stopped, stopping, fault, activity: { current }, available }: Bot,
+  { stopped, stopping, fault, activity: { current }, available, keySpent }: Bot,
   t: Say,
   time: (at: string) => string,
+  // A time that may be of another day.
+  day: (at: string) => string = time,
 ): BotState {
   const since = (at: string) => t("state.since", { time: time(at) });
   if (stopped) {
@@ -99,6 +107,13 @@ export function stateOf(
       since: current?.startedAt,
     };
   }
+  // The daemon does not know it: its gateway refuses the key's requests.
+  if (keySpent) {
+    return {
+      kind: "notReady",
+      sentence: t("state.keyLimit", { time: day(dayLimitEnds()) }),
+    };
+  }
   if (current) {
     return {
       kind: "working",
@@ -118,9 +133,31 @@ export function stateOf(
   if (reason === "Stopped") {
     return { kind: "notRunning", sentence: since(available.since) };
   }
-  // The daemon words an exhausted account itself ("auth exhausted,
-  // resumes 15:04").
+  const back = limitEnds(available);
+  if (back) {
+    return {
+      kind: "notReady",
+      sentence: t("state.usageLimit", { time: day(back) }),
+    };
+  }
   if (reason === "AuthExhausted" && available.message) {
+    // Only Claude Code is looked for before a Bot runs on it.
+    if (available.message.startsWith("the engine is not installed")) {
+      return { kind: "notReady", sentence: t("claude.notInstalled") };
+    }
+    if (available.message.startsWith("the engine's version on this PC")) {
+      return { kind: "notReady", sentence: t("blocker.EngineOutdated") };
+    }
+    // No engine named when it ends.
+    if (available.message === "auth exhausted, reset unknown") {
+      return { kind: "notReady", sentence: t("state.usageLimitUnknown") };
+    }
+    if (available.message.startsWith("auth expired")) {
+      return { kind: "notReady", sentence: t("state.signInNeeded") };
+    }
+    if (available.message.startsWith("auth not confirmed")) {
+      return { kind: "notReady", sentence: t("transcript.engineUnanswered") };
+    }
     return { kind: "notReady", sentence: available.message };
   }
   // A queued Bot's place says where it waits as "position N of M"
@@ -143,14 +180,31 @@ export function stateOf(
   };
 }
 
-// waitsForModel says the Bot is running and waits for its model: the
-// gateway, or the place's Claude login it uses in its place.
-export function waitsForModel({ stopped, available }: Bot): boolean {
-  return (
-    !stopped &&
-    available?.status !== "True" &&
-    available?.reason === "WaitingForGateway"
-  );
+// Whether the Bot has its task in hand now: one that is stopped or at
+// fault holds none, whatever the hub still says it gave.
+export function atWork({
+  stopped,
+  fault,
+  activity: { current },
+}: Bot): boolean {
+  return !stopped && !fault && Boolean(current);
+}
+
+// dayLimitEnds is when a model key's limit of a day begins anew: the
+// next midnight by UTC (ADR-0444).
+export function dayLimitEnds(now: number = Date.now()): string {
+  const day = 24 * 60 * 60_000;
+  return new Date((Math.floor(now / day) + 1) * day).toISOString();
+}
+
+// limitEnds is when a Bot whose accounts all reached a usage limit goes
+// on, which the daemon says as "auth exhausted, resumes" and a time.
+export function limitEnds(available: Bot["available"]): string | undefined {
+  if (available?.status === "True" || available?.reason !== "AuthExhausted") {
+    return undefined;
+  }
+  const at = /^auth exhausted, resumes (\S+)$/.exec(available.message ?? "");
+  return at && !Number.isNaN(Date.parse(at[1]!)) ? at[1] : undefined;
 }
 
 // age reads as "4 min", "3 h" or "2 d".

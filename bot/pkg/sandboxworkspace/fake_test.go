@@ -49,6 +49,8 @@ type fakeCluster struct {
 	// paused leaves Sandboxes as they are written, unreconciled: a controller that has not yet seen
 	// a change.
 	paused bool
+	// snapshotOnSuspend is the suspend snapshot the node records as it ends a Pod, none where empty.
+	snapshotOnSuspend string
 }
 
 type fakePod struct {
@@ -157,6 +159,11 @@ func (f *fakeCluster) reconcile(sandbox *unstructured.Unstructured) {
 	gen := sandbox.GetGeneration()
 	var conditions []metav1.Condition
 	if modeOf(sandbox) == modeSuspended {
+		if f.pods[name] != nil && f.snapshotOnSuspend != "" {
+			annotations := sandbox.GetAnnotations()
+			annotations[annotationSuspendSnapshot] = f.snapshotOnSuspend
+			sandbox.SetAnnotations(annotations)
+		}
 		delete(f.pods, name)
 		conditions = []metav1.Condition{
 			{Type: conditionReady, Status: metav1.ConditionFalse, Reason: "SandboxSuspended", Message: "Sandbox is suspended"},

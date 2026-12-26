@@ -186,6 +186,12 @@ export interface Policy {
      * Version is the version in force.
      */
     "version": number;
+
+    /**
+     * ManagedBy names what the platform wrote the rule for, empty on a
+     * rule a person made.
+     */
+    "managedBy": string;
 }
 
 /**

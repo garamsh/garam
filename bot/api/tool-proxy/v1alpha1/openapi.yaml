@@ -67,6 +67,36 @@ paths:
       security: [{ toolToken: [] }]
       responses:
         "default": { $ref: "#/components/responses/ToolAnswer" }
+  /tool-proxy/v1alpha1/controller/{entry}:
+    parameters:
+      - name: entry
+        in: path
+        required: true
+        description: The name of a controller-mode entry the proxy relays (CTRL-4).
+        schema: { type: string, minLength: 1, maxLength: 63 }
+    post:
+      operationId: callRelayedTool
+      summary: A message to the entry's MCP server at the place's issuer, relayed (CTRL-4).
+      security: [{ toolToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { description: "MCP's own JSON-RPC message, passed on as it is." }
+      responses:
+        "default": { $ref: "#/components/responses/ToolAnswer" }
+    get:
+      operationId: listenRelayedTool
+      summary: The entry's MCP event stream, relayed (CTRL-4).
+      security: [{ toolToken: [] }]
+      responses:
+        "default": { $ref: "#/components/responses/ToolAnswer" }
+    delete:
+      operationId: endRelayedToolSession
+      summary: End the entry's MCP session, relayed (CTRL-4).
+      security: [{ toolToken: [] }]
+      responses:
+        "default": { $ref: "#/components/responses/ToolAnswer" }
 components:
   securitySchemes:
     credential:

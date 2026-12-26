@@ -1,6 +1,6 @@
 # Hosting v1alpha1 conformance
 
-The tests an implementation of `README.md`'s server must pass, each named and mapped to the requirements it holds. KEY-1, AUTH-2, ASSIGN-3, REP-2, REN-1, TASK-2, TASK-3, DRAIN-1 and the client's part of PLACE-1 are the client's; no client suite is built yet, and the host client in `internal/bot/` is the first client to hold them. CRED-2's binding to a place's own workload, PIN-1's binding cache and HOST-1's resolution from what a place runs need a place that runs workloads; the fixture models them, and each production server's own tests hold them for its place.
+The tests an implementation of `README.md`'s server must pass, each named and mapped to the requirements it holds. KEY-1, AUTH-2, ASSIGN-3, ASSIGN-4's client rule, REP-2, REN-1, TASK-2, TASK-3, DRAIN-1 and the client's part of PLACE-1 are the client's; no client suite is built yet, and the host client in `internal/bot/` is the first client to hold them. CRED-2's binding to a place's own workload, PIN-1's binding cache and HOST-1's resolution from what a place runs need a place that runs workloads; the fixture models them, and each production server's own tests hold them for its place.
 
 ## The suite
 
@@ -31,6 +31,8 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `start <instance> <name>` | Cancels the pending stop (interface 12's STOP-8). | `{}` |
 | `give-message <instance> <name> <message> [<variable>=<value>]...` | Gives the assigned Bot the message `<message>` with those variables as its environment, as interface 12's MSG-9 does (ENV-1). | `{}` |
 | `give-files <instance> <name> <message> [--no-home] [<file>=<content>]...` | Gives the assigned Bot the message `<message>` with those files, as interface 12's MSG-10 does, which the place puts in the Bot's workspace when the host asks (FILES-1). `--no-home` makes the Bot one with no workspace to put them in (FILES-3). | `{}` |
+| `message-steps <instance> <name> <message>` | Reads the message's steps as interface 12's STEPS-1 does, with no wait, which keeps the task watched. A place that keeps no steps cannot model it. | `revision`, `total`, `steps`, as interface 12's `Steps` |
+| `stop-message <instance> <name> <message>` | Stops the message as interface 12's STEPS-4 does. A place with no such stop cannot model it. | `{}` |
 | `clock --advance <duration>` | Moves the server's clock for proofs' `iat` and `jti` (PROOF-1) and for the age of reports (REP-3). A credential's times stay the place's. | `{}` |
 | `limits` | The server's limit for each instance: its burst, and the seconds it takes to give one call back (LIMIT-1). | `instanceBurst`, `instanceEverySeconds` |
 
@@ -56,7 +58,16 @@ Each case is a subtest of `TestServer`.
 | TASK-5 | `TASK-5/a task its host's end cut short is cancelled`, for a restart. An unassignment is the production servers' tests' |
 | ITEM-1 | `ITEM-1/an item is taken, a body that is not an item is refused, and another host's bot is unknown_bot`. `TestCheckItem_ITEM1` holds the rule for an item's members |
 | ITEM-4 | None: the fixture's `activity` models a task's report alone, and the reference keeps no item. The daemon's own tests hold it (`internal/daemon/activity_test.go`, `TestItems_*`) |
+| USAGE-1 | `USAGE-1/a usage report is taken, a body that is none is refused, and another host's bot is unknown_bot`. `TestCheckUsage_USAGE1` holds the rule for a report's members |
+| USAGE-3 | None: the reference keeps no accounts. The daemon's own tests hold it (`internal/daemon/accountusage_internal_test.go`) |
+| SUGGEST-1 to SUGGEST-3 | None: the reference keeps no message. The daemon's own tests hold them (`internal/daemon/messages_test.go`), and `TestCheckSuggestion_SUGGEST1` the rule for the text |
+| STEPS-1 | `STEPS-1/a report of the task in hand is kept for its message, and a bad one or another host's bot is refused`. The client's part is its own tests' |
+| STEPS-2 | `STEPS-2/an ended step changes no more, and the task's end cancels a running one`. `STEPS-2/a task keeps 200 steps and 256 KiB of output, running steps among them` holds the sizes of interface 12's STEPS-4 |
+| STEPS-3 | `STEPS-3/a report is answered watched while the message's steps are read` |
+| STEPS-4 | `STEPS-4/a stopped message whose task began is named in its Bot's assignment`. That the host stops it is the host client's own tests' |
+| ENV-4 | None: the reference keeps no message's end. The daemon's own tests hold it (`internal/daemon/messages_test.go`) |
 | DRAIN-2 | `DRAIN-1/a pending stop marks the bot to drain, wakes a held read, and a start clears it`, `DRAIN-2/the end of the task in hand completes the pending stop` |
+| DRAIN-3 | `resume`, in `DRAIN-1/a pending stop marks the bot to drain, wakes a held read, and a start clears it`. What the client does with it is held by its own tests (`internal/bot/`) |
 | PLACE-1 | `PLACE-1/the assignment of a host at a PC says so, and no other does` |
 | LIMIT-1 | `LIMIT-1/an instance past its request limit is answered 429, refused requests counted`, with another instance as its control |
 | SEC-1 | `SEC-1/a refusal carries no credential`. What a server logs is the production servers' tests' |
@@ -64,5 +75,6 @@ Each case is a subtest of `TestServer`.
 | FILES-1 | `FILES-1/a message's files are answered to its bot alone, in order, and none for a message without`, `FILES-1/files of a bot not assigned to the instance are unknown_bot, and a bad identifier or a body invalid`. Each reads `Cache-Control: no-store` |
 | FILES-3 | `FILES-3/files of a bot with no workspace are no_home`. That the host repeats the call and gives no task while it fails is the host client's own tests' |
 | ENV-2 | `ENV-2/a refusal and a report carry no value of an environment`. That a place writes no value to a file or a log, and holds none past the message's task, is the production servers' tests' (`internal/daemon`'s `TestMessageEnvironment_…`) |
-| KEY-1, AUTH-2, ASSIGN-3, REP-2, REN-1, TASK-2, TASK-3, ITEM-2, ITEM-3, DRAIN-1, ENV-3, PLACE-1's client rule | the client's. No client suite is built yet: the host client in `internal/bot/` holds them in its own tests until one is |
+| KEY-1, AUTH-2, ASSIGN-3, REP-2, REN-1, TASK-2, TASK-3, ITEM-2, ITEM-3, USAGE-2, DRAIN-1, ENV-3, PLACE-1's client rule | the client's. No client suite is built yet: the host client in `internal/bot/` holds them in its own tests until one is |
+| ASSIGN-4 | the server's rule is of the logins a place keeps, which the fixture models none of: the daemon's own tests hold it (`internal/daemon/`), and the host client's its client rule (`internal/bot/`) |
 | VER-1 | `SpecRelease` in this package, read by review: the release is a constant, not behaviour |

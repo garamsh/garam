@@ -1,6 +1,6 @@
 # ADR 0231: Releases are published on garam.sh from a release storage that CI writes and the site lists
 
-> Status: accepted; decision 2 superseded in part by [ADR-0242](./0242-a-release-upload-sends-a-large-file-as-multipart-and-marks-each-object-with-its-cache-lifetime.md)
+> Status: accepted; decision 2 superseded in part by [ADR-0242](./0242-a-release-upload-sends-a-large-file-as-multipart-and-marks-each-object-with-its-cache-lifetime.md) and by [ADR-0368](./0368-the-browser-targets-pin-is-made-from-a-version-file-in-the-repository-signed-by-each-release-tag-and-is-the-one-path-the-release-storage-overwrites.md)
 > Date: 2026-12-12
 
 Drafted for #2486, which reserves no number: 0231 is the next free one

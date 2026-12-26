@@ -37,7 +37,7 @@ How this project's binaries are configured, and which repository owns each value
 ### The connector
 
 - **The connector is configured by flags, and by nothing else.** `cmd/connector/main.go` declares every flag and its default. The connector chart sets them from its release and values (#1253).
-- **No secret value is a flag.** The registration token is read from the file `--registration-token-file` names, and only while the cluster is not registered. The key is generated in the connector and kept in the Secret `--identity-secret` names, and never in a file (ADR 0093). The serving key of the bot token server exists in the connector's process alone (ADR 0097).
+- **No secret value is a flag.** The registration token is read from the file `--registration-token-file` names, and only while the cluster is not registered. The key is generated in the connector and kept in the Secret `--identity-secret` names, and never in a file (ADR 0093). The serving key of the bot token server is kept in the Secret `--bot-token-certificate-secret` names, and in no file (ADR 0124).
 
 | Flag | What it names | Default |
 |---|---|---|
@@ -53,7 +53,14 @@ How this project's binaries are configured, and which repository owns each value
 | `--bot-token-address` | The address the bot token server listens on, for the bots' processes of the watched namespaces (ADR 0097) | `:8443` |
 | `--bot-token-service` | The Service in the release namespace the bots' processes reach that server by. The serving certificate names `<service>.<release-namespace>.svc` and `<service>.<release-namespace>.svc.cluster.local` | `garam-connector` |
 | `--bot-token-audience` | The audience a Bot's projected ServiceAccount token names for that server | `garam-connector` |
+| `--garam-audience` | garam's issuer identifier (`GARAM_IDENTITY_ISSUER`, `https://<host>/api`), the audience of the delegated token a bot's process presents to garam's mailbox (bot ADR 0108). Required where garam is on; the chart's `connector.garamAudience`. The task tools' calls go to this address too (ADR 0128), and `connector.garamAPIEgressCIDR` opens it where it is apart from garam's. The workload proof, `connector.workloadIdentity`, is then required as well, since every bot's token is exchanged under it | none |
+| `--tool-relay-address` | The address the connector serves the task tools on, for the tool proxy to relay to (ADR 0128). The chart sets `:8445` where garam and the tool proxy are on. Unset, it serves none | none |
+| `--workload-proof` | how the connector proves its workload at the delegation exchange and what it registers as the cluster's workload identity (cluster-connection WID-1): `kubernetes`, a projected ServiceAccount token whose `iss` and `sub` are the identity's issuer and subject and whose keys are the API server's `/openid/v1/jwks`, or `spiffe`. The connector registers the identity and sends it again (WID-2) at each start and whenever it reads it to differ, logging a refusal and retrying | `kubernetes` |
+| `--workload-proof-file` | the file holding that proof | `/var/run/secrets/garam/workload-identity/token` |
+| `--workload-jwks-file` | the SPIFFE trust domain's JWK Set, registered as the identity's keys. Required with `--workload-proof=spiffe` | none |
 | `--trust-configmap` | The ConfigMap in the release namespace the serving certificates are published to, under `ca.crt`. It must exist: the chart creates it empty, and the connector never creates it | `garam-connector-trust` |
+| `--bot-token-certificate-secret` | The Secret in the release namespace the serving certificate and its key are kept in, under `tls.crt` and `tls.key`, so a restart serves the certificate it had (ADR 0124). It must exist: the chart creates it empty, and the connector never creates it. Empty, a restart makes a new certificate | none; the chart sets `garam-connector-bot-token` |
+| `--key-pins-secrets` | The Secrets in the release namespace the keys that credentials and workload instances are pinned to are kept in, comma-separated and divided by Bot, so a restart takes the credentials issued before it (ADR 0131). Each must exist: the chart creates it empty, and the connector never creates it. Without it the connector does not start | none; the chart sets `garam-connector-key-pins-0` to `-15` |
 
 ### The tool proxy
 
@@ -72,6 +79,8 @@ How this project's binaries are configured, and which repository owns each value
 | `--signing-key-secret` | The Secret the proxy writes its signing key to once | `garam-tool-proxy-signing-key` |
 | `--issuer` | The one ServiceAccount, `<namespace>/<name>`, whose projected token obtains tool tokens: the connector's | none |
 | `--own-ranges` | The cluster's Service and Pod CIDRs, comma-separated, which the proxy connects to no address of (SEC-4) | none |
+| `--relay-url` | The connector's relay port, to which the proxy passes the `hub` entry on (ADR 0128). Unset, it relays nothing | none |
+| `--relay-trust-configmap` | `<namespace>/<name>` of the ConfigMap holding the roots the relay is verified against, under `ca.crt`. Set with `--relay-url` alone | none |
 | `--allowed-ranges` | CIDRs, comma-separated, the proxy connects to despite SEC-4 | none |
 | `--bot-burst`, `--bot-every` | Each bot's limit on the tool surface | `120`, `500ms` |
 | `--issuer-burst`, `--issuer-every` | The issuer's limit on the issue surface | `600`, `100ms` |

@@ -54,6 +54,30 @@ repeated. A second copy is a second thing to keep true.
 | Probes | every serve command, and the web app | no specification | anything that can open the port (ADR-0021, ADR-0023) |
 | Metrics | `garam serve api`, on the listener it already runs, and `garam serve machine`, on its probe port | no specification | anything that can open the port (§Not decided) |
 
+`receiveWebhook`, `POST /v1/webhooks/{webhook}` on the browser-facing
+listener, takes a request from outside with no session, only where its
+body is signed with the webhook's secret, and answers every other one
+alike. The person's own routes make, list and delete the webhooks and
+hand a PC what waits
+([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)).
+They are specified, and garam-server does not serve them yet.
+
+**Decided, not built:** an organization's skills. `api/openapi.yaml`
+describes the routes under the tag `skill`, for a person, for the owner
+of a seat's bot and for a bot about itself, and garam-server serves
+none of them yet
+([ADR-0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)).
+Among them are a person's alone that list garam's public skills, apply
+one to an organization and give a member the applied text for a personal
+bot
+([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
+
+**Decided, not built:** the cards a bot asks a person with in a chat.
+`api/openapi.yaml` describes the routes, under the tag `chat`, for a
+cluster bot to ask by and for the person asked to read and answer by,
+and garam-server serves none of them yet
+([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
+
 The first two are separate processes
 ([ADR-0017](./adr/0017-machine-process.md)), and neither may call the
 other. A watch spans them both — opened on the browser-facing listener,
@@ -119,7 +143,7 @@ rather than a provider
 ([ADR-0041](./adr/0041-a-password-is-garams-own-credential-verified-by-argon2id.md)).
 Starting a login, by `GET` or by the `POST` that names where it lands,
 its callback, the provider list, reading an invitation, registering
-an account from one, signing in with a password, and the device
+an account, signing in with a password, and the device
 grant's code and token requests carry no credential, as do the probes
 and metrics this process serves from the same router. Which operations
 those are is read from `api/openapi.yaml` rather than
@@ -127,6 +151,33 @@ remembered: an operation carrying `security: []` opts out of the session
 requirement, cookie or bearer, the file applies to every other one. The
 login write rate is bounded at the store
 ([ADR-0030](./adr/0030-the-login-write-rate-is-bounded-at-the-store.md)).
+Anyone may register a password account, and joining an organization
+stays by invitation: a registration presenting one also creates the
+membership it names and answers it beside the user, and one presenting
+none joins nothing and takes a slot in the bound password sign-ins
+share, so it answers 429 under load (garam-server's ADR-0353, which
+supersedes [ADR-0041](./adr/0041-a-password-is-garams-own-credential-verified-by-argon2id.md)'s
+invitation-only registration).
+
+What this paragraph says is specified and not built: garam-server
+serves each part from the release that pins it.
+`POST /v1/auth/email/code` and `POST /v1/auth/email/verify` are to carry
+no credential either, to make an email account or replace its password
+by a mailed code, the first answering alike whether or not the address
+has an account; both are to take JSON alone, refuse another site's
+`Origin` and have bounds of their own; the password sign-in is to take
+an address where it takes a username
+([ADR-0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)).
+`/v1/me/deletion` is to take a browser session signed in within ten
+minutes to ask for the account's deletion, to refuse who is the one
+active owner of an organization, and to be the one route beside signing
+out that a session of an account so asked for reaches
+([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)).
+An account is to be made only for a person who confirmed they are of the
+age it takes: a password registration, a code with a name and a
+provider's first sign-in each carry `ageConfirmed`, and the server
+refuses to make one without it, whatever a page asked. It is not kept.
+
 The same session is accepted as `Authorization: Bearer <token>` wherever
 the cookie is, which is how the CLI presents its own, and a request
 carrying an `Authorization` header is read by that header alone. The CLI
@@ -168,11 +219,14 @@ so a deleted operator, a withdrawn key, a reassignment or a recovery is
 refused from the next request on a connection already open
 ([machine-identity.md](./machine-identity.md) §Tokens). One route is
 outside that: a bot's process presents its token as `Authorization:
-DPoP` with a proof of its key at `pollBotMailbox` and
-`ackBotMailbox` alone, which read
-the token themselves
+DPoP` with a proof of its key at `pollBotMailbox`,
+`ackBotMailbox`, `pollBotChat`, `replyBotChat`, `listBotChatForgets`,
+`ackBotChatForget` and `reportBotPresence` alone, which read the token
+themselves
 ([ADR-0194](./adr/0194-a-bots-process-long-polls-the-messages-addressed-to-its-grn-with-its-own-token-and-acknowledges-each-by-its-next-polls-cursor.md),
 [ADR-0205](./adr/0205-a-bot-acknowledges-its-last-message-by-a-call-of-its-own-that-claims-nothing.md),
+garam-server ADR-0360,
+[ADR-0413](./adr/0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md),
 [machine-identity.md](./machine-identity.md) §A declared bot's token),
 and no other route accepts it. The read is
 bounded by a ten-second deadline, past which the request is answered
@@ -186,6 +240,11 @@ dates and record again for their decision. An operator reaches the
 listener on the same terms a bot does
 ([ADR-0015](./adr/0015-operator-identity.md)).
 
+A chat turn of `pollBotChat` may ask with `suggest` for what the
+person might say next, and `replyBotChat` then takes it as
+`suggestion`, which garam stores nowhere and shows to that person alone
+([ADR-0424](./adr/0424-a-chats-next-message-suggestion-is-the-engines-own-shown-to-the-person-of-the-conversation-and-stored-nowhere.md)).
+
 Beside the token, a fenced bot's execution token travels in a
 `Garam-Execution` header of its own, and an operation authority or
 reference in a `Garam-Operation` header, since the token takes
@@ -197,10 +256,12 @@ that value.
 completes for every caller, and what authenticates a request is the
 token it presents. A request presenting none carries no identity, and a
 token that proves nothing leaves its request with none and the reason
-beside it; every operation but four refuses a request that carries none.
+beside it; every operation but ten refuses a request that carries none.
 Which operations opt out is read from `api/machine.yaml` rather than
-remembered. `pollBotMailbox` and `ackBotMailbox` take a bot's token
-bound to its process's key, under `botDPoP`
+remembered. `pollBotMailbox`, `ackBotMailbox`, `pollBotChat`,
+`replyBotChat`, `listBotChatForgets`, `ackBotChatForget`,
+`reportBotPresence`, `reportBotChatWork` and `watchBotChatTurn` take a
+bot's token bound to its process's key, under `botDPoP`
 ([ADR-0191](./adr/0191-every-token-garam-issues-to-a-bots-process-is-bound-to-that-processs-key-by-dpop.md)).
 `getMessageSigningKeys` carries `security: []` and is authenticated by
 nothing, because what it answers is
@@ -406,6 +467,14 @@ and not in the same place on every surface.
   nothing about it. No role gained an action for this, because the owner
   already holds `iam:org.*` (garam-server's `authz.md` §Statement
   collection).
+- **An organization is deleted as its owner was shown it.** The preview
+  answers a `confirmation` that `deleteOrg` takes, and the deletion is
+  refused once the members, the organizations its apps are installed in
+  or the clusters that cannot be reached are others. It is optional, so
+  that a caller from before it still deletes an organization of theirs
+  alone. garam-server ADR-0422 holds what is deleted, what stays and how
+  the clusters are told. Not built in garam-server until it pins the
+  revision that carries it.
 - **A machine identity's credential events are read on its own
   read.** `listCredentialEvents` answers what garam issued, renewed and
   refused of one operator's or bot's credentials, newest first and
@@ -437,12 +506,28 @@ and not in the same place on every surface.
   stores and filters nothing
   (garam-server's `audit.md` §The policy service's record). The CLI
   derives `garam audit-records list` from it.
+- **A team takes mail at its address**: `sendTeamMail` (`POST
+  /v1/orgs/{org}/groups/{group}/mail`). The contact the team names
+  receives it, else the nearest team's above, else the owners and
+  administrators, and `receivedBy` names the team where the writer may
+  read it. A person who receives has `listMyTeamMail`, `takeTeamMail`
+  and `replyTeamMail`, and reads what teams answered them by
+  `listMyTeamReplies`; a bot has the registered bots' mail routes, where
+  such mail carries `team` and is listed where `teamMail` asks for it.
+  The first to take a piece holds it. Mail to a team with no contact
+  stays with who received it when it came
+  ([ADR-0411](./adr/0411-mail-to-a-team-with-no-contact-stays-with-who-received-it-when-it-came-and-moving-such-a-team-asks-the-right-to-add-its-members.md)).
+  `updateGroup` writes a team's `about` and `contact`, and
+  `putContactIntro` the introduction of a person, a declared bot or a
+  seat.
 - **An organization's events, its mail to every member and its bots'
   access log are the platform's own.** `listOrgEvents`
   (`GET /v1/orgs/{org}/events`, `iam:event.read`) answers what happened beyond
   the audit, newest first and paged like any list; `sendOrgMail` (`POST /v1/orgs/{org}/mail`, `iam:mail.send`) keeps
   one mail for each member and answers how many it reached;
-  `listMyOrgMail` (`GET /v1/me/org-mail`) reads one's own;
+  `listMyOrgMail` (`GET /v1/me/org-mail`) reads one's own, and what
+  others' changes to Cowork pages tell the caller
+  ([ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md) decision 10);
   `listOrgRegisteredBotAccess` (`GET /v1/orgs/{org}/registered-bot-access`,
   `iam:bot.register`) answers every registered bot's access log in one
   call ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)).
@@ -463,6 +548,18 @@ and not in the same place on every surface.
   and the store and tables behind them wait for round 14 of #1796
   ([ADR-0169](./adr/0169-the-platform-relays-an-organizations-role-links-guardrails-and-permits-to-the-policy-service.md),
   garam-server's `authz.md` §Managing policies over HTTP).
+- **A permit or a guardrail is checked without being stored.**
+  `checkIamPolicy` is specified, and garam-server does not serve it yet.
+  It answers what a save would refuse by line and column, the text laid
+  out, and the choices it says where they say all of it, for a caller
+  who may write that kind
+  ([ADR-0438](./adr/0438-an-organizations-permit-or-guardrail-is-checked-before-it-is-saved-and-the-policy-service-alone-reads-it-into-choices.md)).
+- **A permit or a guardrail is tried without being stored.**
+  `tryIamPolicy` is specified, and garam-server does not serve it yet.
+  It answers what is decided now and what would be with the text in
+  force, about what the asker may already see, and every answered trial
+  is in the organization's audit
+  ([ADR-0441](./adr/0441-a-guardrail-or-a-permit-is-tried-unsaved-and-answered-only-about-what-the-asker-can-already-see.md)).
 - **Every list pages one way.** A paged list takes `pageSize` (absent
   or 0 is the list's bound, 100 unless the list names its own; negative
   is a 400) and `pageToken`, the `nextPageToken` the previous page
@@ -498,6 +595,28 @@ and not in the same place on every surface.
   on the same `iam:group.read` on the organization. The filter names the
   caller and nobody else, because who else belongs to a group is
   `listGroupMembers`', which is decided per group.
+- **A team is given a role on its own page, and a member's roles say
+  where they come from.** `putGroupGrant` gives a team `admin` or
+  `member` on its organization or one of its projects, one role per
+  resource, and `deleteGroupGrant` takes it back; both are authorized
+  on `iam:policy.attach` on the organization, as writing a role link
+  was, and answer once the grant is delivered to the policy service,
+  so the next request is decided by it; at the bound the answer is 503
+  `change_not_applied` with the grant stored, and repeating the call is
+  safe. A team of another organization is 404. `owner` is a person's
+  alone and is refused. A `Group` carries its `grants`. Who is in the
+  team is still changed on the team, and a member added holds its
+  grants, so `addGroupMember` on a team that holds a grant also
+  requires `iam:policy.attach`, for the caller adding themself too.
+  `getMemberAccess` answers each role a person or a bot holds in the
+  organization with its source (the membership, a team, a project)
+  and a standing: `held`, or not held because a registered bot's owner
+  is not in that team (`ownerNotInTeam`) or project
+  (`ownerNotInProject`), or because the member or the bot's owner is
+  suspended (`suspended`). It is authorized on the action
+  `iam:org.member-list`, and leaves out the teams and projects the
+  caller may not read, as the lists do (garam-server ADR-0363 and its
+  `authz.md`).
 - **A name search answers each kind as its list would.** `searchOrg`
   takes `q`, 1 to 100 characters once trimmed, and finds the
   organization's people, bots, teams, policies and projects whose
@@ -838,9 +957,89 @@ The browser listener's contract is versioned by its paths
 - **A path is deprecated before it is removed, and answers at least
   ninety days after.** From the change that marks its operation
   `deprecated: true`, every answer carries `Deprecation: @<unix
-  seconds>` (RFC 9745) and `Sunset: <HTTP-date>` (RFC 8594). Nothing
-  under `/v1` is deprecated; where garam-server keeps the list is its
-  `api-surface.md`.
+  seconds>` (RFC 9745) and `Sunset: <HTTP-date>` (RFC 8594). Where
+  garam-server keeps the list is its `api-surface.md`.
+- **Cowork's node operations are deprecated, and the page family
+  replaces them**
+  ([ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)).
+  Neither is built yet: garam-server serves the page family, and the
+  deprecated operations' headers, once it pins the revision that
+  carries them. Each deprecated operation's description names what
+  replaces it, and the ADR names what removes it at the sunset.
+- **A page's sheet holds the page's own properties beside its
+  children's**
+  ([ADR-0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)):
+  `ownProperties`, which a write that leaves it out keeps. Not built in
+  garam-server until it pins the revision that carries the field.
+- **A sheet's views do not change what its page is, and a to-do or a
+  schedule is not marked a folder**
+  ([ADR-0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)). Not
+  built in garam-server until it pins the revision that carries the
+  rule.
+- **A drawer is called a folder**
+  ([ADR-0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)):
+  `folder`, `folders` and `cowork.folder`, with `drawer`, `drawers` and
+  `cowork.drawer` still taken and answered, deprecated. A sealed sheet
+  holds the mark under both. A folder at any depth, and whether a move
+  changes who can see, asked before it, are decided and not built.
+- **A page's layout is in its body's lines**
+  ([ADR-0437](./adr/0437-a-cowork-pages-columns-notes-and-collection-place-are-lines-of-its-markdown-and-a-broken-mark-loses-no-words.md)):
+  `listCoworkPageBlocks` answers a mark line as any line,
+  `editCoworkPage` refuses no edit for what it does to a group, and the
+  Markdown export keeps the marks. No operation changes. The note a
+  published page and the HTML export draw is not built.
+- **Tasks and the Inbox over Cowork pages are specified and not
+  built**
+  ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
+  `listMyCoworkTasks`, `listMyDoneCoworkTasks` and
+  `listMyCoworkNotices` read every organization of the caller at once,
+  `createCoworkTask` and `moveCoworkTask` change a task and send a
+  question with it, `listCoworkQuestions`, `answerCoworkQuestion` and
+  `withdrawCoworkQuestion` are what becomes of one,
+  `listCoworkPageTasks` reads the tasks a body links to,
+  `withoutTasks` leaves tasks out of the tree, and `pageOnly` on a
+  share names one page without those under it.
+  garam-server answers 404 on them until it pins the revision that
+  carries them and serves them. A task's rules are
+  `lib/cowork/task.go`'s and a question's `lib/cowork/question.go`'s;
+  a task whose assignee changes takes back every open question
+  ([ADR-0380](./adr/0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)).
+- **The seats for members' bots are specified and not served**
+  ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)).
+  The operations tagged `seat` make a seat, ask a member or apply for
+  one, change its terms and end them, and each step names the request
+  and the version its caller read: 409 `bot_seat.changed` where that is
+  over, and `bot_seat.state` where the seat's state allows no such step.
+  Who decides is a person: no bot's token takes one. `listMyBotSeats`
+  says `removed` of a bot that was taken out, and a desktop goes by that
+  word alone. `listBotSeatTasks` lists a seat's open tasks to who may
+  read their pages and tells nothing of the others. A task names a seat
+  by its address while no bot is in it. The six operations on a
+  registration are deprecated. They
+  answer 410 `app.update_needed` once the desktop and the console with
+  the seats' screens are out, as ADR-0394 decided for them and not
+  ninety days after. `listBotChats`, `listBotChatMessages` and
+  `readBotChat`, which nothing calls, are deprecated too. A bot on a
+  cluster keeps `postBotChatMessage`, and one in a seat is refused it.
+- **Conversations on a Cowork page are specified and not built**
+  ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
+  The comment lists answer `threads` with where each one's words stand
+  now, a comment replies in one or names a place, and a change, a
+  deletion, a resolving and a bot's notices are operations of their
+  own, on an organization's page, a personal page's copy and a page
+  shared with the caller alike. garam-server serves the flat list of
+  ADR-0299 until it pins the revision that carries them. A place's
+  rules are `lib/cowork/comment.go`'s.
+- **Files of any kind in Cowork are specified and not served**
+  ([ADR-0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)).
+  `startCoworkUpload`, `putCoworkUploadPart`, `getCoworkUpload`,
+  `finishCoworkUpload` and `cancelCoworkUpload` send a file in parts,
+  `viewCoworkFile` answers the address a frame shows one from,
+  `getCoworkFile` takes a range and a version, `getCoworkUsage` says
+  what the files take, and a refusal for a file's size or lack of room
+  carries its numbers. garam-server serves none of it until it pins the
+  revision that carries them. A file's type is `lib/cowork/file.go`'s,
+  and its pieces and their sealing `lib/cowork/piece.go`'s.
 - **A refusal is an RFC 9457 problem**, `application/problem+json`:
   `type` `about:blank`, `title` the reason phrase, `status`, `detail`
   for a person and `instance` the request's path, with `kind`,
@@ -1055,6 +1254,11 @@ document owes an update.
 - [ADR-0186](./adr/0186-the-cluster-connection-routes-are-served-from-the-interfaces-own-specification-vendored-at-a-pinned-commit.md)
   — the paths under `/cluster-connection/v1alpha1/` are served from
   garam-bot-operator's specification, vendored at a pinned commit
+- [ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)
+  — not built: one resource asks for, shows and takes back the deletion
+  of an account
+- [ADR-0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)
+  — not built: two routes make an email account and replace its password
 - [ADR-0339](./adr/0339-a-process-exports-traces-over-otlp-only-where-the-standard-environment-names-an-endpoint-and-a-stored-message-carries-its-traceparent.md)
   — a stored message carries the `traceparent` of the request that
   stored it as `Message.traceparent`; traces are exported only where

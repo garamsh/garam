@@ -28,6 +28,7 @@ import (
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
+	"github.com/garamsh/garam/bot/operator/internal/keypins"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
@@ -99,7 +100,7 @@ func (a *apiServer) endPod(name string) {
 	delete(a.pods, name)
 }
 
-// namespaces stands in for the watched namespaces: their claims, Bots and WorkspaceClasses.
+// namespaces stands in for the watched namespaces: their claims and Bots.
 type namespaces struct {
 	mu        sync.Mutex
 	bots      map[workspaceaccess.Bot]workspaceaccess.Declared
@@ -133,16 +134,6 @@ func (n *namespaces) UID(_ context.Context, b workspaceaccess.Bot) (string, bool
 	defer n.mu.Unlock()
 	d, ok := n.bots[b]
 	return d.UID, ok, nil
-}
-
-// Class answers standard, of the Pod provider, and machine, of the provider beside it.
-func (n *namespaces) Class(_ context.Context, _, name string) (workspaceaccess.Class, bool, error) {
-	resources := workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}
-	switch name {
-	case "standard":
-		return workspaceaccess.Class{Provider: podProvider, Resources: resources}, true, nil
-	}
-	return workspaceaccess.Class{}, false, nil
 }
 
 // provider is workspacefake with a failure a test plants: on a call, or on a write of one path.
@@ -259,9 +250,11 @@ func (p *provider) WriteFile(ctx context.Context, name workspace.Name, path stri
 // model key; refusal, while set, is the model key's error; asked are the UIDs each model key was asked
 // for.
 type issuer struct {
-	mu          sync.Mutex
-	issued      []string
-	asked       []string
+	mu     sync.Mutex
+	issued []string
+	asked  []string
+	// askedFor are the tools ToolTokens was asked for.
+	askedFor    []string
 	unavailable bool
 	empty       bool
 	refusal     error
@@ -276,6 +269,15 @@ type issuer struct {
 	emptyTool  bool
 	toolsAsked int
 	trustAsked int
+	// providers are the names of the model providers of the place's cluster.
+	providers []string
+}
+
+// ProviderNames answers the model providers of the place's cluster.
+func (i *issuer) ProviderNames(context.Context) ([]string, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return i.providers, nil
 }
 
 // issuerRoute is the model route the issuer answers its place takes for every Bot while it has a gateway.
@@ -336,6 +338,7 @@ func (i *issuer) ToolTokens(
 	i.subjects = subjects
 	answer := map[string]access.Token{}
 	for _, tool := range tools {
+		i.askedFor = append(i.askedFor, tool.Name)
 		answer[tool.Name] = access.Token{Token: "tool_" + rand.Text(), ExpiresIn: 3600}
 		if i.emptyTool {
 			answer[tool.Name] = access.Token{ExpiresIn: 3600}
@@ -369,6 +372,9 @@ const (
 	gatewayToolHost = "tools.invalid:443"
 )
 
+// otherPlace is the place beside the harness's own, where a test gives one.
+const otherPlace = "agent-sandbox"
+
 type harness struct {
 	t          *testing.T
 	api        *apiServer
@@ -383,7 +389,20 @@ type harness struct {
 	offset atomic.Int64
 }
 
+// defaultResources are what the harness's service gives a workspace whose Bot asks none.
+var defaultResources = workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}
+
 type options struct {
+	// defaults, where set, are the service's default resources.
+	defaults workspace.Resources
+	// beside, where set, is a second place, named otherPlace, and madeAt the one of the two new workspaces
+	// are made at, the harness's own where empty.
+	beside *provider
+	madeAt string
+	// egress, where set, is the place's egress host.
+	egress *egressHost
+	// controllers serves the place's controller-mode tools.
+	controllers workspaceaccess.ControllerIssuer
 	// noToolIssuer gives the place no tool issuer.
 	noToolIssuer bool
 	// placeAudiences are the audiences of the place's other services.
@@ -401,6 +420,10 @@ type options struct {
 	// principal has the place name whom its workspaces act for, and the service answer it for every
 	// Bot (garam root ADR-0344).
 	principal string
+	// pins keeps the key pins, in memory of the service's own where nil.
+	pins keypins.Stores
+	// startedAgo is how long before the harness is made its service started, by the service's clock.
+	startedAgo time.Duration
 }
 
 // advance moves the service's clock by d. Proofs are signed by the wall clock, so a test that
@@ -425,8 +448,12 @@ func newHarness(t *testing.T, o options) *harness {
 	}
 	place := workspaceaccess.Place{
 		Provider: h.provider, ModelURL: "https://gateway.invalid/v1", ToolProxyURL: "https://tools.invalid",
-		Model: h.issuer, Tools: h.issuer,
+		Model: h.issuer, Tools: h.issuer, Providers: h.issuer,
 	}
+	if o.egress != nil {
+		place.EgressHost = o.egress
+	}
+	place.Controllers = o.controllers
 	if o.noToolIssuer {
 		place.Tools = nil
 	}
@@ -438,23 +465,38 @@ func newHarness(t *testing.T, o options) *harness {
 		principal = func(workspaceaccess.Bot) string { return o.principal }
 	}
 	places := map[string]workspaceaccess.Place{podProvider: place}
+	madeAt, defaults := podProvider, defaultResources
+	if o.beside != nil {
+		other := place
+		other.Provider = o.beside
+		places[otherPlace] = other
+	}
+	if o.madeAt != "" {
+		madeAt = o.madeAt
+	}
+	if o.defaults != (workspace.Resources{}) {
+		defaults = o.defaults
+	}
 	var handler = http.NotFoundHandler()
 	h.server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(w, r)
 	}))
 	h.server.StartTLS()
 	t.Cleanup(h.server.Close)
+	h.offset.Store(-int64(o.startedAgo))
 	h.service, err = workspaceaccess.NewService(workspaceaccess.Config{
 		Release:    workspaceaccess.Release{Namespace: "garam-system", Name: "garam"},
 		Namespaces: []string{watched}, Origins: []string{h.server.URL},
-		Keys: h.api, Pods: h.api, Bots: h.namespaces, LiveBots: h.namespaces,
-		Places: places, PlaceAudiences: o.placeAudiences, Principal: principal,
+		Keys: h.api, Pods: h.api, Bots: h.namespaces, LiveBots: h.namespaces, Pins: o.pins,
+		Places: places, Provider: madeAt, DefaultResources: defaults,
+		PlaceAudiences: o.placeAudiences, Principal: principal,
 		Images:   map[string]string{harnessName: image},
 		MaxDials: o.maxDials, BindingFresh: o.bindingFresh, Recheck: 20 * time.Millisecond, DialTimeout: o.dialTimeout,
 		Now: func() time.Time { return time.Now().Add(time.Duration(h.offset.Load())) },
 		Log: slog.New(slog.NewJSONHandler(h.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 	require.NoError(t, err)
+	h.offset.Store(0)
 	handler = h.service.Handler()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -470,11 +512,18 @@ func (h *harness) botIn(namespace string) workspaceaccess.Declared {
 	// It reaches its model with an API key, so it allows its harness a paid key (ACCT-2).
 	declared := workspaceaccess.Declared{
 		UID: "bot-" + rand.Text(), Harness: harnessName, Tools: []string{"github"}, PaidKeys: true,
-		Attachments: map[string]workspaceaccess.Attachment{"main": {Class: "standard"}},
+		Attachments: map[string]workspaceaccess.Attachment{"main": {}},
 	}
 	h.namespaces.mu.Lock()
 	h.namespaces.bots[workspaceaccess.Bot{Namespace: namespace, Name: mira}] = declared
 	h.namespaces.mu.Unlock()
+	return declared
+}
+
+// botAsking places mira as bot does, asking resources for its workspace.
+func (h *harness) botAsking(resources workspace.Resources) workspaceaccess.Declared {
+	declared := h.bot()
+	declared.Attachments["main"] = workspaceaccess.Attachment{Resources: resources}
 	return declared
 }
 
@@ -622,4 +671,11 @@ func (h *harness) file(path string) (string, bool) {
 		return "", false
 	}
 	return string(content), true
+}
+
+// askedTools are the names of the tools ToolTokens was asked for.
+func (i *issuer) askedTools() []string {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return append([]string(nil), i.askedFor...)
 }

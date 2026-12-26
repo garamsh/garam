@@ -7,8 +7,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sync"
+	"sync/atomic"
 	"time"
 
+	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
+	asksqlite "github.com/garamsh/garam/garam-desktop/internal/ask/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/automation/filestore"
 	automationsqlite "github.com/garamsh/garam/garam-desktop/internal/automation/sqlite"
@@ -24,6 +28,9 @@ import (
 	documentgoja "github.com/garamsh/garam/garam-desktop/internal/document/goja"
 	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/egress"
+	"github.com/garamsh/garam/garam-desktop/internal/errand"
+	erranddaemon "github.com/garamsh/garam/garam-desktop/internal/errand/daemon"
+	errandsqlite "github.com/garamsh/garam/garam-desktop/internal/errand/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
 	materialsqlite "github.com/garamsh/garam/garam-desktop/internal/material/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -33,6 +40,9 @@ import (
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	orgpolicysqlite "github.com/garamsh/garam/garam-desktop/internal/orgpolicy/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/outside"
+	outsidedaemon "github.com/garamsh/garam/garam-desktop/internal/outside/daemon"
+	outsidesqlite "github.com/garamsh/garam/garam-desktop/internal/outside/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	participantdaemon "github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
@@ -43,6 +53,9 @@ import (
 	registeredbotsqlite "github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	secretsqlite "github.com/garamsh/garam/garam-desktop/internal/secret/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/skill"
+	skillsqlite "github.com/garamsh/garam/garam-desktop/internal/skill/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
 )
 
@@ -54,7 +67,20 @@ type Hub struct {
 	Messages     message.Service
 	Automations  automation.Service
 	Documents    document.Service
-	Connectors   connectors.Service
+	// Tasks are the personal Cowork's (ADR-0377 decision 18), nil on a
+	// PC that keeps no Cowork.
+	Tasks *document.TaskService
+	// HeldTasks are what bots send others in tasks that waits for the
+	// owner, nil where the hub is given nowhere to keep them.
+	// Cards are what bots ask the owner with (ADR-0432).
+	Cards     *cardask.Service
+	HeldTasks *bottool.HeldTasks
+	// BotComments is what this PC's bots read and write about the
+	// owner's pages, nil on a PC that keeps no Cowork.
+	BotComments *BotComments
+	Connectors  connectors.Service
+	// Skills is the person's own skills.
+	Skills skill.Service
 	// Board is the platform as each registered bot itself reads and
 	// moves the organization's products and orders (ADR-0275).
 	Board   bottool.Board
@@ -89,10 +115,32 @@ type Hub struct {
 	// a PC with no gateway or no account.
 	Apps   *tokenbroker.Binder
 	Broker *tokenbroker.Broker
+	// Errands runs the tasks given to the owner's personal bots
+	// (ADR-0398), nil on a PC with no account.
+	Errands *errand.Service
+	// requested reads the requests from outside that have not ended.
+	requested automation.Tasks
+	// PersonalRemovals are HubParts.PersonalRemovals as the hub holds them.
+	PersonalRemovals *PersonalRemovals
+	// SweepRequests removes the confined Bots of requests from outside
+	// that an earlier run left. It is run once, when no other app has
+	// this hub.
+	SweepRequests func(context.Context)
 }
 
 // HubParts is what the hub is given from outside it.
 type HubParts struct {
+	// PublicSkills is garam's public list, which a bot finds skills in;
+	// nil finds none there. Tongue is the language they are named in.
+	PublicSkills SkillList
+	Tongue       func(context.Context) Tongue
+	// OrgSkills reads an organization's skill for the person's own bots;
+	// nil reads none.
+	OrgSkills skill.Organizations
+	// PersonalRemovals are the deleted personal bots whose record garam
+	// still holds, which the binder binds no bot of the name to; nil
+	// holds none.
+	PersonalRemovals *PersonalRemovals
 	// Daemon is the place's daemon, which the bots are reached through.
 	Daemon *place.Client
 	// Keyring keeps the connectors' tokens.
@@ -111,9 +159,18 @@ type HubParts struct {
 	// Registered is garam.sh as registered bots use it. Nil is a PC
 	// with no account, where every call asks to sign in.
 	Registered registeredbot.Platform
+	// Seats is the place a seat's bot is made in; nil accepts no seat.
+	Seats SeatPlace
+	// Errands is garam.sh as the errands of the owner's personal bots use
+	// it. Nil is a PC with no account, which runs none.
+	Errands errand.Garam
 	// Notify shows a notice on the screen: a personal bot opened a bot
 	// of an organization that is none of its own. Nil shows none.
 	Notify func(Notice)
+	// TokenServices are the connections the token broker exchanges for
+	// itself under a bot's GRN, by name (ADR-0372), and binds to every
+	// bot of the PC. Nil has the broker exchange none.
+	TokenServices map[string]tokenbroker.Service
 	// Egress is the place a registered bot's declared egress is narrowed
 	// in; nil has the PC narrow none.
 	Egress EgressPlace
@@ -129,6 +186,15 @@ type HubParts struct {
 	// bots work in through the hub's tools (ADR-0295). Nil serves them
 	// none.
 	Cowork document.NodeStore
+	// Tasks are the pages of that Cowork as its tasks are kept, nil
+	// where Cowork is.
+	Tasks document.TaskPages
+	// HeldTasks keeps what a bot sends another in a task until the owner
+	// approves it, sealed. Nil keeps none, and refuses what would wait.
+	HeldTasks bottool.HeldStore
+	// Comments are what is said about the pages of Cowork as this PC
+	// keeps it, nil where Cowork is.
+	Comments OwnComments
 	// DecisionMaxAge is how long an organization's decision fetched
 	// stands while garam.sh cannot be reached; zero is
 	// orgpolicy.DefaultMaxAge.
@@ -159,7 +225,11 @@ func DecisionMaxAgeFromEnvironment(getenv func(string) string) (time.Duration, e
 // NewHub wires the hub over db, whose migrations are applied, and keeps
 // the owner under name unless it is kept.
 func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, error) {
-	participants := participant.NewService(participantsqlite.New(db), participantdaemon.New(parts.Daemon))
+	asking := &lateCards{}
+	participants := participant.Service(cardedParticipants{
+		Service: participant.NewService(participantsqlite.New(db), participantdaemon.New(parts.Daemon)), cards: asking,
+	})
+	cardRepository := asksqlite.New(db)
 	if err := participants.EnsureOwner(ctx, name); err != nil {
 		return Hub{}, err
 	}
@@ -180,11 +250,31 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}
 	decisions := orgpolicy.NewService(platform, registrations, orgpolicysqlite.New(db), parts.Now,
 		orgpolicy.WithMaxAge(parts.DecisionMaxAge))
+	secretRepository := secretsqlite.New(db)
 	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now,
-		permission.WithOrganizations(decisions), permission.WithRegistrations(registrations))
+		permission.WithOrganizations(decisions), permission.WithRegistrations(registrations),
+		permission.WithModelKeys(func(ctx context.Context, id string) (bool, error) {
+			k, err := secretRepository.Get(ctx, id)
+			return err == nil && k.Kind == secret.KindModel, err
+		}))
 	applications := &Applications{}
-	messages := message.NewService(kept, participants, permissions, messagedaemon.New(parts.Daemon), parts.Now,
-		message.WithRegistrar(applications))
+	runs := engines{Client: parts.Daemon, participants: participants, keys: secretRepository, grants: permissions, gateway: parts.EgressDir}
+	// A request from outside is done by a confined Bot, which what is made
+	// after the messages goes into.
+	requestBots := outsidesqlite.New(db)
+	requests := outside.New(messagedaemon.New(parts.Daemon), kept, requestBots, parts.Now)
+	// The secrets are made after the messages, which they need, and before
+	// anything is delivered.
+	var secrets secret.Service
+	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
+		message.WithRegistrar(applications), message.WithEngines(runs),
+		message.WithKeySpent(func(ctx context.Context, bot string) (bool, error) {
+			spent, err := secrets.Spent(ctx)
+			return spent[bot], err
+		}),
+		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) {
+			return cardask.HasOpen(ctx, cardRepository, bot)
+		}))
 	platform2 := parts.Registered
 	if platform2 == nil {
 		platform2 = signedOutPlatform{}
@@ -192,11 +282,37 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	orgHub := registeredHub{
 		participants: participants, organizations: organizations, messages: messages,
 		isolation: parts.Isolation, ended: parts.NotifyEnded, egress: parts.Egress,
-		offered: &receivedOffer{},
+		owners: &ownerGrants{},
+		seats:  parts.Seats, writing: &sync.Map{},
 	}
-	registered := registeredbot.NewService(registeredbotsqlite.New(db), platform2, keyringCredentials{values: parts.Values},
-		orgHub, organizations, parts.Now)
+	pc, err := store.PC(ctx, db)
+	if err != nil {
+		return Hub{}, err
+	}
+	// Memory is nil on a PC that keeps no Cowork.
+	orgHub.memory, _ = parts.Cowork.(document.MemoryAdopter)
+	// The automations are made after the registrations, and are told of
+	// each one kept.
+	var automated atomic.Pointer[automation.Service]
+	registered := registeredbot.NewService(noticedRegistrations{
+		Repository: registeredbotsqlite.New(db),
+		noticed: func() {
+			if a := automated.Load(); a != nil {
+				(*a).Purge()
+			}
+		},
+	}, platform2, orgHub, organizations, parts.Now, seatPC(pc))
+	// A locked keyring can raise an unlock prompt or wait for one, so the
+	// cleanup runs beside the start and never holds it.
+	go func() {
+		if err := forgetLegacyCredentials(ctx, registered, parts.Values); err != nil {
+			slog.WarnContext(ctx, "an earlier release's registered bot credential could not be removed from the keyring", "error", err)
+		}
+	}()
 	registrations.registered, registrations.standing = registered, registered
+	if parts.Daemon != nil {
+		parts.Daemon.GuardStarts(registered.MayStart)
+	}
 	access := botaccess.NewService(botaccesssqlite.New(db),
 		accessPrincipals{registered: registered, organizations: organizations}, registered, parts.Now)
 	opens := Opens{Access: access, Participants: participants, Notify: parts.Notify}
@@ -213,66 +329,155 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	recorder.material = handled
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
 		connectormcp.New(), oauth.New(), connectors.GitHub)
-	// The model usage the egress gateway records is kept in memory, read
-	// from the gateway's records while the app runs (bot ADR 0096).
-	ledger := secret.NewLedger()
+	// The model usage the egress gateway records is read from its records
+	// while the app runs (bot ADR 0096), and the tokens of the day are
+	// kept, which hold the owner's limits (ADR-0444).
+	ledger := secret.NewLedger(secretRepository)
 	gatewayOpts := []secret.Option{secret.WithUsage(ledger)}
 	var gateway *egress.Gateway
 	if parts.EgressDir != "" {
 		gateway = egress.New(parts.EgressDir)
 		gatewayOpts = append(gatewayOpts, secret.WithGateway(gateway))
 	}
-	secrets := secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
+	workspaces := errandsqlite.New(db)
+	secrets = secret.NewService(secretRepository, parts.Values, permissions, messages, parts.Sites,
 		append(gatewayOpts,
 			// A bot's copy in the egress gateway follows the permission check,
 			// its organization's decision included (ADR-0296, bot ADR 0096).
-			secret.WithCheck(func(ctx context.Context, bot, id string) (bool, error) {
-				answer, err := permissions.Check(ctx, bot, permission.ActionSecretUse, id, permission.About{})
-				return answer == permission.AnswerAllow, err
-			}))...)
-	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, parts.Now)
+			secret.WithCheck(func(ctx context.Context, bot, id string) (bool, time.Time, error) {
+				answer, until, err := permissions.CheckUntil(ctx, bot, permission.ActionSecretUse, id, permission.About{})
+				return answer == permission.AnswerAllow, until, err
+			}),
+			secret.WithOrganizations(func(ctx context.Context, bot string) (bool, error) {
+				_, _, registered, err := registrations.Registration(ctx, bot)
+				return registered, err
+			}),
+			secret.WithErrands(errandBots(workspaces, requestBots)),
+			secret.WithClock(parts.Now))...)
+	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, runs, parts.Now,
+		automation.WithRegistrations(registeredBots{registered}.Registered))
 	if err != nil {
 		return Hub{}, err
 	}
-	orgHub.offered.automations = automations
-	apps, broker := appsOf(platform2, registered, gateway)
+	automated.Store(&automations)
+	orgHub.owners.connectors, orgHub.owners.secrets = connected, secrets
+	var local localBots
+	if parts.Daemon != nil {
+		local = parts.Daemon
+	}
+	apps, broker := appsOf(platform2, registered, gateway, local, participants, parts.TokenServices, parts.PersonalRemovals)
+	ownKept := skill.NewService(skillsqlite.New(db), ownBots(participants, registeredBots{registered}.Registered), parts.Now)
+	offers := skillOffers{kept: ownKept, list: parts.PublicSkills, tongue: parts.Tongue}
 	toolOptions := []bottool.Option{
 		bottool.WithAutomations(automationTasks{messages: kept, automations: automations}),
 		bottool.WithApplications(applicationAsks{
 			messages: messages, organizations: organizations, registered: registeredBots{registered}, souls: soulsOf(parts.Daemon),
 		}),
+		bottool.WithChannels(registrations.channel),
+		bottool.WithContacts(contactsOf(platform2, registered)),
+		bottool.WithSkills(skillsOf(platform2, registered)),
+		bottool.WithOwnSkills(ownSkills{skills: ownKept, orgs: parts.OrgSkills}),
+		bottool.WithSkillFinder(offers),
+		bottool.WithRemotes(registered.Remote),
+		bottool.WithLeftMemory(registered.LeftAtGaram),
 	}
 	if apps != nil {
 		toolOptions = append(toolOptions, bottool.WithAppConnections(appConnections{binder: apps}))
 	}
+	restricted := registeredBots{registered}.Registered
 	board := boardOf(platform2, registered)
-	coworks := bottool.Coworks{Organization: coworkOf(platform2, registered)}
-	if parts.Cowork != nil {
-		coworks.Personal = bottool.PersonalCowork{Nodes: parts.Cowork}
+	coworks := bottool.Coworks{
+		Organization: coworkOf(platform2, registered), OrganizationTasks: botTasksOf(platform2, registered),
+		OrganizationComments: botCommentsOf(platform2, registered),
 	}
+	tasks := tasksOf(parts.Tasks, participants, kept, parts.Now)
+	var botComments *BotComments
+	if parts.Cowork != nil {
+		personal := bottool.PersonalCowork{Nodes: parts.Cowork}
+		coworks.Personal = personal
+		// A registered bot's memory is kept on this PC, as a personal
+		// bot's is (ADR-0394 decision 9).
+		coworks.Organization = bottool.MemoryHere{Cowork: coworks.Organization, Here: personal}
+		if tasks != nil {
+			coworks.PersonalTasks = bottool.PersonalTasks{Service: tasks, Cowork: personal}
+		}
+		if tasks != nil && parts.Comments != nil {
+			botComments = NewBotComments(parts.Tasks, parts.Comments, tasks, participants)
+			coworks.PersonalComments = botComments
+		}
+	}
+	var held *bottool.HeldTasks
+	if parts.HeldTasks != nil {
+		held = bottool.NewHeldTasks(parts.HeldTasks, coworks, restricted, func(ctx context.Context, bot, to string) error {
+			return permissions.Grant(ctx, permission.Grant{Principal: bot, Action: permission.ActionMailSend, Resource: to})
+		}, parts.Now)
+		toolOptions = append(toolOptions, bottool.WithHeldTasks(held))
+	}
+	cards := cardask.NewService(cardRepository, messages, permissions, cardWorld{
+		participants: participants, messages: kept, restricted: restricted, contacts: contactsOf(platform2, registered),
+		connectors: connected, held: held, tasks: tasks, skills: offers,
+		organization: func(ctx context.Context, bot string) (string, error) {
+			id, _, ok, err := registered.Standing(ctx, bot)
+			switch {
+			case err != nil:
+				return "", err
+			case !ok:
+				return "", organization.ErrUnknown
+			}
+			return organizations.Named(ctx, id)
+		},
+	}, parts.Now)
+	asking.service = cards
+	toolOptions = append(toolOptions, bottool.WithCards(cards))
+	usage := llmUsageOf(gateway, ledger, secrets)
+	var errands *errand.Service
+	var served []bottooldaemon.Option
+	if parts.Errands != nil {
+		errands = errand.NewService(parts.Errands, erranddaemon.New(parts.Daemon), errandKeys{secrets: secrets, usage: usage}, workspaces, errand.NewName)
+		served = append(served, bottooldaemon.WithErrands(errands))
+	}
+	served = append(served, bottooldaemon.WithOutside(requests))
+	requests.Fill(outside.Parts{
+		Owners: requestOwners{engines: runs, bots: registeredBots{registered}, errands: errands},
+		Place:  outsidedaemon.New(parts.Daemon), Keys: errandKeys{secrets: secrets, usage: usage},
+		Automations: automations, Name: errand.NewName,
+	})
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
-		registeredBots{registered}.Registered, toolOptions...)},
-		participants, parts.Daemon, parts.Sleep)
+		restricted, toolOptions...)},
+		participants, parts.Daemon, parts.Sleep, served...)
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
-		Board:         board,
-		Organizations: organizations,
-		Decisions:     decisions,
-		Participants:  published,
-		Permissions:   permissions,
-		Messages:      gated,
-		Registered:    registered,
-		Applications:  applications,
-		Access:        access,
-		Material:      handled,
-		Automations:   automations,
-		Documents:     documents,
-		Connectors:    connected,
-		Secrets:       secrets,
-		LLMUsage:      llmUsageOf(gateway, ledger),
-		Apps:          apps,
-		Broker:        broker,
-		Tools:         tools,
+		Board:            board,
+		Organizations:    organizations,
+		Decisions:        secretDecisions{Service: decisions, secrets: secrets},
+		Participants:     published,
+		Permissions:      permissions,
+		Messages:         gated,
+		Registered:       registered,
+		Applications:     applications,
+		Access:           access,
+		Material:         handled,
+		Automations:      automations,
+		Documents:        documents,
+		Tasks:            tasks,
+		HeldTasks:        held,
+		Cards:            cards,
+		BotComments:      botComments,
+		Connectors:       connected,
+		Skills:           ownKept,
+		Secrets:          secrets,
+		LLMUsage:         usage,
+		Apps:             apps,
+		Broker:           broker,
+		Errands:          errands,
+		requested:        requestedTasks{messages: kept},
+		PersonalRemovals: parts.PersonalRemovals,
+		Tools:            tools,
+		SweepRequests: func(ctx context.Context) {
+			if parts.Daemon != nil {
+				sweepRequests(ctx, requests, parts.Sleep)
+			}
+		},
 	}, nil
 }
 
@@ -282,7 +487,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 // the app opens meanwhile.
 func automationsOf(
 	ctx context.Context, db *sql.DB, dir string, participants participant.Service, messages message.Service,
-	now func() time.Time,
+	engines automation.Engines, now func() time.Time, options ...automation.Option,
 ) (automation.Service, error) {
 	if dir == "" {
 		return nil, errors.New("the hub is given no folder for its automations")
@@ -294,7 +499,7 @@ func automationsOf(
 	if err := automation.ConvertLegacy(ctx, automationsqlite.New(db), files, dir); err != nil {
 		slog.ErrorContext(ctx, "the automations of before were not all converted to files", "error", err)
 	}
-	return automation.NewService(files, participants, messages, now), nil
+	return automation.NewService(files, participants, messages, engines, now, options...), nil
 }
 
 // automationTasks says what the task a bot has in hand may call where
@@ -319,11 +524,12 @@ func (a automationTasks) Permits(ctx context.Context, task, tool string) (bool, 
 	return a.automations.Permits(ctx, m.Automation, tool)
 }
 
-// llmUsageOf is the reading of gateway's records into ledger, and nil
-// where the hub runs no gateway.
-func llmUsageOf(gateway *egress.Gateway, ledger *secret.Ledger) *LLMUsage {
+// llmUsageOf is the reading of gateway's records into ledger, which
+// secrets holds its limits against, and nil where the hub runs no
+// gateway.
+func llmUsageOf(gateway *egress.Gateway, ledger *secret.Ledger, secrets secret.Service) *LLMUsage {
 	if gateway == nil {
 		return nil
 	}
-	return NewLLMUsage(gateway, ledger, slog.Default().With("component", "llm-usage"))
+	return NewLLMUsage(gateway, ledger, secrets.HoldLimits, slog.Default().With("component", "llm-usage"))
 }

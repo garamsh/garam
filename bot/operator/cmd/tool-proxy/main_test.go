@@ -22,6 +22,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/rest"
 
@@ -73,6 +74,10 @@ func TestOptions_RefuseAProxyWithoutWhatItNeedsOrWithItsSurfacesOrNamespacesToge
 		"no issue address":                 append(slices.Clone(whole), "--issue-address="),
 		"no API server requests a second":  append(slices.Clone(whole), "--kube-qps=0"),
 		"no API server requests at once":   append(slices.Clone(whole), "--kube-burst=0"),
+		"a relay with no roots":            append(slices.Clone(whole), "--relay-url=https://connector:8445"),
+		"relay roots with no relay":        append(slices.Clone(whole), "--relay-trust-configmap=ns/name"),
+		"relay roots of no namespace": append(slices.Clone(whole),
+			"--relay-url=https://connector:8445", "--relay-trust-configmap=name"),
 	} {
 		assert.Error(t, parsed(t, args...).check(), name)
 	}
@@ -234,4 +239,35 @@ func TestOptions_BudgetACopyOfTheRestConfigByTheirFlags(t *testing.T) {
 	defaults := parsed(t, whole...).budgeted(base)
 	assert.Equal(t, float32(50), defaults.QPS, "the default budget, the connector's own")
 	assert.Equal(t, 100, defaults.Burst)
+}
+
+func TestBuild_RelaysTheHubEntryOfItsConnectorOverTheRootsItPublishes(t *testing.T) {
+	issued, err := certificate.Issue("connector", []string{"connector.garam-system.svc"}, time.Now(), time.Hour)
+	require.NoError(t, err)
+	kube := fake.NewClientset(&corev1.ConfigMap{
+		Namespace: "garam-system", Name: "trust",
+		Data: map[string]string{"ca.crt": string(certificate.Bundle(issued))},
+	})
+	get, _ := served(t)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	d := deps{
+		kube: kube, signingKey: key, serving: pending{get: get, pending: &atomic.Bool{}},
+		log: slog.New(slog.DiscardHandler),
+	}
+
+	none, err := build(parsed(t, whole...), d)
+	require.NoError(t, err)
+	assert.Nil(t, none.config.Relay)
+	built, err := build(parsed(t, append(slices.Clone(whole), "--relay-url=https://connector.garam-system.svc:8445",
+		"--relay-trust-configmap=garam-system/trust")...), d)
+	require.NoError(t, err)
+
+	require.NotNil(t, built.config.Relay)
+	assert.Equal(t, []string{"hub"}, built.config.Relay.Entries)
+	assert.Equal(t, "https://connector.garam-system.svc:8445", built.config.Relay.URL.String())
+	roots, err := built.config.Relay.Roots(t.Context())
+	require.NoError(t, err)
+	_, err = issued.Leaf.Verify(x509.VerifyOptions{Roots: roots, DNSName: "connector.garam-system.svc"})
+	assert.NoError(t, err)
 }

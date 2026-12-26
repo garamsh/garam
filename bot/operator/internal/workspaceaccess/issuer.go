@@ -57,6 +57,24 @@ type ToolIssuer interface {
 type PlaceTool struct {
 	Name     string
 	Audience string
+	// Controller is a controller-mode tool the place serves itself, at the tool proxy's relay.
+	Controller bool
+}
+
+// ControllerIssuer serves the controller-mode tools a place answers for itself, which its tool proxy
+// relays to it (interface 8's CTRL-4), and issues their tokens (CTRL-1).
+type ControllerIssuer interface {
+	// Reserved answers the names of the entries the place serves every Bot itself. A tool a Bot declares
+	// with a server under such a name is not reached.
+	Reserved() []string
+	// Served answers the controller-mode entries it serves bot now, declared or not.
+	Served(ctx context.Context, bot Bot, uid string) ([]string, error)
+	// Unread is whether it could not lately say what it serves bot, as before it has read the Bot since its
+	// start. The session's tokens then stand a short while, so the workspace asks again soon rather than at
+	// its next renewal.
+	Unread(ctx context.Context, bot Bot, uid string) bool
+	// ControllerToken is a token of bot's entry tool, for it alone.
+	ControllerToken(ctx context.Context, bot Bot, uid, tool string) (access.Token, error)
 }
 
 // ErrToolsNotKnown is a Tools answer for a Bot whose tools the place holds no view of yet: TOK-1 waits

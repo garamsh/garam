@@ -1,0 +1,441 @@
+package screen
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"time"
+	"unicode/utf8"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// Version is the version of the `screen` tool set.
+const Version = "1"
+
+// ConnectorOf is the name a target is to the tool-call decision: `screen-browser`, and in the same
+// shape the others of a later edition. An organization forbids one with bot.tool-call on context.tool.
+func ConnectorOf(kind string) string { return "screen-" + kind }
+
+// Info is a target a Bot declares on.
+type Info struct {
+	// Kind names the target in a call: "browser".
+	Kind string
+	// Hosts are the names it reaches, narrowed as the organization decided.
+	Hosts []string
+}
+
+// Source is where a Manager finds what a Bot declares and runs it.
+type Source interface {
+	// Targets lists the Bot's targets that are on, as the declaration stands now.
+	Targets(ctx context.Context) []Info
+	// Start runs the target of info and answers it. The Manager holds it until it is closed.
+	Start(ctx context.Context, info Info) (Target, error)
+}
+
+// Confirming is a Source that holds a Bot's calls until the owner has confirmed the task they are of
+// (garam ADR 0366): the first call of a task that nobody confirmed is refused not-confirmed, and a task the
+// person gave at the PC is its own confirmation.
+type Confirming interface {
+	// Confirmed reports whether the Bot's task in hand may use the screen.
+	Confirmed(ctx context.Context) bool
+}
+
+// MaxText is the most bytes of an element's name or value that screen_read answers, and
+// MaxScreenshot the most bytes of a screenshot's PNG: a page chooses both, so the tool bounds them.
+const (
+	MaxText       = 1024
+	MaxScreenshot = 4 << 20
+)
+
+// HoldLease is how long a take over lasts without a frame or an input of the person renewing it: a
+// Screen tab that ended with no hand back does not keep the Bot out of its target.
+const HoldLease = time.Minute
+
+// Permit is the tool-call decision of a connector name. It is asked on each call, and again each round.
+type Permit func(ctx context.Context, connector string) bool
+
+// Manager holds the targets running for one Bot and serves its tools.
+type Manager struct {
+	src    Source
+	permit Permit
+	// log receives one line for each call, with the tool and the target and no argument.
+	log *slog.Logger
+
+	mu      sync.Mutex
+	running map[string]*running
+	// held is the targets the person has taken over, with when each lease ends: until a hand back, or
+	// until the lease is not renewed.
+	held map[string]time.Time
+	// lease is how long a take over lasts without the person's frame or input renewing it.
+	lease time.Duration
+}
+
+type running struct {
+	// sem holds the one call a target takes at a time: a browser's tab has one state, which two calls
+	// at once would tear.
+	sem     chan struct{}
+	target  Target
+	current string // the tab a call without a tab means
+	refs    map[string]map[string]int64
+	// calls are the Bot's calls in hand, which a take over cancels.
+	calls map[*inflight]struct{}
+	// frame is the last frame the person was given, and when: a frame is made once in FrameEvery.
+	frame   []byte
+	frameAt time.Time
+	// keeping is held while the target's note is written, and kept is the one it has.
+	keeping sync.Mutex
+	kept    []byte
+}
+
+func newRunning(t Target) *running {
+	return &running{sem: make(chan struct{}, 1), target: t, refs: map[string]map[string]int64{}, calls: map[*inflight]struct{}{}}
+}
+
+// inflight is a Bot's call in hand of a target: what a take over cancels it by.
+type inflight struct {
+	cancel context.CancelFunc
+	record *record
+}
+
+// record is what a tool call keeps of how it ended, which the middleware answers by: a call that a
+// take over cancelled answers taken-over and not the cancellation the target saw.
+type record struct{ takenOver atomic.Bool }
+
+type recordKey struct{}
+
+func recordOf(ctx context.Context) *record {
+	if r, ok := ctx.Value(recordKey{}).(*record); ok {
+		return r
+	}
+
+	return &record{}
+}
+
+// NewManager returns a Manager over src, each call and round checked with permit.
+func NewManager(src Source, permit Permit) *Manager {
+	return &Manager{src: src, permit: permit, log: slog.New(slog.DiscardHandler), running: map[string]*running{}, held: map[string]time.Time{}, lease: HoldLease}
+}
+
+// Lease sets how long a take over lasts without being renewed (HoldLease where it is not set).
+func (m *Manager) Lease(d time.Duration) *Manager {
+	m.lease = d
+
+	return m
+}
+
+// Log has the Manager write a line for each call it serves to log: the tool, the target, how long it
+// took and the refusal's code. A call's arguments, the text typed among them, are never written.
+func (m *Manager) Log(log *slog.Logger) *Manager {
+	m.log = log
+
+	return m
+}
+
+// Sweep closes each running target that the Bot no longer declares on, or that permit now refuses.
+// It is what ends a session within a round of an organization's forbid.
+func (m *Manager) Sweep(ctx context.Context) {
+	on := map[string]bool{}
+	for _, info := range m.src.Targets(ctx) {
+		on[info.Kind] = m.permit(ctx, ConnectorOf(info.Kind))
+	}
+	// A hold whose lease ran out is no more in the note either.
+	defer m.Note(ctx)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for kind := range m.held {
+		// A take over of a target the declaration no longer keeps on ends with it, and one whose lease
+		// ran out is the Bot's again.
+		if !on[kind] {
+			delete(m.held, kind)
+		}
+		m.heldLocked(kind)
+	}
+	for kind, r := range m.running {
+		if !on[kind] || m.outdatedLocked(ctx, kind, r) {
+			_ = r.target.Close()
+			delete(m.running, kind)
+		}
+	}
+}
+
+// Run sweeps every round until ctx ends, and then closes what runs.
+func (m *Manager) Run(ctx context.Context, round time.Duration) {
+	t := time.NewTicker(round)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			m.Close()
+			return
+		case <-t.C:
+			m.Sweep(ctx)
+		}
+	}
+}
+
+// Close closes every target that runs.
+func (m *Manager) Close() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for kind, r := range m.running {
+		_ = r.target.Close()
+		delete(m.running, kind)
+	}
+}
+
+// Handler serves the tools at the root of a socket, as MCP's Streamable HTTP.
+func (m *Manager) Handler() http.Handler {
+	server := m.Server()
+
+	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
+		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+}
+
+// pick is the target of a call, started where it is not running, and its record.
+func (m *Manager) pick(ctx context.Context, kind string) (*running, error) {
+	if kind == "" {
+		return nil, refuse(CodeTargetRequired, "name the target; screen_targets lists them, and none means this desktop")
+	}
+	var info *Info
+	for _, i := range m.src.Targets(ctx) {
+		if i.Kind == kind {
+			info = &i
+		}
+	}
+	if info == nil {
+		return nil, refuse(CodeTargetRequired, "the bot has no target %q on; screen_targets lists them", kind)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.heldLocked(kind) {
+		return nil, refuse(CodeTakenOver, "the person has taken over the target %q and has not handed it back", kind)
+	}
+	if !m.permit(ctx, ConnectorOf(kind)) {
+		if r, ok := m.running[kind]; ok {
+			_ = r.target.Close()
+			delete(m.running, kind)
+		}
+		return nil, refuse(CodeStopped, "the target %q is stopped", kind)
+	}
+	if c, ok := m.src.(Confirming); ok && !c.Confirmed(ctx) {
+		return nil, refuse(CodeNotConfirmed, "the owner has not confirmed this task for the screen; it is asked about once for each task")
+	}
+	if r, ok := m.running[kind]; ok {
+		return r, nil
+	}
+	t, err := m.src.Start(ctx, *info)
+	if err != nil {
+		return nil, err
+	}
+	r := newRunning(t)
+	m.running[kind] = r
+
+	return r, nil
+}
+
+// pickLocked is pick, and then the target's one call: it waits its turn behind a call in hand, and
+// answers what ends the call. The context it answers is the call's own, which a take over cancels.
+func (m *Manager) pickLocked(ctx context.Context, kind string) (*running, context.Context, func(), error) {
+	for {
+		r, err := m.pick(ctx, kind)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		select {
+		case r.sem <- struct{}{}:
+		case <-ctx.Done():
+			return nil, nil, nil, ctx.Err()
+		}
+		// What was decided while the call waited holds for it: a target closed meanwhile is not the one
+		// to work, and a target the owner or an organization stopped is refused.
+		again, err := m.pick(ctx, kind)
+		if err != nil {
+			<-r.sem
+
+			return nil, nil, nil, err
+		}
+		if again != r {
+			<-r.sem
+
+			continue
+		}
+		if call, cctx, ok := m.begin(ctx, r, kind); ok {
+			return r, cctx, func() {
+				m.end(r, call)
+				m.keep(context.WithoutCancel(ctx), kind, r)
+				<-r.sem
+			}, nil
+		}
+		<-r.sem
+	}
+}
+
+// begin records the call as in hand of r, where the person has not taken the target over meanwhile.
+func (m *Manager) begin(ctx context.Context, r *running, kind string) (*inflight, context.Context, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.heldLocked(kind) {
+		return nil, nil, false
+	}
+	cctx, cancel := context.WithCancel(ctx)
+	call := &inflight{cancel: cancel, record: recordOf(ctx)}
+	r.calls[call] = struct{}{}
+
+	return call, cctx, true
+}
+
+func (m *Manager) end(r *running, call *inflight) {
+	m.mu.Lock()
+	delete(r.calls, call)
+	m.mu.Unlock()
+	call.cancel()
+}
+
+// heldLocked reports whether the person holds the target, and ends a take over whose lease ran out. The
+// refs of a page the person may have changed are void once the Bot has it again. m.mu is held.
+func (m *Manager) heldLocked(kind string) bool {
+	until, ok := m.held[kind]
+	if !ok {
+		return false
+	}
+	if time.Now().Before(until) {
+		return true
+	}
+	m.releaseLocked(kind)
+
+	return false
+}
+
+func (m *Manager) releaseLocked(kind string) {
+	delete(m.held, kind)
+	if r, ok := m.running[kind]; ok {
+		r.refs = map[string]map[string]int64{}
+	}
+}
+
+// tab is the tab of a call: the one named, or the one used last, or the first the browser has.
+func (m *Manager) tab(ctx context.Context, r *running, named string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if named != "" {
+		r.current = named
+		return named, nil
+	}
+	if r.current != "" {
+		return r.current, nil
+	}
+	tabs, err := r.target.Tabs(ctx)
+	if err != nil {
+		return "", err
+	}
+	if len(tabs) == 0 {
+		return "", refuse(CodeTargetRequired, "the target has no tab open; screen_open opens one")
+	}
+	r.current = tabs[0].ID
+
+	return r.current, nil
+}
+
+func (m *Manager) handle(r *running, tab, ref string) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if h, ok := r.refs[tab][ref]; ok {
+		return h, nil
+	}
+
+	return 0, refuse(CodeStaleRef, "the ref %q is not of the last screen_read of this tab; read again", ref)
+}
+
+// readTab replaces the tab's refs with those of a reading: each earlier ref is stale from now.
+func (m *Manager) readTab(r *running, tab string, got Reading) []Element {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	refs := map[string]int64{}
+	out := make([]Element, len(got.Nodes))
+	for i, n := range got.Nodes {
+		n.Ref = "e" + strconv.Itoa(i+1)
+		n.Name, n.Value = clip(n.Name), clip(n.Value)
+		refs[n.Ref] = n.Handle
+		out[i] = n.Element
+	}
+	r.refs[tab] = refs
+
+	return out
+}
+
+// clip is s cut to MaxText bytes at a character's end.
+func clip(s string) string {
+	if len(s) <= MaxText {
+		return s
+	}
+	cut := MaxText
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+
+	return s[:cut]
+}
+
+func (m *Manager) forget(r *running, tab string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(r.refs, tab)
+}
+
+func (m *Manager) refOf(r *running, tab string, handle int64) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for ref, h := range r.refs[tab] {
+		if h == handle && handle != 0 {
+			return ref
+		}
+	}
+
+	return ""
+}
+
+// Server is the MCP server of the tools.
+func (m *Manager) Server() *mcp.Server {
+	server := mcp.NewServer(&mcp.Implementation{Name: "screen", Version: Version}, nil)
+	server.AddReceivingMiddleware(m.logCalls)
+	m.register(server)
+
+	return server
+}
+
+// logCalls writes a line for each tool call: its name, its target and its outcome. The arguments are
+// read for the target alone, and no text of theirs reaches the line.
+func (m *Manager) logCalls(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		if method != "tools/call" {
+			return next(ctx, method, req)
+		}
+		started := time.Now()
+		rec := &record{}
+		res, err := next(context.WithValue(ctx, recordKey{}, rec), method, req)
+		if rec.takenOver.Load() {
+			// The person took the target over while the call was in hand: the call was cancelled, and the
+			// Bot is told why and not that its page failed.
+			res, err = failed(refuse(CodeTakenOver, "the person has taken over the target and has not handed it back")), nil
+		}
+		tool, target := "", ""
+		if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok {
+			tool = p.Name
+			var a Where
+			_ = json.Unmarshal(p.Arguments, &a)
+			target = a.Target
+		}
+		failed := err != nil
+		if r, ok := res.(*mcp.CallToolResult); ok && r != nil && r.IsError {
+			failed = true
+		}
+		m.log.Info("screen call", "tool", tool, "target", target, "failed", failed, "took", time.Since(started).Round(time.Millisecond))
+
+		return res, err
+	}
+}

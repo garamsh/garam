@@ -22,8 +22,9 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/sync/errgroup"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/garamsh/garam/bot/operator/internal/egressroute"
+	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 )
 
 // resync is how often every held declaration is applied again with no change to wake it, so drift in
@@ -49,6 +50,9 @@ type Config struct {
 	// TrustPolicyAccess is the right the chart gave the connector on the cluster's TrustPolicy: none,
 	// read or write (REP-13). Empty is none.
 	TrustPolicyAccess string
+	// ServesHub is true where the connector serves hub to every Bot it applied, which the report says
+	// (REP-17).
+	ServesHub bool
 	// RuntimeClass is the RuntimeClass the connector's workspaces run on, whose announced capabilities
 	// every report carries (REP-16). Empty is none: the report names none.
 	RuntimeClass string
@@ -68,6 +72,8 @@ type Service interface {
 	Run(ctx context.Context) error
 	// Status answers what the last pass found, and false before the first full set was applied.
 	Status() (Status, bool)
+	// Names answers what the latest declarations answer called the organization and the record (DECL-20).
+	Names() Names
 	// Bot answers the Bot this record applied at namespace/name for a declaration still held, and
 	// false for any other: one no declaration held names there, one whose declaration moved or was
 	// tombstoned, and one another writer made in the place of the object the connector made. What an
@@ -78,6 +84,10 @@ type Service interface {
 	// identifier: one no declaration held names, one of another kind, and one whose Bot the last pass
 	// did not find applied.
 	BotOf(declarationID string) (Ref, AppliedBot, bool)
+	// Declares is whether a declaration held names a Bot at namespace/name that a pass may yet find
+	// applied: one in a claimed namespace that no pass has refused. It is false before the first pass,
+	// and where the connector applies nothing (DECL-15).
+	Declares(namespace, name string) bool
 }
 
 type service struct {
@@ -101,6 +111,8 @@ type service struct {
 	// trustPolicy is the organization's trusted signers the latest declarations answer carried, nil where
 	// it carried none (DECL-17).
 	trustPolicy *connection.TrustPolicySpec
+	// names are the latest declarations answer's (DECL-20).
+	names Names
 }
 
 // NewService returns a Service under cfg.
@@ -149,10 +161,29 @@ func (s *service) Bot(namespace, name string) (AppliedBot, bool) {
 		return AppliedBot{}, false
 	}
 	// A change taken since the pass, a tombstone or a move, ends the Bot's standing at once.
-	if held, live := s.held[bot.DeclarationID]; !live || held.ref != ref {
+	held, live := s.held[bot.DeclarationID]
+	if !live || held.ref != ref {
 		return AppliedBot{}, false
 	}
+	bot.Services = held.services
 	return bot, true
+}
+
+func (s *service) Declares(namespace, name string) bool {
+	ref := Ref{Kind: kindBot, Namespace: namespace, Name: name}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cfg.ReportOnly || s.status == nil || !slices.Contains(s.status.Namespaces, namespace) {
+		return false
+	}
+	for id, d := range s.held {
+		// An applied outcome with no Bot is an object the connector did not make, which no later pass takes.
+		settled := func(r Result) bool { return r.ID == id && r.Generation == d.generation }
+		if d.ref == ref && !slices.ContainsFunc(s.status.Declarations, settled) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *service) BotOf(declarationID string) (Ref, AppliedBot, bool) {
@@ -166,6 +197,7 @@ func (s *service) BotOf(declarationID string) (Ref, AppliedBot, bool) {
 	if !ok || bot.DeclarationID != declarationID {
 		return Ref{}, AppliedBot{}, false
 	}
+	bot.Services = held.services
 	return held.ref, bot, true
 }
 
@@ -176,6 +208,34 @@ func (s *service) Status() (Status, bool) {
 		return Status{}, false
 	}
 	return *s.status, true
+}
+
+func (s *service) Names() Names {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.names
+}
+
+// holdNames holds what a declarations answer called the organization and the record.
+func (s *service) holdNames(names Names) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.names = names
+}
+
+// declare reads an apply change for the service's record. It logs a class other than the one garam-server
+// gives where a person chose none, since the workspace then takes the place's default sizes instead of
+// that class's (ADR 0135).
+func (s *service) declare(c change) declared {
+	d := declare(s.cfg.Record, c)
+	for _, at := range slices.Sorted(maps.Keys(d.classes)) {
+		class := d.classes[at]
+		if class != defaultClass {
+			s.cfg.Log.Warn("a declaration names a workspace class, which is not read; its workspace has the place's default sizes",
+				"declaration", d.id, "generation", d.generation, "class", bounded(class))
+		}
+	}
+	return d
 }
 
 // replace holds a full set in place of everything held. A full set names every live declaration, so
@@ -200,7 +260,7 @@ func (s *service) take(changes []change) {
 		}
 		switch c.Op {
 		case opApply:
-			s.held[c.ID] = declare(s.cfg.Record, c)
+			s.held[c.ID] = s.declare(c)
 			delete(s.tombstones, c.ID)
 		case opDelete:
 			delete(s.held, c.ID)
@@ -300,8 +360,9 @@ func (s *service) pass(ctx context.Context) error {
 
 // appliedBots are the Bots of the declarations held whose outcome is applied, each at the place its
 // declaration names, and only where the object there is the one the connector made for it. Where this
-// process has made or applied none, the object a pass first finds applied is taken as made. Called under
-// s.mu.
+// process has made or applied none, the object a pass first finds applied is taken as made. A Bot applied
+// before stays one through a pass whose write of it came to no outcome, as one that lost a race with a
+// writer of its status. Called under s.mu.
 func (s *service) appliedBots(held map[string]declared, results map[string]Result, objects []Held) map[Ref]AppliedBot {
 	for id := range s.uids {
 		if _, ok := held[id]; !ok {
@@ -313,6 +374,13 @@ func (s *service) appliedBots(held map[string]declared, results map[string]Resul
 		at[object.Ref] = object
 	}
 	bots := map[Ref]AppliedBot{}
+	for ref, before := range s.bots {
+		id := before.DeclarationID
+		_, settled := results[id]
+		if d, ok := held[id]; !settled && ok && d.ref == ref && at[ref].UID == before.UID {
+			bots[ref] = before
+		}
+	}
 	for id, result := range results {
 		d := held[id]
 		if result.Outcome != Applied || d.ref.Kind != kindBot {
@@ -329,7 +397,7 @@ func (s *service) appliedBots(held map[string]declared, results map[string]Resul
 			}
 		}
 		if uid != "" {
-			bots[d.ref] = AppliedBot{DeclarationID: id, UID: uid}
+			bots[d.ref] = AppliedBot{DeclarationID: id, UID: uid, GRN: d.grn}
 		}
 	}
 	return bots
@@ -408,10 +476,10 @@ func (s *service) trustPolicyOf(ctx context.Context) *connection.TrustPolicySpec
 func (s *service) routesOf(ctx context.Context) []connection.Route {
 	routes, err := s.cfg.Objects.Routes(ctx)
 	switch {
-	case errors.Is(err, egressroute.ErrUnreadable):
+	case errors.Is(err, modelprovider.ErrUnreadable):
 		return nil
 	case err != nil:
-		s.cfg.Log.Warn("the cluster's EgressRoutes could not be read; the report names none", "error", err)
+		s.cfg.Log.Warn("the cluster's ModelProviders could not be read; the report names none", "error", err)
 		return nil
 	}
 	return routes
@@ -469,17 +537,30 @@ func (s *service) carry(ctx context.Context, w write, results map[string]Result)
 		}
 		span.End()
 	}()
-	var uid string
-	switch w.op {
-	case create:
-		created := w.declaration.object.DeepCopy()
-		err = s.cfg.Objects.Create(ctx, created)
-		uid = string(created.GetUID())
-	case apply:
-		err = s.cfg.Objects.Apply(ctx, w.declaration.object.DeepCopy(), w.held)
-		uid = w.held.UID
-	case remove:
+	uid := w.held.UID
+	put := func(object *unstructured.Unstructured) error {
+		if w.op == create {
+			err := s.cfg.Objects.Create(ctx, object)
+			uid = string(object.GetUID())
+			return err
+		}
+		return s.cfg.Objects.Apply(ctx, object, w.held)
+	}
+	switch {
+	case w.op == remove:
 		err = s.cfg.Objects.Delete(ctx, w.held)
+	case len(w.declaration.classes) == 0:
+		err = put(w.declaration.object.DeepCopy())
+	default:
+		// A definition before release 0.18.0 requires a class and a later one knows none (ADR 0135). The
+		// definition can be replaced at any moment, so the API server's answer says which is served.
+		if err = put(w.declaration.withClasses()); refusedObject(err) {
+			if bare := put(w.declaration.object.DeepCopy()); refusedObject(bare) {
+				err = errors.Join(bare, err)
+			} else {
+				err = bare
+			}
+		}
 	}
 	switch {
 	case err == nil && w.op != remove:
@@ -494,12 +575,17 @@ func (s *service) carry(ctx context.Context, w write, results map[string]Result)
 		return nil
 	case err == nil, errors.Is(err, ErrNameTaken), errors.Is(err, ErrChanged):
 		return nil
-	case w.op != remove && (apierrors.IsInvalid(err) || apierrors.IsBadRequest(err)):
+	case w.op != remove && refusedObject(err):
 		results[w.declaration.id] = Result{ID: w.declaration.id, Generation: w.declaration.generation,
 			Outcome: Invalid, Message: bounded("the API server refused the object: " + err.Error())}
 		return nil
 	}
 	return err
+}
+
+// refusedObject says whether err is the API server's refusal of the object written.
+func refusedObject(err error) bool {
+	return apierrors.IsInvalid(err) || apierrors.IsBadRequest(err)
 }
 
 // sleep waits d, or until ctx ends.

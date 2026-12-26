@@ -2,6 +2,7 @@ package hostworkspace
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -10,11 +11,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
+	"golang.org/x/sys/unix"
+
+	"github.com/garamsh/garam/bot/internal/hostnet"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -25,6 +31,14 @@ func TestMain(m *testing.M) {
 		switch os.Args[1] {
 		case "sandbox-guest":
 			os.Exit(guest.Main(os.Args[2:], os.Stderr))
+		case "workspace-runner":
+			os.Exit(RunnerMain(os.Args[2:], os.Stderr))
+		case "test-runner":
+			os.Exit(testRunner(os.Args[2]))
+		case "adapter":
+			os.Exit(testAdapter())
+		case "follow-links":
+			os.Exit(followLinks(os.Args[2:]))
 		case "egress-connect":
 			os.Exit(egressConnect(os.Args[2]))
 		case "egress-get":
@@ -34,6 +48,21 @@ func TestMain(m *testing.M) {
 		}
 	}
 	os.Exit(m.Run())
+}
+
+// followLinks is a bubblewrap that drops the flag of a login folder's mount, as a kernel older than
+// Linux 5.10 has none: args are the real one and its arguments.
+func followLinks(args []string) int {
+	// The outer of the two has no login folder's mount yet, and is given the inner one's arguments too.
+	if i := slices.Index(args, loginMount); i > 0 && !slices.Contains(args, "--unshare-net") {
+		if err := unix.Mount("", args[i-1], "", unix.MS_BIND|unix.MS_REMOUNT|unix.MS_NOSUID|unix.MS_NODEV, ""); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return exitFailed
+		}
+	}
+	fmt.Fprintln(os.Stderr, syscall.Exec(args[0], args, os.Environ()))
+
+	return exitFailed
 }
 
 // The exit codes of the egress clients: the proxy refused the destination, or something else failed.
@@ -220,8 +249,10 @@ func testConfig(t *testing.T) Config {
 		Place:      "test",
 		StateDir:   filepath.Join(root, "state"),
 		RuntimeDir: filepath.Join(root, "run"),
+		RunnersDir: filepath.Join(root, "runners"),
 		Helper:     helper,
 		HelperArgs: []string{"sandbox-guest"},
+		RunnerArgs: []string{"workspace-runner"},
 		Entrypoint: []string{filepath.Join(image, "conformanceimage")},
 		ReadOnly:   []string{image},
 		Env:        map[string]string{"PATH": image + ":" + workspacePath},
@@ -237,4 +268,34 @@ func newTestProvider(t *testing.T, cfg Config) *Provider {
 	t.Cleanup(func() { _ = p.Close() })
 
 	return p
+}
+
+// reaching has p and its runners reach the outside by network. The runners are then this process's, since a
+// function goes to no other.
+func reaching(p *Provider, network hostnet.Net) {
+	p.network = network
+	inProcess(p, func(r *runner) { r.network = network })
+}
+
+// inProcess runs p's runners in this process, each as set makes it.
+func inProcess(p *Provider, set func(*runner)) {
+	p.spawn = func(_ []string, dir string) (runnerProcess, error) {
+		r := newRunner(p.log)
+		set(r)
+		gone := make(chan struct{})
+		ctx, end := context.WithCancel(context.Background())
+		go func() {
+			defer close(gone)
+			_ = r.serve(ctx, dir)
+		}()
+
+		return runnerProcess{gone: gone, kill: func() {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			if r.run != nil {
+				r.run.kill()
+			}
+			end()
+		}}, nil
+	}
 }

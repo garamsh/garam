@@ -1,6 +1,6 @@
 # Declaration spec v1alpha1
 
-The normative specification of garam-bot's interface 1, the declaration spec, at version `v1alpha1`: the kinds Bot, Workspace, WorkspaceClass and BotPool, read the same from a Kubernetes API server and from a file. The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. The conformance tests are `conformance.md` beside this file.
+The normative specification of garam-bot's interface 1, the declaration spec, at version `v1alpha1`: the kinds Bot and Workspace, read the same from a Kubernetes API server and from a file. The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. The conformance tests are `conformance.md` beside this file.
 
 ## Contents
 - Scope and implementations
@@ -10,9 +10,12 @@ The normative specification of garam-bot's interface 1, the declaration spec, at
 - Secret references
 - Tools
 - Services
+- Internet
+- Confined
 - Images
 - A workspace's start
 - Plugins
+- Screen targets
 - Status
 - File form
 - Versioning and compatibility
@@ -33,18 +36,16 @@ The first two implementations, which the conformance suite runs against:
 
 ## Kinds
 
-- **SCH-1.** The kinds are Bot, Workspace, WorkspaceClass and BotPool, in the API group `bot.garam.sh` at version `v1alpha1`. Each MUST be namespaced. An implementation MUST admit every object the schema admits.
-  - **Bot**: who the bot is (`persona`), the agent harness it works with (`agent.harness`), the workspaces it attaches (`workspaces`), what it may do (`permissions`), and where its process runs (`placement`, `pool`).
-  - **Workspace**: one workspace that outlives a session, made from a WorkspaceClass and attached to bots by reference.
-  - **WorkspaceClass**: how workspaces of one kind are made: the workspace provider, the resources each gets, and when an idle one sleeps.
-  - **BotPool**: the pods the Shared bots that name it run in, and how many bots one pod runs.
-- A Bot attaches a workspace in one of two ways, as a PersistentVolumeClaim attaches storage: `ref`, an existing Workspace held `Exclusive` (one bot reads and writes it) or `SharedRead` (any number of bots read it); or `template`, a workspace made from a WorkspaceClass for that bot alone, living for one `Session` or for as long as the `Bot` exists.
-- A Bot's `placement` is `Shared` by default. `Dedicated`, a pod of its own, is the exception, and a Dedicated bot names no `pool`.
-- A Bot's `permissions` are `tools`, each `{name}` with its MCP server and the credential it takes (TOOL-1), `secrets`, each a reference (SEC-1), and `egress`, each `{host}`, a DNS name whose last label begins with a letter, so never an IP address. Tools and egress are lists of objects keyed by `name` and `host`, so a later release can add a field to one entry.
-- A WorkspaceClass's `cpu`, `memory` and `disk` are each more than zero.
+- **SCH-1.** The kinds are Bot and Workspace, in the API group `bot.garam.sh` at version `v1alpha1`. Each MUST be namespaced. An implementation MUST admit every object the schema admits.
+  - **Bot**: who the bot is (`persona`), the agent harness it works with (`agent.harness`), the workspaces it attaches (`workspaces`), what it may do (`permissions`), and where its process runs (`placement`).
+  - **Workspace**: one workspace that outlives a session, with the `resources` it asks for, attached to bots by reference.
+- A Bot attaches a workspace in one of two ways, as a PersistentVolumeClaim attaches storage: `ref`, an existing Workspace held `Exclusive` (one bot reads and writes it) or `SharedRead` (any number of bots read it); or `template`, a workspace made for that bot alone with the `resources` it asks for, living for one `Session` or for as long as the `Bot` exists.
+- A Bot's `placement` is `Shared` by default. `Dedicated`, a pod of its own, is the exception.
+- A Bot's `permissions` are `tools`, each `{name}` with its MCP server and the credential it takes (TOOL-1), `secrets`, each a reference (SEC-1), `egress`, each `{host}`, a DNS name whose last label begins with a letter, so never an IP address, and `internet`, whether the bot reaches beyond them (INET-1). Tools and egress are lists of objects keyed by `name` and `host`, so a later release can add a field to one entry.
+- **RES-1.** Release 0.18.0. A `template` and a Workspace's `spec` MAY carry `resources`, with any of `cpu`, `memory` and `disk`, each a quantity more than zero. A value stated is what the workspace asks for, and one left out is the place's default. Which workspace provider makes the workspace is the place's to decide. A reader MUST NOT change the disk of a workspace that exists because a default changed.
 - **WS-1.** A Workspace is held by at most one Bot with `Exclusive` access, and a Workspace held `Exclusive` is held by no other Bot. A reader that finds a second claim MUST NOT attach the Workspace to the later Bot, by `metadata.creationTimestamp` and then name, and SHOULD report the conflict on that Bot.
-- Every kind is namespaced, WorkspaceClass included, unlike the cluster-scoped StorageClass it is modelled on. A program running these kinds in a user's cluster holds namespaced rights only (`garamsh/garam-bot-operator` ADR 0091), and a cluster-scoped kind would need a ClusterRole to read.
-- Every reference from one object to another (`ref.name`, `template.class`, `spec.class`, `pool`) names an object in the referring object's own namespace.
+- Every kind is namespaced. A program running these kinds in a user's cluster holds namespaced rights only (`garamsh/garam-bot-operator` ADR 0091), and a cluster-scoped kind would need a ClusterRole to read.
+- Every reference from one object to another (`ref.name`) names an object in the referring object's own namespace.
 
 ## Schema
 
@@ -52,7 +53,7 @@ The first two implementations, which the conformance suite runs against:
 - **SCH-3.** An implementation MUST refuse an object carrying a field the schema does not name, in `metadata` or anywhere below `spec`. This is the API server's strict field validation.
 - **SCH-4.** An implementation MUST refuse an object that breaks a constraint of the schema: a missing required field, a value outside an enum, a string that breaks its pattern or length, a number outside its bounds, a duplicate in a list of type `set` or `map`, or a CEL rule (`x-kubernetes-validations`) that does not hold. It MUST validate `metadata` as Kubernetes validates an ObjectMeta on a create: a name that is a DNS subdomain, label keys and values, annotation keys and their total size, finalizers and `generateName`, and no `resourceVersion`. The file form requires `metadata.name`, where the API server also takes `generateName` alone.
 - **SCH-5.** An implementation MUST apply the schema's defaults before it validates: `placement` is `Shared`, and a `ref`'s `access` is `Exclusive`.
-- **SCH-6.** A declaration's `status` is not part of it. For Bot and Workspace, the kinds with a status subresource, an implementation MUST NOT refuse an object for carrying a status whose fields the status schema names, and MUST NOT take that status from the declaration. A status naming a field the schema does not is refused under SCH-3. WorkspaceClass and BotPool have no `status`, so a declaration of either that carries one is refused under SCH-3.
+- **SCH-6.** A declaration's `status` is not part of it. An implementation MUST NOT refuse an object for carrying a status whose fields the status schema names, and MUST NOT take that status from the declaration. A status naming a field the schema does not is refused under SCH-3.
 
 ## Ownership marker
 
@@ -112,16 +113,28 @@ A tool is an MCP server outside the workspace. The place adds the tool's own cre
 
 A service is reached by the bot's workspace directly, with the service's own client, not as an MCP tool, under the bot's own identity (ADR 0054). Release 0.6.0.
 
-- **SVC-1.** A `services` entry names three fields, all required, and no two entries share a `name`:
+- **SVC-1.** A `services` entry names four fields, all required, and no two entries share a `name` (`scope` from release 0.18.0):
   - **`name`**: the service, one of `codehub`, which says how the workspace presents it (`api/agent/v1alpha1/` SVC-1);
   - **`server`**: the service's deployment, an `https` URL in the form of a tool's `server` (TOOL-1), its host rules included;
-  - **`audience`**: the audience the deployment accepts, of 1 to 253 visible ASCII characters.
+  - **`audience`**: the audience the deployment accepts, of 1 to 253 visible ASCII characters;
+  - **`scope`**: the scope the place's exchange asks for, a list of 1 to 32 scope tokens (RFC 6749), each once and of 1 to 128 characters.
 
   An implementation MUST refuse an entry that breaks any of these.
-- **SVC-2.** A reader that serves a service obtains, at the place, a token of the entry's `audience` alone under the bot's own identity, by an RFC 8693 exchange of the bot's controller token at the controller binding's token endpoint, and writes it into the bot's workspace as `api/agent/v1alpha1/`'s CRED-1 allows.
-  - **A reader MUST hold the service unavailable**, obtaining nothing, where the Bot is not run under a controller binding, or where `audience` is one of the place's own audiences that TOOL-2 lists for `federated`.
-  - **A reader MUST NOT write any other credential for the service** into a workspace, nor send the token anywhere but into the bot's workspace.
-  - **The controller decides what it issues.** Whether the controller issues a token for `audience`, and what the deployment allows the bot, is the controller's and the deployment's, not this declaration's.
+- **SVC-2.** A reader that serves a service reaches it through its egress gateway, not with a token it holds: the bot's workspace sends a placeholder where the service's client takes a token, and the gateway replaces it with the bot's own token for the service, which its token broker obtains from the service's `audience` (bot ADR 0108). The placeholder is the place's: at the desktop `{{connection:<name>}}`, and at a cluster `{sandbox-route:<name>}`, the placeholder of the app connection of the service's name in the workspace's `EgressPolicy`, whose token the cluster's token broker obtains for the `audience`, `scope` and host of `server` the declaration garam sent names, and for nothing the workspace, its `EgressPolicy` or the request says.
+  - **A reader MUST hold the service unavailable** where it has no gateway route for it: a cluster where a `ModelProvider` has the service's name, a place with no egress gateway, and an `audience` that a service of the place's own accepts: those TOOL-2 lists for `federated`, garam's issuer identifier, and at a cluster the audiences of its token broker, its usage receiver and its node API. An unavailable service is presented to the harness by no placeholder, no file and no token, and the reader reports why in the bot's status (`servicesUnavailable`, and at a cluster the Bot's `ServicesAvailable` condition, STA-3), so a bot that declares it does not send a request that fails with a 401 unexplained.
+  - **A reader MUST NOT write any credential for the service** into a workspace, nor send a token for it anywhere. A token file, a token or a dummy value in its place is not allowed.
+  - **The gateway and the deployment decide what is issued.** Whether the token broker issues a token for `audience`, and what the deployment allows the bot, is theirs, not this declaration's.
+
+## Internet
+
+`permissions.internet` says whether a Bot reaches beyond the hosts it names (garam ADR 0442). Release 0.18.0.
+
+- **INET-1.** `internet` is `Open` or `Listed`, and an implementation MUST keep an absent one absent.
+  - **`Open`**: the Bot reaches every public address its place opens, beside `permissions.egress`.
+  - **`Listed`**: the Bot reaches the hosts of `permissions.egress` alone, and none where `egress` is empty or absent. A reader reads `internet` before `egress`, so an absent list under `Listed` is not one that narrows nothing.
+  - **Absent**: at a cluster that serves open egress it means `Open`, and elsewhere what `permissions.egress` means without the field.
+  - **A confined Bot (CONF-1) reaches the hosts it names alone**, whether its `internet` is `Listed` or absent, and none where it names none. An implementation MUST refuse one whose `internet` is `Open`.
+  - Neither value opens an address of the place's own network. Only its administrator does.
 
 ## Definition
 
@@ -147,7 +160,7 @@ A service is reached by the bot's workspace directly, with the service's own cli
 
 `spec.agent.accounts` and `spec.agent.paidKeys` choose which of the place's AI accounts a Bot's harness uses (ADR 0070). Release 0.8.0.
 
-- **ACCT-1.** `accounts` lists, in order, the ids of the place's accounts for the harness (at most 16, each a DNS label). Empty or absent means every account of the place, in the place's order. A reader that keeps accounts MUST use the first account in that order that is usable, MUST NOT use one that is not listed, and ignores a listed id the place does not hold. The declaration carries ids and never a credential.
+- **ACCT-1.** `accounts` lists, in order, the ids of the place's accounts for the harness (at most 16, each a DNS label). Empty or absent means every account of the place, in the place's order. A reader that keeps accounts MUST NOT use one that is not listed. A place of interface 12's release 0.34.0 or later MUST use the account the place has in use (ACCT-10 there) where the list is empty or names it, in any place of it, and else the first listed account the place holds; where that one rests at a usage limit it goes on with the next only where the place's person allows it (ACCT-11). An earlier one used the first in that order that was usable. A reader ignores a listed id the place does not hold. The declaration carries ids and never a credential.
 - **ACCT-2.** `paidKeys` is false when absent. A reader MUST NOT use an account that is a paid API key for a Bot whose `paidKeys` is not true, whatever its list names.
 - **ACCT-3.** A reader that keeps no accounts for the harness ignores both fields.
 
@@ -156,6 +169,13 @@ A service is reached by the bot's workspace directly, with the service's own cli
 `spec.agent.auth` says how a Bot's harness reaches its model (ADR 0081). Release 0.10.0.
 
 - **AUTH-1.** `auth` is `subscription`, a login of an account the person signed in, or `apiKey`, a key the place holds; absent means the place decides from its own login for the harness. A reader that reports how a Bot reaches its model, and the daemon's `authKind` is one (interface 12 OBJ-9), MUST report `subscription` for a Bot that declares `subscription`, whether or not the place keeps a login for its harness, since a Bot may sign its harness in inside its own workspace (ADR 0079). It MUST NOT report `apiKey` for a Bot only because it declares `apiKey`: where the place keeps the harness's login the Bot may use it, and what cannot be told is `subscription` (ADR 0058 decision 6). An organization's Bot is made with `apiKey`, and on its cluster an absent `auth` means `apiKey`: the egress gateway puts in the key the cluster holds, and no subscription token is kept anywhere (ADR 0097). The operator does not read the field, so a Bot there reaches its model with an API key whatever it declares.
+
+## Confined
+
+`spec.agent.confined` keeps a Bot that reads what others wrote from doing anything but calling its tool servers (bot ADR 0115). Release 0.17.0.
+
+- **CONF-1.** `confined` is false when absent. For a Bot whose `confined` is true a reader MUST have the harness work with the Bot's tool servers and its skills alone: it offers the model no built-in tool that runs a program, reads or writes a file or reaches the web, runs no hook and no command of the Bot's configuration or of a skill, and gives and keeps no memory. The Bot's tasks are the turns of one conversation. A reader that cannot hold the harness to all of it MUST run no session of the Bot. An implementation MUST refuse such a Bot that names `screenTargets`. It MUST refuse a change of an object that would change whether its Bot is confined, since what the Bot's workspace holds from before would run in it: a writer makes another Bot. A manifest reader that keeps no object has none to compare with.
+  - **The hosts it reaches.** Such a Bot reaches the hosts of `permissions.egress` alone, and none where `egress` is empty or absent. A reader reads `confined` before `egress`, so an absent list is not one that narrows nothing, and at any place, a PC's among them, the Bot's workspace then has no network but the way to its model, its tool servers and the services it declares. Until release 0.18.0 such a declaration was refused.
 
 ## Images
 
@@ -175,6 +195,12 @@ A service is reached by the bot's workspace directly, with the service's own cli
 - **PLUG-2.** Such a reader MAY write `status.plugins`, one entry for each plugin in each workspace by its attachment, with the place's `state` (`Pulling`, `Applied`, `Disabled`, `RestartRequired`, `Failed`), `digest`, `reason`, `message` and `since`. A release may add a state, and a reader that does not know one shows it as it is.
 - **PLUG-3.** A plugin that needs what a running workspace cannot be given, such as nested virtualization, a GPU or more memory, is `RestartRequired` until its workspace restarts. A reader MUST NOT restart a workspace for it on its own. `workspaceRestart` is a time, RFC 3339, when someone answerable for the Bot asked for the restart; a reader restarts each of the Bot's workspaces once for each value, keeping its data, and writes `status.workspaceRestartObserved`, the latest value every workspace restarted for. What writes the Bot sets `workspaceRestart` only on such a word.
 
+## Screen targets
+
+`spec.screenTargets` are the screens a Bot works through the daemon's `screen` tools: a browser, a phone or a desktop (garam ADR 0366, bot ADR 0106). Release 0.16.0.
+
+- **SCREEN-1.** Each entry has `kind` (`browser`, `android`, `ios` or `desktop`); `placement`, `virtual` or `thisDesktop`, which a `desktop` entry names and no other entry does; `hosts`, the target's own egress list in the grammar of `permissions.egress`, each named once, at most 64, with no bare `*` and no IP literal; and `enabled`, whether the target is on. A kind and placement is named once, and a Bot names at most 8 targets. The hosts are the target's and are not `permissions.egress`: a reader MUST NOT let the Bot's engine or workspace reach a host only because a target names it, and MUST let a target's traffic reach no host its own list does not name. A target with no hosts reaches none. A reader whose place serves no such target ignores the entry.
+
 ## Status
 
 Bot and Workspace have a status subresource, written by what runs them: `observedGeneration` and `conditions`.
@@ -193,9 +219,16 @@ Bot and Workspace have a status subresource, written by what runs them: `observe
     - `NotReady`: the writer sees that the bot cannot take a message, and cannot see why;
     - `EgressLimit`: the place stopped the Bot's workspace on its own for its egress, as a Machine's host does past its egress limit, and it stays stopped until someone answerable for it starts it (interface 3's LIFE-6, interface 7's WS-1). Release 0.11.0;
     - `Queued`: the Bot waits until its cluster has room for its workspace, which is either a queue the place holds it in, as the default cluster does past its cap of machines, or the cluster's refusal of the workspace's create at its cap, which the runtime retries on its back-off (interface 7's `machine_limit`). Where the place keeps a queue, the condition's `message` carries the Bot's place as `position N of M`, N its place and M the Bots that wait; where it keeps none, the message names no place, and a reader shows the wait without one. Release 0.12.0;
-    - `DiskFull`: the place stopped the Bot's workspace because its data volume has no room left, as the default cluster's manager does when a bot fills the disk its organization's plan gives it, and it stays stopped until someone answerable for it starts it. Release 0.12.0.
+    - `DiskFull`: the place stopped the Bot's workspace because its data volume has no room left, as the default cluster's manager does when a bot fills the disk its organization's plan gives it, and it stays stopped until someone answerable for it starts it. Release 0.12.0;
+    - `NotFromGaram`: the place runs garam's Bots alone and garam did not declare this one, so nothing runs it and nothing of it is deleted. Release 0.18.0.
 
   Its `observedGeneration`, the condition's own, is the generation of the spec run. Its `message` is display text. A release may add a reason, and a reader that does not know one acts on the condition's `status` alone (VER-2).
+
+- **STA-3.** Release 0.16.0 (bot ADR 0108). What runs a Bot MAY set its condition `ServicesAvailable` while the Bot declares `permissions.services`, and MUST remove it where the Bot declares none. A reader that sets it MUST set it as follows:
+  - `True`, with reason `Reached`, while the place holds a route for every declared service in every workspace of the Bot;
+  - `False` while it holds none for one, with reason `NoRoute`, or `RoutesUnreadable` where the place binds a route it must list and may not list it. The condition's `message` names the services, and one whose name a `ModelProvider` of the cluster has as such.
+
+  A reader that does not know the condition ignores it (VER-2).
 
 No Workspace condition is defined yet. ADR 0050 decides the condition `Ready`, which a release after `0.3.0` writes here (garam-bot#1361).
 
@@ -207,7 +240,7 @@ The file form is one object in one file, as YAML or JSON, with the same schema a
 
 ## Versioning and compatibility
 
-- **A release of `v1alpha1` may add** an optional field, a kind, a value to an enum, or a reader obligation that every conforming reader already meets. Each leaves every object admitted before admitted, with the same meaning. A `tools` entry's `server`, `secretRef` and `federated` are such fields (release 0.2.0): TOOL-1's rules bind only an entry that names them. So is `permissions.services` (release 0.6.0): SVC-1's rules bind only an entry of it. So is `agent.model` (release 0.7.0): MODEL-1 binds only a Bot that names it. So are `agent.accounts` and `agent.paidKeys` (release 0.8.0): ACCT-1 and ACCT-2 bind only a Bot that names them. So is `agent.workerModel` (release 0.8.0): WMODEL-1 binds only a Bot that names it. So are `persona.soul` and `persona.config` (release 0.9.0): DEF-1 and DEF-2 bind only a Bot that names them. So is STA-2's reason `EgressLimit` (release 0.11.0): a reader of an earlier release acts on its condition's `status` alone (VER-2). So are STA-2's reasons `Queued` and `DiskFull` (release 0.12.0), the same way. So is `workspaceStart` (release 0.13.0): START-1 binds only a Bot that names it, and a reader of an earlier release refuses a manifest that carries it as an unknown field (SCH-3), so a writer names it only for a cluster whose definitions carry 0.13.0. So are `plugins`, `workspaceRestart`, `status.plugins` and `status.workspaceRestartObserved` (release 0.15.0): PLUG-1 to PLUG-3 bind only a Bot that names them, and a writer names them only for a cluster whose definitions carry 0.15.0.
+- **A release of `v1alpha1` may add** an optional field, a kind, a value to an enum, or a reader obligation that every conforming reader already meets. Each leaves every object admitted before admitted, with the same meaning. A `tools` entry's `server`, `secretRef` and `federated` are such fields (release 0.2.0): TOOL-1's rules bind only an entry that names them. So is `permissions.services` (release 0.6.0): SVC-1's rules bind only an entry of it. So is `agent.model` (release 0.7.0): MODEL-1 binds only a Bot that names it. So are `agent.accounts` and `agent.paidKeys` (release 0.8.0): ACCT-1 and ACCT-2 bind only a Bot that names them. So is `agent.workerModel` (release 0.8.0): WMODEL-1 binds only a Bot that names it. So are `persona.soul` and `persona.config` (release 0.9.0): DEF-1 and DEF-2 bind only a Bot that names them. So is STA-2's reason `EgressLimit` (release 0.11.0): a reader of an earlier release acts on its condition's `status` alone (VER-2). So are STA-2's reasons `Queued` and `DiskFull` (release 0.12.0), the same way. So is `workspaceStart` (release 0.13.0): START-1 binds only a Bot that names it, and a reader of an earlier release refuses a manifest that carries it as an unknown field (SCH-3), so a writer names it only for a cluster whose definitions carry 0.13.0. So are `plugins`, `workspaceRestart`, `status.plugins` and `status.workspaceRestartObserved` (release 0.15.0): PLUG-1 to PLUG-3 bind only a Bot that names them, and a writer names them only for a cluster whose definitions carry 0.15.0. So is `screenTargets` (release 0.16.0): SCREEN-1 binds only a Bot that names it, and a reader of an earlier release refuses a manifest that carries it as an unknown field (SCH-3), so a writer names it only for a cluster whose definitions carry 0.16.0. So are `resources`, `permissions.internet`, a `services` entry's `scope` and STA-2's reason `NotFromGaram` (release 0.18.0), which RES-1, INET-1 and SVC-1 bind the same way. A `services` entry without a `scope` is refused from that release, and a confined Bot that names no host is admitted from it (CONF-1), so a writer sends one only to a place of that release.
 - **Release 0.14.0, a change before the first release** (garamsh/garam#2277, ADR 0101). The ownership marker names a controller binding in place of `garam`, and `bot.garam.sh/source` and `bot.garam.sh/source-generation` replace `bot.garam.sh/cluster`, `bot.garam.sh/declaration` and `bot.garam.sh/declaration-generation`; TOOL-1's `garam` mode is the controller mode. This is a change a release does not admit, made once before any place installed `v1alpha1`, so no reader or writer keeps the earlier names.
 - **A new version is required** to remove or rename a field or a kind, make an optional field required, tighten a constraint, change a default, or change what a field means.
 - **VER-1. Releases are numbered per version and visible.** Each release of `v1alpha1` has a number, `SpecRelease` in this package, from `0.1.0`. Each CustomResourceDefinition MUST carry it under a key of this version's own, `bot.garam.sh/spec-release.v1alpha1`, so a definition that also serves a later version carries that version's release under its own key beside it. The `api/` module's tag, `api/vX.Y.Z`, is the module's own semver: every release of any version package in it moves the tag, and the tag equals no one version's release.
@@ -223,6 +256,7 @@ The file form is one object in one file, as YAML or JSON, with the same schema a
     3. the old version leaves `status.storedVersions` of the definition;
     4. only then is the old version removed.
   - The next alpha is `v1alpha2`, by the same drop and rewrite.
+- **Release 0.18.0 removes and tightens, once** (garam ADR 0442 decisions 1 and 2). The kinds WorkspaceClass and BotPool, a template's and a Workspace's `class` and a Bot's `pool` are gone, and a `services` entry's `scope` is required, with the version unchanged and nothing deprecated first. A declaration of the old form is refused under SCH-2, SCH-3 or SVC-1, so the readers and writers of a place change together. A definition of a removed kind, and its objects, stay on a cluster until its administrator deletes them, and nothing reads them.
 - **A deprecated element** is marked deprecated in this specification and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the conformance suite.
 - `garamsh/garam-bot-operator`'s `interfaces/cluster-connection` carries these kinds at this version. A new version of this interface reaches that protocol as its own rules state.
@@ -236,8 +270,6 @@ These are not decided here.
 - **Workspace conditions.** Decided in ADR 0050: `Ready`, with `Asleep` among its reasons. Written here by garam-bot#1361's release.
 - **A person's use of a Workspace.** Whether a person, with no Bot, gets exec or files in a Workspace through an authenticated surface (ADR 0050 decision 5).
 - **Model selection.** Whether a Bot names a model or a model gateway, which is interface 5's.
-- **Provider parameters.** Whether a WorkspaceClass carries provider-specific parameters, as a StorageClass does, and how IMG-1 holds for them.
-- **BotPool membership.** Whether the pool is named by each Bot or chosen by the namespace, and how many pools a namespace holds.
 - **Handover.** Decided in ADR 0050: one `Exclusive` holder's release and the next one's `ref`, with the workspace stopped and started between them. Written here by garam-bot#1361's release.
 - **Density targets.** How many bots one pod and workspaces one host run. `maxBotsPerPod` bounds it at 1000 for now.
 - **A subject's audience and the exchange's.** A `federated` tool's `audience` is both the `aud` of the bot's token the place presents and the `audience` parameter of the exchange. An issuer that names its target service apart from the audience it takes subjects for needs the two apart, which a later release can add as a field.

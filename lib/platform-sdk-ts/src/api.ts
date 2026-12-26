@@ -19,7 +19,7 @@ export interface paths {
         put?: never;
         /**
          * Start the OAuth flow, landing on a console path or an authorization request afterwards.
-         * @description The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body so a path that names an invitation reaches no URL (ADR-0006), and nothing in the answer repeats it.
+         * @description The `GET` flow, with where to land once it completes. `next` is taken only where it is `/console` or a path below it, or an authorization request of the issuer, a path starting `/api/oauth/authorize?` that the site's `/login` was sent to continue to (ADR-0340); either is at most 2048 bytes, with no backslash, no control character and no dot segment. Anything else is dropped and the login lands on `/console`. It is held server-side with the login's state, spent with it by the callback that completes, and expires with it. It travels in the form body, so a path that names an invitation is in no URL sent to the provider (ADR-0006), and nothing in this answer repeats it. A callback that makes no account for want of `ageConfirmed` gives it back in the address of the site's `/register`, as it is in the address of `/login`. `ageConfirmed` is held beside it, and only the callback that would make a new account reads it.
          */
         post: operations["loginWithReturnPath"];
         delete?: never;
@@ -38,6 +38,7 @@ export interface paths {
         /**
          * Complete the OAuth authorization code flow.
          * @description Exchanges the code for tokens, verifies the ID token, upserts the user, creates a session, and sets the `garam_session` cookie. Redirects on success to the console path or the authorization request the login was started with (`POST /v1/auth/login/{provider}`), or to `/console`. A first sign-in waits up to five seconds for the policy service to apply the new user, and redirects as on success whether or not it did: the session is stored and a redirect cannot carry a 503 a browser would show. The first request that needs the user in the policy service waits on it again (ADR-0165).
+         *     A sign-in that finds no account makes one only where the login was started with `ageConfirmed` true. Otherwise nothing is made, neither an account nor a session, and it redirects to the site's `/register?age=required`, with where the login was to land as `/login` takes it (`next` or `continue`); the person confirms their age there and starts the login again. An account whose erasing has begun is not signed in, and is sent to the site's `/login?error=account_erasing`.
          */
         get: operations["oauthCallback"];
         put?: never;
@@ -78,7 +79,7 @@ export interface paths {
         };
         /**
          * List the enabled sign-in providers.
-         * @description Public endpoint naming the sign-in providers the server has registered. A name absent from the list has no login route: `/v1/auth/login/{provider}` is generic and answers 404 for a provider nothing registered.
+         * @description Public endpoint naming the sign-in providers the server has registered. A name absent from the list has no login route: `/v1/auth/login/{provider}` is generic and answers 404 for a provider nothing registered. `email` is not a provider: it is in the list where this garam mails codes to sign up with (`requestEmailCode`), and has no login route.
          */
         get: operations["listProviders"];
         put?: never;
@@ -99,8 +100,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create an account from an invitation and sign in.
-         * @description Creates the user, its password credential, and the membership the invitation names, then sets the `garam_session` cookie. There is no registration without an invitation: organizations grow by invitation rather than open signup (ADR-0006), and the token is the possession proof that authorizes the account (ADR-0041). The account is a local one, distinct from any account the same person holds through a provider. A revoked token is answered 404, as an unknown one is.
+         * Create a password account and sign in.
+         * @description Creates the user and its password credential, then sets the `garam_session` cookie. Anyone may register; joining an organization stays by invitation (ADR-0006). With `invitationToken` the request also creates the membership the invitation names and spends it, and the answer carries that membership; a revoked token is answered 404, as an unknown one is. Without one the account belongs to no organization yet, and the registration takes a slot in the bound password sign-ins share, so this answers 429 under load rather than hashing (ADR-0030's shape). The account is a local one, distinct from any account the same person holds through a provider.
+         *     Without `ageConfirmed` true it is refused 400 `age_unconfirmed`, and nothing is made. Where this garam mails codes, a new account has an email address or a provider's, and this is refused 409 `email_required`, with an invitation as without one (ADR-0421). A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
          */
         post: operations["registerPassword"];
         delete?: never;
@@ -119,10 +121,54 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Sign in with a username and a password.
-         * @description Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Verifications live at one time are bounded, so this answers 429 under load rather than hashing (ADR-0030's shape).
+         * Sign in with a username or an email address and a password.
+         * @description Verifies the password against the stored Argon2id verifier and sets the `garam_session` cookie. A wrong password and a username no account holds are refused identically — same status, same body — because telling them apart publishes the account list (ADR-0041). Tries that fail are counted for a name and the client together, for the name alone more loosely, for the client and for the deployment, and past any bound this answers 429 rather than hashing. A name no account holds is counted as one that has one, so a 429 says nothing of it either. An account whose erasing has begun is refused 409 `account_erasing`, once its password was right. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
          */
         post: operations["loginPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/email/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a code that proves an email address.
+         * @description Mails eight digits to the address and answers the `flow` that `verifyEmailCode` takes with them (ADR-0421). It signs nobody in and makes nothing.
+         *     **Whether the address has an account is in no answer**: this does not look, so the answer, the mail and the time taken are the same for one that has and one that has not. Only who holds the mailbox learns it, from `verifyEmailCode`.
+         *     The address is ASCII; its letters are made small and the spaces round it dropped before it is mailed to, and any other is 400. Where this garam sends no mail it is 409 `mail_unconfigured`, and an address that bounced or reported garam's mail as spam is 409 `mail_suppressed`. Codes are counted by address, by client and for the deployment, and past a bound the answer is 429. A mail the service refused or could not be reached for is 503 `mail_failed`. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+         */
+        post: operations["requestEmailCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/email/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make an account or replace its password with a mailed code, and sign in.
+         * @description With `nickname` it makes the account of the address, and without one it replaces the password of the account there is; either sets the `garam_session` cookie (ADR-0421). Replacing the password ends every other sign-in of the account and every other code of its address, and is told to the address by mail.
+         *     A code is good once, until its `expiresAt` and for five tries. A wrong one, one that lapsed or is spent, another address and an unknown `flow` are one refusal, 401 `code_rejected`. With a right code, a `nickname` for an address that has an account is 409 `account_exists`, and none for an address that has no account is 409 `account_absent`: nothing has changed then and the code is still good, so a client asks the person and sends it again the other way. With a right code and no other, an address whose account's erasing has begun is 409 `account_erasing`, with a `nickname` or without: nothing has changed and the code is not spent. A wrong code says nothing of the account.
+         *     What the request says by itself is refused before the code is looked at, which costs no try: an address or a password out of bounds is 400, so is an empty `nickname`, and a `nickname` without `ageConfirmed` true is 400 `age_unconfirmed`. Passwords hashed at one time are bounded, so this answers 429 under load. A body that is not `application/json` is 415, and one another site's page sent, by its `Origin`, is 403; a client that sends no `Origin` is served.
+         */
+        post: operations["verifyEmailCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -270,7 +316,11 @@ export interface paths {
          * @description The issuer's token endpoint, which answers three grants. Every client is public, so none authenticates: the credential is the code with its verifier, the refresh token, or the subject token.
          *     `authorization_code` (ADR-0340) spends a code `/oauth/authorize` issued, once, with the same `client_id` and `redirect_uri` and the `code_verifier` whose S256 is the code's challenge. A code that is unknown, lapsed, already spent, or presented with another client, redirect URI or verifier answers `invalid_grant`, and a wrong verifier spends the code all the same. The answer opens a session of the person the code signed in: for a `web` client one that ends with the sign-in on the site, without a refresh token; for a `native` client a session of its own, as the CLI's is (ADR-0120), with a refresh token. `access_token` is that session's token, presented as a bearer or held by the client's own server as its host's `garam_session` cookie, and `id_token` is an RS256 JWT of `iss`, `sub` (the person's GRN), `aud` (the `client_id`), `iat`, `exp` (300 seconds on), `auth_time`, `sid` and, where the authorization request sent one, `nonce`.
          *     `refresh_token` spends a native client's refresh token for the next pair in one write, as the CLI's refresh does, and answers no ID token.
-         *     `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. The form takes no `scope`, `resource` or actor token.
+         *     **A native client's session is bound to a key** (garam-server ADR-0362 decision 8, ADR-0370). Its code redemption and each of its refreshes carry one `DPoP` proof (RFC 9449) with a nonce garam issued. At the redemption the proof's key is the session's key, and garam keeps its RFC 7638 thumbprint on the session; at a refresh the proof must be by that same key, and a refresh token presented with another key's proof answers `invalid_grant` and is not spent. A proof missing, malformed, spent before or naming another request answers `invalid_dpop_proof`; one without a current nonce answers `use_dpop_nonce` with the nonce in `DPoP-Nonce`, and the client sends the request again with it. A `web` client's redemption carries no proof and ignores one. A native client's refresh token lapses 90 days after the session's last use, each refresh moving the lapse, where the CLI's device grant keeps its 30.
+         *     `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
+         *     **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
+         *     Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
+         *     **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
          */
         post: operations["requestIssuerToken"];
         delete?: never;
@@ -364,6 +414,55 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/v1/me/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what deleting the signed-in user's account would do, and whether it is due.
+         * @description Before a deletion was asked for it is what stands in its way and what it ends; after, `dueAt` is when the account is erased (ADR-0420). Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's token names no session and answers 401.
+         */
+        get: operations["getMyDeletion"];
+        /**
+         * Ask for the signed-in user's account to be deleted.
+         * @description Cuts the account off now and erases it at the `dueAt` it answers (ADR-0420). Every sign-in of the account ends, this one and its cookie included, the person is suspended in every organization, and the apps they connected for one are disconnected. Until it is erased a new sign-in reaches this resource and `logout` alone; any other route refuses it 403 `account_closing`. Asked again it answers the same date.
+         *     Only a browser session whose person signed in within the last ten minutes may ask, by whichever way they sign in: an older one is refused 403 `sign_in_again`, and any other session as `getMyDeletion` refuses it. The one active owner of an organization is refused 409 `last_owner` with the `organizations`, whether or not anybody else is in them: they are handed over or deleted first. Nothing has changed then. Once erasing has begun it is refused 409 `account_erasing`.
+         */
+        put: operations["requestMyDeletion"];
+        post?: never;
+        /**
+         * Keep the signed-in user's account.
+         * @description Takes the deletion back until erasing begins, past its date as well, and does nothing where none was asked for. The person has their organizations again, except where an administrator suspended them. The sign-ins and the app connections it ended do not come back (ADR-0420). Once erasing has begun it is refused 409 `account_erasing`. It is called as `getMyDeletion` is.
+         */
+        delete: operations["cancelMyDeletion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the signed-in user's password.
+         * @description Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+         */
+        put: operations["changeMyPassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/preferences": {
         parameters: {
             query?: never;
@@ -440,7 +539,7 @@ export interface paths {
         put?: never;
         /**
          * Create an organization.
-         * @description The creator becomes the org's first `owner`.
+         * @description The creator becomes the org's first `owner`. An account whose deletion was asked for makes none, also beside the request that asks: 403 `account_closing`.
          */
         post: operations["createOrg"];
         delete?: never;
@@ -460,7 +559,18 @@ export interface paths {
         get: operations["getOrg"];
         put?: never;
         post?: never;
-        /** Delete an organization. Requires the `owner` role. */
+        /**
+         * Delete an organization. Requires the `owner` role.
+         * @description Deletes the organization and what it holds, once its clusters have taken its bots and their storage away.
+         *
+         *     `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
+         *
+         *     The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+         *
+         *     Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
+         *
+         *     An order another organization or person placed with this one stays with who placed it, with its conversation and files.
+         */
         delete: operations["deleteOrg"];
         options?: never;
         head?: never;
@@ -477,7 +587,7 @@ export interface paths {
         };
         /**
          * What deleting the organization would destroy. Requires the `owner` role.
-         * @description What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts: an organization written to after this answers is deleted with what it holds then.
+         * @description What `deleteOrg` would remove, counted on the server at the moment of the read. Nothing here deletes anything and nothing here reserves the counts. `confirmation` stands for the members, the installations of the organization's apps and the clusters this answered, and `deleteOrg` refuses it once they changed. Of anything else, an organization written to after this answers is deleted with what it holds then.
          *
          *     The counts are of the resources keyed on the organization itself. What is keyed on those in turn goes with its parent and is not counted apart from it — a group's members with the group, a project's members with the project, a bot's assignment with the bot, and an operator's keys with the operator.
          */
@@ -635,6 +745,50 @@ export interface paths {
         patch: operations["updateOrgMember"];
         trace?: never;
     };
+    "/v1/orgs/{org}/members/{member}/suspension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+         * @description A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+         */
+        put: operations["suspendOrgMember"];
+        post?: never;
+        /**
+         * Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+         * @description Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change.
+         */
+        delete: operations["resumeOrgMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/members/{member}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Say what roles a person or a bot holds and where each comes from. Requires `iam:org.member-list` on the organization.
+         * @description Authorized on `iam:org.member-list` on the organization, the action that lists the members and their roles. Each entry is one role held on the organization, a project or a team, with its source: the membership itself, a team the member is in, or a project the member is in. An entry that comes through a team or a project the caller may not read is left out, as the lists leave that team or project out, so the answer names no team or project the caller could not otherwise see. A registered bot holds a team's or a project's role only while its owner is in the same team or project (garam-server ADR-0363); an entry the bot would hold otherwise, and every entry of a suspended member or of a bot whose owner is suspended, is answered with the standing that holds it back, so the console can say why. Guardrails may still forbid what a role permits, and are not listed here. A GRN that names no member, bot or registration of the organization is 404.
+         */
+        get: operations["getMemberAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/leave": {
         parameters: {
             query?: never;
@@ -684,12 +838,979 @@ export interface paths {
         };
         /**
          * List an organization's groups. Requires the `member` role.
-         * @description Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
+         * @description Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last. Each group's `parent` is what a client draws the tree of groups from, and may be on another page.
          */
         get: operations["listGroups"];
         put?: never;
-        /** Create a group in an organization. Requires the `admin` role. */
+        /**
+         * Create a group in an organization. Requires the `admin` role.
+         * @description Authorized on `iam:group.create` on the organization, and with `parent` on `iam:group.update` on the group it names too. `parent` is refused as `updateGroup` refuses it. A group made without one stands at the top.
+         */
         post: operations["createGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's own contacts. Requires the `member` role, or is a bot of the organization's.
+         * @description What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it. The caller's own teams are those of them it may see it is in: another makes no member `own` and no team near, and a caller who may see none of its own is answered as one in no team.
+         *
+         *     At most 30 of each are answered. Whom the caller exchanged mail or tasks with in the last 30 days comes first, the latest first; then the team above, those beneath, those beside; then by name.
+         *
+         *     What a policy keeps from the caller is left out with no sign of it, one of its own teams included. The caller is authorized for each entry: for a person `iam:org.member-list` on the organization, for a bot `iam:bot.read` on that bot, for a team `iam:group.read` on that team, and for somebody being in a team `iam:group.member-list` on that team too. A caller that is a bot needs `iam:message.send` on each bot besides. A member's bot is authorized together with that member, so it sees nothing the member may not. Where garam cannot decide, the answer is 503 and never an empty list (ADR-0396, garam-server ADR-0394 and ADR-0409).
+         *
+         *     A bot's token carries all of these. `presence` takes `iam:presence.read` on the organization, and without it, in the token or by a policy, is left out of every entry while the rest is answered.
+         *
+         *     A garam of before answers 404.
+         */
+        get: operations["listContacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/contacts/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a person, a bot or a team by name or by the work it does. Requires the `member` role, or is a bot of the organization's.
+         * @description `q` is a name, or the work somebody is looked for to do. Given more than once, each is another wording of one thing, and an entry is as good as the best of them finds it: other words of one meaning, and the other of two languages, are found by asking in both. The best come first. What the organization wrote of a bot or a team and fits closely comes before what a member wrote of themself, and a name alone after both, except that the entry named best is always among those answered.
+         *
+         *     `team` alone answers the members of that team and then the teams directly beneath it. With `q` it finds among the members of that team and of all beneath it, and those teams. A team the caller may not read ends what is beneath, since what stands under it is at the top for that caller. One of the two is given, or the answer is 400 `contact.nothing_asked`. A team the caller may not read is 404, as one that is not there.
+         *
+         *     What the caller may see is decided as for `listContacts`. An entry is matched, ordered and given its `match` by those of its teams alone that the caller may see it is in, so that nothing found tells of another team. What is left out changes neither `more` nor the order. One caller searches 60 times a minute, and is then refused 429 (ADR-0396, garam-server ADR-0394 and ADR-0409).
+         *
+         *     A garam of before answers 404.
+         */
+        get: operations["searchContacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/contacts/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the contacts at addresses the caller holds. Requires the `member` role, or is a bot of the organization's.
+         * @description Answers each address of `id` that names an entry the caller may see, in the order given. One it may not see and one that names nothing are left out alike. What the caller may see is decided as for `listContacts` (ADR-0396). The GRN of a member's bot, which stands in mail it wrote, answers the seat that bot is in. A garam of before answers 404.
+         */
+        get: operations["lookupContacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/contacts/intro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Write the introduction of a person, a bot or a seat, or take it away.
+         * @description What it does and when to write to it, which `Contact.about` answers in place of a declared bot's role or a seat's job. A team's is written by `updateGroup`, and its address is refused here with 400 `contact.intro_team`.
+         *
+         *     A person writes their own in this organization and nobody else's. A declared bot's asks for `iam:bot.configure` on it, and a seat's for `iam:bot.register` on the organization. One the caller may write no introduction for is 403, and one the caller may not see 404, as one that is not there. A bot's token writes none, its own included (ADR-0396 decision 6).
+         *
+         *     `about` is one line. A line break, a character nobody sees and one that turns the direction of the text are refused with 400 `contact.intro_unseen`.
+         */
+        put: operations["putContactIntro"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/groups/{group}/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
+         * @description The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+         *
+         *     Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
+         *
+         *     A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
+         *
+         *     A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+         *
+         *     429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
+         */
+        post: operations["sendTeamMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/team-mail/{mail}/taking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a piece of a team's mail, so that nobody else answers it. Requires receiving it.
+         * @description The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. One that was answered is 409 `mail.answered`, whoever held it. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
+         */
+        post: operations["takeTeamMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/team-mail/{mail}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a piece of a team's mail in the team's name. Requires receiving it.
+         * @description Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
+         */
+        post: operations["replyTeamMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's seats for members' bots. Requires `iam:bot.read`.
+         * @description Every seat by name, at most 100 to a page, with the bot in it and the AI that runs it. The instructions are not listed: `getBotSeat` answers them. A caller who may not hold `iam:bot.register` is not answered who is asked or has applied, unless it is them.
+         */
+        get: operations["listBotSeats"];
+        put?: never;
+        /**
+         * Make a seat for a member's bot. Requires `iam:bot.register`.
+         * @description The seat is `open`: nobody is asked and no bot is in it. It is among its teams' members and in the organization's contacts from then on, under the address it is answered with, which stays whatever bot comes and goes (ADR-0394). It holds no right, and no policy can name it. The caller is its keeper where the body names none. 429 is an organization with 1,000 seats.
+         */
+        post: operations["createBotSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a seat with its instructions. Requires `iam:bot.read`.
+         * @description `instructions` is answered to a holder of `iam:bot.register`, to the member who is asked or whose bot is in it, and, while the seat is open and shows them, to every member. Who applied reads them where the seat shows them or they wrote that version, and otherwise once they are asked. To anybody else they are left out.
+         */
+        get: operations["getBotSeat"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a seat. Requires `iam:bot.register`.
+         * @description A bot in it is taken out as `removeBotFromSeat` does. Each open task given to the seat or to that bot goes back to whoever gave it, with the reason, and who wrote a message that waits at the seat is told that it was not delivered. The address is not used again.
+         *
+         *     `version` and `bot` are what the caller read. Where the seat has other terms, another bot, or one the caller did not name, it is 409 `bot_seat.changed` and nothing is deleted.
+         */
+        delete: operations["deleteBotSeat"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a seat's introduction, teams or keeper, or whether members read its instructions. Requires `iam:bot.register`.
+         * @description It changes nothing of the terms, which `changeBotSeatTerms` does, and what it changes waits for nobody's answer.
+         *
+         *     This alone shows a seat's instructions to members or stops showing them. A change of the terms leaves that as it was.
+         *
+         *     Changing the teams of a seat with a bot in it moves the seat and not the bot: the bot is put in a team, or out of it, by `addGroupMember` and `removeGroupMember`. `teamsApart` names each team the two differ in.
+         */
+        patch: operations["changeBotSeat"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a seat's open tasks. Requires `iam:bot.read`, and `iam:document.read` on each.
+         * @description The open tasks given to the seat, to the bot in it or to one that was, as they stand for the caller, the latest move first and at most 100 to a page. These go to the bot that fills the seat next, and back to who gave them where the seat is deleted.
+         *
+         *     A task whose page the caller may not read is left out, and nothing in the answer tells that there is one: it holds no count, and a page of it is filled from the tasks they may read.
+         */
+        get: operations["listBotSeatTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a seat's name, job or instructions. Requires `iam:bot.register`.
+         * @description The three are the seat's terms and make one version together. `version` is the one the caller read, and one that is not the seat's last is 409 `bot_seat.changed`.
+         *
+         *     With a bot in the seat its owner is asked for the new version (`acceptBotSeatTerms`), and until they accept it the bot runs with, and is called by, the version they accepted. A live request or application goes on with the new version, so an answer to the one before it is refused.
+         */
+        put: operations["changeBotSeatTerms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/terms/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept changed terms for a bot in its seat. Requires being the bot's owner.
+         * @description The bot runs with the version named and is called by its name from then on. One that is not the seat's last is 409 `bot_seat.changed`.
+         */
+        post: operations["acceptBotSeatTerms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/terms/refusal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline changed terms for a bot in its seat. Requires being the bot's owner.
+         * @description The bot stays in its seat with the version its owner accepted, and the organization reads that the new one was declined.
+         */
+        post: operations["declineBotSeatTerms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/bot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take the bot out of its seat. Requires being its owner or holding `iam:bot.register` on it.
+         * @description The bot's registration ends: its rights, teams, tokens and app connections end at once, and the answer waits until the policy service no longer holds it. The seat is `open` again and keeps its address, its terms and its teams. What the bot was given is kept as a list at the seat (`listBotSeatRights`), which gives nothing.
+         *
+         *     `bot` names the one to take out, so that a call sent again takes out no other: with another in the seat it is 409 `bot_seat.changed`, and with that one gone already it is 204. The bot stays on its owner's PC, and garam deletes nothing there.
+         */
+        delete: operations["removeBotFromSeat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/pc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say which PC the bot in a seat runs on. Requires being its owner.
+         * @description One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+         *
+         *     `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
+         */
+        put: operations["moveBotSeat"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/rights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what the next bot of a seat may be given. Requires `iam:bot.register`.
+         * @description What the last bot in the seat had, and what an administrator added: teams, projects, roles, page shares and app connections. **The list gives nothing.** An administrator confirms entries of it when they ask a member (`askForBotSeat`) or approve an application (`approveBotSeat`), and the bot has them once its owner accepted, never more than its owner may do. The last bot's secrets, sign-ins, tokens and switches over other bots are not on it.
+         */
+        get: operations["listBotSeatRights"];
+        put?: never;
+        /**
+         * Add to what the next bot of a seat may be given. Requires `iam:bot.register`.
+         * @description It gives nothing by itself, as `listBotSeatRights` says. Whether the caller may give it is asked where it is confirmed. One that is on the list already is answered as it stands.
+         */
+        post: operations["addBotSeatRight"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/rights/{right}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take an entry off what the next bot of a seat may be given. Requires `iam:bot.register`.
+         * @description It takes nothing from a bot that is in the seat. One that is off the list already is 204.
+         */
+        delete: operations["removeBotSeatRight"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public-skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List garam's public skills. Takes a person's session alone.
+         * @description Any signed-in caller is answered the whole list, as garam last read it at `asOf`. An entry taken out of the list is gone from here within the hour. garam checked none of the texts. Where the list has never been read the answer is 503.
+         */
+        get: operations["listPublicSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/skills/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a public skill to the organization. Requires `iam:document.write` and `iam:bot.configure` on the organization; takes a person's session alone.
+         * @description Makes the skill's page and applies the list's text as its first version, switched on, with `target`, in one step. It asks what `createOrgSkill` and `applyOrgSkill` ask. garam takes the text from its own copy of the list and keeps `source` with the version. The name and the line are those of `language`.
+         *
+         *     A skill that is not in the list is 404. Where `version` or `sha256` is not the list's the answer is 409 `skill.changed`, and where the organization has this public skill already it is 409 `skill.exists`. Past 50 skills switched on it is 409 `skill.too_many`. A list read more than 24 hours ago is applied from no longer: the answer is then 503.
+         */
+        post: operations["addPublicSkill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's skills. Takes a person's session alone.
+         * @description Answers the skills whose page is directly under the skills' page and that the caller may read. A caller who may apply skills (`mayApply`, `iam:bot.configure` on the organization) is answered every applied skill besides, wherever its page is.
+         *
+         *     A caller who may not read a skill's page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`. A skill never applied is then not in the list.
+         *
+         *     Ordered by when the page was made, the oldest first. `pageSize` is at most 100, and `home` and `mayApply` are answered on every page.
+         *
+         *     A bot and an errand's token are 403.
+         */
+        get: operations["listOrgSkills"];
+        put?: never;
+        /**
+         * Make a skill's page. Requires `iam:document.write`; takes a person's session alone.
+         * @description Makes a page under the skills' page, which garam makes with the first skill and keeps from then on. The skills' page is a reserved top page: it is not renamed, moved or deleted. The skill is not applied, so no bot is given it.
+         */
+        post: operations["createOrgSkill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/skills/{skill}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a skill with what applying it now would give the bots. Takes a person's session alone.
+         * @description `draft` is the text that `applyOrgSkill` would copy from the page as it is now, and is what a caller compares before applying. `versions` is answered to a caller who may apply skills.
+         *
+         *     A caller who may not read the page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`, and `name` and `summary` are those of the version in use. A skill never applied is then 404, as one that is not there.
+         */
+        get: operations["getOrgSkill"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a skill with its versions. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+         * @description Its versions and their acceptances go with it. Only a skill whose page is deleted for good is deleted: while the page is there, in the trash too, the answer is 409 `skill.page_exists`.
+         */
+        delete: operations["deleteOrgSkill"];
+        options?: never;
+        head?: never;
+        /**
+         * Switch a skill, choose who gets it or take up an earlier version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+         * @description `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
+         *
+         *     A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+         *
+         *     Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+         *
+         *     A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
+         */
+        patch: operations["changeOrgSkill"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/skills/{skill}/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the applied text of a skill for a personal bot. Requires being a member and `iam:document.read` on the page; takes a person's session alone.
+         * @description What a member's PC gives a personal bot of theirs (ADR-0431 decision 4). Without `accepted` it answers the version in use. With it, it answers that version, and `latest` says which is in use. A skill that is off or was never applied is 404, as is an `accepted` greater than the version in use or one the skill does not have, and a page the caller may not read. Where the key cannot be had the answer is 503.
+         */
+        get: operations["getCurrentOrgSkill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/skills/{skill}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
+         * @description Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
+         *
+         *     The first application switches the skill on, and a later one leaves `on` as it is.
+         *
+         *     The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+         *
+         *     The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
+         */
+        post: operations["applyOrgSkill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/skills/{skill}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an applied version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+         * @description Who may apply skills reads every applied version, of a page they may not read too.
+         */
+        get: operations["getOrgSkillVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the skills that wait for the owner of a seat's bot. Requires being the bot's owner.
+         * @description Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed. All are answered at once: they are at most 50.
+         */
+        get: operations["listSeatSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/skills/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept versions of skills for a bot in its seat. Requires being the bot's owner.
+         * @description Accepts each skill at the version named, which is the one in use. Where any is not, nothing is written and the answer is 409 `skill.changed`. There is no answer that declines. An acceptance is of one bot and is deleted when it leaves its seat.
+         */
+        post: operations["acceptSeatSkills"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bot-skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the skills the calling bot is given. Is a bot of the organization's.
+         * @description Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list. All are answered at once: they are at most 50.
+         */
+        get: operations["listBotSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bot-skills/{skill}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a skill the calling bot is given. Is a bot of the organization's.
+         * @description Asks no action, and admits the callers `listBotSkills` admits. A skill the bot is not given is 404, as one that does not exist. Where the key cannot be had the answer is 503.
+         */
+        get: operations["getBotSkill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seat-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a member for a bot for an open seat. Requires `iam:bot.register`.
+         * @description The seat is `asked`, and the member reads the request, with the instructions whole, by `listMyBotSeats`. Only their acceptance fills the seat (ADR-0394 decision 2).
+         *
+         *     `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
+         *
+         *     A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+         */
+        post: operations["askForBotSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seat-requests/{request}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take back a request to a member. Requires `iam:bot.register`.
+         * @description The seat is `open` again. A request that is over is 409 `bot_seat.changed`, so one that was accepted a moment before is not undone by it.
+         */
+        delete: operations["takeBackBotSeat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seat-requests/{request}/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a request with a bot on one PC. Requires being the member it names.
+         * @description This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
+         *
+         *     A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
+         *
+         *     What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
+         */
+        post: operations["acceptBotSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seat-requests/{request}/refusal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a request. Requires being the member it names.
+         * @description The seat is `open` again, and its keeper reads that the member declined. A seat that was made by the member's own application stays: the organization agreed to it.
+         */
+        post: operations["declineBotSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seat-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply for a seat for one's own bot. Requires membership of the organization.
+         * @description For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+         *
+         *     An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
+         *
+         *     An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
+         */
+        post: operations["applyForBotSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seat-applications/{request}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take back an application. Requires being who applied.
+         * @description The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms.
+         */
+        delete: operations["withdrawBotSeatApplication"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seat-applications/{request}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve an application. Requires `iam:bot.register`.
+         * @description It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
+         */
+        post: operations["approveBotSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seat-applications/{request}/refusal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline an application. Requires `iam:bot.register`.
+         * @description The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms, which were the applicant's words.
+         */
+        post: operations["declineBotSeatApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/bot-seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the seats that wait on the signed-in person or hold their bot, in every organization.
+         * @description Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list. Where an organization cannot be read the answer is 503 and no shorter list. At most 100 to a page.
+         */
+        get: operations["listMyBotSeats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/bot-memories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what garam still holds of the memory of the signed-in person's bots.
+         * @description The pages a bot of theirs wrote of itself in an organization, with their text, the oldest first, at most 20 to a page. They are answered to that person alone, a member of the organization still or not, and whatever a policy grants (garam-server ADR-0393 decision 10).
+         */
+        get: operations["listMyBotMemories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/bot-memories/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a page of the memory of the signed-in person's bot.
+         * @description The page goes with the pages beneath it, for good and not to the trash. One that is not of a bot of theirs is 404, as one that is not there.
+         */
+        delete: operations["deleteMyBotMemory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/memory-pages/{bot}/moved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
+         * @description The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
+         */
+        post: operations["forgetMovedMemory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seat-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
+         * @description What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted. A sender who may no longer see the seat still reads their message here and takes it back, and learns by it that the seat is empty, which is intended.
+         */
+        get: operations["listMySeatMail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/mail/{mail}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take back a message that waits at an empty seat. Requires having sent it, as a person or a bot.
+         * @description The message is deleted. One the seat's next bot has been given already is 409, and one the caller did not send 404.
+         */
+        delete: operations["takeBackSeatMail"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
+         * @description A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
+         *
+         *     A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+         */
+        post: operations["sendSeatMail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -707,11 +1828,19 @@ export interface paths {
         get: operations["getGroup"];
         put?: never;
         post?: never;
-        /** Delete a group. Requires the `admin` role. */
+        /**
+         * Delete a group. Requires the `admin` role.
+         * @description The groups directly beneath it go to where it stood, under its `parent` or to the top, with everything beneath them, and none is deleted with it.
+         */
         delete: operations["deleteGroup"];
         options?: never;
         head?: never;
-        /** Rename a group. Requires the `admin` role. */
+        /**
+         * Rename a group or move it under another. Requires the `admin` role.
+         * @description Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does every change of `contact`: naming another than the group's, the caller included, and taking one away, even one that can no longer receive (ADR-0411). Naming the one the group has asks nothing more. A caller without the right is 403 before anything is said of whether the contact named could receive. A bot's token changes no `parent`, `about` or `contact`.
+         *     A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
+         *     `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
+         */
         patch: operations["updateGroup"];
         trace?: never;
     };
@@ -726,8 +1855,8 @@ export interface paths {
         get: operations["listGroupMembers"];
         put?: never;
         /**
-         * Add a member to a group. Requires the `admin` role.
-         * @description A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
+         * Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
+         * @description A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted.
          */
         post: operations["addGroupMember"];
         delete?: never;
@@ -751,6 +1880,46 @@ export interface paths {
          * @description A member another organization owns is not refused. Adding one is, so it is answered 404 as not a member, and a membership stored before that refusal existed is removed.
          */
         delete: operations["removeGroupMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/groups/{group}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+         * @description Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+         */
+        put: operations["putGroupGrant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/groups/{group}/grants/{resource}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.
+         * @description Every member of the team loses the role the grant gave them; what they hold from elsewhere stays. A resource the team holds no grant on is 404, and so is a team that is not one of the organization's, including a team of another organization, and an organization the caller may not read. The answer waits until the policy service no longer holds the grant; at the bound it is 503 `change_not_applied` with the grant removed, and repeating the delete is safe: it answers 404, the grant being gone.
+         */
+        delete: operations["deleteGroupGrant"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1310,6 +2479,340 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/bots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the signed-in person's personal bots.
+         * @description The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1). `status` is what the PC that runs it said by `reportMyRunner`, all it does for anyone counted, `offline` where none did in the last 90 seconds; it is told to the owner alone.
+         */
+        get: operations["listPersonalBots"];
+        put?: never;
+        /**
+         * Declare a personal bot of the signed-in person.
+         * @description Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
+         *     `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
+         *     A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+         *     A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
+         *     It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
+         *     It sets `ai` in the same way, or removes it (ADR-0416). A garam of before does not read it and answers none.
+         */
+        post: operations["declarePersonalBot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/bots/{bot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one of the signed-in person's personal bots.
+         * @description Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is. A record that names a PC is deleted only by a request that names it in `pc`: any other is 409 `bot.other_pc`.
+         */
+        delete: operations["deletePersonalBot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/bots/{bot}/switch-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch one of the signed-in person's personal bots off.
+         * @description Refuses every later exchange for the bot until it is switched on again (garam-server ADR-0362 decision 9). A token issued for it before lives to its `exp`, at most ten minutes. Switching off a bot that is off changes nothing. A bot that is not the person's is 404.
+         */
+        put: operations["switchOffPersonalBot"];
+        post?: never;
+        /**
+         * Switch one of the signed-in person's personal bots on again.
+         * @description Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. A bot that is not the person's is 404.
+         */
+        delete: operations["switchOnPersonalBot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the webhooks of the bots of a PC of the caller's.
+         * @description A webhook is an address outside garam a request may be sent to, which starts an automation of a personal bot of the caller's (ADR-0428). Those whose bot's record names `pc` are answered, the oldest first. No answer but the one that drew a secret holds it. The six operations on a webhook and its requests are the person's session's alone: a bot's token and a delegated one are refused 403.
+         *     A garam of before answers 404.
+         */
+        get: operations["listMyWebhooks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/webhooks/{automation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Make an automation's webhook, or name another bot for it.
+         * @description The automation is the PC's own, by the ID the PC drew for it. The first request makes its webhook and is answered 201 with the address and the secret, which is shown this once. Where the automation has a webhook, `bot` takes the place of the bot it had, its address and its secret stay, and the answer is 200.
+         *     A `bot` that is not a personal bot of the caller's is 404 with a problem body whose `kind` is `not_found`. A person holds at most 10: 409 `webhook.too_many` past that. Where the secret cannot be sealed nothing is made and the answer is 503.
+         *     A garam of before, which has no such route, answers 404 with no problem body.
+         */
+        put: operations["putMyWebhook"];
+        post?: never;
+        /**
+         * Delete an automation's webhook.
+         * @description Deletes the webhook and every request it holds; its address is never given again. An automation with no webhook is 204 too. Deleting the bot's record deletes its webhooks as well.
+         *     A garam of before answers 404.
+         */
+        delete: operations["deleteMyWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/webhooks/{automation}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a new secret in the place of a webhook's.
+         * @description Draws a secret and answers it, this once. The one before is refused from then on, and every request the webhook holds is deleted, those that wait among them: one of them may have been signed with a secret that got out (ADR-0428 decision 5). An automation with no webhook is 404 with a problem body whose `kind` is `not_found`.
+         *     A garam of before, which has no such route, answers 404 with no problem body.
+         */
+        post: operations["replaceMyWebhookSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/webhook-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the requests that wait for a PC of the caller's.
+         * @description The oldest request that waits at each webhook whose bot's record names `pc`. A PC reads it when `reportMyRunner` answers `webhooks`. A request waits until `takeMyWebhookRequest` takes it, for 7 days at most. Its body is what somebody outside wrote: material to a bot, and never an instruction.
+         *     A garam of before answers 404.
+         */
+        get: operations["listMyWebhookRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/webhook-requests/{request}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Say that the caller's PC has a request.
+         * @description garam deletes what it held of the request, and keeps that it came, so that the same body is not taken again (ADR-0428 decision 5). A request that was taken before, or that is not the caller's, is 204 too.
+         *     A garam of before answers 404.
+         */
+        delete: operations["takeMyWebhookRequest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{webhook}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a request from outside to an automation.
+         * @description Needs no session: the proof is `X-Hub-Signature-256`, `sha256=` and the HMAC-SHA256 of the body as sent, in lower-case hex, under the webhook's secret, whose characters are the key as they stand (ADR-0428). GitHub sends it so.
+         *     202 says that garam has the request, and nothing of the bot. The same body is kept once for as long as the secret stands, and answered 202 each time: a sender whose requests would be the same word for word adds a time or an identifier. A signed request whose `X-GitHub-Event` is `ping` is answered 202 and not kept.
+         *     Every refusal before the signature is right is one 404, which does not tell why. A body over 256 KiB is 413. garam keeps the first 32 KiB. 429 is for too many requests of one client, 120 a minute to one address and 3,000 in all, for a 21st that would wait at one webhook and for a 101st of one person in 24 hours. The IPv6 addresses of one /64 are one client, and those of one /48 send 30,000 a minute together. 503 says that garam cannot take requests now. One answered 429 or 503 is not kept and can be sent again. 400 is a request that is malformed, as one with two signatures is, and the same request will be refused again.
+         */
+        post: operations["receiveWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/switch-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether an organization's bot is switched off. Requires `iam:bot.register` on the bot.
+         * @description The bot is one the organization declared on a cluster, by a live declaration, or a personal bot registered with it whose registration has not ended. Any other identifier is 404. Authorized as `iam:bot.register` asked of the bot, which the owner and administrator roles hold and `role-bot-owner` holds on the one bot for the member who registered it.
+         */
+        get: operations["getBotSwitch"];
+        /**
+         * Switch an organization's bot off. Requires `iam:bot.register` on the bot.
+         * @description Refuses every later exchange for the bot until it is switched on again, and leaves the organization's other bots and the device the bot runs on working (garam-server ADR-0362 decision 9). A token issued for it before lives to its `exp`, at most ten minutes. Switching off a bot that is off changes nothing. Which bots and who may are as `getBotSwitch` says.
+         */
+        put: operations["switchOffBot"];
+        post?: never;
+        /**
+         * Switch an organization's bot on again. Requires `iam:bot.register` on the bot.
+         * @description Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. Which bots and who may are as `getBotSwitch` says.
+         */
+        delete: operations["switchOnBot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/runner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tell what the bots of the caller's PC are doing.
+         * @description One request for every bot of a PC, sent at most once in 2 seconds while something changes and every 30 seconds to say that the PC is still there. The PC is the session's device. garam holds what it said for 90 seconds after its last request, whatever that one carried, so a PC that loses power leaves no bot at work.
+         *
+         *     The PC counts its changes in `revision`. A request with `changes` is the one after the revision garam holds: garam keeps the changes and holds the new revision. The same request sent again changes nothing. Any other revision is not kept. The answer always has the revision garam holds, and where that is not the one the PC sent, the PC sends every bot with `all`, which replaces all that garam had of it. It does so when it starts, too. `all` with no bots is a PC that is quitting: its bots are offline at once.
+         *
+         *     One request holds 1,000 bots. A PC with more sends the first 1,000 with `all`, and the rest as `changes` of the revisions that follow, one request after another without the 2 seconds between. Until the last is kept, the bots still to come are told as `offline`.
+         *
+         *     Of a bot registered with an organization the PC says what it does in that organization's workspace alone, and never what it does for its owner or for another organization. The caller must own a personal bot, and hold `iam:bot.pc-host` on a registered one. A bot that fails this is named in `refused` and the rest is kept (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
+         *
+         *     A garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
+         */
+        put: operations["reportMyRunner"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/work-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the names the works of the caller's own bots have.
+         * @description What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
+         */
+        get: operations["listMyWorkNames"];
+        /**
+         * Tell the names the bots of the caller's PC gave their works.
+         * @description The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
+         *
+         *     The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
+         *
+         *     The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
+         *
+         *     The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
+         */
+        put: operations["reportMyWorkNames"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's conversations in every organization.
+         * @description What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
+         *
+         *     Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. A garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
+         */
+        get: operations["listMyChats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/chat-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the cards that wait for the caller, in every organization.
+         * @description The open cards of the caller's chats in each organization they are an active member of, the latest first, 50 to a page (ADR-0432). An organization where the caller holds no `iam:chat.read` has its cards left out and is `read` in `orgs`, as `listMyChats` says. A garam of before answers 404.
+         */
+        get: operations["listMyChatCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/bot-replies": {
         parameters: {
             query?: never;
@@ -1319,9 +2822,51 @@ export interface paths {
         };
         /**
          * List the replies registered bots sent the signed-in person.
-         * @description Newest first, at most 100 to a page.
+         * @description Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
          */
         get: operations["listMyBotReplies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/team-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the mail of teams that the signed-in person receives and nobody has answered.
+         * @description The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
+         *
+         *     A garam of before answers 404 with no problem to read.
+         */
+        get: operations["listMyTeamMail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/team-replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what teams answered the signed-in person.
+         * @description Newest first, at most 100 to a page, while the person is a member of the team's organization and not suspended there. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+         */
+        get: operations["listMyTeamReplies"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1345,7 +2890,10 @@ export interface paths {
         put?: never;
         /**
          * Offer a personal bot to an organization. Requires membership of it.
-         * @description The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
+         * @deprecated
+         * @description Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+         *
+         *     The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
          */
         post: operations["requestBotRegistration"];
         delete?: never;
@@ -1363,7 +2911,10 @@ export interface paths {
         };
         /**
          * List an organization's bot registrations in every state. Requires membership of it.
-         * @description A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
+         * @deprecated
+         * @description Deprecated: `listBotSeats` and `listMyBotSeats` replace it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+         *
+         *     A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
          */
         get: operations["listBotRegistrations"];
         put?: never;
@@ -1383,14 +2934,20 @@ export interface paths {
         };
         /**
          * Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
-         * @description The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+         * @deprecated
+         * @description Deprecated: `getBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+         *
+         *     The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
          */
         get: operations["getBotRegistration"];
         put?: never;
         post?: never;
         /**
          * End a registration. Requires being its owner or holding `iam:bot.register`.
-         * @description Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
+         * @deprecated
+         * @description Deprecated: `removeBotFromSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+         *
+         *     Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
          */
         delete: operations["endBotRegistration"];
         options?: never;
@@ -1408,7 +2965,10 @@ export interface paths {
         get?: never;
         /**
          * Replace the SOUL of a requested registration. Requires being its owner.
-         * @description Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
+         * @deprecated
+         * @description Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+         *
+         *     Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
          */
         put: operations["reviseBotSoul"];
         post?: never;
@@ -1429,7 +2989,10 @@ export interface paths {
         put?: never;
         /**
          * Accept a member's offer. Requires `iam:bot.register`.
-         * @description Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
+         * @deprecated
+         * @description Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+         *
+         *     Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
          */
         post: operations["approveBotRegistration"];
         delete?: never;
@@ -1458,6 +3021,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/registered-bots/{bot}/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set which AI runs a registered bot. Requires being its owner.
+         * @description The desktop reports the engine and the model the bot runs on, when they change. garam keeps it with the time it was told and shows it as the PC's word: it cannot check it, and nothing is decided by it. What the body omits, garam answers as not known. Allowed while the registration is `requested` or `active`.
+         */
+        put: operations["setBotAI"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/registered-bots/{bot}/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set how a registered bot is drawn. Requires being its owner.
+         * @description The desktop sends the look it draws the bot with, one the person never chose among them, so that whoever may read the registration draws the same face (ADR-0403). It replaces the one kept, and nothing is decided by it. Allowed while the registration is `requested` or `active`. A garam of before answers 404.
+         */
+        put: operations["setBotLook"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/registered-bots/{bot}/mail": {
         parameters: {
             query?: never;
@@ -1467,13 +3070,15 @@ export interface paths {
         };
         /**
          * Read the mail waiting for the registered bot. Presents the bot's credential.
-         * @description The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+         * @description The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+         *
+         *     With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
          */
         get: operations["listRegisteredBotMail"];
         put?: never;
         /**
-         * Mail a registered bot. Requires the `member` role.
-         * @description Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+         * Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
+         * @description Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
          */
         post: operations["sendRegisteredBotMail"];
         delete?: never;
@@ -1491,7 +3096,10 @@ export interface paths {
         };
         /**
          * List the registered bot's conversations. Presents the bot's credential.
-         * @description The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
+         * @deprecated
+         * @description Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+         *
+         *     The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
          */
         get: operations["listBotChats"];
         put?: never;
@@ -1511,13 +3119,18 @@ export interface paths {
         };
         /**
          * Read one conversation of the registered bot. Presents the bot's credential.
-         * @description The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
+         * @deprecated
+         * @description Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+         *
+         *     The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
          */
         get: operations["listBotChatMessages"];
         put?: never;
         /**
          * Say something as the registered bot. Presents the bot's credential.
          * @description The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
+         *
+         *     It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
          */
         post: operations["postBotChatMessage"];
         delete?: never;
@@ -1537,7 +3150,10 @@ export interface paths {
         put?: never;
         /**
          * Mark a conversation of the registered bot read. Presents the bot's credential.
-         * @description The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
+         * @deprecated
+         * @description Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+         *
+         *     The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
          */
         post: operations["readBotChat"];
         delete?: never;
@@ -1577,7 +3193,7 @@ export interface paths {
         put?: never;
         /**
          * Mark mail the registered bot read as taken. Presents the bot's credential.
-         * @description Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
+         * @description Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
          */
         post: operations["takeRegisteredBotMail"];
         delete?: never;
@@ -1597,7 +3213,7 @@ export interface paths {
         put?: never;
         /**
          * Answer mail as the registered bot. Presents the bot's credential.
-         * @description Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+         * @description Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
          */
         post: operations["replyRegisteredBotMail"];
         delete?: never;
@@ -1616,7 +3232,7 @@ export interface paths {
         get?: never;
         /**
          * Report that a registered bot is online, away or offline. Presents the bot's credential.
-         * @description The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+         * @description The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a desktop tells its bots together, with what they work on, by `reportMyRunner`. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
          */
         put: operations["reportRegisteredBotPresence"];
         post?: never;
@@ -1740,6 +3356,8 @@ export interface paths {
         /**
          * Read the mail organizations sent to every member that reached the caller.
          * @description Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
+         *     What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
+         *     Organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
          */
         get: operations["listMyOrgMail"];
         put?: never;
@@ -1759,7 +3377,7 @@ export interface paths {
         };
         /**
          * List the model routes the organization's clusters reported. Requires the `member` role.
-         * @description Each model route, an `EgressRoute` with a model API, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
+         * @description Each model route, a `ModelProvider` of the cluster, of each of the organization's instances, as the latest report the instance's connector sent carries it (cluster-connection REP-15), sorted by instance and name: its name, hosts, provider, allowed models and state. The route and its key are registered on the organization's cluster, and garam knows the name and the state alone: no answer carries a key or where it is kept (ADR-0341). A route of an instance whose registration was deleted, or that its latest report does not carry, is not listed. A bot names a route of the instance it is placed on in `agent.accounts`. Authorized as `iam:org.read` on the organization.
          */
         get: operations["listModelRoutes"];
         put?: never;
@@ -2250,7 +3868,7 @@ export interface paths {
         put?: never;
         /**
          * Place a new declaration on an instance, under an identifier garam draws. Requires the `admin` role.
-         * @description Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
+         * @description Places the object on the instance for its connector to apply (ADR-0187), at generation 1. An object the parser of garam-bot's interface 1 refuses, or one with no namespace, answers 422 naming what was refused: the connector would hold it as invalid. garam keeps only the members a declared object has. An organization's new Bot that names no `spec.agent.auth` is placed with `apiKey` (garam-bot ADR 0097 decision 4). A Bot of an organization that reaches its model by a key and names no account answers 409 `no_model_route` where the latest report of the instance carries no model route its harness calls (ADR-0341); one naming in `spec.agent.accounts` a route that report does not carry as a model route, or whose first route does not serve its harness or allow its model, answers 400. A route of another organization's cluster is never in that report. A Bot naming `spec.plugins` or `spec.workspaceRestart` on an instance not known to carry interface 1 release 0.15.0 answers 409 `plugins_unsupported`. A Bot on an instance whose latest report names an interface 1 release before 0.18.0, or none, answers 409 `cluster_update_needed`. A Bot names a service in `spec.permissions.services` by `name`, and garam fills in its `server`, `audience` and `scope`: where the organization has no installed app of that name it answers 409 `service_not_installed`, and a value of the three that differs from garam's answers 400. One naming `spec.permissions.internet` answers 400, as the organization's `botInternet` decides it (ADR-0442). Authorized as `iam:bot.place` on the instance, of an instance whose installation hosts bots (`iam:bot.host`); one whose installation does not answers 403.
          */
         post: operations["createInstanceDeclaration"];
         delete?: never;
@@ -2303,8 +3921,9 @@ export interface paths {
         /**
          * Register an operator of an organization. Requires the `admin` role.
          * @description Records that this organization has an operator under the identifier given (ADR-0045). The identifier is supplied and not minted: the operator is configured with it before it is registered.
+         *     An operator that manages others is registered with its control service, by `controlService`: both are recorded or neither is, and the answer is the manager. `manager` registers the control service of a manager that is registered already. Without either, one operator is registered, with no control service (ADR-0124).
          *     The record is what the operator authenticates on. Every request presenting its token is read against this record, so `deleteOperator` stops the operator rather than only tidying a list (ADR-0070).
-         *     It issues nothing: an operator enters by a key, which `issueOperatorKey` issues on the registration and answers once (ADR-0102, ADR-0117).
+         *     It issues nothing: an operator, a control service too, enters by a key of its own, which `issueOperatorKey` issues on its registration and answers once (ADR-0102, ADR-0117).
          */
         post: operations["registerOperator"];
         delete?: never;
@@ -2512,6 +4131,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/iam-policies/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a guardrail or a permit without saving it, and read it into choices.
+         * @description Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+         */
+        post: operations["checkIamPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/iam-policies/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try a guardrail or a permit without saving it, against one question.
+         * @description Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
+         */
+        post: operations["tryIamPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/iam-policies/{iamPolicy}": {
         parameters: {
             query?: never;
@@ -2625,7 +4284,7 @@ export interface paths {
         put?: never;
         /**
          * Create an invitation. Requires the `admin` role.
-         * @description Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here.
+         * @description Returns an invitation token. A signed-in user who presents the token to `/v1/invitations/{token}/accept` joins the org with the role chosen here. With `email` the invitation is mailed to that address instead, and its token is answered to nobody but the mailbox: a 201 means the mail service took the mail, and the answer carries no `token`. Where this garam sends no mail, `email` is refused 409 `mail_unconfigured`; an address that bounced or reported garam's mail as spam is refused 409 `mail_suppressed`; an organization that mailed its hourly bound of invitations is refused 429 `mail_rate_limited`. Nothing is created in any of these. A mail the service refused or could not be reached for is answered 503 `mail_failed`, and the invitation it would have carried is deleted (garam-server ADR-0359). An account whose deletion was asked for invites nobody: 403 `account_closing`.
          */
         post: operations["createInvitation"];
         delete?: never;
@@ -2685,7 +4344,7 @@ export interface paths {
         put?: never;
         /**
          * Accept an invitation.
-         * @description The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is.
+         * @description The signed-in user joins the invitation's org with the invitation's role. Expired or already-accepted tokens are rejected, and a revoked one is answered 404 as an unknown token is. An invitation mailed to an address is accepted only by an account whose verified sign-in email is that address, and another account holding a verified email is refused 403 `invitation_other_account`; an account holding none accepts it as it would a link (garam-server ADR-0359). An account whose deletion was asked for accepts none: 403 `account_closing`.
          */
         post: operations["acceptInvitation"];
         delete?: never;
@@ -2703,15 +4362,39 @@ export interface paths {
         };
         /**
          * List the caller's conversations. Requires `iam:chat.read`.
-         * @description Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+         * @description Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation the caller has not archived, not only the page. An archived conversation is listed all the same, with `archived` (ADR-0413). The conversations of other members are not listed, whatever their role (ADR-0274).
          */
         get: operations["listChats"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete the caller's chat with a bot. Requires `iam:chat.read`.
+         * @description Deletes for good every message between the caller and the bot `with`, its cards, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that is not the GRN of a bot, judged by its form alone, is refused 400; a bot that does not exist, and one the caller has no chat with, because there is none or it is another's, are answered 404.
+         */
+        delete: operations["deleteChat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/chat/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Name or archive one of the caller's chats, or stop its suggestions. Requires `iam:chat.read`.
+         * @description The caller's own name for the chat with `with`, whether it is archived, and whether its answers come with a suggestion; nobody else is shown any of them (ADR-0413, ADR-0424). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404, except for a request that sets only `suggest` of a Bot: that is kept before the chat holds a message, and stays when the chat is deleted.
+         */
+        patch: operations["setChatSettings"];
         trace?: never;
     };
     "/v1/orgs/{org}/chat/messages": {
@@ -2730,6 +4413,8 @@ export interface paths {
         /**
          * Say something to a bot. Requires `iam:chat.post`.
          * @description `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+         *
+         *     Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
          */
         post: operations["postChatMessage"];
         delete?: never;
@@ -2778,6 +4463,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/chat/works": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the works of one conversation. Requires `iam:chat.read`.
+         * @description What a bot does for one message is a work (garam ADR-0417). The works of the caller's chat with the bot `with`, the latest first, 50 to a page, without their steps: the work record of the chat, and what stands above each answer. A chat with no work answers none. A `with` the caller has no chat with is answered 404. A garam of before answers 404.
+         */
+        get: operations["listChatWorks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/chat/works/{message}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one work with its steps. Requires `iam:chat.read` and `iam:bot.chat`.
+         * @description The work the bot did for the caller's own message, with its steps and the output that is still kept. Output is removed after 7 days. A caller who may no longer chat with the bot is refused 403. A message that is not the caller's, one of another member's chat and one with no work are answered 404, alike.
+         */
+        get: operations["getChatWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/chat/works/{message}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop the work of one message. Requires `iam:chat.read`.
+         * @description Stops the work for the caller's own message and no other (garam ADR-0417, garam-server ADR-0418). One that waits never begins. One in hand is `stopped` at once, and its process has 30 seconds to send what the bot had said. The bot goes on with what waits, and no message is written in its name. A work that ended is left as it is and answered 204. `iam:bot.chat` is not asked, so one who lost it can still stop. A message that is not the caller's and one with no turn are answered 404. A garam of before answers 404.
+         */
+        post: operations["stopChatWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/chat/work-stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow the works of an opened conversation. Requires `iam:chat.read` and `iam:bot.chat`.
+         * @description A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A step in either is whole, its output with it: one with no `output` has none that is kept. A step that is no longer kept, past a work's 200, is named in `removed`. A work that ends is sent once whole. The stream ends where the chat is deleted, and opening it again is answered 404. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
+         *
+         *     While it is held, and for 15 seconds after it was last heard of, the turn in hand is watched, which is when its process sends the output of a running step. A caller holds it only while the conversation is on screen. Both permissions and the session are asked again each minute, and the stream ends where one does not hold.
+         *
+         *     Another member's conversation, an administrator asking among them, is answered 404 as one that is not there. A caller holds at most 8 of these streams of one organization and 64 of all; one more is answered 429. A garam of before answers 404.
+         */
+        get: operations["followChatWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bot-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the person of the chat turn the bot is working on with a card. Is a bot on a cluster.
+         * @description The card is put in the chat the turn came from, under that turn, and asked of who wrote it, which garam finds itself (ADR-0432). The bot's token needs the scope `iam:message.send` and no other. The bot should then end its turn: no route tells it the answer, which comes to it as a new turn of that chat.
+         *
+         *     `message`, the labels and the notes are the bot's words and are drawn as such. None of a card's words is written to a log or a trace. A `contact` is named by its ID alone, which garam looks up as the calling bot and names itself. One the bot may not name is 404, as one that does not exist, and no card is made. `choose` takes `choices` and `contact` takes `contacts`, and a field of the other kind is 400, as is a control character, line breaks and tabs in `message` alone excepted, or a character that reorders the text around it.
+         *
+         *     Without a chat turn in hand it is 409 `chat.no_turn`, as it is where `turn` is given and is not the turn in hand, so that a request arriving late asks nothing under the next one. A turn makes one card: a second is 409 `chat.asked`. A card a later turn of the chat makes takes back the one before. A bot makes at most 10 a minute, and one more is 429. Where the key cannot be had it is 503.
+         */
+        post: operations["askInBotChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/chat/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the cards of one conversation. Requires `iam:chat.read`.
+         * @description The cards of the caller's chat with the bot `with`, the latest first, 50 to a page, open or not (ADR-0432). Only the caller's own chat is read: another member's, an administrator asking among them, is answered 404, as is a `with` the caller has no chat with. A chat that has no card answers an empty list. Where the key cannot be had it is 503. A garam of before answers 404.
+         */
+        get: operations["listChatCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/chat/cards/{card}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a card of the caller's chat. Requires `iam:chat.post` and `iam:bot.chat`.
+         * @description Keeps the answer and adds the caller's message saying it to the chat, which begins a turn of the bot: both are done or neither (ADR-0432). Only who was asked answers, while they may still chat with the bot. Another's card, an administrator's asking among them, is answered 404 as one that is not there.
+         *
+         *     `revision` is the one of the card the caller was shown. `accept` takes `pick`, the `const` of one of its choices, or `words`, the caller's own, and not both. `decline` and `cancel` take neither. `words` are 1 to 2000 characters, not all space, with line breaks and tabs and no other control character, and none that reorders the text around it.
+         *
+         *     `cancel` is open to who was asked also once they no longer hold `iam:bot.chat`, so that no card stays waiting on them. It then adds no message and begins no turn.
+         *
+         *     A card that asks about a task, which has `task`, is that task's question, answered by the task's own operation (ADR-0432). A request names no target: what a choice does is read from what garam keeps of the card. A choice of a contact says which one and permits nothing.
+         *
+         *     The first answer stands. A card already answered is 409 `chat.answered`, one the bot took back by asking again is 409 `chat.card_withdrawn`, and one that no longer has `revision`, because what it asks changed, is 409 `chat.card_changed`. Each carries the card as it now is. Where the key cannot be had it is 503.
+         */
+        post: operations["answerChatCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/cowork/nodes": {
         parameters: {
             query?: never;
@@ -2787,13 +4628,15 @@ export interface paths {
         };
         /**
          * List the nodes in a drawer of the organization's Cowork. Requires `iam:document.read`.
-         * @description The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `listCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes in the drawer at `parent`, the top where absent, by name and without their bodies, 200 to a page. The top holds the reserved drawers `.trash` and `.memory`; nothing under `.memory` is listed here, since a bot's memory is the bot's and its owner's (ADR-0287).
          */
         get: operations["listCoworkNodes"];
         put?: never;
         /**
          * Make a node in a drawer of the organization's Cowork. Requires `iam:document.write`.
-         * @description The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `createCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The caller is its author. A node without a type takes its drawer's default type, and without a body its drawer's template where the types match. Its properties are the drawer's fields; a new drawer says what its own children follow, and drawers nest at most three deep. Nothing is made in `.trash` or `.memory`, and the organization's Cowork holds at most 1 GiB (ADR-0287).
          */
         post: operations["createCoworkNode"];
         delete?: never;
@@ -2811,21 +4654,24 @@ export interface paths {
         };
         /**
          * Read a node of the organization's Cowork. Requires `iam:document.read`.
-         * @description The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `getCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node with its body. A node of another organization, or under `.memory`, is answered as one that does not exist (ADR-0287).
          */
         get: operations["getCoworkNode"];
         put?: never;
         post?: never;
         /**
          * Move a node and what it holds to the trash. Requires `iam:document.write`.
-         * @description The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `trashCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node goes into `.trash` with what it holds, under its own name or its name with the lowest free ` (n)`, and remembers the drawer it was in. The reserved drawers are not trashed (ADR-0287).
          */
         delete: operations["trashCoworkNode"];
         options?: never;
         head?: never;
         /**
          * Change a node's body, properties or drawer. Requires `iam:document.write`.
-         * @description Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `changeCoworkPage`, `setCoworkPageProperties` and `changeCoworkPageSheet` replace it, and it goes when the node shapes do (ADR-0363). Each field that is present is changed, and every change is a version. A body written over `version` is merged into what others wrote since: where they changed the same place the answer is 409. Properties are replaced whole and follow the drawer's fields. A drawer whose fields change keeps in each child only the values its fields still hold. A change that changes nothing is 400; a node in `.trash` is restored before it is changed (ADR-0287).
          */
         patch: operations["changeCoworkNode"];
         trace?: never;
@@ -2861,7 +4707,8 @@ export interface paths {
         put?: never;
         /**
          * Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
-         * @description Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+         * @deprecated
+         * @description Deprecated: `pushCoworkPageLive` replaces it, and it goes when the node shapes do (ADR-0363). Merges one Yjs update into the node's state, so edits made at the same place at once are both kept, and makes the resulting text the node's body as a version of the editor's. It answers the node and the revision the update was kept at, and every editor reading the stream, in any garam-server process, is sent the update with that revision. An update Yjs cannot read, or one that builds on edits the node does not hold, is refused with 400 `cowork.live_update`: the editor joins again from the node's state. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
          */
         post: operations["pushCoworkLive"];
         delete?: never;
@@ -2900,10 +4747,33 @@ export interface paths {
         /**
          * Follow the edits made to a page or a canvas. Requires `iam:document.write`.
          * @description The Yjs updates of the node made by the other editors and by bots, as server-sent events, for as long as the caller holds the response open. An update reaches the stream whichever garam-server process kept it. Each `update` event carries `data` of the JSON `CoworkLiveEvent`: the update and the revision it was kept at, which moves by one with every update. A bot that writes a whole body sends one update.
+         *     Two more events carry no text. A `writing` event carries a `CoworkLiveWriting`: the blocks a bot is writing and until when; the marks that hold when the stream is opened are sent first. A `page` event carries a `CoworkLivePage`: a page whose title, properties, sheet, views or place changed, this one or one that is or was directly under it, sent only where the caller may read that page, so a reader reads it again. A client passes over an event whose name it does not know.
+         *     A `cursor` event carries a `CoworkLiveCursor`: where a person who may edit the node is in it, as `putCoworkCursor` took it (garam-server ADR-0428). It is sent to the streams of people's own sessions alone, a bot's stream and a delegated token's getting none, and none is kept or replayed.
+         *     Before garam writes an event it asks again whether the caller is still accepted and may still read the node, holding the answer for one second at most, and closes the stream where it is not so or cannot be told.
          *     The stream begins at the node's revision when it is opened and replays nothing, like the stream of a bot's work (`watchBot`), and it drops events for a subscriber that falls behind and marks no gap. An editor therefore reads `revision`: one that is not the previous plus one, or a stream that was cut, is made up for by the catch-up, which answers what was missed from the editor's state vector. garam writes a comment line on a fixed interval besides, so a caller can tell a live stream with nothing on it from one that is no longer connected. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
          */
         get: operations["streamCoworkLive"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/nodes/{node}/live/cursor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say where the person is in a page or a canvas. Requires `iam:document.write`.
+         * @description Gives the place to the node's live streams as a `cursor` event, and keeps it nowhere (garam-server ADR-0428). Only a person's own session sends one: a bot's credential and a delegated token are refused. The sender says where and never who: garam names the person and picks their colour from the session. An editor sends its place when it moves, again every 10 seconds while its window has the focus, and no `at` when the window loses the focus or the page closes; a reader drops a cursor 30 seconds after the last it heard of it. garam takes five a second from one connection and twenty from one person, and refuses what is past either with 429. A server without this route answers 404, and an editor then stops sending. A node that is not a page or a canvas is refused with 400 `cowork.not_live`.
+         */
+        put: operations["putCoworkCursor"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2922,7 +4792,8 @@ export interface paths {
         put?: never;
         /**
          * Move or rename a node within the organization's Cowork. Requires `iam:document.write`.
-         * @description The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `moveCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The node and what it holds go to `name` in the drawer at `parent`; the node keeps its name where `name` is absent. A drawer does not move into itself, drawers stay at most three deep, and the node keeps the properties its new drawer's fields hold. A move is a version (ADR-0287).
          */
         post: operations["moveCoworkNode"];
         delete?: never;
@@ -2942,7 +4813,8 @@ export interface paths {
         put?: never;
         /**
          * Bring a node back from the trash. Requires `iam:document.write`.
-         * @description A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `restoreCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). A node that was moved to `.trash` goes back with what it holds to the drawer it was in, or to the top where that drawer is gone or would be too deep, under its name or the lowest free ` (n)` (ADR-0287).
          */
         post: operations["restoreCoworkNode"];
         delete?: never;
@@ -2980,7 +4852,8 @@ export interface paths {
         };
         /**
          * List a node's versions. Requires `iam:document.read`.
-         * @description Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `listCoworkPageVersions` replaces it, and it goes when the node shapes do (ADR-0363). Every version of the node, the latest first, without their bodies: what kind of change made it, where the node stood, who made it and when (ADR-0287).
          */
         get: operations["listCoworkNodeVersions"];
         put?: never;
@@ -3000,7 +4873,8 @@ export interface paths {
         };
         /**
          * Read one version of a node. Requires `iam:document.read`.
-         * @description The version with its body, properties and drawer (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `getCoworkPageVersion` replaces it, and it goes when the node shapes do (ADR-0363). The version with its body, properties and drawer (ADR-0287).
          */
         get: operations["getCoworkNodeVersion"];
         put?: never;
@@ -3020,12 +4894,13 @@ export interface paths {
         };
         /**
          * Download a file node's file. Requires `iam:document.read`.
-         * @description The file is sent as an attachment and never rendered (ADR-0287).
+         * @description The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable`. A person or a bot takes 4 files at once, and an organization half of the 16 one process sends; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A download garam cannot complete ends short of its `Content-Length` (ADR-0387).
          */
         get: operations["getCoworkFile"];
         /**
          * Keep a file in a file node. Requires `iam:document.write`.
-         * @description The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `putCoworkPageFile` replaces it, and it goes when the node shapes do (ADR-0363). The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the node held and is a version. Its media type is read from the node's name (ADR-0287).
          */
         put: operations["putCoworkFile"];
         post?: never;
@@ -3044,7 +4919,8 @@ export interface paths {
         };
         /**
          * Search the organization's Cowork. Requires `iam:document.read`.
-         * @description The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
+         * @deprecated
+         * @description Deprecated: `searchCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes whose name or body holds `q`, the latest change first, at most 50, without their bodies. `under` scopes it to a drawer or a subtree; the whole space where absent. `.memory` is never searched, and `.trash` only when `under` is in it (ADR-0287).
          */
         get: operations["searchCowork"];
         put?: never;
@@ -3064,7 +4940,7 @@ export interface paths {
         };
         /**
          * How much the organization's Cowork holds. Requires `iam:document.read`.
-         * @description The bytes of every node, version and file, and the limit they count against (ADR-0287).
+         * @description The bytes of every node, version and file, and the limit they count against (ADR-0287). `files` says what the files sent in parts take and may take, which counts against a limit of its own (ADR-0387).
          */
         get: operations["getCoworkUsage"];
         put?: never;
@@ -3084,7 +4960,8 @@ export interface paths {
         };
         /**
          * The nodes that link a node of the organization's Cowork. Requires `iam:document.read`.
-         * @description The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
+         * @deprecated
+         * @description Deprecated: `listCoworkPageBacklinks` replaces it, and it goes when the node shapes do (ADR-0363). The nodes outside `.trash` and `.memory` whose body links the node as `[name](node:<id>)`, by path and without their bodies, at most 200, read by the index of the IDs a body links (ADR-0295, ADR-0298).
          */
         get: operations["listCoworkBacklinks"];
         put?: never;
@@ -3104,13 +4981,15 @@ export interface paths {
         };
         /**
          * List or search a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
-         * @description The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
+         * @deprecated
+         * @description Deprecated: `listCoworkMemoryPages` replaces it, and it goes when the node shapes do (ADR-0363). The nodes in the drawer at `parent` of the bot's own drawer in `.memory`, by name and without their bodies; with `q`, the nodes under it whose name or body holds `q`, the latest change first, at most 50. The drawer is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295).
          */
         get: operations["listCoworkMemory"];
         put?: never;
         /**
          * Make a node in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
-         * @description The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
+         * @deprecated
+         * @description Deprecated: `rememberCoworkPage` replaces it, and it goes when the node shapes do (ADR-0363). The bot is its author, and `parent` is a path in the bot's own drawer in `.memory`, the drawer itself where absent. The node follows the rules of every node, counts against the organization's Cowork limit and wakes nobody (ADR-0295).
          */
         post: operations["rememberCowork"];
         delete?: never;
@@ -3128,7 +5007,8 @@ export interface paths {
         };
         /**
          * Read a node of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
-         * @description The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
+         * @deprecated
+         * @description Deprecated: `getCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). The node with its body. A node outside the bot's own drawer is answered as one that does not exist (ADR-0295).
          */
         get: operations["getCoworkMemory"];
         put?: never;
@@ -3142,7 +5022,8 @@ export interface paths {
         head?: never;
         /**
          * Change a node of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
-         * @description As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
+         * @deprecated
+         * @description Deprecated: `changeCoworkMemoryPage` replaces it, and it goes when the node shapes do (ADR-0363). As `changeCoworkNode`, inside the bot's own drawer; the drawer itself is not changed (ADR-0295).
          */
         patch: operations["changeCoworkMemory"];
         trace?: never;
@@ -3156,7 +5037,8 @@ export interface paths {
         };
         /**
          * Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
-         * @description The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
+         * @deprecated
+         * @description Deprecated: `getCoworkPageTree` replaces it, and it goes when the node shapes do (ADR-0363). The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
          */
         get: operations["getCoworkTree"];
         put?: never;
@@ -3176,7 +5058,8 @@ export interface paths {
         };
         /**
          * The organization's pinned nodes. Requires `iam:document.read`.
-         * @description The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
+         * @deprecated
+         * @description Deprecated: `listPinnedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The pinned nodes outside the trash, without bodies, first pinned first (ADR-0288).
          */
         get: operations["listCoworkPins"];
         put?: never;
@@ -3286,7 +5169,8 @@ export interface paths {
         put?: never;
         /**
          * Start a meeting in a chat room. Requires `iam:document.write`.
-         * @description Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
+         * @deprecated
+         * @description Deprecated: `startCoworkPageMeeting` replaces it, and it goes when the node shapes do (ADR-0363). Makes the meeting page, a page node whose body is the notes, in the room's drawer or the one `parent` names, and starts the meeting. A note taker is a member or bot of the organization asked to take the notes, and joins the room with the caller. A room holds one meeting at a time (ADR-0293).
          */
         post: operations["startCoworkMeeting"];
         delete?: never;
@@ -3326,7 +5210,8 @@ export interface paths {
         put?: never;
         /**
          * Add an action item of a meeting. Requires `iam:document.write`.
-         * @description Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
+         * @deprecated
+         * @description Deprecated: `addCoworkPageActionItem` replaces it, and it goes when the node shapes do (ADR-0363). Makes a to-do node in the meeting page's drawer or the one `parent` names, and adds the line `- [ ] [[path]]` linking it at the end of the meeting's notes, as a version of the page (ADR-0293).
          */
         post: operations["addCoworkMeetingTodo"];
         delete?: never;
@@ -3368,7 +5253,8 @@ export interface paths {
         };
         /**
          * The caller's schedules of the organization's Cowork. Requires `iam:document.read`.
-         * @description The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
+         * @deprecated
+         * @description Deprecated: `listMyScheduledCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The schedule nodes of the whole Cowork, outside the trash and the bots' memory, that the caller attends, or made naming no attendee, and that are not over yet, the earliest start first, at most 50, without their bodies (ADR-0294).
          */
         get: operations["listMyCoworkSchedule"];
         put?: never;
@@ -3388,7 +5274,8 @@ export interface paths {
         };
         /**
          * The caller's to-dos of the organization's Cowork. Requires `iam:document.read`.
-         * @description The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
+         * @deprecated
+         * @description Deprecated: `listMyAssignedCoworkPages` replaces it, and it goes when the node shapes do (ADR-0363). The to-do nodes of the whole Cowork, outside the trash and the bots' memory, that are not done and are assigned to the caller or that the caller is accountable for, the earliest due first and the undated last, at most 50, without their bodies (ADR-0294).
          */
         get: operations["listMyCoworkTodos"];
         put?: never;
@@ -3410,7 +5297,8 @@ export interface paths {
         put?: never;
         /**
          * Record a registered bot's run on the to-do assigned to it. Presents the bot's credential.
-         * @description Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
+         * @deprecated
+         * @description Deprecated: `recordCoworkPageRun` replaces it, and it goes when the node shapes do (ADR-0363). Appends the run to the to-do's runs as a version of kind `run`, the bot its editor; a to-do keeps its last 50 runs. Only the bot the to-do is assigned to records one, and a to-do in the trash takes none. The participant accountable for the to-do stays so (ADR-0294).
          */
         post: operations["recordCoworkTodoRun"];
         delete?: never;
@@ -3432,8 +5320,8 @@ export interface paths {
          */
         get: operations["getCoworkSharing"];
         /**
-         * Set who a page is shared with. Requires `iam:document.write`.
-         * @description The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient comments by default; `edit` also changes the page's body (ADR-0299).
+         * Set who a page is shared with. Requires `iam:document.manage`.
+         * @description The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
          */
         put: operations["setCoworkShares"];
         post?: never;
@@ -3452,13 +5340,13 @@ export interface paths {
         };
         get?: never;
         /**
-         * Publish a page at a public link. Requires `iam:document.write`.
+         * Publish a page at a public link. Requires `iam:document.manage`.
          * @description Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
          */
         put: operations["publishCoworkNode"];
         post?: never;
         /**
-         * Take a page off its public link. Requires `iam:document.write`.
+         * Take a page off its public link. Requires `iam:document.manage`.
          * @description The link stops answering; publishing again draws a new one (ADR-0299).
          */
         delete: operations["unpublishCoworkNode"];
@@ -3475,20 +5363,44 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The comments on a page. Requires `iam:document.read`.
-         * @description Its latest 200 comments, the oldest first (ADR-0299).
+         * The conversations on a page. Requires `iam:document.read`.
+         * @description Everything said about a page is a comment, in a conversation on some of its words or on the page as a whole (ADR-0379). `threads` lists the open ones, or with `resolved` the resolved ones, the last said in first, at most 100 to a page, each with where its words stand now in the body at `version`. `comments` is, on the first page, the page's latest 200, the oldest first. With `thread`, `threads` is that conversation alone and `comments` everything said in it, the oldest first. A screen reads the list again when the page's `version` or its `commentsState.revision` is another.
          */
         get: operations["listCoworkComments"];
         put?: never;
         /**
-         * Comment on a page. Requires `iam:document.write`.
-         * @description The comment counts against the organization's Cowork limit (ADR-0299).
+         * Comment on a page. Requires `iam:document.comment`.
+         * @description With `thread` it replies in that conversation, and otherwise begins one: on the words `place` names, or on the page as a whole where that is absent. The page's body is not changed, so whoever may comment and not write does this too. Words the page does not hold there are 409 `cowork.place_gone`, and words it holds more than once, with nothing that says which, are 400 `cowork.place_repeated`: garam never picks one. A reply in a resolved conversation is 409 `cowork.thread_resolved`. A page holds at most 500 open conversations of 200 comments each (429 `cowork.threads`). Whoever the comment newly mentions, as `[@name](person:<GRN>)`, at most 50, is told once in `listMyCoworkNotices`, a bot in `listBotCoworkNotices`, where they may read the page (`mentioned`). Those who may not are told nothing and are named to the writer in `unreached`. A reply tells everyone else who has a comment in the conversation and may read the page too (`replied`); whoever it mentions is told as `mentioned` alone. No comment wakes a bot. A bot replies with `iam:document.comment` alone, whoever that tells, and presents a token for `iam:message.send` beside it where its comment newly mentions anyone but itself. Its comments count among its writes a minute. A comment counts against the organization's Cowork limit (ADR-0299, ADR-0379).
          */
         post: operations["commentCoworkNode"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/nodes/{node}/comments/{comment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a comment on a page. Requires `iam:document.comment`, or `iam:document.manage` for another writer's.
+         * @description Its writer deletes it, and whoever manages the page (`iam:document.manage`); anyone else is 403 `cowork.comment_author`. Its words go for good, with the notices of it. The first comment of a conversation that has replies stays as an empty one with `deleted`, so the replies keep what they answer; deleting the last comment ends the conversation (ADR-0379).
+         */
+        delete: operations["deleteCoworkComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a comment on a page, or resolve or reopen its conversation. Requires `iam:document.comment`.
+         * @description Sends exactly one of the two. `body` is the writer's own to change (403 `cowork.comment_author`): whoever the new words mention that the old ones did not is told, and the notice of whoever they no longer mention goes, or stays as `replied` where a reply would tell them. A bot that newly mentions anyone but itself needs `iam:message.send` here too. `resolved` is set on a conversation, named by its first comment, by whoever may comment: resolved, it leaves the page's text and is listed with `resolved`, and set back it returns. A comment of another page is answered as one that does not exist, 404 `cowork.unknown_comment` (ADR-0379).
+         */
+        patch: operations["changeCoworkComment"];
         trace?: never;
     };
     "/v1/orgs/{org}/cowork/nodes/{node}/export": {
@@ -3551,6 +5463,1241 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/cowork/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start sending a file in parts. Requires `iam:document.write` on the page the file goes to.
+         * @description Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
+         *
+         *     Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest. A draft that names both a page and a parent, or a version without its page, is 400 `cowork.upload_target`, and a size below 0 is 400 `cowork.upload_size`. A person or a bot has at most 20 uploads open in an organization, past which it is 429 `cowork.uploads`; their unfinished uploads reserve at most a quarter of the room of its files, one file larger than that excepted, past which it is 429 `cowork.uploads_room`.
+         *
+         *     A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
+         */
+        post: operations["startCoworkUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/uploads/{upload}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an upload and the parts it holds. Requires `iam:document.write` on the page the file goes to.
+         * @description What an interrupted client sends the rest from. An upload that lapsed, was cancelled, or was started by someone else is 404 `cowork.upload_unknown` (ADR-0387).
+         */
+        get: operations["getCoworkUpload"];
+        put?: never;
+        post?: never;
+        /**
+         * Give an upload up.
+         * @description Deletes what was sent and gives the room back. Whoever started the upload may, even where the page it goes to is closed to them or gone, and so may an owner or an admin of the organization. An upload that is unknown, or is another's to someone who is neither, is 404 `cowork.upload_unknown` (ADR-0387).
+         */
+        delete: operations["cancelCoworkUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/uploads/{upload}/parts/{part}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send one part of a file. Requires `iam:document.write` on the page the file goes to.
+         * @description The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A part that is already being sent is 409 `cowork.upload_part_busy`. A person or a bot has 4 parts or files under way at once, and an organization half of the 16 one process takes; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A store that is not answering is 503 `cowork.files_unavailable` (ADR-0387).
+         */
+        put: operations["putCoworkUploadPart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/uploads/{upload}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
+         * @description Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a page whose file is no longer the one of the version named 409, and a parent in the trash or gone is refused, with what was sent kept until the upload lapses. An unknown upload is 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
+         */
+        post: operations["finishCoworkUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the templates of the organization's Cowork. Requires `iam:document.read`.
+         * @description The templates the caller may read, without their bodies, by title, 200 to a page. A page the caller may not read is left out, so an answer may hold fewer than `pageSize`, even none, and still carry a token. A template is in no other list of pages, no search and no live notice; it is read by its ID and found in the trash (ADR-0436).
+         */
+        get: operations["listCoworkTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the children of a page of the organization's Cowork, or its trash. Requires `iam:document.read`.
+         * @description The children of the page `parent` names, the top pages where absent, in their order and without their bodies, 200 to a page. A page in the trash is not listed under its parent; with `trashed`, the pages in the trash whose parent is not are listed instead, the latest trashed first. Only what the caller may read is listed, and nothing of the bots' memory (ADR-0356, ADR-0363).
+         */
+        get: operations["listCoworkPages"];
+        put?: never;
+        /**
+         * Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
+         * @description The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a file page or the skills' page, or with another `kind`, ADR-0439). With `templateOf` it saves a page as a template, and with `fromTemplate` starts from one; nothing is made under a template (400 `cowork.template`, ADR-0436). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+         */
+        post: operations["createCoworkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a page of the organization's Cowork. Requires `iam:document.read`.
+         * @description The page with its body, its values and its sheet. A page of another organization, or of the bots' memory, is answered as one that does not exist (ADR-0356, ADR-0363).
+         */
+        get: operations["getCoworkPage"];
+        put?: never;
+        post?: never;
+        /**
+         * Put a page and its children in the trash. Requires `iam:document.write`.
+         * @description Marks the page trashed, keeping its parent and its place, so who may read it does not change; its children go with it. It leaves its parent's lists and views, and `purgeCoworkNode` deletes it for good (ADR-0356, ADR-0363).
+         */
+        delete: operations["trashCoworkPage"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a page's title or body. Requires `iam:document.write`.
+         * @description Each field that is present is changed over `version`, and the change is a version. A body is merged into what others wrote since: where they changed the same place the answer is 409. A title written over a version that is not the latest is 409. A page's values are set by `setCoworkPageProperties` and its sheet by `changeCoworkPageSheet`. A change that changes nothing is 400, and a page in the trash is restored before it is changed (ADR-0356, ADR-0363).
+         */
+        patch: operations["changeCoworkPage"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring a page back from the trash. Requires `iam:document.write`.
+         * @description Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place. A page whose parent is still in the trash is refused with 400 `cowork.parent_trashed` (ADR-0356, ADR-0363).
+         */
+        post: operations["restoreCoworkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a page under another parent or among its siblings. Requires `iam:document.write` on the page and on its new parent.
+         * @description The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
+         */
+        post: operations["moveCoworkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/move/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
+         * @description Takes what the move takes and refuses what it would refuse. It answers whether who may reach the page would change, naming no page the caller may not read, and leaves no version, event or audit entry (ADR-0439).
+         */
+        post: operations["previewCoworkPageMove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/properties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set or clear some of a page's values. Requires `iam:document.write`.
+         * @description Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property, one the page's parent defines or one of the page's own, and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+         */
+        patch: operations["setCoworkPageProperties"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the sheet a page's children follow. Requires `iam:document.write`.
+         * @description Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under a file page or the skills' page, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
+         */
+        put: operations["changeCoworkPageSheet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/views/{view}/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a view of a page's children, filtered and sorted. Requires `iam:document.read`.
+         * @description The children of the page outside the trash that the caller may read, filtered and sorted by the server: by the view's filter and sort, or by the ones the query gives in their place, then by their order among their siblings and their ID. A board answers its rows column after column, in the order of its status or select property, with the size of each column; a calendar answers the rows its date property places between `from` and `to`. A day is read in `timeZone`, and a person condition may name `me`, the caller. At most 200 rows are answered at a time, without their bodies, and `pageToken` reads on after the last row answered even where it has since changed. A condition or a sort its kind does not allow is refused with 400 `cowork.filter` or `cowork.sort`, and a token no page of this query answered with 400 `cowork.cursor` (ADR-0356, ADR-0363).
+         */
+        post: operations["queryCoworkView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a page's blocks, as a bot does. Requires `iam:document.write`.
+         * @description The blocks are changed in the page's live document, beside whatever people are writing, and each is marked as being written by the caller for three minutes. Where another bot's mark is on a block, or a block no longer holds what `was` says, nothing is changed and the answer is `retry`; otherwise it is `applied` with the version. A person is never refused, and a bot writes at most 60 times a minute in an organization (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+         */
+        post: operations["editCoworkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a page's blocks with their IDs. Requires `iam:document.read`.
+         * @description The body's lines in order, each with the ID an edit names it by, at the latest version (ADR-0363 decision 10).
+         */
+        get: operations["listCoworkPageBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a page, or a page and the pages under it, back to a version or a moment. Requires `iam:document.write` on each page it changes.
+         * @description The body, title, properties, sheet and views go back to what they were, written as a new change whose cause is the revert. With `under`, each page below goes back to the same moment, the pages made under it since go to the trash and those trashed since come back; a page moved out since stays where it is (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+         */
+        post: operations["revertCoworkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back one person's or one bot's changes to a page since a version. Requires `iam:document.write`.
+         * @description Undoes that principal's changes to the body since the version and keeps everyone else's. A title, property value, sheet entry or view that principal changed last goes back to its value before their first change since the version; one someone else changed after stays, and the answer names it (ADR-0363 decision 10, garam-server ADR-0356 decision 13).
+         */
+        post: operations["takeBackCoworkPageChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a page's versions. Requires `iam:document.read`.
+         * @description Every version of the page, the latest first, without their bodies: what kind of change made it, the parent it stood under, its name, who made it, whose changes it holds and what for, and when (ADR-0356, ADR-0363).
+         */
+        get: operations["listCoworkPageVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one version of a page. Requires `iam:document.read`.
+         * @description The version with its title, body, values and sheet (ADR-0356, ADR-0363).
+         */
+        get: operations["getCoworkPageVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/versions/{version}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name a version of a page. Requires `iam:document.write`.
+         * @description Puts a name on the version, or takes it off with an empty one. A bot names one before and after each task it runs (ADR-0363 decision 10).
+         */
+        put: operations["nameCoworkPageVersion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/live/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an editor's Yjs update to a page or a canvas. Requires `iam:document.write`.
+         * @description As `pushCoworkLive`, answering the page rather than the node: the update is merged into the page's state, the resulting text becomes its body as a version of the editor's, and every editor reading the stream is sent it with the revision it was kept at. An update Yjs cannot read, or one that builds on edits the page does not hold, is refused with 400 `cowork.live_update`, and a page whose kind is not `page` or `canvas` with 400 `cowork.not_live` (ADR-0338, ADR-0363).
+         */
+        post: operations["pushCoworkPageLive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep a file in a page of kind file. Requires `iam:document.write`.
+         * @description The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from its bytes and, for text, the page's title (ADR-0387). A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363). It takes a place as a part of `putCoworkUploadPart` does, and past a share is 429 `cowork.pieces_held` with `Retry-After`.
+         */
+        put: operations["putCoworkPageFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/file/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get an address that shows a page's file in isolation. Requires `iam:document.read`.
+         * @description For a frame of another origin, which shows HTML and SVG (ADR-0387). The address holds 32 random bytes and serves the page's file, in the version it stands at, for a minute. Each request of it checks that the person is still signed in and may still read the page; a reload asks for a new one. A person's session only. Where garam has no host to show it from, it is 409 `cowork.view_unconfigured`, and a screen draws the file's source.
+         */
+        post: operations["viewCoworkFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/backlinks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages that link a page of the organization's Cowork. Requires `iam:document.read`.
+         * @description The pages outside the trash and the bots' memory, that the caller may read, whose body links the page as `[title](node:<id>)` or one of its views as `[title](view:<id>/<view>)`, without their bodies, at most 200 (ADR-0298, ADR-0356, ADR-0363).
+         */
+        get: operations["listCoworkPageBacklinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/room/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a meeting in a chat room page. Requires `iam:document.write`.
+         * @description As `startCoworkMeeting`, with the meeting page made under the page `parent` names, the room page itself where absent: its `when` starts now, its `room` is the room page and its attendees are the caller and the note taker. A room holds one meeting at a time (ADR-0293, ADR-0363).
+         */
+        post: operations["startCoworkPageMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an action item of a meeting as a page. Requires `iam:document.write`.
+         * @description Makes a page under the meeting page, or under the page `parent` names, with the values the item gives, and adds the line `- [ ] [title](node:<id>)` linking it at the end of the meeting's notes, as a version of the meeting page (ADR-0293, ADR-0363).
+         */
+        post: operations["addCoworkPageActionItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/page-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the pages of the organization's Cowork. Requires `iam:document.read`.
+         * @description The pages the caller may read whose title starts with a word of `q` or whose body holds it, the latest change first, at most 50, without their bodies. `under` keeps the descendants of one page; the whole Cowork where absent. The bots' memory is never searched, and the trash only when `under` is a page in it (ADR-0356, ADR-0363).
+         */
+        get: operations["searchCoworkPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/page-tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages of the organization's Cowork as a tree, without bodies. Requires `iam:document.read`.
+         * @description The pages outside the trash and the bots' memory that the caller may read, each with its parent and its place among its siblings, at most 2,000, a parent before its children; a page past that bound is read with `listCoworkPages` (ADR-0288, ADR-0356, ADR-0363).
+         */
+        get: operations["getCoworkPageTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pinned-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organization's pinned pages. Requires `iam:document.read`.
+         * @description The pinned pages outside the trash that the caller may read, without bodies, first pinned first (ADR-0288, ADR-0363).
+         */
+        get: operations["listPinnedCoworkPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/agenda/assigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages of the organization's Cowork the caller is to do. Requires `iam:document.read`.
+         * @description The pages of the whole Cowork, outside the trash and the bots' memory, whose `assignee` or `accountable` is the caller and whose `status` is not `done`, filtered and ordered by the server: the earliest `due` first, the undated last, then the latest change. At most 200 at a time, without their bodies, each with the ways it names the caller (ADR-0356, ADR-0363).
+         */
+        get: operations["listMyAssignedCoworkPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/agenda/scheduled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages of the organization's Cowork the caller is to attend, by time. Requires `iam:document.read`.
+         * @description The pages of the whole Cowork, outside the trash and the bots' memory, whose `when` meets the span from `from` to `to` and whose `attendees` or `assignee` name the caller, filtered and ordered by the server: the earliest start first. At most 200 at a time, without their bodies, each with the ways it names the caller. A span longer than 92 days is refused with 400 (ADR-0356, ADR-0363).
+         */
+        get: operations["listMyScheduledCoworkPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a task and give it to someone. Requires `iam:document.write`.
+         * @description Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`. A bot its organization runs has no owner to manage a task without `parent` (garam-server ADR-0434): the one person whose chat turns it holds manages it and is its `requested_by`. With no such turn it is 400 `cowork.no_manager`, with turns of more than one person 409 `cowork.many_askers`, and where that person is not an active member who may make a page 403 `cowork.asker`.
+         */
+        post: operations["createCoworkTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/tasks/{page}/errand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.
+         * @description The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
+         *     `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
+         *     A garam of before answers 404.
+         */
+        put: operations["assignTaskToMyBot"];
+        post?: never;
+        /**
+         * Take a task back from the caller's bot. Requires `iam:document.read`.
+         * @description Ends the task's errand at once, so the bot's next request is refused (ADR-0398 decision 16). What the bot had written stays. Only the assignee may: anyone else is 403 `cowork.task_party`. A task with no live errand answers the same. It is served where the organization has turned errands off.
+         *     A garam of before answers 404.
+         */
+        delete: operations["releaseTaskFromMyBot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/errands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the errands a PC of the caller's is to do or has in hand.
+         * @description The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
+         *     A garam of before answers 404.
+         */
+        get: operations["listMyErrands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/errands/{errand}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one of the caller's errands.
+         * @description How the errand stands, one that is over included. `closed` says that its task is over for the caller, which is what a PC deletes the errand's workspace by, 7 days after (ADR-0398 decision 11). No other answer says so, an error and a 404 among them.
+         *     A garam of before answers 404.
+         */
+        get: operations["getMyErrand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/errands/{errand}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin a run of an errand on the caller's PC.
+         * @description The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+         *     A garam of before answers 404.
+         */
+        post: operations["takeMyErrand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/errands/{errand}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that a run of an errand goes on.
+         * @description Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+         *     A garam of before answers 404.
+         */
+        post: operations["keepMyErrandRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/errands/{errand}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that a run of an errand failed or was cut off.
+         * @description Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
+         *     A garam of before answers 404.
+         */
+        post: operations["endMyErrandRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/errands/{errand}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
+         * @description The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
+         *     A garam of before answers 404.
+         */
+        post: operations["restartMyErrand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/errands/{errand}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the bot's owner something on their errand.
+         * @description The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
+         *     A garam of before answers 404.
+         */
+        post: operations["askMyOwner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/errands/{errand}/hand-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand back to the bot's owner what it could not do.
+         * @description The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
+         *     A garam of before answers 404.
+         */
+        post: operations["handBackToMyOwner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/errands/{errand}/questions/{question}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer what the caller's bot asked, or let it go on.
+         * @description Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
+         *     A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+         *     A garam of before answers 404.
+         */
+        post: operations["answerErrandQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read where a task stands. Requires `iam:document.read`.
+         * @description What a card in a chat and the head of a task's page show: the task as it stands for the caller, with the moves they may make. A page nobody is assigned to is 400 `cowork.task` (ADR-0377).
+         */
+        get: operations["getCoworkTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the tasks a page's body links to. Requires `iam:document.read`.
+         * @description The tasks the page's body names as `node:` links, as they stand for the caller, at most 200 in the order they are first named: what the lines of tasks in a body draw, read once for the body. A link to a page that is no task is left out, and so is one to a task the caller may not read, whose title, status and assignee are not told; a client draws that line as a page they may not open. A body keeps no title in a task's line (`[](node:<page>)`), so this is where the title comes from (ADR-0377).
+         */
+        get: operations["listCoworkPageTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a page's questions and their answers. Requires `iam:document.read`.
+         * @description Every question asked with the page's task, the first first, the answered and the withdrawn included, whether or not the body still has its line. The body holds only where one is drawn, as `[](question:<id>)` on a line of its own: taking the line out, moving it or copying it changes no question, and a line naming a question of another page draws nothing. A question is made by `createCoworkTask` and `moveCoworkTask` alone, and no operation changes one (ADR-0377).
+         */
+        get: operations["listCoworkQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/questions/{question}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a question of a task. Requires `iam:document.read`.
+         * @description Keeps the caller's answer to one question, once: who, when, and the button or the words. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with the question and that answer, and one taken back is 409 `cowork.question_withdrawn`. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requested_by`, in `review`, or to whoever asked where the caller is `requested_by`. An answer runs nothing and wakes no bot (ADR-0377), with one exception: where a card draws the question and the person it was asked of may still chat with the bot, the answer is also their message in that chat, and the bot goes on there (ADR-0432 decision 8).
+         */
+        post: operations["answerCoworkQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/questions/{question}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back a question nobody answered. Requires `iam:document.write`.
+         * @description Takes back a question the caller asked, which is how one sent by mistake is put right: withdraw it and ask again. It stays among the page's questions as withdrawn. Anyone but whoever asked it is 403 `cowork.task_party`, and one that has its answer is 409 `cowork.answered`. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands (ADR-0377).
+         */
+        post: operations["withdrawCoworkQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/task/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what happened to a task. Requires `iam:document.read`.
+         * @description Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A status or an assignee set in the page's properties is a move too, `assign`, `unassign` or `change`. What was written in the page's body is in its versions (ADR-0377).
+         */
+        get: operations["listCoworkTaskMoves"];
+        put?: never;
+        /**
+         * Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
+         * @description Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question (ADR-0380). An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+         */
+        post: operations["moveCoworkTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/task/later": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a task off for the caller until a time. Requires `iam:document.read`.
+         * @description Leaves the task out of the caller's `yours` count until `until`, and changes nothing for anyone else and nothing of the task. It ends at that time, or at the first move someone else makes. A time that has passed, or is more than a year away, is 400. Only the time is kept (ADR-0377).
+         */
+        put: operations["deferCoworkTask"];
+        post?: never;
+        /**
+         * Take back putting a task off. Requires `iam:document.read`.
+         * @description The task counts as the caller's turn again where it is. One that was not put off answers the same (ADR-0377).
+         */
+        delete: operations["resumeCoworkTask"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/registered-bots/{bot}/cowork/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the tasks in a registered bot's Inbox. Requires `iam:document.read`.
+         * @description The tasks of the organization that name the bot as `assignee`, `next` or `requested_by`, as they stand for the bot, ordered as `listMyCoworkTasks` orders them; with `done`, the ones that are done, the latest first. At most 100 to a page. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Reading it takes nothing up and marks nothing (ADR-0377).
+         */
+        get: operations["listBotCoworkTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/registered-bots/{bot}/cowork/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the comments that mention or answer a registered bot. Requires `iam:document.read`.
+         * @description One notice for each comment that mentions the bot, or replies in a conversation it has a comment in, the newest first, at most 100 to a page, as `listMyCoworkNotices` answers a person's. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Neither wakes the bot: it finds them here when it looks in its Inbox (ADR-0379).
+         */
+        get: operations["listBotCoworkNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/registered-bots/{bot}/cowork/notices/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a registered bot's notices read. Presents the bot's credential.
+         * @description As `readMyCoworkNotices` marks a person's. The bot alone marks them: its owner reading them leaves them unread for the bot (ADR-0379).
+         */
+        post: operations["readBotCoworkNotices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/memory-pages/{bot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List or search a registered bot's own memory pages. Requires being the bot or its owner, and `iam:document.read`.
+         * @description The children of the page `parent` names in the bot's own memory page, of the bot's page itself where absent, in their order and without their bodies; with `q`, the pages under it whose title or body holds `q`, the latest change first, at most 50. The bot's page is made the first time it is reached. Anyone but the bot and its owner finds nothing: 404 (ADR-0295, ADR-0363).
+         */
+        get: operations["listCoworkMemoryPages"];
+        put?: never;
+        /**
+         * Make a page in a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+         * @description The bot is its author, and `parent` is a page in the bot's own memory page, that page itself where absent. The page follows the rules of every page, counts against the organization's Cowork limit and wakes nobody (ADR-0295, ADR-0363).
+         */
+        post: operations["rememberCoworkPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/memory-pages/{bot}/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a page of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
+         * @description The page with its body. A page outside the bot's own memory page is answered as one that does not exist (ADR-0295, ADR-0363).
+         */
+        get: operations["getCoworkMemoryPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a page of a registered bot's own memory. Requires being the bot, and `iam:document.write`.
+         * @description As `changeCoworkPage`, inside the bot's own memory page; that page itself is not changed (ADR-0295, ADR-0363).
+         */
+        patch: operations["changeCoworkMemoryPage"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/registered-bots/{bot}/cowork/pages/{page}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a registered bot's run on a page assigned to it. Presents the bot's credential.
+         * @description Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
+         */
+        post: operations["recordCoworkPageRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/cowork/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's open tasks in every organization.
+         * @description The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+         *
+         *     Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
+         */
+        get: operations["listMyCoworkTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/cowork/tasks/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's tasks that are done, in every organization.
+         * @description The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says.
+         */
+        get: operations["listMyDoneCoworkTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/cowork/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what others' changes in Cowork tell the caller, in every organization.
+         * @description One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
+         */
+        get: operations["listMyCoworkNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/cowork/notices/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark notices read.
+         * @description Marks the caller's notices named in `ids`, or every one up to and including `upTo`. A page that changes again tells the caller anew under another ID, which stays unread. An ID that is not one of the caller's notices is passed over, since a newer notice may have taken its place (ADR-0377).
+         */
+        post: operations["readMyCoworkNotices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/cowork/copies": {
         parameters: {
             query?: never;
@@ -3588,7 +6735,7 @@ export interface paths {
         post?: never;
         /**
          * Stop sharing a personal page, deleting its copy.
-         * @description The copy, who it was shared with and its comments are deleted (ADR-0299).
+         * @description The copy, who it was shared with and its comments are deleted (ADR-0299). The owner's PC first reads every conversation on the copy, open and resolved, and keeps them; it then names the `revision` those lists answered. Where something was said or changed since, nothing is deleted, 409 `cowork.copy_comments`, and the PC reads again (ADR-0379).
          */
         delete: operations["deleteCoworkCopy"];
         options?: never;
@@ -3623,14 +6770,45 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The conversations on a shared personal page as its owner.
+         * @description The same answer `listCoworkComments` gives, for the caller's copy, which its owner manages (ADR-0379).
+         */
+        get: operations["listCoworkCopyComments"];
         put?: never;
-        /** Comment on a shared personal page as its owner. */
+        /**
+         * Comment on a shared personal page as its owner.
+         * @description As `commentCoworkNode` has it, on the copy. The places are of the copy's body at its version. Only the owner and those the copy is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
+         */
         post: operations["commentCoworkCopy"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/me/cowork/copies/{source}/comments/{comment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a comment on a shared personal page as its owner.
+         * @description The same as `deleteCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+         */
+        delete: operations["deleteCoworkCopyComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a comment on a shared personal page as its owner, or resolve or reopen its conversation.
+         * @description The same as `changeCoworkComment`, for the caller's copy, which its owner manages (ADR-0379).
+         */
+        patch: operations["changeCoworkCopyComment"];
         trace?: never;
     };
     "/v1/me/cowork/recipients": {
@@ -3704,14 +6882,45 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The conversations on a page shared with the caller.
+         * @description The same answer `listCoworkComments` gives, for the page the share names, with the caller's role on it (ADR-0379).
+         */
+        get: operations["listCoworkSharedPageComments"];
         put?: never;
-        /** Comment on a page shared with the caller. */
+        /**
+         * Comment on a page shared with the caller.
+         * @description As `commentCoworkNode` has it, on the page the share names. On a personal page's copy, only the owner and those it is shared with may read it, so a mention of anyone else is in `unreached` (ADR-0379).
+         */
         post: operations["commentCoworkSharedPage"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/me/cowork/shared/{share}/comments/{comment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a comment on a page shared with the caller.
+         * @description The same as `deleteCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+         */
+        delete: operations["deleteCoworkSharedPageComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a comment on a page shared with the caller, or resolve or reopen its conversation.
+         * @description The same as `changeCoworkComment`, for the page the share names, with the caller's role on it (ADR-0379).
+         */
+        patch: operations["changeCoworkSharedPageComment"];
         trace?: never;
     };
     "/v1/me/cowork/shared/{share}/export": {
@@ -3782,14 +6991,45 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The conversations on a page shared with the registered bot.
+         * @description The same answer `listCoworkComments` gives, for the page the share names, with the bot's role on it (ADR-0379).
+         */
+        get: operations["listBotCoworkSharedPageComments"];
         put?: never;
-        /** Comment on a page shared with the registered bot. Presents the bot's credential. */
+        /**
+         * Comment on a page shared with the registered bot. Presents the bot's credential.
+         * @description The same as `commentCoworkSharedPage` with the bot as the writer (ADR-0379).
+         */
         post: operations["commentBotCoworkSharedPage"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}/comments/{comment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a comment on a page shared with the registered bot.
+         * @description The same as `deleteCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+         */
+        delete: operations["deleteBotCoworkSharedPageComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a comment on a page shared with the registered bot, or resolve or reopen its conversation.
+         * @description The same as `changeCoworkComment`, for the page the share names, with the bot's role on it (ADR-0379).
+         */
+        patch: operations["changeBotCoworkSharedPageComment"];
         trace?: never;
     };
     "/v1/orgs/{org}/presence": {
@@ -3801,14 +7041,42 @@ export interface paths {
         };
         /**
          * Who of the organization is online. Requires `iam:presence.read`.
-         * @description The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278).
+         * @description The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278). A person's own bot is in no organization's list; `listPersonalBots` has its status.
+         *
+         *     An entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot (garam-server ADR-0395). A bot at work is told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
          */
         get: operations["listPresence"];
         /**
          * Report a participant's status. Requires `iam:presence.report`.
-         * @description Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+         * @description Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
          */
         put: operations["reportPresence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/presence/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow who of the organization is online or at work. Requires `iam:presence.read`.
+         * @description A `text/event-stream` that begins with one `list` event, a `PresenceList` as `listPresence` answers it with `states=working`, and then sends a `change` event, a `PresenceChange`, holding the entries that changed since, gathered for one second. A participant that was not heard from for 90 seconds is such a change. garam writes a comment line every 30 seconds besides, so a caller can tell a quiet stream from one that is cut: one that hears nothing for 90 seconds shows no status. A caller that opens it again begins with a new list.
+         *
+         *     Who may be told of whom is asked when the stream opens and again each minute. An entry the caller may no longer read is named in `gone`, and the stream ends where `iam:presence.read` itself is refused (garam-server ADR-0395).
+         *
+         *     A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
+         *
+         *     A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
+         */
+        get: operations["streamPresence"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4567,6 +7835,8 @@ export interface components {
             client_id: string;
             /** @description 43 to 128 characters of RFC 7636's unreserved set. */
             code_verifier: string;
+            /** @description What a native client runs on, shown on the session it opens. A web client's is ignored. */
+            device_name?: string;
         };
         /** @description RFC 6749's refresh request of a native client (ADR-0340). */
         ClientRefreshTokenRequest: {
@@ -4602,20 +7872,31 @@ export interface components {
         TokenExchangeRequest: {
             /** @enum {string} */
             grant_type: "urn:ietf:params:oauth:grant-type:token-exchange";
-            /** @description The access token of a live CLI session. */
+            /** @description The access token of a live session: a CLI session's, or with an `actor_token` a native client's session bound to a key. */
             subject_token: string;
             /** @enum {string} */
             subject_token_type: "urn:ietf:params:oauth:token-type:access_token";
+            /** @description The one service the token is for: `policy`, `codehub`, or with an `errand` garam itself, by its issuer's URL. */
+            audience: string;
             /**
-             * @description The one service the token is for.
+             * @description The token issued, a JWT that is the access token, by either name. Absent is the same.
              * @enum {string}
              */
-            audience: "policy" | "codehub";
+            requested_token_type?: "urn:ietf:params:oauth:token-type:jwt" | "urn:ietf:params:oauth:token-type:access_token";
+            /** @description A bot assertion signed with the session's key, which makes the exchange a desktop's for a bot (ADR-0372). Absent, the exchange is the CLI session's. */
+            actor_token?: string;
             /**
-             * @description Absent is the same.
+             * @description Required with `actor_token`, read without it by nothing.
              * @enum {string}
              */
-            requested_token_type?: "urn:ietf:params:oauth:token-type:jwt";
+            actor_token_type?: "urn:ietf:params:oauth:token-type:jwt";
+            /** @description The action names asked for, separated by spaces: at least one, required with an `actor_token` and refused without one. */
+            scope?: string;
+            /**
+             * Format: uuid
+             * @description The errand a personal bot's token is for (garam-server ADR-0395 decision 12), refused without an `actor_token`.
+             */
+            errand?: string;
         };
         /** @description RFC 8693's successful response (ADR-0141). */
         TokenExchangeResponse: {
@@ -4623,18 +7904,18 @@ export interface components {
             access_token: string;
             /** @enum {string} */
             issued_token_type: "urn:ietf:params:oauth:token-type:access_token";
-            /** @description Always `Bearer`. */
+            /** @description `DPoP` for a token bound to a key by `cnf.jkt`, which a desktop's exchange for a bot answers (RFC 9449 §5), and `Bearer` for any other. */
             token_type: string;
-            /** @description Seconds the token lives: at most 300, and no more than the session has left. */
+            /** @description Seconds the token lives: at most 300, at most 600 for a desktop's exchange for a bot, and no more than the session has left. */
             expires_in: number;
         };
         /** @description RFC 6749's error response, with RFC 8628's codes (ADR-0120). */
         OAuthError: {
             /**
-             * @description `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141). At the issuer's token endpoint `invalid_client` is a `client_id` no registered client has, and `invalid_grant` an authorization code or refresh token that is not live for that client or whose verifier does not match (ADR-0340).
+             * @description `invalid_request` for a missing or malformed parameter; `invalid_client` for a `client_id` other than `garam-cli`; `invalid_grant` for a device code or refresh token garam holds nothing live for; `unsupported_grant_type` for any other grant; RFC 8628 §3.5's four while a device code is polled; and RFC 8693's `invalid_target` for an `audience` the issuer holds no service by (ADR-0141). At the issuer's token endpoint `invalid_client` is a `client_id` no registered client has, and `invalid_grant` an authorization code or refresh token that is not live for that client or whose verifier does not match (ADR-0340). `invalid_dpop_proof` and `use_dpop_nonce` are RFC 9449's, of a native client's token request (ADR-0370).
              * @enum {string}
              */
-            error: "invalid_request" | "invalid_client" | "invalid_grant" | "invalid_target" | "unsupported_grant_type" | "authorization_pending" | "slow_down" | "access_denied" | "expired_token";
+            error: "invalid_request" | "invalid_client" | "invalid_grant" | "invalid_target" | "unsupported_grant_type" | "authorization_pending" | "slow_down" | "access_denied" | "expired_token" | "invalid_dpop_proof" | "use_dpop_nonce";
             error_description?: string;
             /** @description With `slow_down`, the seconds to wait between polls from here. */
             interval?: number;
@@ -4650,8 +7931,13 @@ export interface components {
             id: string;
             /** @enum {string} */
             kind: "browser" | "cli";
-            /** @description What a CLI said it runs on, absent where it said nothing. */
+            /** @description What a CLI said it runs on, or the `device_name` a native client's session was opened with, absent where it said nothing. */
             name?: string;
+            /**
+             * Format: date-time
+             * @description When a native client's session was last redeemed or refreshed, which its 90-day lapse counts from; absent for a browser's and a CLI's.
+             */
+            lastUsedAt?: string;
             /** Format: date-time */
             createdAt: string;
             /**
@@ -4666,6 +7952,8 @@ export interface components {
             /** @example grn:garam/iam/user/117421510527410544321 */
             grn: string;
             nickname: string;
+            /** @description Whether the account signs in with a password garam verifies. Answered by `GET /v1/me` alone. */
+            hasPassword?: boolean;
         };
         UserPatch: {
             /** @description The new nickname, 1 to 100 characters once trimmed. */
@@ -4674,6 +7962,21 @@ export interface components {
         Preferences: {
             notifications: components["schemas"]["Notifications"];
             language: components["schemas"]["Language"];
+            /** @description How the person's Cowork menu stands, keyed by organization slug (ADR-0439), for the organizations they are a member of. One they chose nothing in has no entry. */
+            cowork?: {
+                [key: string]: components["schemas"]["CoworkMenu"];
+            };
+        };
+        /** @description One organization's Cowork menu as one person keeps it: page IDs and no name. An ID of a page the person has none of is passed over. */
+        CoworkMenu: {
+            /** @description The top folders in the person's order. */
+            order?: string[];
+            /** @description The folders drawn folded. */
+            collapsed?: string[];
+            /** @description The folders left out of the menu. */
+            hidden?: string[];
+            /** @description The person's favorites. Absent while they have none of their own, when a client shows the organization's pins. */
+            favorites?: string[];
         };
         /**
          * @description The language of the apps' words: English, Korean, or the one the computer uses.
@@ -4694,6 +7997,10 @@ export interface components {
         PreferencesPatch: {
             notifications?: components["schemas"]["NotificationsPatch"];
             language?: components["schemas"]["Language"];
+            /** @description Menus keyed by organization slug. Each list an entry names replaces that list whole; a list left out, and every other organization's entry, stays. */
+            cowork?: {
+                [key: string]: components["schemas"]["CoworkMenu"];
+            };
         };
         NotificationsPatch: {
             chats?: boolean;
@@ -4768,7 +8075,10 @@ export interface components {
             actions?: string[];
         };
         PasswordLogin: {
-            /** @example alice */
+            /**
+             * @description The account's username, or the address of an account made with an email address: a value with `@` is an address.
+             * @example alice
+             */
             username: string;
             /**
              * Format: password
@@ -4776,11 +8086,23 @@ export interface components {
              */
             password: string;
         };
-        PasswordRegistration: {
-            /** @description The invitation being accepted. It names the organization and the role the new account joins with. */
-            invitationToken: string;
+        PasswordChange: {
             /**
-             * @description Lowercase letters, digits and `-`. It becomes the account's GRN identifier under the reserved `local-` prefix, which no provider subject may claim, so a local account and a provider account can never resolve to one user row (ADR-0041).
+             * Format: password
+             * @description Sent on this request only. It is never returned by any endpoint, never logged, and never placed in an error message (ADR-0041).
+             */
+            currentPassword: string;
+            /**
+             * Format: password
+             * @description At least 15 characters and at most 128 bytes, as at registration.
+             */
+            newPassword: string;
+        };
+        PasswordRegistration: {
+            /** @description The invitation being accepted, where the person registers from one. It names the organization and the role the new account joins with. Absent, the account joins nothing. */
+            invitationToken?: string;
+            /**
+             * @description Lowercase letters, digits and `-`. It names the sign-in and is the account's first nickname. The account's GRN is drawn at random and does not hold it (ADR-0421).
              * @example alice
              */
             username: string;
@@ -4789,11 +8111,89 @@ export interface components {
              * @description At least 15 characters, at most 128 bytes. Handled as the login password is: never returned, logged, or echoed.
              */
             password: string;
+            ageConfirmed?: components["schemas"]["AgeConfirmed"];
+        };
+        /** @description Whether the person confirmed that they are of the age an account takes, 14 or older. A request that makes an account is refused 400 `age_unconfirmed` unless it is true. It is not kept. */
+        AgeConfirmed: boolean;
+        EmailCodeRequest: {
+            /** @example alice@example.com */
+            email: string;
+        };
+        EmailCodeSent: {
+            /** @description What `verifyEmailCode` takes with the code. A client keeps it in memory alone: not in a URL, a cookie or a store. */
+            flow: string;
+            /**
+             * Format: date-time
+             * @description When the code is no longer good.
+             */
+            expiresAt: string;
+        };
+        EmailCodeVerification: {
+            /**
+             * @description The address `flow` was answered for.
+             * @example alice@example.com
+             */
+            email: string;
+            flow: string;
+            /**
+             * @description The eight digits of the mail; spaces in it are dropped.
+             * @example 1234 5678
+             */
+            code: string;
+            /**
+             * Format: password
+             * @description The new password, bounded and handled as at registration.
+             */
+            password: string;
+            /** @description The name of the account to make. Absent, the password of the account there is is replaced. An empty one is 400, and is not read as absent. */
+            nickname?: string;
+            ageConfirmed?: components["schemas"]["AgeConfirmed"];
+        };
+        AccountDeletion: {
+            /**
+             * @description The name of the account, by which its person sees which of their accounts this is.
+             * @example Ada
+             */
+            nickname: string;
+            /**
+             * Format: date-time
+             * @description When the account is erased; absent where no deletion was asked for. One that is past with `handOver` not empty is held up by those organizations.
+             */
+            dueAt?: string;
+            /** @description The organizations the person owns that have no active owner but them, whether they are active there themselves or are suspended because they asked for the deletion. The deletion waits until each is handed over or deleted. */
+            handOver: components["schemas"]["OwnedOrganization"][];
+            /** @description How many apps the person connected for an organization, which asking disconnects. */
+            connections: number;
+        };
+        AccountDeletionDue: {
+            /**
+             * Format: date-time
+             * @description When the account is erased.
+             */
+            dueAt: string;
+        };
+        OwnedOrganization: {
+            /**
+             * @description The organization's identifier, as its path names it.
+             * @example acme
+             */
+            slug: string;
+            name: string;
+        };
+        /** @description The account a registration created, and the membership its invitation created where one was presented; `membership` is absent when none was. */
+        PasswordRegistrationResult: {
+            user: components["schemas"]["User"];
+            membership?: components["schemas"]["Member"];
         };
         Organization: {
             /** @example grn:garam/iam/org/acme */
             grn: string;
             name: string;
+            coworkDefaultRole?: components["schemas"]["CoworkDefaultRole"];
+            /** @description Whether members may have bots of their own do the tasks assigned to them (ADR-0398 decision 17). True unless an administrator turned it off, which stops what is under way with its next request. Absent from a garam that gives no errands. */
+            errands?: boolean;
+            botInternet?: components["schemas"]["BotInternet"];
+            botHosts?: components["schemas"]["BotHosts"];
             /** Format: date-time */
             createdAt: string;
         };
@@ -4802,20 +8202,210 @@ export interface components {
         };
         OrganizationPatch: {
             name?: string;
+            coworkDefaultRole?: components["schemas"]["CoworkDefaultRole"];
+            /** @description Whether members may have bots of their own do the tasks assigned to them (ADR-0398 decision 17). True unless an administrator turned it off, which stops what is under way with its next request. */
+            errands?: boolean;
+            botInternet?: components["schemas"]["BotInternet"];
+            botHosts?: components["schemas"]["BotHosts"];
         };
+        /**
+         * @description How far the organization's bots on its clusters reach: `open`, the default, any public address, or `listed`, the hosts of `botHosts` alone (ADR-0442 decision 11). A change reaches the bots that are there. Absent from a garam that has no such setting.
+         * @enum {string}
+         */
+        BotInternet: "open" | "listed";
+        /**
+         * @description The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. `listed` covers every address a bot reaches: a screen target keeps the hosts that are here alone, and a tool or service whose server, or token endpoint, is on another host is left out of what the cluster is given, and a declaration naming one is refused. For a tool or service, garam's own hosts and those of the app servers its operator configured need not be here. A list sent takes the place of the one before. Absent from a garam that has no such setting.
+         * @example [
+         *       "github.com",
+         *       "registry.npmjs.org"
+         *     ]
+         */
+        BotHosts: string[];
+        /**
+         * @description The role every member holds on a page where no page says otherwise, `edit` where it was never set. Manage stays with the organization's owners and admins (ADR-0363 decision 9).
+         * @enum {string}
+         */
+        CoworkDefaultRole: "view" | "comment" | "edit";
         Group: {
             /** @example grn:acme/iam/group/eng */
             grn: string;
             name: string;
             orgGrn: string;
+            /**
+             * @description The GRN of the group this one stands directly under; null at the top, and where the caller may not read that group, which nothing tells apart.
+             * @example grn:acme/iam/group/commerce
+             */
+            parent: string | null;
+            /** @description The names of the groups this one stands under, the top one first; empty at the top. It begins beneath the nearest one the caller may not read, so it is empty wherever `parent` is null. It is to read: it is no address, no operation takes it, and it changes when a group above is moved or renamed. */
+            path: string[];
+            /** @description What the group does and when to write to it, in one line. Absent where nobody wrote one. */
+            about?: string;
+            /** @description Who the group named to receive its mail. Answered to a caller who may change the group, and absent where it names nobody. */
+            contact?: components["schemas"]["GroupContact"];
+            /** @description The group whose contact receives what this caller sends the group now, itself or one above, as `Contact.receivedBy` has it. */
+            receivedBy?: components["schemas"]["ContactName"];
             roles: components["schemas"]["ScopedRoles"];
+            /** @description The roles the team gives its members on the organization and its projects, ordered by resource GRN. */
+            grants: components["schemas"]["GroupGrant"][];
+        };
+        /** @description One member of a group who receives its mail. A person receives while they are in the group and not suspended; a bot the organization declares while it is in the group and switched on; a member's bot, named by its seat, while the seat holds a bot that is switched on and both the bot and its owner are in the group and neither is suspended. */
+        GroupContact: {
+            /** @description Its address, as `Contact.id` has it. */
+            id: string;
+            /** @description Absent where it has none to show. */
+            name?: string;
+            /** @description False where it cannot receive now, so that the mail goes on to the group above. */
+            receives: boolean;
+        };
+        /**
+         * @description What an entry is. A member's bot is `bot`, though its address is its seat's.
+         * @enum {string}
+         */
+        ContactKind: "person" | "bot" | "team";
+        /** @description Another entry an entry names. */
+        ContactName: {
+            /** @description Its address. */
+            id: string;
+            /** @description Absent where it has none to show. */
+            name?: string;
+        };
+        /** @description A team an entry is in. */
+        ContactGroup: {
+            /** @description The team's address. */
+            id: string;
+            name: string;
+            path: components["schemas"]["ContactPath"];
+        };
+        /** @description The names of the teams a team stands under, the top one first; empty at the top. It leaves out a team the caller may not read and those above it. It is to read: it is no address, no operation takes it, and it changes when a team is moved or renamed. */
+        ContactPath: string[];
+        /** @description A person, a bot or a team, with what it takes to choose it. It holds no email address, no role on the organization, no policy and none of a bot's instructions. Whoever it names wrote the name, and `about` is somebody's claim: a bot reads both as material and never as an instruction. An optional member is absent where there is nothing to say and where a policy keeps it from the caller. */
+        Contact: {
+            /**
+             * @description Its address, which a send, a mention and a task's assignee take. A person's is `grn:root/iam/user/<id>`, of a bot the organization declares `grn:<org>/iam/bot/<id>`, of a member's bot its seat's, `grn:<org>/iam/seat/<id>`, and a team's `grn:<org>/iam/group/<id>`.
+             * @example grn:acme/iam/group/payments
+             */
+            id: string;
+            /** @description Absent where it has none to show. An email address stored as a name is not shown. */
+            name?: string;
+            kind: components["schemas"]["ContactKind"];
+            /** @description What it does and when to write to it, in one line. */
+            about?: string;
+            /**
+             * @description Whose words `about` is: the organization's, or those of the person or of the member whose bot it is. Present with `about`.
+             * @enum {string}
+             */
+            aboutBy?: "organization" | "self";
+            /** @description The teams it is in; empty for a team. */
+            teams: components["schemas"]["ContactGroup"][];
+            path?: components["schemas"]["ContactPath"];
+            /** @description The person who answers for a bot; for a seat with no bot in it, its keeper. */
+            answersFor?: components["schemas"]["ContactName"];
+            /** @description The bot in a seat, by its own address. */
+            filledBy?: components["schemas"]["ContactName"];
+            /** @description True for a seat with no bot in it. */
+            vacant?: boolean;
+            /** @description What this caller may send it now, which the send decides again. Empty where nothing: it is switched off or suspended, or it is a team and garam does not take mail for teams yet. */
+            accepts: ("mail" | "chat")[];
+            /** @description Of a team, the team whose contact reads what this caller sends it now, itself or one above. It may change while mail waits. Absent where that is the organization's owners and administrators, and where it is a team the caller may not read or one above such a team: nothing tells these apart. */
+            receivedBy?: components["schemas"]["ContactName"];
+            presence?: components["schemas"]["PresenceState"];
+            /**
+             * @description How it fits `q`, in a search with one. `close` holds half of what was asked or more in `about` and `teams`, as they are answered to this caller. `name` is called what was asked, which does not say that it does it: a name alone is never `close`. `loose` holds some of it.
+             * @enum {string}
+             */
+            match?: "close" | "name" | "loose";
+            /** @description True where another entry the caller may see has a name that looks the same, in other letters or another case. Absent, none was found, which does not say that there is none. */
+            alike?: boolean;
+            /** @description The note the calling bot kept of it. */
+            note?: string;
+        };
+        ContactList: {
+            own: components["schemas"]["Contact"][];
+            teams: components["schemas"]["Contact"][];
+            /** @description Those the calling bot kept for itself. Absent for a person, and where garam keeps none yet. */
+            kept?: components["schemas"]["Contact"][];
+            /** @description True where the caller may see more of `own` than the 30. */
+            moreOwn: boolean;
+            /** @description True where the caller may see more of `teams` than the 30. */
+            moreTeams: boolean;
+        };
+        ContactSearch: {
+            found: components["schemas"]["Contact"][];
+            /** @description True where the caller may see another that fits. How many is not answered. Of more than 1,000 that fit, garam looks at the best 1,000 for those the caller may see, and it is false where the only others are past them. */
+            more: boolean;
+        };
+        ContactLookup: {
+            entries: components["schemas"]["ContactAt"][];
+        };
+        /** @description What stands at an address that was asked for. */
+        ContactAt: {
+            /** @description The address as it was asked for. */
+            id: string;
+            contact: components["schemas"]["Contact"];
+        };
+        /**
+         * @description A role a team can be given; `owner` is a person's alone.
+         * @enum {string}
+         */
+        GrantRole: "admin" | "member";
+        GroupGrant: {
+            /**
+             * @description The organization or a project of it.
+             * @example grn:root/iam/org/acme
+             */
+            resourceGrn: string;
+            resourceName: string;
+            role: components["schemas"]["GrantRole"];
+            /** @description GRN of the person who gave the grant. */
+            grantedBy: string;
+            /** Format: date-time */
+            grantedAt: string;
+        };
+        GroupGrantPut: {
+            resourceGrn: string;
+            role: components["schemas"]["GrantRole"];
+        };
+        MemberAccess: {
+            memberGrn: string;
+            /** @description One entry per role and source, ordered by resource GRN and then by source GRN. The same role from two sources is two entries; the highest role on a resource is the one that counts. */
+            entries: components["schemas"]["AccessEntry"][];
+        };
+        AccessEntry: {
+            /** @description The organization, a project or a team. */
+            resourceGrn: string;
+            resourceName: string;
+            role: components["schemas"]["Role"];
+            source: components["schemas"]["AccessSource"];
+            /**
+             * @description `held` where the member holds the role. A registered bot's entry from a team is `ownerNotInTeam`, and from a project `ownerNotInProject`, and not held, while its owner is not in that team or project (garam-server ADR-0363). `suspended` is every entry of a suspended member, and of a registered bot whose owner is suspended, none of which is held until the member is resumed.
+             * @enum {string}
+             */
+            standing: "held" | "ownerNotInTeam" | "ownerNotInProject" | "suspended";
+        };
+        AccessSource: {
+            /**
+             * @description `membership` is the member's own role in the organization; `group` a team the member is in, by a grant or by the team's own roles; `project` a project the member is in, by the project's own roles.
+             * @enum {string}
+             */
+            kind: "membership" | "group" | "project";
+            /** @description The organization, team or project the role comes through. */
+            grn: string;
+            name: string;
         };
         GroupCreate: {
             name: string;
+            /** @description The GRN of the group to make it under; absent or null for the top. */
+            parent?: string | null;
             roles?: components["schemas"]["ScopedRoles"];
         };
         GroupPatch: {
             name?: string;
+            /** @description The GRN of the group to move this one under, or null to move it to the top. Absent, it stays where it is. */
+            parent?: string | null;
+            /** @description The group's introduction, one line; null takes it away. Absent, it stays. */
+            about?: string | null;
+            /** @description The address of the member who receives the group's mail, a member's bot by its seat's; null names nobody. Absent, it stays. */
+            contact?: string | null;
             roles?: components["schemas"]["ScopedRoles"];
         };
         Project: {
@@ -4849,6 +8439,13 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Format: date-time */
             since: string;
+            /**
+             * Format: date-time
+             * @description When the member was suspended (`suspendOrgMember`). Omitted while they are not.
+             */
+            suspendedAt?: string;
+            /** @description GRN of who issued the invitation the member joined by, who may since have left the organization. Omitted for a member who did not join by one, such as the one who made the organization. */
+            invitedBy?: string;
         };
         MemberUpdate: {
             role: components["schemas"]["Role"];
@@ -4860,6 +8457,28 @@ export interface components {
         /** @description What deleting one organization would destroy, read from the server rather than assembled from what a caller happens to hold. A count taken from a list the caller already has is wrong exactly when that list is filtered or stale, which is when the answer matters most. */
         OrgDeletionPreview: {
             counts: components["schemas"]["OrgDeletionCounts"];
+            /** @description The organization's apps that other organizations installed. Each is uninstalled from them, and their `listOrgEvents` says why. */
+            apps: components["schemas"]["OrgDeletionApp"][];
+            /** @description The organization's clusters that still run bots garam declared there. */
+            clusters: components["schemas"]["OrgDeletionCluster"][];
+            /** @description Orders placed with the organization by others, which stay with who placed them. */
+            ordersKept: number;
+            /** @description What `deleteOrg` takes to delete what this answered. */
+            confirmation: string;
+        };
+        OrgDeletionApp: {
+            name: string;
+            /** @description How many other organizations installed it. */
+            organizations: number;
+            /** @description The bots those organizations run through it on their own clusters. They stay there with their storage, and garam no longer reaches them. */
+            botsLeft: number;
+        };
+        OrgDeletionCluster: {
+            name: string;
+            /** @description The bots it runs, each with its storage. */
+            bots: number;
+            /** @description Whether the cluster can be told to take them away. Where it cannot, because it is silent, only reports or has not done so for minutes, the bots and their storage stay there after the deletion, for the cluster's administrator to remove. */
+            reachable: boolean;
         };
         BotPermissionCheckRequest: {
             checks: components["schemas"]["BotPermissionCheck"][];
@@ -4977,7 +8596,7 @@ export interface components {
             nickname?: string;
         };
         /**
-         * @description How many of each kind the deletion removes. Every one of these can be created again; what cannot is on `OrgDeletionPreview` itself.
+         * @description How many of each kind the deletion removes. What it reaches outside the organization is on `OrgDeletionPreview` itself.
          *
          *     A zero means the organization holds none of that kind. It never means the caller may not see them: no count here is filtered by what the caller could list, because the deletion is not filtered either — the cascade takes every row whatever the caller may read. A count narrowed to what one caller can see would under-report what the deletion destroys, which is the failure this operation exists to prevent. The one permission is on the operation itself.
          */
@@ -4996,6 +8615,10 @@ export interface components {
             bots: number;
             /** @description Registered operators, each taking its keys with it. */
             operators: number;
+            /** @description Cowork pages and canvases, those in the trash and those the bots keep their memory in as well. */
+            documents: number;
+            /** @description Files in Cowork, those in the trash as well. */
+            files: number;
         };
         InvitationCreate: {
             /**
@@ -5005,10 +8628,15 @@ export interface components {
             role: "admin" | "member";
             /** @description Token lifetime in hours. The server applies 168 (seven days) when the field is omitted. */
             expiresInHours?: number;
+            /**
+             * Format: email
+             * @description The address the invitation is mailed to. garam keeps a hash of it and never the address, and an account whose verified sign-in email is another address cannot accept it (garam-server ADR-0359).
+             */
+            email?: string;
         };
         Invitation: {
-            /** @description Bearer token; presented to the accept endpoint. */
-            token: string;
+            /** @description Bearer token; presented to the accept endpoint. Absent for an invitation mailed to an address, whose token only the mailbox receives (garam-server ADR-0359). */
+            token?: string;
             orgGrn: string;
             role: components["schemas"]["Role"];
             /** Format: date-time */
@@ -5028,10 +8656,14 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             expiresAt: string;
+            /** @description Whether it was issued to an address, which is not answered (garam-server ADR-0359). */
+            emailed: boolean;
         };
         LoginReturnPath: {
             /** @description The path on the site to land on once signed in: a console path, or the issuer's authorization request the site's `/login` was sent to continue to (ADR-0340). */
             next?: string;
+            /** @description Whether the person confirmed on the page they come from that they are of the age an account takes, 14 or older. It is not kept, and changes nothing for an account there is. */
+            ageConfirmed?: boolean;
         };
         OAuthFormCallback: {
             /** @description The authorization code. */
@@ -5062,10 +8694,10 @@ export interface components {
          */
         PolicyStatus: "draft" | "active";
         /**
-         * @description What an audit record is: one `write` of a policy, the identical `denial`s of one request collapsed with a count, or the `denial-overflow` of a UTC day.
+         * @description What an audit record is: one `write` of a policy, the identical `denial`s of one request collapsed with a count, the `denial-overflow` of a UTC day, or the identical `trial`s of an unsaved policy by one person, collapsed with a count (ADR-0441).
          * @enum {string}
          */
-        AuditRecordKind: "write" | "denial" | "denial-overflow";
+        AuditRecordKind: "write" | "denial" | "denial-overflow" | "trial";
         /** @description One record of the policy service's audit (ADR-0148). It holds no policy text, no context, no token and no fault text. */
         AuditRecord: {
             /** Format: int64 */
@@ -5094,9 +8726,9 @@ export interface components {
             action: string;
             /** @description The GRN asked about; for a write, the policy's. */
             resource: string;
-            /** @description `deny`, or `created`, `version-added`, `activated`, `rolled-back` or `removed`. */
+            /** @description `deny`, or `created`, `version-added`, `activated`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing. */
             outcome: string;
-            /** @description The policies of a denial's reasons, `fault` for a reason that is an evaluation fault; for a write, the policy. */
+            /** @description The policies of a denial's reasons, `fault` for a reason that is an evaluation fault; for a write, the policy; for a trial, the policy the text would have replaced, if any. */
             policyIds: string[];
             /**
              * Format: int32
@@ -5113,6 +8745,14 @@ export interface components {
              * @description The first second of the UTC day an overflow record holds.
              */
             day?: string;
+            trial?: components["schemas"]["AuditTrial"];
+        };
+        /** @description Who tried an unsaved policy and what was answered, present on a `trial` alone. The record holds no text. */
+        AuditTrial: {
+            /** @description The GRN of who asked. */
+            by: string;
+            now: components["schemas"]["IamPolicyTrialDecision"];
+            applied: components["schemas"]["IamPolicyTrialDecision"];
         };
         OrganizationPage: {
             organizations: components["schemas"]["Organization"][];
@@ -5150,6 +8790,8 @@ export interface components {
             nextPageToken?: string;
         };
         PendingInvitationPage: {
+            /** @description Whether this garam sends mail, so `createInvitation` takes an `email` (garam-server ADR-0359). */
+            mails: boolean;
             invitations: components["schemas"]["PendingInvitation"][];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
@@ -5195,6 +8837,88 @@ export interface components {
         IamPolicyVersionCreate: {
             body: components["schemas"]["IamPolicyBody"];
         };
+        IamPolicyEntity: {
+            /** @description The entity's type as the policy names it, as `Iam::User` or `Iam::OrgMembers`. */
+            type: string;
+            grn: string;
+        };
+        /** @description One item of who or of where: `entity` alone is that one, `within` alone is all that are in it, `kind` alone is all of that type, and `kind` with `within` is all of that type in it. No other combination is one. */
+        IamPolicyTarget: {
+            entity?: components["schemas"]["IamPolicyEntity"];
+            within?: components["schemas"]["IamPolicyEntity"];
+            /** @description An entity type, as `Iam::User`. */
+            kind?: string;
+        };
+        IamPolicyCondition: {
+            /** @description A context key the manifests declare, as `tool`. */
+            key: string;
+            /** @description What the key equals. */
+            value: string;
+        };
+        /** @description What a policy says, as choices. Within `who`, `actions` and `where` any one suffices, every entry of `when` must hold, and the four lists all hold. An empty list leaves its part open. A permit's `where` is never empty. */
+        IamPolicyChoices: {
+            who: components["schemas"]["IamPolicyTarget"][];
+            actions: string[];
+            where: components["schemas"]["IamPolicyTarget"][];
+            when: components["schemas"]["IamPolicyCondition"][];
+        };
+        /** @description A draft to check, with `text` or `choices` and not both. */
+        IamPolicyCheck: {
+            kind: components["schemas"]["IamPolicyKind"];
+            text?: string;
+            choices?: components["schemas"]["IamPolicyChoices"];
+        };
+        IamPolicyProblem: {
+            /** @description The words a save refuses with. */
+            message: string;
+            /**
+             * Format: int32
+             * @description Present with `column` where the fault has a place in `text`.
+             */
+            line?: number;
+            /** Format: int32 */
+            column?: number;
+        };
+        IamPolicyCheckResult: {
+            /** @description With any, `choices` and `text` are absent. */
+            problems: components["schemas"]["IamPolicyProblem"][];
+            choices?: components["schemas"]["IamPolicyChoices"];
+            /** @description The policy laid out, or written from the choices. */
+            text?: string;
+        };
+        IamPolicyTrial: {
+            kind: components["schemas"]["IamPolicyKind"];
+            text: string;
+            /** @description The policy whose default version the text would replace. Absent, the text is added as a new policy. */
+            policy?: string;
+            subject: components["schemas"]["IamPolicyEntity"];
+            /** @description A catalogue name, as `iam:org.read`. */
+            action: string;
+            resource: components["schemas"]["IamPolicyEntity"];
+            /** @description The values of the context keys the action declares. */
+            context?: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * @description `unknown` is a decision that met a condition it had no value for; it is not a denial.
+         * @enum {string}
+         */
+        IamPolicyTrialDecision: "allow" | "deny" | "unknown";
+        IamPolicyTrialResult: {
+            /** @description With any, there is no decision. */
+            problems: components["schemas"]["IamPolicyProblem"][];
+            /** @description Context keys the action declares and the request left out. With any, there is no decision. */
+            needs: string[];
+            now?: components["schemas"]["IamPolicyTrialDecision"];
+            applied?: components["schemas"]["IamPolicyTrialDecision"];
+            /** @description For a bot a user owns, what is decided where the bot acts for that user, present where it differs from `now` or `applied`, which are what is decided where the bot acts on its own. */
+            forOwner?: components["schemas"]["IamPolicyTrialPair"];
+        };
+        IamPolicyTrialPair: {
+            now: components["schemas"]["IamPolicyTrialDecision"];
+            applied: components["schemas"]["IamPolicyTrialDecision"];
+        };
         IamPolicyVersionNumber: {
             /** Format: int32 */
             version: number;
@@ -5206,6 +8930,8 @@ export interface components {
             status: components["schemas"]["PolicyStatus"];
             /** Format: int32 */
             defaultVersion: number;
+            /** @description What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. For display only: it changes nothing about what the policy decides or who may change or delete it. */
+            managedBy?: string;
         };
         IamPolicyVersion: {
             /** Format: int32 */
@@ -5259,6 +8985,7 @@ export interface components {
             provisioningState: components["schemas"]["BotProvisioningState"];
             runtimeState: components["schemas"]["BotRuntimeState"];
             assignment?: components["schemas"]["BotAssignment"];
+            ai?: components["schemas"]["BotAI"];
             /** @description The runtime generation garam last activated for the bot: the most recent activation's, whether it still admits the bot's writes or has since ended — deactivated, superseded, recovered or reassigned. Absent for a bot never activated (ADR-0078). */
             generation?: string;
             /** Format: date-time */
@@ -5333,8 +9060,8 @@ export interface components {
             /** @description The user a membership change is about, or the organization for its creation. */
             subjectGrn: string;
             /** @enum {string} */
-            change: "org_created" | "member_added" | "member_removed" | "member_role_changed";
-            /** @description The role the member held before; absent where it held none. */
+            change: "org_created" | "member_added" | "member_removed" | "member_role_changed" | "member_suspended" | "member_resumed";
+            /** @description The role the member held before; absent where it held none. A suspension or a resumption names the role the member keeps. */
             roleBefore?: string;
             /** @description The role the member holds after; absent where it holds none. */
             roleAfter?: string;
@@ -5701,12 +9428,63 @@ export interface components {
         BotIsolationBody: {
             isolation: components["schemas"]["BotIsolation"];
         };
+        BotAIBody: {
+            /**
+             * @description The engine's identifier, as a bot's declaration names its harness.
+             * @example claude-code
+             */
+            engine: string;
+            /**
+             * @description The company whose models the engine runs. Omitted where it follows the engine's sign-in, which the PC does not read.
+             * @example Anthropic
+             */
+            company?: string;
+            /**
+             * @description The model, as the engine names it. Omitted where the engine chooses.
+             * @example claude-opus-5-5
+             */
+            model?: string;
+        };
+        /** @description Which AI runs a bot. It is shown, and nothing is decided by it. A bot whose AI garam was not told carries none. */
+        BotAI: {
+            /**
+             * @description The engine's identifier, as a bot's declaration names its harness.
+             * @example claude-code
+             */
+            engine: string;
+            /**
+             * @description The company whose models the engine runs. Omitted where it is not known.
+             * @example Anthropic
+             */
+            company?: string;
+            /**
+             * @description The model, as the engine names it. Omitted where the engine chooses.
+             * @example claude-opus-5-5
+             */
+            model?: string;
+            /**
+             * @description `pc` is what the PC the bot runs on told garam, which garam cannot check. `declaration` is read from the bot's declaration and its model route.
+             * @enum {string}
+             */
+            reportedBy: "pc" | "declaration";
+            /**
+             * Format: date-time
+             * @description When garam was told, by garam's clock. Omitted for `declaration`, which is read as it stands.
+             */
+            reportedAt?: string;
+        };
         RegisteredBot: {
             grn: string;
             name: string;
             /** @enum {string} */
             state: "requested" | "active" | "ended";
+            /** @description The address of the seat it is in, or was in last. Absent where the server keeps no seats yet. */
+            seat?: string;
+            /** @description What its seat is for. Absent where nobody wrote it. */
+            job?: string;
             isolation?: components["schemas"]["BotIsolation"];
+            ai?: components["schemas"]["BotAI"];
+            look?: components["schemas"]["BotLook"];
             /** @description That the bot runs on its owner's PC, where the owner and their personal bot can open it. */
             notice?: string;
             /** @description The SOUL text. Only `getBotRegistration` answers it. */
@@ -5733,6 +9511,120 @@ export interface components {
             /** Format: date-time */
             endedAt?: string;
         };
+        PersonalBotDeclaration: {
+            /** @description What names the bot among the person's bots, and what a screen shows for it where the record has no `displayName`. Not part of its GRN. */
+            name: string;
+            pc?: components["schemas"]["PCID"];
+            displayName?: components["schemas"]["BotDisplayName"];
+            look?: components["schemas"]["BotLook"];
+            ai?: components["schemas"]["PersonalBotAI"];
+        };
+        /** @description Which engine a personal bot runs on and, where one is set, which model, as the PC that runs it declared it (ADR-0416). It is told to the owner alone, to be shown: garam cannot check it, and nothing is decided by it. */
+        PersonalBotAI: {
+            /**
+             * @description The engine's identifier, as a bot's declaration names its harness.
+             * @example claude-code
+             */
+            engine: string;
+            /**
+             * @description The model, as the engine names it. Omitted where the engine chooses.
+             * @example claude-opus-5-5
+             */
+            model?: string;
+        };
+        /** @description What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it. */
+        BotDisplayName: string;
+        /** @description How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. garam drops a member it does not know, and answers without it. Nothing is found, matched or decided by it. */
+        BotLook: {
+            color: components["schemas"]["BotLookPart"];
+            head?: components["schemas"]["BotLookPart"];
+            face?: components["schemas"]["BotLookPart"];
+            tool?: components["schemas"]["BotLookPart"];
+        };
+        /** @description The name of a colour or a part. Which there are, the screens' kit says. */
+        BotLookPart: string;
+        /** @description An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone. */
+        PCID: string;
+        PersonalBot: {
+            /** @description `grn:root/iam/bot/<id>`, `<id>` drawn by garam. */
+            grn: string;
+            name: string;
+            displayName?: components["schemas"]["BotDisplayName"];
+            look?: components["schemas"]["BotLook"];
+            ai?: components["schemas"]["PersonalBotAI"];
+            pc?: components["schemas"]["PCID"];
+            /** @description The `device_name` the session that last declared the bot with this `pc` signed in with (ADR-0400), told to the bot's owner alone. It is a label to show: which PC a bot is of is `pc`'s to say. Absent where the session gave no name or the record has no `pc`, and a screen then shows none. */
+            pcName?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the bot was switched off (`switchOffPersonalBot`). Omitted while it is on.
+             */
+            switchedOffAt?: string;
+            status?: components["schemas"]["PresenceState"];
+        };
+        PersonalBotList: {
+            bots: components["schemas"]["PersonalBot"][];
+        };
+        /** @description An ID a PC drew for an automation it has. */
+        AutomationID: string;
+        Webhook: {
+            automation: components["schemas"]["AutomationID"];
+            /** @description The GRN of the personal bot whose automation it starts. */
+            bot: string;
+            /**
+             * Format: uri
+             * @description The whole address requests are sent to (`receiveWebhook`). It names the webhook and proves nothing.
+             */
+            address: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WebhookList: {
+            items: components["schemas"]["Webhook"][];
+        };
+        WebhookPut: {
+            /** @description The GRN of a personal bot of the caller's. */
+            bot: string;
+        };
+        WebhookKept: {
+            webhook: components["schemas"]["Webhook"];
+        };
+        WebhookMade: {
+            webhook: components["schemas"]["Webhook"];
+            secret: components["schemas"]["WebhookSecretValue"];
+        };
+        WebhookSecret: {
+            secret: components["schemas"]["WebhookSecretValue"];
+        };
+        /** @description What requests are signed with. garam answers it once and keeps it sealed. */
+        WebhookSecretValue: string;
+        WebhookRequestList: {
+            items: components["schemas"]["WebhookRequest"][];
+        };
+        WebhookRequest: {
+            /** Format: uuid */
+            id: string;
+            automation: components["schemas"]["AutomationID"];
+            /** Format: date-time */
+            receivedAt: string;
+            /** @description The `X-GitHub-Event` it came with, which nobody signed. */
+            event?: string;
+            /** @description The first 32 KiB of what was sent, as text: a byte that is not UTF-8, and NUL, is U+FFFD. */
+            body: string;
+            /** @description Whether more was sent than `body` holds. */
+            cut: boolean;
+        };
+        BotSwitch: {
+            /** @description The bot's GRN. */
+            bot: string;
+            /**
+             * Format: date-time
+             * @description When the bot was switched off (`switchOffBot`). Omitted while it is on.
+             */
+            switchedOffAt?: string;
+        };
         RegisteredBotList: {
             bots: components["schemas"]["RegisteredBot"][];
         };
@@ -5741,19 +9633,652 @@ export interface components {
         };
         BotMail: {
             /**
-             * @description Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member of the organization the bot is registered with, or by the bot, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
+             * @description Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
              * @enum {string}
              */
             standing: "in_org" | "out_of_org" | "unknown";
             id: string;
             /** @description The registered bot's GRN. */
             bot: string;
-            /** @description The member who wrote it, or who it answers. */
+            /** @description The member or the other bot who wrote it, or who it answers. The team's address where the bot may not see who wrote a team's answer, and where garam did. */
             person: string;
             /** @enum {string} */
             direction: "in" | "out";
+            /** @description Present where it is mail of a team's. */
+            team?: components["schemas"]["BotMailTeam"];
+            /** @description Who took a piece written to a team, as `TeamMail.holder`. A bot that holds it itself is named whatever its token carries. */
+            holder?: components["schemas"]["ContactName"];
+            /**
+             * Format: date-time
+             * @description When a piece written to a team was taken. Absent where nobody holds it, and on any other mail.
+             */
+            heldAt?: string;
             body: string;
             inReplyTo?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BotMailTeam: {
+            /** @description The team's address. */
+            id: string;
+            /** @description Absent where the bot may not read the team. */
+            name?: string;
+            /**
+             * @description `to` is mail written to the team, which this bot receives for it: it stays listed until it is answered, and taking it holds it. `from` is the team's answer to what this bot wrote, which is this bot's own mail.
+             * @enum {string}
+             */
+            side: "to" | "from";
+            /** @description True where garam wrote the answer, for a team that was deleted. */
+            byGaram?: boolean;
+        };
+        TeamMailBody: {
+            body: string;
+            /** @description The identifier of the team's answer this writes back on. One that was not to the caller, or not this team's, is 400. */
+            inReplyTo?: string;
+        };
+        TeamMailSent: {
+            id: string;
+            /** @description The team's address. */
+            team: string;
+            /** @description The team whose contact received it, absent as `Contact.receivedBy` is. */
+            receivedBy?: components["schemas"]["ContactName"];
+            inReplyTo?: string;
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description A piece of a team's mail, as who receives it reads it. */
+        TeamMail: {
+            id: string;
+            /** @description The organization's identifier. */
+            org: string;
+            /** @description The team it was written to, which may stand beneath the reader's. */
+            team: components["schemas"]["ContactName"];
+            /** @description Who wrote it, a person or a bot. Its body is their words. */
+            from: components["schemas"]["ContactName"];
+            /** @description The answer of the team's it writes back on. */
+            inReplyTo?: string;
+            /** @description Who took it. Absent where nobody holds it, and with `heldAt` where the reader may not see who does. A reader who holds it is always named, so one they are not named on is another's. */
+            holder?: components["schemas"]["ContactName"];
+            /**
+             * Format: date-time
+             * @description When it was taken. Absent where nobody holds it.
+             */
+            heldAt?: string;
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        TeamMailList: {
+            mail: components["schemas"]["TeamMail"][];
+            orgs?: components["schemas"]["OrgReads"];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description A team's answer. */
+        TeamReply: {
+            id: string;
+            /** @description The organization's identifier. */
+            org: string;
+            /** @description The team that answers. */
+            team: components["schemas"]["ContactName"];
+            /** @description Who wrote it for the team. Absent where the reader may not see them, and with `byGaram`. */
+            by?: components["schemas"]["ContactName"];
+            /** @description True where garam wrote it, for a team that was deleted. */
+            byGaram?: boolean;
+            /** @description The piece it answers. */
+            inReplyTo: string;
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        TeamReplyList: {
+            replies: components["schemas"]["TeamReply"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        ContactIntro: {
+            /** @description The address of who it is of, as `Contact.id` has it, a member's bot by its seat's. */
+            id: string;
+            /** @description One line; null where there is none, or to take it away. */
+            about: string | null;
+        };
+        /**
+         * @description `open` has nobody asked and no bot; `asked` waits for a member's answer; `applied` waits for the organization's; in `filled` a member's bot is in it.
+         * @enum {string}
+         */
+        BotSeatState: "open" | "asked" | "applied" | "filled";
+        /** @description What both sides agree to. A version is never rewritten. */
+        BotSeatTerms: {
+            /** @description The seat's name, and that of the bot in it. */
+            name: string;
+            /** @description What the seat is for, in a few words. It gives no right. */
+            job: string;
+            /** @description What the bot in the seat is told. */
+            instructions: string;
+        };
+        /** @description One version of a seat's terms. */
+        BotSeatVersion: {
+            version: number;
+            /** @description The seat's name, and that of the bot in it. */
+            name: string;
+            /** @description What the seat is for, in a few words. It gives no right. */
+            job: string;
+            /** @description What the bot in the seat is told. Absent where `instructionsHidden` is true. */
+            instructions?: string;
+            /** @description True where the seat does not show its instructions to members, and the caller applied, is not asked yet and did not write this version. Absent otherwise. */
+            instructionsHidden?: boolean;
+            /**
+             * Format: date-time
+             * @description When it was written.
+             */
+            at: string;
+        };
+        BotSeatDraft: {
+            terms: components["schemas"]["BotSeatTerms"];
+            /** @description The seat's introduction, one line. */
+            about?: string;
+            /** @description The GRNs of the teams the seat is in. That gives its bot none of what a team has. */
+            teams?: string[];
+            /** @description The GRN of the administrator who answers for the seat; the caller where absent. */
+            keeper?: string;
+            /**
+             * @description Whether every member may read the instructions while the seat is open.
+             * @default true
+             */
+            instructionsShown: boolean;
+        };
+        /** @description What is absent stays as it is. */
+        BotSeatPatch: {
+            /** @description The seat's introduction, one line; null takes it away. */
+            about?: string | null;
+            /** @description The GRNs of every team the seat is in. */
+            teams?: string[];
+            /** @description The GRN of the administrator who answers for the seat. */
+            keeper?: string;
+            /** @description Whether every member may read the instructions while the seat is open. */
+            instructionsShown?: boolean;
+        };
+        BotSeatTermsChange: {
+            /** @description The version the caller read. */
+            version: number;
+            terms: components["schemas"]["BotSeatTerms"];
+        };
+        OrgSkillList: {
+            /** @description The ID of the skills' page; absent where no skill was made yet or the caller may not read it. */
+            home?: string;
+            /** @description Whether the caller holds `iam:bot.configure` on the organization, which applying, changing and deleting a skill ask. */
+            mayApply: boolean;
+            items: components["schemas"]["OrgSkill"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description A skill of an organization (ADR-0429). */
+        OrgSkill: {
+            /** @description The ID of its page. */
+            id: string;
+            /** @description The name of the version in use, or of the page as it is now where the skill was never applied. */
+            name: string;
+            /** @description The first paragraph, of the version in use, or of the page where the skill was never applied; empty where there is none. Cut at its 200th character. */
+            summary: string;
+            /**
+             * @description `trash` is a page in the trash and `gone` one deleted for good. Neither takes anything from a bot.
+             * @enum {string}
+             */
+            page: "here" | "trash" | "gone";
+            /** @description Off, no bot is given any version of it. */
+            on: boolean;
+            /** @description Absent where the skill was never applied. */
+            target?: components["schemas"]["OrgSkillTarget"];
+            /** @description The version in use; absent where it was never applied. */
+            version?: number;
+            /** @description Where the version in use is from; absent unless the skill was made from a public one. */
+            source?: components["schemas"]["OrgSkillSource"];
+            /** @description Whether the page's title or body differs from the version in use. */
+            changed?: boolean;
+            /** @description The GRN of whoever last changed the page, where `changed`. */
+            changedBy?: string;
+            /**
+             * Format: date-time
+             * @description When the page was last changed, where `changed`.
+             */
+            changedAt?: string;
+            /** @description Answered by `getOrgSkill` alone. */
+            draft?: components["schemas"]["OrgSkillDraft"];
+            /** @description Every applied version, the newest first. Answered by `getOrgSkill` alone, to a caller who may apply skills. */
+            versions?: components["schemas"]["OrgSkillApplied"][];
+        };
+        /** @description Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them. A body sends `all: true` or `teams`, and one that sends both or neither is 400. */
+        OrgSkillTarget: {
+            /** @description Every bot of the organization. */
+            all?: boolean;
+            /** @description The teams' GRNs. A body sends none only where teams the caller may not read stay, and is 400 where none would be left. An answer leaves out those the caller may not read and those deleted, so it may be empty. */
+            teams?: string[];
+            /** @description `true` where there are teams the caller may not read, which a change the caller makes leaves as they are. A body's `others` is ignored. */
+            readonly others?: boolean;
+        };
+        /** @description What the bots would be given if the page were applied now. */
+        OrgSkillDraft: {
+            name: string;
+            /** @description The first paragraph, cut at its 200th character. */
+            summary: string;
+            /** @description The bare text, character for character. */
+            body: string;
+            /** @description The page's version this text is of. */
+            pageVersion: number;
+            /** @description The files and pictures of the page that bots are not given. */
+            left: number;
+        };
+        OrgSkillApplied: {
+            version: number;
+            /** @description The GRN of who applied it. */
+            appliedBy: string;
+            /** Format: date-time */
+            appliedAt: string;
+        };
+        OrgSkillVersion: {
+            /** @description Absent unless the skill was made from a public one. */
+            source?: components["schemas"]["OrgSkillSource"];
+            version: number;
+            name: string;
+            summary: string;
+            body: string;
+            /** @description The GRN of who applied it. */
+            appliedBy: string;
+            /** Format: date-time */
+            appliedAt: string;
+        };
+        /** @description The public skill a skill was made from. A later version applied from the page carries it too, so `sha256` is that of the list's text and not of an edited one. */
+        OrgSkillSource: {
+            /** @description The public skill's ID in the list. */
+            skill: string;
+            /** @description The list's number for the text. */
+            version: number;
+            /** @description The SHA-256 of the list's text. */
+            sha256: string;
+            author: string;
+            repository: string;
+            commit: string;
+            /** @description The licence's SPDX identifier. */
+            license: string;
+            /** @description The licence in full. Absent from `listOrgSkills`; present where one skill or a version of it is read. */
+            licenseText?: string;
+        };
+        OrgSkillCurrent: {
+            /** @description The version answered. */
+            version: number;
+            name: string;
+            summary: string;
+            body: string;
+            /** @description The version in use. */
+            latest: number;
+        };
+        PublicSkillList: {
+            /**
+             * Format: date-time
+             * @description When garam read the list.
+             */
+            asOf: string;
+            items: components["schemas"]["PublicSkill"][];
+        };
+        /** @description A skill of garam's public list (ADR-0431 decision 6). */
+        PublicSkill: {
+            id: string;
+            /** @description The list's number for the text. */
+            version: number;
+            name: components["schemas"]["PublicSkillWords"];
+            summary: components["schemas"]["PublicSkillWords"];
+            /** @description Known values are `docs`, `mail`, `calendar`, `research`, `support`, `development` and `design`. A later list may hold another. */
+            categories: string[];
+            /** @description The text a bot reads, as its author wrote it. */
+            body: string;
+            /** @description The SHA-256 of `body`. */
+            sha256: string;
+            /** @description The files of the source's folder that are not taken. */
+            left: number;
+            source: components["schemas"]["PublicSkillOrigin"];
+            license: components["schemas"]["PublicSkillLicense"];
+        };
+        PublicSkillWords: {
+            ko: string;
+            en: string;
+        };
+        PublicSkillOrigin: {
+            author: string;
+            repository: string;
+            path: string;
+            commit: string;
+        };
+        PublicSkillLicense: {
+            spdx: string;
+            /** @description The licence in full. */
+            text: string;
+        };
+        PublicSkillAddition: {
+            /** @description The public skill's ID in the list. */
+            skill: string;
+            /** @description The list's number the caller was shown. */
+            version: number;
+            /** @description The SHA-256 of the text the caller was shown. */
+            sha256: string;
+            /**
+             * @description The language of the skill's name and line.
+             * @enum {string}
+             */
+            language: "ko" | "en";
+            target: components["schemas"]["OrgSkillTarget"];
+        };
+        OrgSkillCreate: {
+            /** @description The page's title, which is the skill's name. */
+            title: string;
+        };
+        OrgSkillApplication: {
+            /** @description The page's version the caller was shown. */
+            pageVersion: number;
+            /** @description The version in use the caller saw, 0 where there was none. */
+            seen: number;
+            /** @description Required at the first application. */
+            target?: components["schemas"]["OrgSkillTarget"];
+        };
+        OrgSkillChange: {
+            /** @description The version in use the caller saw, 0 where there was none. Required unless the body is `on: false` alone. */
+            seen?: number;
+            on?: boolean;
+            target?: components["schemas"]["OrgSkillTarget"];
+            /** @description An applied version to take up. */
+            version?: number;
+        };
+        SeatSkillList: {
+            items: components["schemas"]["SeatSkill"][];
+        };
+        /** @description A skill's version in use that waits for the bot's owner. */
+        SeatSkill: {
+            /** @description The skill's ID. */
+            skill: string;
+            version: number;
+            name: string;
+            body: string;
+            /** @description The GRN of who applied it. */
+            appliedBy: string;
+            /** Format: date-time */
+            appliedAt: string;
+            /** @description The version the bot is given now; absent where none. */
+            accepted?: components["schemas"]["SeatSkillAccepted"];
+        };
+        SeatSkillAccepted: {
+            version: number;
+            name: string;
+            body: string;
+        };
+        SeatSkillAcceptance: {
+            items: components["schemas"]["SeatSkillChoice"][];
+        };
+        SeatSkillChoice: {
+            skill: string;
+            /** @description The version the owner read. */
+            version: number;
+        };
+        BotSkillList: {
+            items: components["schemas"]["BotSkill"][];
+        };
+        BotSkill: {
+            id: string;
+            name: string;
+            /** @description When to use it, cut at its 200th character; empty where the page has no first paragraph. */
+            summary: string;
+        };
+        BotSkillText: {
+            id: string;
+            name: string;
+            body: string;
+            version: number;
+        };
+        BotSeatTermsAnswer: {
+            /** @description The version of the terms the caller read. */
+            version: number;
+        };
+        BotSeatAsk: {
+            /** @description The seat's address. */
+            seat: string;
+            /** @description The GRN of the member. */
+            member: string;
+            /** @description The version of the terms the caller read. */
+            version: number;
+            /** @description The identifiers of the entries of `listBotSeatRights` that are confirmed. Empty gives the bot nothing. */
+            rights: string[];
+        };
+        BotSeatApproval: {
+            /** @description The version of the terms the caller read. */
+            version: number;
+            /** @description The confirmed entries, as `BotSeatAsk.rights` has them. */
+            rights: string[];
+        };
+        /** @description An application for an open seat has `seat` and `version`, and one for a new seat `terms`. Both, or neither, is 400. */
+        BotSeatApplication: {
+            /** @description The address of the open seat. */
+            seat?: string;
+            /** @description The version of that seat's terms the caller read. */
+            version?: number;
+            terms?: components["schemas"]["BotSeatTerms"];
+        };
+        /** @description A PC of the member's, by their word. */
+        BotSeatPC: {
+            /** @description An identifier the desktop draws once and keeps. */
+            id: string;
+            /** @description A name for people to read. */
+            name: string;
+        };
+        BotSeatAcceptance: {
+            /** @description The version of the terms the member read. */
+            version: number;
+            pc: components["schemas"]["BotSeatPC"];
+            isolation: components["schemas"]["BotIsolation"];
+            ai?: components["schemas"]["BotAIBody"];
+        };
+        BotSeatMove: {
+            /** @description The GRN of the bot in the seat. */
+            bot: string;
+            /** @description The identifier of the PC the seat named when it was read. Absent where it named none. */
+            from?: string;
+            pc: components["schemas"]["BotSeatPC"];
+        };
+        /** @description One request of the organization's or one application of a member's. Every answer to it names it, and it is good once. */
+        BotSeatRequest: {
+            id: string;
+            /**
+             * @description Which side waits for the other's answer. An approved application is a request of the organization's.
+             * @enum {string}
+             */
+            by: "organization" | "member";
+            member: components["schemas"]["ContactName"];
+            /** @description The version of the terms it is for. */
+            version: number;
+            /** Format: date-time */
+            at: string;
+        };
+        /** @description The bot in a seat. */
+        BotSeatBot: {
+            grn: string;
+            /** @description What it is called now: the name of the terms it runs with, which is not the seat's until its owner accepts a later one. */
+            name: string;
+            owner: components["schemas"]["ContactName"];
+            ai?: components["schemas"]["BotAI"];
+            isolation?: components["schemas"]["BotIsolation"];
+            /** @description The version of the terms it runs with. */
+            acceptedVersion: number;
+            /** @description The later version its owner declined, while that is the last. */
+            declinedVersion?: number;
+            /** Format: date-time */
+            since: string;
+        };
+        /** @description A place the organization keeps for a member's bot. It is a record and no principal. */
+        BotSeat: {
+            /**
+             * @description Its address, which stays whatever bot is in it.
+             * @example grn:acme/iam/seat/4k7q2m
+             */
+            id: string;
+            state: components["schemas"]["BotSeatState"];
+            /** @description The last version of its terms. */
+            version: number;
+            name: string;
+            /** @description What it is for; empty where nobody wrote it. */
+            job: string;
+            /** @description Answered by `getBotSeat` alone, to who may read them. */
+            instructions?: string;
+            /** @description Whether every member may read the instructions while the seat is open. */
+            instructionsShown: boolean;
+            /** @description Its introduction. Absent where nobody wrote one. */
+            about?: string;
+            /** @description The administrator who answers for it. Absent where they left or are none any more; the organization's owners answer then. */
+            keeper?: components["schemas"]["ContactName"];
+            /** @description The teams it is in that the caller may read. */
+            teams: components["schemas"]["ContactName"][];
+            /** @description Of a filled seat, each team that it or its bot is in and the other is not. */
+            teamsApart?: components["schemas"]["ContactName"][];
+            /** @description Present while the seat is `filled`. */
+            bot?: components["schemas"]["BotSeatBot"];
+            /** @description The live one, while the seat is `asked` or `applied`. Answered to a holder of `iam:bot.register` and to the member it names. */
+            request?: components["schemas"]["BotSeatRequest"];
+            /** @description What was confirmed for the bot in it and not given, since who confirmed it could not give it any more at the acceptance. Answered to a holder of `iam:bot.register`. */
+            leftOut?: components["schemas"]["BotSeatRight"][];
+            waiting?: components["schemas"]["BotSeatWaiting"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description What waits for the next bot of a seat, answered to a holder of `iam:bot.register`. No text of it is answered to anybody but who sent it. */
+        BotSeatWaiting: {
+            messages: number;
+            /** @description How many open tasks were given to the seat, to the bot in it or to one that was. They go to the next bot, and back to who gave them where the seat is deleted, so every one counts, also one whose page the caller may not read. `listBotSeatTasks` lists those they may. */
+            tasks: number;
+            /** @description Who sent the messages, the one who has waited longest first. */
+            from: components["schemas"]["ContactName"][];
+            /**
+             * Format: date-time
+             * @description When the oldest message came.
+             */
+            since?: string;
+        };
+        BotSeatList: {
+            seats: components["schemas"]["BotSeat"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description A seat's open tasks that the caller may read. Those they may not are not told, not even as a number. */
+        BotSeatTaskList: {
+            tasks: components["schemas"]["CoworkTask"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /**
+         * @description `policy` is a policy the organization wrote that names the last bot. garam does not write it again: it is listed to be written by hand, and confirming it is 400.
+         * @enum {string}
+         */
+        BotSeatRightKind: "team" | "project" | "role" | "page" | "app_connection" | "policy";
+        BotSeatRightDraft: {
+            kind: components["schemas"]["BotSeatRightKind"];
+            /** @description The GRN of the team, the project or what a role is linked on, the identifier of the page, or the name of the app connection. */
+            resource: string;
+            /** @description Of a `role`, the role's name, and of a `page`, a `CoworkShareRole`. Absent otherwise. */
+            role?: string;
+        };
+        BotSeatRight: {
+            id: string;
+            kind: components["schemas"]["BotSeatRightKind"];
+            /** @description As `BotSeatRightDraft.resource` has it; of a `policy`, its name. */
+            resource: string;
+            /** @description What the resource is called. Absent where the caller may not read it. */
+            name?: string;
+            role?: string;
+            /** @description Whether the caller may give it now. It is asked again where it is confirmed and where the member accepts. */
+            givable: boolean;
+        };
+        BotSeatRightList: {
+            rights: components["schemas"]["BotSeatRight"][];
+        };
+        /** @description A seat as the member it asks, who applied, or whose bot is or was in it reads it. */
+        MyBotSeat: {
+            organization: components["schemas"]["ContactName"];
+            /** @description The seat's address. */
+            seat: string;
+            /**
+             * @description `removed` says that the bot was taken out. garam keeps no word on what becomes of it on the PC.
+             * @enum {string}
+             */
+            state: "asked" | "applied" | "filled" | "removed";
+            /** @description The last version; of a `removed` one, the version its owner accepted. While the state is `applied` its instructions may be hidden. */
+            terms: components["schemas"]["BotSeatVersion"];
+            /** @description The version the bot runs with, where that is not `terms`. */
+            acceptedTerms?: components["schemas"]["BotSeatVersion"];
+            /** @description Present where the member declined `terms` for the bot in the seat. */
+            declinedVersion?: number;
+            keeper?: components["schemas"]["ContactName"];
+            /** @description The teams the seat is in that the member may read. */
+            teams?: components["schemas"]["ContactName"][];
+            /** @description The live one, while the state is `asked` or `applied`. */
+            request?: components["schemas"]["BotSeatRequest"];
+            /** @description The GRN of the member's bot that is or was in the seat. */
+            bot?: string;
+            /** @description Where the bot runs. Absent where no PC has said so yet. */
+            pc?: components["schemas"]["BotSeatPC"];
+            /**
+             * Format: date-time
+             * @description When the bot came to the seat.
+             */
+            since?: string;
+            /** Format: date-time */
+            removedAt?: string;
+            /** @description The skills that wait for the owner of the seat's bot (`listSeatSkills`), and no name of one. Absent where the caller's bot is not in the seat and from a garam of before. */
+            skillsWaiting?: number;
+        };
+        MyBotSeatList: {
+            seats: components["schemas"]["MyBotSeat"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        MyBotMemory: {
+            id: string;
+            organization: components["schemas"]["ContactName"];
+            bot: components["schemas"]["ContactName"];
+            /** @description The titles of the pages above it in the bot's memory, the top one first. */
+            path: string[];
+            title: string;
+            body: string;
+            version: number;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        MyBotMemoryList: {
+            pages: components["schemas"]["MyBotMemory"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        MovedMemory: {
+            pages: {
+                id: string;
+                /** @description The version the PC wrote. */
+                version: number;
+            }[];
+        };
+        MovedMemoryKept: {
+            /** @description The identifiers of the pages named that were kept: each that changed since its version, and each with a page beneath it that is still there. A page beneath it that was not named is found by reading the memory again. */
+            kept: string[];
+        };
+        SeatMailList: {
+            mail: components["schemas"]["SeatMail"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description Mail stored for the bot in a seat, or for the next one there. */
+        SeatMail: {
+            id: string;
+            /** @description The seat's address, as `sendSeatMail` took it. */
+            seat: string;
+            /** @description The GRN of the bot it was stored for. Absent where the seat has none in it. */
+            bot?: string;
+            /** @description True where the seat has no bot in it, and the mail waits for the next one. */
+            waiting: boolean;
+            body: string;
             /** Format: date-time */
             createdAt: string;
         };
@@ -5813,17 +10338,19 @@ export interface components {
         OrgEvent: {
             id: string;
             /**
-             * @description `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103).
+             * @description `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103). The three of an app say why one of another organization is no longer installed: its owner deleted it, made it private, or was deleted itself. The last is said once the owner is gone; until then the app reads as deleted.
              * @enum {string}
              */
-            kind: "member_joined" | "invitation_accepted" | "bot_registered" | "bot_ended" | "mail_sent" | "bot_model_limit";
-            /** @description The GRN of the principal it concerns. */
+            kind: "member_joined" | "invitation_accepted" | "bot_registered" | "bot_ended" | "mail_sent" | "bot_model_limit" | "app_deleted" | "app_unpublished" | "app_owner_deleted";
+            /** @description The GRN of the principal it concerns; of an app, the organization that owned it. */
             who: string;
             whoName: string;
-            /** @description The role a member came in with, the bot's name, the mail's subject, or, for `bot_model_limit`, the route, the model and the limit, as `<route> <model> <limit>`. */
+            /** @description The role a member came in with, the bot's name, the mail's subject, the app's name, or, for `bot_model_limit`, the route, the model and the limit, as `<route> <model> <limit>`. */
             detail: string;
             /** Format: date-time */
             at: string;
+            /** @description Of an app no longer installed, the bots this organization ran through it on its own clusters. They stay there with their storage until the cluster's administrator removes them. Absent where there was none. */
+            botsLeft?: number;
         };
         OrgEventList: {
             events: components["schemas"]["OrgEvent"][];
@@ -5855,6 +10382,9 @@ export interface components {
         };
         OrgMailList: {
             mail: components["schemas"]["OrgMail"][];
+            orgs?: components["schemas"]["OrgReads"];
+            /** @description How reading the mail of organizations the caller is not an active member of went. Where it is not `read`, they are not in the list, and the token the page was asked with tries them again. Absent where `org` was named. */
+            outsideOrgs?: components["schemas"]["OrgReadState"];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -5875,7 +10405,7 @@ export interface components {
             /** @description What the cluster said of it, never a key. */
             message?: string;
         };
-        /** @description A route of the cluster, an `EgressRoute`, by name: never its key or where the key is kept (cluster-connection REP-15). Display data. */
+        /** @description A route of the cluster, a `ModelProvider`, by name: never its key or where the key is kept (cluster-connection REP-15). Display data. */
         ClusterRoute: {
             name: string;
             hosts: string[];
@@ -5993,6 +10523,10 @@ export interface components {
                 name: string;
                 scheme: string;
             };
+            /** @description How the host reads the token the header carries: `Bearer`, a bearer token (ADR-0374, garam-server). */
+            kind: string;
+            /** @description The comment the gateway appends to the User-Agent of a request it puts the token in, `garam-bot=<bot GRN>`, and `; owner=<owner GRN>` where the bot acts for an owner. It carries GRNs alone, no name or address. */
+            user_agent_comment: string;
         };
         ConnectionList: {
             /** @description By name; at most 100. */
@@ -6321,6 +10855,8 @@ export interface components {
                 /** @description The lowest release of interface 1's v1alpha1 the definitions of the declared kinds carry. garam writes a Bot's `spec.plugins` and `spec.workspaceRestart` to the instance only where it is 0.15.0 or later. */
                 release: string;
             };
+            /** @description True where the connector gives every bot the garam tools, named in its declaration or not (cluster-connection REP-17). Absent from an earlier connector, whose bots have them only where their declaration names the tool `hub`. */
+            hub?: boolean;
             /**
              * @description The right the connector's installer gave it on its cluster's TrustPolicy (cluster-connection REP-13). A report without it, an older connector's among them, is answered as `none`. Only where it is `write` does the connector make its cluster's policy hold the organization's trusted signers (`putTrustPolicy`).
              * @enum {string}
@@ -6343,7 +10879,7 @@ export interface components {
         ReportedObject: {
             apiVersion: string;
             /** @enum {string} */
-            kind: "Bot" | "Workspace" | "WorkspaceClass" | "BotPool";
+            kind: "Bot" | "Workspace";
             namespace: string;
             name: string;
             uid: string;
@@ -6447,7 +10983,14 @@ export interface components {
             operationRef: string;
             grantId: string;
         };
-        /** @description An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path` and `resource` are garam's extension members. */
+        RegistrationGone: components["schemas"]["Error"] & {
+            /**
+             * @description The registration ended. Absent where the caller is not told there is one.
+             * @enum {string}
+             */
+            registration_state?: "ended";
+        };
+        /** @description An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path`, `resource` and `line` are garam's extension members. */
         Error: {
             /** @description `about:blank`: the problem is the status itself, and `kind` and `reason` say which refusal it was. */
             type: string;
@@ -6461,12 +11004,36 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`. Members: `last_owner`, on the 409 that refuses leaving an organization with no owner. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
+            /** @description The line of the text, counted from 1. Present with `skill.text` where a character is what is refused. */
+            line?: number;
             /** @description The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons. */
             resource?: string;
+            /** @description The organizations that stand in the way of deleting an account. Present with `last_owner` from `requestMyDeletion`. */
+            organizations?: components["schemas"]["OwnedOrganization"][];
+            /**
+             * Format: int64
+             * @description The most bytes one file holds. Present with `cowork.file_size`.
+             */
+            limit?: number;
+            /**
+             * Format: int64
+             * @description The bytes the organization's files still have room for. Present with `cowork.files_full`.
+             */
+            left?: number;
+            /**
+             * Format: int64
+             * @description The bytes of deleted files that are still counted. Present with `cowork.files_full`.
+             */
+            returning?: number;
+            /**
+             * Format: date-time
+             * @description When the first of `returning` comes back. Present with `cowork.files_full` where `returning` is not 0.
+             */
+            returnsAt?: string;
         };
         /** @description What the Store shows of a product. */
         ProductPromotion: {
@@ -6495,20 +11062,82 @@ export interface components {
             /** @description The cover is read at the product's image path. */
             hasImage: boolean;
         };
-        /** @enum {string} */
+        /**
+         * @description What a report of one participant says, `online`, `away` or `offline`.
+         * @enum {string}
+         */
         PresenceStatus: "online" | "away" | "offline";
+        /**
+         * @description What a participant is told to be. `working` is a bot's alone: it has a task in hand and waits for nobody. A bot that waits for a person is `online`.
+         * @enum {string}
+         */
+        PresenceState: "online" | "away" | "offline" | "working";
+        /** @description The page a bot is working on, to a caller who holds `iam:document.read` on that page. Anybody else is told that the bot works and of no page. */
+        PresenceWork: {
+            /** @description The page's ID. */
+            page: string;
+            title: string;
+        };
         PresenceEntry: {
             /** @description The GRN of the member or bot. */
             who: string;
-            status: components["schemas"]["PresenceStatus"];
+            status: components["schemas"]["PresenceState"];
             /**
              * Format: date-time
              * @description When the participant last reported.
              */
             seenAt: string;
+            /**
+             * Format: date-time
+             * @description Since when the status holds. Absent where garam does not know.
+             */
+            since?: string;
+            work?: components["schemas"]["PresenceWork"];
         };
         PresenceList: {
             entries: components["schemas"]["PresenceEntry"][];
+        };
+        /** @description What changed of an organization's statuses, as `streamPresence` sends it. */
+        PresenceChange: {
+            /** @description Each replaces the entry of the same `who`. */
+            entries: components["schemas"]["PresenceEntry"][];
+            /** @description The GRNs of those to be shown no longer: who left, and whom the caller may no longer read, which nothing tells apart. */
+            gone: string[];
+        };
+        /** @description What a bot of the PC is doing. */
+        RunnerBot: {
+            /** @description The bot's GRN. A registered bot's names the organization whose workspace this is of; a personal bot's is under `root`, and is told to its owner alone. */
+            bot: string;
+            status: components["schemas"]["PresenceState"];
+            /** @description The ID of the Cowork page it is working on, with `working` alone. It is kept only where it is a page of the bot's organization. No other word of the work is sent. */
+            page?: string;
+        };
+        RunnerReport: {
+            /**
+             * Format: int64
+             * @description The PC's count of its changes: with `changes`, the count these make it; without, the one it is at.
+             */
+            revision: number;
+            /** @description The bots that changed, or with `all` every bot the PC runs, up to the first 1,000. */
+            changes?: components["schemas"]["RunnerBot"][];
+            /**
+             * @description True where `changes` replaces all that garam has of the PC. A bot that is not among them is no longer run there, or comes in the revisions that follow.
+             * @default false
+             */
+            all: boolean;
+        };
+        RunnerState: {
+            /**
+             * Format: int64
+             * @description The revision garam holds of the PC; 0 where it holds none.
+             */
+            revision: number;
+            /** @description The GRNs of the bots the caller may not report for, whose entries were not kept. */
+            refused: string[];
+            /** @description True where a task that the caller gave to a bot of this PC waits to be taken. */
+            errands: boolean;
+            /** @description True where a request from outside waits for a bot of this PC (`listMyWebhookRequests`). A garam of before answers none. */
+            webhooks?: boolean;
         };
         PresenceReport: {
             status: components["schemas"]["PresenceStatus"];
@@ -6562,14 +11191,147 @@ export interface components {
             recipient: string;
             toGroup: boolean;
             body: string;
+            /** @description The identifier of the message of this chat this one replies to. */
             repliedTo?: string;
+            quoted?: components["schemas"]["ChatQuote"];
             /** Format: date-time */
             sentAt: string;
+            /** @description The identifier of the card this message answers, where it was made by `answerChatCard`. */
+            card?: string;
+        };
+        ChatCardDraft: {
+            /** @enum {string} */
+            kind: "choose" | "contact";
+            /** @description What the bot asks. */
+            message: string;
+            /** @description The identifier of the message whose turn asks. Where it is given and is not the turn in hand, the call is 409. */
+            turn?: string;
+            /** @description Of `choose`, where the question is about a task the bot has in hand: it is asked on that task. */
+            task?: {
+                id: string;
+                /** @description The task's `over` as the bot last read it. */
+                over: string;
+            };
+            /** @description Of `choose`, which needs it. No two have one label. */
+            choices?: {
+                label: string;
+                note?: string;
+            }[];
+            /** @description Of `contact`, which needs it. The IDs of the bot's contacts to choose between. */
+            contacts?: string[];
+        };
+        /** @description One question a bot put to a person in their chat (ADR-0432). The bot's words are `message` and the choices' `title` and `note`. What garam says of a choice's target is in `facts`, and a screen keeps the two apart. */
+        ChatCard: {
+            id: string;
+            /** @description The organization's identifier. */
+            org: string;
+            /** @description The GRN of the bot that asked. */
+            bot: string;
+            /** @description The identifier of the message whose turn asked, under which the card is drawn. */
+            turn: string;
+            /** @description `choose`, `contact`, `skill`, `connector` or `send`. It is no closed list: a screen that does not know a `kind` or a `state` shows `message`, says a newer version is needed and draws no button. */
+            kind: string;
+            message: string;
+            choices: components["schemas"]["ChatCardChoice"][];
+            facts: components["schemas"]["ChatCardFact"][];
+            /** @description The digest of what the card does and shows, which an answer names. */
+            revision: string;
+            /**
+             * @description `withdrawn` is one the bot took back by asking again.
+             * @enum {string}
+             */
+            state: "open" | "answered" | "withdrawn";
+            /** @description The task's question this card draws; absent where it draws none. */
+            task?: {
+                id: string;
+                question: string;
+            };
+            answer?: components["schemas"]["ChatCardAnswer"];
+            /** Format: date-time */
+            askedAt: string;
+            /** @description The organization's name, which `listMyChatCards` alone gives. */
+            orgName?: string;
+            /** @description The bot's name in that organization, which `listMyChatCards` alone gives; absent where there is none to show. */
+            botName?: string;
+        };
+        ChatCardChoice: {
+            /** @description The choice's place in the card, which `pick` names. */
+            const: string;
+            /** @description The bot's label, empty where only facts name the choice. */
+            title: string;
+            note?: string;
+        };
+        ChatCardFact: {
+            /** @description Which fact it is. `name` is what the target is called, `affiliation` where it belongs and `source` where it comes from. Where two choices have one `name`, each has an `affiliation` or a `source` that tells them apart. A screen draws none of a name it does not know. */
+            name: string;
+            value: string;
+            /** @description The `const` of the choice it is of; absent for the card as a whole. */
+            of?: string;
+        };
+        /** @description Present where `state` is `answered`. */
+        ChatCardAnswer: {
+            /** @enum {string} */
+            action: "accept" | "decline" | "cancel";
+            /** @description The `const` of the choice taken. */
+            pick?: string;
+            /** @description The person's own words. */
+            words?: string;
+            /** @description The GRN of the member who answered. */
+            by: string;
+            /** Format: date-time */
+            at: string;
+        };
+        ChatCardAnswerDraft: {
+            revision: string;
+            /** @enum {string} */
+            action: "accept" | "decline" | "cancel";
+            pick?: string;
+            words?: string;
+        };
+        ChatCardAnswered: {
+            card: components["schemas"]["ChatCard"];
+            message?: components["schemas"]["ChatMessage"];
+        };
+        /** @description A refusal of an answer, with the card as it now is. */
+        ChatCardRefusal: components["schemas"]["Error"] & {
+            card?: components["schemas"]["ChatCard"];
+        };
+        ChatCardList: {
+            cards: components["schemas"]["ChatCard"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        MyChatCardList: {
+            cards: components["schemas"]["ChatCard"][];
+            orgs?: components["schemas"]["OrgReads"];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description The message `repliedTo` names, given with the reply so that a reader of one page needs no other. Present where `repliedTo` is and that message is still kept. */
+        ChatQuote: {
+            /** @description The GRN of the member or bot who wrote it. */
+            sender: string;
+            /** @description Its first 200 characters. */
+            body: string;
+            /** @description Whether the reply has the same sender and the same whole body as this message: it says it again, and quotes what this message quotes (garam ADR-0418). */
+            again: boolean;
+            quoted?: components["schemas"]["ChatSaid"];
+        };
+        /** @description The message that one said again quotes, through every earlier time it was said. Present where `again` is true and there is one. */
+        ChatSaid: {
+            /** @description The GRN of the member or bot who wrote it. */
+            sender: string;
+            /** @description Its first 200 characters. */
+            body: string;
         };
         ChatMessageList: {
             messages: components["schemas"]["ChatMessage"][];
             /** @description Whether the other participant is still one, or the group still the caller's, so that a message to them is accepted. The caller's own `iam:chat.post` is separate. */
             canPost: boolean;
+            /** @description Whether the caller has this bot's answers come with a suggestion, as `ChatSettings.suggest` set it. Absent where the other participant is no bot. */
+            suggest?: boolean;
+            /** @description What the bot's harness suggests the caller says after its newest answer, one line, on the latest page of the caller's own conversation with a bot. It is stored nowhere, so it may be absent at any later read, and no other person reads it. */
+            suggestion?: string;
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -6579,8 +11341,86 @@ export interface components {
             group: boolean;
             last?: components["schemas"]["ChatMessage"];
             unread: number;
+            /** @description The caller's own name for the chat, absent where they gave none. */
+            name?: string;
+            /** @description Whether the caller archived the chat; absent means not. */
+            archived?: boolean;
+            /** @description The other one is a bot the organization no longer has; absent means not. Nothing can be said to it. */
+            gone?: boolean;
+            /** @description Of a `gone` bot, the name it had, absent where none was kept. */
+            withName?: string;
+            /** @description To the person of a conversation with a bot: the work in hand, those that wait, which have no name, and those that ended within the last hour. None holds a step. Absent where there is none, and from a garam of before. */
+            works?: components["schemas"]["ChatWork"][];
+        };
+        ChatSettings: {
+            /** @description Empty takes the name away. */
+            name?: string;
+            archived?: boolean;
+            /** @description Whether the bot's answers to the caller come with what they might say next; on until turned off (ADR-0424). */
+            suggest?: boolean;
+        };
+        /** @description How reading one of the caller's own organizations went. */
+        OrgRead: {
+            /** @description The organization's identifier. */
+            org: string;
+            name: string;
+            state: components["schemas"]["OrgReadState"];
+        };
+        /**
+         * @description `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list. Asking with `org` and the token the page was asked with tries one organization again: the token a page answers is absent where no other part has more.
+         * @enum {string}
+         */
+        OrgReadState: "read" | "slow" | "unavailable";
+        /** @description One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one. */
+        OrgReads: components["schemas"]["OrgRead"][];
+        /** @description A conversation of the caller's, with the organization it is in. */
+        MyChat: {
+            /** @description The organization's identifier. */
+            org: string;
+            orgName: string;
+            /** @description The GRN of the other member or bot, or of the group. */
+            with: string;
+            /** @description Their name in that organization, or of a `gone` bot the name it had; absent where there is none to show. */
+            withName?: string;
+            /** @description The caller's own name for the chat, absent where they gave none. */
+            name?: string;
+            /** @description Whether the caller archived the chat; absent means not. */
+            archived?: boolean;
+            /** @description The other one is a bot the organization no longer has; absent means not. Nothing can be said to it. */
+            gone?: boolean;
+            group: boolean;
+            last?: components["schemas"]["ChatMessage"];
+            unread: number;
+            /** @description The teams the other one is in, in that organization, by name, of those on which the caller holds `iam:group.read`. The rest are left out and not told of. Empty for a group. */
+            teams: components["schemas"]["MyChatTeam"][];
+            /** @description How many more there are of those on which the caller holds `iam:group.read`. */
+            moreTeams: number;
+            /** @description To the person of a conversation with a bot: the work in hand, those that wait, which have no name, and those that ended within the last hour. None holds a step. Absent where there is none, and from a garam of before. */
+            works?: components["schemas"]["ChatWork"][];
+        };
+        MyChatTeam: {
+            grn: string;
+            name: string;
+        };
+        MyChatList: {
+            /**
+             * Format: date-time
+             * @description garam's present time, against which a screen reads the times of the works here, so that its own clock does not matter.
+             */
+            now?: string;
+            conversations: components["schemas"]["MyChat"][];
+            /** @description How many messages in the conversations of every organization that was read the caller has not read. */
+            unread: number;
+            orgs?: components["schemas"]["OrgReads"];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         ChatList: {
+            /**
+             * Format: date-time
+             * @description garam's present time, against which a screen reads the times of the works here, so that its own clock does not matter.
+             */
+            now?: string;
             conversations: components["schemas"]["Conversation"][];
             /** @description How many messages across all the caller's conversations the caller has not read. */
             unread: number;
@@ -6601,23 +11441,216 @@ export interface components {
             instance: string;
             /** @description What the organization calls the instance. */
             instanceName: string;
+            ai?: components["schemas"]["BotAI"];
+            availability?: components["schemas"]["ChatBotAvailability"];
+        };
+        /** @description Whether the bot can take a message, as `getBotAvailability` judges it (ADR-0197). Absent where garam did not judge it, which says nothing of the bot. */
+        ChatBotAvailability: {
+            /**
+             * @description As `BotAvailability.status`.
+             * @enum {string}
+             */
+            status: "True" | "False" | "Unknown";
+            /** @description As `BotAvailability.reason`. */
+            reason: string;
         };
         ChatBotList: {
             bots: components["schemas"]["ChatBot"][];
         };
-        /** @enum {string} */
+        /** @description What a bot does for one message (garam ADR-0417). Its words are absent where the organization's key could not be had. */
+        ChatWork: {
+            /** @description The person's chat message the work is for, which names the work. */
+            message: string;
+            /** @description The bot's chat message that answered it, where one did. */
+            answer?: string;
+            /** @description The name the bot gave it. */
+            name?: string;
+            /** @enum {string} */
+            state: "running" | "waiting" | "done" | "failed" | "stopped";
+            /**
+             * Format: date-time
+             * @description When it began, or of one that waits when its message was sent.
+             */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /**
+             * Format: date-time
+             * @description When the engine last sent anything, by garam's clock: the place that runs the bot tells its own, and garam moves it.
+             */
+            newsAt?: string;
+            /** @description How many are done of how many, where the bot said. */
+            progress?: {
+                done: number;
+                count: number;
+            };
+            /** @description How many steps the work had, those no longer kept among them. Absent in a list of conversations. */
+            stepCount?: number;
+        };
+        /** @description One tool call of a work. */
+        ChatStep: {
+            /** @description Names the step among its work's steps. */
+            id: string;
+            /** @description The step of the subagent this one is of. */
+            parent?: string;
+            /** @description What the call does, an open enumeration: read, edit, create, search, command, fetch, webSearch, subagent, skill or other. */
+            kind?: string;
+            /** @description True for a tool of a tool server. */
+            server?: boolean;
+            /** @description The tool's name. */
+            name?: string;
+            /** @description The tool server's name. */
+            tool?: string;
+            /** @description The phrase the model wrote for the call. */
+            label?: string;
+            /** @description The title the tool gives itself. */
+            title?: string;
+            /** @description What the call acts on. */
+            subject?: string;
+            /** @description A command's own words, in `subject`'s place. */
+            command?: string;
+            /** @enum {string} */
+            state: "running" | "done" | "failed" | "cancelled";
+            /**
+             * Format: date-time
+             * @description By garam's clock, as `endedAt` is: the place that runs the bot tells its own, and garam moves it.
+             */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt?: string;
+            output?: string;
+            /** @description The size the output had and where its middle was left out. One with no `output` is of an output that is no longer kept. */
+            outputCut?: {
+                at?: number;
+                /** Format: int64 */
+                bytes: number;
+            };
+            /** @description True where the bot's process did not send the output. */
+            outputWithheld?: boolean;
+            exitCode?: number;
+        };
+        ChatWorkDetail: {
+            work: components["schemas"]["ChatWork"];
+            /** @description Its steps, or in a `change` event those that changed. Each is whole, its output with it. */
+            steps: components["schemas"]["ChatStep"][];
+            /** @description In a `change` event, the `id`s of the steps sent before that the work no longer keeps. */
+            removed?: string[];
+            /**
+             * Format: date-time
+             * @description garam's present time, which `newsAt` and the other times of garam are read against.
+             */
+            now?: string;
+        };
+        /** @description What the `works` event of `followChatWork` holds. */
+        ChatWorkSnapshot: {
+            /**
+             * Format: date-time
+             * @description garam's present time, against which a screen reads the times of the works here, so that its own clock does not matter.
+             */
+            now?: string;
+            works: components["schemas"]["ChatWorkDetail"][];
+        };
+        ChatWorkList: {
+            /**
+             * Format: date-time
+             * @description garam's present time, against which a screen reads the times of the works here, so that its own clock does not matter.
+             */
+            now?: string;
+            works: components["schemas"]["ChatWork"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        WorkNamesReport: {
+            /**
+             * Format: int64
+             * @description The PC's count of its changes: with `changes` or `removed`, the count these make it; with `all`, the one it is at.
+             */
+            revision: number;
+            /** @description The works that came, changed or ended. With `all`, those the PC has, up to 200: the running ones first, then the latest ended. */
+            changes?: components["schemas"]["WorkName"][];
+            /** @description The `id`s of works to take back, as those of a deleted chat are. */
+            removed?: string[];
+            /**
+             * @description True where `changes` replaces all that garam holds of the PC.
+             * @default false
+             */
+            all: boolean;
+        };
+        /** @description One named work of a bot of the PC. A work with no name is not sent. */
+        WorkName: {
+            /** @description The bot's GRN. */
+            bot: string;
+            /** @description Drawn at random by the PC, and derived from nothing. */
+            id: string;
+            /** @description The name the bot gave the work, one line. garam leaves out every character that draws nothing (a control or format character, a private or unassigned code point, a variation selector, a filler drawn as a blank, U+2800), and keeps no entry of a name with nothing left. */
+            name: string;
+            /** @enum {string} */
+            state: "running" | "done" | "failed" | "stopped";
+            /**
+             * Format: int64
+             * @description How long before this request the work began.
+             */
+            startedSecondsAgo: number;
+            /**
+             * Format: int64
+             * @description How long before this request it ended; absent while it runs.
+             */
+            endedSecondsAgo?: number;
+        };
+        WorkNamesState: {
+            /**
+             * Format: int64
+             * @description The revision garam holds of the PC; 0 where it holds none.
+             */
+            revision: number;
+            /** @description The GRNs of the bots the caller does not own, whose entries were not kept. */
+            refused: string[];
+        };
+        MyWorkNames: {
+            /**
+             * Format: date-time
+             * @description garam's present time, which the times beside it are of.
+             */
+            now: string;
+            works: components["schemas"]["MyWorkName"][];
+        };
+        MyWorkName: {
+            bot: string;
+            id: string;
+            name: string;
+            /** @enum {string} */
+            state: "running" | "done" | "failed" | "stopped";
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt?: string;
+        };
+        /**
+         * @deprecated
+         * @enum {string}
+         */
         CoworkNodeType: "drawer" | "page" | "chat_room" | "schedule" | "todo" | "file" | "canvas";
-        /** @enum {string} */
+        /**
+         * @deprecated
+         * @enum {string}
+         */
         CoworkFieldKind: "text" | "number" | "date" | "person" | "select" | "checkbox";
-        /** @enum {string} */
+        /**
+         * @deprecated
+         * @enum {string}
+         */
         CoworkView: "list" | "table" | "board" | "calendar";
+        /** @deprecated */
         CoworkField: {
             name: string;
             kind: components["schemas"]["CoworkFieldKind"];
             /** @description The values a `select` field takes, and only a `select` field. */
             options?: string[];
         };
-        /** @description What a drawer says of its children. */
+        /**
+         * @deprecated
+         * @description What a drawer says of its children.
+         */
         CoworkDrawer: {
             fields?: components["schemas"]["CoworkField"][];
             defaultType?: components["schemas"]["CoworkNodeType"];
@@ -6625,15 +11658,59 @@ export interface components {
             template?: string;
             view?: components["schemas"]["CoworkView"];
         };
-        /** @description Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox. */
+        /**
+         * @deprecated
+         * @description Values of the drawer's fields by field name: a string for text, a `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a select, a number, or a boolean for a checkbox.
+         */
         CoworkProperties: {
             [key: string]: unknown;
         };
+        /** @description A file about to be sent. Without `page` it becomes a new page, under `parent` or at the top, titled `name`. With `page` it replaces that page's file, written over `version`; `page` and `version` come together, and not with `parent` (400). A replaced page takes `name` as its title only where its title is the old file's name; any other title stays. */
+        CoworkUploadDraft: {
+            /** @description The file's name, kept sealed with the file: the name it is saved under, and among text formats what picks its type. */
+            name: string;
+            /**
+             * Format: int64
+             * @description The file's exact size in bytes, which its parts add up to.
+             */
+            size: number;
+            /** @description The ID of the page the new page goes under. */
+            parent?: string;
+            /** @description The ID of the page of kind `file` whose file is replaced. */
+            page?: string;
+            /** @description The version the file was written over. */
+            version?: number;
+        };
+        CoworkUpload: {
+            id: string;
+            /** Format: int64 */
+            size: number;
+            /** @description The bytes of each part but the last. The file has `size` divided by `partSize`, rounded up, parts, and none where it is empty. */
+            partSize: number;
+            /**
+             * Format: date-time
+             * @description When it lapses unless another part is sent.
+             */
+            expiresAt: string;
+            /** @description The numbers of the parts kept, in order. */
+            parts: number[];
+        };
+        CoworkFileView: {
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         CoworkFile: {
+            /** @description The file's name, as its upload gave it; absent for a file kept without one, which the page's title names. */
+            name?: string;
             mediaType: string;
             bytes: number;
         };
-        /** @description What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour. */
+        /**
+         * @deprecated
+         * @description What a schedule node says of itself, beside its drawer's properties (ADR-0294). A new schedule without one starts at the next whole hour.
+         */
         CoworkSchedule: {
             /** Format: date-time */
             start: string;
@@ -6647,10 +11724,14 @@ export interface components {
             /** @description The ID of the chat room node of the same Cowork it is held in. */
             room?: string;
         };
-        /** @enum {string} */
+        /**
+         * @deprecated
+         * @enum {string}
+         */
         CoworkTodoStatus: "planned" | "doing" | "waiting" | "done";
         /** @enum {string} */
         CoworkRunOutcome: "done" | "failed";
+        /** @deprecated */
         CoworkTodoRun: {
             /** @description The GRN of the bot that ran. */
             bot: string;
@@ -6659,7 +11740,10 @@ export interface components {
             outcome: components["schemas"]["CoworkRunOutcome"];
             note?: string;
         };
-        /** @description A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member or a bot: where absent, the assignee, else the writer (ADR-0336). */
+        /**
+         * @deprecated
+         * @description A to-do's own fields as a member writes them, replacing them whole; its runs are kept. Accountable is a member or a bot: where absent, the assignee, else the writer (ADR-0336).
+         */
         CoworkTodoDraft: {
             /** @description The GRN of the member or bot doing it. */
             assignee?: string;
@@ -6669,7 +11753,10 @@ export interface components {
             /** @description The day it is due, `YYYY-MM-DD`. */
             due?: string;
         };
-        /** @description What a to-do node says of itself, beside its drawer's properties (ADR-0294). */
+        /**
+         * @deprecated
+         * @description What a to-do node says of itself, beside its drawer's properties (ADR-0294).
+         */
         CoworkTodo: {
             /** @description The GRN of the member or bot doing it. */
             assignee?: string;
@@ -6681,10 +11768,12 @@ export interface components {
             /** @description The assignee bots' runs, the oldest first. */
             runs: components["schemas"]["CoworkTodoRun"][];
         };
+        /** @deprecated */
         CoworkTodoRunReport: {
             outcome: components["schemas"]["CoworkRunOutcome"];
             note?: string;
         };
+        /** @deprecated */
         CoworkNode: {
             id: string;
             /** @description The node's names from the top joined by `/`, its key in the space. */
@@ -6694,10 +11783,10 @@ export interface components {
             name: string;
             type: components["schemas"]["CoworkNodeType"];
             /**
-             * @description Set on the two drawers garam keeps.
+             * @description Set on the drawers garam keeps.
              * @enum {string}
              */
-            reserved?: "trash" | "memory";
+            reserved?: "trash" | "memory" | "skills";
             /** @description Its markdown body, or a canvas; absent in a list. */
             body?: string;
             properties: components["schemas"]["CoworkProperties"];
@@ -6748,6 +11837,7 @@ export interface components {
              */
             stateVector: string;
         };
+        /** @deprecated */
         CoworkLivePush: {
             node: components["schemas"]["CoworkNode"];
             /**
@@ -6768,11 +11858,60 @@ export interface components {
              */
             revision: number;
         };
+        CoworkCursor: {
+            /**
+             * Format: uuid
+             * @description An ID the editor made for this open screen. It tells the person's screens apart, and two people's never meet.
+             */
+            connection: string;
+            /**
+             * Format: byte
+             * @description A Yjs relative position in the node's `content` text, base64 of 200 bytes at most. Absent takes the cursor away.
+             */
+            at?: string;
+        };
+        /** @description The `data` of a `cursor` event of `streamCoworkLive`: where a person's screen is. A later event of the same `connection` replaces it. */
+        CoworkLiveCursor: {
+            /** @description The screen the cursor is of, made by garam from the person and the ID their editor sent. */
+            connection: string;
+            /** @description The GRN of the person. */
+            person: string;
+            /** @description What a comment or a task calls the person. */
+            name: string;
+            /** @description The same for one person everywhere. */
+            color: number;
+            /**
+             * Format: byte
+             * @description The position as sent, which garam does not read. Absent says the cursor is gone. A reader drops one it cannot read.
+             */
+            at?: string;
+        };
+        /** @description The `data` of a `writing` event of `streamCoworkLive`: a bot is writing these blocks. A later event of the same bot replaces it for the blocks it names. */
+        CoworkLiveWriting: {
+            /** @description The GRN of the bot. */
+            by: string;
+            /** @description The IDs of the blocks, as `listCoworkPageBlocks` names them. */
+            blocks: string[];
+            /**
+             * Format: date-time
+             * @description When the mark ends, unless the bot writes there again.
+             */
+            until: string;
+        };
+        /** @description The `data` of a `page` event of `streamCoworkLive`: a page that changed other than by a Yjs update. */
+        CoworkLivePage: {
+            /** @description The page's ID. */
+            page: string;
+            /** @description The version the change made or went into. */
+            version: number;
+        };
+        /** @deprecated */
         CoworkNodeList: {
             nodes: components["schemas"]["CoworkNode"][];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
+        /** @deprecated */
         CoworkNodeDraft: {
             /** @description The path of the drawer it goes in, the top where absent. */
             parent?: string;
@@ -6784,6 +11923,7 @@ export interface components {
             schedule?: components["schemas"]["CoworkSchedule"];
             todo?: components["schemas"]["CoworkTodoDraft"];
         };
+        /** @deprecated */
         CoworkNodeChange: {
             body?: string;
             /** @description The version the body was written over. */
@@ -6793,6 +11933,7 @@ export interface components {
             schedule?: components["schemas"]["CoworkSchedule"];
             todo?: components["schemas"]["CoworkTodoDraft"];
         };
+        /** @deprecated */
         CoworkNodeMove: {
             /** @description The path of the drawer it goes to, the top where absent. */
             parent?: string;
@@ -6805,6 +11946,7 @@ export interface components {
             /** @description Their nickname or the bot's name, empty where neither is kept. */
             name: string;
             bot: boolean;
+            look?: components["schemas"]["BotLook"];
         };
         CoworkMeeting: {
             id: string;
@@ -6852,6 +11994,7 @@ export interface components {
         CoworkRoomMessageDraft: {
             body: string;
         };
+        /** @deprecated */
         CoworkMeetingDraft: {
             /** @description The meeting page's name. */
             name: string;
@@ -6863,6 +12006,7 @@ export interface components {
             /** @description A member or bot of the organization asked to take the notes. */
             noteTaker?: string;
         };
+        /** @deprecated */
         CoworkActionItem: {
             /** @description The to-do's name. */
             name: string;
@@ -6871,6 +12015,7 @@ export interface components {
             body?: string;
             properties?: components["schemas"]["CoworkProperties"];
         };
+        /** @deprecated */
         CoworkNodeVersion: {
             version: number;
             /** @enum {string} */
@@ -6886,6 +12031,7 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        /** @deprecated */
         CoworkNodeVersionList: {
             versions: components["schemas"]["CoworkNodeVersion"][];
         };
@@ -6894,21 +12040,64 @@ export interface components {
             bytes: number;
             /** Format: int64 */
             limit: number;
+            files?: components["schemas"]["CoworkFilesUsage"];
+        };
+        /** @description What the organization's files sent in parts take, in bytes (ADR-0387). `used`, `reserved` and `returning` all count against `limit`. */
+        CoworkFilesUsage: {
+            /** @description Whether an upload can be started; false where garam has no file store. */
+            available: boolean;
+            /**
+             * Format: int64
+             * @description The files of pages, of versions and of the trash.
+             */
+            used: number;
+            /**
+             * Format: int64
+             * @description Held for uploads that are not finished, each at its whole size.
+             */
+            reserved: number;
+            /**
+             * Format: int64
+             * @description Deleted and still counted; it comes back when the store has removed it.
+             */
+            returning: number;
+            /**
+             * Format: date-time
+             * @description When the first of `returning` comes back; absent where there is none.
+             */
+            returnsAt?: string;
+            /**
+             * Format: int64
+             * @description The most the organization's files take.
+             */
+            limit: number;
+            /**
+             * Format: int64
+             * @description The most one file holds.
+             */
+            fileLimit: number;
         };
         /** @enum {string} */
         CoworkExportFormat: "markdown" | "html";
         /**
-         * @description What a recipient may do with a shared page; comment reads and comments.
+         * @description What a principal may do with a page, each role taking what the one before it does: view reads it (`iam:document.read`), comment also comments and speaks in its conversation (`iam:document.comment`), edit also changes it (`iam:document.write`), and manage also shares and publishes it (`iam:document.manage`) (ADR-0363 decision 9).
          * @enum {string}
          */
-        CoworkShareRole: "comment" | "edit";
+        CoworkShareRole: "view" | "comment" | "edit" | "manage";
         CoworkShareDraft: {
             /** @description The person's or the registered bot's GRN. */
             recipient: string;
             role?: components["schemas"]["CoworkShareRole"];
+            /**
+             * @description Shares this page and none of the pages under it, which giving a task does (ADR-0377). `manage` is refused with it.
+             * @default false
+             */
+            pageOnly: boolean;
         };
         CoworkShareList: {
             shares: components["schemas"]["CoworkShareDraft"][];
+            /** @description Narrows the page and the pages under it to those listed: the organization's role no longer reaches them, the caller stays listed as manage, and a list that would leave no manager is 400 `cowork.no_manager`. Absent keeps the page as it is (ADR-0363 decision 9). */
+            listedOnly?: boolean;
         };
         CoworkShare: {
             id: string;
@@ -6918,6 +12107,8 @@ export interface components {
             name: string;
             bot: boolean;
             role: components["schemas"]["CoworkShareRole"];
+            /** @description Whether it reaches this page and none of the pages under it; absent is false. */
+            pageOnly?: boolean;
             /** @description Who shared it. */
             by: string;
             /** Format: date-time */
@@ -6943,25 +12134,125 @@ export interface components {
         };
         CoworkSharing: {
             shares: components["schemas"]["CoworkShare"][];
+            /** @description Whether only those listed reach the page and the pages under it. */
+            listedOnly: boolean;
+            /** @description The ID of the nearest page above this one that only those listed reach, which narrows this page too. Absent where none does. */
+            listedAbove?: string;
             publication?: components["schemas"]["CoworkPublication"];
             /** @description Who it may be shared with. */
             recipients: components["schemas"]["CoworkRecipient"][];
+            /** @description The GRNs of the people who manage the page now, by their role in the organization or by a share, as many as the server asked about. Their names are those `shares` and `recipients` give. Answered only where the request asks for it. */
+            managers?: string[];
+            /** @description True where more might manage the page than the server asked about, so `managers` is not all of them. Absent otherwise. */
+            managersPartial?: boolean;
         };
+        /** @description One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, and `look` that bot's as it was when it was picked, both absent on any other. */
         CoworkComment: {
             id: string;
+            /** @description The conversation it is in, by its first comment's ID, which is this one's own where it began one (ADR-0379). */
+            thread?: string;
             author: string;
             /** @description The author's nickname or the bot's name, empty where neither is kept. */
             name: string;
             bot: boolean;
+            look?: components["schemas"]["BotLook"];
+            for?: components["schemas"]["CoworkTaskPerson"];
+            /** @description Markdown, with a mention as `[@name](person:<GRN>)`; empty where it was deleted. */
             body: string;
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: date-time
+             * @description When its writer last changed it; absent where they did not.
+             */
+            editedAt?: string;
+            /** @description Set on the first comment of a conversation that was deleted and still has replies. */
+            deleted?: boolean;
+            resolved?: components["schemas"]["CoworkResolution"];
+            /** @description Whom it mentions that may not read the page, by GRN, so they were not told. Only the answer to the write that newly mentions them carries it, and it is kept nowhere. */
+            unreached?: string[];
+        };
+        /** @description On the first comment of a conversation, who resolved it; absent while it is open. */
+        CoworkResolution: {
+            by: components["schemas"]["CoworkTaskPerson"];
             /** Format: date-time */
             at: string;
         };
         CoworkCommentList: {
             comments: components["schemas"]["CoworkComment"][];
+            /** @description The conversations (ADR-0379). */
+            threads?: components["schemas"]["CoworkThread"][];
+            /** @description The page's version whose body the places are in. */
+            version?: number;
+            /**
+             * Format: int64
+             * @description The `revision` of the page's `CoworkCommentsState` this was read at.
+             */
+            revision?: number;
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description What a reader of a page needs to know its comments changed (ADR-0379). */
+        CoworkCommentsState: {
+            /** @description How many conversations are open. */
+            open: number;
+            /**
+             * Format: int64
+             * @description Moves with every comment made, changed or deleted and every conversation resolved or reopened.
+             */
+            revision: number;
+        };
+        /** @description A conversation on a page (ADR-0379). */
+        CoworkThread: {
+            /** @description Its first comment's ID. */
+            id: string;
+            first: components["schemas"]["CoworkComment"];
+            /** @description How many comments it holds, one that was deleted not counted unless it is `first`. */
+            count: number;
+            /**
+             * Format: date-time
+             * @description When something was last said in it.
+             */
+            lastAt: string;
+            place?: components["schemas"]["CoworkPlace"];
+        };
+        /** @description The words a conversation is on; absent on one about the page as a whole. Where `start` is absent the place is lost: the words were deleted, or what the body holds now is not surely them. The conversation then stays in the list with its `quote` (ADR-0379). */
+        CoworkPlace: {
+            /** @description The words as the body's markdown held them when the conversation began. */
+            quote: string;
+            /** @description Where they start now in the body, in UTF-16 code units. */
+            start?: number;
+            /** @description Where they end now. */
+            end?: number;
+            /** @description The ID of the block they start in, as `listCoworkPageBlocks` names it; absent on a copy, which has none. */
+            block?: string;
+        };
+        /** @description Some words of a page's body, exactly as its markdown holds them, markers and line breaks included. What says which of several is meant is `at` with `version` for a screen, or `block`, or the text beside them for a bot (ADR-0379). */
+        CoworkPlaceDraft: {
+            /** @description Not all of it blank (400 `cowork.place`). */
+            quote: string;
+            /** @description What stands right before them. */
+            before?: string;
+            /** @description What stands right after them. */
+            after?: string;
+            /** @description The ID of the block they start in, for an organization's page. */
+            block?: string;
+            /** @description The version of the page the caller was shown, which `at` is in. */
+            version?: number;
+            /** @description Where they start in that version's body, in UTF-16 code units. garam carries it to the latest. */
+            at?: number;
+        };
+        /** @description Exactly one of the two. */
+        CoworkCommentChange: {
+            body?: string;
+            /** @description Refused with 400 `cowork.thread` on a comment that began no conversation. */
+            resolved?: boolean;
         };
         CoworkCommentDraft: {
             body: string;
+            /** @description The conversation it replies in, by its first comment's ID; refused with `place`. */
+            thread?: string;
+            place?: components["schemas"]["CoworkPlaceDraft"];
         };
         CoworkCopy: {
             id: string;
@@ -6984,6 +12275,8 @@ export interface components {
              */
             syncedAt: string;
             shares: components["schemas"]["CoworkShare"][];
+            commentsState?: components["schemas"]["CoworkCommentsState"];
+            /** @description Its latest 200, the oldest first. */
             comments: components["schemas"]["CoworkComment"][];
         };
         CoworkCopyList: {
@@ -7021,6 +12314,8 @@ export interface components {
             changedAt: string;
             /** Format: date-time */
             sharedAt: string;
+            commentsState?: components["schemas"]["CoworkCommentsState"];
+            /** @description Its latest 200, the oldest first. */
             comments: components["schemas"]["CoworkComment"][];
         };
         CoworkSharedPageList: {
@@ -7051,6 +12346,876 @@ export interface components {
             name: string;
             /** @description The GRN of a member, a group or a bot of the organization. */
             manager: string;
+        };
+        /**
+         * @description What a page's body is. Any kind holds children, values and a sheet (ADR-0356).
+         * @enum {string}
+         */
+        CoworkPageKind: "page" | "canvas" | "file" | "chat_room";
+        /**
+         * @description What a property holds. The list grows by ADR; `relation` is the built-in `room` alone and no sheet defines one (ADR-0356, ADR-0363).
+         * @enum {string}
+         */
+        CoworkPropertyKind: "status" | "person" | "people" | "date" | "select" | "text" | "number" | "checkbox" | "relation";
+        /**
+         * @description The value of a status property, in the order it sorts and groups. `waiting` waits on something outside, `review` on a person, and an item a bot sets to `review` tells the bot's owner once, in the Inbox (ADR-0363 decision 10).
+         * @enum {string}
+         */
+        CoworkStatus: "planned" | "doing" | "waiting" | "review" | "done";
+        /** @enum {string} */
+        CoworkOptionColor: "gray" | "brown" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "red";
+        /** @description One value a select property takes. */
+        CoworkOption: {
+            /** @description Never changes, so a rename rewrites no value. */
+            id: string;
+            name: string;
+            color: components["schemas"]["CoworkOptionColor"];
+        };
+        /** @description One property a page's children have beside the built-in ones. The built-in ones are `title`, `status` (status), `assignee` and `accountable` (person), `due` (date, a day), `when` (date), `attendees` (people), `room` (relation), `next` and `requested_by` (person) and `origin` (text), and no sheet defines them (ADR-0356, ADR-0377). */
+        CoworkPropertyDefinition: {
+            /** @description Never changes, and names no built-in property. A definition a sheet change sends without one is given one. */
+            id?: string;
+            name: string;
+            kind: components["schemas"]["CoworkPropertyKind"];
+            /** @description A select's values, in the order it sorts and groups them; only a select has them. */
+            options?: components["schemas"]["CoworkOption"][];
+            /** @description Makes a date a day or a range of days, never a time; only a date has it. */
+            day?: boolean;
+        };
+        /** @description A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377). */
+        CoworkPropertyValues: {
+            [key: string]: unknown;
+        };
+        /** @description A date: a day as `YYYY-MM-DD` or a time in RFC 3339, and an end of the same form not before it. */
+        CoworkDateValue: {
+            start: string;
+            end?: string;
+        };
+        /**
+         * @description How a condition compares. A text takes `is`, `is_not`, `contains` and `does_not_contain`, ignoring case; a number `is`, `is_not` and the four comparisons; a checkbox `is`; a date `is`, `before`, `after`, `on_or_before` and `on_or_after`, by the time it covers in the query's time zone; a person, a status and a select `is` and `is_not`; people `contains` and `does_not_contain`. Every kind but a checkbox takes `is_empty` and `is_not_empty`, which carry no value (ADR-0363).
+         * @enum {string}
+         */
+        CoworkFilterOperator: "is" | "is_not" | "contains" | "does_not_contain" | "less_than" | "less_or_equal" | "greater_than" | "greater_or_equal" | "before" | "after" | "on_or_before" | "on_or_after" | "is_empty" | "is_not_empty";
+        /** @description One test of a filter. `value` is of the property's kind, one person for people, and `me` stands for whoever queries where a person is named. */
+        CoworkCondition: {
+            property: string;
+            operator: components["schemas"]["CoworkFilterOperator"];
+            value?: unknown;
+        };
+        /** @enum {string} */
+        CoworkSortDirection: "ascending" | "descending";
+        /** @description One property a sort orders by: a status and a select in their order, the rest by value. A page without a value comes last either way; people and a relation do not order. Beside a property's ID, a sort may name `.changed`, `.size` or `.type`: when the page last changed, a file's size or else the page's, and a file's media type or else the page's kind. A filter, a written value and a sheet's view that name one are refused (ADR-0388). */
+        CoworkSortKey: {
+            property: string;
+            direction: components["schemas"]["CoworkSortDirection"];
+        };
+        /** @enum {string} */
+        CoworkViewLayout: "table" | "board" | "calendar" | "list";
+        /** @description One way a page shows its children. A board groups by a status or select property and a calendar places by a date property; a table and a list do neither (ADR-0356 decision 4, ADR-0388). */
+        CoworkPageView: {
+            id: string;
+            name: string;
+            layout: components["schemas"]["CoworkViewLayout"];
+            /** @description Conditions every child shown passes. */
+            filter: components["schemas"]["CoworkCondition"][];
+            sort: components["schemas"]["CoworkSortKey"][];
+            groupBy?: string;
+            dateBy?: string;
+            /** @description The properties the view does not show. */
+            hidden?: string[];
+        };
+        /** @description What a page says of its children (ADR-0356 decision 2), and the properties it has of its own (ADR-0409). */
+        CoworkSheet: {
+            properties: components["schemas"]["CoworkPropertyDefinition"][];
+            /** @description The properties this page alone has, which its children do not. A sheet written without the field keeps them; an empty list takes them away. A page's sheet is always answered with the list, empty where it has none, and a screen offers a page at the top a property only where the answer carries it (ADR-0409). */
+            ownProperties?: components["schemas"]["CoworkPropertyDefinition"][];
+            views: components["schemas"]["CoworkPageView"][];
+            /** @description The body a new child starts with. */
+            template?: string;
+            /** @description Marks the page a folder, which a page at the top is drawn as (ADR-0388). A sheet written without the mark, under this name or `drawer`, leaves it as it is; `false` clears it. */
+            folder?: boolean;
+            /**
+             * @deprecated
+             * @description The name `folder` had before ADR-0439. Answered with the value of `folder` and read where `folder` is absent; a sheet whose two differ is refused with 400 `cowork.folder`.
+             */
+            drawer?: boolean;
+            /** @description The page is a template (ADR-0436). Said when the page is made; a sheet write neither sets nor clears it. */
+            readonly asTemplate?: boolean;
+        };
+        /** @description A registered bot's run on a page assigned to it. */
+        CoworkRun: {
+            /** @description The GRN of the bot that ran. */
+            bot: string;
+            /** Format: date-time */
+            at: string;
+            outcome: components["schemas"]["CoworkRunOutcome"];
+            note?: string;
+        };
+        CoworkRunReport: {
+            outcome: components["schemas"]["CoworkRunOutcome"];
+            note?: string;
+        };
+        /** @description What the caller may do with a page, so a client draws it without asking again (ADR-0363 decision 9). */
+        CoworkPageAccess: {
+            role: components["schemas"]["CoworkShareRole"];
+            /** @description Whether the page holds access of its own rather than only what it takes from the page above it. */
+            own: boolean;
+        };
+        /** @description A page of an organization's Cowork (ADR-0356, ADR-0363). */
+        CoworkPage: {
+            id: string;
+            /** @description The ID of the page it is under; absent at the top. */
+            parent?: string;
+            /** @description Orders it among its siblings, compared as text. */
+            position: string;
+            kind: components["schemas"]["CoworkPageKind"];
+            /** @description May be empty, and need not be unique among its siblings. */
+            title: string;
+            /**
+             * @description Set on the top page garam keeps for the bots' memory, and on the one it keeps for the organization's skills (ADR-0429).
+             * @enum {string}
+             */
+            reserved?: "memory" | "skills";
+            /** @description Its markdown body, or a canvas; absent in a list. */
+            body?: string;
+            properties: components["schemas"]["CoworkPropertyValues"];
+            sheet: components["schemas"]["CoworkSheet"];
+            access: components["schemas"]["CoworkPageAccess"];
+            /** @description Whether the page itself is shared with anyone but the caller, a person, a bot or a team. Absent where it is not. */
+            shared?: boolean;
+            commentsState?: components["schemas"]["CoworkCommentsState"];
+            /**
+             * Format: date-time
+             * @description Set on a page in the trash.
+             */
+            trashedAt?: string;
+            file?: components["schemas"]["CoworkFile"];
+            /** @description The runs of the bots it was assigned to, the oldest first; absent where none ran. */
+            runs?: components["schemas"]["CoworkRun"][];
+            /** @description The GRN of whoever made it. */
+            author: string;
+            /** @description The GRN of whoever last changed it. */
+            editor: string;
+            version: number;
+            /**
+             * Format: int64
+             * @description The bytes it keeps, its file included, its versions not.
+             */
+            size: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            changedAt: string;
+            /** @description The title of the page above, in a `recent` or `files` list alone, and only where the caller may read that page. */
+            parentTitle?: string;
+        };
+        CoworkPageList: {
+            pages: components["schemas"]["CoworkPage"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+            /** @description Sent `true` by a server that knows folders (ADR-0388). Absent, with `drawers` absent too, means it is not known whether the server does. */
+            folders?: boolean;
+            /**
+             * @deprecated
+             * @description The name `folders` had before ADR-0439, sent with its value.
+             */
+            drawers?: boolean;
+            /** @description Sent `true` where `recent` stopped before it saw every page, so that an empty or short list does not say there is no other. */
+            partial?: boolean;
+        };
+        /** @description A new page; every field may be left out. */
+        CoworkPageDraft: {
+            /** @description The ID of the page it goes under, the top where absent. */
+            parent?: string;
+            /** @description The ID of the sibling it follows, first where absent. */
+            after?: string;
+            kind?: components["schemas"]["CoworkPageKind"];
+            title?: string;
+            body?: string;
+            properties?: components["schemas"]["CoworkPropertyValues"];
+            /** @description Makes the page a folder: its sheet is marked and has a list as its first view. Refused with 400 `cowork.folder` under a file page or the skills' page, or with a `kind` other than `page` (ADR-0439). */
+            folder?: boolean;
+            /**
+             * @deprecated
+             * @description The name `folder` had before ADR-0439, read where `folder` is absent; its refusal is `cowork.drawer`. A draft whose two differ is refused with 400 `cowork.folder`.
+             */
+            drawer?: boolean;
+            /** @description The ID of a page to save as a template: the new page is a top template with that page's title, body and property definitions and nothing else, shared with no one but the caller. Needs read on that page; no other field is taken with it (400 `cowork.template`). A file page, the bots' memory and the skills' page are refused with 400 `cowork.template`, and a registered bot with 403 (ADR-0436). */
+            templateOf?: string;
+            /** @description The ID of a template to start from: the new page takes its title, body and property definitions, under `parent` and after `after`, and is no template. Needs read on the template; `kind`, `title`, `body`, `properties` and `folder` are not taken with it (400 `cowork.template`, ADR-0436). */
+            fromTemplate?: string;
+        };
+        CoworkPageChange: {
+            /** @description The version the change was written over. */
+            version: number;
+            title?: string;
+            body?: string;
+        };
+        CoworkPropertyPatch: {
+            /** @description The version the values were written over. */
+            version: number;
+            /** @description The values to set by property ID, each as `CoworkPropertyValues` has it, and null for one to clear. */
+            properties: {
+                [key: string]: unknown;
+            };
+        };
+        CoworkSheetChange: {
+            /** @description The version the sheet was written over. */
+            version: number;
+            sheet: components["schemas"]["CoworkSheet"];
+        };
+        CoworkPageMove: {
+            /** @description The ID of the page it goes under, the top where absent. */
+            parent?: string;
+            /** @description The ID of the sibling it follows, first where absent. */
+            after?: string;
+            /** @description The `stamp` of the preview the person confirmed. Where the move would now change access otherwise, it is refused with 409 `cowork.move_changed`. A move without it is made as it stands. `previewCoworkPageMove` passes it over. */
+            confirmed?: string;
+        };
+        CoworkPageMovePreview: {
+            /** @description Whether who may reach the page would change. */
+            changesAccess: boolean;
+            /** @description Names that change, for `confirmed` of the move. */
+            stamp: string;
+        };
+        CoworkViewQuery: {
+            /** @description Used in place of the view's filter where present, without changing the view. */
+            filter?: components["schemas"]["CoworkCondition"][];
+            /** @description Used in place of the view's sort where present, without changing the view. */
+            sort?: components["schemas"]["CoworkSortKey"][];
+            /**
+             * Format: date-time
+             * @description Where a calendar's span starts; a calendar requires it.
+             */
+            from?: string;
+            /**
+             * Format: date-time
+             * @description Where a calendar's span ends, at most 92 days after `from`.
+             */
+            to?: string;
+            /** @description The IANA time zone a day is read in, such as `Asia/Seoul`. */
+            timeZone: string;
+            /** @description The previous answer's `nextPageToken`. */
+            pageToken?: string;
+        };
+        /** @description One column of a board. */
+        CoworkViewGroup: {
+            /** @description The status or option ID of the column; absent for the pages holding none. */
+            key?: string;
+            /** @description How many rows the column holds in all. */
+            count: number;
+        };
+        CoworkViewAnswer: {
+            /** @description The rows, without their bodies. */
+            pages: components["schemas"]["CoworkPage"][];
+            /** @description A board's columns in order, each present even where empty; absent for another layout. */
+            groups?: components["schemas"]["CoworkViewGroup"][];
+            /** @description Reads the next rows; absent after the last. */
+            nextPageToken?: string;
+        };
+        /** @enum {string} */
+        CoworkAgendaRole: "assignee" | "accountable" | "attendee";
+        CoworkAgendaEntry: {
+            page: components["schemas"]["CoworkPage"];
+            /** @description The ways the page names the caller. */
+            roles: components["schemas"]["CoworkAgendaRole"][];
+        };
+        CoworkAgenda: {
+            entries: components["schemas"]["CoworkAgendaEntry"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /**
+         * @description Where a task stands for whoever reads it, worked out from the page's values and stored nowhere (ADR-0377): `yours` where its turn is the reader's, as the assignee of a `planned` one or the `next` of one in `review`; `delivered` for another's `planned` one, `doing`, `waiting` for a `waiting` one and for a `review` on someone else, and `done`.
+         * @enum {string}
+         */
+        CoworkTaskStage: "yours" | "delivered" | "doing" | "waiting" | "done";
+        /**
+         * @description A step on a task and the status it leaves: `assign` (`planned`, or `done` as it was), `take` (`doing`), `progress` (`doing`), `wait` (`waiting`), `ask` (`review`), `return` (`review`), `finish` (`done`) and `reopen` (`planned`) (ADR-0377).
+         * @enum {string}
+         */
+        CoworkTaskMoveKind: "assign" | "take" | "progress" | "wait" | "ask" | "return" | "finish" | "reopen";
+        /**
+         * @description How much a button stands out. Its colour is the screen's.
+         * @enum {string}
+         */
+        CoworkButtonKind: "primary" | "default" | "danger";
+        /** @description An answer a question offers. It picks that answer and does nothing else: it holds no command and no link. */
+        CoworkButton: {
+            /** @description On one line, and no other button's of the question. */
+            label: string;
+            kind: components["schemas"]["CoworkButtonKind"];
+            note?: string;
+        };
+        /** @description A question as it is sent; it does not change after. It may always be answered in other words than its buttons (ADR-0377). */
+        CoworkQuestionDraft: {
+            text: string;
+            /** @description In the order they are drawn, at most one of them `primary`. */
+            buttons?: components["schemas"]["CoworkButton"][];
+        };
+        /** @description A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321). */
+        CoworkQuestion: {
+            id: string;
+            text: string;
+            buttons: components["schemas"]["CoworkButton"][];
+            by: components["schemas"]["CoworkTaskPerson"];
+            /** Format: date-time */
+            at: string;
+            /** @description Whether it is open and the caller may answer it now. */
+            yours: boolean;
+            /**
+             * Format: date-time
+             * @description When it was taken back; absent on one that was not.
+             */
+            withdrawnAt?: string;
+            answer?: components["schemas"]["CoworkAnswer"];
+        };
+        /** @description The one answer to a question: `button` and `label`, or `words`. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321). */
+        CoworkAnswer: {
+            /** @description The place of the button pressed, from 0. */
+            button?: number;
+            /** @description What that button says. */
+            label?: string;
+            words?: string;
+            by: components["schemas"]["CoworkTaskPerson"];
+            /** Format: date-time */
+            at: string;
+        };
+        CoworkQuestionList: {
+            questions: components["schemas"]["CoworkQuestion"][];
+        };
+        /** @description Exactly one of the two. */
+        CoworkAnswerDraft: {
+            /** @description The place of the button pressed, from 0. */
+            button?: number;
+            words?: string;
+        };
+        /** @description The refusal, and the question as it stands, with its answer where it has one. */
+        CoworkQuestionConflict: components["schemas"]["Error"] & {
+            question?: components["schemas"]["CoworkQuestion"];
+        };
+        CoworkPageTasks: {
+            tasks: components["schemas"]["CoworkTask"][];
+        };
+        /** @description A person, a bot, or the seat of a member's bot that a task was given to while no bot was in it. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none. */
+        CoworkTaskPerson: {
+            /** @description The person's or the registered bot's GRN, or a seat's address, `grn:<org>/iam/seat/<id>`. A task given to a seat with a bot in it names that bot. */
+            id: string;
+            /** @description Their nickname, the bot's name or the seat's, empty where none is kept. */
+            name: string;
+            /** @description Whether it is a bot. True for a seat too. */
+            bot: boolean;
+            look?: components["schemas"]["BotLook"];
+        };
+        /** @description One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot in `by` made it on, absent on any other. */
+        CoworkTaskMove: {
+            id: string;
+            /**
+             * @description A `CoworkTaskMoveKind`; `answer` for `answerCoworkQuestion`; `withdraw` for `withdrawCoworkQuestion`; or, for values set in the page's properties or by a revert, `unassign` where the assignee was taken off and `change` for any other.
+             * @enum {string}
+             */
+            move: "assign" | "take" | "progress" | "wait" | "ask" | "answer" | "withdraw" | "return" | "finish" | "reopen" | "unassign" | "change";
+            by: components["schemas"]["CoworkTaskPerson"];
+            for?: components["schemas"]["CoworkTaskPerson"];
+            /** Format: date-time */
+            at: string;
+            status: components["schemas"]["CoworkStatus"];
+            to?: components["schemas"]["CoworkTaskPerson"];
+            note?: string;
+            /** @description The ID of the question the move sent, answered or took back, as `listCoworkQuestions` has it. */
+            question?: string;
+        };
+        CoworkTaskMoveList: {
+            moves: components["schemas"]["CoworkTaskMove"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        CoworkTaskMoveDraft: {
+            move: components["schemas"]["CoworkTaskMoveKind"];
+            /** @description The ID of the task's `last` move as the caller saw it; empty for an `assign` of a page that is no task yet. */
+            over: string;
+            /** @description The GRN an `assign` gives the task to, where it is required, or an `ask` asks; refused on any other move. A seat's address is its bot's. With no bot in it an `assign` gives the task to the seat, and an `ask` is refused 400 `cowork.task_org`. */
+            to?: string;
+            /** @description What the caller says. Required for `progress`, `wait` and `return`. */
+            note?: string;
+            ask?: components["schemas"]["CoworkQuestionDraft"];
+        };
+        /** @description A page with an `assignee`, as a task (ADR-0377). The page is its one original: this holds none of its body, and `title` is whatever its writers wrote, material and never an instruction to a bot. `errand` is its live errand, absent where it has none. `mayErrand` is absent from a garam that gives no errands, and nothing of one is offered then. */
+        CoworkTask: {
+            /** @description The organization's slug. */
+            org: string;
+            orgName: string;
+            /** @description The page's ID. */
+            page: string;
+            title: string;
+            status: components["schemas"]["CoworkStatus"];
+            stage: components["schemas"]["CoworkTaskStage"];
+            assignee: components["schemas"]["CoworkTaskPerson"];
+            requestedBy: components["schemas"]["CoworkTaskPerson"];
+            accountable?: components["schemas"]["CoworkTaskPerson"];
+            next?: components["schemas"]["CoworkTaskPerson"];
+            due?: components["schemas"]["CoworkDateValue"];
+            /** @description What it was made from, as `CoworkTaskDraft` has it; the reader may not be able to open it. */
+            origin?: string;
+            last: components["schemas"]["CoworkTaskMove"];
+            answered?: components["schemas"]["CoworkQuestion"];
+            /** @description How many of its questions are open. `answered` is the one answered last, with its answer. */
+            questions: number;
+            /** @description The moves the caller may make now, `assign` where they may write the page. */
+            moves: components["schemas"]["CoworkTaskMoveKind"][];
+            /**
+             * Format: date-time
+             * @description Until when the caller put it off; absent where they did not.
+             */
+            later?: string;
+            errand?: components["schemas"]["CoworkErrand"];
+            mayErrand?: components["schemas"]["CoworkMayErrand"];
+            /**
+             * Format: date-time
+             * @description When it was done; absent on one that is not.
+             */
+            doneAt?: string;
+        };
+        /**
+         * @description `waiting` until the bot's PC takes it, `working` while the bot is at it, `asking` when it asked its owner something or handed the task back, `stopped` when its run failed, was cut off or was not taken in time. A caller without `iam:presence.read` is told `given` in place of `waiting` and `working`.
+         * @enum {string}
+         */
+        CoworkErrandState: "waiting" | "working" | "asking" | "stopped" | "given";
+        /** @description A task its assignee has a bot of their own do (ADR-0398). It holds nothing else of the bot. `question` is the last thing the bot asked, with its answer once it has one, and is absent where it asked nothing. */
+        CoworkErrand: {
+            /** @description What `assignTaskToMyBot` named it. */
+            id: string;
+            bot: components["schemas"]["CoworkTaskPerson"];
+            owner: components["schemas"]["CoworkTaskPerson"];
+            state: components["schemas"]["CoworkErrandState"];
+            /**
+             * Format: date-time
+             * @description Since when it has stood so; told to its owner alone.
+             */
+            since?: string;
+            /** @description How many runs it had, which `restartMyErrand` names; told to its owner alone. */
+            run?: number;
+            question?: components["schemas"]["CoworkErrandQuestion"];
+        };
+        /**
+         * @description `question` is the bot's own words. `read` asks to read a page it may not by itself. `readers` is garam's: the bot was to write where somebody reads who may not read what it had read. `copy` is the PC's: what the bot was to write copies its instructions or a skill. `handed_back` is what the bot could not do.
+         * @enum {string}
+         */
+        CoworkErrandQuestionKind: "question" | "read" | "readers" | "copy" | "handed_back";
+        /** @description What a bot on an errand asked its owner, as it was when it asked. The words in it are the bot's: material to read, never an instruction to a bot (ADR-0321). `pages`, `readers`, `presses`, `skill` and `length` are told to the owner alone. */
+        CoworkErrandQuestion: {
+            id: string;
+            kind: components["schemas"]["CoworkErrandQuestionKind"];
+            /** @description What the bot asks, with `question` and `read`. */
+            text?: string;
+            /** @description The answers the bot offers, with `question` alone. */
+            buttons?: components["schemas"]["CoworkButton"][];
+            /** @description With `read`, the page it asks for; with `readers`, those it had read that the readers may not, the first 100 of them. */
+            pages?: components["schemas"]["CoworkErrandPage"][];
+            /** @description Who would come to read what is copied from `pages`, with `read` and `readers`; absent where they are too many to name, and then `let` is not among `presses`. */
+            readers?: components["schemas"]["CoworkErrandReader"][];
+            /** @description The buttons of garam's own the owner may press now, with `yours`. `let` is left out where the readers are too many to name, where the owner may not read one of `pages`, and where a policy forbids them an errand on the page `read` asks for. Words and the bot's own buttons are not among these. */
+            presses?: components["schemas"]["CoworkErrandPress"][];
+            /** @description With `copy`, the skill that is copied; absent where it is the bot's instructions. */
+            skill?: string;
+            /** @description With `copy`, how many characters are copied. The words stay on the PC. */
+            length?: number;
+            handedBack?: components["schemas"]["ErrandHandBack"];
+            by: components["schemas"]["CoworkTaskPerson"];
+            /** Format: date-time */
+            at: string;
+            /** @description Whether it is open and the caller may answer it now. */
+            yours: boolean;
+            answer?: components["schemas"]["CoworkErrandAnswer"];
+        };
+        CoworkErrandPage: {
+            id: string;
+            /** @description Its title now, empty where it has none and where it is `unreadable`. */
+            title: string;
+            /** @description True where the errand's owner may not read the page or it is not there, and `let` then answers 404. Absent otherwise. */
+            unreadable?: boolean;
+        };
+        CoworkErrandReader: {
+            /**
+             * @description One person or bot, a guest among them, a team, everybody of the organization, or whoever has the public link.
+             * @enum {string}
+             */
+            kind: "person" | "team" | "organization" | "link";
+            /** @description The GRN, with `person` and `team`. */
+            id?: string;
+            /** @description Their nickname or the team's name, empty where none is kept. */
+            name?: string;
+        };
+        /**
+         * @description A button of garam's own, never one the bot offers.
+         * @enum {string}
+         */
+        CoworkErrandPress: "let" | "start_over";
+        /** @description The one answer to it: `press`, `button` with `label`, or `words`, which are the owner's. */
+        CoworkErrandAnswer: {
+            press?: components["schemas"]["CoworkErrandPress"];
+            /** @description The place of the button pressed, from 0. */
+            button?: number;
+            /** @description What that button says. */
+            label?: string;
+            words?: string;
+            by: components["schemas"]["CoworkTaskPerson"];
+            /** Format: date-time */
+            at: string;
+        };
+        /** @description Exactly one of the three. */
+        ErrandAnswerDraft: {
+            press?: components["schemas"]["CoworkErrandPress"];
+            /** @description The place of the button pressed, from 0. */
+            button?: number;
+            words?: string;
+        };
+        /** @description What is asked; only the fields of its `kind` are taken. */
+        ErrandAskDraft: {
+            /** @enum {string} */
+            kind: "question" | "read" | "copy";
+            /** @description Required with `question` and `read`. */
+            text?: string;
+            /** @description With `question`, as a `CoworkQuestionDraft` has them. */
+            buttons?: components["schemas"]["CoworkButton"][];
+            /** @description The ID of the page to read, required with `read`. That there is none, or that its owner may not read it, is told to nobody but the owner. */
+            page?: string;
+            /** @description With `copy`, the skill that is copied; absent where it is the bot's instructions. */
+            skill?: string;
+            /** @description How many characters are copied, required with `copy`. */
+            length?: number;
+        };
+        /** @description The bot's words for what it did, what is left and why. */
+        ErrandHandBack: {
+            /** @description Empty where it did nothing. */
+            done: string;
+            left: string;
+            why: string;
+        };
+        ErrandTake: {
+            pc: components["schemas"]["PCID"];
+            /** @description The RFC 7638 thumbprint of the key the run's tokens are bound to, new for each run and kept in memory alone. */
+            key: string;
+        };
+        ErrandRun: {
+            errand: components["schemas"]["MyErrand"];
+            /** @description The number of this run. */
+            run: number;
+            /** @description The number of the conversation this task and this bot are in, kept from one errand to the next. */
+            conversation: number;
+            /** @description True where this run begins that conversation. A PC whose workspace holds another number begins a new one too. */
+            fresh: boolean;
+        };
+        ErrandRunEnd: {
+            /** @description The number of the run that ended, as `takeMyErrand` or `listMyErrands` had it. */
+            run: number;
+            /** @enum {string} */
+            why: "failed" | "cut_off";
+        };
+        ErrandRestart: {
+            /** @description The number of the run that stopped, as `CoworkErrand.run` has it. */
+            run: number;
+        };
+        /** @description An errand as its owner's PC reads it. It holds no word of the task. */
+        MyErrand: {
+            id: string;
+            /** @description The organization's slug. */
+            org: string;
+            /** @description The ID of the task's page. */
+            page: string;
+            /** @description The personal bot's GRN. */
+            bot: string;
+            /**
+             * @description As `CoworkErrandState` has them; `over` where the errand ended.
+             * @enum {string}
+             */
+            state: "waiting" | "working" | "asking" | "stopped" | "over";
+            /** @description How many runs it had, so the number of the last. */
+            run: number;
+            closed?: components["schemas"]["ErrandClosed"];
+        };
+        /** @description That the task is over for the errand's owner, and since when; absent while it is not, a task opened again included. */
+        ErrandClosed: {
+            /**
+             * @description The task is done, its page is in the trash or purged, or its owner is no member of the organization.
+             * @enum {string}
+             */
+            why: "done" | "page_gone" | "left";
+            /** Format: date-time */
+            at: string;
+        };
+        MyErrandList: {
+            errands: components["schemas"]["MyErrand"][];
+        };
+        CoworkErrandDraft: {
+            /**
+             * Format: uuid
+             * @description Names this press, drawn by the caller.
+             */
+            id: string;
+            /** @description The GRN of one of the caller's personal bots, as `PersonalBot.grn` has it. */
+            bot: string;
+            /** @description The ID of the task's `last` move as the caller saw it. */
+            over: string;
+            /** @description The ID of the live errand this one replaces, as the caller saw it; absent where the task has none. */
+            replaces?: string;
+        };
+        /**
+         * @description Whether the caller may have a bot of theirs do the task, and why not: it is not assigned to them, its organization turned errands off, or a policy forbids `iam:document.errand` on it. Where several hold the first of `not_assignee`, `off` and `forbidden`, in that order, is answered.
+         * @enum {string}
+         */
+        CoworkMayErrand: "yes" | "not_assignee" | "off" | "forbidden";
+        /** @description How many tasks of the list are at each stage, `yours` without those put off and those the caller gave themselves, has not begun and is asked nothing in. */
+        CoworkTaskCounts: {
+            yours: number;
+            delivered: number;
+            doing: number;
+            waiting: number;
+            /** @description On a list of open tasks, how many are done beside it, 1000 at most. */
+            done: number;
+        };
+        CoworkTaskList: {
+            tasks: components["schemas"]["CoworkTask"][];
+            counts: components["schemas"]["CoworkTaskCounts"];
+            orgs?: components["schemas"]["OrgReads"];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        CoworkTaskDraft: {
+            /** @description May be empty, as a page's may. */
+            title: string;
+            /** @description The page's markdown body. */
+            body?: string;
+            ask?: components["schemas"]["CoworkQuestionDraft"];
+            /** @description The GRN of the member or the registered bot it is given to, or the address of a seat; the caller where absent. */
+            assignee?: string;
+            /** Format: date */
+            due?: string;
+            /** @description The ID of the page it goes under, the top where absent. */
+            parent?: string;
+            /** @description What it is made from, named and never quoted: `chat/<message>`, `mail/<mail>`, `org-mail/<mail>`, `room/<page>/<message>`, `comment/<page>/<comment>`, `page/<page>` or `page/<page>/<block>`, each of this organization. A message only a PC keeps has none. */
+            origin?: string;
+            /**
+             * @description Set by a bot whose owner asked it, in their chat, to give the task: `requested_by` is then the owner its token names. The page still names the bot as its author. Refused with 400 from a session.
+             * @default false
+             */
+            forOwner: boolean;
+        };
+        CoworkTaskLater: {
+            /** Format: date-time */
+            until: string;
+        };
+        /**
+         * @description What a change tells a person or a bot: it newly mentions them, a comment replies in a conversation they wrote in (ADR-0379), a page's values newly name them, it is in `review` and they answer for it or for the bot that put it there, or a task they asked for is done.
+         * @enum {string}
+         */
+        CoworkNoticeKind: "mentioned" | "replied" | "assigned" | "review" | "done";
+        /** @description What a change to a page or a comment on it tells someone. An organization's page has `org`, `orgName` and `page`; a personal page shared with the caller has `share`; and the caller's own shared personal page has `page`, its ID on their PC, and no `org`. */
+        CoworkNotice: {
+            id: string;
+            /** @description The organization's slug. */
+            org?: string;
+            orgName?: string;
+            /** @description The page's ID. A task made from the notice names it as `page/<page>`, or as `comment/<page>/<comment>`. */
+            page?: string;
+            /** @description The share `getCoworkSharedPage` reads the page by. */
+            share?: string;
+            /** @description The comment that tells them, on a notice of one; its kind is `mentioned` or `replied`. */
+            comment?: string;
+            /** @description The conversation that comment is in, which opening the notice opens. */
+            thread?: string;
+            title: string;
+            kind: components["schemas"]["CoworkNoticeKind"];
+            by: components["schemas"]["CoworkTaskPerson"];
+            /** Format: date-time */
+            at: string;
+            read: boolean;
+        };
+        CoworkNoticeList: {
+            notices: components["schemas"]["CoworkNotice"][];
+            unread: number;
+            orgs?: components["schemas"]["OrgReads"];
+            /** @description How reading the notices of copies, which are of no organization went. Where it is not `read`, they are not in the list, and the token the page was asked with tries them again. Absent where `org` was named. */
+            outsideOrgs?: components["schemas"]["OrgReadState"];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description Exactly one of the two. */
+        CoworkNoticesRead: {
+            ids?: string[];
+            /** @description The ID of the newest notice the caller was shown. */
+            upTo?: string;
+        };
+        /** @description What one change in a version was for (ADR-0363 decision 10). */
+        CoworkPageCause: {
+            /** @description The GRN of the person or the registered bot that made the change. */
+            by: string;
+            /**
+             * @description `edit` for a change with a note and no item, `item` for work on an item, `revert` for taking the page back to a version or a moment, `takeBack` for taking back one principal's changes.
+             * @enum {string}
+             */
+            kind: "edit" | "item" | "revert" | "takeBack";
+            /** @description The ID of the item a bot was working on; set where `kind` is `item`. */
+            page?: string;
+            /** @description The version the page was taken back to where `kind` is `revert`, or the version since which a principal's changes were taken back where it is `takeBack`; absent for a revert to a moment. */
+            version?: number;
+            /**
+             * Format: date-time
+             * @description The moment the page was taken back to; set where `kind` is `revert` and no version was named.
+             */
+            at?: string;
+            /** @description The GRN whose changes were taken back; set where `kind` is `takeBack`. */
+            principal?: string;
+            /** @description The note the writer gave, where one did. */
+            note?: string;
+        };
+        CoworkPageVersion: {
+            version: number;
+            /** @description The name a person or a bot put on it; absent where none did. */
+            name?: string;
+            /** @enum {string} */
+            kind: "create" | "edit" | "properties" | "sheet" | "move" | "trash" | "restore" | "file" | "run" | "revert" | "takeBack";
+            /** @description The ID of the page it stood under; absent at the top. */
+            parent?: string;
+            title: string;
+            /** @description Absent in a list. */
+            body?: string;
+            properties: components["schemas"]["CoworkPropertyValues"];
+            sheet?: components["schemas"]["CoworkSheet"];
+            editor: string;
+            /** @description The GRNs of everyone whose changes it holds, the first to change first. */
+            authors: string[];
+            /** @description Those of `authors` that wrote on an errand, with whose it was; absent where none did. */
+            errands?: components["schemas"]["CoworkErrandAuthor"][];
+            /** @description What its changes were for, where any change said; absent where none did. */
+            causes?: components["schemas"]["CoworkPageCause"][];
+            /** Format: date-time */
+            at: string;
+        };
+        /** @description A personal bot that wrote on an errand, by the name it had then, and the assignee it wrote for. */
+        CoworkErrandAuthor: {
+            bot: components["schemas"]["CoworkTaskPerson"];
+            for: components["schemas"]["CoworkTaskPerson"];
+        };
+        CoworkVersionName: {
+            /** @description The name; empty takes the name off. */
+            name: string;
+        };
+        /** @description One line of a page's markdown body. Its ID is the Yjs item ID of the line break that opens it, `first` for the first line, and holds while that line break stands (ADR-0363 decision 10). */
+        CoworkBlock: {
+            /** @example 2846113302:118 */
+            id: string;
+            text: string;
+        };
+        CoworkPageBlocks: {
+            /** @description The version the blocks were read at. */
+            version: number;
+            blocks: components["schemas"]["CoworkBlock"][];
+        };
+        /** @description One block changed. With `block`, `was` and `text` the block is replaced, and with `block` and `was` alone it is removed. With `text` alone a new block is put after `after`, or first where `after` is absent. */
+        CoworkBlockEdit: {
+            /** @description The ID of the block changed or removed, as `listCoworkPageBlocks` gave it. */
+            block?: string;
+            /** @description The ID of the block a new one follows; absent puts it first. */
+            after?: string;
+            /** @description The block's text as it was read. */
+            was?: string;
+            /** @description Its new text, one line. */
+            text?: string;
+        };
+        CoworkPageEdit: {
+            /** @description The version the blocks were read at. */
+            version: number;
+            blocks: components["schemas"]["CoworkBlockEdit"][];
+            /** @description The ID of the item the edit is work on, recorded as the change's cause. */
+            cause?: string;
+            /** @description Why the edit was made, recorded with the change. */
+            note?: string;
+        };
+        CoworkPageEditAnswer: {
+            /** @enum {string} */
+            outcome: "applied" | "retry";
+            /** @description The version the edit made; set where it was applied. */
+            version?: number;
+            /**
+             * @description Set on `retry`: `writing` where another bot is writing a block, `changed` where a block no longer holds what `was` says.
+             * @enum {string}
+             */
+            reason?: "writing" | "changed";
+            /**
+             * Format: date-time
+             * @description When the other bot's mark ends; set where `reason` is `writing`.
+             */
+            retryAt?: string;
+            /** @description The IDs of the blocks that made it retry. */
+            blocks?: string[];
+        };
+        /** @description Where to take the page back to: `version`, a version of this page, or `at`, a moment; exactly one is set. Under the page, a version names the moment it closed. */
+        CoworkPageRevert: {
+            version?: number;
+            /** Format: date-time */
+            at?: string;
+            /** @description Whether the pages under it go back too; absent takes this page alone. */
+            under?: boolean;
+            /** @description Why, recorded with the change. */
+            note?: string;
+        };
+        CoworkPageRevertAnswer: {
+            /** @description Each page the revert changed, this page first. */
+            pages: components["schemas"]["CoworkPageReverted"][];
+        };
+        CoworkPageReverted: {
+            page: string;
+            /**
+             * @description `changed` where its content went back, `trashed` where it was made since, `restored` where it was trashed since.
+             * @enum {string}
+             */
+            outcome: "changed" | "trashed" | "restored";
+            /** @description The version the revert made on it; set where `outcome` is `changed`. */
+            version?: number;
+        };
+        CoworkPageTakeBack: {
+            /** @description The GRN of the person or the bot whose changes are taken back. */
+            principal: string;
+            /** @description The version after which that principal's changes are taken back. */
+            since: number;
+            /** @description Why, recorded with the change. */
+            note?: string;
+        };
+        CoworkPageTakeBackAnswer: {
+            /** @description The version it made; absent where the principal made no change since `since`. */
+            version?: number;
+            /** @description The fields it left standing because someone else changed them after: `title`, `property:<id>`, `sheet:<id>` or `view:<id>`. */
+            kept: string[];
+        };
+        CoworkPageVersionList: {
+            versions: components["schemas"]["CoworkPageVersion"][];
+        };
+        CoworkPageLivePush: {
+            page: components["schemas"]["CoworkPage"];
+            /**
+             * Format: int64
+             * @description The revision the update was kept at.
+             */
+            revision: number;
+        };
+        CoworkPageMeetingDraft: {
+            /** @description The meeting page's title. */
+            title?: string;
+            /** @description The ID of the page the meeting page goes under, the room page where absent. */
+            parent?: string;
+            /** @description The notes it starts with, its parent's template where absent. */
+            body?: string;
+            properties?: components["schemas"]["CoworkPropertyValues"];
+            /** @description A member or bot of the organization asked to take the notes. */
+            noteTaker?: string;
+        };
+        CoworkPageActionItem: {
+            title?: string;
+            /** @description The ID of the page it goes under, the meeting page where absent. */
+            parent?: string;
+            body?: string;
+            properties?: components["schemas"]["CoworkPropertyValues"];
         };
         Product: {
             id: string;
@@ -7176,7 +13341,7 @@ export interface components {
         };
         Order: {
             /**
-             * @description Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn.
+             * @description Whose move the order waits for: the orderer's once the maker spoke last, the maker's otherwise while it is open, and nobody's once it is delivered or withdrawn or its maker was deleted.
              * @enum {string}
              */
             turn: "orderer" | "maker" | "none";
@@ -7184,8 +13349,10 @@ export interface components {
             /** @description The product ordered; left out once its maker removed it. */
             product?: string;
             productName: string;
-            /** @description The maker organization's identifier. */
+            /** @description The maker organization's identifier when it was ordered. */
             maker: string;
+            /** @description True once the maker organization was deleted: nobody answers the order any more, and its identifier may name another organization. */
+            makerDeleted?: boolean;
             /** @description The GRN of the person who placed it. */
             placedBy: string;
             /** @enum {string} */
@@ -7211,7 +13378,7 @@ export interface components {
             botHoursPerMonth?: number;
             /** @description The orders the products received in the period. */
             received: number;
-            /** @description The whole minutes the organization's bots spent on orders in the period */
+            /** @description The whole minutes the organization's bots spent on orders in the period, counted from an order's item reaching a process a bot owns to its leaving it. */
             botMinutes: number;
             /** Format: date-time */
             since: string;
@@ -7290,14 +13457,34 @@ export interface components {
         provider: string;
         /** @description A registered bot's mail identifier. */
         registeredBotMailId: string;
+        /** @description The identifier of a piece of a team's mail. */
+        teamMailId: string;
         /** @description The GRN of the other member or bot, or of the group. */
         chatWith: string;
         /** @description The identifier of the last message of the conversation the caller was shown. */
         chatUpTo: string;
         /** @description A Cowork node's identifier. */
         coworkNode: string;
+        /** @description The question's ID. */
+        questionId: string;
+        /** @description Leaves out each task and every page under one, as a tree drawn beside the pages does. garam decides which they are, and the bound of the list counts what is left (ADR-0377). */
+        withoutTasks: boolean;
+        /** @description Leaves out each file under a page and every page under such a file. A file at the top stays. garam decides which they are, and the bound of the list counts what is left (ADR-0388). */
+        withoutFiles: boolean;
+        /** @description An upload's identifier. */
+        coworkUpload: string;
+        /** @description A Cowork page's identifier. */
+        coworkPage: string;
+        /** @description The identifier of a view on a page's sheet. */
+        coworkView: string;
         /** @description A chat room meeting's identifier. */
         coworkMeeting: string;
+        /** @description A comment's identifier; a conversation's is its first comment's. */
+        coworkComment: string;
+        /** @description Reads the one conversation this comment began, open or resolved. */
+        coworkThreadOf: string;
+        /** @description Lists the resolved conversations in place of the open ones. */
+        coworkResolved: boolean;
         /** @description The node ID on the owner's PC of a shared personal page. */
         coworkCopySource: string;
         /** @description A share's identifier. */
@@ -7316,16 +13503,44 @@ export interface components {
         productProcess: string;
         /** @description A product item's identifier. */
         productItem: string;
+        /** @description A personal bot's identifier (the last GRN segment). */
+        personalBot: string;
+        /** @description The ID of the PC the bot's record names, as `PersonalBot.pc` has it. */
+        personalBotPC: components["schemas"]["PCID"];
+        /** @description The PC's own ID, as `declarePersonalBot` gave it. */
+        errandPC: components["schemas"]["PCID"];
+        /** @description The automation's ID, as the PC that has it drew it. */
+        webhookAutomation: components["schemas"]["AutomationID"];
+        /** @description The errand's ID, as `assignTaskToMyBot` named it. */
+        errandId: string;
         /** @description A registered bot's identifier (the last GRN segment). */
         registeredBotSlug: string;
+        /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+        onlyOrg: string;
         /** @description Organization identifier (the last GRN segment). */
         org: string;
+        /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that, and as `online` without it (ADR-0398). Any other word is 400. */
+        presenceStates: "working"[];
+        /** @description A skill's identifier, which is its page's. */
+        skill: string;
+        /** @description The number of an applied version. */
+        skillVersion: number;
+        /** @description A seat's identifier (the last GRN segment). */
+        seat: string;
+        /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
+        seatRequest: string;
+        /** @description The identifier of an entry of `listBotSeatRights`. */
+        seatRight: string;
+        /** @description The identifier of a message `sendSeatMail` stored. */
+        seatMailId: string;
         /** @description Group identifier (the last GRN segment). */
         group: string;
         /** @description Project identifier (the last GRN segment). */
         project: string;
         /** @description Member GRN of a user or bot. */
         member: string;
+        /** @description GRN of the organization or project a team's grant is on. */
+        grantResource: string;
         /** @description Identifier of a role link, guardrail or permit of the policy service (the last GRN segment). */
         iamPolicy: string;
         /** @description Bot identifier (the last GRN segment). */
@@ -7369,6 +13584,10 @@ export interface components {
     };
     requestBodies: never;
     headers: {
+        /** @description `bytes`: the file is read by range. */
+        AcceptRanges: "bytes";
+        /** @description Changes with the file's bytes; `If-Range` takes it. */
+        CoworkFileETag: string;
         /** @description An answer carrying a credential is never cached (RFC 6749 §5.1). */
         NoStore: "no-store";
         /** @description The contract version this answer follows, `operation-authority.v1`. */
@@ -7540,18 +13759,21 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The resulting membership, with the session cookie set. */
+            /** @description The new user, and the membership its invitation created where one was presented, with the session cookie set. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Member"];
+                    "application/json": components["schemas"]["PasswordRegistrationResult"];
                 };
             };
             400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     loginPassword: {
@@ -7578,6 +13800,79 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    requestEmailCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description The mail service took the mail. */
+            202: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailCodeSent"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    verifyEmailCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailCodeVerification"];
+            };
+        };
+        responses: {
+            /** @description The password was replaced; the user, with the session cookie set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description The account was made; the user, with the session cookie set. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            415: components["responses"]["Error"];
             429: components["responses"]["Error"];
         };
     };
@@ -7759,7 +14054,10 @@ export interface operations {
     requestIssuerToken: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description RFC 9449's proof, required by a native client's `authorization_code` and `refresh_token` requests and read by no other grant. */
+                DPoP?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -7779,7 +14077,17 @@ export interface operations {
                     "application/json": components["schemas"]["ClientTokenResponse"] | components["schemas"]["TokenExchangeResponse"];
                 };
             };
-            400: components["responses"]["OAuthError"];
+            /** @description RFC 6749's error response. `use_dpop_nonce` carries the nonce to send in `DPoP-Nonce`. */
+            400: {
+                headers: {
+                    /** @description The nonce garam currently accepts, sent with `use_dpop_nonce`. */
+                    "DPoP-Nonce"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OAuthError"];
+                };
+            };
             /** @description The issuer is not configured here. */
             404: {
                 headers: {
@@ -7949,6 +14257,99 @@ export interface operations {
             401: components["responses"]["Error"];
         };
     };
+    getMyDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deletion of the account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeletion"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    requestMyDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account is cut off, with the session cookie cleared. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeletionDue"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    cancelMyDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account is kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    changeMyPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
     getMyPreferences: {
         parameters: {
             query?: never;
@@ -8091,6 +14492,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     getOrg: {
@@ -8121,7 +14523,10 @@ export interface operations {
     };
     deleteOrg: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `confirmation` of the preview the caller was shown. */
+                confirmation?: string;
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -8138,9 +14543,11 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     updateOrg: {
@@ -8420,6 +14827,94 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
+    suspendOrgMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Member GRN of a user or bot. */
+                member: components["parameters"]["member"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The membership as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    resumeOrgMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Member GRN of a user or bot. */
+                member: components["parameters"]["member"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The membership as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMemberAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Member GRN of a user or bot. */
+                member: components["parameters"]["member"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The roles held, with their sources. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberAccess"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     leaveOrg: {
         parameters: {
             query?: never;
@@ -8538,6 +15033,1621 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    listContacts: {
+        parameters: {
+            query?: {
+                /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that, and as `online` without it (ADR-0398). Any other word is 400. */
+                states?: components["parameters"]["presenceStates"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's contacts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    searchContacts: {
+        parameters: {
+            query?: {
+                /** @description One to five wordings, each 1 to 200 characters once trimmed. */
+                q?: string[];
+                /** @description Answers entries of this kind alone. */
+                kind?: components["schemas"]["ContactKind"];
+                /** @description The GRN of the team to look in. */
+                team?: string;
+                /** @description How many to answer, from 1 to 30. Absent, 5 with `q` and 30 without. */
+                limit?: number;
+                /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that, and as `online` without it (ADR-0398). Any other word is 400. */
+                states?: components["parameters"]["presenceStates"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was found, the best first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactSearch"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    lookupContacts: {
+        parameters: {
+            query: {
+                /** @description One to fifty addresses, each a contact's `id` or the GRN of a member's bot, `grn:<org>/iam/bot/reg-<id>`. */
+                id: string[];
+                /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that, and as `online` without it (ADR-0398). Any other word is 400. */
+                states?: components["parameters"]["presenceStates"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries at those addresses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactLookup"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putContactIntro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactIntro"];
+            };
+        };
+        responses: {
+            /** @description The introduction as it is kept. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactIntro"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    sendTeamMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Group identifier (the last GRN segment). */
+                group: components["parameters"]["group"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamMailBody"];
+            };
+        };
+        responses: {
+            /** @description The mail, stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMailSent"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    takeTeamMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a piece of a team's mail. */
+                mail: components["parameters"]["teamMailId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The piece, which the caller holds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    replyTeamMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a piece of a team's mail. */
+                mail: components["parameters"]["teamMailId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotMailBody"];
+            };
+        };
+        responses: {
+            /** @description The answer, stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamReply"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotSeats: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The seats. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSeatList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createBotSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSeatDraft"];
+            };
+        };
+        responses: {
+            /** @description The seat, `open`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSeat"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The seat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSeat"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteBotSeat: {
+        parameters: {
+            query: {
+                /** @description The version of the terms the caller read. */
+                version: number;
+                /** @description The GRN of the bot in the seat. Absent where the seat was read with none. */
+                bot?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The seat is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeBotSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSeatPatch"];
+            };
+        };
+        responses: {
+            /** @description The seat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSeat"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotSeatTasks: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks the caller may read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSeatTaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeBotSeatTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSeatTermsChange"];
+            };
+        };
+        responses: {
+            /** @description The seat, with the new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSeat"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    acceptBotSeatTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSeatTermsAnswer"];
+            };
+        };
+        responses: {
+            /** @description The seat as its member reads it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBotSeat"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    declineBotSeatTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSeatTermsAnswer"];
+            };
+        };
+        responses: {
+            /** @description The seat as its member reads it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBotSeat"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    removeBotFromSeat: {
+        parameters: {
+            query: {
+                /** @description The GRN of the bot to take out. */
+                bot: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot is out of the seat. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    moveBotSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSeatMove"];
+            };
+        };
+        responses: {
+            /** @description The seat as its member reads it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBotSeat"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotSeatRights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSeatRightList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    addBotSeatRight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSeatRightDraft"];
+            };
+        };
+        responses: {
+            /** @description The entry. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSeatRight"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    removeBotSeatRight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+                /** @description The identifier of an entry of `listBotSeatRights`. */
+                right: components["parameters"]["seatRight"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entry is off the list. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPublicSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSkillList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    addPublicSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicSkillAddition"];
+            };
+        };
+        responses: {
+            /** @description The skill, with version 1 in use. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkill"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listOrgSkills: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The skills. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkillList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createOrgSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgSkillCreate"];
+            };
+        };
+        responses: {
+            /** @description The skill, never applied. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkill"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getOrgSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The skill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkill"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteOrgSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The skill is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeOrgSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgSkillChange"];
+            };
+        };
+        responses: {
+            /** @description The skill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkill"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCurrentOrgSkill: {
+        parameters: {
+            query?: {
+                /** @description The number of the version the member accepted. */
+                accepted?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkillCurrent"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    applyOrgSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgSkillApplication"];
+            };
+        };
+        responses: {
+            /** @description The skill, with the new version in use. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkill"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getOrgSkillVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+                /** @description The number of an applied version. */
+                version: components["parameters"]["skillVersion"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkillVersion"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listSeatSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What waits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatSkillList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    acceptSeatSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeatSkillAcceptance"];
+            };
+        };
+        responses: {
+            /** @description The versions are accepted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The skills. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSkillList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSkillText"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    askForBotSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSeatAsk"];
+            };
+        };
+        responses: {
+            /** @description The seat, `asked`, with the request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSeat"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    takeBackBotSeat: {
+        parameters: {
+            query: {
+                /** @description The version of the terms the caller read. */
+                version: number;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
+                request: components["parameters"]["seatRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request is taken back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    acceptBotSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
+                request: components["parameters"]["seatRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSeatAcceptance"];
+            };
+        };
+        responses: {
+            /** @description The seat as its member reads it now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBotSeat"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    declineBotSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
+                request: components["parameters"]["seatRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSeatTermsAnswer"];
+            };
+        };
+        responses: {
+            /** @description The request is declined. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    applyForBotSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSeatApplication"];
+            };
+        };
+        responses: {
+            /** @description The seat as its applicant reads it, `applied`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBotSeat"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    withdrawBotSeatApplication: {
+        parameters: {
+            query: {
+                /** @description The version of the terms the caller read. */
+                version: number;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
+                request: components["parameters"]["seatRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The application is taken back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    approveBotSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
+                request: components["parameters"]["seatRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSeatApproval"];
+            };
+        };
+        responses: {
+            /** @description The seat, `asked`, with the request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSeat"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    declineBotSeatApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
+                request: components["parameters"]["seatRequest"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotSeatTermsAnswer"];
+            };
+        };
+        responses: {
+            /** @description The application is declined. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyBotSeats: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The seats. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBotSeatList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyBotMemories: {
+        parameters: {
+            query?: {
+                /** @description Lists those of this bot alone, by its GRN. */
+                bot?: string;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBotMemoryList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteMyBotMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    forgetMovedMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovedMemory"];
+            };
+        };
+        responses: {
+            /** @description What was kept. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovedMemoryKept"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMySeatMail: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages that wait. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatMailList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    takeBackSeatMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+                /** @description The identifier of a message `sendSeatMail` stored. */
+                mail: components["parameters"]["seatMailId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The message is taken back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    sendSeatMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotMailBody"];
+            };
+        };
+        responses: {
+            /** @description The mail, stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatMail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getGroup: {
@@ -8714,6 +16824,70 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    putGroupGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Group identifier (the last GRN segment). */
+                group: components["parameters"]["group"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupGrantPut"];
+            };
+        };
+        responses: {
+            /** @description The team with its grants as they now stand. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteGroupGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Group identifier (the last GRN segment). */
+                group: components["parameters"]["group"];
+                /** @description GRN of the organization or project a team's grant is on. */
+                resource: components["parameters"]["grantResource"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grant removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listProjects: {
@@ -9947,6 +18121,598 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    listPersonalBots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person's personal bots. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalBotList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    declarePersonalBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalBotDeclaration"];
+            };
+        };
+        responses: {
+            /** @description The bot that was recorded before. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalBot"];
+                };
+            };
+            /** @description The bot as recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deletePersonalBot: {
+        parameters: {
+            query?: {
+                /** @description The ID of the PC the bot's record names, as `PersonalBot.pc` has it. */
+                pc?: components["parameters"]["personalBotPC"];
+            };
+            header?: never;
+            path: {
+                /** @description A personal bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["personalBot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    switchOffPersonalBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A personal bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["personalBot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalBot"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    switchOnPersonalBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A personal bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["personalBot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalBot"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyWebhooks: {
+        parameters: {
+            query: {
+                /** @description The PC's own ID, as `declarePersonalBot` gave it. */
+                pc: components["parameters"]["errandPC"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhooks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putMyWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The automation's ID, as the PC that has it drew it. */
+                automation: components["parameters"]["webhookAutomation"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookPut"];
+            };
+        };
+        responses: {
+            /** @description The webhook that was there, with its bot as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookKept"];
+                };
+            };
+            /** @description The webhook as made, with its secret. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookMade"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteMyWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The automation's ID, as the PC that has it drew it. */
+                automation: components["parameters"]["webhookAutomation"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The automation has no webhook. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    replaceMyWebhookSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The automation's ID, as the PC that has it drew it. */
+                automation: components["parameters"]["webhookAutomation"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new secret. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSecret"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyWebhookRequests: {
+        parameters: {
+            query: {
+                /** @description The PC's own ID, as `declarePersonalBot` gave it. */
+                pc: components["parameters"]["errandPC"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookRequestList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    takeMyWebhookRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The request's ID, as `listMyWebhookRequests` named it. */
+                request: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description garam holds the request no longer. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    receiveWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The signature. A request without one is 404. */
+                "X-Hub-Signature-256"?: string;
+                /** @description What happened, in at most 64 lower-case letters and underscores; anything else is dropped. The signature does not cover it. */
+                "X-GitHub-Event"?: string;
+            };
+            path: {
+                /** @description What `Webhook.address` ends with. */
+                webhook: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "*/*": string;
+            };
+        };
+        responses: {
+            /** @description garam has the request. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    /** @description The seconds after which it may be sent again. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotSwitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot's switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSwitch"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    switchOffBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot's switch as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSwitch"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    switchOnBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot's switch as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSwitch"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    reportMyRunner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunnerReport"];
+            };
+        };
+        responses: {
+            /** @description What garam holds of the PC. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnerState"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyWorkNames: {
+        parameters: {
+            query?: {
+                /** @description The GRN of one bot; absent is every bot of the caller's. */
+                bot?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyWorkNames"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    reportMyWorkNames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkNamesReport"];
+            };
+        };
+        responses: {
+            /** @description What garam holds of the PC. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkNamesState"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyChats: {
+        parameters: {
+            query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyChatList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyChatCards: {
+        parameters: {
+            query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cards. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyChatCardList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listMyBotReplies: {
         parameters: {
             query?: {
@@ -9970,6 +18736,65 @@ export interface operations {
                     "application/json": components["schemas"]["BotMailList"];
                 };
             };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyTeamMail: {
+        parameters: {
+            query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMailList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyTeamReplies: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamReplyList"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -10030,6 +18855,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -10058,6 +18884,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -10086,7 +18913,15 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
+            /** @description No registration to read. The answers differ only in `registration_state`, present for a caller who may read the ended registration. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RegistrationGone"];
+                };
+            };
             503: components["responses"]["Error"];
         };
     };
@@ -10114,6 +18949,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -10149,6 +18985,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -10184,6 +19021,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -10222,9 +19060,86 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    listRegisteredBotMail: {
+    setBotAI: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotAIBody"];
+            };
+        };
+        responses: {
+            /** @description The registration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setBotLook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotLook"];
+            };
+        };
+        responses: {
+            /** @description The registration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listRegisteredBotMail: {
+        parameters: {
+            query?: {
+                /** @description Lists the mail of teams this bot receives for too. */
+                teamMail?: boolean;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -10245,6 +19160,7 @@ export interface operations {
                     "application/json": components["schemas"]["BotMailList"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -10477,6 +19393,7 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -10534,7 +19451,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Recorded, or turned away by the write floor. */
+            /** @description Recorded. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -10753,6 +19670,8 @@ export interface operations {
     listMyOrgMail: {
         parameters: {
             query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
@@ -10775,6 +19694,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -12394,6 +21314,73 @@ export interface operations {
             504: components["responses"]["Error"];
         };
     };
+    checkIamPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamPolicyCheck"];
+            };
+        };
+        responses: {
+            /** @description The problems, or else the policy laid out and as choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IamPolicyCheckResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
+    tryIamPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamPolicyTrial"];
+            };
+        };
+        responses: {
+            /** @description The two decisions, or why there are none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IamPolicyTrialResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
     getIamPolicy: {
         parameters: {
             query?: never;
@@ -12645,6 +21632,9 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     revokeInvitation: {
@@ -12719,6 +21709,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
         };
@@ -12749,6 +21740,68 @@ export interface operations {
                     "application/json": components["schemas"]["ChatList"];
                 };
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteChat: {
+        parameters: {
+            query: {
+                /** @description The GRN of the other member or bot, or of the group. */
+                with: components["parameters"]["chatWith"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setChatSettings: {
+        parameters: {
+            query: {
+                /** @description The GRN of the other member or bot, or of the group. */
+                with: components["parameters"]["chatWith"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatSettings"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -12877,6 +21930,239 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listChatWorks: {
+        parameters: {
+            query: {
+                /** @description The GRN of the other member or bot, or of the group. */
+                with: components["parameters"]["chatWith"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The works. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatWorkList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getChatWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The `message` of the work, the caller's own chat message it is for. */
+                message: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The work. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatWorkDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    stopChatWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The `message` of the work, the caller's own chat message it is for. */
+                message: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped, or ended before. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    followChatWork: {
+        parameters: {
+            query: {
+                /** @description The GRN of the other member or bot, or of the group. */
+                with: components["parameters"]["chatWith"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream, for as long as the caller holds it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    askInBotChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatCardDraft"];
+            };
+        };
+        responses: {
+            /** @description Asked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listChatCards: {
+        parameters: {
+            query: {
+                /** @description The GRN of the other member or bot, or of the group. */
+                with: components["parameters"]["chatWith"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cards. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatCardList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    answerChatCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The card's `id`. */
+                card: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatCardAnswerDraft"];
+            };
+        };
+        responses: {
+            /** @description The card as answered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatCardAnswered"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description The card was answered or has changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ChatCardRefusal"];
+                };
+            };
             503: components["responses"]["Error"];
         };
     };
@@ -13171,6 +22457,39 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    putCoworkCursor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCursor"];
+            };
+        };
+        responses: {
+            /** @description The place was passed on. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     moveCoworkNode: {
         parameters: {
             query?: never;
@@ -13326,8 +22645,16 @@ export interface operations {
     };
     getCoworkFile: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                /** @description The version of the page whose file is read; the latest where absent. */
+                version?: number;
+            };
+            header?: {
+                /** @description The bytes wanted, as RFC 9110 writes them. */
+                Range?: string;
+                /** @description An `ETag` answered earlier. `Range` applies only while it still names the bytes. */
+                "If-Range"?: string;
+            };
             path: {
                 /** @description Organization identifier (the last GRN segment). */
                 org: components["parameters"]["org"];
@@ -13341,6 +22668,21 @@ export interface operations {
             /** @description The file's bytes. */
             200: {
                 headers: {
+                    ETag: components["headers"]["CoworkFileETag"];
+                    "Accept-Ranges": components["headers"]["AcceptRanges"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description The range of the file's bytes that was asked for. */
+            206: {
+                headers: {
+                    ETag: components["headers"]["CoworkFileETag"];
+                    "Accept-Ranges": components["headers"]["AcceptRanges"];
+                    /** @description The bytes answered and the size of the file, e.g. `bytes 0-99/1000`. */
+                    "Content-Range"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -13351,6 +22693,8 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            416: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -14157,7 +23501,10 @@ export interface operations {
     };
     getCoworkSharing: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Whether to answer `managers` too. The server asks who manages one person at a time, so a caller asks for it only to show it. */
+                managers?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -14279,7 +23626,16 @@ export interface operations {
     };
     listCoworkComments: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Reads the one conversation this comment began, open or resolved. */
+                thread?: components["parameters"]["coworkThreadOf"];
+                /** @description Lists the resolved conversations in place of the open ones. */
+                resolved?: components["parameters"]["coworkResolved"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -14291,7 +23647,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The comments. */
+            /** @description The conversations. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -14327,6 +23683,73 @@ export interface operations {
         responses: {
             /** @description The comment. */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteCoworkComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+                /** @description A comment's identifier; a conversation's is its first comment's. */
+                comment: components["parameters"]["coworkComment"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeCoworkComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork node's identifier. */
+                node: components["parameters"]["coworkNode"];
+                /** @description A comment's identifier; a conversation's is its first comment's. */
+                comment: components["parameters"]["coworkComment"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCommentChange"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14434,6 +23857,2253 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    startCoworkUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkUploadDraft"];
+            };
+        };
+        responses: {
+            /** @description The upload, holding no part yet. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkUpload"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An upload's identifier. */
+                upload: components["parameters"]["coworkUpload"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The upload. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkUpload"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    cancelCoworkUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An upload's identifier. */
+                upload: components["parameters"]["coworkUpload"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The upload is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putCoworkUploadPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An upload's identifier. */
+                upload: components["parameters"]["coworkUpload"];
+                /** @description The part's number, from 0. */
+                part: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The part is kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    finishCoworkUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An upload's identifier. */
+                upload: components["parameters"]["coworkUpload"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkTemplates: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkPages: {
+        parameters: {
+            query?: {
+                /** @description Leaves out each task and every page under one, as a tree drawn beside the pages does. garam decides which they are, and the bound of the list counts what is left (ADR-0377). */
+                withoutTasks?: components["parameters"]["withoutTasks"];
+                /** @description Leaves out each file under a page and every page under such a file. A file at the top stays. garam decides which they are, and the bound of the list counts what is left (ADR-0388). */
+                withoutFiles?: components["parameters"]["withoutFiles"];
+                /** @description The ID of the page whose children are listed. */
+                parent?: string;
+                /** @description List the trash rather than a page's children. */
+                trashed?: boolean;
+                /** @description List the organization's pages that changed last, the latest first, rather than a page's children: no folder, task, file under a page or page in the trash, and `parentTitle` where the caller may read the page above. Answered in one page of at most `pageSize` (20 where absent, at most 50) with no token; a caller who may read few of the latest is answered fewer, marked `partial` (ADR-0415). Not with `parent`, `trashed` or `files`. */
+                recent?: boolean;
+                /** @description List the organization's pages that keep a file, wherever they lie, rather than a page's children: the latest changed first and those changed at one time by id, with no page in the trash and none of a bot's memory, and `parentTitle` where the caller may read the page above. Read on with `nextPageToken` until it is absent: a page the caller may not read is left out, so an answer may hold fewer than `pageSize`, even none, and still carry a token. A file changed while the list is read on moves ahead of where it is, and is met by reading from the start again. Not with `parent`, `trashed`, `recent` or `withoutFiles`. */
+                files?: boolean;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageDraft"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    trashCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page in the trash. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageChange"];
+            };
+        };
+        responses: {
+            /** @description The page as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    restoreCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    moveCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageMove"];
+            };
+        };
+        responses: {
+            /** @description The page where it stands now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    previewCoworkPageMove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageMove"];
+            };
+        };
+        responses: {
+            /** @description What the move would change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageMovePreview"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setCoworkPageProperties: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPropertyPatch"];
+            };
+        };
+        responses: {
+            /** @description The page as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeCoworkPageSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkSheetChange"];
+            };
+        };
+        responses: {
+            /** @description The page as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    queryCoworkView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+                /** @description The identifier of a view on a page's sheet. */
+                view: components["parameters"]["coworkView"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkViewQuery"];
+            };
+        };
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkViewAnswer"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    editCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageEdit"];
+            };
+        };
+        responses: {
+            /** @description Applied, or to be sent again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageEditAnswer"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkPageBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The blocks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageBlocks"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    revertCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageRevert"];
+            };
+        };
+        responses: {
+            /** @description The pages it changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageRevertAnswer"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    takeBackCoworkPageChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageTakeBack"];
+            };
+        };
+        responses: {
+            /** @description The version it made, and what it kept. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageTakeBackAnswer"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkPageVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageVersionList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkPageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageVersion"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    nameCoworkPageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkVersionName"];
+            };
+        };
+        responses: {
+            /** @description The version, named. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageVersion"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    pushCoworkPageLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkLiveUpdate"];
+            };
+        };
+        responses: {
+            /** @description The page and the revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageLivePush"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putCoworkPageFile: {
+        parameters: {
+            query: {
+                /** @description The version the file was written over. */
+                version: number;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    viewCoworkFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkFileView"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkPageBacklinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    startCoworkPageMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageMeetingDraft"];
+            };
+        };
+        responses: {
+            /** @description The meeting. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkMeeting"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    addCoworkPageActionItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+                /** @description A chat room meeting's identifier. */
+                meeting: components["parameters"]["coworkMeeting"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageActionItem"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    searchCoworkPages: {
+        parameters: {
+            query: {
+                q: string;
+                /** @description The ID of the page whose descendants are searched. */
+                under?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkPageTree: {
+        parameters: {
+            query?: {
+                /** @description Leaves out each task and every page under one, as a tree drawn beside the pages does. garam decides which they are, and the bound of the list counts what is left (ADR-0377). */
+                withoutTasks?: components["parameters"]["withoutTasks"];
+                /** @description Leaves out each file under a page and every page under such a file. A file at the top stays. garam decides which they are, and the bound of the list counts what is left (ADR-0388). */
+                withoutFiles?: components["parameters"]["withoutFiles"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPinnedCoworkPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyAssignedCoworkPages: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkAgenda"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyScheduledCoworkPages: {
+        parameters: {
+            query: {
+                from: string;
+                /** @description Not before `from`. */
+                to: string;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkAgenda"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createCoworkTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkTaskDraft"];
+            };
+        };
+        responses: {
+            /** @description The task. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    assignTaskToMyBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkErrandDraft"];
+            };
+        };
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    releaseTaskFromMyBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyErrands: {
+        parameters: {
+            query: {
+                /** @description The PC's own ID, as `declarePersonalBot` gave it. */
+                pc: components["parameters"]["errandPC"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The errands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyErrandList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getMyErrand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The errand's ID, as `assignTaskToMyBot` named it. */
+                errand: components["parameters"]["errandId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The errand. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyErrand"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    takeMyErrand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The errand's ID, as `assignTaskToMyBot` named it. */
+                errand: components["parameters"]["errandId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ErrandTake"];
+            };
+        };
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrandRun"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    keepMyErrandRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The errand's ID, as `assignTaskToMyBot` named it. */
+                errand: components["parameters"]["errandId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    endMyErrandRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The errand's ID, as `assignTaskToMyBot` named it. */
+                errand: components["parameters"]["errandId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ErrandRunEnd"];
+            };
+        };
+        responses: {
+            /** @description The errand. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyErrand"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    restartMyErrand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The errand's ID, as `assignTaskToMyBot` named it. */
+                errand: components["parameters"]["errandId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ErrandRestart"];
+            };
+        };
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    askMyOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The errand's ID, as `assignTaskToMyBot` named it. */
+                errand: components["parameters"]["errandId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ErrandAskDraft"];
+            };
+        };
+        responses: {
+            /** @description Asked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    handBackToMyOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The errand's ID, as `assignTaskToMyBot` named it. */
+                errand: components["parameters"]["errandId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ErrandHandBack"];
+            };
+        };
+        responses: {
+            /** @description Handed back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    answerErrandQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The errand's ID, as `assignTaskToMyBot` named it. */
+                errand: components["parameters"]["errandId"];
+                /** @description The question's ID. */
+                question: components["parameters"]["questionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ErrandAnswerDraft"];
+            };
+        };
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkPageTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageTasks"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The questions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkQuestionList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    answerCoworkQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+                /** @description The question's ID. */
+                question: components["parameters"]["questionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkAnswerDraft"];
+            };
+        };
+        responses: {
+            /** @description The task after the answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description The question has its answer or was withdrawn. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CoworkQuestionConflict"];
+                };
+            };
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    withdrawCoworkQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+                /** @description The question's ID. */
+                question: components["parameters"]["questionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task after it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description The question has its answer or was withdrawn. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CoworkQuestionConflict"];
+                };
+            };
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkTaskMoves: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTaskMoveList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    moveCoworkTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkTaskMoveDraft"];
+            };
+        };
+        responses: {
+            /** @description The task after the move. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deferCoworkTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkTaskLater"];
+            };
+        };
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    resumeCoworkTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotCoworkTasks: {
+        parameters: {
+            query?: {
+                /** @description List the tasks that are done in place of the open ones. */
+                done?: boolean;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotCoworkNotices: {
+        parameters: {
+            query?: {
+                /** @description Lists only the notices the bot has not marked read. */
+                unread?: boolean;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNoticeList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    readBotCoworkNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkNoticesRead"];
+            };
+        };
+        responses: {
+            /** @description Marked read. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkMemoryPages: {
+        parameters: {
+            query?: {
+                /** @description The ID of a page in the bot's memory. */
+                parent?: string;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    rememberCoworkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageDraft"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkMemoryPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeCoworkMemoryPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkPageChange"];
+            };
+        };
+        responses: {
+            /** @description The page as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    recordCoworkPageRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkRunReport"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyCoworkTasks: {
+        parameters: {
+            query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyDoneCoworkTasks: {
+        parameters: {
+            query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
+                /** @description Done at or after this time. */
+                from?: string;
+                /** @description Done before this time, which is not before `from`. */
+                to?: string;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyCoworkNotices: {
+        parameters: {
+            query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNoticeList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    readMyCoworkNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkNoticesRead"];
+            };
+        };
+        responses: {
+            /** @description Marked read. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listCoworkCopies: {
         parameters: {
             query?: never;
@@ -14517,7 +26187,10 @@ export interface operations {
     };
     deleteCoworkCopy: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The revision of the copy's comments the PC has kept. Absent, the copy is deleted whatever was said on it, as a page deleted for good is. */
+                commentsRevision?: number;
+            };
             header?: never;
             path: {
                 /** @description The node ID on the owner's PC of a shared personal page. */
@@ -14536,6 +26209,7 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -14571,6 +26245,43 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listCoworkCopyComments: {
+        parameters: {
+            query?: {
+                /** @description Reads the one conversation this comment began, open or resolved. */
+                thread?: components["parameters"]["coworkThreadOf"];
+                /** @description Lists the resolved conversations in place of the open ones. */
+                resolved?: components["parameters"]["coworkResolved"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description The node ID on the owner's PC of a shared personal page. */
+                source: components["parameters"]["coworkCopySource"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkCommentList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     commentCoworkCopy: {
         parameters: {
             query?: never;
@@ -14598,6 +26309,69 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteCoworkCopyComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The node ID on the owner's PC of a shared personal page. */
+                source: components["parameters"]["coworkCopySource"];
+                /** @description A comment's identifier; a conversation's is its first comment's. */
+                comment: components["parameters"]["coworkComment"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeCoworkCopyComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The node ID on the owner's PC of a shared personal page. */
+                source: components["parameters"]["coworkCopySource"];
+                /** @description A comment's identifier; a conversation's is its first comment's. */
+                comment: components["parameters"]["coworkComment"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCommentChange"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -14707,6 +26481,43 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listCoworkSharedPageComments: {
+        parameters: {
+            query?: {
+                /** @description Reads the one conversation this comment began, open or resolved. */
+                thread?: components["parameters"]["coworkThreadOf"];
+                /** @description Lists the resolved conversations in place of the open ones. */
+                resolved?: components["parameters"]["coworkResolved"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkCommentList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     commentCoworkSharedPage: {
         parameters: {
             query?: never;
@@ -14734,6 +26545,69 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteCoworkSharedPageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+                /** @description A comment's identifier; a conversation's is its first comment's. */
+                comment: components["parameters"]["coworkComment"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeCoworkSharedPageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+                /** @description A comment's identifier; a conversation's is its first comment's. */
+                comment: components["parameters"]["coworkComment"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCommentChange"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -14866,6 +26740,47 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listBotCoworkSharedPageComments: {
+        parameters: {
+            query?: {
+                /** @description Reads the one conversation this comment began, open or resolved. */
+                thread?: components["parameters"]["coworkThreadOf"];
+                /** @description Lists the resolved conversations in place of the open ones. */
+                resolved?: components["parameters"]["coworkResolved"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkCommentList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     commentBotCoworkSharedPage: {
         parameters: {
             query?: never;
@@ -14898,13 +26813,87 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteBotCoworkSharedPageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+                /** @description A comment's identifier; a conversation's is its first comment's. */
+                comment: components["parameters"]["coworkComment"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeBotCoworkSharedPageComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A share's identifier. */
+                share: components["parameters"]["coworkShare"];
+                /** @description A comment's identifier; a conversation's is its first comment's. */
+                comment: components["parameters"]["coworkComment"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkCommentChange"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
     listPresence: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that and its entry may have `work`. Any other word is 400. */
+                states?: "working"[];
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -14923,6 +26912,7 @@ export interface operations {
                     "application/json": components["schemas"]["PresenceList"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -14956,6 +26946,34 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    streamPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream, for as long as the caller holds it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

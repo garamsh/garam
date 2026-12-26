@@ -1,17 +1,21 @@
+import { useBusyHands } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import {
   type FormEvent,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useState,
 } from "react";
 
-import { NEW_ACCOUNT } from "./AccountSignIn";
+import { NEW_ACCOUNT } from "./accounts";
+import { ClaudeInstall } from "./ClaudeInstall";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
+import { PlaceStateContext } from "./PlaceState";
 import {
   AccountsState,
   type Core,
@@ -19,6 +23,7 @@ import {
   type LoginAnswer,
   type LoginSession,
 } from "./place";
+import { failedSignIn } from "./accounts";
 
 // How often a sign-in the daemon is still working on is read again.
 const FOLLOW_EVERY = 2_000;
@@ -42,35 +47,36 @@ const REFUSALS: Partial<Record<LoginAnswer["state"], Word>> = {
   invalid: "claude.invalid",
 };
 
-// The step that signs the PC's bots in to Claude. It shows where the
-// login needs a sign-in, or where a bot waits for one; where a bot is
-// being made it always shows, and offers this PC's login or another
-// account's. The code the person pastes lives in this component's state
+// The step that signs the PC's bots in to Claude: an account of the
+// person's AI accounts, or, where a bot is being made, the choice of this
+// PC's login or another account's. The code the person pastes lives in this component's state
 // until it is sent, and nowhere after: Claude Code writes the login
 // into its own folder, and neither the app nor the daemon reads it.
 export function ClaudeLogin({
   core,
-  waiting,
   choose,
   always,
+  checked,
 }: {
   core: Core;
-  // A bot reports it waits for its model (WaitingForGateway).
-  waiting: boolean;
   // Given where a bot is being made: told whether the daemon holds no
   // usable login, which the new bot would wait for.
   choose?: (needsSignIn: boolean) => void;
   // Shown as an account of the person's AI accounts, whatever state it
   // is in.
   always?: boolean;
+  // Told once the person had the PC's login read again after an
+  // install, so what else depends on it is read again too.
+  checked?: () => void;
 }) {
   const t = useT();
+  const place = useContext(PlaceStateContext);
   const [answer, setAnswer] = useState<LoginAnswer>();
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
-  // Whether a sign-in ran from this step, so its end is shown.
-  const [ran, setRan] = useState(false);
+  // It is typed into this window alone, and is given to no other.
+  useBusyHands(code !== "");
   // Why the daemon refused the latest start or code.
   const [refusal, setRefusal] = useState<string>();
   // Whether another account was chosen over the PC's login.
@@ -86,13 +92,13 @@ export function ClaudeLogin({
           setAnswer(next);
           setFailure(undefined);
         },
-        (error: unknown) => setFailure(message(error)),
+        (error: unknown) => setFailure(message(error, t)),
       ),
-    [core],
+    [core, t],
   );
   useEffect(() => {
     void read();
-  }, [read, waiting]);
+  }, [read, place]);
 
   useEffect(() => {
     if (!choose) return;
@@ -100,12 +106,15 @@ export function ClaudeLogin({
       (accounts) => setAdds(accounts.state === AccountsState.AccountsRead),
       () => setAdds(false),
     );
-  }, [core, choose]);
+  }, [core, choose, place]);
 
   const login =
     answer?.state === "read" ? (answer.login ?? undefined) : undefined;
   const session = login?.session ?? undefined;
-  const needsSignIn = login?.state === "missing" || login?.state === "expired";
+  const needsSignIn =
+    login?.state === "missing" ||
+    login?.state === "expired" ||
+    login?.state === "notInstalled";
   useEffect(() => choose?.(needsSignIn), [choose, needsSignIn]);
   // A sign-in that went through is now this PC's login.
   useEffect(() => {
@@ -123,7 +132,6 @@ export function ClaudeLogin({
     setBusy(true);
     setFailure(undefined);
     setRefusal(undefined);
-    setRan(true);
     return call()
       .then((next) => {
         const refused = REFUSALS[next.state];
@@ -137,7 +145,7 @@ export function ClaudeLogin({
         return next;
       })
       .catch((error: unknown) => {
-        setFailure(message(error));
+        setFailure(message(error, t));
         return undefined;
       })
       .finally(() => setBusy(false));
@@ -161,9 +169,8 @@ export function ClaudeLogin({
   };
   const cancel = () => void act(core.cancelLogin);
 
-  const Frame = always ? Account : choose ? Choice : Step;
+  const Frame = always ? Account : Choice;
   if (answer === undefined || answer.state !== "read") {
-    if (!waiting && !choose && !always) return null;
     const why = answer && UNAVAILABLE[answer.state];
     if (!why && !failure) return null;
     return (
@@ -175,8 +182,6 @@ export function ClaudeLogin({
     );
   }
   const signedIn = login?.state === "loggedIn";
-  if (!choose && !always && signedIn && !running(session) && !ran && !waiting)
-    return null;
 
   const signIn = (
     <Button
@@ -192,6 +197,17 @@ export function ClaudeLogin({
           : t("claude.signIn")}
     </Button>
   );
+  if (login?.state === "notInstalled") {
+    return (
+      <Frame>
+        <ClaudeInstall
+          openLink={core.openLink}
+          about={t("claude.notInstalled")}
+          onCheck={() => read().then(checked)}
+        />
+      </Frame>
+    );
+  }
   return (
     <Frame>
       {choose && signedIn && !running(session) ? (
@@ -321,20 +337,6 @@ function Account({ children }: { children: ReactNode }) {
   );
 }
 
-function Step({ children }: { children: ReactNode }) {
-  const t = useT();
-  return (
-    <section
-      aria-label={t("claude.step")}
-      className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
-    >
-      <h2 className="text-sm font-semibold">{t("claude.step")}</h2>
-      <p className="text-xs text-muted-foreground">{t("claude.stepAbout")}</p>
-      {children}
-    </section>
-  );
-}
-
 // The words of the login and its latest sign-in, as the daemon answers.
 function Status({ login }: { login: Login }) {
   const t = useT();
@@ -342,7 +344,6 @@ function Status({ login }: { login: Login }) {
   return (
     <p role="status" className="text-sm">
       {sessionWords(t, session ?? undefined) ?? loginWords(t, login)}
-      {session?.message ? ` ${session.message}` : ""}
     </p>
   );
 }
@@ -357,7 +358,7 @@ function sessionWords(
     case "verifying":
       return t("claude.verifying");
     case "failed":
-      return t("claude.failed");
+      return t(failedSignIn(session));
     case "cancelled":
       return t("claude.cancelled");
     case "expired":
@@ -367,9 +368,11 @@ function sessionWords(
   }
 }
 
+// A login the daemon could not check is said plainly: its message is
+// the daemon's own account of how it checks, not a reason to act on.
 function loginWords(
   t: ReturnType<typeof useT>,
-  { state, account, message }: Login,
+  { state, account }: Login,
 ): string {
   switch (state) {
     case "loggedIn":
@@ -381,8 +384,6 @@ function loginWords(
     case "expired":
       return t("claude.expired");
     default:
-      return message
-        ? t("claude.unchecked", { reason: message })
-        : t("claude.uncheckedPlain");
+      return t("claude.uncheckedPlain");
   }
 }

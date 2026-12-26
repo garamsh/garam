@@ -1,6 +1,12 @@
 # ADR 0320: An automation is a resource with a spec and a status, kept as a markdown file whose head is the spec, and its signals come in a CloudEvents envelope
 
-> Status: accepted
+> Status: accepted; amended by
+> [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
+> (an automation of a bot signed in with a subscription is kept and does
+> not run) and by
+> [ADR-0428](./0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)
+> (a request from outside may start one in place of a schedule; not
+> built)
 > Date: 2026-12-15
 
 Drafted for #2950, under the decision of #2465 (section 2 of its
@@ -106,3 +112,14 @@ the task, and mixed what the owner says with what the hub records.
   and wake nothing until #2949 marks messages.
 - `hub.db` keeps a table no code writes until the release after this
   one removes it.
+
+## Errata
+
+- 2026-12-26 — in the first release an automation starts on its schedule
+  alone. Decision 5, the third consequence and
+  [ADR-0321](./0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)
+  decision 5 say a message wakes one once the message server's marks
+  reach the desktop. The owner decided that a message wakes no bot:
+  `when` and the message signal stay in the file and the code as a place
+  for a later release, and a file that holds `when` is read and runs on
+  its schedule.

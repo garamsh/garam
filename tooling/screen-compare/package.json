@@ -1,0 +1,17 @@
+{
+  "name": "@garam/screen-compare",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "format": "prettier . --check",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "playwright-core": "1.62.1"
+  },
+  "devDependencies": {
+    "prettier": "3.9.6"
+  },
+  "packageManager": "pnpm@11.11.0"
+}

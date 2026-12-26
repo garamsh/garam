@@ -4,14 +4,14 @@ import (
 	"context"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
-	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
 var (
-	_ documentask.Pages         = document.NodeStore(nil)
+	_ documentask.Pages         = (*disk.Store)(nil)
 	_ documentask.Registrations = registeredbot.Service(nil)
 	_ documentask.Chats         = (*MessageService)(nil)
 	_ documentask.OrgReader     = (*account.Client)(nil)

@@ -23,7 +23,7 @@ The normative specification of garam-bot's interface 8, the tool proxy, at versi
 - **The proxy holds each tool's own credential.** It adds the credential to every call it forwards to that tool's server. No credential reaches a workspace, a harness, an answer of the proxy's own or a log (interface 1's TOOL-2, interface 2's CRED-1).
 - **What the protocol carries:** a tool token for a bot and one of its tools, and that bot's calls to the tool's MCP server over MCP's Streamable HTTP transport, passed through. The proxy reads no MCP message.
 - **The package is the schema:** its constants name `SpecRelease`, the paths, the headers, the error codes and the bounds (`doc.go`, `proxy.go`), and its types are the issue surface's bodies.
-- **The controller mode** is served by a place whose own client is the tools' server, a PC's daemon, at a socket of each entry's own rather than through the two surfaces (CTRL-1 to CTRL-3, garam-bot ADR 0063).
+- **The controller mode** is served by a place whose own client is the tools' server, a PC's daemon, at a socket of each entry's own rather than through the two surfaces (CTRL-1 to CTRL-3, garam-bot ADR 0063). A proxy with an issue surface may relay such an entry to its place's issuer (CTRL-4).
 
 | Implementation | Place | State |
 |---|---|---|
@@ -50,7 +50,7 @@ The normative specification of garam-bot's interface 8, the tool proxy, at versi
   - its mode:
     - `secretRef`: a bearer token the place holds, which is the tool's credential;
     - `federated`: `{tokenURL, audience, scope}`, an exchange at the tool's issuer (FED-1);
-    - `controller`: neither. Its server is the place's own client, and a place whose issuer is its own serves it as the controller mode says (CTRL-1). A proxy with an issue surface serves none until B6 (interface 1's TOOL-1).
+    - `controller`: neither. Its server is the place's own client, and a place whose issuer is its own serves it as the controller mode says (CTRL-1). A proxy with an issue surface issues it no token, and answers its calls only where it relays the entry (CTRL-4).
 - **DECL-2.** The proxy MUST hold a tool unavailable where its `server` or its `tokenURL` is not an `https` URL, or carries userinfo, `user:password@`, or names as its host an IP literal or a name whose last label does not begin with a letter, as `2130706433`, `127.1` and `0x7f000001` do, which some resolvers read as addresses. `CheckToolURL` is the check. Interface 1 admits none of them, so a place's declaration never names one, and a proxy that meets one is fed by a place that broke its rules. A URL with userinfo is held unavailable and never cleaned of it, since a proxy that stripped the userinfo would send where the place's declaration did not name, and one that sent it would authenticate with a credential FED-1 does not allow.
 - **A tool the place holds unavailable** is absent from interface 7's WS-1 answer, so its issuer never asks for it. Among them are a controller-mode tool at a place that does not serve the controller mode, a `secretRef` tool whose Secret does not opt in for its server and its bot (interface 1's TOOL-2), and a `federated` tool of an audience a service of the place's own accepts.
 - **How a place holds them** is the place's own. At a cluster, g4's operator ADR (garam-bot#1213) decides it. The proxy reads a `secretRef` tool's credential at the place for each call, so a credential the place changes is the one sent next.
@@ -183,14 +183,24 @@ A controller-mode tool's server is the place's own client: at a PC, the daemon's
 |---|---|
 | `POST`, `GET`, `DELETE /` of an entry's socket | MCP's Streamable HTTP transport, answered by the place (CTRL-3) |
 
-- **CTRL-1.** The place's own issuer issues a controller-mode tool's token, as interface 7's TOK-1 asks of it, with no call of the issue surface. The token names one bot, by its namespace, name and uid, and one controller-mode entry it declares, and lives as TOKEN-1 says. A bot or entry the place does not hold is issued none.
-- **CTRL-2.** Each controller-mode entry a bot declares is served at a Unix socket of its own, whose MCP endpoint is its root, `/`. Any other path is answered 404 `not_found`, compared as CALL-1 compares. Every call MUST carry a token of that entry, refused as CALL-2 refuses: 401 `invalid_token`, with `WWW-Authenticate: Bearer`, to none, one not issued, altered or expired, and 403 `forbidden` to a token of another entry, or of a bot the place no longer holds or that no longer declares the entry. The socket names no bot: the token does (CALL-2). The bot's limit is LIMIT-1's, and a body's is CALL-5's.
+- **CTRL-1.** The place's own issuer issues a controller-mode tool's token, as interface 7's TOK-1 asks of it, with no call of the issue surface. The token names one bot, by its namespace, name and uid, and one controller-mode entry, one it declares or one the place serves every bot (interface 7's WS-1, release 0.5.0), and lives as TOKEN-1 says. A bot or entry the place does not hold is issued none.
+- **CTRL-2.** Each controller-mode entry a bot declares is served at a Unix socket of its own, whose MCP endpoint is its root, `/`. Any other path is answered 404 `not_found`, compared as CALL-1 compares. Every call MUST carry a token of that entry, refused as CALL-2 refuses: 401 `invalid_token`, with `WWW-Authenticate: Bearer`, to none, one not issued, altered or expired, and 403 `forbidden` to a token of another entry, or of a bot the place no longer holds or no longer serves the entry. The socket names no bot: the token does (CALL-2). The bot's limit is LIMIT-1's, and a body's is CALL-5's.
 - **CTRL-3.** The place answers MCP itself, and reads every message:
-  - `initialize`, with the tools capability;
+  - `initialize`, with the tools capability, and as `instructions` what the place has to tell the bot's harness of the entry, where it has anything, such as who the bot is (release 0.5.0, garam ADR-0386). It holds no secret, token or address;
   - `tools/list`, with exactly the tools the client offers for the token's bot and entry, an empty list where it offers none;
   - `tools/call`, handed to the client as the token's bot, with the entry, the tool's name and its arguments as the harness sent them. The client's answer is passed back, its tool error a tool error. A call of a tool absent from the list is answered as MCP answers an unknown tool, a JSON-RPC error of code `-32602`, and reaches no client. A call no client takes ends with a tool error (interface 12's CALL-6).
 
   The socket forwards nothing anywhere, so CALL-3, CALL-4, SEC-2 and SEC-4 have nothing to hold there. SEC-1 holds: no token, no call's arguments and no answer is written to a log.
+
+- **CTRL-4, the relay.** A proxy with an issue surface MAY serve a controller-mode entry that its place's issuer serves, at `<tool base>/tool-proxy/v1alpha1/controller/<entry>`, `ControllerPath` and the entry's name. The place says which entries it relays and where its issuer is; no call says either. For a call of a relayed entry the proxy MUST:
+  - take `POST`, `GET` and `DELETE` alone, refused as CALL-1 refuses;
+  - before it reads the body, answer 403 `forbidden` to a token the proxy issued itself, which is another tool's and is sent nowhere, and 401 `invalid_token` to any that has not the form a relayed entry's issuer signs: a compact ES256 JWS of at most 4 KiB whose claims name TOKEN-1's audience, a `sub` and a `tool`. The form is all the proxy checks: the issuer verifies the token;
+  - bound the calls it relays at once, of each address that sends them and of all, answering 429 `temporarily_unavailable` with `Retry-After` above either, and count no other call against them;
+  - bound the time a body takes to arrive, and pass it on as it arrives. A body stated above `MaxRequestBody` is answered 413 `too_large` and sent nowhere. One that states no length and passes the limit is answered 413 and is never sent whole. One that stops short ends the connection, and is never sent whole;
+  - send it to the issuer's address the place configured, over TLS verified against the roots the place gave for it, with its method, body, `ForwardedHeaders` and `Authorization` as the call carried them, and no other header of the call. The proxy adds no credential, and no tool's credential is sent this way;
+  - answer the issuer's status, body and headers as CALL-3 answers a server's, follow no redirect and pass none on, and answer 502 `bad_gateway` to a redirect, and to an issuer that cannot be reached or does not answer within `UpstreamHeaderTimeout`. The 502 of a `POST` of which any part was sent MUST say that it is not known whether the call was done, and that it is not to be made again before what is there has been read.
+
+  A path naming an entry the proxy does not relay, a percent-encoded or longer one among them, is answered 404 `not_found` and sent nowhere. The issuer verifies the token and names the bot from it, as CTRL-2 says of a socket, refusing as CTRL-2 refuses and limiting each bot as LIMIT-1 says. A proxy that relays no entry answers every such path 404, so a harness given one reads that the tool is not there and keeps its other tools.
 
 ## Limits
 
@@ -212,11 +222,11 @@ A controller-mode tool's server is the place's own client: at a PC, the daemon's
   - link-local, `169.254.0.0/16` and `fe80::/10`, the cloud metadata services among them;
   - private, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and `fc00::/7`;
   - multicast and broadcast;
-  - special-purpose: shared address space `100.64.0.0/10`, `192.0.0.0/24`, benchmarking `198.18.0.0/15` and `2001:2::/48`, the documentation ranges, reserved `240.0.0.0/4`, discard-only `100::/64`, ORCHID, and the deprecated site-local `fec0::/10`;
-  - the 6to4 and Teredo ranges, `2002::/16` and `2001::/32`, refused outright, since the IPv4 end they relay to is not the proxy's to check;
+  - special-purpose of IPv4: shared address space `100.64.0.0/10`, `192.0.0.0/24`, benchmarking `198.18.0.0/15`, the documentation ranges, reserved `240.0.0.0/4`, the 6to4 relay anycast `192.88.99.0/24`, and `168.63.129.16`, a cloud's own host service;
+  - every IPv6 address outside global unicast `2000::/3`, but those of `64:ff9b::/96` below, and in it the protocol assignments `2001::/23`, Teredo, benchmarking and ORCHID among them, documentation `2001:db8::/32` and `3fff::/20`, and 6to4 `2002::/16`, refused outright, since the IPv4 end it relays to is not the proxy's to check;
   - one of the ranges the place gives it as its own, at a cluster its Service range and its Pod range.
 
-  An IPv4 address mapped into IPv6 is read as the IPv4 address it maps. One embedded in NAT64's well-known prefix `64:ff9b::/96`, in a `/96` of its local-use range `64:ff9b:1::/48`, or in an IPv4-compatible address of `::/96`, is checked as that IPv4 address too, so a NAT64 route to a public server is taken and one to the place's own network is not. `RefusedPrefixes` lists the special-purpose ranges and `CheckDialAddress` is the check.
+  An IPv4 address mapped into IPv6 is read as the IPv4 address it maps. One embedded in NAT64's well-known prefix `64:ff9b::/96` is checked as that IPv4 address, so a NAT64 route to a public server is taken and one to the place's own network is not. The local-use range `64:ff9b:1::/48` is refused whole, since where it embeds an IPv4 address is each network's own. `RefusedPrefixes` lists the special-purpose ranges and `CheckDialAddress` is the check.
   - **It checks the address it dials.** The check is made on each connection, on the address the proxy is about to connect to after the name has been resolved, never on the name or on an earlier lookup. So a name that resolves to such an address, at the first lookup or after a DNS rebinding, reaches nothing.
   - **No HTTP proxy.** The proxy connects to the tools' servers and issuers directly, through no HTTP proxy, so the address it checks is the one it reaches.
   - **The answer.** A call refused this way is answered as CALL-4 answers a server that cannot be reached, 502 `bad_gateway`, and an exchange as FED-1 answers an issuer that cannot be reached, 502 `exchange_failed`. Nothing is sent.
@@ -242,13 +252,15 @@ A controller-mode tool's server is the place's own client: at a PC, the daemon's
   - CALL-4's time running from the connection's start, which the earlier wording left open. A caller meets a 502 where a proxy waited longer on a server that stalled, which it met no answer from before;
   - DECL-2's userinfo. Interface 1 admits none, so no declaration a conforming place makes names one.
 - **Release 0.3.0** adds the controller mode (CTRL-1 to CTRL-3), served at a place whose issuer is its own. A proxy with an issue surface answers a controller-mode tool 422 `unsupported` as before, so no conforming caller meets a change.
+- **Release 0.4.0** adds the relay (CTRL-4), a path of the tool surface that a proxy with an issue surface may serve. A proxy that serves none answers it 404 as before, so no conforming caller meets a change.
+- **Release 0.5.0** lets a place serve an entry to bots that do not declare it, and answer `initialize` with `instructions`. A harness reads the latter or ignores it, so no conforming caller meets a change.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the cluster's and the daemon's.
 
 ## Open questions
 
-- **The controller mode at a cluster.** Who presents garam's tool tokens there, bound to the bot's process key (garam ADR-0191), is the broker's B6 (`bot-system.md` §External apps). The controller mode serves a place whose client is its own, a PC.
+- **The controller mode at a cluster, beyond a relayed entry.** A relayed entry's server is the place's issuer, which holds whatever credential its tool needs itself (CTRL-4). How an app's own controller is reached there is the broker's B6 (`bot-system.md` §External apps).
 - **A federated token across a restart.** FED-2 answers a federated tool's calls 503 until the next renewal, up to 40 minutes, where a restart lost the exchanged token. Whether the issuer asks again sooner on a 503, or the proxy keeps exchanged tokens where a restart finds them, is not decided.
 - **Client authentication at a tool's issuer.** FED-1 sends none, so an issuer that requires it is not served in this release.
 - **A token bound to its workspace.** A tool token is a bearer within its hour, as interface 5's model token is.

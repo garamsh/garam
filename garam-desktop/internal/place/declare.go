@@ -93,10 +93,13 @@ type Environment struct {
 	// Files is how long the bot's files last: Bot keeps them, Session
 	// drops them with each task.
 	Files declared.Lifetime `json:"files"`
-	// Size is the WorkspaceClass the bot works in.
+	// Size is the WorkspaceClass the bot works in, empty for a bot that
+	// names none.
 	Size string `json:"size"`
 	// Kind is where the work runs, read from the class: empty for a
-	// class the app did not make.
+	// class the app did not make. A bot that names no class has the one
+	// the daemon answers its workspace is made in, and none before it
+	// has a workspace.
 	Kind    WorkspaceKind `json:"kind"`
 	Image   string        `json:"image"`
 	Runtime string        `json:"runtime"`
@@ -106,6 +109,10 @@ type Environment struct {
 type Settings struct {
 	Definition  Definition  `json:"definition"`
 	Environment Environment `json:"environment"`
+	// Screen is the browser target's settings entry. Nil on a write
+	// leaves the Bot's screen targets as they are; on a read it is nil
+	// where the Bot declares no browser target.
+	Screen *ScreenSetting `json:"screen,omitempty"`
 }
 
 // Described is a Bot the place holds, with the whole of what a form
@@ -116,7 +123,15 @@ type Described struct {
 	Settings Settings `json:"settings"`
 	Stopped  bool     `json:"stopped"`
 	Stopping bool     `json:"stopping"`
-	object   declared.Bot
+	// Accounts are the engine accounts the Bot may use, by their ids,
+	// empty for every one the place holds.
+	Accounts []string `json:"accounts,omitempty"`
+	// ScreenHosts is the hosts the owner declared for the Bot's screen
+	// targets, each once, in the order the targets name them.
+	ScreenHosts []string `json:"-"`
+	object      v1alpha1.Bot
+	// confinedReason is ConfinedReason's.
+	confinedReason string
 }
 
 // Describe reads the Bot name whole, or answers ErrNotFound.
@@ -136,25 +151,59 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 	if err := json.Unmarshal(a.body, &entry); err != nil {
 		return Described{}, fmt.Errorf("read the Bot: %w", err)
 	}
-	var bot declared.Bot
+	var bot v1alpha1.Bot
 	if err := json.Unmarshal(entry.Object, &bot); err != nil || bot.Kind != v1alpha1.KindBot {
 		return Described{}, errors.Join(errors.New("the answer holds no Bot"), err)
 	}
-	settings := settingsOf(bot.Spec)
-	if hosts, ok := declaredEgress(bot); ok {
+	settings := settingsOf(bot)
+	if hosts, ok := declaredEgress(bot.Bot); ok {
 		settings.Environment.Internet = hosts
 	}
+	settings.Screen = screenSettingOf(bot.Bot)
+	if namesNoClass(bot) {
+		if settings.Environment.Kind, err = c.madeIn(ctx, name); err != nil {
+			return Described{}, err
+		}
+	}
 	return Described{
-		Name:     bot.Name,
-		Held:     heldOf(entry),
-		Settings: settings,
-		Stopped:  entry.Stopped,
-		Stopping: entry.Stopping,
-		object:   bot,
+		Name:        bot.Name,
+		Held:        heldOf(entry),
+		Settings:    settings,
+		Stopped:     entry.Stopped,
+		Stopping:    entry.Stopping,
+		Accounts:    bot.Spec.Agent.Accounts,
+		ScreenHosts: screenHostsOf(bot.Bot),
+		object:      bot,
+
+		confinedReason: entry.ConfinedReason,
 	}, nil
 }
 
-func settingsOf(spec declared.BotSpec) Settings {
+// namesNoClass reports whether bot's home workspace is one of a
+// template that names no WorkspaceClass.
+func namesNoClass(bot v1alpha1.Bot) bool {
+	return slices.ContainsFunc(bot.Spec.Workspaces, func(w declared.WorkspaceAttachment) bool {
+		return w.Name == homeWorkspace && w.Template != nil && bot.OldForm.Classes[w.Name] == ""
+	})
+}
+
+// madeIn is the kind the daemon answers a workspace of the Bot name is
+// made in, and "" where it holds none of a kind of Kinds.
+func (c *Client) madeIn(ctx context.Context, name string) (WorkspaceKind, error) {
+	var held v1alpha1.List[v1alpha1.Workspace]
+	if err := c.read(ctx, v1alpha1.Prefix+"/workspaces", &held); err != nil {
+		return "", err
+	}
+	for _, w := range held.Items {
+		if kind := WorkspaceKind(w.Provider); w.For.Kind == v1alpha1.KindBot && w.For.Name == name && kind.Valid() {
+			return kind, nil
+		}
+	}
+	return "", nil
+}
+
+func settingsOf(bot v1alpha1.Bot) Settings {
+	spec := bot.Spec
 	s := Settings{
 		Definition: Definition{
 			Role:         spec.Persona.Role,
@@ -177,7 +226,7 @@ func settingsOf(spec declared.BotSpec) Settings {
 	}
 	for _, w := range spec.Workspaces {
 		if w.Name == homeWorkspace && w.Template != nil {
-			s.Environment.Files, s.Environment.Size = w.Template.Lifetime, w.Template.Class
+			s.Environment.Files, s.Environment.Size = w.Template.Lifetime, bot.OldForm.Classes[w.Name]
 		}
 	}
 	s.Environment.Kind = KindOfClass(s.Environment.Size)
@@ -187,10 +236,11 @@ func settingsOf(spec declared.BotSpec) Settings {
 	return s
 }
 
-// apply writes s onto spec and leaves what a form does not edit as it
+// apply writes s onto bot's spec and leaves what a form does not edit as it
 // was: secrets, services, placement, any other workspace and every
 // tools entry, to which it adds the hub's where the Bot declares none.
-func apply(spec *declared.BotSpec, s Settings) {
+func apply(bot *v1alpha1.Bot, s Settings) {
+	spec := &bot.Spec
 	declareHub(spec)
 	spec.Persona.Role = s.Definition.Role
 	spec.Persona.Soul = s.Definition.Soul
@@ -202,11 +252,16 @@ func apply(spec *declared.BotSpec, s Settings) {
 	for _, host := range s.Environment.Internet {
 		spec.Permissions.Egress = append(spec.Permissions.Egress, declared.EgressPermission{Host: host})
 	}
-	home := declared.WorkspaceAttachment{Name: homeWorkspace, Template: &declared.WorkspaceTemplate{
-		Class: s.Environment.Size, Lifetime: s.Environment.Files,
-	}}
+	home := declared.WorkspaceAttachment{Name: homeWorkspace, Template: &declared.WorkspaceTemplate{Lifetime: s.Environment.Files}}
+	before := bot.OldForm.Classes[homeWorkspace]
+	bot.NameClass(homeWorkspace, s.Environment.Size)
 	for i, w := range spec.Workspaces {
 		if w.Name == homeWorkspace {
+			// What the workspace states of its resources is kept while its
+			// class is; a new class says its own.
+			if w.Template != nil && before == s.Environment.Size {
+				home.Template.Resources = w.Template.Resources
+			}
 			spec.Workspaces[i] = home
 			return
 		}
@@ -229,10 +284,10 @@ func declareHub(spec *declared.BotSpec) {
 }
 
 // standardClass is the class the packaged place declares.
-func standardClass() declared.WorkspaceClass {
-	class := declared.WorkspaceClass{Spec: declared.WorkspaceClassSpec{
+func standardClass() v1alpha1.WorkspaceClass {
+	class := v1alpha1.WorkspaceClass{Spec: v1alpha1.WorkspaceClassSpec{
 		Provider: standardProvider,
-		Resources: declared.WorkspaceResources{
+		Resources: v1alpha1.WorkspaceResources{
 			CPU:    resource.MustParse("2"),
 			Memory: resource.MustParse("4Gi"),
 			Disk:   resource.MustParse("20Gi"),
@@ -244,9 +299,18 @@ func standardClass() declared.WorkspaceClass {
 
 // ensureClass makes sure the place holds the class a form names. A
 // place that holds it, from a file or from the app, is left as it is;
-// one without the standard class gets it. Another size that is missing is ErrNoClass.
+// one without the standard class gets it. Another size that is missing
+// is ErrNoClass. A bot that names no class needs none, and neither does
+// a daemon that holds no such kind and answers that it does not know
+// it.
 func (c *Client) ensureClass(ctx context.Context, name string) error {
+	if name == "" {
+		return nil
+	}
 	classes, err := c.WorkspaceClasses(ctx)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -268,11 +332,11 @@ func (c *Client) ensureClass(ctx context.Context, name string) error {
 const annotationDeclaration = "garam.sh/declaration"
 
 // CreateOption sets what a new Bot carries beside its settings.
-type CreateOption func(*declared.Bot)
+type CreateOption func(*v1alpha1.Bot)
 
 // DeclaredAs marks a new Bot as the one the declaration id wrote.
 func DeclaredAs(id string) CreateOption {
-	return func(bot *declared.Bot) {
+	return func(bot *v1alpha1.Bot) {
 		if id != "" {
 			bot.Annotations = map[string]string{annotationDeclaration: id}
 		}
@@ -299,14 +363,67 @@ func (c *Client) CreateBot(ctx context.Context, name string, s Settings, opts ..
 	if err := c.ensureClass(ctx, s.Environment.Size); err != nil {
 		return Held{}, err
 	}
-	bot := declared.Bot{}
+	bot := v1alpha1.Bot{}
 	bot.Name = name
-	apply(&bot.Spec, s)
+	apply(&bot, s)
 	bot.Spec.Placement = declared.PlacementShared
 	for _, opt := range opts {
 		opt(&bot)
 	}
 	return c.Create(ctx, OfBot(bot))
+}
+
+// sandboxRequiredSince is the release that keeps a Bot that requires a
+// sandbox out of a workspace with none (OBJ-10). An earlier daemon keeps
+// the annotation and runs the Bot, so who relies on it reads
+// DaemonStatus.KeepsSandboxed.
+const sandboxRequiredSince = "0.29.0"
+
+// RequireSandbox has the Bot name require a sandbox, so that the daemon
+// runs it in none of developer mode's workspaces. It is written without
+// stopping the Bot: the daemon reads it at the Bot's next workspace
+// request. A Bot that requires one already is left alone. It waits for
+// no other change of the Bot: while one is under way it is ErrBotBusy.
+func (c *Client) RequireSandbox(ctx context.Context, name string) error {
+	before, err := c.Describe(ctx, name)
+	if err != nil || before.RequiresSandbox() {
+		return err
+	}
+	end, free := c.guard.tryTurn(name)
+	if !free || c.guard.isDeleting(name) {
+		if free {
+			end()
+		}
+		return errorx.Wrap(ErrBotBusy, name)
+	}
+	defer end()
+	before, err = c.Describe(ctx, name)
+	if err != nil {
+		return err
+	}
+	if err := before.own(); err != nil {
+		return err
+	}
+	if before.RequiresSandbox() {
+		return nil
+	}
+	return c.replaceBot(ctx, name, requireSandbox)
+}
+
+// RequiringSandbox declares a new Bot that requires a sandbox.
+func RequiringSandbox() CreateOption { return requireSandbox }
+
+func requireSandbox(bot *v1alpha1.Bot) {
+	if bot.Annotations == nil {
+		bot.Annotations = map[string]string{}
+	}
+	bot.Annotations[v1alpha1.SandboxAnnotation] = "true"
+}
+
+// RequiresSandbox says the Bot runs in no workspace without a sandbox.
+func (d Described) RequiresSandbox() bool {
+	value, ok := d.object.Annotations[v1alpha1.SandboxAnnotation]
+	return ok && value != "false"
 }
 
 // own refuses a Bot the app may not write: one read from a file, or
@@ -330,17 +447,24 @@ func (d Described) own() error {
 // left alone. Whatever fails after the stop, ctx ending while the task
 // runs among it, starts the Bot again on the spec it had.
 func (c *Client) UpdateBot(ctx context.Context, name string, s Settings) error {
+	if s.Screen != nil {
+		if err := checkScreenHosts(s.Screen.Hosts); err != nil {
+			return err
+		}
+	}
 	return c.editObject(ctx, name, func() error { return c.ensureClass(ctx, s.Environment.Size) }, nil,
-		func(bot *declared.Bot) {
-			_, narrowedBefore := declaredEgress(*bot)
+		func(bot *v1alpha1.Bot) {
+			_, narrowedBefore := declaredEgress(bot.Bot)
 			before := egressOf(bot.Spec)
-			apply(&bot.Spec, s)
+			screen := screenBefore(bot.Bot)
+			apply(bot, s)
 			delete(bot.Annotations, AnnotationDeclaredEgress)
 			if narrowedBefore {
 				// An organization governs this Bot: the form writes the
 				// owner's hosts and the Bot stays as narrowed as it was.
-				keepNarrowed(bot, before)
+				keepNarrowed(&bot.Bot, before)
 			}
+			applyScreen(&bot.Bot, s.Screen, screen)
 		})
 }
 
@@ -379,6 +503,14 @@ func (c *Client) SetHarness(ctx context.Context, name, harness string, hosts []s
 	})
 }
 
+// SetSoul gives the Bot name the SOUL soul after its current task, and
+// leaves whatever else it declares as it then is.
+func (c *Client) SetSoul(ctx context.Context, name, soul string) error {
+	return c.editUnless(ctx, name, nil,
+		func(bot Described) bool { return bot.object.Spec.Persona.Soul == soul },
+		func(spec *declared.BotSpec) { spec.Persona.Soul = soul })
+}
+
 // SetModel has the Bot name run model, empty for its harness's own, by
 // an update after its current task as UpdateBot's. The rest of its spec
 // stays. A Bot that runs model already is left alone, not restarted.
@@ -386,6 +518,14 @@ func (c *Client) SetModel(ctx context.Context, name, model string) error {
 	return c.editUnless(ctx, name, nil,
 		func(bot Described) bool { return bot.object.Spec.Agent.Model == model },
 		func(spec *declared.BotSpec) { spec.Agent.Model = model })
+}
+
+// SetAccounts has the Bot name run on accounts of its harness, by an
+// update after its current task as UpdateBot's.
+func (c *Client) SetAccounts(ctx context.Context, name string, accounts []string) error {
+	return c.editUnless(ctx, name, nil,
+		func(bot Described) bool { return slices.Equal(bot.object.Spec.Agent.Accounts, accounts) },
+		func(spec *declared.BotSpec) { spec.Agent.Accounts = accounts })
 }
 
 // edit changes the Bot name's object by change after its current task:
@@ -404,12 +544,12 @@ func (c *Client) edit(ctx context.Context, name string, ready func() error, chan
 // the turn, after every change queued before this one has ended, so it
 // does not judge a Bot an earlier change is about to alter.
 func (c *Client) editUnless(ctx context.Context, name string, ready func() error, done func(Described) bool, change func(*declared.BotSpec)) error {
-	return c.editObject(ctx, name, ready, done, func(bot *declared.Bot) { change(&bot.Spec) })
+	return c.editObject(ctx, name, ready, done, func(bot *v1alpha1.Bot) { change(&bot.Spec) })
 }
 
 // editObject is editUnless for a change that reads or writes more of
 // the object than its spec.
-func (c *Client) editObject(ctx context.Context, name string, ready func() error, done func(Described) bool, change func(*declared.Bot)) error {
+func (c *Client) editObject(ctx context.Context, name string, ready func() error, done func(Described) bool, change func(*v1alpha1.Bot)) error {
 	if c.guard.isDeleting(name) {
 		return errorx.Wrap(ErrBotBusy, name)
 	}
@@ -457,7 +597,7 @@ func (c *Client) editObject(ctx context.Context, name string, ready func() error
 	if before.Stopped {
 		return err
 	}
-	if _, startErr := c.Start(ctx, name); startErr != nil {
+	if startErr := c.startAgain(ctx, name); startErr != nil {
 		err = errors.Join(err, fmt.Errorf("%s is stopped and was not started again: %w", name, startErr))
 	}
 	return err
@@ -502,7 +642,7 @@ func (c *Client) CancelChange(ctx context.Context, name string) error {
 // the Bot is gone or someone started it. It is not cut off by ctx.
 func (c *Client) resume(ctx context.Context, name string) error {
 	ctx = context.WithoutCancel(ctx)
-	if _, err := c.Start(ctx, name); err != nil && !errors.Is(err, ErrNotFound) {
+	if err := c.startAgain(ctx, name); err != nil && !errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("%s is stopping and was not started again: %w", name, err)
 	}
 	return nil
@@ -532,7 +672,7 @@ func (c *Client) awaitStopped(ctx context.Context, name string) error {
 
 // replaceBot reads the Bot again, since a pending stop changed its
 // revision (ACT-7), and replaces it, changed by change, at that revision.
-func (c *Client) replaceBot(ctx context.Context, name string, change func(*declared.Bot)) error {
+func (c *Client) replaceBot(ctx context.Context, name string, change func(*v1alpha1.Bot)) error {
 	now, err := c.Describe(ctx, name)
 	if err != nil {
 		return err
@@ -558,17 +698,100 @@ const (
 // deletes it once it has stopped. Starting the Bot meanwhile undoes it
 // and the Bot is kept. Where ctx ends first, which an app that quits
 // does, the Bot stays stopped and is not deleted. A daemon too old to
-// wait for the task is ErrUnsupported and the Bot is left alone.
-func (c *Client) DeleteAfterTask(ctx context.Context, name string) (Deletion, error) {
-	return c.deleteWhenStopped(ctx, name, StopAfterCurrent)
+// wait for the task, or to remove folders, is ErrUnsupported and the
+// Bot is left alone. The Bot's folders go as removal says before it is
+// deleted, so one whose folders stayed where they were is not deleted.
+//
+// Once it has stopped, its folders go, then chat is run, then the Bot is
+// deleted; a failure there is a StepError. chat may be nil.
+func (c *Client) DeleteAfterTask(ctx context.Context, name string, removal FolderRemoval,
+	chat func(context.Context) error) (Deletion, error) {
+	if err := c.requires(ctx, foldersSince); err != nil {
+		return "", err
+	}
+	return c.deleteWhenStopped(ctx, name, StopAfterCurrent, &removal, chat)
 }
 
 // DeleteNow stops the Bot name at once, ending its task, and deletes it.
 // A Bot the place no longer holds is deleted already. The owner's Bot
 // is never asked to this: it is for a Bot nobody may keep running, such
-// as one whose registration with an organization ended.
+// as one whose registration with an organization ended. Nobody was
+// asked about its folders, so they stay.
 func (c *Client) DeleteNow(ctx context.Context, name string) error {
-	switch outcome, err := c.deleteWhenStopped(ctx, name, StopNow); {
+	return c.deleteNow(ctx, name, nil)
+}
+
+// DeleteErrandBot is DeleteNow for the Bot of an errand, whose folders
+// and conversations are removed for good: they are no record of the
+// owner's, so none goes to the trash or stays to be listed. A daemon
+// that removes no folders keeps them. A Bot that does no errand is
+// ErrOwnerConflict.
+func (c *Client) DeleteErrandBot(ctx context.Context, name string) error {
+	bot, err := c.Describe(ctx, name)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bot.object.Annotations[annotationErrand] == "" {
+		return ErrOwnerConflict
+	}
+	removal, err := c.errandRemoval(ctx)
+	if err != nil {
+		return err
+	}
+	return c.deleteNow(ctx, name, removal)
+}
+
+// DeleteIdleErrandBot is DeleteErrandBot for a Bot that has idled since
+// before, which it looks at again as it deletes. One that has not, such
+// as one started since it was listed, is left, and never stopped.
+func (c *Client) DeleteIdleErrandBot(ctx context.Context, name string, before time.Time) error {
+	defer c.guard.deletes(name)()
+	end, err := c.guard.turn(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer end()
+	bot, err := c.Describe(ctx, name)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bot.object.Annotations[annotationErrand] == "" {
+		return ErrOwnerConflict
+	}
+	if bot.Stopping || !idleSince(bot.Stopped, bot.object.Annotations, before) {
+		return nil
+	}
+	removal, err := c.errandRemoval(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = c.deleteStopped(ctx, bot, removal, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+// errandRemoval is what goes of an errand's Bot's folders, nil where the
+// daemon removes none.
+func (c *Client) errandRemoval(ctx context.Context) (*FolderRemoval, error) {
+	switch err := c.requires(ctx, foldersSince); {
+	case errors.Is(err, ErrUnsupported):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	return &FolderRemoval{Conversations: true, Permanent: true}, nil
+}
+
+func (c *Client) deleteNow(ctx context.Context, name string, removal *FolderRemoval) error {
+	switch outcome, err := c.deleteWhenStopped(ctx, name, StopNow, removal, nil); {
 	case errors.Is(err, ErrNotFound):
 		return nil
 	case err != nil:
@@ -579,7 +802,8 @@ func (c *Client) DeleteNow(ctx context.Context, name string) error {
 	return nil
 }
 
-func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMode) (Deletion, error) {
+func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMode,
+	removal *FolderRemoval, chat func(context.Context) error) (Deletion, error) {
 	// A change of the Bot that runs now ends first; one asked after
 	// this is refused rather than starting the Bot again.
 	defer c.guard.deletes(name)()
@@ -610,7 +834,7 @@ func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMo
 		switch {
 		case bot.Stopping:
 		case bot.Stopped:
-			return c.deleteStopped(ctx, bot)
+			return c.deleteStopped(ctx, bot, removal, chat)
 		default:
 			return Undone, nil
 		}
@@ -620,9 +844,20 @@ func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMo
 	}
 }
 
-func (c *Client) deleteStopped(ctx context.Context, bot Described) (Deletion, error) {
+func (c *Client) deleteStopped(ctx context.Context, bot Described, removal *FolderRemoval,
+	chat func(context.Context) error) (Deletion, error) {
+	if removal != nil {
+		if err := c.removeBotFolders(ctx, bot.Name, *removal); err != nil {
+			return "", &StepError{Step: StepFolders, Err: err}
+		}
+	}
+	if chat != nil {
+		if err := chat(ctx); err != nil {
+			return "", &StepError{Step: StepChat, Err: err}
+		}
+	}
 	if err := c.Delete(ctx, bot.Owner, v1alpha1.KindBot, bot.Name); err != nil {
-		return "", err
+		return "", &StepError{Step: StepBot, Err: err}
 	}
 	return Deleted, nil
 }

@@ -16,8 +16,8 @@ const NoticeEvent = "botaccess:notice"
 // EndedEvent is the event the page shows that a registration ended on.
 const EndedEvent = "registeredbot:ended"
 
-// EndedNotice is what the page says of an ended registration: the bot is
-// gone from this PC and what it built belongs to the organization.
+// EndedNotice is what the page says of an ended registration, whoever
+// ended it: the bot is paused and stays on this PC.
 type EndedNotice struct {
 	Organization string `json:"organization"`
 	Name         string `json:"name"`
@@ -87,4 +87,13 @@ func (g Gated) Send(ctx context.Context, d message.Draft) (message.Message, erro
 		return message.Message{}, err
 	}
 	return g.Service.Send(ctx, d)
+}
+
+// ReachInTask implements message.Service. What a bot sends another in a
+// task is an open of its mailbox as mail is.
+func (g Gated) ReachInTask(ctx context.Context, bot, to string) (bool, error) {
+	if err := g.Opens.open(ctx, bot, to, botaccess.TargetMailbox); err != nil {
+		return false, err
+	}
+	return g.Service.ReachInTask(ctx, bot, to)
 }

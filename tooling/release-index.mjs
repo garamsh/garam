@@ -7,8 +7,9 @@
 // of the release, with its size and sha256; a `<file>.sig` beside it is
 // recorded as its detached signature. The package name before the first
 // `-` or `_` is the product, `garam` or `mvmd`. A release already in
-// the current index under this version is merged per product; the
-// newest version stays first.
+// the current index under this version is merged per product. The
+// releases are listed highest version first, whichever was published
+// last (ADR-0443).
 // A file name the download page would refuse, a package of another
 // product, or a directory without a package is refused and nothing is
 // printed.
@@ -17,6 +18,23 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._+~-]*$/u;
+
+// H, M, L, then dev before rc before the release, then the pre-release's
+// own number.
+const RANKS = { dev: 0, rc: 1 };
+function orderKey(version) {
+  const [, h, m, l, pre, n] =
+    /^(\d+)\.(\d+)\.(\d+)(?:-(dev|rc)\.(\d+))?$/u.exec(version) ?? [];
+  if (h === undefined) throw new Error(`${version} is not a release's version`);
+  return [h, m, l, RANKS[pre] ?? 2, n ?? 0].map(Number);
+}
+
+function highestFirst(a, b) {
+  const x = orderKey(a.version);
+  const y = orderKey(b.version);
+  const i = x.findIndex((part, at) => part !== y[at]);
+  return i < 0 ? 0 : y[i] - x[i];
+}
 
 export function buildIndex({ version, prerelease, dist, current, now }) {
   const files = readdirSync(dist)
@@ -63,7 +81,7 @@ export function buildIndex({ version, prerelease, dist, current, now }) {
         files: [...kept, ...files],
       },
       ...releases.filter((r) => r.version !== version),
-    ],
+    ].sort(highestFirst),
   };
 }
 

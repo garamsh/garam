@@ -13,12 +13,11 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"k8s.io/apimachinery/pkg/util/validation"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
-	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // tickInterval is how often Run re-reads the directories and ages what ages: it bounds how long a
@@ -50,17 +49,49 @@ type Service interface {
 	// GiveMessage gives a Bot one message under id, its task's identifier (MSG-1), holds env, the
 	// variables its task's harness is given, in memory alone (MSG-9), and keeps files, which its task
 	// is given in the Bot's workspace, in the state directory until the message ends (MSG-10).
-	GiveMessage(name, id, content string, env map[string]string, files []v1alpha1.MessageFile) (v1alpha1.Message, error)
+	GiveMessage(name, id, content string, env map[string]string, files []v1alpha1.MessageFile, suggest bool) (v1alpha1.Message, error)
 	// MessageFiles answers the files kept for the message id of the Bot name, none where it has none
 	// (interface 9's FILES-1). A message whose task is done has none, and its files are dropped.
 	MessageFiles(name, id string) ([]v1alpha1.MessageFile, error)
 	// MessageEnvironment answers the variables held for the message id of the Bot name, none where it
-	// holds none (interface 9's ENV-1). A message whose task is done has none, and is forgotten.
-	MessageEnvironment(name, id string) map[string]string
+	// holds none, and ErrMessageDone for one whose task ended, which is given to no adapter again.
+	MessageEnvironment(name, id string) (map[string]string, error)
+	// LoginWaits answers why the Bot does no work on its engine account's login now, and nothing where
+	// it may or runs on no login folder.
+	LoginWaits(ctx context.Context, name string) string
 	// Message is one message of a Bot, with its task's end once it has one (MSG-3).
 	Message(name, id string) (v1alpha1.Message, error)
 	// TakeMessage drops a message whose task has ended (MSG-7).
 	TakeMessage(name, id string) error
+	// MessageSteps is a message's steps that changed after after, held up to wait for a change
+	// (STEPS-1).
+	MessageSteps(ctx context.Context, name, id string, after *int64, wait time.Duration) (v1alpha1.Steps, error)
+	// StopMessage stops the task of one message (STEPS-4).
+	StopMessage(name, id string) (v1alpha1.Message, error)
+	// ReportSteps takes the steps of a task and reports whether somebody reads them (STEPS-1).
+	ReportSteps(instance, name, task string, body hosting.StepsReport) (bool, error)
+	// HoldTasks lets no message of the Bot name begin a task until release is called.
+	HoldTasks(name string) (release func())
+	// HoldNewTasks is HoldTasks but for the messages whose task began already, whose host may ask again.
+	HoldNewTasks(name string) (release func())
+	// TasksBegun are the messages of the Bot name whose task began and has no end yet. It reads every record
+	// of the Bot, and holds up no other call meanwhile.
+	TasksBegun(name string) []string
+	// TaskInHand reports whether the host said that the Bot name has a task in hand, or one of the messages
+	// begun has no end yet.
+	TaskInHand(name string, begun []string) bool
+	// WorkspaceGoesOn tells that the workspace the host of the Bot name is given ran before, on the engine
+	// account, empty for none, and whether it runs a task.
+	WorkspaceGoesOn(name, account string, works bool)
+	// KeepTaskEnd keeps the events of a task of the Bot name that ended with no host to read them, unless its
+	// message has its end already or its controller was told.
+	KeepTaskEnd(name string, events []agent.Event) error
+	// KeepsWorkspace reports whether a workspace of the Bot of the name and the identity uid may run on: the
+	// place holds the Bot and it is not stopped, or the place could not read which it holds.
+	KeepsWorkspace(name, uid string) bool
+	// EndForgottenMessages ends the messages whose records are to be removed and answers the
+	// identifiers their tasks may have run under and whether the adapter may run one still (MSG-13).
+	EndForgottenMessages(name string, ids []string) (runs []string, mayRun bool, err error)
 
 	// PutToolList gives the list of the MCP tools a Bot's controller-mode entry offers (TOOLS-1, TOOLS-2).
 	PutToolList(name, tool string, list v1alpha1.ToolList) (v1alpha1.ToolList, error)
@@ -70,6 +101,14 @@ type Service interface {
 	DeleteToolList(name, tool string) error
 	// TakeToolCalls takes the calls no poll has taken, waiting up to wait for one (CALL-3, CALL-4).
 	TakeToolCalls(ctx context.Context, wait time.Duration) []v1alpha1.ToolCall
+	// ReturnToolCalls has the next poll take calls whose poll was gone before it was answered.
+	ReturnToolCalls(calls []v1alpha1.ToolCall)
+	// HandOverTools has the calls no poll takes wait for the client that serves next (CALL-11).
+	HandOverTools()
+	// AwaitTask returns once the task that the Bot's workspace runs on since a daemon before has been reported,
+	// at once where there is none. It answers ctx's error where that ends first, and ErrTooManyCalls where as
+	// many wait for the Bot as it may hold calls open.
+	AwaitTask(ctx context.Context, name string) error
 	// AnswerToolCall ends a taken call with the client's answer (CALL-5).
 	AnswerToolCall(id string, answer v1alpha1.ToolAnswer) error
 	// Tools is the list a Bot's harness is told of for its controller-mode entry tool, nil where the client
@@ -97,6 +136,12 @@ type Service interface {
 	ReportTask(instance, bot, id string, task hosting.Task) error
 	// ReportItem takes the host instance's report of an item of one Bot's task (interface 9's ITEM-1).
 	ReportItem(instance, bot, task, id string, item hosting.Item) error
+	// ReportUsage takes the host instance's report of what the harness of one Bot's task said of its
+	// account's usage limits (interface 9's USAGE-1).
+	ReportUsage(instance, bot, task string, said hosting.Usage) error
+	// TakeSuggestion takes what the harness suggests the person says after the message (interface 9's
+	// SUGGEST-1).
+	TakeSuggestion(instance, bot, message string, said hosting.Suggestion) error
 
 	// Workspaces lists the place's workspaces (WS-1).
 	Workspaces() []v1alpha1.Workspace
@@ -143,8 +188,18 @@ type Service interface {
 
 	// Accounts lists the harness's engine accounts in the place's order (ACCT-1).
 	Accounts(harness string) ([]v1alpha1.Account, error)
+	// LoginChanges lists the changes of the harness's logins the daemon saw, the oldest first (ACCT-7).
+	LoginChanges(harness string) ([]v1alpha1.LoginChange, error)
+	// LeftRecords lists the folders the engine's records of before stayed in (ACCT-8).
+	LeftRecords(harness string) ([]v1alpha1.LeftRecords, error)
 	// SetAccountOrder sets the place's order of the harness's accounts (ACCT-2).
 	SetAccountOrder(harness string, ids []string) error
+	// UseAccount has the harness's Bots run on the account (ACCT-10).
+	UseAccount(harness, id string) error
+	// AccountAuto reports whether a Bot goes on with another account at a usage limit (ACCT-11).
+	AccountAuto() bool
+	// SetAccountAuto sets AccountAuto.
+	SetAccountAuto(on bool) error
 	// SetAccountLabel renames an account (ACCT-3).
 	SetAccountLabel(harness, id, label string) error
 	// RemoveAccount removes an account (ACCT-4).
@@ -169,6 +224,11 @@ type Service interface {
 	// AccessBot is a Bot the host child is assigned, as interface 7's server reads it, and false for
 	// one it is not assigned.
 	AccessBot(name string) (AccessBot, bool, error)
+	// BotUID is the identity the Bot name holds, assigned now or not, and false for one that holds none.
+	BotUID(name string) (string, bool)
+	StoppedBot(name string) (AccessBot, bool)
+	// Identities is the identity of each Bot the place holds one for, by name.
+	Identities() map[string]string
 	// EgressRules resolves the egress hosts the Bot name declares to interface 3 rules, keeping only
 	// the addresses the place's rule allows (NET-1), and answers the hosts that did not resolve. It
 	// is what acquire writes into the spec.
@@ -176,17 +236,32 @@ type Service interface {
 	// EngineAccount chooses the engine account the Bot's workspace is seeded from, and answers
 	// ErrAuthExhausted where none is usable (bot ADR 0070).
 	EngineAccount(name string) (EngineAccount, error)
+	// WorkspaceAsked records that the Bot's workspace is asked for anew, so what it was last refused for
+	// is no longer why it waits.
+	WorkspaceAsked(name string)
+	// LeaveEngineAccount records that the Bot runs on no engine account but on a model key, so that a
+	// refusal its task meets is no account's.
+	LeaveEngineAccount(name string)
+	// WorkspaceOnKey records whether the Bot's workspace, now asked for, runs on a model key and on no login.
+	WorkspaceOnKey(name string, onKey bool)
 	// SetEgressRemade records that the Bot's workspace was remade to change its egress, so its
 	// EgressNarrowed condition says so.
 	SetEgressRemade(name string)
-	// WorkspaceClass is the spec of the place's WorkspaceClass name.
-	WorkspaceClass(name string) (declaration.WorkspaceClassSpec, bool)
+	// Home is where the workspace of a Bot's attachment is made, and false where the place cannot
+	// tell its provider.
+	Home(bot, attachment string) (Home, bool)
 	// SetWorkspaceSigner records what signs Claude Code in inside a Bot's workspace, which the daemon
 	// links after the service is made (LOGIN-11).
 	SetWorkspaceSigner(signer WorkspaceSigner)
 	// SetAccountSwitchers records the providers that seed a running workspace from another engine
 	// account.
 	SetAccountSwitchers(switchers []AccountSwitcher)
+	// SetLoginFolders has the place's Bots run on the login folders of the provider p under its guard,
+	// and serves the sign-ins to them.
+	SetLoginFolders(p *WorkspaceProvider)
+	// SetLoginless has the messages of the Bots whose workspace is the provider p's say why they wait,
+	// where p has no login for them (WorkspaceProvider.Loginless).
+	SetLoginless(p *WorkspaceProvider)
 	// SetProvider records a workspace provider the daemon links, and whether it answers (PLACE-1).
 	SetProvider(provider v1alpha1.Provider)
 	// SetHost records the host child's state and, while one runs, its instance (PLACE-1).
@@ -220,17 +295,30 @@ type service struct {
 	wake    chan struct{}
 	waiters int
 
-	host     v1alpha1.Host
-	objects  map[string]*object
-	stops    map[string]stop
-	reports  map[string]report
-	activity map[string]*activity
+	host    v1alpha1.Host
+	objects map[string]*object
+	stops   map[string]stop
+	// awaited is the message of the task in hand each pending stop waits for, which a restart goes on with
+	// (STOP-10), and startedAt when this start of the daemon began.
+	awaited   map[string]string
+	startedAt time.Time
+	reports   map[string]report
+	activity  map[string]*activity
 	// hostEnded is set while a host child that ran no longer does, and hostReason holds the
 	// termination reason it gave.
 	hostEnded  bool
 	hostReason string
 	workspaces map[string]v1alpha1.Workspace
 	botUIDs    map[string]string
+	// homes are, by kind and name, where each Bot's workspaces are made (homeLocked).
+	homes map[string]keptHome
+	// botConfined names the Bots of botUIDs that are confined, and withheld those that a declaration file
+	// declares with another confinement than theirs, which the place does not hold.
+	botConfined map[string]bool
+	withheld    map[string]bool
+	// unread is set while the declarations directory could not be read at its last scan: a Bot that no object
+	// is of may be declared there, and nothing kept of it is dropped.
+	unread bool
 	// egress is each Bot's resolved egress, so its condition and acquire answer from one resolution.
 	egress map[string]egressEntry
 	// egressRemade names the Bots whose workspace was remade to change its egress, so its condition
@@ -248,13 +336,49 @@ type service struct {
 	// environments holds each Bot's messages' variables, in memory alone and never in the state
 	// directory, a log or an answer of interface 12 (MSG-9).
 	environments map[string]map[string]map[string]string
+	// steps are the messages' steps read or reported since they were last swept, by Bot and message.
+	steps      map[string]*stepLog
+	stepsSwept time.Time
+	// stopping are the messages whose task the host is to stop, by Bot.
+	stopping map[string][]string
+	// suggestions holds, per Bot and message, what the harness suggests the person says next. It is in
+	// memory alone, so a restart of the daemon forgets it.
+	suggestions map[string]map[string]string
+	// holding counts, by Bot, the removals of records during which none of its messages begins a task.
+	holding map[string]int
+	// moving counts, by Bot, the workspaces to be made anew once the task in hand has ended.
+	moving map[string]int
 	// using is the engine account each Bot's workspace was last given (bot ADR 0070).
 	using map[string]string
+	// onKey are the Bots whose workspaces were last asked for on a model key. It is in memory alone: a daemon
+	// that starts does not know what a workspace it finds runs on until the workspace is asked for.
+	onKey map[string]bool
 	// ranOn is the account of the Bot's task in hand, by Bot: the one the Bot used when the task
 	// started, which a failure of that task is charged to (bot ADR 0070).
 	ranOn map[string]taskAccount
+	// held are the Bots that were refused an account when their workspaces were last asked for.
+	held map[string]bool
+	// goesOn is since when each Bot is known to have a task that its workspace runs on and that no host has
+	// reported yet, as after a restart of the daemon.
+	goesOn map[string]time.Time
+	// awaiting are the calls that wait for the report of such a task, by Bot (AwaitTask).
+	awaiting map[string]*taskAwaited
+	// loginWaiters are the Bots whose workspaces were last refused because of a login, and wakes how
+	// often each Bot's came back (interface 9's ASSIGN-4).
+	loginWaiters map[string]bool
+	wakes        map[string]int64
 	// switchers are the providers whose running workspaces move to the next account.
 	switchers []AccountSwitcher
+	// moves brought the place to its login folders, and modelKeys is the folder of the egress gateway
+	// that lists the Bots' model keys. They are set with guard, or modelKeys with loginless.
+	moves     *LoginMoves
+	modelKeys string
+	// loginProvider is the provider whose workspaces run on the login folders, or whose have no login
+	// where loginless is set (SetLoginless).
+	loginProvider string
+	loginless     bool
+	// guard is set where the place's Bots run on login folders (SetLoginFolders).
+	guard *LoginGuard
 	// signer signs Claude Code in inside a Bot's workspace, nil where the daemon links no provider
 	// (LOGIN-11).
 	signer WorkspaceSigner
@@ -279,6 +403,12 @@ type object struct {
 	origin   v1alpha1.Origin
 	owner    string
 	revision string
+	// defaulted are the attachments of a new Bot whose class the daemon chose.
+	defaulted []string
+	// classes and pool are what the old form names beside value (oldform.go), each template of a Bot and
+	// a Workspace's own being named a class once admitted.
+	classes map[string]string
+	pool    string
 }
 
 func (o *object) key() string { return o.kind + "/" + o.name }
@@ -307,18 +437,34 @@ func NewService(opts Options) (Service, error) {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
+	if opts.DefaultProvider == "" {
+		opts.DefaultProvider = HostSandboxProvider
+	}
 	s := &service{
 		opts:          opts,
 		log:           opts.Logger,
 		objects:       map[string]*object{},
 		stops:         map[string]stop{},
+		awaited:       map[string]string{},
 		reports:       map[string]report{},
 		activity:      map[string]*activity{},
 		environments:  map[string]map[string]map[string]string{},
+		suggestions:   map[string]map[string]string{},
+		holding:       map[string]int{},
+		moving:        map[string]int{},
 		using:         map[string]string{},
+		onKey:         map[string]bool{},
 		ranOn:         map[string]taskAccount{},
+		goesOn:        map[string]time.Time{},
+		awaiting:      map[string]*taskAwaited{},
+		held:          map[string]bool{},
+		loginWaiters:  map[string]bool{},
+		wakes:         map[string]int64{},
 		workspaces:    map[string]v1alpha1.Workspace{},
 		botUIDs:       map[string]string{},
+		homes:         map[string]keptHome{},
+		botConfined:   map[string]bool{},
+		withheld:      map[string]bool{},
 		egress:        map[string]egressEntry{},
 		egressRemade:  map[string]bool{},
 		providers:     map[string]v1alpha1.Provider{},
@@ -339,7 +485,7 @@ func NewService(opts Options) (Service, error) {
 // (WATCH-5), a new signing key (CRED-3), no registrations (REG-6) and no host child running. It then reads
 // what DMN-4 kept, under the directories' objects and bindings (OBJ-6, BIND-3).
 func (s *service) start() error {
-	s.boot = randomHex(8)
+	s.boot, s.startedAt = randomHex(8), s.opts.Now()
 	key, err := newSigningKey(s.opts.Now())
 	if err != nil {
 		return err
@@ -349,15 +495,8 @@ func (s *service) start() error {
 		State: v1alpha1.HostStopped, Since: s.opts.Now().UTC().Truncate(time.Second),
 		Message: "the host child has not started",
 	}
-	// The place keeps Claude's sign-in sessions alone, where it runs Claude Code's own login; the
-	// daemon reads no login, so its state stays unknown, and no session runs at a start (LOGIN-9).
+	// SetLoginFolders adds those of the engines with login folders. No session runs at a start (LOGIN-9).
 	s.logins = map[string]*login{}
-	if s.opts.ClaudeSigner != nil {
-		s.logins[hostworkspace.ClaudeHarness] = &login{Login: v1alpha1.Login{
-			Harness: hostworkspace.ClaudeHarness, State: v1alpha1.LoginUnknown,
-			Message: claudeLoginMessage,
-		}}
-	}
 	kept, err := s.load()
 	if err != nil {
 		return err
@@ -367,22 +506,28 @@ func (s *service) start() error {
 	if s.placeID = kept.PlaceID; s.placeID == "" {
 		s.placeID = newUUID()
 	}
+	if kept.BotUIDs != nil {
+		s.botUIDs = kept.BotUIDs
+	}
+	for _, name := range kept.ConfinedBots {
+		s.botConfined[name] = true
+	}
+	if kept.Homes != nil {
+		s.homes = kept.Homes
+	}
 	dropped := s.scanBindingsLocked()
 	dropped = s.restoreBindingsLocked(kept.Bindings) || dropped
 	dropped = s.scanDeclarationsLocked() || dropped
 	dropped = s.restoreObjectsLocked(kept.Objects) || dropped
-	dropped = s.restoreStoppedLocked(kept.Stopped) || dropped
-	for name, uid := range kept.BotUIDs {
-		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok {
-			s.botUIDs[name] = uid
-		}
-	}
+	dropped = s.restoreStoppedLocked(kept.Stopped, kept.Stopping) || dropped
 	dropped = s.restoreToolsLocked(kept.Tools) || dropped
-	if err := s.sweepMessagesLocked(); err != nil {
-		return err
-	}
-	if err := s.sweepAttachmentsLocked(); err != nil {
-		return err
+	// What an upgrade finds in the classes is kept at once, so that a class gone later takes no Bot's
+	// home with it.
+	dropped = s.holdHomesLocked() || dropped
+	if !s.unread {
+		if err := s.dropAbsentLocked(); err != nil {
+			return err
+		}
 	}
 	if kept.PlaceID == "" || dropped {
 		if err := s.saveLocked(); err != nil {
@@ -390,6 +535,20 @@ func (s *service) start() error {
 		}
 	}
 	return nil
+}
+
+// dropAbsentLocked drops what the daemon keeps of Bots the place holds no more. s.mu is held.
+func (s *service) dropAbsentLocked() error {
+	for name := range s.botUIDs {
+		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; !ok && !s.withheld[name] {
+			s.forgetUIDLocked(name)
+		}
+	}
+	if err := s.sweepMessagesLocked(); err != nil {
+		return err
+	}
+
+	return s.sweepAttachmentsLocked()
 }
 
 func (s *service) Run(ctx context.Context) {
@@ -409,6 +568,7 @@ func (s *service) Run(ctx context.Context) {
 			s.rotateKeysLocked()
 			s.purgeChangesLocked()
 			s.ageLocked()
+			s.completeStopsLocked()
 			s.ageLoginsLocked()
 			s.refreshAccountBotsLocked()
 			s.mu.Unlock()

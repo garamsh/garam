@@ -1,8 +1,10 @@
+import { useHanded } from "@garam/design/hooks/use-handed";
 import {
   ReferenceChip,
   ReferenceText,
 } from "@garam/design/components/reference-text";
 import { ReferenceTextarea } from "@garam/design/components/reference-textarea";
+import { useName } from "@garam/design/cowork/env/env";
 import { Button } from "@garam/design/ui/button";
 import {
   Dialog,
@@ -29,7 +31,8 @@ import {
   type RoomMember,
   type RoomMessage,
   TRASH,
-} from "./cowork";
+} from "./coworkCore";
+import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import { Markdown } from "./Markdown";
 import { message } from "./message";
@@ -46,17 +49,29 @@ type References = ReturnType<typeof useReferences>;
 const initial = (name: string) => (name.trim()[0] ?? "?").toUpperCase();
 
 // Who someone is by their ID, among the room's people and those who
-// may join it; one who is neither shows the end of their ID.
-const nameOf = (people: RoomMember[], id: string) =>
-  people.find((p) => p.id === id)?.name || id.slice(id.lastIndexOf("/") + 1);
+// may join it. One who is neither is said as the shared screens say
+// them, or by the end of an ID they have no word for.
+function useNameIn(people: RoomMember[]) {
+  const other = useName();
+  return (id: string) => {
+    const said = people.find((p) => p.id === id)?.name || other(id);
+    return said === id ? id.slice(id.lastIndexOf("/") + 1) : said;
+  };
+}
 
 function Avatar({ member, small }: { member: RoomMember; small?: boolean }) {
+  if (member.bot)
+    return (
+      <span aria-hidden className="flex shrink-0 rounded-full bg-muted">
+        <HubAvatar id={member.id} look={member.look} size={small ? 28 : 36} />
+      </span>
+    );
   return (
     <span
       aria-hidden
       className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${
         small ? "size-7 text-xs" : "size-9 text-sm"
-      } ${member.bot ? "bg-primary/10 text-primary" : "bg-muted text-foreground"}`}
+      } bg-muted text-foreground`}
     >
       {initial(member.name || member.id)}
     </span>
@@ -112,6 +127,7 @@ export function CoworkRoom({
     ],
     [r],
   );
+  const nameOf = useNameIn(people);
   // Whom @ mentions: the space's people and bots, and anyone the room
   // holds besides.
   const mentionable = useMemo(
@@ -245,7 +261,7 @@ export function CoworkRoom({
             {shown.map((m) => {
               const who = people.find((p) => p.id === m.sender) ?? {
                 id: m.sender,
-                name: nameOf(people, m.sender),
+                name: nameOf(m.sender),
                 bot: false,
               };
               return (
@@ -388,7 +404,7 @@ function Composer({
   send: (body: string) => Promise<unknown>;
 }) {
   const t = useT();
-  const [text, setText] = useState("");
+  const [text, setText] = useHanded(`room.text ${room.id}`, "");
   const [sending, setSending] = useState(false);
   const submit = () => {
     if (!text.trim() || sending) return;
@@ -468,18 +484,17 @@ function MeetingPanel({
   write: <T>(work: Promise<T>) => Promise<T>;
 }) {
   const t = useT();
+  const nameOf = useNameIn(people);
   const format = useFormat();
   const read = useCallback(
     () => cowork.node(meeting.page),
     [cowork, meeting.page],
   );
   const page = useRead(read);
-  const [editing, setEditing] = useState<string>();
-  const [item, setItem] = useState("");
+  const [editing, setEditing] = useHanded<string>(`room.notes ${meeting.id}`);
+  const [item, setItem] = useHanded(`room.item ${meeting.id}`, "");
   const n = page.data;
-  const taker = meeting.noteTaker
-    ? nameOf(people, meeting.noteTaker)
-    : undefined;
+  const taker = meeting.noteTaker ? nameOf(meeting.noteTaker) : undefined;
   const fields: [string, ReactNode][] = [
     [
       t("cowork.room.date"),
@@ -488,10 +503,7 @@ function MeetingPanel({
         timeStyle: "short",
       }),
     ],
-    [
-      t("cowork.room.attendees"),
-      members.map((m) => m.name || m.id).join(" · "),
-    ],
+    [t("cowork.room.attendees"), members.map((m) => m.name || m.id).join(", ")],
     [t("cowork.room.room"), <ReferenceChip kind="node" name={room.name} />],
     ...(taker
       ? ([
@@ -534,6 +546,13 @@ function MeetingPanel({
           </div>
         ))}
       </dl>
+      {[...members, ...people.filter((p) => p.id === meeting.noteTaker)].some(
+        (m) => m.bot,
+      ) && (
+        <p className="text-xs text-muted-foreground">
+          {t("cowork.room.botNotWoken")}
+        </p>
+      )}
       {page.failure && (
         <p role="alert" className="text-xs text-danger">
           {t("cowork.readFailed", { reason: page.failure })}
@@ -659,7 +678,7 @@ function StartMeeting({
   const t = useT();
   const today = new Date();
   const [name, setName] = useState(
-    `${room.name} · ${String(today.getMonth() + 1).padStart(2, "0")}-${String(
+    `${room.name} ${String(today.getMonth() + 1).padStart(2, "0")}-${String(
       today.getDate(),
     ).padStart(2, "0")}`,
   );
@@ -696,7 +715,7 @@ function StartMeeting({
               <option value="">{t("cowork.room.noNoteTaker")}</option>
               {people.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.bot ? `${p.name} · ${t("cowork.room.bot")}` : p.name}
+                  {p.bot ? `${p.name} (${t("cowork.room.bot")})` : p.name}
                 </option>
               ))}
             </select>

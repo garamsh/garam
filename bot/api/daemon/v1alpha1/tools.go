@@ -12,10 +12,13 @@ import (
 var toolName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
 // CheckToolList is TOOLS-1's rule for a list: at most MaxTools, each named once by an MCP tool name,
-// each with an input schema that is an object of type object.
+// each with an input schema that is an object of type object, and instructions of at most MaxInstructions bytes.
 func CheckToolList(list ToolList) error {
 	if len(list.Tools) > MaxTools {
 		return fmt.Errorf("a list holds at most %d tools", MaxTools)
+	}
+	if len(list.Instructions) > MaxInstructions {
+		return fmt.Errorf("instructions hold at most %d bytes", MaxInstructions)
 	}
 	seen := map[string]bool{}
 	for _, tool := range list.Tools {

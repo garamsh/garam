@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "면접 준비"
+  en: "Interview preparation"
+summary:
+  ko: "역량별 질문과 평가표가 있는 면접 계획을 만듭니다"
+  en: "Makes an interview plan with questions by competency and a scorecard"
+categories: [docs, calendar]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: human-resources/skills/interview-prep
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

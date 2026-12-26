@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 )
@@ -62,6 +63,9 @@ type Options struct {
 	// MessagesDir holds the records of the messages a daemon gave the bot, which the driver ends with
 	// each task's outcome and result. Empty, none is kept.
 	MessagesDir string
+	// LoginFolders is set where the daemon's Bots run on login folders (bot ADR 0109), over which it
+	// stops a workspace.
+	LoginFolders bool
 	// ControllerBindingFile holds the controller binding a Bot of a binding is given (runtime.md §The
 	// controller binding): its messages come from the mailbox of the binding's message source, under
 	// the binding's origin and trust, addressed to the Bot's source (interface 1's OWN-2). It needs
@@ -75,12 +79,21 @@ type Options struct {
 	// of them nil for none. It is called each time a Bot starts, and a host of several calls it from its
 	// parts. A Bot with no workspace has no task.
 	TaskHooks func(BotRef) (TaskReporter, *Drain)
+	// Wake is the Bot's count of the times its login came back; nil where its place says none.
+	Wake *Wake
 	// Environments answers, for each Bot run, where its messages' tasks' environments are read from
 	// (interface 9's ENV-3). Nil, or answering nil, a task is given none.
 	Environments func(BotRef) EnvironmentSource
+	// Stops are the messages the place stopped, where one says which.
+	Stops *Stops
+	// Credentials answers what the host presents to the place that assigned it the Bot.
+	Credentials func() []string
 	// Files answers, for each Bot run, where its messages' files are put in its workspace (interface
 	// 9's FILES-3). Nil, or answering nil, a task is given none.
 	Files func(BotRef) FileSource
+	// Suggestions hands on what a Bot's harness suggests the person says next, for a message a daemon
+	// gave. Nil, none is asked for.
+	Suggestions func(BotRef) func(ctx context.Context, message, text string) error
 	// Sleep waits d, or until ctx ends. Time's own where nil.
 	Sleep func(ctx context.Context, d time.Duration) error
 	// StatusFile is the path the status contract's file is written at.
@@ -156,7 +169,7 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 	if err != nil {
 		return err
 	}
-	messages, err := s.messages(bot, binding, token)
+	messages, mailbox, err := s.messages(bot, binding, token)
 	if err != nil {
 		return err
 	}
@@ -196,21 +209,38 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 		config.Now = o.Now
 		if o.MessagesDir != "" {
 			config.Records = NewMessageRecords(o.MessagesDir)
-			config.RetryWait = retryWait
+			config.RetryWait, config.LoginFolders = retryWait, o.LoginFolders
 		}
 		if o.TaskHooks != nil {
 			config.Tasks, config.Drain = o.TaskHooks(ref)
 		}
+		config.Stops = o.Stops
+		config.Credentials = credentials(o, s.binding, token, space)
 		if o.Environments != nil {
 			config.Environments = o.Environments(ref)
 		}
 		if o.Files != nil {
 			config.Files = o.Files(ref)
 		}
+		if o.Suggestions != nil {
+			config.Suggestions = o.Suggestions(ref)
+		}
 		if driver, err = NewDriver(config); err != nil {
 			return err
 		}
+		if source, ok := messages.(forgets); ok {
+			source.Forgets(driver.ForgetConversation)
+		}
 		background(driver.Run)
+	}
+	if mailbox != nil {
+		wait := o.Sleep
+		if wait == nil {
+			wait = sleep
+		}
+		working := func() bool { return driver != nil && driver.Status().State == agent.SessionWorking }
+		p := &presence{mailbox: mailbox, working: working, now: o.Now, sleep: wait, logger: o.Logger}
+		background(p.run)
 	}
 	var availability Availability
 	write := func(state State) error {
@@ -264,6 +294,32 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 	}
 }
 
+// credentials answers the credentials the host holds for the Bot now: its own, its place's, the
+// Bot's token and what it last wrote into the workspace.
+func credentials(o Options, binding []byte, token *TokenSource, space *Workspace) func() []string {
+	files := []string{o.CredentialFile, o.WorkspaceCredentialFile}
+	if o.BindingCredentialDir != "" && binding != nil {
+		if controller, err := parseControllerBinding(binding, o.BindingCredentialDir); err == nil {
+			files = append(files, controller.credentialFile)
+		}
+	}
+	return func() []string {
+		held := space.Secrets()
+		if token != nil {
+			held = append(held, token.Token())
+		}
+		if o.Credentials != nil {
+			held = append(held, o.Credentials()...)
+		}
+		for _, name := range files {
+			if name != "" {
+				held = append(held, readCredential(name)...)
+			}
+		}
+		return held
+	}
+}
+
 // placeClients builds what reaches the place's connector and the Bot's controller, both bound to one
 // key the process makes (KEY-1): interface 6's token source, of the Bot's controller binding where the
 // host holds a credential for it and else of a given credential file, and interface 7's workspace of
@@ -304,22 +360,15 @@ func (s *service) placeClients(bot *v1alpha1.Bot, binding *messageBinding) (*Tok
 			return nil, nil, err
 		}
 	}
-	var identity ServiceExchanger
 	if token != nil {
 		token.bot = s.botHeader
-		// The controller's token endpoint is reached where the place's binding names its controller, as
-		// the mailbox is (ADR 0054 decision 2).
-		if binding != nil {
-			token.ExchangeAt(binding.MessageSourceURL, binding.MessageOrigin, binding.TrustFile)
-		}
-		identity = token
 	}
 	var space *Workspace
 	if o.WorkspaceCredentialFile != "" && len(bot.Spec.Workspaces) > 0 {
 		space, err = NewWorkspace(WorkspaceConfig{
 			URL: o.ConnectorURL, TrustFile: o.ConnectorTrustFile, CredentialFile: o.WorkspaceCredentialFile,
 			SubjectDir: o.ToolSubjectDir, Attachment: bot.Spec.Workspaces[0].Name, Key: key, Now: o.Now, Sleep: o.Sleep, Bot: s.botHeader,
-			Services: bot.Spec.Permissions.Services, Identity: identity, UserLogin: s.userLogin,
+			Services: bot.Spec.Permissions.Services, UserLogin: s.userLogin, Wake: o.Wake,
 		})
 		if err != nil {
 			return nil, nil, err
@@ -328,33 +377,39 @@ func (s *service) placeClients(bot *v1alpha1.Bot, binding *messageBinding) (*Tok
 	return token, space, nil
 }
 
-// messages is the bot's message source: the mailbox of its controller binding where it is given one,
-// the inbox where that is, and none otherwise.
-func (s *service) messages(bot *v1alpha1.Bot, binding *messageBinding, token *TokenSource) (MessageSource, error) {
+// messages is the bot's message source: the mailbox of its controller binding with its chat beside it
+// where it is given one, the inbox where that is, and none otherwise. It answers the mailbox too, nil where
+// the source has none.
+func (s *service) messages(bot *v1alpha1.Bot, binding *messageBinding, token *TokenSource) (MessageSource, *Mailbox, error) {
 	o := s.options
 	switch {
 	case binding == nil && o.InboxDir != "":
-		return NewInbox(o.InboxDir, 0, o.Sleep, o.Logger), nil
+		return NewInbox(o.InboxDir, 0, o.Sleep, o.Logger), nil, nil
 	case binding == nil:
-		return nil, nil
+		return nil, nil, nil
 	case token == nil:
-		return nil, errBindingToken
+		return nil, nil, errBindingToken
 	case o.InboxDir != "":
-		return nil, errTwoSources
+		return nil, nil, errTwoSources
 	}
 	management, err := v1alpha1.ManagementOf(bot)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrBotInvalid, err)
+		return nil, nil, fmt.Errorf("%w: %w", ErrBotInvalid, err)
 	}
 	source, controlled := management.Source()
 	if !controlled || source.Controller != binding.Name {
 		// A Bot its binding does not name would poll a mailbox its controller holds for another.
-		return nil, fmt.Errorf("%w: the Bot is not of the controller binding %s, so it has no source there", ErrBotInvalid, binding.Name)
+		return nil, nil, fmt.Errorf("%w: the Bot is not of the controller binding %s, so it has no source there", ErrBotInvalid, binding.Name)
 	}
-	return NewMailbox(MailboxConfig{
+	mailbox, err := NewMailbox(MailboxConfig{
 		URL: binding.MessageSourceURL, Origin: binding.MessageOrigin, RootFile: binding.TrustFile,
 		Address: source.Record, Identity: token, Now: o.Now, Logger: o.Logger,
 	})
+	if err != nil {
+		return nil, nil, err
+	}
+	// The chat turns people give the Bot are polled beside its mailbox, on the same binding (ADR 0105).
+	return NewBeside(mailbox, NewChatSource(mailbox), o.Sleep, o.Logger), mailbox, nil
 }
 
 // The controller binding's configurations that fail the start.

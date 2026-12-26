@@ -6,12 +6,15 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 )
 
 // The directories of the state directory that hold the Bots' messages, one directory per Bot in each:
@@ -27,7 +30,7 @@ func InboxDir(stateDir string) string { return filepath.Join(stateDir, inboxName
 // MessagesDir is where the state directory stateDir holds the Bots' message records.
 func MessagesDir(stateDir string) string { return filepath.Join(stateDir, messagesName) }
 
-func (s *service) GiveMessage(name, id, content string, env map[string]string, files []v1alpha1.MessageFile) (v1alpha1.Message, error) {
+func (s *service) GiveMessage(name, id, content string, env map[string]string, files []v1alpha1.MessageFile, suggest bool) (v1alpha1.Message, error) {
 	switch {
 	case !bot.ValidTaskID(id):
 		return v1alpha1.Message{}, fmt.Errorf("%w: %q is not a message identifier", ErrInvalidRequest, id)
@@ -55,10 +58,15 @@ func (s *service) GiveMessage(name, id, content string, env map[string]string, f
 	} else if err != nil {
 		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
+	// The identifier was forgotten and given again.
+	s.forgetStepsLocked(name, id)
 	// The files come before the inbox file, so the host child never finds a message whose files are
 	// not kept (MSG-10).
 	inbox := filepath.Join(InboxDir(s.opts.StateDir), name)
 	err = s.keepFilesLocked(name, id, files)
+	if err == nil && suggest {
+		err = records.AsksSuggestion(id)
+	}
 	if err == nil {
 		err = os.MkdirAll(inbox, 0o770)
 	}
@@ -77,19 +85,48 @@ func (s *service) GiveMessage(name, id, content string, env map[string]string, f
 	return v1alpha1.Message{ID: id, State: v1alpha1.MessageWaiting, GivenAt: given}, nil
 }
 
-func (s *service) MessageEnvironment(name, id string) map[string]string {
+// MessageEnvironment is asked for as the message's task is given to the adapter, so it keeps that the
+// task began: a removal of its records then knows that the adapter may run it.
+func (s *service) MessageEnvironment(name, id string) (map[string]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	env, ok := s.environments[name][id]
-	if !ok {
-		return map[string]string{}
+	records, err := s.recordsLocked(name)
+	if err != nil {
+		return map[string]string{}, nil
+	}
+	record, err := records.Get(id)
+	if errors.Is(err, bot.ErrNoMessage) {
+		return map[string]string{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	// A task once done is never given again, so its variables are held no longer (interface 9's ENV-2).
-	if _, record, err := s.recordLocked(name, id); err != nil || record.Outcome != "" {
+	if record.Outcome != "" {
 		s.forgetEnvironmentLocked(name, id)
-		return map[string]string{}
+		return nil, fmt.Errorf("%w: %s", ErrMessageDone, id)
 	}
-	return maps.Clone(env)
+	// A message asked to stop begins no task again, a restarted host's included (STEPS-4).
+	if slices.Contains(s.stoppingLocked(name), id) {
+		if err := s.endStoppedLocked(records, name, id); err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%w: %s", ErrMessageDone, id)
+	}
+	if s.holding[name] > 0 {
+		return nil, fmt.Errorf("%w: %s begins no task while records of it are removed", ErrNotKept, name)
+	}
+	if s.moving[name] > 0 && record.StartedAt == nil {
+		return nil, fmt.Errorf("%w: %s begins no task before its workspace is made anew", ErrNotKept, name)
+	}
+	if err := records.Start(id, s.clock().UTC()); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+	env := maps.Clone(s.environments[name][id])
+	if env == nil {
+		env = map[string]string{}
+	}
+	return env, nil
 }
 
 // forgetEnvironmentLocked forgets the variables of the message id of the Bot name. s.mu is held.
@@ -103,11 +140,52 @@ func (s *service) forgetEnvironmentLocked(name, id string) {
 func (s *service) Message(name, id string) (v1alpha1.Message, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, record, err := s.recordLocked(name, id)
+	records, record, err := s.recordLocked(name, id)
 	if err != nil {
 		return v1alpha1.Message{}, err
 	}
-	return message(record), nil
+	m := message(record)
+	m.NewsAt = s.newsLocked(records, name, id)
+	if bot, ok := s.botLocked(name); ok && record.Outcome == "" && !s.runsLocked(records, name, id) {
+		m.Reason = s.waitReasonLocked(bot)
+	}
+	m.MovedTo = s.movedToLocked(name, record.Moved())
+	if record.Outcome == agent.OutcomeCompleted && !record.Taken {
+		m.Suggestion = s.suggestions[name][id]
+	}
+	return m, nil
+}
+
+// movedToLocked is the name of the account a message moved to, empty where there is none or the place holds
+// it no longer. s.mu is held.
+func (s *service) movedToLocked(name, account string) string {
+	decl, ok := s.botLocked(name)
+	if account == "" || !ok {
+		return ""
+	}
+	list, err := s.opts.Accounts.List(decl.Spec.Agent.Harness)
+	if err != nil {
+		s.log.Warn("the account a message moved to was not named", "bot", name, "error", err)
+		return ""
+	}
+	for _, a := range list {
+		if a.ID == account {
+			return a.Label
+		}
+	}
+
+	return ""
+}
+
+// runsLocked reports whether the task of the Bot's message runs now: it is the one in hand, the guard let
+// it run, and its workspace was not stopped over its login since. s.mu is held.
+func (s *service) runsLocked(records *bot.MessageRecords, name, id string) bool {
+	if s.activity[name].message() != id || !s.ranOn[name].letRun {
+		return false
+	}
+	stopped, _, err := records.CutShort(id)
+
+	return err == nil && !stopped
 }
 
 func (s *service) TakeMessage(name, id string) error {
@@ -121,17 +199,184 @@ func (s *service) TakeMessage(name, id string) error {
 		return fmt.Errorf("%w: %s", ErrMessageNotDone, id)
 	}
 	// The inbox may still hold a message whose end its host has not acknowledged.
-	if err := os.Remove(filepath.Join(InboxDir(s.opts.StateDir), name, id)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := bot.DropMessage(filepath.Join(InboxDir(s.opts.StateDir), name), id); err != nil {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	s.forgetEnvironmentLocked(name, id)
+	delete(s.suggestions[name], id)
 	if err := s.dropFilesLocked(name, id); err != nil {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	if err := records.Take(id); err != nil {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
+	s.forgetStepsLocked(name, id)
 	return nil
+}
+
+// TakeSuggestion holds the suggestion of a message that asked for one and is not done yet.
+func (s *service) TakeSuggestion(instance, name, id string, said hosting.Suggestion) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.hostedLocked(instance, name); err != nil {
+		return err
+	}
+	_, record, err := s.recordLocked(name, id)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !record.Suggest || record.Outcome != "" {
+		return nil
+	}
+	if s.suggestions[name] == nil {
+		s.suggestions[name] = map[string]string{}
+	}
+	s.suggestions[name][id] = said.Text
+	return nil
+}
+
+// HoldTasks lets no message of the Bot name begin a task until release is called: its host is told to
+// ask again.
+func (s *service) HoldTasks(name string) (release func()) { return s.hold(s.holding, name) }
+
+// HoldNewTasks is HoldTasks for the messages of no task yet: the host of one that began may ask again.
+func (s *service) HoldNewTasks(name string) (release func()) { return s.hold(s.moving, name) }
+
+func (s *service) hold(holds map[string]int, name string) (release func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	holds[name]++
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if holds[name]--; holds[name] == 0 {
+			delete(holds, name)
+		}
+	}
+}
+
+// TasksBegun are the messages of the Bot name whose task began and has no end yet: the host may be another than
+// the one that began it.
+func (s *service) TasksBegun(name string) []string {
+	return bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), name)).Unfinished()
+}
+
+func (s *service) KeepTaskEnd(name string, events []agent.Event) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	records, err := s.recordsLocked(name)
+	kept := false
+	if err == nil {
+		kept, err = records.KeepEnd(events)
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+	if !kept {
+		s.log.Info("the end that a bot's workspace kept of a task is dropped: its message has its end already or was forgotten", "bot", name)
+	}
+
+	return nil
+}
+
+func (s *service) TaskInHand(name string, begun []string) bool {
+	s.mu.Lock()
+	busy := s.activity[name].busy()
+	s.mu.Unlock()
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), name))
+
+	return busy || slices.ContainsFunc(begun, func(id string) bool {
+		record, err := records.Get(id)
+
+		return err == nil && record.Outcome == "" || err != nil && !errors.Is(err, bot.ErrNoMessage)
+	})
+}
+
+// EndForgottenMessages ends the messages of the Bot name whose records are to be removed, so that no
+// task of one begins, and answers the identifiers their tasks may have run under, none where the Bot
+// was given none of them, and whether the adapter may run one still (MSG-13). A task of one in hand is
+// ended with it, and a pending stop then completes as at any task's end. Where the adapter may run one
+// still while the Bot works on a task that is none of them, which ending that run would cut, they are
+// refused and none is ended.
+func (s *service) EndForgottenMessages(name string, ids []string) (runs []string, mayRun bool, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	records, err := s.recordsLocked(name)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, id := range ids {
+		if !bot.ValidTaskID(id) {
+			return nil, false, fmt.Errorf("%w: %q is not a message identifier", ErrInvalidRequest, id)
+		}
+	}
+	a := s.activity[name]
+	held := make([]bot.MessageRecord, 0, len(ids))
+	inHand := false
+	for _, id := range ids {
+		record, err := records.Get(id)
+		if errors.Is(err, bot.ErrNoMessage) {
+			continue
+		}
+		if err != nil {
+			return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+		}
+		held = append(held, record)
+		if record.Outcome == "" && a.message() == id {
+			inHand, mayRun = true, true
+		}
+		// A task stopped is no proof that the adapter's run of it has returned.
+		if record.StartedAt == nil || record.Outcome != "" && record.Outcome != agent.OutcomeStopped {
+			continue
+		}
+		returned := false
+		if record.DoneAt != nil {
+			if returned, err = records.RanAfter(*record.DoneAt); err != nil {
+				return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+			}
+		}
+		mayRun = mayRun || !returned
+	}
+	if mayRun && a.busy() && !inHand {
+		return nil, false, fmt.Errorf("%w: %s works on another task, so a task that may run still cannot be ended yet", ErrNotKept, name)
+	}
+	for _, record := range held {
+		// The host may set a message aside after its records were last removed.
+		if err := bot.DropMessage(filepath.Join(InboxDir(s.opts.StateDir), name), record.ID); err != nil {
+			return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+		}
+		delete(s.suggestions[name], record.ID)
+		runs = append(runs, records.RunsOf(record.ID)...)
+		if record.Outcome == "" {
+			if err := records.Finish(record.ID, agent.OutcomeStopped, "", s.clock()); err != nil {
+				return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+			}
+		}
+	}
+	if s.stops[name] == stopPending && !a.busy() && slices.Contains(ids, s.awaited[name]) {
+		s.completeStopLocked(name)
+	}
+	if inHand {
+		a.cancel(s.clock())
+		delete(s.ranOn, name)
+		if s.stops[name] == stopPending {
+			s.completeStopLocked(name)
+		} else {
+			s.writeStatus(s.objects[v1alpha1.KindBot+"/"+name])
+		}
+		s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
+	}
+	return runs, mayRun, nil
+}
+
+// LoginStops keeps that the Bot's workspace is about to be stopped over its engine's login, so that a
+// task it cuts short after a tool call is not run again (bot ADR 0109). It is called with any lock held,
+// and the workspace is stopped whatever comes of it.
+func LoginStops(stateDir, name string) error {
+	return bot.NewMessageRecords(filepath.Join(MessagesDir(stateDir), name)).LoginStops()
 }
 
 // recordsLocked is the message records of the Bot name. s.mu is held.
@@ -161,7 +406,7 @@ func (s *service) recordLocked(name, id string) (*bot.MessageRecords, bot.Messag
 
 // message is a record as the API answers it, its outcome in ACT-4's words.
 func message(r bot.MessageRecord) v1alpha1.Message {
-	m := v1alpha1.Message{ID: r.ID, State: v1alpha1.MessageWaiting, GivenAt: r.GivenAt}
+	m := v1alpha1.Message{ID: r.ID, State: v1alpha1.MessageWaiting, GivenAt: r.GivenAt, Restarted: r.Restarted}
 	if r.StartedAt != nil {
 		started := r.StartedAt.Truncate(time.Second)
 		m.StartedAt = &started
@@ -177,6 +422,11 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 		m.Outcome = v1alpha1.OutcomeCancelled
 	default:
 		m.Outcome = v1alpha1.OutcomeFailed
+		if r.LoginEnded {
+			m.Reason = v1alpha1.ReasonSignInLost
+		} else if accounts.EmptyBalance(r.Result) {
+			m.Reason = v1alpha1.ReasonBalanceEmpty
+		}
 	}
 	if r.DoneAt != nil {
 		done := r.DoneAt.Truncate(time.Second)
@@ -189,6 +439,13 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 // directory stays, since a host part may still read it. s.mu is held.
 func (s *service) dropMessagesLocked(name string) {
 	delete(s.environments, name)
+	delete(s.stopping, name)
+	for key := range s.steps {
+		if of, id, _ := strings.Cut(key, "/"); of == name {
+			s.forgetStepsLocked(name, id)
+		}
+	}
+	delete(s.suggestions, name)
 	if err := os.RemoveAll(filepath.Join(AttachmentsDir(s.opts.StateDir), name)); err != nil {
 		s.log.Error("a deleted Bot's files are not dropped", "bot", name, "error", err)
 	}
@@ -228,6 +485,16 @@ func (s *service) sweepMessagesLocked() error {
 		files, err := os.ReadDir(filepath.Join(MessagesDir(s.opts.StateDir), name))
 		if err != nil {
 			return fmt.Errorf("read the messages of %s: %w", name, err)
+		}
+		stops, err := records.StopsAsked()
+		if err != nil {
+			return err
+		}
+		if len(stops) > 0 {
+			if s.stopping == nil {
+				s.stopping = map[string][]string{}
+			}
+			s.stopping[name] = stops
 		}
 		for _, file := range files {
 			id, ok := strings.CutSuffix(file.Name(), ".json")

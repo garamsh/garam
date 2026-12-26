@@ -22,9 +22,15 @@ const (
 	miraName         = "mira"
 )
 
+// podPlace is the one place the tests inside the package run, and testDefaults its default resources.
+const podPlace = "pod"
+
+var testDefaults = workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}
+
 var (
 	sweepRelease = Release{Namespace: releaseNamespace, Name: "garam"}
 	mira         = Bot{Namespace: team, Name: miraName}
+	miraUID      = "mira-uid"
 )
 
 // apiServer answers the live Bots, and the namespaces' claims.
@@ -33,6 +39,8 @@ type apiServer struct {
 	live      map[Bot]string
 	failing   bool
 	unclaimed map[string]bool
+	// notFromGaram marks every live Bot as one garam did not declare.
+	notFromGaram bool
 }
 
 func (a *apiServer) UID(_ context.Context, b Bot) (string, bool, error) {
@@ -51,9 +59,11 @@ func (a *apiServer) Served(_ context.Context, namespace string) (bool, error) {
 	return !a.unclaimed[namespace], nil
 }
 
-func (a *apiServer) Bot(context.Context, Bot) (Declared, bool, error) { return Declared{}, false, nil }
-func (a *apiServer) Class(context.Context, string, string) (Class, bool, error) {
-	return Class{}, false, nil
+func (a *apiServer) Bot(_ context.Context, b Bot) (Declared, bool, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	uid, ok := a.live[b]
+	return Declared{UID: uid, NotFromGaram: a.notFromGaram}, ok, nil
 }
 
 func (a *apiServer) set(change func(*apiServer)) {
@@ -79,8 +89,8 @@ func newSweepHarness(t *testing.T, caps workspace.Capabilities) *sweepHarness {
 	built, err := NewService(Config{
 		Release: sweepRelease, Namespaces: []string{team, "other-team"}, Origins: []string{"https://garam.invalid"},
 		Keys: noKeys{}, Pods: pods{}, Bots: h.api, LiveBots: h.api,
-		Places: map[string]Place{"pod": {Provider: h.provider}},
-		Now:    func() time.Time { return h.now },
+		Places: map[string]Place{podPlace: {Provider: h.provider}}, Provider: podPlace, DefaultResources: testDefaults,
+		Now: func() time.Time { return h.now },
 	})
 	require.NoError(t, err)
 	s, ok := built.(*service)
@@ -136,7 +146,7 @@ func TestSweep_DeletesAGoneBotsWorkspaceOnceTheGraceHasPassedAndKeepsALivingOnes
 			h := newSweepHarness(t, workspace.Capabilities{Labels: true})
 			rin := Bot{Namespace: team, Name: "rin"}
 			h.api.set(func(a *apiServer) { a.live[rin] = "rin-uid" })
-			gone, living := h.workspace(mira, "mira-uid", nil), h.workspace(rin, "rin-uid", nil)
+			gone, living := h.workspace(mira, miraUID, nil), h.workspace(rin, "rin-uid", nil)
 			h.api.set(func(a *apiServer) { tt.live(a.live) })
 
 			h.passAt(0)
@@ -186,9 +196,9 @@ func TestSweep_TouchesNoWorkspaceWithoutEvidenceItIsThisReleasesAndItsBotGone(t 
 			if tt.bot != (Bot{}) {
 				owner = tt.bot
 			}
-			kept := h.workspace(owner, "mira-uid", tt.change)
+			kept := h.workspace(owner, miraUID, tt.change)
 			// Control: a workspace of a gone Bot of the same name, in a namespace still watched and claimed.
-			control := h.workspace(Bot{Namespace: "other-team", Name: miraName}, "mira-uid", nil)
+			control := h.workspace(Bot{Namespace: "other-team", Name: miraName}, miraUID, nil)
 			if tt.api != nil {
 				h.api.set(tt.api)
 			}
@@ -213,7 +223,7 @@ func (labelsUnkept) Capabilities(context.Context) (workspace.Capabilities, error
 
 func TestSweep_ListsNoProviderThatDoesNotKeepLabels(t *testing.T) {
 	h := newSweepHarness(t, workspace.Capabilities{Labels: true})
-	name := h.workspace(mira, "mira-uid", nil)
+	name := h.workspace(mira, miraUID, nil)
 	h.service.cfg.Places["pod"] = Place{Provider: labelsUnkept{h.provider}}
 
 	h.passAt(0)
@@ -227,12 +237,34 @@ func TestSweep_ListsNoProviderThatDoesNotKeepLabels(t *testing.T) {
 	assert.False(t, h.exists(name))
 }
 
+// A connector restarted or upgraded sweeps with no finding of its own, and the workspaces it finds are
+// judged by their Bot's UID again: a living Bot's stays, however long it was away.
+func TestSweep_ARestartedConnectorKeepsALivingBotsWorkspace(t *testing.T) {
+	h := newSweepHarness(t, workspace.Capabilities{Labels: true})
+	h.api.set(func(a *apiServer) { a.live[mira] = miraUID })
+	name := h.workspace(mira, miraUID, nil)
+	gone := h.workspace(Bot{Namespace: team, Name: "gone"}, "gone-uid", nil)
+	h.passAt(0)
+
+	restarted, err := NewService(h.service.cfg)
+	require.NoError(t, err)
+	s, ok := restarted.(*service)
+	require.True(t, ok)
+	h.service = s
+	h.passAt(24 * time.Hour)
+	assert.True(t, h.exists(gone), "control: the finding made before the restart is forgotten")
+	h.passAt(24*time.Hour + sweepGrace)
+
+	assert.True(t, h.exists(name))
+	assert.False(t, h.exists(gone), "control: the restarted connector does sweep")
+}
+
 func TestSweep_StartsTheGraceAgainWhenTheBotIsFoundLiving(t *testing.T) {
 	h := newSweepHarness(t, workspace.Capabilities{Labels: true})
-	name := h.workspace(mira, "mira-uid", nil)
+	name := h.workspace(mira, miraUID, nil)
 
 	h.passAt(0) // found gone
-	h.api.set(func(a *apiServer) { a.live[mira] = "mira-uid" })
+	h.api.set(func(a *apiServer) { a.live[mira] = miraUID })
 	h.passAt(sweepGrace / 2) // found living: the finding is forgotten
 	h.api.set(func(a *apiServer) { delete(a.live, mira) })
 	h.passAt(sweepGrace/2 + time.Second) // found gone again
@@ -245,7 +277,7 @@ func TestSweep_StartsTheGraceAgainWhenTheBotIsFoundLiving(t *testing.T) {
 
 func TestSweep_KeepsAFindingThroughAnAPIServerThatDoesNotAnswer(t *testing.T) {
 	h := newSweepHarness(t, workspace.Capabilities{Labels: true})
-	name := h.workspace(mira, "mira-uid", nil)
+	name := h.workspace(mira, miraUID, nil)
 
 	h.passAt(0) // found gone
 	h.api.set(func(a *apiServer) { a.failing = true })
@@ -254,4 +286,16 @@ func TestSweep_KeepsAFindingThroughAnAPIServerThatDoesNotAnswer(t *testing.T) {
 	h.passAt(sweepGrace)
 
 	assert.False(t, h.exists(name), "the grace counts from the first finding")
+}
+
+// A Bot garam did not declare still exists, so its workspace and files outlive every grace.
+func TestSweep_KeepsTheWorkspaceOfABotGaramDidNotDeclare(t *testing.T) {
+	h := newSweepHarness(t, workspace.Capabilities{Labels: true})
+	h.api.set(func(a *apiServer) { a.live[mira], a.notFromGaram = miraUID, true })
+	name := h.workspace(mira, miraUID, nil)
+
+	h.passAt(0)
+	h.passAt(sweepGrace + time.Minute)
+
+	assert.True(t, h.exists(name))
 }

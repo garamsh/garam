@@ -17,10 +17,11 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as document$0 from "../document/models.js";
 
 /**
- * CommentCoworkPage comments on a shared personal page as its owner.
+ * CoworkShared says whether this PC shares the page id, by its own
+ * record: it asks nobody, so it answers signed out and offline.
  */
-export function CommentCoworkPage(id: string, body: string): $CancellablePromise<document$0.PageSharing> {
-    return $Call.ByID(827299888, id, body);
+export function CoworkShared(id: string): $CancellablePromise<boolean> {
+    return $Call.ByID(16849117, id);
 }
 
 /**
@@ -39,9 +40,19 @@ export function ExportCoworkPage(id: string, format: document$0.ExportFormat): $
 }
 
 /**
+ * ForgetCoworkShare forgets that the page id is shared, for a person
+ * who confirms it: the one way out where no account this PC knows of
+ * has the copy. Comments that do not open stay as they are.
+ */
+export function ForgetCoworkShare(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3988984604, id);
+}
+
+/**
  * SetCoworkShares sets who a personal page is shared with. The first
- * share keeps a copy of the page on the platform; sharing it with no
- * one deletes the copy.
+ * share keeps a copy of the page on the platform, without the comments
+ * made before; sharing it with no one brings the copy's comments home
+ * and deletes it.
  */
 export function SetCoworkShares(id: string, shares: document$0.ShareDraft[] | null): $CancellablePromise<document$0.PageSharing> {
     return $Call.ByID(3406594786, id, shares);

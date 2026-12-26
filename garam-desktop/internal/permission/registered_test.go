@@ -43,7 +43,7 @@ func registered(t *testing.T, st standings) (permission.Service, map[string]stri
 	require.NoError(t, people.EnsureCorrespondent(t.Context(), "org:acme", "acme"))
 	require.NoError(t, people.EnsureCorrespondent(t.Context(), "org:other", "other"))
 	ids := map[string]string{"owner": participant.OwnerID, "acme": "org:acme", "other": "org:other"}
-	for _, name := range []string{"personal", "reg", "reg2", "gone"} {
+	for _, name := range []string{"personal", "reg", "reg2", "gone", "left"} {
 		b, err := people.CreateBot(t.Context(), participant.NewBot{Name: name})
 		require.NoError(t, err)
 		ids[name] = b.ID
@@ -51,6 +51,7 @@ func registered(t *testing.T, st standings) (permission.Service, map[string]stri
 	standing := map[string]permission.Standing{}
 	for name, s := range map[string]permission.Standing{
 		"reg": permission.StandingActive, "reg2": permission.StandingActive, "gone": permission.StandingEnded,
+		"left": permission.StandingLeft,
 	} {
 		standing[ids[name]] = s
 	}
@@ -105,6 +106,20 @@ func TestABotWhoseRegistrationEndedSendsAndIsSentNothing(t *testing.T) {
 	}
 }
 
+func TestABotThatLeftItsOrganizationTalksWithItsOwnerAlone(t *testing.T) {
+	svc, ids := registered(t, standings{})
+	for _, pair := range [][2]string{{"left", "owner"}, {"owner", "left"}} {
+		answer, err := svc.Check(t.Context(), ids[pair[0]], permission.ActionChatSend, ids[pair[1]], permission.About{})
+		require.NoError(t, err)
+		assert.Equal(t, permission.AnswerAllow, answer, "%v", pair)
+	}
+	for _, pair := range [][2]string{{"personal", "left"}, {"left", "personal"}, {"left", "acme"}, {"acme", "left"}} {
+		answer, err := svc.Check(t.Context(), ids[pair[0]], permission.ActionChatSend, ids[pair[1]], permission.About{})
+		require.NoError(t, err)
+		assert.Equal(t, permission.AnswerDeny, answer, "%v", pair)
+	}
+}
+
 func TestAPersonalBotKeepsThePCsRulesAlone(t *testing.T) {
 	svc, ids := registered(t, standings{})
 	answer, err := svc.Check(t.Context(), ids["personal"], permission.ActionChatSend, ids["owner"], permission.About{})
@@ -116,4 +131,48 @@ func TestAStandingThePCCannotReadRefuses(t *testing.T) {
 	svc, ids := registered(t, standings{err: assert.AnError})
 	_, err := svc.Check(t.Context(), ids["personal"], permission.ActionChatSend, ids["owner"], permission.About{})
 	require.ErrorIs(t, err, assert.AnError)
+}
+
+// TestABotThatWorksForAnOrganizationIsGivenNothingOfTheOwners holds
+// ADR-0394 decision 7: not by the owner's own grant, and not by one
+// kept from before.
+func TestABotThatWorksForAnOrganizationIsGivenNothingOfTheOwners(t *testing.T) {
+	db, err := store.Open(t.Context(), t.TempDir()+"/hub.db")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	people := participant.NewService(participantsqlite.New(db), bots{})
+	require.NoError(t, people.EnsureOwner(t.Context(), "Ada"))
+	b, err := people.CreateBot(t.Context(), participant.NewBot{Name: "reg"})
+	require.NoError(t, err)
+	at := standings{standing: map[string]permission.Standing{}}
+	svc := permission.NewService(sqlite.New(db), people, &history{}, func() time.Time { return now },
+		permission.WithRegistrations(at),
+		permission.WithModelKeys(func(_ context.Context, id string) (bool, error) { return id == "key", nil }))
+	grants := []permission.Grant{
+		{Principal: b.ID, Action: permission.ActionToolCall, Resource: "github"},
+		{Principal: b.ID, Action: permission.ActionSecretUse, Resource: "token"},
+		{Principal: b.ID, Action: permission.ActionSecretUse, Resource: "key"},
+	}
+	for _, g := range grants {
+		require.NoError(t, svc.Grant(t.Context(), g))
+	}
+
+	for _, standing := range []permission.Standing{
+		permission.StandingActive, permission.StandingEnded, permission.StandingLeft,
+	} {
+		at.standing[b.ID] = standing
+		for _, g := range grants {
+			answer, err := svc.Check(t.Context(), g.Principal, g.Action, g.Resource, permission.About{})
+			require.NoError(t, err)
+			if g.Resource == "key" {
+				assert.Equal(t, permission.AnswerAllow, answer, "the member's model key, %s", standing)
+				require.NoError(t, svc.Grant(t.Context(), g))
+				continue
+			}
+			assert.Equal(t, permission.AnswerDeny, answer, "%s of %s", g.Resource, standing)
+			assert.ErrorIs(t, svc.Grant(t.Context(), g), permission.ErrRegistered)
+			require.NoError(t, svc.Revoke(t.Context(), g), "what was given can still be taken back")
+			require.ErrorIs(t, svc.Grant(t.Context(), g), permission.ErrRegistered)
+		}
+	}
 }

@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "예산 차이 분석"
+  en: "Variance analysis"
+summary:
+  ko: "실적과 계획의 차이를 원인별로 나누고 설명을 붙입니다"
+  en: "Breaks the gap between plan and actual into its drivers and explains them"
+categories: [research, docs]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: finance/skills/variance-analysis
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

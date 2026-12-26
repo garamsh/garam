@@ -4,9 +4,12 @@ import type { Core } from "./place";
 export const stubAccount: Pick<
   Core,
   | "signedIn"
+  | "keyringLocked"
+  | "unlockKeyring"
   | "startSignIn"
   | "finishSignIn"
   | "signOut"
+  | "disconnectDevice"
   | "me"
   | "rename"
   | "language"
@@ -17,10 +20,13 @@ export const stubAccount: Pick<
   | "startWorkspace"
 > = {
   signedIn: async () => true,
+  keyringLocked: async () => false,
+  unlockKeyring: async () => {},
   startSignIn: async () => ({ url: "" }),
   finishSignIn: async () => {},
   signOut: async () => {},
-  me: async () => ({ name: "sam", orgs: [] }),
+  disconnectDevice: async () => ({ revoked: true }),
+  me: async () => ({ id: "grn:user:sam", name: "sam", orgs: [] }),
   rename: async (name) => name.trim(),
   language: async () => "system",
   setLanguage: async (language) => language,

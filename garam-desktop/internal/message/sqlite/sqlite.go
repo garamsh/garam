@@ -6,15 +6,19 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	domain "github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
 // Repository is the message.Repository over the hub's database.
 type Repository struct {
 	db *sql.DB
+	// logHeld says the log still holds deleted words.
+	logHeld atomic.Bool
 }
 
 var _ message.Repository = (*Repository)(nil)
@@ -25,11 +29,12 @@ func New(db *sql.DB) *Repository {
 }
 
 const insert = "INSERT INTO messages " +
-	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing) " +
-	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?)"
+	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing, own, for_organization, outside, outside_cut, card, card_note) " +
+	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 
 const columns = "m.id, m.kind, m.sender, m.recipient, m.group_id, m.body, COALESCE(m.replied_to, ''), " +
-	"m.sent_at, m.state, m.chain, m.depth, m.result, m.automation, m.standing"
+	"m.sent_at, m.state, m.chain, m.depth, m.result, m.automation, m.standing, m.own, m.for_organization, " +
+	"m.outside, m.outside_cut, m.card, m.card_note"
 
 // Add implements message.Repository.
 func (r *Repository) Add(ctx context.Context, m message.Message, bot string) error {
@@ -63,7 +68,7 @@ func addTask(ctx context.Context, tx *sql.Tx, id, bot string) error {
 // task's result, which to a bot is mail (ADR-0219 decision 11).
 func (r *Repository) Conversation(ctx context.Context, a, b string) (all []message.Entry, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+", COALESCE(t.state, '') FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
+		"SELECT "+columns+", COALESCE(t.state, ''), COALESCE(t.reason, ''), COALESCE(t.moved_to, ''), COALESCE(t.restarted, 0) FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
 			"WHERE (m.kind = 'chat' OR m.result = 1) AND m.state = 'sent' AND "+
 			"((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) "+
 			"ORDER BY m.seq", a, b)
@@ -73,7 +78,7 @@ func (r *Repository) Conversation(ctx context.Context, a, b string) (all []messa
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var e message.Entry
-		if err := scan(rows, &e.Message, &e.Task); err != nil {
+		if err := scan(rows, &e.Message, &e.Task, &e.Reason, &e.MovedTo, &e.Restarted); err != nil {
 			return nil, fmt.Errorf("read the conversation: %w", err)
 		}
 		all = append(all, e)
@@ -92,6 +97,14 @@ func (r *Repository) Conversation(ctx context.Context, a, b string) (all []messa
 func (r *Repository) Conversations(
 	ctx context.Context, participant string,
 ) (all []message.Conversation, err error) {
+	unread, err := r.unreadChats(ctx, participant)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the conversations")
+	}
+	settings, err := r.chatSettings(ctx)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the conversations")
+	}
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+" FROM messages m WHERE m.seq IN (SELECT MAX(seq) FROM messages "+
 			"WHERE (kind = 'chat' OR result = 1) AND state = 'sent' AND (sender = ?1 OR recipient = ?1) "+
@@ -110,13 +123,57 @@ func (r *Repository) Conversations(
 		if c.With == participant {
 			c.With = c.Last.Recipient
 		}
+		c.Unread = unread[c.With]
+		if participant == domain.OwnerID {
+			c.Name, c.Archived = settings[c.With].Name, settings[c.With].Archived
+		}
 		all = append(all, c)
 	}
 	return all, rows.Err()
 }
 
+// unreadChats counts, by sender, the chats recipient has not read. It
+// is read before the conversations: the database has one connection,
+// which their open rows hold.
+func (r *Repository) unreadChats(
+	ctx context.Context, recipient string,
+) (unread map[string]int, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT sender, COUNT(*) FROM messages "+
+			"WHERE kind = 'chat' AND state = 'sent' AND read = 0 AND recipient = ? GROUP BY sender",
+		recipient)
+	if err != nil {
+		return nil, fmt.Errorf("count the unread chats: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	unread = map[string]int{}
+	for rows.Next() {
+		var sender string
+		var count int
+		if err := rows.Scan(&sender, &count); err != nil {
+			return nil, fmt.Errorf("count the unread chats: %w", err)
+		}
+		unread[sender] = count
+	}
+	return unread, rows.Err()
+}
+
+// ReadChat implements message.Repository.
+func (r *Repository) ReadChat(ctx context.Context, recipient, sender string) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE messages SET read = 1 WHERE kind = 'chat' AND state = 'sent' AND read = 0 "+
+			"AND recipient = ? AND sender = ?", recipient, sender)
+	if err != nil {
+		return errorx.Wrap(err, "mark the chat read")
+	}
+	return nil
+}
+
 // Heads implements message.Repository.
 func (r *Repository) Heads(ctx context.Context) ([]message.Task, error) {
+	if r.logHeld.Load() {
+		r.truncateLog(ctx)
+	}
 	return r.tasks(ctx, head)
 }
 
@@ -138,7 +195,7 @@ func (r *Repository) Untaken(ctx context.Context) ([]message.Task, error) {
 // tasks answers the tasks where holds, oldest first.
 func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all []message.Task, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+", t.bot, t.state, t.started_at IS NOT NULL FROM tasks t JOIN messages m ON m.id = t.message "+
+		"SELECT "+columns+", t.bot, t.state, t.started_at IS NOT NULL, t.reason, t.moved_to, t.restarted, t.stop, COALESCE(t.news_at, 0) FROM tasks t JOIN messages m ON m.id = t.message "+
 			"WHERE "+where+" ORDER BY m.seq", args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the tasks: %w", err)
@@ -146,8 +203,12 @@ func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all 
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var t message.Task
-		if err := scan(rows, &t.Message, &t.Bot, &t.State, &t.Started); err != nil {
+		var news int64
+		if err := scan(rows, &t.Message, &t.Bot, &t.State, &t.Started, &t.Reason, &t.MovedTo, &t.Restarted, &t.StopAsked, &news); err != nil {
 			return nil, fmt.Errorf("list the tasks: %w", err)
+		}
+		if news != 0 {
+			t.NewsAt = time.UnixMilli(news).UTC()
 		}
 		all = append(all, t)
 	}
@@ -170,16 +231,43 @@ func (r *Repository) Started(ctx context.Context, id string, at time.Time) error
 	return nil
 }
 
+// Reason implements message.Repository.
+func (r *Repository) Reason(ctx context.Context, id, reason string) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET reason = ? WHERE message = ? AND state = 'given'", reason, id); err != nil {
+		return fmt.Errorf("record why the task waits: %w", err)
+	}
+	return nil
+}
+
+// Moved implements message.Repository.
+func (r *Repository) Moved(ctx context.Context, id, account string) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET moved_to = ? WHERE message = ?", account, id); err != nil {
+		return fmt.Errorf("record the account the task moved to: %w", err)
+	}
+	return nil
+}
+
+// Restarted implements message.Repository.
+func (r *Repository) Restarted(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET restarted = 1 WHERE message = ?", id); err != nil {
+		return fmt.Errorf("record that the task ran again: %w", err)
+	}
+	return nil
+}
+
 // Finish implements message.Repository.
-func (r *Repository) Finish(ctx context.Context, id string, state message.TaskState, reply *message.Message) (bool, error) {
+func (r *Repository) Finish(ctx context.Context, id string, state message.TaskState, reason string, reply *message.Message) (bool, error) {
 	var ended int64
 	err := r.write(ctx, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx,
-			"UPDATE tasks SET state = ? WHERE message = ? AND state IN ('pending', 'given')", state, id)
+			"UPDATE tasks SET state = ?, reason = ? WHERE message = ? AND state IN ('pending', 'given')", state, reason, id)
 		if err != nil {
 			return err
 		}
-		if ended, err = result.RowsAffected(); err != nil || ended == 0 || reply == nil {
+		if ended, err = result.RowsAffected(); err != nil || ended == 0 {
+			return err
+		}
+		if err := closeSteps(ctx, tx, id); err != nil || reply == nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, insert, values(*reply)...)
@@ -215,7 +303,8 @@ func (r *Repository) write(ctx context.Context, change func(*sql.Tx) error) erro
 func values(m message.Message) []any {
 	return []any{
 		m.ID, m.Kind, m.Sender, m.Recipient, m.Group, m.Body, m.RepliedTo, m.SentAt.UnixMilli(),
-		m.State, m.Chain, m.Depth, m.Result, m.Automation, m.Standing,
+		m.State, m.Chain, m.Depth, m.Result, m.Automation, m.Standing, m.Own, m.ForOrganization,
+		m.Outside, m.OutsideCut, m.Card, m.CardNote,
 	}
 }
 
@@ -224,7 +313,8 @@ func scan(row interface{ Scan(...any) error }, m *message.Message, more ...any) 
 	var sentAt int64
 	into := append([]any{
 		&m.ID, &m.Kind, &m.Sender, &m.Recipient, &m.Group, &m.Body, &m.RepliedTo, &sentAt,
-		&m.State, &m.Chain, &m.Depth, &m.Result, &m.Automation, &m.Standing,
+		&m.State, &m.Chain, &m.Depth, &m.Result, &m.Automation, &m.Standing, &m.Own, &m.ForOrganization,
+		&m.Outside, &m.OutsideCut, &m.Card, &m.CardNote,
 	}, more...)
 	if err := row.Scan(into...); err != nil {
 		return err

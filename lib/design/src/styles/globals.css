@@ -11,6 +11,27 @@
    variant matches the element carrying it as well as its descendants. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* A touch screen: no hover and a finger for a pointer. `data-touch` on
+   an ancestor forces it, so a desktop can show the touch layout. */
+@custom-variant touch {
+  @media (pointer: coarse) {
+    @slot;
+  }
+  &:where([data-touch] *) {
+    @slot;
+  }
+}
+
+/* A fine pointer: the opposite of `touch`, so a page can keep a wider
+   left margin where a mouse is. */
+@custom-variant pointer {
+  @media (pointer: fine) {
+    &:not(:where([data-touch] *)) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -39,9 +60,18 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-who-6: var(--who-6);
+  --color-who-5: var(--who-5);
+  --color-who-4: var(--who-4);
+  --color-who-3: var(--who-3);
+  --color-who-2: var(--who-2);
+  --color-who-1: var(--who-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  /* The outline of a card or a small window, which tells a surface
+     apart and is no control. */
+  --color-edge: var(--edge);
   /* One token for danger: shadcn names it `destructive`, status names
      it `danger`, and both read `--danger`. */
   --color-destructive: var(--danger);
@@ -57,6 +87,11 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-org-blue: var(--org-blue);
+  --color-org-amber: var(--org-amber);
+  --color-org-sky: var(--org-sky);
+  --color-org-green: var(--org-green);
+  --color-org-foreground: var(--org-foreground);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   /* Status colours carry meaning only, and always beside a label. */
@@ -64,37 +99,74 @@
   --color-warn: var(--warn);
   --color-danger: var(--danger);
   --color-info: var(--info);
-  /* Secondary text is 13px, as tables are; the caption is for number
-     badges alone. */
+  /* Text takes one of eight sizes: 12, 13, 14, 15, 16, 18, 22 and 26
+     px. Secondary text is 13px, as tables are; the caption is for
+     number badges and the names over a menu's groups. */
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.25rem;
   --text-table: 0.8125rem;
   --text-table--line-height: 1.25rem;
   --text-caption: 0.75rem;
   --text-caption--line-height: 1rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 2rem;
+  /* Who a chat is with, and who said a message. */
+  --text-name: 0.9375rem;
+  --text-name--line-height: 1.25rem;
+  --font-weight-name: 650;
   --text-display: clamp(2.375rem, 1.85rem + 2.2vw, 3.5rem);
   --text-display--line-height: 1.08;
   --text-display--letter-spacing: -0.035em;
   --text-title: clamp(1.75rem, 1.4rem + 1.3vw, 2.375rem);
   --text-title--line-height: 1.15;
   --text-title--letter-spacing: -0.025em;
-  --text-lead: 1.0625rem;
+  --text-lead: 1rem;
   --text-lead--line-height: 1.65;
+  /* What is read in a conversation or a task, a step over controls. */
+  --text-read: 0.9375rem;
+  --text-read--line-height: 1.65;
+  /* When a message was said, under it. */
+  --text-stamp: 0.8125rem;
+  --text-stamp--line-height: 1rem;
+  /* The initial in an organization's 14px mark, drawn and not read. */
+  --text-badge: 0.5625rem;
+  --text-badge--line-height: 1;
+  --font-weight-choice: 550;
+  --font-weight-row: 560;
+  --font-weight-title: 650;
+  --leading-copy: 1.6;
+  --leading-read: 1.65;
+  /* A chat's lines, closer than a page's. */
+  --leading-chat: 1.6;
+  --leading-page: 1.75;
   --spacing-section: 6rem;
+  /* Buttons and rows are 32, 36, 40 or 44px high. */
   --spacing-row: 2.25rem;
   --spacing-row-compact: 2rem;
   --spacing-topbar: 3rem;
   --container-shell: 72rem;
   --container-content: 75rem;
-  /* Controls take `rounded-lg`, cards and popovers `rounded-xl`, and
-     dialogs `rounded-2xl` in the shadcn primitives. */
+  /* Corners take one of four: 4px for what is small, 8px for buttons
+     and rows, 12px for cards and popovers, 16px for dialogs. */
   --radius-sm: 0.25rem;
-  --radius-md: 0.3125rem;
-  --radius-lg: 0.375rem;
-  --radius-xl: 0.625rem;
-  --radius-2xl: 0.75rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.5rem;
+  --radius-action: 0.5rem;
+  --radius-row: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
   --radius-3xl: 1rem;
-  --radius-4xl: 1.5rem;
+  --radius-4xl: 1rem;
+  /* A chat's message box and the bubble of one's own message. */
+  --radius-composer: 0.75rem;
+  /* The send button of that box. */
+  --radius-send: 0.5rem;
+  /* A notice in the stack of toasts, and what lifts it off the page. */
+  --radius-toast: 0.75rem;
+  --shadow-toast: 0 12px 36px oklch(0 0 0 / 30%);
 }
 
 :root {
@@ -114,12 +186,22 @@
   --accent: oklch(0.955 0.005 260);
   --accent-foreground: oklch(0.21 0.006 260);
   --border: oklch(0.92 0.004 260);
+  /* The tint behind a window of Cowork, the same in either theme. */
+  --shade-flat: oklch(0 0 0 / 10%);
+  --edge: oklch(0.9 0.004 260);
   /* Control borders hold 3:1 against the page and muted fills (WCAG
      2.2 SC 1.4.11); status colours hold 3:1 as graphics. */
   --input: oklch(0.63 0.006 260);
   --ring: oklch(0.55 0.19 264);
   --brand: oklch(0.55 0.19 264);
   --brand-foreground: oklch(0.99 0.003 264);
+  /* An organization's mark: a solid tile that holds its letters at
+     4.5:1. */
+  --org-blue: oklch(0.55 0.19 264);
+  --org-amber: oklch(0.53 0.13 60);
+  --org-sky: oklch(0.53 0.12 240);
+  --org-green: oklch(0.53 0.14 150);
+  --org-foreground: oklch(0.99 0.003 264);
   --ok: oklch(0.6 0.15 150);
   --warn: oklch(0.64 0.15 60);
   --danger: oklch(0.5 0.19 27);
@@ -129,7 +211,13 @@
   --chart-3: oklch(0.439 0.01 260);
   --chart-4: oklch(0.371 0.01 260);
   --chart-5: oklch(0.269 0.008 260);
-  --radius: 0.375rem;
+  --who-1: oklch(0.55 0.15 55);
+  --who-2: oklch(0.55 0.1 150);
+  --who-3: oklch(0.55 0.15 250);
+  --who-4: oklch(0.55 0.15 310);
+  --who-5: oklch(0.55 0.15 10);
+  --who-6: oklch(0.55 0.1 195);
+  --radius: 0.5rem;
   --sidebar: oklch(0.96 0.004 260);
   --sidebar-foreground: oklch(0.36 0.01 260);
   --sidebar-primary: oklch(0.55 0.19 264);
@@ -142,25 +230,35 @@
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.17 0.005 260);
-  --foreground: oklch(0.96 0.003 260);
-  --card: oklch(0.2 0.006 260);
-  --card-foreground: oklch(0.96 0.003 260);
-  --popover: oklch(0.22 0.006 260);
-  --popover-foreground: oklch(0.96 0.003 260);
+  /* A black family: the page is near black and the column beside it a
+     step darker, so the work is the brightest plane. Each raised
+     surface is one step lighter than what it sits on, and the borders
+     tell the planes apart where the steps alone would not. */
+  --background: oklch(0.165 0.003 260);
+  --foreground: oklch(0.95 0.003 260);
+  --card: oklch(0.2 0.004 260);
+  --card-foreground: oklch(0.95 0.003 260);
+  --popover: oklch(0.22 0.004 260);
+  --popover-foreground: oklch(0.95 0.003 260);
   --primary: oklch(0.68 0.16 264);
   --primary-foreground: oklch(0.17 0.02 264);
-  --secondary: oklch(0.25 0.006 260);
-  --secondary-foreground: oklch(0.96 0.003 260);
-  --muted: oklch(0.25 0.006 260);
-  --muted-foreground: oklch(0.72 0.01 260);
-  --accent: oklch(0.27 0.007 260);
-  --accent-foreground: oklch(0.96 0.003 260);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(0.55 0.008 260);
+  --secondary: oklch(0.245 0.005 260);
+  --secondary-foreground: oklch(0.95 0.003 260);
+  --muted: oklch(0.245 0.005 260);
+  --muted-foreground: oklch(0.71 0.008 260);
+  --accent: oklch(0.275 0.006 260);
+  --accent-foreground: oklch(0.95 0.003 260);
+  --border: oklch(1 0 0 / 12%);
+  --edge: oklch(1 0 0 / 14%);
+  --input: oklch(0.56 0.008 260);
   --ring: oklch(0.68 0.16 264);
   --brand: oklch(0.68 0.16 264);
   --brand-foreground: oklch(0.17 0.02 264);
+  --org-blue: oklch(0.68 0.16 264);
+  --org-amber: oklch(0.8 0.14 80);
+  --org-sky: oklch(0.72 0.12 240);
+  --org-green: oklch(0.72 0.15 150);
+  --org-foreground: oklch(0.17 0.02 264);
   --ok: oklch(0.72 0.15 150);
   --warn: oklch(0.8 0.14 80);
   --danger: oklch(0.74 0.16 25);
@@ -170,13 +268,19 @@
   --chart-3: oklch(0.439 0.01 260);
   --chart-4: oklch(0.371 0.01 260);
   --chart-5: oklch(0.269 0.008 260);
-  --sidebar: oklch(0.155 0.005 260);
-  --sidebar-foreground: oklch(0.78 0.01 260);
+  --who-1: oklch(0.55 0.15 55);
+  --who-2: oklch(0.55 0.1 150);
+  --who-3: oklch(0.55 0.15 250);
+  --who-4: oklch(0.55 0.15 310);
+  --who-5: oklch(0.55 0.15 10);
+  --who-6: oklch(0.55 0.1 195);
+  --sidebar: oklch(0.125 0.003 260);
+  --sidebar-foreground: oklch(0.76 0.008 260);
   --sidebar-primary: oklch(0.68 0.16 264);
   --sidebar-primary-foreground: oklch(0.17 0.02 264);
-  --sidebar-accent: oklch(0.24 0.007 260);
-  --sidebar-accent-foreground: oklch(0.96 0.003 260);
-  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-accent: oklch(0.225 0.005 260);
+  --sidebar-accent-foreground: oklch(0.95 0.003 260);
+  --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.68 0.16 264);
 }
 
@@ -188,6 +292,57 @@
     linear-gradient(to bottom, var(--color-border) 1px, transparent 1px);
   background-size: 4rem 4rem;
   mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.85), transparent 65%);
+}
+
+/* A screen's own title: bold, a step over a page's first heading,
+   which is told apart from text by size alone (ADR-0364, S9·3). */
+@utility screen-title {
+  font-size: 1.625rem;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+/* A Cowork page's own title, the size its design gives it. */
+@utility page-title {
+  font-size: 2.125rem;
+  line-height: 2.75rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+/* A page's text and headings (ADR-0364 decision 4). The body is 16px
+   on a 40rem measure, 40 to 45 Korean characters a line (ADR-0363
+   decision 8). */
+@theme {
+  --text-page: 1rem;
+  --text-page--line-height: 1.7;
+  --text-heading-1: 1.375rem;
+  --text-heading-2: 1.125rem;
+}
+
+/* An empty line's placeholder goes the moment the line holds anything,
+   read off the line itself: a character being composed is in the line
+   before the page hears of it (composing.ts). */
+[data-empty="true"]:not(:empty)::before {
+  content: none;
+}
+
+/* With a finger every menu item and every Ctrl+K row is 44px high
+   (WCAG 2.5.5). */
+@media (pointer: coarse) {
+  [data-slot="command-item"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="dropdown-menu-sub-trigger"] {
+    min-height: 2.75rem;
+  }
+}
+[data-touch] [data-slot="command-item"],
+[data-touch] [data-slot="dropdown-menu-item"],
+[data-touch] [data-slot="dropdown-menu-checkbox-item"],
+[data-touch] [data-slot="dropdown-menu-sub-trigger"] {
+  min-height: 2.75rem;
 }
 
 @layer base {
@@ -257,6 +412,22 @@
 [data-slot="alert-dialog-footer"] {
   border-bottom-left-radius: var(--radius-2xl);
   border-bottom-right-radius: var(--radius-2xl);
+}
+
+/* The primitives dim the page behind a dialog with a tenth of black,
+   which a near-black page does not show: in dark the scrim is deep
+   enough to set the dialog apart from what it covers. */
+.dark [data-slot="dialog-overlay"],
+.dark [data-slot="alert-dialog-overlay"],
+.dark [data-slot="sheet-overlay"] {
+  background-color: oklch(0 0 0 / 60%);
+}
+
+/* A window of Cowork only tints the page, which stays sharp and read. */
+[data-slot="dialog-overlay"].flat-shade,
+[data-slot="sheet-overlay"].flat-shade {
+  background-color: var(--shade-flat);
+  backdrop-filter: none;
 }
 
 /* Table density, for every table the CLI's primitive renders: 13px

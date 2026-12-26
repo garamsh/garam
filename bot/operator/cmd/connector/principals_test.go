@@ -16,6 +16,13 @@ import (
 // The agent-sandbox provider names whom each Sandbox acts for (garam root ADR-0344).
 var _ workspaceaccess.PrincipalHost = (*sandboxworkspace.Provider)(nil)
 
+// brokerDeclaration and clusterRecord are the broker Bot's declaration and this cluster's record at garam.
+const (
+	brokerDeclaration = "b-1"
+	clusterRecord     = "grn:acme/iam/cluster/c-1"
+	drawnGRN          = "grn:acme/iam/bot/drawn-7"
+)
+
 // principalSandboxes is the agent-sandbox provider as a place that takes principals.
 type principalSandboxes struct{ sandboxStub }
 
@@ -42,9 +49,23 @@ type appliedOnly struct{ declaration.Service }
 
 func (appliedOnly) Bot(namespace, name string) (declaration.AppliedBot, bool) {
 	if namespace == brokerBotNamespace && name == brokerBot {
-		return declaration.AppliedBot{DeclarationID: "b-1", UID: brokerBotUID}, true
+		return declaration.AppliedBot{DeclarationID: brokerDeclaration, UID: brokerBotUID}, true
 	}
 	return declaration.AppliedBot{}, false
+}
+
+// appliedWithGRN is a declarations domain that applied team-a/mira for the declaration b-1, under the GRN
+// garam drew.
+type appliedWithGRN struct{ declaration.Service }
+
+func (appliedWithGRN) Bot(string, string) (declaration.AppliedBot, bool) {
+	return declaration.AppliedBot{DeclarationID: brokerDeclaration, UID: brokerBotUID, GRN: drawnGRN}, true
+}
+
+func TestBotPrincipals_AreTheGRNGaramDrewWhereItSentOne(t *testing.T) {
+	principals := &botPrincipals{record: clusterRecord, declarations: appliedWithGRN{}}
+	assert.Equal(t, "grn:acme/iam/bot/drawn-7",
+		principals.of(workspaceaccess.Bot{Namespace: brokerBotNamespace, Name: brokerBot}))
 }
 
 func TestBotPrincipals_AreTheGRNsOfTheBotsThisRecordApplied(t *testing.T) {

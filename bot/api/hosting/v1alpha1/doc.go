@@ -14,11 +14,12 @@ import (
 	"time"
 	"unicode/utf8"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.6.0"
+const SpecRelease = "0.12.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
@@ -43,6 +44,12 @@ const (
 	FilesSuffix = "/files"
 	// ItemsSegment follows a task's path and is followed by an item's identifier (ITEM-1). Since 0.6.0.
 	ItemsSegment = "/items/"
+	// UsageSuffix follows a task's path (USAGE-1). Since 0.7.0.
+	UsageSuffix = "/usage"
+	// SuggestionSuffix follows a message's path (SUGGEST-1). Since 0.11.0.
+	SuggestionSuffix = "/suggestion"
+	// StepsSuffix follows a task's path (STEPS-1). Since 0.12.0.
+	StepsSuffix = "/steps"
 )
 
 // AttachmentsDir is the directory of the Bot's workspace a message's files are put in, a directory of
@@ -92,6 +99,10 @@ const (
 	// Since 0.6.0.
 	MaxItemSteps = daemon.MaxItemSteps
 	MaxStep      = daemon.MaxStep
+	// MaxUsageLimits is the most limits a usage report names (USAGE-1). Since 0.7.0.
+	MaxUsageLimits = daemon.MaxUsageLimits
+	// MaxStepsBody is the most bytes of a report of steps (STEPS-1). Since 0.12.0.
+	MaxStepsBody = 1 << 20
 )
 
 // Code names a refusal (T-3).
@@ -112,6 +123,8 @@ const (
 	CodeUnknownBot Code = "unknown_bot"
 	// CodeNoHome is a message's files for a bot that has no workspace to put them in (FILES-3).
 	CodeNoHome Code = "no_home"
+	// CodeMessageDone is the environment of a message whose task ended (ENV-4). Since 0.9.0.
+	CodeMessageDone Code = "message_done"
 	// CodeNotFound is a call the protocol does not name.
 	CodeNotFound Code = "not_found"
 	// CodeTemporarilyUnavailable is a 429 past a limit, or a 503 the server cannot answer now.
@@ -121,7 +134,7 @@ const (
 // Codes is every code of Code, for a reader that checks an answer names one of them.
 var Codes = []Code{
 	CodeInvalid, CodeInvalidCredential, CodeInvalidDPoPProof, CodeInvalidKey, CodeUnknownHost,
-	CodeUnknownBot, CodeNoHome, CodeNotFound, CodeTemporarilyUnavailable,
+	CodeUnknownBot, CodeNoHome, CodeMessageDone, CodeNotFound, CodeTemporarilyUnavailable,
 }
 
 // ErrorBody is every refusal's body (T-3).
@@ -151,6 +164,15 @@ type AssignedBot struct {
 	Binding json.RawMessage `json:"binding,omitempty"`
 	// Drain is true while the bot is to take no new message and finish the one in hand (DRAIN-1).
 	Drain bool `json:"drain,omitempty"`
+	// Resume is, while Drain is true, the message of the task in hand, which the bot takes again where
+	// another part or host took it before (DRAIN-3). Since 0.10.0.
+	Resume string `json:"resume,omitempty"`
+	// Wake grows each time the login the Bot's workspace was last refused for has come back, and is 0
+	// while none has (ASSIGN-4). Since 0.8.0.
+	Wake int64 `json:"wake,omitempty"`
+	// StopMessages are the messages whose task the Bot is to stop, and never to begin (STEPS-4). Since
+	// 0.12.0.
+	StopMessages []string `json:"stopMessages,omitempty"`
 }
 
 // Report is one bot's availability, as its part reports it (REP-1).
@@ -218,7 +240,87 @@ type Item struct {
 	Steps []string `json:"steps,omitempty"`
 }
 
+// Usage is what a task's harness said of the usage limits of the account it runs on (USAGE-1), as
+// interface 2's USE-1 reports it. Since 0.7.0.
+type Usage struct {
+	// Limits are the limits it named, each window once.
+	Limits []UsageLimit `json:"limits"`
+	// Refused is true where the provider refuses the account's requests over a limit, and ResumesAt when
+	// it takes them again, where the harness named it.
+	Refused   bool       `json:"refused,omitempty"`
+	ResumesAt *time.Time `json:"resumesAt,omitempty"`
+}
+
+// MaxSuggestionBytes is the longest suggestion a host hands on (SUGGEST-1).
+const MaxSuggestionBytes = 500
+
+// Suggestion is what a task's harness suggests the person says after a message (SUGGEST-1), as
+// interface 2's suggestion event carries it. It is what was said in a conversation: a place holds it in
+// memory alone and puts it in no log line, status or refusal. Since 0.11.0.
+type Suggestion struct {
+	Text string `json:"text"`
+}
+
+// CheckSuggestion refuses a suggestion, of the message named, that SUGGEST-1 does not take. No refusal
+// of it says the text.
+func CheckSuggestion(message string, s Suggestion) error {
+	switch {
+	case !ValidMessageID(message):
+		return errors.New("the message's identifier is not of MSG-1's form")
+	case s.Text == "" || len(s.Text) > MaxSuggestionBytes:
+		return fmt.Errorf("a suggestion is of 1 to %d bytes", MaxSuggestionBytes)
+	case !agent.ShowableSuggestion(s.Text):
+		return errors.New("a suggestion is one line of characters that show")
+	}
+	return nil
+}
+
+// StepsReport is what a task's steps became since the last report, each whole but for its output, which
+// stands where a report names none (STEPS-1). An empty one says only that the task's harness was heard
+// of. Since 0.12.0.
+type StepsReport struct {
+	Steps []daemon.StepContent `json:"steps"`
+}
+
+// StepsAnswer answers a report of steps: Watched is true while somebody reads the steps, so the host
+// reports the output of a running step (STEPS-3). Since 0.12.0.
+type StepsAnswer struct {
+	Watched bool `json:"watched"`
+}
+
+// CheckSteps refuses a report of steps, under its task's identifier, that STEPS-1 does not take.
+func CheckSteps(task string, r StepsReport) error {
+	switch {
+	case !taskIDForm.MatchString(task):
+		return fmt.Errorf("the task's identifier %q is not a DNS label", task)
+	case r.Steps == nil:
+		return errors.New("a report has steps, none where it has nothing to say of one")
+	case len(r.Steps) > daemon.MaxMessageSteps:
+		return fmt.Errorf("a report names at most %d steps", daemon.MaxMessageSteps)
+	}
+	for _, step := range r.Steps {
+		if err := daemon.CheckStep(step); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// UsageLimit is one of an account's usage limits.
+type UsageLimit struct {
+	// Window is what the limit counts over, fiveHour or week, an open enumeration.
+	Window string `json:"window"`
+	// Percent is how much of it is used, 0 to 100, absent where the harness named none.
+	Percent *float64 `json:"percent,omitempty"`
+	// Limited is true where the limit is reached.
+	Limited bool `json:"limited,omitempty"`
+	// ResetsAt is when the window begins anew, absent where the harness named none.
+	ResetsAt *time.Time `json:"resetsAt,omitempty"`
+}
+
 var (
+	// windowForm is the form of a usage limit's window.
+	windowForm = regexp.MustCompile(`^[a-z][A-Za-z0-9]{0,31}$`)
 	// taskIDForm is a DNS label.
 	taskIDForm  = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 	outcomeForm = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
@@ -271,6 +373,33 @@ func CheckItem(task, id string, it Item) error {
 		if !oneLine(step, MaxStep) {
 			return fmt.Errorf("a step is one line of 1 to %d characters", MaxStep)
 		}
+	}
+	return nil
+}
+
+// CheckUsage refuses a usage report, under its task's identifier, that USAGE-1 does not take.
+func CheckUsage(task string, u Usage) error {
+	switch {
+	case !taskIDForm.MatchString(task):
+		return fmt.Errorf("the task's identifier %q is not a DNS label", task)
+	case len(u.Limits) > MaxUsageLimits:
+		return fmt.Errorf("a report names at most %d limits", MaxUsageLimits)
+	case u.Limits == nil && !u.Refused:
+		return errors.New("a report has limits, none of them where it says alone that requests are refused no longer")
+	case u.ResumesAt != nil && !u.Refused:
+		return errors.New("resumesAt is of requests that are refused")
+	}
+	seen := map[string]bool{}
+	for _, l := range u.Limits {
+		switch {
+		case !windowForm.MatchString(l.Window):
+			return fmt.Errorf("window %q is not a window", l.Window)
+		case seen[l.Window]:
+			return fmt.Errorf("window %q is named twice", l.Window)
+		case l.Percent != nil && (*l.Percent < 0 || *l.Percent > 100):
+			return errors.New("percent is not of 0 to 100")
+		}
+		seen[l.Window] = true
 	}
 	return nil
 }

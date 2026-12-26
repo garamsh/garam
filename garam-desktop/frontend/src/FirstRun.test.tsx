@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { BOT_CHARACTERS } from "@garam/design/lib/bot-look";
 import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
@@ -21,6 +22,7 @@ import {
   Fault,
   ListingState,
   LoginState,
+  StartOutcome,
 } from "./place";
 import { toMenu } from "./shellTesting";
 import { stubCore } from "./stubCore";
@@ -31,7 +33,16 @@ stubLocalStorage();
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.restoreAllMocks();
 });
+
+// jsdom lays nothing out; the model list asks for both.
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+Element.prototype.scrollIntoView = () => {};
 
 const owner: Participant = {
   id: "owner",
@@ -77,6 +88,16 @@ const click = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));
 const heading = (name: string) =>
   screen.findByRole("heading", { level: 1, name });
+// The full card a PC's later bots are made with, from Bots: the first
+// screen asks for a name alone (ADR-0364, S10·1).
+async function card() {
+  await heading("Name your first bot");
+  // The first screen is Bots' own, so the list is reached from another.
+  toMenu("Inbox");
+  toMenu("My bots");
+  fireEvent.click(await screen.findByRole("button", { name: "New bot" }));
+  await heading("New bot");
+}
 const layers = (within_: Element) =>
   [...within_.querySelectorAll("img")].map((img) =>
     img.getAttribute("data-layer"),
@@ -92,11 +113,14 @@ const loggedIn: Core["login"] = async () => ({
   },
 });
 
-test("opens on making a personal assistant where the PC has no bot", async () => {
+test("opens on naming the first bot where the PC has no bot", async () => {
   render(<App core={pc().core} />);
 
-  await heading("Make your personal assistant");
+  await heading("Name your first bot");
 
+  // One field: what the bot is for and the rest are asked later.
+  expect(screen.getByLabelText("Name")).toBeDefined();
+  expect(screen.queryByLabelText("What is it for?")).toBeNull();
   expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 });
 
@@ -113,6 +137,8 @@ test("opens on the chats where the daemon holds a bot the hub does not", async (
     owner: "",
     revision: "",
     role: "",
+    harness: "claude-code",
+    model: "",
     stopped: false,
     stopping: false,
     activity: { finished: [] },
@@ -140,22 +166,21 @@ test("opens on the chats where the daemon holds a bot the hub does not", async (
   expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
 });
 
-test("makes the assistant with its look and opens its chat", async () => {
+test("makes the first bot from its name alone, with a look drawn at random, and opens its chat", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0.99);
   const { core, createBot } = pc({ login: loggedIn });
   render(<App core={core} />);
-  await heading("Make your personal assistant");
+  await heading("Name your first bot");
+  expect(screen.queryByRole("radio", { name: "Researcher" })).toBeNull();
 
   fill("Name", "Loa");
-  fill("What is it for?", "Plans my week");
-  fill("Anything else? (optional)", "Answer in Korean.");
-  fireEvent.click(screen.getByRole("radio", { name: "Researcher" }));
-  click("Create assistant");
+  fireEvent.submit(screen.getByLabelText("Name"));
 
   expect(await screen.findByLabelText("Message to Loa")).toBeDefined();
   expect(createBot).toHaveBeenCalledWith({
     name: "Loa",
-    role: "Plans my week",
-    soul: "Plans my week\n\nAnswer in Korean.",
+    role: "",
+    soul: "",
     harness: "claude-code",
     internet: null,
     size: "",
@@ -163,20 +188,147 @@ test("makes the assistant with its look and opens its chat", async () => {
     model: "",
     workerModel: "",
     workspaceKind: "",
-    look: JSON.stringify({
-      color: "teal",
-      head: "antenna",
-      face: null,
-      tool: "magnifier",
+    look: JSON.stringify(BOT_CHARACTERS[BOT_CHARACTERS.length - 1]!.look),
+  });
+});
+
+test("makes nothing from an empty name", async () => {
+  const { core, createBot } = pc({ login: loggedIn });
+  render(<App core={core} />);
+  await heading("Name your first bot");
+
+  fill("Name", "   ");
+  fireEvent.submit(screen.getByLabelText("Name"));
+
+  await act(async () => {});
+  expect(createBot).not.toHaveBeenCalled();
+});
+
+test("turns the bot service on itself where it is off, then makes the bot", async () => {
+  let on = false;
+  const startService = vi.fn<Core["startService"]>(async () => {
+    on = true;
+    return { outcome: StartOutcome.Started, detail: "" };
+  });
+  const { core, createBot } = pc({
+    login: loggedIn,
+    startService,
+    listBots: async () =>
+      on
+        ? {
+            state: ListingState.ListingRead,
+            bots: [],
+            detail: "",
+            user: "",
+            daemonOlder: false,
+          }
+        : {
+            state: ListingState.ListingDown,
+            bots: [],
+            detail: "connection refused",
+            user: "",
+            daemonOlder: false,
+          },
+  });
+  render(<App core={core} />);
+
+  // Not the screen of a service turned off: nothing has run yet.
+  await heading("Name your first bot");
+  expect(screen.queryByText("The bot service on this PC is off")).toBeNull();
+
+  fill("Name", "Loa");
+  fireEvent.submit(screen.getByLabelText("Name"));
+
+  await waitFor(() => expect(createBot).toHaveBeenCalledTimes(1));
+  expect(startService).toHaveBeenCalledTimes(1);
+});
+
+test("says the service is to be turned on, not back on, where it does not start", async () => {
+  const { core, createBot } = pc({
+    startService: async () => ({ outcome: StartOutcome.Refused, detail: "" }),
+    listBots: async () => ({
+      state: ListingState.ListingDown,
+      bots: [],
+      detail: "connection refused",
+      user: "",
+      daemonOlder: false,
     }),
   });
+  render(<App core={core} />);
+  await heading("Name your first bot");
+
+  fill("Name", "Loa");
+  fireEvent.submit(screen.getByLabelText("Name"));
+
+  expect(await heading("Turn on the bot service")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Turn on" })).toBeDefined();
+  expect(createBot).not.toHaveBeenCalled();
+});
+
+test("asks for the Claude sign-in only after the bot is made, and only where it is missing", async () => {
+  const login: Core["login"] = async () => ({
+    state: LoginState.LoginRead,
+    detail: "",
+    login: { harness: "claude-code", state: "missing" },
+  });
+  const { core, createBot } = pc({ login });
+  render(<App core={core} />);
+  await heading("Name your first bot");
+  expect(
+    screen.queryByRole("button", { name: "Sign in to Claude" }),
+  ).toBeNull();
+
+  fill("Name", "Loa");
+  fireEvent.submit(screen.getByLabelText("Name"));
+
+  await heading("Sign in to Claude, and Loa can start");
+  expect(createBot).toHaveBeenCalledTimes(1);
+  expect(
+    await screen.findByRole("button", { name: "Sign in to Claude" }),
+  ).toBeDefined();
+  click("Later");
+  expect(await screen.findByLabelText("Message to Loa")).toBeDefined();
+});
+
+test("makes nothing from an Enter that only ends a Hangul composition", async () => {
+  const { core, createBot } = pc({ login: loggedIn });
+  render(<App core={core} />);
+  await heading("Name your first bot");
+
+  const field = screen.getByLabelText("Name");
+  fill("Name", "로");
+  fireEvent.keyDown(field, { key: "Enter", keyCode: 229 });
+  fireEvent.submit(field);
+  fill("Name", "로아");
+  expect(createBot).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(field, { key: "Enter", keyCode: 13 });
+  fireEvent.submit(field);
+  await vi.waitFor(() => expect(createBot).toHaveBeenCalledTimes(1));
+  expect(createBot.mock.calls[0]![0].name).toBe("로아");
+});
+
+test("lets the first bot's workspace sign-in wait until later", async () => {
+  const { core, createBot } = pc({
+    workspaceDefault: async () => "microvm" as never,
+  });
+  render(<App core={core} />);
+  await heading("Name your first bot");
+
+  fill("Name", "Loa");
+  fireEvent.submit(screen.getByLabelText("Name"));
+
+  await heading("Sign in to Claude for Loa");
+  expect(createBot).toHaveBeenCalledTimes(1);
+  click("Later");
+  expect(await screen.findByLabelText("Message to Loa")).toBeDefined();
 });
 
 test("asks for a name and what it is for before it creates", async () => {
   render(<App core={pc().core} />);
-  await heading("Make your personal assistant");
+  await card();
   const create = () =>
-    screen.getByRole<HTMLButtonElement>("button", { name: "Create assistant" });
+    screen.getByRole<HTMLButtonElement>("button", { name: "Create bot" });
   expect(create().disabled).toBe(true);
 
   fill("Name", "Loa");
@@ -189,7 +341,7 @@ test("asks for a name and what it is for before it creates", async () => {
 test("sends the sites and the file choice of More settings", async () => {
   const { core, createBot } = pc();
   render(<App core={core} />);
-  await heading("Make your personal assistant");
+  await card();
   expect(screen.queryByLabelText("Other sites it may reach")).toBeNull();
 
   click("More settings");
@@ -201,7 +353,7 @@ test("sends the sites and the file choice of More settings", async () => {
   );
   fill("Name", "Loa");
   fill("What is it for?", "Plans my week");
-  click("Create assistant");
+  click("Create bot");
 
   await screen.findByLabelText("Message to Loa");
   expect(createBot.mock.calls[0]![0]).toMatchObject({
@@ -213,7 +365,7 @@ test("sends the sites and the file choice of More settings", async () => {
 test("offers the engines this PC holds and sends the one picked", async () => {
   const { core, createBot } = pc();
   render(<App core={core} />);
-  await heading("Make your personal assistant");
+  await card();
 
   click("More settings");
   const select = screen.getByLabelText<HTMLSelectElement>("Engine");
@@ -223,7 +375,7 @@ test("offers the engines this PC holds and sends the one picked", async () => {
   fireEvent.change(select, { target: { value: "codex" } });
   fill("Name", "Loa");
   fill("What is it for?", "Plans my week");
-  click("Create assistant");
+  click("Create bot");
 
   await screen.findByLabelText("Message to Loa");
   expect(createBot.mock.calls[0]![0]).toMatchObject({ harness: "codex" });
@@ -235,12 +387,12 @@ const held = (...ids: string[]) =>
 test("makes the bot on the one engine this PC holds, with no Claude sign-in", async () => {
   const { core, createBot } = pc({ engines: async () => held("codex") });
   render(<App core={core} />);
-  await heading("Make your personal assistant");
+  await card();
 
   await waitFor(() => expect(screen.queryByText("Claude login")).toBeNull());
   fill("Name", "Loa");
   fill("What is it for?", "Plans my week");
-  click("Create assistant");
+  click("Create bot");
 
   await screen.findByLabelText("Message to Loa");
   expect(createBot.mock.calls[0]![0]).toMatchObject({ harness: "codex" });
@@ -251,7 +403,7 @@ test("shows and sends the first engine this PC holds where Claude Code is not on
     engines: async () => held("codex", "opencode"),
   });
   render(<App core={core} />);
-  await heading("Make your personal assistant");
+  await card();
 
   click("More settings");
   const select = await screen.findByLabelText<HTMLSelectElement>("Engine");
@@ -261,7 +413,7 @@ test("shows and sends the first engine this PC holds where Claude Code is not on
   expect(select.value).toBe("codex");
   fill("Name", "Loa");
   fill("What is it for?", "Plans my week");
-  click("Create assistant");
+  click("Create bot");
 
   await screen.findByLabelText("Message to Loa");
   expect(createBot.mock.calls[0]![0]).toMatchObject({ harness: "codex" });
@@ -272,23 +424,22 @@ test("keeps the card and says why a bot was not created", async () => {
     throw new Error("the daemon cannot be asked now");
   };
   render(<App core={pc({ createBot }).core} />);
-  await heading("Make your personal assistant");
+  await card();
 
   fill("Name", "Loa");
   fill("What is it for?", "Plans my week");
-  click("Create assistant");
+  click("Create bot");
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Couldn’t create the bot: the daemon cannot be asked now",
   );
-  expect(
-    screen.getByRole("button", { name: "Create assistant" }),
-  ).toBeDefined();
+  expect(screen.getByRole("button", { name: "Create bot" })).toBeDefined();
 });
 
 test("offers this PC's Claude login, or signing in with another account", async () => {
   const startLogin = vi.fn<Core["startLogin"]>(loggedIn);
   render(<App core={pc({ login: loggedIn, startLogin }).core} />);
+  await card();
 
   const own = await screen.findByRole<HTMLInputElement>("radio", {
     name: /Use this PC’s login/,
@@ -325,6 +476,7 @@ test("adds another Claude account to this PC's login where the place keeps accou
     }),
   });
   render(<App core={core} />);
+  await card();
 
   await screen.findByRole("radio", { name: /Use this PC’s login/ });
   fireEvent.click(
@@ -336,19 +488,20 @@ test("adds another Claude account to this PC's login where the place keeps accou
   expect(startLogin).not.toHaveBeenCalled();
 });
 
-test("tells where a command engine's login comes from and how the daemon gets it", async () => {
+test("leads a Codex bot's owner to the AI accounts of Settings", async () => {
   const { core } = pc({ engines: async () => held("codex") });
   render(<App core={core} />);
-  await heading("Make your personal assistant");
+  await card();
 
   expect(
-    await screen.findByText(
-      /This bot uses this PC’s own Codex login, as you use it yourself\. If you have not signed in yet, run “codex login” on this PC\./,
-    ),
+    await screen.findByText(/This bot works on this PC’s Codex account\./),
   ).toBeDefined();
   expect(
     screen.queryByRole("radio", { name: /Use this PC’s login/ }),
   ).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Open AI accounts" }));
+  await heading("AI accounts");
 });
 
 test("waits for a Claude sign-in where this PC has none", async () => {
@@ -358,21 +511,24 @@ test("waits for a Claude sign-in where this PC has none", async () => {
     login: { harness: "claude-code", state: "missing" },
   });
   render(<App core={pc({ login }).core} />);
+  await card();
 
   await screen.findByRole("button", { name: "Sign in to Claude" });
   fill("Name", "Loa");
   fill("What is it for?", "Plans my week");
 
-  expect(
-    screen.getByRole<HTMLButtonElement>("button", { name: "Create assistant" })
-      .disabled,
-  ).toBe(true);
+  await waitFor(() =>
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Create bot" })
+        .disabled,
+    ).toBe(true),
+  );
 });
 
 test("makes a later bot with the same card, from Bots", async () => {
   render(<App core={stubCore({ participants: async () => [loa, owner] })} />);
   await heading("Loa");
-  toMenu("Bots");
+  toMenu("My bots");
   fireEvent.click(
     (await screen.findAllByRole("button", { name: "New bot" }))[0],
   );
@@ -382,7 +538,7 @@ test("makes a later bot with the same card, from Bots", async () => {
   expect(screen.getByRole("button", { name: "Create bot" })).toBeDefined();
 
   click("Cancel");
-  await heading("No bots on this PC yet");
+  await screen.findByText("No bots on this PC yet");
 });
 
 test("draws a bot's saved look in the chats and saves a new one", async () => {
@@ -404,6 +560,8 @@ test("draws a bot's saved look in the chats and saves a new one", async () => {
               owner: "",
               revision: "",
               role: "",
+              harness: "claude-code",
+              model: "",
               stopped: false,
               stopping: false,
               activity: { finished: [] },
@@ -422,12 +580,21 @@ test("draws a bot's saved look in the chats and saves a new one", async () => {
       })}
     />,
   );
-  const row = await screen.findByRole("button", { name: "Loa" });
+  // The chat list draws again once the chats are read.
+  const row = await waitFor(() =>
+    within(screen.getByRole("list", { name: "Chats" })).getByRole("button", {
+      name: /^(?!Manage).*Loa/,
+    }),
+  );
   expect(layers(row)).toEqual(["body-teal", "head-cap"]);
 
-  toMenu("Bots");
-  fireEvent.click(await screen.findByRole("button", { name: /^loa/ }));
-  fireEvent.click(await screen.findByRole("tab", { name: "Settings" }));
+  toMenu("My bots");
+  fireEvent.click(
+    await within(await screen.findByRole("table")).findByRole("button", {
+      name: /^Loa/,
+    }),
+  );
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Settings" }));
   fireEvent.click(screen.getByRole("button", { name: "Instructions" }));
   fireEvent.click(await screen.findByRole("button", { name: "Change look" }));
   fireEvent.click(screen.getByRole("radio", { name: "Rose" }));
@@ -444,22 +611,21 @@ test("draws a bot's saved look in the chats and saves a new one", async () => {
 test("makes the assistant on the model chosen, and on none by default", async () => {
   const { core, createBot } = pc({ login: loggedIn });
   render(<App core={core} />);
-  await heading("Make your personal assistant");
+  await card();
   fill("Name", "Loa");
   fill("What is it for?", "Plans my week");
 
   fireEvent.click(screen.getByRole("button", { name: "More settings" }));
-  const model = screen.getByRole<HTMLSelectElement>("combobox", {
-    name: "Model",
-  });
-  expect(model.value).toBe("");
+  const model = screen.getByRole("combobox", { name: "Model" });
+  expect(model.textContent).toBe("Claude Code’s own");
+  fireEvent.click(model);
   expect(
-    within(model)
+    within(screen.getByRole("listbox"))
       .getAllByRole("option")
       .map((option) => option.textContent),
-  ).toEqual(["Claude Code’s own", "Opus 5.5", "Sonnet 5.5"]);
-  fireEvent.change(model, { target: { value: "claude-sonnet-5-5" } });
-  click("Create assistant");
+  ).toEqual(["Claude Code’s own", "Claude Opus 5.5", "Claude Sonnet 5.5"]);
+  fireEvent.click(screen.getByRole("option", { name: "Claude Sonnet 5.5" }));
+  click("Create bot");
 
   await screen.findByLabelText("Message to Loa");
   expect(createBot).toHaveBeenCalledWith(
@@ -476,7 +642,7 @@ test("offers no model where the engine lists none", async () => {
     engines: async () => catalog.filter((each) => each.id === "codex"),
   });
   render(<App core={core} />);
-  await heading("Make your personal assistant");
+  await card();
 
   fireEvent.click(screen.getByRole("button", { name: "More settings" }));
 
@@ -486,25 +652,23 @@ test("offers no model where the engine lists none", async () => {
 test("sends the model its tasks run on apart from the bot's own", async () => {
   const { core, createBot } = pc({ login: loggedIn });
   render(<App core={core} />);
-  await heading("Make your personal assistant");
+  await card();
   fill("Name", "Loa");
   fill("What is it for?", "Plans my week");
 
   fireEvent.click(screen.getByRole("button", { name: "More settings" }));
-  const worker = screen.getByRole<HTMLSelectElement>("combobox", {
-    name: "Model for its tasks",
-  });
-  expect(worker.value).toBe("");
+  const worker = screen.getByRole("combobox", { name: "Model for its tasks" });
+  expect(worker.textContent).toBe("Same as its model");
+  fireEvent.click(screen.getByRole("combobox", { name: "Model" }));
+  fireEvent.click(screen.getByRole("option", { name: "Claude Opus 5.5" }));
+  fireEvent.click(worker);
   expect(
-    within(worker)
+    within(screen.getByRole("listbox"))
       .getAllByRole("option")
       .map((option) => option.textContent),
-  ).toEqual(["Same as its model", "Opus 5.5", "Sonnet 5.5"]);
-  fireEvent.change(screen.getByRole("combobox", { name: "Model" }), {
-    target: { value: "claude-opus-5-5" },
-  });
-  fireEvent.change(worker, { target: { value: "claude-sonnet-5-5" } });
-  click("Create assistant");
+  ).toEqual(["Same as its model", "Claude Opus 5.5", "Claude Sonnet 5.5"]);
+  fireEvent.click(screen.getByRole("option", { name: "Claude Sonnet 5.5" }));
+  click("Create bot");
 
   await screen.findByLabelText("Message to Loa");
   expect(createBot).toHaveBeenCalledWith(
@@ -518,10 +682,10 @@ test("sends the model its tasks run on apart from the bot's own", async () => {
 test("sends no worker model where none is picked", async () => {
   const { core, createBot } = pc({ login: loggedIn });
   render(<App core={core} />);
-  await heading("Make your personal assistant");
+  await card();
   fill("Name", "Loa");
   fill("What is it for?", "Plans my week");
-  click("Create assistant");
+  click("Create bot");
 
   await screen.findByLabelText("Message to Loa");
   expect(createBot).toHaveBeenCalledWith(
@@ -532,7 +696,7 @@ test("sends no worker model where none is picked", async () => {
 test("clears the models picked when the engine changes", async () => {
   const { core, createBot } = pc({ login: loggedIn });
   render(<App core={core} />);
-  await heading("Make your personal assistant");
+  await card();
   fill("Name", "Loa");
   fill("What is it for?", "Plans my week");
 
@@ -556,7 +720,7 @@ test("clears the models picked when the engine changes", async () => {
       name: "Model for its tasks",
     }).value,
   ).toBe("");
-  click("Create assistant");
+  click("Create bot");
   await screen.findByLabelText("Message to Loa");
   expect(createBot).toHaveBeenCalledWith(
     expect.objectContaining({ model: "", workerModel: "" }),

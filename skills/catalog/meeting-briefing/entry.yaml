@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "회의 전 브리핑"
+  en: "Meeting briefing"
+summary:
+  ko: "회의 전에 배경과 쟁점을 정리하고 뒤에 할 일을 챙깁니다"
+  en: "Prepares the background and open points of a meeting and follows its actions"
+categories: [calendar, research]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: legal/skills/meeting-briefing
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

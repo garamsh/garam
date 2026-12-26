@@ -21,6 +21,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
+	asksqlite "github.com/garamsh/garam/garam-desktop/internal/ask/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
@@ -72,6 +74,13 @@ type hub struct {
 	// check is how often the server reads which connectors the bots are
 	// given, where it is set.
 	check time.Duration
+	// errands answers the calls of the bots that do errands, nil for
+	// none.
+	errands daemon.Errands
+	// opts are the server's further options.
+	opts []daemon.Option
+	// tools is the server, once run.
+	tools *daemon.Server
 }
 
 func newHub(t *testing.T, bots ...string) *hub {
@@ -130,16 +139,22 @@ func placeHub(t *testing.T, bots ...string) *hub {
 func (h *hub) run(t *testing.T, republish time.Duration) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
+	opts := h.opts
+	if h.errands != nil {
+		opts = append(opts, daemon.WithErrands(h.errands))
+	}
 	tools := daemon.New(
-		bottool.NewService(h.messages, h.participants, h.documents, noBoard{}, bottool.Coworks{}, h.connectors, h.secrets, never),
+		bottool.NewService(h.messages, h.participants, h.documents, noBoard{}, bottool.Coworks{}, h.connectors, h.secrets, never,
+			bottool.WithCards(cardask.NewService(asksqlite.New(h.db), h.messages, h.permissions, connectorWorld{}, time.Now))),
 		h.participants,
-		place.New(nil), place.ClockSleep)
+		place.New(nil), place.ClockSleep, opts...)
 	if republish > 0 {
 		daemon.SetRepublish(tools, republish)
 	}
 	if h.check > 0 {
 		daemon.SetCheck(tools, h.check)
 	}
+	h.tools = tools
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -156,7 +171,7 @@ func (h *hub) run(t *testing.T, republish time.Duration) {
 }
 
 // bot reads the Bot name as the daemon holds it.
-func (h *hub) bot(t *testing.T, name string) (declared.Bot, string) {
+func (h *hub) bot(t *testing.T, name string) (v1alpha1.Bot, string) {
 	t.Helper()
 	client := &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -170,7 +185,7 @@ func (h *hub) bot(t *testing.T, name string) (declared.Bot, string) {
 	require.NoError(t, response.Body.Close())
 	var entry v1alpha1.Entry
 	require.NoError(t, json.Unmarshal(body, &entry))
-	var bot declared.Bot
+	var bot v1alpha1.Bot
 	require.NoError(t, json.Unmarshal(entry.Object, &bot))
 	return bot, entry.Revision
 }
@@ -358,13 +373,13 @@ func TestServer_ListsWhomTheBotCanAddress(t *testing.T) {
 	h := newHub(t, "mira", "noor")
 	h.ask(t, "mira", "who is here")
 
-	answer := h.call(t, "mira", bottool.ListParticipants, nil)
+	answer := h.call(t, "mira", bottool.ListContacts, nil)
 
 	require.False(t, answer.IsError, text(t, answer))
-	var list struct{ Participants []struct{ ID, Kind string } }
+	var list struct{ Own []struct{ ID, Kind string } }
 	require.NoError(t, json.Unmarshal(answer.StructuredContent, &list))
 	ids := []string{}
-	for _, p := range list.Participants {
+	for _, p := range list.Own {
 		ids = append(ids, p.ID)
 	}
 	assert.ElementsMatch(t, []string{participant.OwnerID, "noor"}, ids)
@@ -507,7 +522,7 @@ func TestServer_DeclaresTheHubOnABotWrittenWithoutItAndServesIt(t *testing.T) {
 	}, 5*time.Second, 10*time.Millisecond, "the server declares the entry and starts the Bot again")
 	h.ask(t, "mira", "who is here")
 
-	answer := h.call(t, "mira", bottool.ListParticipants, nil)
+	answer := h.call(t, "mira", bottool.ListContacts, nil)
 
 	require.False(t, answer.IsError, text(t, answer))
 	bot, _ := h.bot(t, "mira")
@@ -521,7 +536,7 @@ func TestServer_ServesABotMadeWhileItRuns(t *testing.T) {
 	require.NoError(t, err)
 	h.ask(t, "noor", "who is here")
 
-	answer := h.call(t, "noor", bottool.ListParticipants, nil)
+	answer := h.call(t, "noor", bottool.ListContacts, nil)
 
 	require.False(t, answer.IsError, text(t, answer))
 }
@@ -549,6 +564,8 @@ func (u *unserved) ToolCalls(context.Context, time.Duration) ([]v1alpha1.ToolCal
 	u.polls++
 	return nil, place.ErrUnsupported
 }
+
+func (u *unserved) HandOverToolCalls(context.Context) error { return nil }
 
 func (u *unserved) AnswerToolCall(context.Context, string, v1alpha1.ToolAnswer) error {
 	return place.ErrUnsupported
@@ -586,3 +603,46 @@ func (joined) Joined(context.Context) ([]string, error) { return []string{"acme"
 // never restricts no bot: these tests are of the daemon's carrying, and
 // the restriction has its own.
 func never(context.Context, string) (bool, error) { return false, nil }
+
+// The list the server puts tells the bot who it is (ADR-0386), and a change of its role is put again.
+func TestServer_TellsEachBotWhoItIsAndFollowsItsRole(t *testing.T) {
+	h := placeHub(t, "mira")
+	h.check = 20 * time.Millisecond
+	h.run(t, time.Hour)
+	said := func() string {
+		list, ok := h.list(t, "mira")
+		if !ok {
+			return ""
+		}
+		return list.Instructions
+	}
+	require.Eventually(t, func() bool { return said() != "" }, 5*time.Second, 10*time.Millisecond)
+	for _, value := range []string{`"mira"`, `"Writer"`, `"Ada"`, `"this PC"`, bottool.ListContacts, "makes a new bot"} {
+		assert.Contains(t, said(), value)
+	}
+	assert.NotContains(t, said(), h.socket)
+
+	_, err := h.db.ExecContext(t.Context(), "UPDATE participants SET role = 'Editor' WHERE id = 'mira'")
+	require.NoError(t, err)
+
+	require.Eventually(t, func() bool { return strings.Contains(said(), `"Editor"`) }, 5*time.Second, 10*time.Millisecond)
+}
+
+// list is the tool list the daemon holds of the bot name, and false while it holds none.
+func (h *hub) list(t *testing.T, name string) (v1alpha1.ToolList, bool) {
+	t.Helper()
+	client := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", h.socket)
+		},
+	}}
+	response, err := client.Get("http://daemon" + v1alpha1.Prefix + "/objects/Bot/" + name + "/tools/" + bottool.Entry)
+	require.NoError(t, err)
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode != http.StatusOK {
+		return v1alpha1.ToolList{}, false
+	}
+	var list v1alpha1.ToolList
+	require.NoError(t, json.NewDecoder(response.Body).Decode(&list))
+	return list, true
+}

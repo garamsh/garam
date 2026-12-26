@@ -1,857 +1,1209 @@
+import { CoworkProvider, type CoworkEnv } from "@garam/design/cowork/env/env";
+import type { Word as CoworkWord } from "@garam/design/cowork/env/words";
+import type { FilePort } from "@garam/design/cowork/files/port";
+import { folderCommands } from "@garam/design/cowork/palette/folder-commands";
+import {
+  Palette,
+  type PaletteCommand,
+} from "@garam/design/cowork/palette/palette";
+import {
+  discard,
+  dropAll,
+  holdsAny,
+  keepAll,
+  type Stranded,
+  stranded,
+} from "@garam/design/cowork/page/use-page";
+import type { Page, Role } from "@garam/design/cowork/port/model";
+import type { Named } from "@garam/design/cowork/port/port";
+import { CoworkMenu } from "@garam/design/cowork/menu/cowork-menu";
+import { PageTree } from "@garam/design/cowork/tree/page-tree";
+import { EMPTY_MENU } from "@garam/design/cowork/tree/sections";
 import {
   AlertDialog,
+  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
   AlertDialogTitle,
 } from "@garam/design/ui/alert-dialog";
-import type { LiveEditor } from "./liveEditor";
-import { ReferenceTextarea } from "@garam/design/components/reference-textarea";
+import {
+  moveTargets,
+  canEdit,
+  childrenOf,
+  countUnder,
+  holdsFolder,
+} from "@garam/design/cowork/tree/tree";
+import { sendToFolder } from "@garam/design/cowork/files/folder-uploads";
+import { useUploads } from "@garam/design/cowork/files/upload";
+import { forgetUnsent } from "@garam/design/cowork/window/unsent";
+import { SkillsProvider } from "@garam/design/skills/env";
+import { SkillPageLine } from "@garam/design/skills/page-line";
+import { SkillsStart } from "@garam/design/skills/start";
+import {
+  forgetHanded,
+  onHand,
+  takeHanded,
+} from "@garam/design/hooks/use-handed";
+import { forgetHeld, useHeldScroll } from "@garam/design/hooks/use-held";
+import { cn } from "@garam/design/lib/utils";
+import { MenuProvider } from "@garam/design/menu/env";
 import { Button } from "@garam/design/ui/button";
-import { ChevronRightIcon } from "lucide-react";
+import { FolderIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { CanvasEditor } from "./CanvasEditor";
-import { CanvasRead } from "./CanvasUnreadable";
-import { canvasOf, emptyCanvas, encodeCanvas } from "./canvasDocument";
 import type { CanvasImages } from "./canvasImages";
-import { ItemFields } from "./CoworkItem";
-import { RenameDialog, TypePicker, typeWord } from "./CoworkPicker";
-import { Backlinks, pagesOf, useReferences } from "./CoworkReferences";
-import { CoworkRoom } from "./CoworkRoom";
-import { PageActions, PageComments, shareable } from "./CoworkShare";
-import { CoworkTree, type Place, TYPE_ICONS, placeOf } from "./CoworkTree";
-import { DrawerScreen } from "./CoworkViews";
 import {
   type CoworkCore,
-  type CoworkNode,
-  type CoworkSpace,
-  DrawerView,
-  MEMORY,
   NodeType,
   type PageSharing,
-  type Person,
-  TRASH,
   depthOf,
-  parentOf,
-} from "./cowork";
-import { useFormat, useT } from "./i18n";
+  type CoworkMenuState,
+  type MoveEffect,
+} from "./coworkCore";
+import { drawnPerson } from "./drawnPerson";
+import { Trash } from "./CoworkDesk";
+import { skillsPort, useSkills, useSkillsEnv } from "./skillsPort";
+import { FilesPane, HomePane } from "./CoworkHomePane";
+import { follows, type OfferViews, PageScreen } from "./CoworkPageScreen";
+import { duplicatePage } from "./duplicatePage";
+import { kindIcon, TypePicker } from "./CoworkPicker";
+import {
+  coworkPort,
+  type Port,
+  withoutFiles,
+  withoutTasks,
+} from "./coworkPort";
+import { useLanguage, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
-import { Markdown } from "./Markdown";
-import { message } from "./message";
+import { RowsLoading } from "./Loading";
+import type { Word } from "./messages.en";
+import { codeOf, message } from "./message";
+import { Toast, type Undoable } from "./Toast";
+import type { Core } from "./place";
 import { useRead } from "./useRead";
+import type { UnreadComments } from "./comments";
+import { useCommentEnv } from "./useCommentEnv";
+import { useTaskEnv } from "./useTaskEnv";
 
-const TOP: Place = { at: "drawer", path: "" };
+type Place =
+  | { at: "home" }
+  | { at: "files" }
+  | { at: "page"; id: string }
+  | { at: "trash" };
 
-// A space's Cowork (mockup 14): the node tree in the column, and the
-// drawer, node, trash or bots' memory it has selected. It opens on the
-// space's top drawer, the person's schedule and to-dos above what it
-// holds.
+// What a space's Cowork keeps while its screen is down: the port, which
+// holds what was written and not yet kept, the place shown, opened again
+// as the screen comes back, and the node last opened from outside.
+interface Kept {
+  // Whose it is, empty for the person's own space, which is this PC's
+  // and no account's.
+  account: string;
+  port: Port;
+  // One for the space's life: the uploads under way are kept by it.
+  files?: FilePort;
+  place: Place;
+  opened?: CoworkOpening;
+  // The person as the space names them, and the titles its lines name
+  // pages by.
+  viewer: string;
+  pages: Record<string, Page>;
+}
+
+const kept = new WeakMap<CoworkCore, Map<string, Kept>>();
+// The name the place shown in a space goes to the next window under.
+const placeOf = (key: string) => `cowork.place ${key}`;
+const keptOn = (core: CoworkCore) => {
+  let spaces = kept.get(core);
+  if (!spaces) kept.set(core, (spaces = new Map()));
+  return spaces;
+};
+
+// What `account` left in `space`: an organization's is one account's and
+// no other's.
+const keptFor = (core: CoworkCore, space: string, account: string): Kept => {
+  const spaces = keptOn(core);
+  const key = space === "" ? "" : `${account}\n${space}`;
+  const found = spaces.get(key);
+  if (found) return found;
+  const made: Kept = {
+    account: space === "" ? "" : account,
+    port: coworkPort(
+      core.coworkSpace(space),
+      space,
+      () => made.viewer,
+      (id) => made.pages[id]?.title ?? "",
+      space === "" ? "" : account,
+    ),
+    files: core.files?.(space),
+    place: takeHanded<Place>(placeOf(key)) ?? { at: "home" },
+    viewer: "",
+    pages: {},
+  };
+  spaces.set(key, made);
+  onHand(placeOf(key), () => made.place);
+  return made;
+};
+
+// The port the shared screens read a space through: the one its Cowork
+// screen keeps.
+export const portFor = (core: CoworkCore, space: string, account: string) =>
+  keptFor(core, space, space === "" ? "" : account).port;
+
+// How long to wait to be told who is signed in.
+const ACCOUNT_WAIT = 3000;
+
+// Who is signed in as the core says now, undefined where it cannot say.
+export const accountNow = (core: Pick<Core, "me">) =>
+  Promise.race([
+    core.me().then(
+      (person) => person.id,
+      () => undefined,
+    ),
+    new Promise<undefined>((done) => setTimeout(done, ACCOUNT_WAIT)),
+  ]);
+
+// Writes what the person's own space holds unkept, and says whether all
+// of it is kept now.
+export const keepOwnCowork = async (core: CoworkCore) => {
+  const own = keptOn(core).get("");
+  return own ? keepAll(own.port) : true;
+};
+
+// Whether an organization's Cowork holds writing that is not kept.
+export const organizationsHold = (core: CoworkCore) =>
+  [...keptOn(core).values()].some(
+    (one) => one.account !== "" && holdsAny(one.port),
+  );
+
+// Writes what Cowork still holds unkept of `account`, and of the
+// person's own space unless only the organizations' are asked for, and
+// says whether all of it is kept. Another account's is never written
+// under this one; while nobody can say who is signed in, what an
+// organization's holds counts as unkept.
+export const keepCowork = async (
+  core: CoworkCore,
+  account: string | undefined,
+  organizationsOnly = false,
+) =>
+  (
+    await Promise.all(
+      [...keptOn(core).values()].map((one) => {
+        if (one.account === "") return organizationsOnly || keepAll(one.port);
+        if (account === undefined) return !holdsAny(one.port);
+        return one.account !== account || keepAll(one.port);
+      }),
+    )
+  ).every(Boolean);
+
+// Writing that no later try will keep, for the person to copy.
+export interface Written extends Stranded {
+  key: string;
+  discard: () => void;
+}
+
+export const strandedCowork = (
+  core: CoworkCore,
+  account: string | undefined,
+  organizationsOnly = false,
+): Written[] =>
+  [...keptOn(core)].flatMap(([key, one]) =>
+    (one.account === "" ? !organizationsOnly : one.account === account)
+      ? stranded(one.port).map((found) => ({
+          ...found,
+          key: `${key}\n${found.id}`,
+          discard: () => discard(one.port, found.id),
+        }))
+      : [],
+  );
+
+// Forgets what the organizations' Cowork holds: nobody is signed in to
+// write it.
+export const dropCowork = (core: CoworkCore) => {
+  // What was typed and not sent is held by the shared screens and kept
+  // on this PC by the core. One the core could not forget is shown to
+  // nobody else: it is kept by the account that wrote it.
+  forgetUnsent();
+  forgetHeld();
+  forgetHanded();
+  void core.tasks?.forgetUnsent().catch(() => undefined);
+  for (const [key, one] of keptOn(core))
+    if (one.account !== "") {
+      dropAll(one.port);
+      keptOn(core).delete(key);
+    }
+};
+
+// The person's own space is theirs: the core names its owner.
+const OWNER = "owner";
+
+type CoworkProps = Omit<Parameters<typeof SpaceCowork>[0], "owner"> & {
+  // The signed-in account, absent until the core says who it is.
+  account?: string;
+  // Why the core could not say, and asks it again.
+  accountFailure?: string;
+  readAccount?: () => void;
+};
+
+export type CoworkOpening =
+  | { id: string; comment?: string }
+  | {
+      ask:
+        | "home"
+        | "trash"
+        | "page"
+        | "top"
+        | "folder"
+        | NodeType.NodeChatRoom
+        | NodeType.NodeSchedule
+        | NodeType.NodeCanvas;
+    };
+
+// What the / menu makes besides pages and blocks.
+const MADE = [
+  [NodeType.NodeChatRoom, "cowork.newRoom", "chat room 채팅 방"],
+  [NodeType.NodeSchedule, "cowork.newSchedule", "schedule event 일정"],
+  [NodeType.NodeCanvas, "cowork.newCanvas", "canvas draw 캔버스 그림"],
+] as const;
+
+// A space's Cowork. An organization's waits until it is known whose it
+// is, so that nothing one account left is shown to another.
 export function Cowork({
+  account,
+  accountFailure,
+  readAccount,
+  ...props
+}: CoworkProps) {
+  const t = useT();
+  if (props.space && !account)
+    return accountFailure ? (
+      <div className="flex flex-col items-start gap-3 p-6">
+        <p role="alert" className="text-sm text-muted-foreground">
+          {accountFailure}
+        </p>
+        <Button onClick={readAccount}>{t("shell.tryAgain")}</Button>
+      </div>
+    ) : (
+      <RowsLoading />
+    );
+  const owner = props.space ? account! : "";
+  if (!props.space) return <OwnCowork {...props} />;
+  return <SpaceCowork key={owner} owner={owner} {...props} />;
+}
+
+// The person's own Cowork, drawn only once its key is had: without it
+// nothing is read or written (ADR-0385), so it says so and asks again.
+function OwnCowork(props: Parameters<typeof SpaceCowork>[0]) {
+  const t = useT();
+  const { core, space } = props;
+  const cowork = useMemo(() => core.coworkSpace(space), [core, space]);
+  const read = useCallback(() => cowork.pages.notices(), [cowork]);
+  const notices = useRead(read);
+  const [asking, setAsking] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const unlock = () => {
+    setAsking(true);
+    setFailure(undefined);
+    cowork.pages
+      .unlock()
+      .catch((error: unknown) =>
+        // The line above already asks for the keyring: this says that
+        // asking did not open it.
+        setFailure(
+          codeOf(error)?.code === "cowork.locked"
+            ? t("cowork.stillLocked")
+            : message(error, t),
+        ),
+      )
+      .finally(() => {
+        notices.refresh();
+        setAsking(false);
+      });
+  };
+  const locked = notices.data?.locked;
+  // The core opens it by itself once the keyring is unlocked outside
+  // this screen.
+  const { refresh } = notices;
+  useEffect(() => {
+    if (!locked) return;
+    const stop = cowork.pages.watch("", refresh);
+    // It may have been unlocked before anything was listening.
+    refresh();
+    return stop;
+  }, [cowork, locked, refresh]);
+  if (!notices.data && !notices.failure) return <RowsLoading />;
+  if (!locked) return <SpaceCowork {...props} />;
+  return (
+    <div className="flex flex-col items-start gap-3 p-6">
+      <p role="alert" className="text-sm text-muted-foreground">
+        {failure ?? t(`error.${locked}` as Word)}
+      </p>
+      <Button disabled={asking} onClick={unlock}>
+        {t("cowork.unlock")}
+      </Button>
+    </div>
+  );
+}
+
+// The shared screens (ADR-0370) over the core's bindings, with the
+// desktop's own parts beside them.
+function SpaceCowork({
+  owner = "",
   core,
   space,
   title,
-  subtitle,
   canvasImages,
+  opening,
+  openLink,
+  offerViews,
+  offerCommands,
+  inMenu = false,
 }: {
+  offerViews?: OfferViews;
+  // Offers the palette what Cowork does beside its own commands.
+  offerCommands?: (commands?: PaletteCommand[]) => void;
+  // The tree stands in Cowork's own menu, which names it already.
+  inMenu?: boolean;
+  // The account an organization's Cowork is, empty for the person's.
+  owner?: string;
   core: CoworkCore;
+  // Opens an address in the person's browser.
+  openLink: (url: string) => void;
   // The organization's id, empty for the person's own space.
   space: string;
   // The space's name.
   title: string;
-  subtitle?: string;
   // The images of a canvas node, which the hub keeps for a canvas that
   // was a document of this PC (ADR-0300); absent where none is kept.
   canvasImages?: (id: string) => CanvasImages;
+  // A node to open, as the search found it, a page at a comment on it,
+  // as a notice named it, or what the menu or the search asks Cowork
+  // to do: a new object each time.
+  opening?: CoworkOpening;
 }) {
   const t = useT();
+  const menuEnv = useMemo(() => ({ t }), [t]);
+  const { spoken } = useLanguage();
   const cowork = useMemo(() => core.coworkSpace(space), [core, space]);
+  const people = useRead(cowork.people);
+  const viewer =
+    space === ""
+      ? OWNER
+      : ((people.data ?? []).find((one) => one.you)?.id ?? "");
+  const own = keptFor(core, space, owner);
+  own.viewer = viewer || own.viewer;
+  const [pages, setPages] = useState(own.pages);
+  own.pages = pages;
+  // Whether the pages were read, here or before the screen was left.
+  const [read, setRead] = useState(() => Object.keys(own.pages).length > 0);
+  const port = own.port;
   const tree = useRead(cowork.tree);
   const pins = useRead(cowork.pins);
-  const people = useRead(cowork.people);
-  const mySchedule = useRead(cowork.mySchedule);
-  const myTodos = useRead(cowork.myTodos);
-  const [place, setPlace] = useState<Place>(TOP);
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  // The drawer a new node is asked for in.
-  const [adding, setAdding] = useState<string>();
-  const [renaming, setRenaming] = useState<CoworkNode>();
-  // The top drawer's view, which no node keeps.
-  const [topView, setTopView] = useState(DrawerView.ViewList);
-  const [failure, setFailure] = useState<string>();
-  // Counts the writes, so what was read before is read again.
-  const [written, setWritten] = useState(0);
-
-  const nodes = tree.data ?? [];
-  const byPath = useMemo(() => new Map(nodes.map((n) => [n.path, n])), [nodes]);
-  const pinned = (pins.data ?? []).flatMap((id) => {
-    const n = nodes.find((one) => one.id === id);
-    return n ? [n] : [];
+  // How the person's menu stands, absent until read: a change made
+  // before that would replace a list not seen.
+  const [menu, setMenu] = useState<CoworkMenuState>();
+  const [asking, setAsking] = useState<{
+    about: string;
+    move: () => void;
+  }>();
+  const readNotices = useCallback(() => cowork.pages.notices(), [cowork]);
+  const notices = useRead(readNotices).data;
+  const [place, setPlace] = useState<Place>(() => own.place);
+  own.place = place;
+  // Where the screen was left, forgotten if that page is there no more.
+  const [left] = useState(() => own.place);
+  const treeScroll = useHeldScroll({ org: space, screen: "coworkTree" });
+  const pageScroll = useHeldScroll({
+    org: space,
+    screen: "cowork",
+    id: place.at === "page" ? place.id : place.at,
   });
+  const [failure, setFailure] = useState<string>();
+  // The choice of a page to link, while it is being made.
+  const [palette, setPalette] = useState<{
+    pick: (picked: string | { title: string }) => void;
+    allow?: (page: Page) => boolean;
+    top?: () => void;
+    under?: (query: string) => Promise<Named[]>;
+  }>();
+  // What a move changed, and how to take it back where it can be.
+  const [moved, setMoved] = useState<{
+    name: string;
+    says: string;
+    icon?: Undoable["icon"];
+    back?: () => void;
+  }>();
+  // The page just made, whose title takes the focus.
+  const [made, setMade] = useState<string>();
+  // Whether the space keeps folders: nothing that makes one is drawn
+  // until it is known to.
+  const [folders, setFolders] = useState(false);
+  // An organization's skills, where its server has them.
+  const skills = useSkills(core.skills, owner, space);
+  const skillsEnv = useSkillsEnv();
+  const skillsCalls = useMemo(
+    () => core.skills && skillsPort(core.skills, owner),
+    [core, owner],
+  );
+  // The skills' row is open while the organization has made none.
+  const [starting, setStarting] = useState(false);
+  // The + is open, at the folder's default type or the one asked for.
+  const [adding, setAdding] = useState<{ type?: NodeType }>();
+  const [gone, setGone] = useState<Undoable>();
+  const [sharing, setSharing] = useState<PageSharing>();
 
-  const changed = () => {
-    setFailure(undefined);
-    tree.refresh();
-    pins.refresh();
-    mySchedule.refresh();
-    myTodos.refresh();
-    setWritten((n) => n + 1);
-  };
-  const write = <T,>(work: Promise<T>) =>
-    work.then(
-      (done) => {
-        changed();
-        return done;
+  // The reads of the tree sent so far: an earlier one that answers late
+  // would put a page back where it was.
+  const loads = useRef(0);
+  const load = useCallback(() => {
+    const sent = ++loads.current;
+    port.all().then(
+      (list) => {
+        if (sent !== loads.current) return;
+        setPages(Object.fromEntries(list.map((p) => [p.id, p])));
+        setRead(true);
+        setFolders(port.folders());
       },
       (error: unknown) => {
-        setFailure(t("cowork.writeFailed", { reason: message(error, t) }));
-        throw error;
+        if (sent !== loads.current) return;
+        setFolders(false);
+        setFailure(t("cowork.readFailed", { reason: message(error, t) }));
       },
     );
-  // Opens the drawers down to path in the tree.
-  const reveal = (path: string) =>
-    setOpen((was) => {
-      const next = new Set(was);
-      for (let at = path; at !== ""; at = parentOf(at)) next.add(at);
-      return next;
-    });
-  const select = (to: Place) => {
-    setPlace(to);
-    if (to.at === "drawer") reveal(to.path);
-    if (to.at === "node") {
-      const n = nodes.find((one) => one.id === to.id);
-      if (n) reveal(n.parent);
-    }
+  }, [port]);
+  const changed = () => {
+    load();
+    tree.refresh();
+    pins.refresh();
   };
-  const toggle = (path: string) =>
-    setOpen((was) => {
-      const next = new Set(was);
-      if (!next.delete(path)) next.add(path);
-      return next;
-    });
-
-  const create = async (into: string, type: NodeType, name: string) => {
-    const made = await write(
-      cowork.create({
-        parent: into,
-        name,
-        type,
-        body: null,
-        properties: {},
-        drawer: null,
-        schedule: null,
-        todo: null,
-      }),
-    ).catch(() => undefined);
-    if (!made) return;
-    setAdding(undefined);
-    reveal(into);
-    setPlace(placeOf(made));
-  };
-  const rename = async (n: CoworkNode, name: string) => {
-    const moved = await write(
-      cowork.move(n.id, { parent: n.parent, name }),
-    ).catch(() => undefined);
-    if (!moved) return;
-    setRenaming(undefined);
-    // A drawer's path is its place, so it follows the rename.
-    if (place.at === "drawer" && place.path === n.path)
-      setPlace(placeOf(moved));
-  };
-  const remove = (n: CoworkNode) =>
-    write(cowork.trash(n.id)).then(
-      () => {
-        const inside =
-          (place.at === "node" && place.id === n.id) ||
-          (place.at === "drawer" &&
-            (place.path === n.path || place.path.startsWith(`${n.path}/`)));
-        if (inside) setPlace({ at: "drawer", path: n.parent });
-      },
-      () => undefined,
-    );
-
-  const drawerNode = place.at === "drawer" ? byPath.get(place.path) : undefined;
-  // A chat room fills the screen: its talk and its meeting's notes.
-  const roomNode =
-    place.at === "node"
-      ? nodes.find((n) => n.id === place.id && n.type === NodeType.NodeChatRoom)
-      : undefined;
-  const addInto = adding === undefined ? undefined : byPath.get(adding);
-  return (
-    <>
-      <InColumn>
-        <CoworkTree
-          title={title}
-          storage={cowork.storage}
-          organization={title}
-          nodes={nodes}
-          pinned={pinned}
-          open={open}
-          selected={place}
-          select={select}
-          toggle={toggle}
-          add={setAdding}
-          pin={(n) => void write(cowork.pin(n.id)).catch(() => undefined)}
-          unpin={(n) => void write(cowork.unpin(n.id)).catch(() => undefined)}
-          rename={setRenaming}
-          remove={(n) => void remove(n)}
-        />
-      </InColumn>
-      {roomNode ? (
-        <div className="flex min-h-0 flex-1 flex-col">
-          <Breadcrumb
-            title={title}
-            place={place}
-            nodes={nodes}
-            select={select}
-          />
-          <CoworkRoom
-            key={roomNode.id}
-            cowork={cowork}
-            room={roomNode}
-            nodes={nodes}
-            everyone={people.data ?? []}
-            open={(n) => select(placeOf(n))}
-            changed={tree.refresh}
-          />
-        </div>
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <Breadcrumb
-            title={title}
-            place={place}
-            nodes={nodes}
-            select={select}
-          />
-          <div className="flex flex-col gap-4 px-9 py-8">
-            {(tree.failure ??
-              pins.failure ??
-              mySchedule.failure ??
-              myTodos.failure) && (
-              <p role="alert" className="text-xs text-danger">
-                {t("cowork.readFailed", {
-                  reason:
-                    tree.failure ??
-                    pins.failure ??
-                    mySchedule.failure ??
-                    myTodos.failure ??
-                    "",
-                })}
-              </p>
-            )}
-            {failure && (
-              <p role="alert" className="text-xs text-danger">
-                {failure}
-              </p>
-            )}
-            {place.at === "trash" ? (
-              <Trash key={written} cowork={cowork} write={write} />
-            ) : place.at === "memory" ? (
-              <Memory key={written} cowork={cowork} select={select} />
-            ) : place.at === "node" ? (
-              <NodeScreen
-                key={`${place.id}-${written}`}
-                cowork={cowork}
-                id={place.id}
-                people={people.data ?? []}
-                rooms={nodes.filter((n) => n.type === NodeType.NodeChatRoom)}
-                nodes={nodes}
-                open={(n) => select(placeOf(n))}
-                write={write}
-                canvasImages={canvasImages}
-              />
-            ) : (
-              tree.data && (
-                <DrawerScreen
-                  title={drawerNode?.name ?? title}
-                  subtitle={subtitle}
-                  path={place.path}
-                  drawer={drawerNode?.drawer}
-                  agenda={
-                    mySchedule.data && myTodos.data
-                      ? { schedule: mySchedule.data, todos: myTodos.data }
-                      : undefined
-                  }
-                  people={people.data ?? []}
-                  nodes={nodes}
-                  children={nodes.filter((n) => n.parent === place.path)}
-                  view={
-                    drawerNode
-                      ? drawerNode.drawer?.view || DrawerView.ViewList
-                      : topView
-                  }
-                  choose={(view) => {
-                    if (!drawerNode?.drawer) {
-                      setTopView(view);
-                      return;
-                    }
-                    void write(
-                      cowork.change(drawerNode.id, {
-                        body: null,
-                        version: drawerNode.version,
-                        properties: null,
-                        drawer: { ...drawerNode.drawer, view },
-                        schedule: null,
-                        todo: null,
-                      }),
-                    ).catch(() => undefined);
-                  }}
-                  open={(n) => select(placeOf(n))}
-                  add={() => setAdding(place.path)}
-                />
-              )
-            )}
-          </div>
-        </div>
-      )}
-      {adding !== undefined && (
-        <TypePicker
-          into={addInto?.name ?? title}
-          depth={depthOf(adding) + 1}
-          defaultType={addInto?.drawer?.defaultType || NodeType.NodePage}
-          create={(type, name) => create(adding, type, name)}
-          close={() => setAdding(undefined)}
-        />
-      )}
-      {renaming && (
-        <RenameDialog
-          name={renaming.name}
-          rename={(name) => rename(renaming, name)}
-          close={() => setRenaming(undefined)}
-        />
-      )}
-    </>
-  );
-}
-
-// Where the screen stands: the space, then each drawer down to it.
-function Breadcrumb({
-  title,
-  place,
-  nodes,
-  select,
-}: {
-  title: string;
-  place: Place;
-  nodes: CoworkNode[];
-  select: (place: Place) => void;
-}) {
-  const t = useT();
-  const node =
-    place.at === "node" ? nodes.find((n) => n.id === place.id) : undefined;
-  const path = place.at === "drawer" ? place.path : node ? node.path : "";
-  const names = path === "" ? [] : path.split("/");
-  const crumbs = [
-    { label: title, to: TOP },
-    ...names.map((name, i) => {
-      const at = names.slice(0, i + 1).join("/");
-      return {
-        label: name,
-        to:
-          node && at === node.path
-            ? placeOf(node)
-            : ({ at: "drawer", path: at } as Place),
-      };
-    }),
-    ...(place.at === "trash"
-      ? [{ label: t("cowork.trash"), to: place }]
-      : place.at === "memory"
-        ? [{ label: t("cowork.memory"), to: place }]
-        : []),
-  ];
-  return (
-    <nav
-      aria-label={t("cowork.where")}
-      className="flex h-topbar shrink-0 items-center border-b px-6 text-sm"
-    >
-      <ol className="flex min-w-0 items-center gap-1">
-        {crumbs.map((crumb, i) => {
-          const last = i === crumbs.length - 1;
-          return (
-            <li
-              key={`${i}-${crumb.label}`}
-              className="flex min-w-0 items-center gap-1"
-            >
-              {i > 0 && (
-                <ChevronRightIcon
-                  aria-hidden
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                />
-              )}
-              {last ? (
-                <span aria-current="page" className="truncate font-semibold">
-                  {crumb.label}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => select(crumb.to)}
-                  className="truncate text-muted-foreground hover:text-foreground hover:underline"
-                >
-                  {crumb.label}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-}
-
-// What was moved to the trash, to restore or to delete for good.
-function Trash({
-  cowork,
-  write,
-}: {
-  cowork: CoworkSpace;
-  write: <T>(work: Promise<T>) => Promise<T>;
-}) {
-  const t = useT();
-  const read = useCallback(() => cowork.children(TRASH), [cowork]);
-  const trashed = useRead(read);
-  const [purging, setPurging] = useState<CoworkNode>();
-  const [working, setWorking] = useState(false);
-  return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-3xl font-bold tracking-tight">{t("cowork.trash")}</h1>
-      {trashed.failure && (
-        <p role="alert" className="text-xs text-danger">
-          {t("cowork.readFailed", { reason: trashed.failure })}
-        </p>
-      )}
-      {trashed.data?.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t("cowork.trashEmpty")}
-        </p>
-      ) : (
-        <ul
-          aria-label={t("cowork.trash")}
-          className="flex flex-col divide-y rounded-xl border"
-        >
-          {(trashed.data ?? []).map((n) => {
-            const Icon = TYPE_ICONS[n.type];
-            return (
-              <li
-                key={n.id}
-                className="flex items-center gap-3 px-4 py-2 text-sm"
-              >
-                <Icon aria-hidden className="size-4 shrink-0" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{n.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {n.trashedFrom
-                      ? t("cowork.trashedFrom", { path: n.trashedFrom })
-                      : t("cowork.trashedFromTop")}
-                  </span>
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    void write(cowork.restore(n.id)).catch(() => undefined)
-                  }
-                >
-                  {t("cowork.restore")}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-danger"
-                  onClick={() => setPurging(n)}
-                >
-                  {t("cowork.purge")}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {purging && (
-        <AlertDialog
-          open
-          onOpenChange={(open) => !open && !working && setPurging(undefined)}
-        >
-          <AlertDialogContent className="gap-3 p-6">
-            <AlertDialogTitle className="text-xl font-bold">
-              {t("cowork.purgeAsk", { name: purging.name })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("cowork.purgeDetail")}
-            </AlertDialogDescription>
-            <div className="flex justify-end gap-2">
-              <AlertDialogCancel disabled={working}>
-                {t("cowork.cancel")}
-              </AlertDialogCancel>
-              <Button
-                variant="destructive"
-                disabled={working}
-                onClick={() => {
-                  setWorking(true);
-                  write(cowork.purge(purging.id))
-                    .then(
-                      () => setPurging(undefined),
-                      () => undefined,
-                    )
-                    .finally(() => setWorking(false));
-                }}
-              >
-                {t("cowork.purge")}
-              </Button>
-            </div>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
-    </div>
-  );
-}
-
-// The bots' memory: on this PC, what the person's bots keep; in an
-// organization, each bot's memory is its own and its owner's.
-function Memory({
-  cowork,
-  select,
-}: {
-  cowork: CoworkSpace;
-  select: (place: Place) => void;
-}) {
-  const t = useT();
-  const read = useCallback(
+  useEffect(load, [load]);
+  const readMenu = useCallback(
     () =>
-      cowork.storage === "pc"
-        ? cowork.children(MEMORY)
-        : Promise.resolve([] as CoworkNode[]),
+      cowork.pages
+        .menu()
+        .then(setMenu, (error: unknown) =>
+          setFailure(t("cowork.readFailed", { reason: message(error, t) })),
+        ),
     [cowork],
   );
-  const kept = useRead(read);
-  return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-3xl font-bold tracking-tight">
-        {t("cowork.memory")}
-      </h1>
-      {cowork.storage === "server" ? (
-        <p className="text-sm text-muted-foreground">{t("cowork.memoryOrg")}</p>
-      ) : kept.failure ? (
-        <p role="alert" className="text-xs text-danger">
-          {t("cowork.readFailed", { reason: kept.failure })}
-        </p>
-      ) : kept.data?.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t("cowork.memoryEmpty")}
-        </p>
-      ) : (
-        <ul
-          aria-label={t("cowork.memory")}
-          className="flex flex-col divide-y rounded-xl border"
-        >
-          {(kept.data ?? []).map((n) => {
-            const Icon = TYPE_ICONS[n.type];
-            return (
-              <li key={n.id}>
-                <button
-                  type="button"
-                  onClick={() => select({ at: "node", id: n.id })}
-                  className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-muted/40"
-                >
-                  <Icon aria-hidden className="size-4 shrink-0" />
-                  <span className="truncate font-semibold">{n.name}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
+  useEffect(() => void readMenu(), [readMenu]);
+  const changeMenu = (change: Partial<CoworkMenuState>) => {
+    if (!menu) return;
+    setMenu({ ...menu, ...change });
+    cowork.pages.changeMenu(change).catch((error: unknown) => {
+      setFailure(t("cowork.writeFailed", { reason: message(error, t) }));
+      void readMenu();
+    });
+  };
+  // An organization's favorites are the person's preferences there,
+  // the pins of this PC until they have made their own.
+  const favorites =
+    (space === "" ? undefined : menu?.favorites) ?? pins.data ?? [];
+  const setFavorite = (id: string, on: boolean) => {
+    if (space === "") return void write(on ? cowork.pin(id) : cowork.unpin(id));
+    const rest = favorites.filter((one) => one !== id);
+    changeMenu({ favorites: on ? [...rest, id] : rest });
+  };
+  // A file sent into a folder is a new page, and the folder may not be
+  // the one open. The pages are read once, when nothing is on its way
+  // any more: a finished file keeps its line until the order of its
+  // batch is mended.
+  const sending = useUploads(keptFor(core, space, owner).files).some(
+    (s) => s.folder && s.state !== "failed" && s.state !== "cancelFailed",
   );
-}
-
-// A node that is not a drawer: its properties, a schedule's or a
-// to-do's own fields, what links it, and its body, which the person
-// edits with `#` and `@` references (ADR-0298). A canvas is drawn page
-// by page, and drawn on where it is edited.
-function NodeScreen({
-  cowork,
-  id,
-  people,
-  rooms,
-  nodes,
-  open,
-  write,
-  canvasImages,
-}: {
-  cowork: CoworkSpace;
-  id: string;
-  people: Person[];
-  rooms: CoworkNode[];
-  nodes: CoworkNode[];
-  open: (n: CoworkNode) => void;
-  write: <T>(work: Promise<T>) => Promise<T>;
-  canvasImages?: (id: string) => CanvasImages;
-}) {
-  const t = useT();
-  const format = useFormat();
-  const images = useMemo(() => canvasImages?.(id), [canvasImages, id]);
-  const read = useCallback(() => cowork.node(id), [cowork, id]);
-  const node = useRead(read);
-  // Who the node is shared with and what is said about it (ADR-0299);
-  // where it cannot be read, as when the person is signed out, the
-  // node still shows and exports.
-  const readSharing = useCallback(() => cowork.sharing(id), [cowork, id]);
-  const sharing = useRead(readSharing);
-  const [shared, setShared] = useState<PageSharing>();
-  const pageSharing = shared ?? sharing.data;
-  const refs = useReferences(people, nodes, open);
-  const [editing, setEditing] = useState<string>();
-  const [saving, setSaving] = useState(false);
-  // The body edited live with the others who edit it, where the space
-  // keeps it that way: the editor holds the document, `editing` shows it.
-  const [live, setLive] = useState<LiveEditor>();
-  const [offline, setOffline] = useState(false);
-  const liveRef = useRef<LiveEditor | undefined>(undefined);
-  liveRef.current = live;
-  // A screen drawn anew or left with the editor open sends what the
-  // person wrote and is not yet sent; only where the platform cannot be
-  // reached does it let the stream go, and the edit with it.
-  useEffect(
-    () => () => {
-      const editor = liveRef.current;
-      void editor?.close().catch(() => editor.leave());
-    },
-    [],
-  );
+  const sent = useRef(sending);
   useEffect(() => {
-    if (!live) return;
-    const stopRemote = live.onRemote((text) => setEditing(text));
-    const stopState = live.onState((state) => setOffline(state === "offline"));
-    return () => {
-      stopRemote();
-      stopState();
-    };
-  }, [live]);
-  const startEditing = (body: string) => {
-    if (!cowork.live) {
-      setEditing(body);
-      return;
-    }
-    // Opening writes nothing: through write, its success would count as
-    // a change and draw this screen anew, dropping the editor just opened.
-    // A failure still shows as write shows it.
-    setSaving(true);
-    cowork
-      .live(id)
-      .then(
-        (editor) => {
-          setLive(editor);
-          setEditing(editor.text());
-        },
-        (error: unknown) => write(Promise.reject(error)),
-      )
-      .catch(() => undefined)
-      .finally(() => setSaving(false));
-  };
-  const edit = (next: string) => {
-    setEditing(next);
-    live?.replace(next);
-  };
-  if (node.failure)
-    return (
-      <p role="alert" className="text-xs text-danger">
-        {t("cowork.readFailed", { reason: node.failure })}
-      </p>
-    );
-  const n = node.data;
-  if (!n) return null;
-  const Icon = TYPE_ICONS[n.type];
-  const properties = Object.entries(n.properties ?? {}).filter(
-    ([, v]) => v !== undefined && v !== null && v !== "",
+    if (sent.current && !sending) changed();
+    sent.current = sending;
+  });
+  // The person's own Cowork says when a bot or another screen writes it.
+  useEffect(
+    () =>
+      cowork.storage === "pc" ? cowork.pages.watch("", changed) : undefined,
+    [cowork, load],
   );
-  const writable =
-    n.type !== NodeType.NodeFile &&
-    n.path !== MEMORY &&
-    !n.path.startsWith(`${MEMORY}/`) &&
-    !n.path.startsWith(`${TRASH}/`);
-  return (
-    <article className="flex max-w-3xl flex-col gap-4">
-      <div className="flex items-start gap-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Icon aria-hidden className="size-4" />
-            {t(typeWord(n.type))}
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight">{n.name}</h1>
-          <p className="text-xs text-muted-foreground">
-            {t("cowork.column.changed")}{" "}
-            {format.dateTime(n.changedAt, {
-              dateStyle: "medium",
-              timeStyle: "short",
-            })}
-          </p>
-        </div>
-        {writable && editing === undefined && (
-          <Button
-            variant="outline"
-            disabled={saving}
-            onClick={() => startEditing(n.body ?? "")}
-          >
-            {t("cowork.edit")}
-          </Button>
-        )}
-        <PageActions
-          cowork={cowork}
-          node={n}
-          sharing={shareable(n) ? pageSharing : undefined}
-          changed={setShared}
-        />
-      </div>
-      <ItemFields
-        node={n}
-        people={people}
-        rooms={rooms}
-        change={(item) =>
-          write(
-            cowork.change(n.id, {
-              body: null,
-              version: n.version,
-              properties: null,
-              drawer: null,
-              schedule: item.schedule ?? null,
-              todo: item.todo ?? null,
-            }),
-          )
-        }
-      />
-      {properties.length > 0 && (
-        <dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-1 text-sm">
-          {properties.map(([name, value]) => (
-            <div key={name} className="contents">
-              <dt className="text-muted-foreground">{name}</dt>
-              <dd>
-                {typeof value === "boolean"
-                  ? value
-                    ? "✓"
-                    : ""
-                  : String(value)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      <Backlinks cowork={cowork} id={n.id} open={open} />
-      {n.type === NodeType.NodeFile && (
-        <p className="text-sm text-muted-foreground">
-          {n.file
-            ? t("cowork.fileOf", {
-                type: n.file.mediaType,
-                size: `${Math.max(1, Math.round(n.file.bytes / 1024))} KB`,
-              })
-            : t("cowork.noFile")}
-        </p>
-      )}
-      {editing === undefined ? (
-        n.body &&
-        (n.type === NodeType.NodeCanvas ? (
-          <CanvasRead content={n.body} images={images} />
-        ) : (
-          <Markdown text={n.body} chip={refs.chip} />
-        ))
-      ) : (
-        <form
-          className="flex flex-col gap-2 border-t pt-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setSaving(true);
-            const done: Promise<unknown> = live
-              ? live.close().then(() => setLive(undefined))
-              : cowork.change(n.id, {
-                  body: editing,
-                  version: n.version,
-                  properties: null,
-                  drawer: null,
-                  schedule: null,
-                  todo: null,
-                });
-            write(done)
-              .then(
-                () => setEditing(undefined),
-                () => undefined,
-              )
-              .finally(() => setSaving(false));
-          }}
-        >
-          {n.type === NodeType.NodeCanvas ? (
-            <CanvasEdit content={editing} change={edit} images={images} />
-          ) : (
-            <>
-              <ReferenceTextarea
-                aria-label={t("cowork.body")}
-                value={editing}
-                onChange={edit}
-                pages={pagesOf(nodes, n.id)}
-                people={refs.people}
-                labels={refs.labels}
-                rows={16}
-                className="w-full rounded-lg border bg-transparent p-3 font-mono text-sm"
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("cowork.ref.hint")}
-              </p>
-            </>
-          )}
-          <div className="flex justify-end gap-2">
-            {(!live || offline) && (
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={saving}
-                onClick={() => {
-                  void live?.leave();
-                  setLive(undefined);
-                  setEditing(undefined);
-                }}
-              >
-                {live ? t("cowork.liveLeave") : t("cowork.cancel")}
-              </Button>
-            )}
-            {offline && (
-              <p role="status" className="self-center text-xs text-warning">
-                {t("cowork.liveOffline")}
-              </p>
-            )}
-            <Button type="submit" disabled={saving}>
-              {live ? t("cowork.liveDone") : t("cowork.save")}
-            </Button>
-          </div>
-        </form>
-      )}
-      {shareable(n) && pageSharing && (
-        <PageComments
-          cowork={cowork}
-          node={n}
-          sharing={pageSharing}
-          changed={setShared}
-        />
-      )}
-    </article>
-  );
-}
 
-// A canvas being edited: its pages drawn on, kept as the body they
-// encode. A body that does not read as a canvas starts a new one.
-function CanvasEdit({
-  content,
-  change,
-  images,
-}: {
-  content: string;
-  change: (content: string) => void;
-  images?: CanvasImages;
-}) {
-  const pages = useMemo(() => canvasOf(content) ?? emptyCanvas(), [content]);
+  // How the open page is left: it holds an edit that is not kept yet.
+  const leaving = useRef<(go: () => void) => unknown>(undefined);
+  const move = (to: Place) => {
+    const set = () => {
+      setStarting(false);
+      setPlace(to);
+    };
+    if (leaving.current) void leaving.current(set);
+    else set();
+  };
+  const show = (id: string | null) => {
+    setStarting(false);
+    setPlace(id ? { at: "page", id } : { at: "home" });
+  };
+  // The comment the page is opened at.
+  const [openAt, setOpenAt] = useState<{ page: string; comment: string }>();
+  const go = (id: string | null, comment?: string) => {
+    setOpenAt(id && comment ? { page: id, comment } : undefined);
+    move(id ? { at: "page", id } : { at: "home" });
+  };
+  useEffect(() => {
+    if (!opening || own.opened === opening) return;
+    own.opened = opening;
+    if ("id" in opening) return go(opening.id, opening.comment);
+    switch (opening.ask) {
+      case "home":
+        return go(null);
+      case "trash":
+        return move({ at: "trash" });
+      case "page":
+        return void newPage(current);
+      case "top":
+        return void newPage(null);
+      case "folder":
+        return void newFolder();
+      default:
+        setAdding({ type: opening.ask });
+    }
+  }, [opening]);
+
+  const write = (work: Promise<unknown>) => {
+    setFailure(undefined);
+    return work.then(changed, (error: unknown) =>
+      setFailure(t("cowork.writeFailed", { reason: message(error, t) })),
+    );
+  };
+  const newPage = (parent: string | null) =>
+    write(
+      port
+        .createPage(parent, follows(pages, parent, "", null) || undefined)
+        .then((page) => {
+          setMade(page.id);
+          go(page.id);
+        }),
+    );
+  const openPalette = (
+    pick: (picked: string | { title: string }) => void,
+    narrow?: Omit<NonNullable<typeof palette>, "pick">,
+  ) => setPalette({ pick, ...narrow });
+
+  // The person's own space has no server to ask what a move changes, so
+  // it is read off the shares here. The grants a place goes by are its
+  // own, or the nearest above it that has any.
+  const reach = async (at: string | null) => {
+    for (let id = at; id; id = pages[id]?.parent ?? null) {
+      const grants = await port.listShares(id);
+      if (grants.length)
+        return JSON.stringify(grants.map((g) => [g.who, g.role]).sort());
+    }
+    return "[]";
+  };
+  // Grants of its own go with a page, and where the grants cannot be
+  // read nothing is said.
+  const reaches = async (
+    id: string,
+    from: string | null,
+    to: string | null,
+  ) => {
+    try {
+      // The nearest page above that would narrow it where it goes.
+      const narrowing = async (at: string | null) => {
+        if (!at) return undefined;
+        const sharing = await cowork.sharing(at);
+        return sharing.listedOnly ? at : sharing.listedAbove;
+      };
+      const before = (await cowork.sharing(id)).listedAbove;
+      if ((before || undefined) !== ((await narrowing(to)) || undefined))
+        return true;
+      if ((await port.listShares(id)).length) return false;
+      return (await reach(from)) !== (await reach(to));
+    } catch {
+      return false;
+    }
+  };
+  const moveAndSay = (
+    id: string,
+    parent: string | null,
+    before: string | null,
+  ) => {
+    const from = pages[id]?.parent ?? null;
+    const row = childrenOf(pages, from);
+    const was = row[row.findIndex((p) => p.id === id) - 1]?.id;
+    const after = follows(pages, parent, id, before) || undefined;
+    const words = {
+      name: pages[id]?.title || t("cowork.untitled"),
+      place: parent ? pages[parent]?.title || t("cowork.untitled") : title,
+    };
+    const make = (confirmed?: string, changesAccess?: boolean) =>
+      void write(
+        port.movePage(id, parent, after, confirmed).then(() => {
+          if (from === parent) return;
+          setGone(undefined);
+          // Only who manages the page is sure to be let back.
+          const back = !changesAccess || port.stored(id)?.role === "manage";
+          setMoved({
+            name: id,
+            icon: "move",
+            says: [t("cowork.movedTo", words), !back && env.t("moved.manager")]
+              .filter(Boolean)
+              .join(" "),
+            back: back
+              ? () =>
+                  void write(
+                    cowork.pages
+                      .previewMove(id, from ?? "", was ?? "")
+                      .then((effect) =>
+                        port.movePage(id, from, was, effect.stamp),
+                      ),
+                  )
+              : undefined,
+          });
+        }),
+      );
+    // Nothing changes of who reaches a page reordered where it is.
+    if (from === parent) return make();
+    // Asked once, as the move is made (ADR-0439 decision 12).
+    const preview =
+      space === ""
+        ? reaches(id, from, parent).then((changesAccess): MoveEffect => ({
+            changesAccess,
+          }))
+        : cowork.pages.previewMove(id, parent ?? "", after ?? "");
+    preview.then(
+      (effect) => {
+        if (!effect.changesAccess && !effect.unknown) return make();
+        setAsking({
+          about: t(
+            effect.unknown ? "cowork.moveAskMaybe" : "cowork.moveAskAbout",
+            words,
+          ),
+          move: () => make(effect.stamp, true),
+        });
+      },
+      (error: unknown) =>
+        setFailure(t("cowork.writeFailed", { reason: message(error, t) })),
+    );
+  };
+  // A server that knows no folders leaves a page behind, and is said
+  // so.
+  const folderRefused = (error: unknown) => {
+    if ((error as { code?: string }).code !== "cowork.folder_unknown")
+      throw error;
+    changed();
+    setFailure(t("cowork.noFolders"));
+  };
+  const newFolder = (parent: string | null = null) => {
+    const last = childrenOf(pages, parent).at(-1)?.id;
+    return write(
+      port.createPage(parent, last, { folder: true }).then((page) => {
+        setMade(page.id);
+        go(page.id);
+      }, folderRefused),
+    );
+  };
+
+  const nodes = tree.data ?? [];
+  const current = place.at === "page" ? place.id : null;
+  // What the core marks: a page of that kind, not a file, a room or a
+  // canvas, and no to-do or schedule (ADR-0410).
+  const mayBeFolder = (p: Page) =>
+    port.stored(p.id)?.kind === "page" &&
+    !["assignee", "status", "accountable", "when"].some((id) => id in p.values);
+  // The palette runs what the tree's button and a row's menu do
+  // (ADR-0388 decision 3): the open page's mark where this person may
+  // change it and it is not in the trash.
+  const shown = current ? pages[current] : undefined;
+  const marked =
+    shown &&
+    !shown.trashed &&
+    (shown.folder ||
+      (holdsFolder(pages, shown.parent) && mayBeFolder(shown))) &&
+    canEdit((port.stored(shown.id)?.role as Role) ?? null)
+      ? shown
+      : null;
+  const drawn = useRef({ newFolder, pages });
+  drawn.current = { newFolder, pages };
+  useEffect(() => {
+    if (!folders) return;
+    offerCommands?.(
+      folderCommands(
+        (word, vars) => t(`cowork.ui.${word}` as Word, vars),
+        marked,
+        {
+          newFolder: () => void drawn.current.newFolder(),
+          setFolder: (id, on) =>
+            port.setFolder &&
+            void write(port.setFolder(id, on).catch(folderRefused)),
+        },
+      ),
+    );
+    return () => offerCommands?.();
+  }, [folders, marked?.id, marked?.folder, marked?.parent, offerCommands, t]);
+  const currentNode = nodes.find((n) => n.id === current);
+  const pinned = favorites.flatMap((id) => (pages[id] ? [pages[id]] : []));
+  // Said as a page goes to the trash, with the way back and how many
+  // pages inside went with it.
+  const sayTrashed = (id: string, title: string) => {
+    const count = countUnder(pages, id);
+    const name = title || t("cowork.untitled");
+    setMoved(undefined);
+    setGone({
+      name: id,
+      icon: "trash",
+      says: count
+        ? count === 1
+          ? t("cowork.movedToTrashWithOne", { name })
+          : t("cowork.movedToTrashWith", { name, count: String(count) })
+        : t("cowork.movedToTrash", { name }),
+    });
+  };
+  // From the tree: a page that would not open goes from here too.
+  const trashFromTree = (id: string) => {
+    const parent = pages[id]?.parent ?? null;
+    let at = current;
+    while (at && at !== id) at = pages[at]?.parent ?? null;
+    return write(
+      port.trashPage(id).then(() => {
+        sayTrashed(id, pages[id]?.title ?? "");
+        // The page open went with it.
+        if (at === id) go(parent);
+      }),
+    );
+  };
+  // The open page's words are kept first, so the copy has them.
+  const duplicateFromTree = (id: string) => {
+    const copy = () =>
+      void write(
+        duplicatePage(port, cowork, id, (name) =>
+          t("cowork.copyOf", { name }),
+        ).then(go),
+      );
+    if (id === current && leaving.current) void leaving.current(copy);
+    else copy();
+  };
+  // The tree and the choice of a page to link leave out tasks and what
+  // is under them.
+  const plain = Object.fromEntries(
+    withoutFiles(withoutTasks(Object.values(pages))).map((p) => [p.id, p]),
+  );
+  // A skill's page: one under the skills' page, or one applied before,
+  // wherever it was moved since.
+  const skillOf = (id: string) => {
+    const parent = pages[id]?.parent;
+    return (
+      (!!parent && pages[parent]?.reserved === "skills") ||
+      !!skills.data?.items.some((one) => one.id === id)
+    );
+  };
+  const startSkills = () => {
+    const open = () => setStarting(true);
+    if (leaving.current) void leaving.current(open);
+    else open();
+  };
+  // The node TypePicker makes a room, a schedule or a to-do in.
+  const into = currentNode?.path ?? "";
+
+  // Whom a page may name: the space's people and bots, and those the
+  // open page may be shared with.
+  const named = new Map(
+    (people.data ?? []).map((one) => [one.id, drawnPerson(one)]),
+  );
+  for (const r of sharing?.recipients ?? [])
+    if (!named.has(r.id))
+      named.set(r.id, {
+        id: r.id,
+        name: r.org ? `${r.name} (${r.org})` : r.name,
+        bot: r.bot,
+      });
+  // One port for the space's life: the shared screens read it again as
+  // it changes.
+  const open = useRef<(page: string) => void>(() => {});
+  open.current = go;
+  const tasks = useTaskEnv(core, space, open, port);
+  const openComment = useRef<(page: string, comment: string) => void>(() => {});
+  openComment.current = go;
+  // What the open page's list of comments left out.
+  const [unread, setUnread] = useState<UnreadComments & { page: string }>();
+  const unreadComments = useRef<(page: string, unread: UnreadComments) => void>(
+    () => {},
+  );
+  unreadComments.current = (page, left) => setUnread({ page, ...left });
+  const comments = useCommentEnv(
+    core,
+    space,
+    openComment,
+    port.roleOn!,
+    unreadComments,
+  );
+  const env: CoworkEnv = {
+    // Only what a browser or a mail program takes leaves the app.
+    openExternal: (url) => {
+      if (/^(https?|mailto):/i.test(url)) openLink(url);
+    },
+    t: (word: CoworkWord, vars) => {
+      // A page of one's own that nobody is shared with reaches no
+      // "everyone": there is only its owner.
+      if (space === "" && word === "share.everyone") return t("cowork.onlyYou");
+      if (space === "" && word === "share.everyonePlus")
+        return t("cowork.youAnd", vars);
+      return t(`cowork.ui.${word}` as Word, vars);
+    },
+    lang: spoken,
+    viewer,
+    // What is typed and not sent is kept by these two.
+    signedIn: { person: owner || OWNER, org: space },
+    tasks,
+    comments,
+    files: keptFor(core, space, owner).files,
+    people: [...named.values()],
+    // They are read whole or not at all, and the person is among them.
+    everyMember: space !== "" && (people.data ?? []).some((one) => one.you),
+    teams: [],
+    find: port,
+    titleOf: (id) => pages[id]?.title,
+    omit: ["canvas"],
+    // A copy of a personal page is shared to comment or edit alone; an
+    // organization's page takes all four roles.
+    ...(space === "" && { shareRoles: ["comment", "edit"] }),
+  };
+
+  // An organization's tree stands in Cowork's own menu; the person's
+  // documents keep theirs under the menu's row.
+  const listed = (tree: React.ReactNode) =>
+    space === "" ? (
+      tree
+    ) : (
+      <MenuProvider env={menuEnv}>
+        <CoworkMenu
+          words={{
+            recent: t("cowork.home"),
+            favorites: t("star.favorites"),
+            pages: env.t("pages"),
+            untitled: t("cowork.untitled"),
+          }}
+          sectioned
+          recent={{ onSelect: () => go(null), current: place.at === "home" }}
+          files={{
+            label: t("cowork.files"),
+            onSelect: () => move({ at: "files" }),
+            current: place.at === "files",
+          }}
+          favorites={pinned.map((p) => ({
+            id: p.id,
+            icon: p.folder ? FolderIcon : kindIcon(port.stored(p.id)?.kind),
+            title: p.title,
+            current: current === p.id,
+            onSelect: () => go(p.id),
+          }))}
+        >
+          {tree}
+        </CoworkMenu>
+      </MenuProvider>
+    );
+
+  const Listed = inMenu ? "div" : "nav";
+
   return (
-    <CanvasEditor
-      pages={pages}
-      change={(next) => change(encodeCanvas(next))}
-      images={images}
-    />
+    <CoworkProvider env={env}>
+      <SkillsProvider env={skillsEnv}>
+        <InColumn>
+          <Listed
+            ref={treeScroll}
+            aria-label={inMenu ? undefined : title}
+            className={cn(
+              "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto",
+              // Out to the column's edges: a tree row under a menu's
+              // row starts where the menu's own rows do.
+              space === "" && "-ml-4",
+            )}
+          >
+            {space === "" && pinned.length > 0 && (
+              <section aria-label={t("cowork.pinned")}>
+                <h2 className="px-2 text-xs text-muted-foreground">
+                  {t("cowork.pinned")}
+                </h2>
+                <ul>
+                  {pinned.map((p) => {
+                    const Icon = kindIcon(port.stored(p.id)?.kind);
+                    return (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          onClick={() => go(p.id)}
+                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted"
+                        >
+                          <Icon aria-hidden className="size-4 shrink-0" />
+                          <span className="truncate">
+                            {p.title || t("cowork.untitled")}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+            {listed(
+              <PageTree
+                pages={plain}
+                current={starting ? null : current}
+                skills={
+                  skills.data && { current: starting, onOpen: startSkills }
+                }
+                roleOn={(p) => (port.stored(p.id)?.role as never) ?? null}
+                rules={{ owner: space === "" ? OWNER : "", orgDefault: "edit" }}
+                onOpen={go}
+                onNewPage={(parent) => void newPage(parent)}
+                iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
+                onMove={(to) => moveAndSay(to.id, to.parent, to.before)}
+                onTrash={(id) => void trashFromTree(id)}
+                onFolder={
+                  folders
+                    ? (id, on) =>
+                        port.setFolder &&
+                        void write(port.setFolder(id, on).catch(folderRefused))
+                    : undefined
+                }
+                mayBeFolder={mayBeFolder}
+                sections={{
+                  menu: menu ?? EMPTY_MENU,
+                  onMenu: changeMenu,
+                  mayCreate: true,
+                  onNewTop: () => void newPage(null),
+                  onNewFolder: folders
+                    ? (parent) => void newFolder(parent)
+                    : undefined,
+                  onRename: (id) => {
+                    setMade(id);
+                    go(id);
+                  },
+                }}
+                onPickMove={(child) =>
+                  openPalette(
+                    (picked) => {
+                      if (typeof picked === "string")
+                        moveAndSay(child, picked, null);
+                    },
+                    {
+                      allow: moveTargets(pages, child, (to) =>
+                        canEdit((port.stored(to.id)?.role as Role) ?? null),
+                      ),
+                      top: () => moveAndSay(child, null, null),
+                    },
+                  )
+                }
+                onDuplicate={duplicateFromTree}
+                mayDuplicate={(p) => port.stored(p.id)?.kind !== "file"}
+                onFiles={(id, files, directory) => {
+                  if (directory) setFailure(env.t("folder.noDirectories"));
+                  sendToFolder(env, id, files);
+                }}
+              />,
+            )}
+          </Listed>
+        </InColumn>
+        <div
+          // A page opened at a comment scrolls to that instead.
+          ref={openAt ? undefined : pageScroll}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+        >
+          {notices?.damaged && (
+            <p role="alert" className="truncate px-6 pt-2 text-xs text-danger">
+              {t("cowork.damaged", { reason: notices.damaged })}
+            </p>
+          )}
+          {(tree.failure ?? pins.failure) && (
+            <p role="alert" className="px-6 pt-2 text-xs text-danger">
+              {t("cowork.readFailed", {
+                reason: tree.failure ?? pins.failure ?? "",
+              })}
+            </p>
+          )}
+          {failure && (
+            <p role="alert" className="px-6 pt-2 text-xs text-danger">
+              {failure}
+            </p>
+          )}
+          {starting && skills.data && skillsCalls ? (
+            <SkillsStart
+              port={skillsCalls}
+              org={space}
+              openPage={(id) => {
+                changed();
+                go(id);
+              }}
+            />
+          ) : place.at === "page" ? (
+            <PageScreen
+              key={place.id}
+              notice={
+                skills.data &&
+                skillsCalls &&
+                skillOf(place.id) &&
+                pages[place.id] ? (
+                  <SkillPageLine
+                    port={skillsCalls}
+                    org={space}
+                    id={place.id}
+                    pageVersion={pages[place.id].version ?? 0}
+                  />
+                ) : undefined
+              }
+              cowork={cowork}
+              port={port}
+              id={place.id}
+              pages={pages}
+              owner={space === "" ? OWNER : ""}
+              people={people.data ?? []}
+              nodes={nodes}
+              pinned={favorites.includes(place.id)}
+              pin={(on) => setFavorite(place.id, on)}
+              go={show}
+              guard={(leave) => (leaving.current = leave)}
+              changed={changed}
+              trashed={sayTrashed}
+              pickPage={openPalette}
+              find={(under) =>
+                openPalette(() => undefined, {
+                  under: (query) => port.searchUnder!(under, query),
+                })
+              }
+              move={(id, parent) => moveAndSay(id, parent, null)}
+              offerViews={offerViews}
+              gone={() =>
+                setPlace((now) => (now === left ? { at: "home" } : now))
+              }
+              focusTitle={made === place.id}
+              titleFocused={() => setMade(undefined)}
+              extras={MADE.map(([type, word, also]) => ({
+                id: type,
+                label: t(word),
+                also,
+                icon: kindIcon(type),
+                group: "slash.links" as const,
+                run: () => setAdding({ type }),
+              }))}
+              shared={setSharing}
+              openAt={openAt?.page === place.id ? openAt : undefined}
+              unread={unread?.page === place.id ? unread : undefined}
+              canvasImages={canvasImages}
+            />
+          ) : place.at === "trash" ? (
+            <div className="px-9 py-8">
+              <Trash
+                cowork={cowork}
+                port={port}
+                changed={() => {
+                  // What the toast would undo may be undone here.
+                  setGone(undefined);
+                  changed();
+                }}
+              />
+            </div>
+          ) : place.at === "files" ? (
+            <FilesPane
+              pages={Object.values(pages)}
+              read={read}
+              people={people.data ?? []}
+              failed={!read && failure !== undefined}
+              again={changed}
+              open={(id) => go(id)}
+            />
+          ) : (
+            <HomePane
+              title={space === "" ? title : t("cowork.home")}
+              pages={Object.values(plain)}
+              read={read}
+              kindOf={(id) => port.stored(id)?.kind}
+              people={people.data ?? []}
+              ours={space !== ""}
+              failed={!read && failure !== undefined}
+              again={changed}
+              create={() => void newPage(null)}
+              open={(id) => go(id)}
+            />
+          )}
+        </div>
+        {asking && (
+          <AlertDialog open onOpenChange={(on) => !on && setAsking(undefined)}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("cowork.moveAsk")}</AlertDialogTitle>
+                <AlertDialogDescription>{asking.about}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("cowork.cancel")}</AlertDialogCancel>
+                <AlertDialogAction onClick={asking.move}>
+                  {t("cowork.moveYes")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+        <Palette
+          pages={plain}
+          open={!!palette}
+          picking
+          close={() => setPalette(undefined)}
+          go={go}
+          pick={(picked) => palette?.pick(picked)}
+          commands={[]}
+          under={palette?.under}
+          allow={palette?.allow}
+          top={palette?.top}
+        />
+        {adding && (
+          <TypePicker
+            into={currentNode?.name ?? title}
+            depth={depthOf(into) + 1}
+            defaultType={
+              currentNode?.drawer?.defaultType || NodeType.NodeChatRoom
+            }
+            chosen={adding.type}
+            create={async (type, name) => {
+              await write(
+                cowork
+                  .create({
+                    parent: into,
+                    name,
+                    type,
+                    body: null,
+                    properties: {},
+                    drawer: null,
+                    schedule: null,
+                    todo: null,
+                  })
+                  .then((made) => {
+                    setAdding(undefined);
+                    go(made.id);
+                  }),
+              );
+            }}
+            close={() => setAdding(undefined)}
+          />
+        )}
+        {gone && (
+          <Toast
+            done={gone}
+            undo={(id) => {
+              setGone(undefined);
+              void write(port.restorePage(id).then(() => go(id)));
+            }}
+            dismiss={() => setGone(undefined)}
+          />
+        )}
+        {moved && (
+          <Toast
+            done={moved}
+            undo={
+              moved.back &&
+              (() => {
+                setMoved(undefined);
+                moved.back!();
+              })
+            }
+            dismiss={() => setMoved(undefined)}
+          />
+        )}
+      </SkillsProvider>
+    </CoworkProvider>
   );
 }

@@ -20,13 +20,19 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
+	"time"
 
 	"github.com/garamsh/sluice/egressapi"
 	"github.com/garamsh/sluice/sealed"
@@ -46,19 +52,24 @@ const Caller = "garam"
 // decision 2).
 const SandboxNamespace = "garam-desktop"
 
-// App is one app connection an organization allows a registered bot:
-// the gateway asks the token broker for its access token where the bot
-// sends the connection's stand-in to one of its hosts (ADR-0346
-// decision 5).
+// App is one app connection a bot may use: one an organization allows a
+// registered bot, or a service the desktop exchanges for itself for any
+// bot of the PC, a personal one too. The gateway asks the token broker
+// for its access token where the bot sends the connection's stand-in to
+// one of its hosts (ADR-0346 decision 5).
 type App struct {
-	// Bot is the local bot, and Registration the id of its active
-	// registration on this PC, the uid of its workspace's Sandbox.
+	// Bot is the local bot, and Registration the uid of its workspace's
+	// Sandbox: the id of its active registration on this PC, or the GRN
+	// garam holds a personal bot by.
 	Bot          string
 	Registration string
 	Organization string
 	Connection   string
 	// Hosts are the provider's hosts, in the gateway's hosts grammar.
 	Hosts []string
+	// OwnersHosts says that this PC's settings name Hosts, and not an
+	// organization, so that they may be on the owner's own network.
+	OwnersHosts bool
 }
 
 // AppStandIn is what a bot writes as the whole value of the header an
@@ -69,8 +80,11 @@ func AppStandIn(connection string) string { return "{{connection:" + connection 
 // organization's connection, one DNS label for every name either holds.
 func AppSecretName(organization, connection string) string {
 	sum := sha256.Sum256([]byte("app connection\x00" + organization + "\x00" + connection))
-	return "c" + hex.EncodeToString(sum[:20])
+	return appSecret + hex.EncodeToString(sum[:20])
 }
+
+// appSecret begins every AppSecretName, and no secret.GatewayName.
+const appSecret = "c"
 
 var (
 	// ErrNotRunning is a step that needs the gateway while it does not
@@ -91,25 +105,18 @@ var (
 		"the egress gateway holds no key to seal a secret to", nil)
 )
 
-// forbidden are the prefixes no destination of a bot's may resolve
-// into: the private, shared and link-local networks a PC's LAN is on.
-// The gateway refuses loopback and the PC's own addresses whatever the
-// table says.
-var forbidden = []netip.Prefix{
-	netip.MustParsePrefix("10.0.0.0/8"),
-	netip.MustParsePrefix("100.64.0.0/10"),
-	netip.MustParsePrefix("169.254.0.0/16"),
-	netip.MustParsePrefix("172.16.0.0/12"),
-	netip.MustParsePrefix("192.168.0.0/16"),
-	netip.MustParsePrefix("fc00::/7"),
-	netip.MustParsePrefix("fe80::/10"),
-}
+// callLimit bounds one call of the gateway's control API, and the calls
+// for the bots' CAs together: a gateway that takes a call and never
+// answers would hold every later change of a secret back.
+const callLimit = 10 * time.Second
 
 // Gateway is the secret.Gateway of the PC's egress gateway in dir,
 // which Process runs. It is ready once the gateway answers.
 type Gateway struct {
 	dir    string
 	client *egressapi.Client
+	// limit is callLimit.
+	limit time.Duration
 	// mu holds one table set at a time, so the destination lists the
 	// daemon reads follow the table the gateway took, and guards what the
 	// table was last made of.
@@ -119,26 +126,38 @@ type Gateway struct {
 	// the owner's secrets before the hub gives them.
 	copies []secret.Copy
 	set    bool
-	apps   []App
+	// took says that the gateway took a table of them. Until it did, it
+	// may hold what an app before this one gave.
+	took bool
+	apps []App
+	// errands are the bots that do errands Set was last given, by whose
+	// they are.
+	errands map[string][]string
+	// listed says that the lists of model keys made of copies are the
+	// hub's: the last Set succeeded, and no UnlistModelKeys came since.
+	listed bool
 }
 
 var _ secret.Gateway = (*Gateway)(nil)
 
 // New returns the Gateway of the gateway whose folder is dir.
 func New(dir string) *Gateway {
-	return &Gateway{dir: dir, client: egressapi.NewClient(egresssocket.Control(dir))}
+	return &Gateway{dir: dir, limit: callLimit, client: egressapi.NewClient(egresssocket.Control(dir))}
 }
 
 // Ready implements secret.Gateway: the gateway answers on its control
-// socket.
+// socket. A socket nobody listens on is one a gateway that ended left.
 func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 	if _, err := os.Stat(egresssocket.Control(g.dir)); errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
-	if _, err := g.client.Health(ctx); err != nil {
+	ctx, cancel := context.WithTimeout(ctx, g.limit)
+	defer cancel()
+	_, err := g.client.Health(ctx)
+	if notRunning(err) {
 		return false, nil
 	}
-	return true, nil
+	return err == nil, called(err)
 }
 
 // Set implements secret.Gateway: it seals each copy's value to the
@@ -147,15 +166,167 @@ func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 // (bot files): its destination list, so the daemon sends a bot's
 // requests to the gateway for the sites its table holds alone, its
 // model keys, which the daemon hands the bot's engine, and the CA the
-// gateway makes for it, which the bot trusts.
-func (g *Gateway) Set(ctx context.Context, copies []secret.Copy) error {
+// gateway makes for it, which the bot trusts. An errand's bot has the
+// list of model keys of the bot it is of, and a link to that bot's LLM
+// socket for its own.
+func (g *Gateway) Set(ctx context.Context, copies []secret.Copy, errands map[string][]string) (secret.LeftOut, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if err := g.setTable(ctx, copies, g.apps); err != nil {
+	if err := g.unlist(); err != nil {
+		return nil, err
+	}
+	// They are kept before the gateway takes them, so that no SetApps puts
+	// a copy left out of them back where this fails part way.
+	g.copies, g.errands, g.set = slices.Clone(copies), errands, true
+	left, err := g.setTable(ctx, g.apps)
+	if err != nil {
+		return nil, err
+	}
+	g.listed = true
+	return left, egresssocket.MarkModelsListed(g.dir)
+}
+
+// Drop implements secret.Gateway.
+func (g *Gateway) Drop(ctx context.Context, id, bot string) (bool, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.set {
+		// What the gateway holds is what an app before gave it.
+		return false, g.empty(ctx)
+	}
+	g.copies = slices.DeleteFunc(slices.Clone(g.copies), func(c secret.Copy) bool { return c.Bot == bot && c.Binding.Secret == id })
+	err := g.setAgain(ctx, g.apps)
+	if errors.Is(err, ErrNotRunning) {
+		// One that starts holds nothing, and no other has the copy.
+		return false, nil
+	}
+	return true, err
+}
+
+// Pause implements secret.Gateway. The values are those Set was given.
+func (g *Gateway) Pause(ctx context.Context, spent map[string]time.Time) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.set {
+		return nil
+	}
+	copies, due := slices.Clone(g.copies), len(spent) > 0
+	for i, c := range copies {
+		if until := spent[c.Binding.Gateway]; c.LLM != nil && !until.Equal(c.SpentUntil) {
+			copies[i].SpentUntil, due = until, true
+		}
+	}
+	if !due {
+		return nil
+	}
+	g.copies = copies
+	if err := g.setAgain(ctx, g.apps); !errors.Is(err, ErrNotRunning) {
 		return err
 	}
-	g.copies, g.set = slices.Clone(copies), true
 	return nil
+}
+
+// Leave implements secret.Gateway.
+func (g *Gateway) Leave(ctx context.Context, names []string, spent map[string]time.Time) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.took {
+		return nil
+	}
+	left := func(grant string) bool {
+		name := secretOf(grant)
+		// The token of an app connection is the app's to answer each time.
+		return slices.Contains(names, name) || strings.HasPrefix(name, appSecret) || pausedUntil(grant, spent[name])
+	}
+	if grantsOnly(g.dir, left) {
+		return endOthers(g.dir, left)
+	}
+	return g.empty(ctx)
+}
+
+// empty has no gateway hold what an app before this one gave it. No
+// bot's file changes, so a request that needs a secret is refused and
+// goes nowhere else. Set gives back what the bots have.
+func (g *Gateway) empty(ctx context.Context) error {
+	err := g.put(ctx, egressapi.Table{Forbidden: []netip.Prefix{}, Workspaces: g.bare()})
+	switch {
+	case notRunning(err):
+		// One that starts holds nothing.
+		err = nil
+	case err == nil:
+		err = writeGranted(g.dir, []string{})
+	}
+	return errors.Join(called(err), endOthers(g.dir, nothing))
+}
+
+// bare are the workspaces of the bots that any generation has a CA for,
+// with nothing in them. The gateway forgets the CA of a workspace its
+// table does not have, and would make another, which no process of the
+// bot's that runs by then trusts. A file that is not read costs its bot
+// that alone.
+func (g *Gateway) bare() []egressapi.Workspace {
+	workspaces := []egressapi.Workspace{}
+	seen := map[string]bool{}
+	for _, dir := range append([]string{g.dir}, generations(filepath.Dir(g.dir))...) {
+		files, _ := filepath.Glob(filepath.Join(egresssocket.Sockets(dir), "*"+caSuffix))
+		for _, file := range files {
+			id := strings.TrimSuffix(filepath.Base(file), caSuffix)
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			own := filepath.Join(egresssocket.Sockets(g.dir), id)
+			if dir != g.dir {
+				// The generation it is of may be gone by the next time.
+				if err := copyFile(file, own+caSuffix); err != nil {
+					slog.Warn("a bot's CA is not kept", "error", err)
+				}
+			}
+			workspaces = append(workspaces, egressapi.Workspace{ID: id, Socket: own + ".proxy", LLMSocket: own + ".llm", Hosts: []string{}})
+		}
+	}
+	return workspaces
+}
+
+func copyFile(from, to string) error {
+	raw, err := os.ReadFile(from) //nolint:gosec // in the gateway's folder
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(to, raw, 0o600)
+}
+
+// notRunning says whether err is of a gateway that does not run.
+func notRunning(err error) bool {
+	return errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, fs.ErrNotExist)
+}
+
+// setAgain sets the table of the copies Set was last given and apps, and
+// marks the lists of model keys as written only where Set did.
+func (g *Gateway) setAgain(ctx context.Context, apps []App) error {
+	// Set answered which copies are left out.
+	if _, err := g.setTable(ctx, apps); err != nil {
+		return err
+	}
+	if !g.listed {
+		return nil
+	}
+	return egresssocket.MarkModelsListed(g.dir)
+}
+
+// UnlistModelKeys implements secret.Gateway.
+func (g *Gateway) UnlistModelKeys(context.Context) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.unlist()
+}
+
+// unlist takes back that the lists of model keys are written, so the
+// daemon runs no bot on the owner's login in place of a key it was not
+// told of.
+func (g *Gateway) unlist() error {
+	g.listed = false
+	return egresssocket.UnmarkModelsListed(g.dir)
 }
 
 // SetApps gives the gateway every app connection each registered bot is
@@ -164,50 +335,132 @@ func (g *Gateway) Set(ctx context.Context, copies []secret.Copy) error {
 func (g *Gateway) SetApps(ctx context.Context, apps []App) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	apps = slices.Clone(apps)
 	if g.set {
-		if err := g.setTable(ctx, g.copies, apps); err != nil {
-			return err
-		}
+		return g.setAgain(ctx, apps)
 	}
-	g.apps = slices.Clone(apps)
+	g.apps = apps
 	return nil
 }
 
-// setTable sets the table of copies and apps and writes the bots'
-// files.
-func (g *Gateway) setTable(ctx context.Context, copies []secret.Copy, apps []App) error {
-	keys, err := g.client.Keys(ctx)
-	if err != nil {
-		return called(err)
-	}
-	if len(keys) == 0 {
-		return ErrNoKey
-	}
-	table, files, err := tableOf(g.dir, keys[0], copies, apps)
-	if err != nil {
+// HoldNoModelKeys implements secret.Gateway: it removes every bot's
+// list of model keys and marks the lists as written, in a folder it
+// makes where the gateway never ran.
+func (g *Gateway) HoldNoModelKeys(context.Context) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if err := os.MkdirAll(egresssocket.Sockets(g.dir), 0o700); err != nil {
 		return err
 	}
-	if err := g.client.SetTable(ctx, table); err != nil {
-		return called(err)
+	if err := g.removeFiles(func(name string) bool { return strings.HasSuffix(name, modelsSuffix) }); err != nil {
+		return err
 	}
-	return g.writeFiles(ctx, files)
+	return egresssocket.MarkModelsListed(g.dir)
+}
+
+// setTable sets the table of g.copies and apps and writes the bots'
+// files, and answers the copies the gateway would not take, which the
+// table leaves out. It keeps apps unless the gateway refused them: one
+// that did not answer may hold them.
+func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, error) {
+	keys, err := g.keys(ctx)
+	if notRunning(err) {
+		// The bots may still come to a gateway of before.
+		others := endOthers(g.dir, g.wanted(apps))
+		if others == nil {
+			others = ErrNotRunning
+		}
+		return nil, errors.Join(called(err), others)
+	}
+	if err != nil {
+		return nil, called(err)
+	}
+	if len(keys) == 0 {
+		return nil, ErrNoKey
+	}
+	table, files, left := tableOf(g.dir, keys[0], g.copies, apps)
+	for bot, errands := range g.errands {
+		f := files[bot]
+		if f == nil || len(f.models) == 0 {
+			continue
+		}
+		// The gateway counts use by the workspace a request came for, so an
+		// errand's comes by its bot's own socket.
+		for _, errand := range errands {
+			files[errand] = &botFiles{models: f.models, of: bot}
+		}
+	}
+	grants := grantsOf(table)
+	if err := willGrant(g.dir, grants); err != nil {
+		return nil, err
+	}
+	err = called(g.put(ctx, table))
+	if !errors.Is(err, ErrRefused) {
+		g.apps = apps
+	}
+	if err != nil {
+		return nil, err
+	}
+	g.took = true
+	return left, errors.Join(g.writeFiles(ctx, files), writeGranted(g.dir, grants), endOthers(g.dir, among(grants)))
+}
+
+// wanted says of a grant whether its secret is one of g.copies or apps
+// that is not paused.
+func (g *Gateway) wanted(apps []App) func(grant string) bool {
+	names := map[string]bool{}
+	for _, c := range g.copies {
+		names[c.Binding.Gateway] = c.Missing == "" && c.SpentUntil.IsZero()
+	}
+	for _, a := range apps {
+		names[AppSecretName(a.Organization, a.Connection)] = true
+	}
+	return func(grant string) bool { return names[secretOf(grant)] }
+}
+
+func (g *Gateway) keys(ctx context.Context) ([]egressapi.Key, error) {
+	ctx, cancel := context.WithTimeout(ctx, g.limit)
+	defer cancel()
+	return g.client.Keys(ctx)
+}
+
+func (g *Gateway) put(ctx context.Context, table egressapi.Table) error {
+	ctx, cancel := context.WithTimeout(ctx, g.limit)
+	defer cancel()
+	return g.client.SetTable(ctx, table)
 }
 
 // botFiles are what the desktop writes beside a bot's sockets for the
 // daemon (package egresssocket).
 type botFiles struct {
+	// hosts are those the daemon sends to the bot's proxy socket. A model
+	// key's is none of them, though the gateway's workspace has it: the
+	// bot reaches it by its LLM socket, or as one without a gateway.
 	hosts  []string
 	models []egresssocket.Model
+	// of is the bot whose errands this one does, whose LLM socket it has
+	// a link to; empty for any other.
+	of string
 }
 
 // tableOf is the table of copies and apps of the gateway in dir, each
-// value sealed to key, and each bot's files, by bot. An app that would
-// take its workspace past the gateway's bounds on hosts or bindings is
-// left out, so that it never costs the owner's secrets their table.
-func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (egressapi.Table, map[string]*botFiles, error) {
-	table := egressapi.Table{Forbidden: slices.Clone(forbidden), Workspaces: []egressapi.Workspace{}}
+// value sealed to key, and each bot's files, by bot. The gateway takes
+// a table whole or not at all, so a copy it would refuse is left out,
+// with why, and a bot's model key left out is told to the daemon as one
+// it has no use of. An app that would take its workspace past the
+// gateway's bounds on hosts or bindings is left out too, so that it
+// never costs the owner's secrets their table.
+func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (egressapi.Table, map[string]*botFiles, secret.LeftOut) {
+	left := secret.LeftOut{}
+	table := egressapi.Table{Forbidden: []netip.Prefix{}, Workspaces: []egressapi.Workspace{}}
 	byBot := map[string]*egressapi.Workspace{}
 	files := map[string]*botFiles{}
+	filesOf := func(bot string) *botFiles {
+		if files[bot] == nil {
+			files[bot] = &botFiles{}
+		}
+		return files[bot]
+	}
 	var bots []string
 	workspace := func(bot string) *egressapi.Workspace {
 		w := byBot[bot]
@@ -216,32 +469,42 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 			w = &egressapi.Workspace{ID: egresssocket.ID(bot), Socket: egresssocket.Proxy(dir, bot),
 				LLMSocket: egresssocket.LLM(dir, bot), Hosts: []string{}}
 			byBot[bot] = w
-			files[bot] = &botFiles{}
+			filesOf(bot)
 		}
 		return w
 	}
 	for _, c := range copies {
-		for _, site := range c.Binding.Sites {
-			if _, err := egressapi.ParseDestination(site); err != nil {
-				return egressapi.Table{}, nil, errorx.Wrap(ErrSite, site)
-			}
+		if c.Missing != "" {
+			// The daemon is told of it, and the gateway has nothing to put in.
+			f := filesOf(c.Bot)
+			f.models = append(f.models, egresssocket.Model{Provider: string(c.Binding.Model), Missing: missingWord(c.Missing)})
+			continue
 		}
 		s, err := sealedSecret(key, c)
+		if err == nil {
+			err = copyFits(byBot[c.Bot], c, s)
+		}
 		if err != nil {
-			return egressapi.Table{}, nil, err
+			left.Add(c.Binding.Secret, fmt.Errorf("the secret %s: %w", c.Binding.Secret, err))
+			if c.LLM != nil {
+				f := filesOf(c.Bot)
+				f.models = append(f.models, egresssocket.Model{Provider: string(c.LLM.Provider), Missing: egresssocket.MissingRefused})
+			}
+			continue
 		}
 		table.Secrets = append(table.Secrets, s)
 		w := workspace(c.Bot)
-		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: c.Binding.Placeholder, Secret: s.SecretRef})
+		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: c.Binding.Placeholder, Secret: s.SecretRef, Paused: pauseOf(c)})
 		if c.LLM != nil {
-			// A model key is put in at the LLM listener alone, and its host
-			// is not intercepted: the bot reaches it through its LLM socket.
-			files[c.Bot].models = append(files[c.Bot].models, egresssocket.Model{
-				Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder,
-			})
+			// A model key is put in at the LLM listener alone, which refuses
+			// a host the workspace does not have.
+			w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
+			files[c.Bot].models = append(files[c.Bot].models, modelOf(c))
 			continue
 		}
 		w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
+		w.Internal = addHosts(w.Internal, internal(c.Binding.Sites))
+		files[c.Bot].hosts = addHosts(files[c.Bot].hosts, c.Binding.Sites)
 	}
 	brokered := map[egressapi.SecretRef]bool{}
 	for _, a := range apps {
@@ -259,13 +522,80 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 		w.Sandbox = &egressapi.Sandbox{Namespace: SandboxNamespace, Name: w.ID, UID: a.Registration}
 		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: AppStandIn(a.Connection), Secret: ref})
 		w.Hosts = addHosts(w.Hosts, a.Hosts)
+		if a.OwnersHosts {
+			w.Internal = addHosts(w.Internal, internal(a.Hosts))
+		}
+		files[a.Bot].hosts = addHosts(files[a.Bot].hosts, a.Hosts)
 	}
 	for _, bot := range bots {
-		w := byBot[bot]
-		table.Workspaces = append(table.Workspaces, *w)
-		files[bot].hosts = slices.Clone(w.Hosts)
+		table.Workspaces = append(table.Workspaces, *byBot[bot])
 	}
-	return table, files, nil
+	return table, files, left
+}
+
+// spentReason is what the gateway answers a request with a key whose
+// tokens of the day the bot used up. The bot's engine reads it.
+const spentReason = "the bot used up the tokens a day that its owner lets it use of this key"
+
+// pauseOf is the pause of c's binding, nil where the bot has tokens left.
+func pauseOf(c secret.Copy) *egressapi.Pause {
+	if c.LLM == nil || c.SpentUntil.IsZero() {
+		return nil
+	}
+	return &egressapi.Pause{Reason: spentReason, Until: c.SpentUntil}
+}
+
+// modelOf is the model key c as the daemon hands it the bot's engine.
+func modelOf(c secret.Copy) egresssocket.Model {
+	return egresssocket.Model{Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder}
+}
+
+// missingWord is why in the words the daemon reads.
+func missingWord(why secret.Missing) string {
+	if why == secret.MissingValue {
+		return egresssocket.MissingValue
+	}
+	return egresssocket.MissingRefused
+}
+
+// copyFits answers why the gateway would refuse the table for c, whose
+// secret is s, in w, nil for a workspace not made yet: the gateway's own
+// check refuses s alone, or w would go past MaxHosts or MaxBindings.
+func copyFits(w *egressapi.Workspace, c secret.Copy, s egressapi.Secret) error {
+	for _, site := range c.Binding.Sites {
+		if _, err := egressapi.ParseDestination(site); err != nil {
+			return ErrSite
+		}
+	}
+	alone := egressapi.Table{Secrets: []egressapi.Secret{s}, Workspaces: []egressapi.Workspace{}}
+	if _, err := alone.Check(); err != nil {
+		return errorx.Wrap(ErrRefused, unquoted(err.Error()))
+	}
+	if w == nil {
+		w = &egressapi.Workspace{}
+	}
+	if len(w.Bindings) >= egressapi.MaxBindings || len(addHosts(slices.Clone(w.Hosts), c.Binding.Sites)) > egressapi.MaxHosts {
+		return errorx.Wrap(ErrRefused, "the bot has more secrets or sites than the gateway takes for one")
+	}
+	return nil
+}
+
+// internal are those of sites the owner named exactly, each with its
+// port: 443 where the site has none, as the gateway reads it. The
+// gateway reaches these on the owner's own network too, and any other
+// destination at a public address alone (ADR-0442 decision 8).
+func internal(sites []string) []string {
+	var exact []string
+	for _, site := range sites {
+		if strings.HasPrefix(site, "*.") {
+			continue
+		}
+		if !strings.Contains(site, ":") {
+			site += ":443"
+		}
+		exact = append(exact, site)
+	}
+	return exact
 }
 
 // addHosts adds each of hosts to have that it lacks.
@@ -301,16 +631,15 @@ func appFits(w *egressapi.Workspace, a App) bool {
 
 // sealedSecret is c as the gateway's secret: an HTTP secret put in as
 // it is, or a model key with its LLM settings, its value sealed to key
-// under every other field of it.
+// under every other field of it. The owner's limit of a day is the
+// app's to hold (ADR-0444), so the gateway is given none.
 func sealedSecret(key egressapi.Key, c secret.Copy) (egressapi.Secret, error) {
 	s := egressapi.Secret{SecretRef: egressapi.SecretRef{Caller: Caller, Name: c.Binding.Gateway}, Hosts: slices.Clone(c.Binding.Sites), KeyID: key.ID}
 	if c.LLM != nil {
 		models := slices.Clone(c.LLM.AllowedModels)
 		slices.Sort(models)
 		s.Provider = egressapi.ProviderLLM
-		s.LLM = &egressapi.LLM{Provider: string(c.LLM.Provider), AllowedModels: models, Limits: egressapi.LLMLimits{
-			RequestsPerMinute: int64(c.LLM.Limits.RequestsPerMinute), TokensPerDay: int64(c.LLM.Limits.TokensPerDay),
-		}}
+		s.LLM = &egressapi.LLM{Provider: string(c.LLM.Provider), AllowedModels: models}
 	}
 	info, err := s.Fields().Info(sealed.ValueLabel)
 	if err != nil {
@@ -325,27 +654,84 @@ func sealedSecret(key egressapi.Key, c secret.Copy) (egressapi.Secret, error) {
 
 // botFileSuffixes end the names of the files egresssocket names for a
 // bot beside its sockets.
-var botFileSuffixes = []string{".hosts", ".models", ".ca"}
+var botFileSuffixes = []string{".hosts", modelsSuffix, caSuffix}
+
+// modelsSuffix ends the name of a bot's list of model keys, and
+// caSuffix that of its CA.
+const (
+	modelsSuffix = ".models"
+	caSuffix     = ".ca"
+)
 
 // writeFiles writes each bot's files of files, with the CA the gateway
 // answers for it, and removes every other bot's files in the gateway's
-// folder.
+// folder. Where one was not written it takes the mark of the lists of
+// model keys back.
 func (g *Gateway) writeFiles(ctx context.Context, files map[string]*botFiles) error {
+	if err := g.writeEach(ctx, files); err != nil {
+		return errors.Join(err, egresssocket.UnmarkModelsListed(g.dir))
+	}
+	return nil
+}
+
+// writeEach is writeFiles without the mark.
+func (g *Gateway) writeEach(ctx context.Context, files map[string]*botFiles) error {
+	ctx, cancel := context.WithTimeout(ctx, g.limit)
+	defer cancel()
 	keep := map[string]bool{}
 	var failed []error
 	for bot, f := range files {
 		for _, path := range []string{egresssocket.HostsFile(g.dir, bot), egresssocket.ModelsFile(g.dir, bot), egresssocket.CAFile(g.dir, bot)} {
 			keep[filepath.Base(path)] = true
 		}
+		if f.of != "" {
+			keep[filepath.Base(egresssocket.LLM(g.dir, bot))] = true
+			failed = append(failed, linkLLM(g.dir, bot, f.of))
+		}
 		failed = append(failed, egresssocket.WriteHosts(g.dir, bot, f.hosts), egresssocket.WriteModels(g.dir, bot, f.models),
 			g.writeCA(ctx, bot))
 	}
+	failed = append(failed, g.removeLinks(keep), g.removeFiles(func(name string) bool {
+		return !keep[name] && slices.ContainsFunc(botFileSuffixes, func(s string) bool { return strings.HasSuffix(name, s) })
+	}))
+	return errors.Join(failed...)
+}
+
+// linkLLM makes bot's LLM socket in dir a link to that of the bot of.
+func linkLLM(dir, bot, of string) error {
+	path, target := egresssocket.LLM(dir, bot), filepath.Base(egresssocket.LLM(dir, of))
+	if at, err := os.Readlink(path); err == nil && at == target {
+		return nil
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return os.Symlink(target, path)
+}
+
+// removeLinks removes each link of linkLLM that keep does not name.
+func (g *Gateway) removeLinks(keep map[string]bool) error {
 	entries, err := os.ReadDir(egresssocket.Sockets(g.dir))
 	if err != nil {
-		return errors.Join(append(failed, err)...)
+		return err
 	}
+	links := map[string]bool{}
 	for _, e := range entries {
-		if keep[e.Name()] || !slices.ContainsFunc(botFileSuffixes, func(s string) bool { return strings.HasSuffix(e.Name(), s) }) {
+		links[e.Name()] = e.Type() == fs.ModeSymlink && !keep[e.Name()]
+	}
+	return g.removeFiles(func(name string) bool { return links[name] })
+}
+
+// removeFiles removes each file of the gateway's sockets' folder whose
+// name gone picks.
+func (g *Gateway) removeFiles(gone func(name string) bool) error {
+	entries, err := os.ReadDir(egresssocket.Sockets(g.dir))
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, e := range entries {
+		if !gone(e.Name()) {
 			continue
 		}
 		if err := os.Remove(filepath.Join(egresssocket.Sockets(g.dir), e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -381,10 +767,26 @@ func called(err error) error {
 	}
 	var answered *egressapi.Error
 	if errors.As(err, &answered) && answered.Status < 500 {
-		return errorx.Wrap(ErrRefused, answered.Error())
+		return errorx.Wrap(ErrRefused, unquoted(answered.Error()))
+	}
+	// The address of a call and of its socket name the owner's folder.
+	var call *url.Error
+	if errors.As(err, &call) {
+		err = call.Err
+	}
+	var dial *net.OpError
+	if errors.As(err, &dial) {
+		err = dial.Err
 	}
 	return errorx.Wrap(ErrUnreachable, err.Error())
 }
+
+// quoted is a value the gateway's check quotes, or the path of a socket.
+var quoted = regexp.MustCompile(`"[^"]*"|/[^ ,]*`)
+
+// unquoted is message without the owner's sites and paths in it, as it
+// goes to the log.
+func unquoted(message string) string { return quoted.ReplaceAllString(message, "…") }
 
 // errorOf names what failed in a step of the gateway's start.
 func errorOf(step string, err error) error {

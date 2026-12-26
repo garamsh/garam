@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
+import { Kind } from "./hub";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
 import { stubSettings } from "./stubSettings";
@@ -23,6 +24,7 @@ import {
   DeveloperOutcome,
   type Core,
   type DaemonStart,
+  DeleteStep,
   Fault,
   type Listing,
   ListingState,
@@ -59,6 +61,11 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     ...stubOrganization,
     ...stubCowork,
     ...stubRegisteredBots,
+    // A PC that has made a bot: one with none opens on naming its first
+    // and starts the service itself (FirstRun.test.tsx).
+    participants: async () => [
+      { id: "loa", kind: Kind.KindBot, name: "Loa", role: "", look: "" },
+    ],
     listBots: async () => listing,
     daemonStatus: async () => ({
       state: listing.state,
@@ -92,17 +99,46 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     onRegistrationEnded: () => () => {},
     accessTrouble: async () => [],
     onOpenChat: () => () => {},
+    onLinkOpened: () => () => {},
+    takeLink: async () => null,
     copy: async () => {},
     stop: async () => ({ afterCurrentUnsupported: false }),
-    start: async () => {},
+    start: async () => ({ notReconnected: false }),
     restart: async () => {},
-    deleteBot: async () => ({ deleted: true, afterCurrentUnsupported: false }),
+    deleteBot: async () => ({
+      deleted: true,
+      afterCurrentUnsupported: false,
+      trashUnavailable: false,
+      left: DeleteStep.$zero,
+      mounted: false,
+      kept: { keptBy: "", botRemoved: false },
+    }),
+    openBotFolders: async () => {},
+    leftFolders: async () => [],
+    checkDelete: async () => ({
+      tooOld: false,
+      trashUnavailable: false,
+      mounted: false,
+    }),
+    leftFolderSize: async () => 0,
+    removeLeftFolders: async () => ({
+      trashUnavailable: false,
+      mounted: false,
+    }),
     memory: async () => ({
       state: MemoryState.MemoryRead,
       lines: [],
       files: [],
     }),
     forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
+    screenTargets: async () => [],
+    takeOver: async () => {},
+    handBack: async () => {},
+    screenInput: async () => {},
+    clearProfile: async () => {},
+    screenActivity: async () => [],
+    stopScreens: async () => {},
+    watchScreen: async () => () => {},
     openLink: () => {},
     ...over,
   };
@@ -118,14 +154,12 @@ const press = (name: string) =>
     fireEvent.click(screen.getByRole("button", { name }));
   });
 
-test("says the service is down and that no work is lost", async () => {
-  expect(await show(coreOf(DOWN))).toBe("Bots on this PC aren’t running");
-  expect(screen.getByText(/no work is lost/)).toBeDefined();
-  expect(screen.queryByText(/connect: no such file/)).toBeNull();
-
-  await press("What happened?");
-
-  expect(screen.getByText("connect: no such file")).toBeDefined();
+test("says plainly the service is off and that nothing is lost, offering only turning it on", async () => {
+  expect(await show(coreOf(DOWN))).toBe("The bot service on this PC is off");
+  expect(screen.getByText(/Nothing is lost/)).toBeDefined();
+  expect(screen.getByRole("button", { name: "Turn it back on" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "What happened?" })).toBeNull();
+  expect(document.body.textContent).not.toContain("no such file");
 });
 
 test("starts the service and reads the place again", async () => {
@@ -135,10 +169,12 @@ test("starts the service and reads the place again", async () => {
     .mockResolvedValue(listing({}));
   await show(coreOf(DOWN, { listBots }));
 
-  await press("Start the service");
+  await press("Turn it back on");
 
-  // With the place read and no bot in it, the first run begins.
-  expect(await screen.findByText("Make your personal assistant")).toBeDefined();
+  // With the place read, the PC's bot's chat opens.
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Loa" }),
+  ).toBeDefined();
 });
 
 test.each<[DaemonStart, string]>([
@@ -158,7 +194,7 @@ test.each<[DaemonStart, string]>([
   const copy = vi.fn(async () => {});
   await show(coreOf(DOWN, { startService: async () => answer, copy }));
 
-  await press("Start the service");
+  await press("Turn it back on");
   await press("Copy");
 
   expect(screen.getByRole("alert").textContent).toBe(
@@ -196,14 +232,16 @@ test("asks before moving an earlier install's bots, and moves them", async () =>
     }),
   );
 
-  await press("Start the service");
+  await press("Turn it back on");
 
   expect(screen.getByText(/bots from an earlier install/)).toBeDefined();
   expect(moveSystemState).not.toHaveBeenCalled();
 
   await press("Move them");
 
-  expect(await screen.findByText("Make your personal assistant")).toBeDefined();
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Loa" }),
+  ).toBeDefined();
   expect(moveSystemState).toHaveBeenCalledOnce();
   expect(startLeavingSystemState).not.toHaveBeenCalled();
 });
@@ -224,7 +262,7 @@ test("says why the bots were not moved, and starts without them", async () => {
     }),
   );
 
-  await press("Start the service");
+  await press("Turn it back on");
   await press("Move them");
 
   expect(screen.getByRole("alert").textContent).toBe(
@@ -264,8 +302,10 @@ test("asks once to allow the account and reads the place again", async () => {
     />,
   );
 
-  // With the place read and no bot in it, the first run begins.
-  expect(await screen.findByText("Make your personal assistant")).toBeDefined();
+  // With the place read, the PC's bot's chat opens.
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Loa" }),
+  ).toBeDefined();
   expect(admit).toHaveBeenCalledTimes(1);
 });
 
@@ -356,7 +396,7 @@ test("says where a command could not be copied", async () => {
     }),
   );
 
-  await press("Start the service");
+  await press("Turn it back on");
   await press("Copy");
 
   expect(screen.getByRole("button", { name: "Couldn’t copy" })).toBeDefined();
@@ -393,6 +433,8 @@ test("opens the screen of the bot a notification names", async () => {
           origin: Origin.OriginFile,
           revision: "",
           role: "",
+          harness: "claude-code",
+          model: "",
           stopped: false,
           stopping: false,
           activity: { finished: [] },
@@ -401,6 +443,7 @@ test("opens the screen of the bot a notification names", async () => {
       ],
     }),
     {
+      participants: async () => [],
       onOpenBot: (callback) => {
         open = callback;
         return () => {};
@@ -412,7 +455,9 @@ test("opens the screen of the bot a notification names", async () => {
 
   act(() => open("tester"));
 
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("tester");
+  expect(
+    screen.getByRole("heading", { level: 1, name: "tester" }),
+  ).toBeDefined();
 });
 
 const inKorean = (view: ReactNode) =>
@@ -437,10 +482,10 @@ test("says the service is down, and why it did not start, in Korean", async () =
 
   expect(
     await screen.findByRole("heading", {
-      name: "이 PC의 봇이 실행되고 있지 않습니다",
+      name: "이 PC의 봇 서비스가 꺼져 있습니다",
     }),
   ).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "서비스 시작" }));
+  fireEvent.click(screen.getByRole("button", { name: "다시 켜기" }));
   expect((await screen.findByRole("alert")).textContent).toBe(
     "비밀번호가 받아들여지지 않았습니다. 터미널에서 직접 시작할 수 있습니다:",
   );
@@ -468,7 +513,7 @@ test("says an account that is not allowed, in Korean", async () => {
     "계정을 허용하지 못했습니다: x.",
   );
   expect(screen.getByRole("button", { name: "다시 시도" })).toBeDefined();
-  expect(screen.getByText("무슨 일이 있었나요?")).toBeDefined();
+  expect(screen.getByText("무슨 일이 있었습니까?")).toBeDefined();
   expect(screen.getByText(/mira 계정을 허용해 주세요/)).toBeDefined();
 });
 

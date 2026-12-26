@@ -8,22 +8,39 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
-// labelBotName is the label that names the Bot a workspace is of.
-const labelBotName = "bot.garam.sh/bot-name"
+// LabelBotName is the label that names the Bot a workspace is of.
+const LabelBotName = "bot.garam.sh/bot-name"
 
-// LabelAccount is the label of a claude-code workspace's spec that names the Claude account the
-// daemon chose for it: a folder of Config.ClaudeAccounts, or DefaultAccount for Config.LoginDir (bot
-// ADR 0077). A spec without it is the default account's.
+// LabelAccount is the label of a workspace's spec that names the engine account the daemon chose for
+// it, whose login folder it is shown (bot ADR 0109). A spec without it is given no login.
 const LabelAccount = "bot.garam.sh/engine-account"
 
-// DefaultAccount is the account that is the PC's own Claude folder.
+// LabelConfined is the label of a workspace's spec whose Bot is confined (interface 1's CONF-1): it
+// reaches the engine's WorkHosts and what the spec's egress names, and no other host.
+const LabelConfined = "bot.garam.sh/confined"
+
+// LabelEngineHosts is the label of a workspace's spec that reaches the Hosts of its engine's profile with no
+// login: its model is the engine's own and needs none.
+const LabelEngineHosts = "bot.garam.sh/engine-hosts"
+
+// DefaultAccount is the account every engine with accounts has.
 const DefaultAccount = "default"
 
 // SwitchAccount moves the claude-code workspaces of the Bot bot to the Claude account id, so their
-// next start binds that account's folder (bot ADR 0077 decision 4). It answers how many workspaces it
-// moved. Another engine has one login folder, the PC's own, and no account to switch to.
+// next start binds that account's login folder. It answers how many workspaces it moved. Another engine has one
+// account, and none to switch to.
 func (p *Provider) SwitchAccount(ctx context.Context, bot, id string) (int, error) {
 	return p.switchClaude(ctx, bot, id)
+}
+
+// loginStops tells the caller that the workspace, where it runs, is stopped over its login.
+func (p *Provider) loginStops(name v1alpha1.Name, bot string) {
+	p.mu.Lock()
+	runs := p.live[name] != nil
+	p.mu.Unlock()
+	if runs && bot != "" && p.cfg.LoginStops != nil {
+		p.cfg.LoginStops(bot)
+	}
 }
 
 // claudeSwitchGrace is how long a Claude workspace gets to end its work before its sandbox is killed
@@ -32,14 +49,12 @@ const claudeSwitchGrace = 10 * time.Second
 
 // switchClaude moves the Claude workspaces of the Bot bot, running or not, to the account id: it
 // rewrites the account label of each one's record and stops one that runs, so its next start binds
-// the folder of id. A folder is bound at start and the person's sign-in in it is Claude Code's, so
-// the daemon neither copies nor reads anything in it (bot ADR 0077 decision 4). It answers how many
-// workspaces it moved.
+// the login folder of id. It answers how many workspaces it moved.
 func (p *Provider) switchClaude(ctx context.Context, bot, id string) (int, error) {
-	if !p.claudeFolders() {
+	if p.cfg.Logins == "" {
 		return 0, nil
 	}
-	if _, err := p.claudeAccountFolder(id); err != nil {
+	if _, err := p.accountFolder(ClaudeHarness, id); err != nil {
 		return 0, err
 	}
 	p.mu.Lock()
@@ -76,10 +91,8 @@ func (p *Provider) moveClaude(ctx context.Context, name v1alpha1.Name, bot, id s
 		return false, err
 	}
 	have := rec.Spec.Labels[LabelAccount]
-	if have == "" {
-		have = DefaultAccount
-	}
-	if p.engine(rec.Spec) != nil || rec.Spec.Labels[labelBotName] != bot || have == id {
+	// One whose label names no account runs on no login, and is given none here.
+	if have == "" || p.engine(rec.Spec) != nil || rec.Spec.Labels[LabelBotName] != bot || have == id {
 		p.mu.Unlock()
 		return false, nil
 	}
@@ -94,6 +107,7 @@ func (p *Provider) moveClaude(ctx context.Context, name v1alpha1.Name, bot, id s
 	if err != nil {
 		return false, err
 	}
+	p.loginStops(name, bot)
 	if _, err := p.Stop(ctx, name, claudeSwitchGrace); err != nil {
 		return false, err
 	}

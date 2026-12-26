@@ -3,16 +3,22 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 	botkube "github.com/garamsh/garam/bot/operator/internal/bottoken/kube"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
+	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
@@ -27,6 +33,38 @@ type brokerEnv struct {
 	garamURL string
 	garam    *http.Client
 	log      *slog.Logger
+	// record is the cluster's record, which a Bot's GRN is built under where garam sent none.
+	record string
+	// delegation answers the services the Bots' declarations name.
+	delegation tokenbroker.Delegator
+	// ownAudience answers whether a service of the cluster's own accepts an audience.
+	ownAudience func(ctx context.Context, audience string) (bool, error)
+}
+
+// The ways the connector proves its workload to garam (interface 4's WID-5), and where the projected
+// ServiceAccount token is mounted by default.
+const (
+	workloadProofKubernetes  = "kubernetes"
+	workloadProofSPIFFE      = "spiffe"
+	defaultWorkloadProofFile = "/var/run/secrets/garam/workload-identity/token"
+)
+
+// workloadProof reads --workload-proof: how the workload is proved at garam's delegation exchange. It
+// refuses a proof that is neither of the two ways.
+func workloadProof(o options) (machinetoken.WorkloadProof, error) {
+	file := o.workloadProofFile
+	if file == "" {
+		file = defaultWorkloadProofFile
+	}
+	switch o.workloadProof {
+	case workloadProofKubernetes, "":
+		return machinetoken.KubernetesProof(file), nil
+	case workloadProofSPIFFE:
+		return machinetoken.SPIFFEProof(file), nil
+	default:
+		return nil, fmt.Errorf("--workload-proof is %q, and must be %s or %s",
+			o.workloadProof, workloadProofKubernetes, workloadProofSPIFFE)
+	}
 }
 
 // tokenBrokerSenders reads --token-broker-senders, which the broker serves only where garam is on, as it
@@ -53,7 +91,7 @@ func tokenBrokerCA(o options, garamOn bool) (botkube.GatewayTrust, error) {
 		return botkube.GatewayTrust{}, err
 	}
 	trust := botkube.GatewayTrust{
-		Namespaces: watchedNamespaces(o.tokenBrokerCANamespaces), Name: o.tokenBrokerCAConfigMap,
+		Namespaces: commaList(o.tokenBrokerCANamespaces), Name: o.tokenBrokerCAConfigMap,
 	}
 	if err := trust.Check(o.releaseNamespace, senders); err != nil {
 		return botkube.GatewayTrust{}, err
@@ -64,19 +102,70 @@ func tokenBrokerCA(o options, garamOn bool) (botkube.GatewayTrust, error) {
 // tokenBroker serves the app connection token broker (garam root ADR-0344) to the egress gateways
 // senders names, for the agent-sandbox place's workspaces alone: the Pod place's leave by no gateway.
 func tokenBroker(o options, w workspaceOptions, env brokerEnv, senders []string) *tokenbroker.Broker {
-	declarations := env.declarations
 	return tokenbroker.New(tokenbroker.Config{
-		Senders:   senders,
-		Audience:  o.tokenBrokerAudience,
-		Reviews:   tokenbroker.KubeReviewer{Kube: env.kube},
-		Workspace: brokerWorkspace(env.dynamic, w.sandboxNamespace, env.release),
-		Bot: func(namespace, name string) (string, string, bool) {
-			applied, ok := declarations.Bot(namespace, name)
-			return applied.DeclarationID, applied.UID, ok
-		},
-		Garam: tokenbroker.HTTPGaram{BaseURL: env.garamURL, Client: env.garam},
-		Log:   env.log,
+		Senders:     senders,
+		Audience:    o.tokenBrokerAudience,
+		Reviews:     tokenbroker.KubeReviewer{Kube: env.kube},
+		Workspace:   brokerWorkspace(env.dynamic, w.sandboxNamespace, env.release),
+		Bot:         brokerBots(env.declarations, env.record),
+		Garam:       tokenbroker.HTTPGaram{BaseURL: env.garamURL, Client: env.garam},
+		Delegation:  env.delegation,
+		OwnAudience: env.ownAudience,
+		Log:         env.log,
 	})
+}
+
+// brokerBots answers the Bot at namespace/name this record applied, with the services the declaration garam
+// sent names. A Bot garam sent no GRN for has the one built from its declaration's identifier.
+func brokerBots(declarations declaration.Service, record string) func(namespace, name string) (tokenbroker.Bot, bool) {
+	return func(namespace, name string) (tokenbroker.Bot, bool) {
+		applied, ok := declarations.Bot(namespace, name)
+		if !ok {
+			return tokenbroker.Bot{}, false
+		}
+		grn := applied.GRN
+		if grn == "" {
+			derived, err := bottoken.BotGRN(record, applied.DeclarationID)
+			if err != nil {
+				return tokenbroker.Bot{}, false
+			}
+			grn = string(derived)
+		}
+		return tokenbroker.Bot{DeclarationID: applied.DeclarationID, GRN: grn, UID: applied.UID,
+			Services: servicesOf(applied.Services)}, true
+	}
+}
+
+// servicesOf are the services a declaration garam sent names, each at the hosts the workspace's connection
+// for it names.
+func servicesOf(declared []botv1.ServicePermission) map[string]tokenbroker.Service {
+	services := make(map[string]tokenbroker.Service, len(declared))
+	for _, service := range declared {
+		services[service.Name] = tokenbroker.Service{
+			Audience: service.Audience, Scope: service.Scope, Hosts: workspaceaccess.ServiceHosts(service.Server),
+		}
+	}
+	return services
+}
+
+// serviceAudiences are the audiences no Bot's service may name (interface 1 SVC-2): the place's, garam's own,
+// and those the connector's other endpoints and the node API accept.
+func serviceAudiences(o options) []string {
+	place := placeAudiences(o.workspaces, workspaceEnv{botTokenAudience: o.botTokenAudience})
+	all := append(place, o.garamAudience, o.tokenBrokerAudience, o.usageAudience, o.workspaces.sandboxNodeAudience)
+	return slices.DeleteFunc(all, func(audience string) bool { return audience == "" })
+}
+
+// ownAudiences answers whether a service of the cluster's own accepts an audience: one of own, or the API
+// server's ServiceAccount issuer, as keys read it.
+func ownAudiences(own []string, keys bottoken.Keys) func(ctx context.Context, audience string) (bool, error) {
+	return func(ctx context.Context, audience string) (bool, error) {
+		issuer, err := keys.Keys(ctx)
+		if err != nil {
+			return false, fmt.Errorf("read the API server's issuer: %w", err)
+		}
+		return ownaudience.Holds(own, issuer.URL, audience), nil
+	}
 }
 
 // brokerWorkspace answers the Bot a Sandbox of the agent-sandbox place runs, where its labels name this

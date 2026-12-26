@@ -11,8 +11,10 @@ import (
 
 const (
 	// limitBurst is how many exchanges one Bot's calls may make with garam at once, and limitEvery how
-	// often one more is allowed after them. A process makes at most three in each renewal, about every
-	// 40 minutes: one for garam's nonce, one with it, and one again where the nonce changed between.
+	// often one more is allowed after them. A process makes one exchange in each renewal, which it starts
+	// two thirds into its token's life: the connector answers the nonce itself, asking garam nothing. A
+	// restart or a refused call adds its own, so five at once and one more every 30 seconds leave a Bot
+	// room to recover.
 	limitBurst = 5
 	limitEvery = 30 * time.Second
 )

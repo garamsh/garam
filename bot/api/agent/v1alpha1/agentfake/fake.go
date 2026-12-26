@@ -41,6 +41,17 @@ const SubagentText = "conformance: run a subagent"
 // SubagentSaid is what the subagent of SubagentText says, which is no part of the task's answer.
 const SubagentSaid = "the subagent's own words"
 
+// UsageText is the input of a task whose harness says how much of its account's five-hour limit is used
+// (USE-1): UsagePercent.
+const UsageText = "conformance: say the usage"
+
+// Suggestion is what the harness suggests after the answer of a task that asks for a suggestion
+// (SUGG-1).
+const Suggestion = "run the tests"
+
+// UsagePercent is what UsageText's harness says is used, in percent.
+const UsagePercent = 42.0
+
 // Harness is the name Info answers.
 const Harness = "agentfake"
 
@@ -52,6 +63,8 @@ type Adapter struct {
 
 	mu      sync.Mutex
 	session *session
+	// conversations are the conversations a task named, which outlive a session (CONV-1).
+	conversations map[string]bool
 	// changed is closed and replaced whenever an event is added, waking every events read.
 	changed chan struct{}
 }
@@ -210,6 +223,8 @@ func (a *Adapter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.postTask(w, r, parts[1])
 	case len(parts) == 5 && parts[0] == "sessions" && parts[2] == "tasks" && parts[4] == "stop" && r.Method == http.MethodPost:
 		a.stopTask(w, parts[1], parts[3])
+	case len(parts) == 5 && parts[0] == "sessions" && parts[2] == "conversations" && parts[4] == "forget" && r.Method == http.MethodPost:
+		a.forget(w, parts[1], parts[3])
 	case len(parts) == 3 && parts[0] == "sessions" && parts[2] == "events" && r.Method == http.MethodGet:
 		a.events(w, r, parts[1])
 	default:
@@ -285,6 +300,10 @@ func (a *Adapter) postTask(w http.ResponseWriter, r *http.Request, id string) {
 	if s == nil {
 		return
 	}
+	if s.spec.Home == nil && task.Conversation != "" {
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, "a task names a conversation and the session has no home")
+		return
+	}
 	if earlier, ok := s.tasks[task.ID]; ok {
 		if !earlier.Same(task) {
 			refuse(w, http.StatusConflict, v1alpha1.CodeConflict, "task "+task.ID+" holds another body")
@@ -306,28 +325,38 @@ func (a *Adapter) postTask(w http.ResponseWriter, r *http.Request, id string) {
 		texts = append(texts, in.Text)
 	}
 	text := strings.Join(texts, "\n")
+	if c := task.Conversation; c != "" && !a.conversations[c] {
+		if a.conversations == nil {
+			a.conversations = map[string]bool{}
+		}
+		a.conversations[c] = true
+		a.add(s, v1alpha1.Event{Task: task.ID, Type: v1alpha1.EventConversationStarted})
+	}
 	if (a.model != nil || a.tools != nil) && text != HoldText {
 		// The task runs while its calls are made, outside the lock, as a harness's turn does.
 		s.running = task.ID
-		go a.work(s, task.ID, text)
+		go a.work(s, task.ID, text, task.Suggest)
 		w.WriteHeader(http.StatusAccepted)
 		return
 	}
 	if text == SubagentText {
 		a.subagent(s, task.ID)
 	}
+	if text == UsageText {
+		a.usage(s, task.ID)
+	}
 	a.add(s, v1alpha1.Event{Task: task.ID, Type: v1alpha1.EventMessage, Text: text})
 	if text == HoldText {
 		s.running = task.ID
 	} else {
-		a.add(s, v1alpha1.Event{Task: task.ID, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeCompleted})
+		a.completed(s, task.ID, task.Suggest)
 	}
 	w.WriteHeader(http.StatusAccepted)
 }
 
 // work makes task's model call and its tool calls, then ends the task, unless it was stopped or its
 // session ended meanwhile.
-func (a *Adapter) work(s *session, task, text string) {
+func (a *Adapter) work(s *session, task, text string, suggest bool) {
 	var err error
 	if a.model != nil && !s.spec.Model.UserLogin {
 		err = a.model.call(s.spec.Model)
@@ -343,6 +372,11 @@ func (a *Adapter) work(s *session, task, text string) {
 		return
 	}
 	s.running = ""
+	for _, tool := range s.spec.Tools {
+		if err == nil && a.tools != nil {
+			a.serverCall(s, task, tool.Name)
+		}
+	}
 	if text == BuiltinToolText {
 		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: "call-1", Name: "Bash"}})
 		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "call-1"}})
@@ -350,12 +384,32 @@ func (a *Adapter) work(s *session, task, text string) {
 	if text == SubagentText {
 		a.subagent(s, task)
 	}
+	if text == UsageText {
+		a.usage(s, task)
+	}
 	if err != nil {
-		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeFailed})
+		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeFailed, Reason: err.Error()})
 		return
 	}
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventMessage, Text: text})
+	a.completed(s, task, suggest)
+}
+
+// completed ends task as completed, with the suggestion before it where it asked for one. a.mu is
+// held.
+func (a *Adapter) completed(s *session, task string, suggest bool) {
+	if suggest {
+		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventSuggestion, Text: Suggestion})
+	}
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeCompleted})
+}
+
+// serverCall adds the events of a call of the server's tool echo to task (STEP-1). a.mu is held.
+func (a *Adapter) serverCall(s *session, task, server string) {
+	id := "call-" + server
+	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: id, Tool: server, Name: "echo", Kind: v1alpha1.ToolKindOther, Server: true, Title: "Echo"}})
+	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolUpdate, Update: &v1alpha1.ToolUpdate{ID: id, Input: json.RawMessage(`{"text":"ready"}`)}})
+	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: id, Output: "ready"}})
 }
 
 // subagent adds the events of SubagentText's subagent to task (SUB-1). a.mu is held.
@@ -365,6 +419,34 @@ func (a *Adapter) subagent(s *session, task string) {
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "call-grep"}, Parent: "call-sub"})
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventMessage, Text: SubagentSaid, Parent: "call-sub"})
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "call-sub"}})
+}
+
+// usage adds the usage event of UsageText to task (USE-1). a.mu is held.
+func (a *Adapter) usage(s *session, task string) {
+	used := UsagePercent
+	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventUsage, Usage: &v1alpha1.Usage{
+		Limits: []v1alpha1.UsageLimit{{Window: v1alpha1.UsageFiveHour, Percent: &used}},
+	}})
+}
+
+// forget drops a conversation, so its next task starts it anew (CONV-3).
+func (a *Adapter) forget(w http.ResponseWriter, id, conversation string) {
+	if err := v1alpha1.CheckConversation(conversation); err != nil {
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, err.Error())
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	s := a.find(w, id)
+	if s == nil {
+		return
+	}
+	if s.running != "" {
+		refuse(w, http.StatusConflict, v1alpha1.CodeBusy, "task "+s.running+" runs")
+		return
+	}
+	delete(a.conversations, conversation)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *Adapter) stopTask(w http.ResponseWriter, id, task string) {
@@ -399,11 +481,7 @@ func (a *Adapter) events(w http.ResponseWriter, r *http.Request, id string) {
 			a.mu.Unlock()
 			return
 		}
-		page := v1alpha1.EventPage{Events: []v1alpha1.Event{}, Next: after}
-		if after < uint64(len(s.events)) {
-			page.Events = append(page.Events, s.events[after:]...)
-			page.Next = uint64(len(s.events))
-		}
+		page := v1alpha1.PageAfter(s.events, after)
 		changed := a.changed
 		a.mu.Unlock()
 		if len(page.Events) > 0 || wait == 0 {
@@ -449,8 +527,10 @@ func (a *Adapter) find(w http.ResponseWriter, id string) *session {
 
 // add numbers e and appends it to s's events. The caller holds a.mu.
 func (a *Adapter) add(s *session, e v1alpha1.Event) {
-	e.Seq = uint64(len(s.events)) + 1
-	s.events = append(s.events, e)
+	for _, e := range v1alpha1.Fit(e) {
+		e.Seq = uint64(len(s.events)) + 1
+		s.events = append(s.events, e)
+	}
 	a.wake()
 }
 
@@ -465,7 +545,7 @@ func (s *session) answer() v1alpha1.Session {
 		state = v1alpha1.SessionWorking
 	}
 
-	return v1alpha1.Session{ID: s.id, Spec: s.spec, State: state, Task: s.running}
+	return v1alpha1.Session{ID: s.id, Spec: s.spec, State: state, Task: s.running, ResultDirs: []string{"/workspace/.results"}}
 }
 
 // decode reads the body into v, refusing a member v does not name, or answers 400 and reports
@@ -488,7 +568,9 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 func answer(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
+	encoder := json.NewEncoder(w)
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(body)
 }
 
 func refuse(w http.ResponseWriter, status int, code v1alpha1.Code, message string) {

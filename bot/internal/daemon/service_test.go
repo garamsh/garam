@@ -195,6 +195,6 @@ func TestPlace_AnswersDeveloperModeAsTheDaemonWasStarted(t *testing.T) {
 	assert.False(t, newFixture(t).start(t).Place().DeveloperMode, "off unless the daemon was started in it (PLACE-2)")
 
 	f := newFixture(t)
-	f.opts.DeveloperMode = true
+	f.opts.UnsandboxedProvider = "host-sandbox"
 	assert.True(t, f.start(t).Place().DeveloperMode)
 }

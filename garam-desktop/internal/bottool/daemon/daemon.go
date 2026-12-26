@@ -1,7 +1,8 @@
 // Package daemon carries the hub's tools over interface 12 release
 // 0.6.0: it puts each bot's list on its hub entry, takes the bots'
 // calls of them and answers each (bot ADR 0061, ADR-0219 decision 8,
-// ADR-0223).
+// ADR-0223). Each list carries who the bot is, which a daemon of
+// release 0.27.0 tells its harness (ADR-0386).
 package daemon
 
 import (
@@ -9,10 +10,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/bot/api/tasktool"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -33,8 +37,9 @@ const (
 const republishEvery = time.Minute
 
 // checkEvery is how often the server reads which connectors each bot
-// is given, and puts the lists again where it changed, so that a bot's
-// next task lists a connector given to it a moment before.
+// is given and what each participant is named, and puts the lists again
+// where either changed, so that a bot's next task lists a connector
+// given to it, and is told a name or role changed, a moment before.
 const checkEvery = 2 * time.Second
 
 // Client is the daemon's routes the server uses. place.Client is it.
@@ -43,6 +48,7 @@ type Client interface {
 	DeclareHub(ctx context.Context, bot string) error
 	ToolCalls(ctx context.Context, wait time.Duration) ([]v1alpha1.ToolCall, error)
 	AnswerToolCall(ctx context.Context, id string, answer v1alpha1.ToolAnswer) error
+	HandOverToolCalls(ctx context.Context) error
 }
 
 // Participants is the bots whose entry is put the list.
@@ -51,30 +57,69 @@ type Participants interface {
 	List(ctx context.Context) ([]participant.Participant, error)
 }
 
+// Errands answers the calls of the bots that do errands, which have the
+// tools of their errand and none of the hub's. errand.Service is it.
+type Errands interface {
+	Holds(ctx context.Context, bot string) (bool, error)
+	Call(ctx context.Context, bot, task, name string, arguments json.RawMessage) (hubtool.Answer, error)
+}
+
+// Outside admits the calls of the confined Bots that do the requests
+// from outside, which are made as the owner's bot they work for.
+// outside.Service is it.
+type Outside interface {
+	Admit(ctx context.Context, bot, task, name string) (owner string, confined bool, err error)
+}
+
+// Option sets what New is not given positionally.
+type Option func(*Server)
+
+// WithErrands has the calls of an errand's bot answered by errands.
+func WithErrands(errands Errands) Option { return func(s *Server) { s.errands = errands } }
+
+// WithOutside has the calls of a request's confined Bot admitted by
+// outside.
+func WithOutside(outside Outside) Option { return func(s *Server) { s.outside = outside } }
+
 // Server serves the hub's tools to the bots at the daemon.
 type Server struct {
+	errands      Errands
+	outside      Outside
 	tools        bottool.Service
 	participants Participants
 	client       Client
 	sleep        place.Sleep
 	republish    time.Duration
 	check        time.Duration
+	hand         hand
 }
 
 // New returns the Server of tools, which puts each bot's list on the
 // hub entry of participants' bots, over client, pacing itself by sleep.
-func New(tools bottool.Service, participants Participants, client Client, sleep place.Sleep) *Server {
-	return &Server{
+func New(tools bottool.Service, participants Participants, client Client, sleep place.Sleep, opts ...Option) *Server {
+	s := &Server{
 		tools: tools, participants: participants, client: client, sleep: sleep,
 		republish: republishEvery, check: checkEvery,
 	}
+	s.hand.cut, s.hand.cutAll = context.WithCancel(context.Background())
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
-// published is how putting the lists ended: the connectors each bot was
-// given, which the lists followed, and what failed.
+// published is how putting the lists ended: what the lists followed,
+// and what failed.
 type published struct {
+	followed followed
+	err      error
+}
+
+// followed is what a putting of the lists read: the connectors each bot
+// was given and the participants' names and roles.
+type followed struct {
 	given bottool.Given
-	err   error
+	named string
 }
 
 // Run serves until ctx ends: it keeps a poll of calls waiting and
@@ -92,22 +137,22 @@ func (s *Server) Run(ctx context.Context, failed func(error)) {
 	publishing, stale := false, false
 	// due is when the lists are put next; the zero time is now.
 	var due, checked time.Time
-	var given bottool.Given
-	for ctx.Err() == nil {
+	var last followed
+	for s.hand.serves(ctx) {
 		select {
 		case p := <-done:
 			publishing = false
-			due, given = s.settle(ctx, p, failed)
+			due, last = s.settle(ctx, p, failed)
 			if stale {
 				due, stale = time.Time{}, false
 			}
 		default:
 		}
-		if !publishing && s.due(ctx, due, &checked, given, failed) {
+		if !publishing && s.due(ctx, due, &checked, last, failed) {
 			publishing = true
 			running.Go(func() { done <- s.publish(ctx) })
 		}
-		calls, err := s.client.ToolCalls(ctx, min(v1alpha1.MaxToolCallsWait*time.Second, s.republish, s.check))
+		err := s.poll(ctx, min(v1alpha1.MaxToolCallsWait*time.Second, s.republish, s.check), failed)
 		if err != nil {
 			if ctx.Err() != nil {
 				return
@@ -124,34 +169,47 @@ func (s *Server) Run(ctx context.Context, failed func(error)) {
 			}
 			continue
 		}
-		for _, call := range calls {
-			running.Go(func() {
-				if err := s.answer(ctx, call); err != nil && ctx.Err() == nil {
-					failed(err)
-				}
-			})
-		}
 	}
+	s.hand.calls.Wait()
 }
 
-// settle answers when the lists are put next, after p, and the
-// connectors they followed, reporting what failed but a daemon that
-// cannot serve them now.
-func (s *Server) settle(ctx context.Context, p published, failed func(error)) (time.Time, bottool.Given) {
+// poll takes the calls that wait and answers each beside the next poll.
+// It takes none while the tools are handed over.
+func (s *Server) poll(ctx context.Context, wait time.Duration, failed func(error)) error {
+	s.hand.polls.Lock()
+	defer s.hand.polls.Unlock()
+	if s.hand.over() != nil {
+		return nil
+	}
+	calls, err := s.client.ToolCalls(ctx, wait)
+	for _, call := range calls {
+		s.hand.calls.Go(func() {
+			if err := s.answer(ctx, call); err != nil && ctx.Err() == nil {
+				failed(err)
+			}
+		})
+	}
+	return err
+}
+
+// settle answers when the lists are put next, after p, and what they
+// followed, reporting what failed but a daemon that cannot serve them
+// now.
+func (s *Server) settle(ctx context.Context, p published, failed func(error)) (time.Time, followed) {
 	if wait, waits := pause(p.err); waits {
-		return time.Now().Add(wait), p.given
+		return time.Now().Add(wait), p.followed
 	}
 	if p.err != nil && ctx.Err() == nil {
 		failed(p.err)
 	}
-	return time.Now().Add(s.republish), p.given
+	return time.Now().Add(s.republish), p.followed
 }
 
 // due reports whether the lists are to be put now: their time has come,
-// or the connectors a bot is given, read where checked is s.check ago,
-// are no longer those they followed.
+// or the connectors a bot is given or a participant's name or role,
+// read where checked is s.check ago, are no longer those they followed.
 func (s *Server) due(
-	ctx context.Context, due time.Time, checked *time.Time, given bottool.Given, failed func(error),
+	ctx context.Context, due time.Time, checked *time.Time, last followed, failed func(error),
 ) bool {
 	if !time.Now().Before(due) {
 		return true
@@ -167,7 +225,14 @@ func (s *Server) due(
 		}
 		return false
 	}
-	return !now.Equal(given)
+	all, err := s.participants.List(ctx)
+	if err != nil {
+		if ctx.Err() == nil {
+			failed(fmt.Errorf("read the participants: %w", err))
+		}
+		return false
+	}
+	return !now.Equal(last.given) || named(all) != last.named
 }
 
 // pause says how long to wait for a daemon that cannot serve the tools
@@ -199,13 +264,14 @@ func (s *Server) publish(ctx context.Context) published {
 	if err != nil {
 		return published{err: err}
 	}
-	p := published{given: lists.Given()}
+	p := published{followed: followed{given: lists.Given(), named: named(all)}}
 	failures := []error{lists.Unlisted()}
 	for _, b := range all {
 		if b.Kind != participant.KindBot {
 			continue
 		}
 		list, left := fit(lists.For(b.ID))
+		list.Instructions = instructions(b, ownerName(all), list.Tools)
 		if left > 0 {
 			failures = append(failures, fmt.Errorf(
 				"%s's tool list leaves out %d tools the daemon does not take: a name or a schema it refuses, "+
@@ -225,6 +291,38 @@ func (s *Server) publish(ctx context.Context) published {
 	}
 	p.err = errors.Join(failures...)
 	return p
+}
+
+// instructions is who b is, whose it is and the tools listed, for its
+// harness (ADR-0386).
+func instructions(b participant.Participant, owner string, listed []v1alpha1.Tool) string {
+	names := make([]string, 0, len(listed))
+	for _, t := range listed {
+		names = append(names, t.Name)
+	}
+	return tasktool.Instructions(tasktool.Identity{
+		Name: b.Name, Role: b.Role, Owner: owner, RunsOn: tasktool.ThisPC,
+	}, names)
+}
+
+// ownerName is the name of the owner among all.
+func ownerName(all []participant.Participant) string {
+	for _, p := range all {
+		if p.ID == participant.OwnerID {
+			return p.Name
+		}
+	}
+	return ""
+}
+
+// named is every value of all the instructions name, so a change of
+// one is put at once.
+func named(all []participant.Participant) string {
+	var b strings.Builder
+	for _, p := range all {
+		fmt.Fprintf(&b, "%q%q%q", p.ID, p.Name, p.Role)
+	}
+	return b.String()
 }
 
 // put puts list on the bot's hub entry, declaring the entry where the
@@ -253,7 +351,9 @@ func fit(tools []bottool.Tool) (v1alpha1.ToolList, int) {
 	named := map[string]bool{}
 	size, left := listOverhead, 0
 	for _, t := range tools {
-		tool := v1alpha1.Tool{Name: t.Name, Description: t.Description, InputSchema: t.Schema}
+		tool := v1alpha1.Tool{
+			Name: t.Name, Description: t.Description, InputSchema: t.Schema, Annotations: t.Annotations,
+		}
 		data, err := json.Marshal(tool)
 		if err != nil || named[tool.Name] || len(list.Tools) == v1alpha1.MaxTools ||
 			size+len(data)+1 > v1alpha1.MaxBody ||
@@ -273,18 +373,46 @@ func fit(tools []bottool.Tool) (v1alpha1.ToolList, int) {
 func (s *Server) answer(ctx context.Context, call v1alpha1.ToolCall) error {
 	ctx, cancel := context.WithDeadline(ctx, call.Deadline)
 	defer cancel()
-	var a bottool.Answer
-	if call.Tool != bottool.Entry {
-		a = bottool.Answer{Text: fmt.Sprintf("the hub serves no tools entry %q", call.Tool), Failed: true}
-	} else {
-		a = s.tools.Call(ctx, bottool.Call{Bot: call.Bot, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
-	}
-	err := s.client.AnswerToolCall(ctx, call.ID, toolAnswer(a))
+	err := s.client.AnswerToolCall(ctx, call.ID, toolAnswer(s.hand.unlessCut(ctx, func(ctx context.Context) bottool.Answer { return s.called(ctx, call) })))
 	// A call that ended before its answer is the harness's to retry.
 	if err != nil && !errors.Is(err, place.ErrNotFound) {
 		return fmt.Errorf("answer %s's call of %s: %w", call.Bot, call.Name, err)
 	}
 	return nil
+}
+
+// called does call. Whose a call is comes before what it calls: where
+// that cannot be told it is refused, so an errand's bot is never
+// answered as one of the owner's. A confined Bot's call is admitted
+// first, and then made as the owner's bot.
+func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Answer {
+	if call.Tool != bottool.Entry {
+		return bottool.Answer{Text: fmt.Sprintf("the hub serves no tools entry %q", call.Tool), Failed: true}
+	}
+	if s.errands != nil {
+		errand, err := s.errands.Holds(ctx, call.Bot)
+		if err != nil {
+			return bottool.Answer{Text: "the call cannot be answered now: try again in a while", Failed: true}
+		}
+		if errand {
+			a, err := s.errands.Call(ctx, call.Bot, call.Task, call.Name, call.Arguments)
+			if err != nil {
+				return bottool.Answer{Text: err.Error(), Failed: true}
+			}
+			return bottool.Answer{Text: a.Text, Structured: a.Structured}
+		}
+	}
+	bot := call.Bot
+	if s.outside != nil {
+		owner, confined, err := s.outside.Admit(ctx, call.Bot, call.Task, call.Name)
+		if err != nil {
+			return bottool.Answer{Text: err.Error(), Failed: true}
+		}
+		if confined {
+			bot = owner
+		}
+	}
+	return s.tools.Call(ctx, bottool.Call{Bot: bot, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
 }
 
 // toolAnswer is a as MCP's CallToolResult. An answer too large for the

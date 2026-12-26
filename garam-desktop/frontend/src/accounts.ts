@@ -1,0 +1,167 @@
+import { createContext, useContext } from "react";
+
+import type { Word } from "./messages.en";
+import type { AccountsAnswer, EngineAccount, LoginSession } from "./place";
+
+// The engines the app shows accounts of, in the screen's order, by the
+// names their makers give them. opencode has none: its bots run on a
+// model key alone (bot ADR 0138).
+export const ENGINES = [
+  { harness: "claude-code", name: "Claude" },
+  { harness: "codex", name: "Codex" },
+];
+
+// The engines the app signs in under Settings' AI accounts; the others
+// take the engine's own command.
+export const SIGNS_IN = ["claude-code", "codex"];
+
+export const engineName = (harness: string) =>
+  ENGINES.find((engine) => engine.harness === harness)?.name ?? harness;
+
+// The account a sign-in adds (ACCT-5).
+export const NEW_ACCOUNT = "new";
+
+// The engine the app adds further accounts of (ACCT-5).
+export const ADDS = "claude-code";
+
+// How often the accounts are read again: a sign-in is needed, or ends,
+// without the person having done anything here.
+export const ACCOUNTS_EVERY = 10_000;
+
+// One usage limit of an account, as the engine last reported it.
+export interface UsageLimit {
+  window: "fiveHour" | "week";
+  // The share used, 0 to 100, absent where the engine named none.
+  percent?: number;
+  // The engine refused a request on this limit.
+  limited?: boolean;
+  resetsAt?: string;
+  // When the engine said this.
+  asOf: string;
+}
+
+// An account as the screen draws it. A daemon that answers neither
+// member shows neither part.
+export type ShownAccount = Omit<EngineAccount, "usage"> & {
+  usage?: UsageLimit[];
+};
+
+// What the daemon calls the engine's own login until the engine named
+// its owner.
+const UNNAMED = "This PC's login";
+
+export const accountName = (
+  account: Pick<EngineAccount, "id" | "label">,
+  t: (word: Word) => string,
+) =>
+  account.id === "default" ? accountLabel(account.label, t) : account.label;
+
+// An account the daemon names by its label alone.
+export const accountLabel = (label: string, t: (word: Word) => string) =>
+  label === UNNAMED ? t("aiAccounts.ofPc") : label;
+
+// An account as the screen draws it. A window a later daemon adds has
+// no name here, so its limit is not drawn.
+export const shownAccount = (account: EngineAccount): ShownAccount => ({
+  ...account,
+  usage: account.usage?.flatMap(({ window, percent, resetsAt, ...rest }) =>
+    window === "fiveHour" || window === "week"
+      ? [
+          {
+            ...rest,
+            window,
+            percent: percent ?? undefined,
+            resetsAt: resetsAt ?? undefined,
+          },
+        ]
+      : [],
+  ),
+});
+
+// What the screen asks of a place that moves bots between accounts. A
+// Core without it shows no switch of either kind.
+export interface AccountSwitching {
+  // Has the engine's bots go on with the account once the answer each
+  // is giving ends.
+  use?(harness: string, account: string): Promise<AccountsAnswer>;
+  // Whether a reached limit moves on to the next account, and nothing
+  // where the place has no such switch.
+  auto(): Promise<boolean | undefined>;
+  setAuto(on: boolean): Promise<void>;
+  // Has a bot kept to accounts of its own run on the one in use.
+  follow?(bot: string): Promise<void>;
+}
+
+// An account nothing runs on until the person signs in to it. One the
+// daemon is not sure of (signIn "mayBeNeeded") is not asked for.
+export const needsSignIn = (account: EngineAccount) =>
+  account.signIn
+    ? account.signIn === "needed"
+    : account.state === "expired" || account.state === "missing";
+
+// Why a sign-in failed, in the app's own words: the daemon's message is
+// for its log and names what the person cannot act on (LOGIN-3).
+export const failedSignIn = (session: LoginSession): Word =>
+  session.reason === "codeRefused"
+    ? "claude.codeRefused"
+    : session.reason === "timedOut"
+      ? "claude.timedOut"
+      : "claude.failed";
+
+export interface EngineAccounts {
+  // Absent until the first answer.
+  answer?: AccountsAnswer;
+  // Why the latest read failed.
+  failure?: unknown;
+  // The latest change did not take. A read does not clear it.
+  changeFailed?: boolean;
+}
+
+// A sign-in under way for one of an engine's accounts.
+export interface SigningIn {
+  account: string;
+  session?: LoginSession;
+  // A code went to the session, so its failure is the code's.
+  sent: boolean;
+  // The latest code was not taken.
+  wrong: boolean;
+  // The sign-in did not happen, for a reason that is not a code.
+  failed: boolean;
+  // The code did not reach the session.
+  unsent?: boolean;
+  // A wrong code's session is being replaced, so its address is stale.
+  renewing?: boolean;
+}
+
+export interface Accounts {
+  engines: Record<string, EngineAccounts>;
+  // The account each waiting bot waits for a sign-in of (ACCT-6).
+  waiting: ReadonlyMap<string, { harness: string; account: string }>;
+  signing: Record<string, SigningIn>;
+  signIn: (harness: string, account: string) => void;
+  // Answers whether the code reached the session.
+  answerCode: (harness: string, code: string) => Promise<boolean>;
+  // Gives the sign-in up.
+  cancel: (harness: string) => void;
+  openAgain: (harness: string) => void;
+  // Runs a change that answers the accounts and keeps the answer.
+  change: (
+    harness: string,
+    call: () => Promise<AccountsAnswer>,
+  ) => Promise<void>;
+  refresh: () => void;
+}
+
+export const AccountsContext = createContext<Accounts>({
+  engines: {},
+  waiting: new Map(),
+  signing: {},
+  signIn: () => {},
+  answerCode: async () => true,
+  cancel: () => {},
+  openAgain: () => {},
+  change: async () => {},
+  refresh: () => {},
+});
+
+export const useAccounts = () => useContext(AccountsContext);

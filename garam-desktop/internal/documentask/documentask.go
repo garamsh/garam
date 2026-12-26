@@ -17,13 +17,16 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
 // Pages reads a page of the personal Cowork.
 type Pages interface {
-	Node(ctx context.Context, id string) (document.Node, error)
+	// Readable answers the page id, and whether it is a plain page
+	// outside the trash and the bots' memory.
+	Readable(ctx context.Context, id string) (page.Page, bool, error)
 }
 
 // Registrations says whether a bot of this PC is registered with an
@@ -35,7 +38,9 @@ type Registrations interface {
 
 // Chats sends the owner's chat to a bot with files attached.
 type Chats interface {
-	SendMessageWithFiles(ctx context.Context, bot, body string, files []message.Upload) (message.Message, error)
+	SendMessageWithFiles(
+		ctx context.Context, bot, body, repliedTo string, files []message.Upload,
+	) (message.Message, error)
 }
 
 // OrgReader reads an organization's page as a file, as the signed-in
@@ -102,17 +107,17 @@ func (s *Service) Ask(ctx context.Context, bot, id, question string) (message.Me
 	if strings.TrimSpace(question) == "" {
 		return message.Message{}, ErrEmptyQuestion
 	}
-	n, err := s.pages.Node(ctx, id)
+	p, plain, err := s.pages.Readable(ctx, id)
 	if err != nil {
 		return message.Message{}, err
 	}
-	if n.Type != document.NodePage || document.InTrash(n.Path) || document.InMemory(n.Path) {
+	if !plain {
 		return message.Message{}, ErrNotAPage
 	}
 	if err := s.allowed(ctx, bot); err != nil {
 		return message.Message{}, err
 	}
-	file, err := document.Export(n.Name, n.Body, document.ExportMarkdown)
+	file, err := document.Export(p.Title, p.Body, document.ExportMarkdown)
 	if err != nil {
 		return message.Message{}, err
 	}
@@ -194,7 +199,7 @@ func (s *Service) send(ctx context.Context, bot, question string, file document.
 	if len(file.Content) > message.MaxFileBytes {
 		return message.Message{}, message.ErrFiles
 	}
-	return s.chats.SendMessageWithFiles(ctx, bot, question, []message.Upload{{
+	return s.chats.SendMessageWithFiles(ctx, bot, question, "", []message.Upload{{
 		Name: file.Name, Type: file.MediaType, Data: []byte(file.Content),
 	}})
 }

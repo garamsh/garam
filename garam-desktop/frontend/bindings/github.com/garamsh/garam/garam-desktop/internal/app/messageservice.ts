@@ -17,14 +17,49 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as account$0 from "../account/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as ask$0 from "../ask/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as bottool$0 from "../bottool/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as message$0 from "../message/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
- * AnswerOwnerAsk answers the ask with one of its choices. Retry gives
- * the bot its task again; reply is the page's to open the chat for.
+ * AnswerCard answers the card id as the screen showed it at revision:
+ * action is accept, decline or cancel, pick the button pressed or words
+ * the owner's own, and said what the chat says of it. It answers the
+ * card as it then stands.
+ */
+export function AnswerCard(id: string, revision: string, action: string, pick: string, words: string, said: string): $CancellablePromise<ask$0.Card> {
+    return $Call.ByID(2195510506, id, revision, action, pick, words, said);
+}
+
+/**
+ * AnswerOrgCard answers the card id of the chat with bot, one on a
+ * cluster, as AnswerCard does a card of this PC's.
+ */
+export function AnswerOrgCard(bot: string, id: string, revision: string, action: string, pick: string, words: string): $CancellablePromise<ask$0.Card> {
+    return $Call.ByID(2482915232, bot, id, revision, action, pick, words);
+}
+
+/**
+ * AnswerOwnerAsk answers the ask with one of its choices.
  */
 export function AnswerOwnerAsk(id: string, choice: message$0.Choice): $CancellablePromise<message$0.Ask> {
     return $Call.ByID(2253251836, id, choice);
+}
+
+/**
+ * ApproveComment makes the held comment as its bot wrote it, once, and
+ * ends as ApproveTask does.
+ */
+export function ApproveComment(id: string, forGood: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4044239612, id, forGood);
 }
 
 /**
@@ -42,12 +77,61 @@ export function ApproveMessage(id: string, forGood: boolean): $CancellablePromis
 }
 
 /**
+ * ApproveTask does the held task as its bot wrote it, once, and where
+ * forGood lets the bot's tasks and mail to its scope go from now on.
+ * One that can no longer be done is dropped, and the error says why. One
+ * that may have been done or not is never done again, and waits as
+ * unknown for RefuseTask.
+ */
+export function ApproveTask(id: string, forGood: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1644068378, id, forGood);
+}
+
+/**
+ * Cards answers the cards of the owner's chat with bot, the oldest
+ * first.
+ */
+export function Cards(bot: string): $CancellablePromise<ask$0.Card[] | null> {
+    return $Call.ByID(4219918641, bot);
+}
+
+/**
  * ChatBots lists the bots org placed on its clusters that the signed-in
  * person may chat with, each with where it runs (ADR-0303). A chat to
  * one is SendMessage with its GRN.
  */
 export function ChatBots(org: string): $CancellablePromise<account$0.ChatBot[] | null> {
     return $Call.ByID(30231926, org);
+}
+
+/**
+ * ChatWorks answers the works of the owner's chat with bot. A bot on a
+ * cluster has none here: the platform keeps them. A chat's works, their
+ * steps are of an open conversation, whose reading is what the bot's
+ * record holds: the screen reads them every few seconds, and none of
+ * those reads is an open of its own.
+ */
+export function ChatWorks(bot: string): $CancellablePromise<message$0.Work[] | null> {
+    return $Call.ByID(1706039758, bot);
+}
+
+/**
+ * ChatsOfOrg answers the owner's conversations in one organization
+ * alone, which "Try again" on it reads.
+ */
+export function ChatsOfOrg(org: string): $CancellablePromise<account$0.OrgChats> {
+    return $Call.ByID(2044149694, org);
+}
+
+/**
+ * CheckTasks has the bot look at its tasks now, by instruction, the
+ * screen's fixed words: a chat as SendMessage sends, but none the owner
+ * wrote themselves (message.Draft.Own). What the bot reads for it is
+ * what others gave it, so a task it gives another in it is held as one
+ * from any other task is.
+ */
+export function CheckTasks(bot: string, instruction: string): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(854718324, bot, instruction);
 }
 
 /**
@@ -84,6 +168,25 @@ export function Conversations(participant: string): $CancellablePromise<message$
 }
 
 /**
+ * DeleteChat deletes the owner's chat with a bot: the words, their files
+ * and the engine's records of it. The bot and its memory stay. It answers
+ * only when everything is gone, but for what it says is kept.
+ */
+export function DeleteChat(bot: string): $CancellablePromise<message$0.Deletion> {
+    return $Call.ByID(1440314451, bot);
+}
+
+/**
+ * EarlierChat answers a page of the owner's chat with bot older than
+ * what Conversation answers: the page pageToken reads, or, with none,
+ * the latest, whose Next reads the first earlier one. A bot of this PC
+ * has its whole chat in Conversation, so it has none.
+ */
+export function EarlierChat(bot: string, pageToken: string): $CancellablePromise<$models.ChatPage> {
+    return $Call.ByID(2550358900, bot, pageToken);
+}
+
+/**
  * Exchanged answers the mail the participant sent or received, its
  * threads with each participant on the other end, in order. What it
  * sent reads as read.
@@ -100,10 +203,34 @@ export function GrantRequests(): $CancellablePromise<message$0.Request[] | null>
 }
 
 /**
+ * HeldComments answers the comments of bots that wait for the owner,
+ * the oldest first: each mentions someone who has not written in its
+ * conversation.
+ */
+export function HeldComments(): $CancellablePromise<bottool$0.HeldComment[] | null> {
+    return $Call.ByID(2704836395);
+}
+
+/**
  * HeldMessages answers the messages waiting for the owner.
  */
 export function HeldMessages(): $CancellablePromise<message$0.Message[] | null> {
     return $Call.ByID(491577865);
+}
+
+/**
+ * HeldTasks answers what bots give or ask others in tasks that waits
+ * for the owner, the oldest first.
+ */
+export function HeldTasks(): $CancellablePromise<bottool$0.HeldTask[] | null> {
+    return $Call.ByID(3817611617);
+}
+
+/**
+ * MarkChatRead marks read what with chatted to the owner.
+ */
+export function MarkChatRead($with: string): $CancellablePromise<void> {
+    return $Call.ByID(3366424741, $with);
 }
 
 /**
@@ -122,11 +249,50 @@ export function MessageFile(id: string, index: number): $CancellablePromise<mess
 }
 
 /**
- * OwnerAsks answers the choices bots asked the owner that wait for an
- * answer, the oldest first.
+ * OpenCards answers every card that waits for the owner.
+ */
+export function OpenCards(): $CancellablePromise<ask$0.Card[] | null> {
+    return $Call.ByID(3698636713);
+}
+
+/**
+ * OrgCards answers the cards that wait for the owner in the chats with
+ * the bots on clusters; none where the platform is not signed in to.
+ */
+export function OrgCards(): $CancellablePromise<account$0.OrgCard[] | null> {
+    return $Call.ByID(3387894127);
+}
+
+/**
+ * OrgChats answers the owner's conversations in every organization;
+ * orgs are those this PC joined.
+ */
+export function OrgChats(orgs: string[] | null): $CancellablePromise<account$0.OrgChats> {
+    return $Call.ByID(2983402535, orgs);
+}
+
+/**
+ * OwnerAsks answers the applications bots asked the owner to send that
+ * wait for an answer, the oldest first.
  */
 export function OwnerAsks(): $CancellablePromise<message$0.Ask[] | null> {
     return $Call.ByID(1160675259);
+}
+
+/**
+ * ReadOrgChat marks the owner's chat with a bot placed on a cluster read
+ * up to the message upTo.
+ */
+export function ReadOrgChat(bot: string, upTo: string): $CancellablePromise<void> {
+    return $Call.ByID(1955686406, bot, upTo);
+}
+
+/**
+ * RefuseComment drops the held comment, which is not made, or one that
+ * is unknown.
+ */
+export function RefuseComment(id: string): $CancellablePromise<void> {
+    return $Call.ByID(62279127, id);
 }
 
 /**
@@ -144,6 +310,23 @@ export function RefuseMessage(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * RefuseTask drops the held task, which nobody is given, or one that is
+ * unknown.
+ */
+export function RefuseTask(id: string): $CancellablePromise<void> {
+    return $Call.ByID(560609703, id);
+}
+
+/**
+ * SendAgain sends the owner's chat id to the bot once more, as a reply
+ * to it, so both the app and the console read the first as sent again.
+ * What an automation sent goes out as that automation's still.
+ */
+export function SendAgain(bot: string, id: string): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(3287273532, bot, id);
+}
+
+/**
  * SendMail keeps the owner's mail to recipient, answering the message
  * repliedTo where that is one.
  */
@@ -153,20 +336,60 @@ export function SendMail(recipient: string, body: string, repliedTo: string): $C
 
 /**
  * SendMessage keeps the owner's chat to the bot, which the courier
- * gives it as a task. A bot placed on a cluster of an organization,
+ * gives it as a task. repliedTo is the message of the chat it quotes,
+ * empty for none. A bot placed on a cluster of an organization,
  * named by its GRN, is chatted with on the platform, where the
  * organization decides whether the owner may (ADR-0303).
  */
-export function SendMessage(bot: string, body: string): $CancellablePromise<message$0.Message> {
-    return $Call.ByID(910731495, bot, body);
+export function SendMessage(bot: string, body: string, repliedTo: string): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(910731495, bot, body, repliedTo);
 }
 
 /**
  * SendMessageWithFiles keeps the owner's chat to the bot with the
  * files attached to it. The core keeps their bytes.
  */
-export function SendMessageWithFiles(bot: string, body: string, files: message$0.Upload[] | null): $CancellablePromise<message$0.Message> {
-    return $Call.ByID(1494032470, bot, body, files);
+export function SendMessageWithFiles(bot: string, body: string, repliedTo: string, files: message$0.Upload[] | null): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(1494032470, bot, body, repliedTo, files);
+}
+
+/**
+ * SetChat names or archives the owner's chat with a bot.
+ */
+export function SetChat(bot: string, change: message$0.ChatChange): $CancellablePromise<void> {
+    return $Call.ByID(3969186028, bot, change);
+}
+
+/**
+ * SetSuggestions has the bot asked, or not, for what the owner might say
+ * next (ADR-0424). A bot of this PC is named by its name and a cluster's
+ * by its GRN, whose setting garam keeps.
+ */
+export function SetSuggestions(bot: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3309793143, bot, on);
+}
+
+/**
+ * SkillCardText answers the text the skill in place pick of the card id
+ * would add.
+ */
+export function SkillCardText(id: string, pick: string): $CancellablePromise<string> {
+    return $Call.ByID(4269186286, id, pick);
+}
+
+/**
+ * StopWork stops the work of the message id, and no other of the bot's,
+ * which the bot's record holds.
+ */
+export function StopWork(id: string): $CancellablePromise<void> {
+    return $Call.ByID(4128414687, id);
+}
+
+/**
+ * Suggestions reports whether the bot is asked for them.
+ */
+export function Suggestions(bot: string): $CancellablePromise<boolean> {
+    return $Call.ByID(1833550055, bot);
 }
 
 /**
@@ -175,4 +398,22 @@ export function SendMessageWithFiles(bot: string, body: string, files: message$0
  */
 export function Waiting(bot: string): $CancellablePromise<message$0.Entry[] | null> {
     return $Call.ByID(4079324449, bot);
+}
+
+/**
+ * WorkSteps answers the steps of the work of the message id. It is read
+ * for an open conversation alone: while the work runs, the read has its
+ * running output reported.
+ */
+export function WorkSteps(id: string): $CancellablePromise<message$0.Step[] | null> {
+    return $Call.ByID(4194387506, id);
+}
+
+/**
+ * Works answers what every bot of this PC works on: the works that
+ * wait, run or ended within the last hour, in the order of their
+ * messages.
+ */
+export function Works(): $CancellablePromise<message$0.Work[] | null> {
+    return $Call.ByID(1691777340);
 }

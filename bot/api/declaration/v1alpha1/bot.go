@@ -14,7 +14,7 @@ import (
 // +kubebuilder:printcolumn:name="Placement",type=string,JSONPath=`.spec.placement`
 // +kubebuilder:printcolumn:name="Running",type=string,JSONPath=`.status.conditions[?(@.type=="Running")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.15.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.18.0"
 type Bot struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -26,7 +26,9 @@ type Bot struct {
 
 // BotSpec is the declared state of a Bot.
 //
-// +kubebuilder:validation:XValidation:rule="!has(self.pool) || !has(self.placement) || self.placement != 'Dedicated'",message="a Dedicated bot names no pool"
+// +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || !has(self.screenTargets) || self.screenTargets.size() == 0",message="a confined bot works at no screen"
+// +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || !has(self.permissions) || !has(self.permissions.internet) || self.permissions.internet != 'Open'",message="a confined bot reaches the hosts it names alone"
+// +kubebuilder:validation:XValidation:rule="(has(self.agent.confined) && self.agent.confined) == (has(oldSelf.agent.confined) && oldSelf.agent.confined)",message="whether a bot is confined does not change: make another bot"
 type BotSpec struct {
 	Persona Persona `json:"persona"`
 	Agent   Agent   `json:"agent"`
@@ -47,12 +49,6 @@ type BotSpec struct {
 	// +kubebuilder:default=Shared
 	Placement Placement `json:"placement,omitempty"`
 
-	// Pool names the BotPool, in the bot's namespace, whose pods a Shared bot runs in.
-	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
-	Pool string `json:"pool,omitempty"`
-
 	// WorkspaceStart is when someone answerable for the bot last asked that a workspace its place
 	// stopped on its own run again. The place starts such a workspace only where this is after the
 	// stop, so a stop that came after the word stays (START-1). Added in release 0.13.0.
@@ -72,6 +68,13 @@ type BotSpec struct {
 	// for each value and never on its own. Added in release 0.15.0.
 	// +optional
 	WorkspaceRestart *metav1.Time `json:"workspaceRestart,omitempty"`
+
+	// ScreenTargets are the screens the bot works through the daemon's screen tools, each named once
+	// by its kind and placement (SCREEN-1, bot ADR 0106). Added in release 0.16.0.
+	// +optional
+	// +kubebuilder:validation:MaxItems=8
+	// +kubebuilder:validation:XValidation:rule="self.all(a, self.filter(b, b.kind == a.kind && (has(a.placement) ? a.placement : '') == (has(b.placement) ? b.placement : '')).size() == 1)",message="a kind and placement is named once"
+	ScreenTargets []ScreenTarget `json:"screenTargets,omitempty"`
 }
 
 // Persona is who the bot is: its whole definition, which the place writes into its home at every
@@ -147,8 +150,9 @@ type Agent struct {
 	WorkerModel string `json:"workerModel,omitempty"`
 
 	// Accounts lists, in order, the ids of the AI accounts of the place the harness may use. Empty
-	// means every account of the place, in the place's order. The daemon uses the first that is
-	// usable and moves to the next where one reaches its usage limit (ACCT-1). Added in release 0.8.0.
+	// means every account of the place, in the place's order. The daemon uses the account the place
+	// has in use where the list is empty or names it, and else the first of the list (ACCT-1). Added in
+	// release 0.8.0.
 	// +optional
 	// +listType=atomic
 	// +kubebuilder:validation:MaxItems=16
@@ -167,6 +171,12 @@ type Agent struct {
 	// release 0.8.0.
 	// +optional
 	PaidKeys bool `json:"paidKeys,omitempty"`
+
+	// Confined has the harness work with its tool servers and its skills alone: no built-in tool that
+	// runs a program, touches a file or reaches the web, no hook or command of a skill, and no memory.
+	// The bot's tasks are the turns of one conversation (CONF-1, bot ADR 0115). Added in release 0.17.0.
+	// +optional
+	Confined bool `json:"confined,omitempty"`
 }
 
 // WorkspaceAttachment attaches one workspace to the bot, either an existing Workspace by reference
@@ -198,15 +208,26 @@ type WorkspaceRef struct {
 	Access Access `json:"access,omitempty"`
 }
 
-// WorkspaceTemplate makes a workspace for the bot alone from a WorkspaceClass.
+// WorkspaceTemplate makes a workspace for the bot alone.
 type WorkspaceTemplate struct {
-	// Class names the WorkspaceClass, in the bot's namespace, the workspace is made from.
-	// +kubebuilder:validation:MaxLength=253
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
-	Class string `json:"class"`
+	// Resources are what the workspace asks for, each value left out being the place's default
+	// (RES-1). Added in release 0.18.0.
+	// +optional
+	Resources ResourceRequests `json:"resources,omitzero"`
 
 	Lifetime Lifetime `json:"lifetime"`
 }
+
+// Internet is how far a bot reaches beside the hosts it names (INET-1).
+// +kubebuilder:validation:Enum=Open;Listed
+type Internet string
+
+const (
+	// InternetOpen is every public address the place opens, beside permissions.egress.
+	InternetOpen Internet = "Open"
+	// InternetListed is the hosts of permissions.egress alone.
+	InternetListed Internet = "Listed"
+)
 
 // AgentAuth is how a bot's harness reaches its model (AUTH-1).
 // +kubebuilder:validation:Enum=subscription;apiKey
@@ -269,12 +290,19 @@ type Permissions struct {
 	// +kubebuilder:validation:MaxItems=64
 	Secrets []SecretKeyRef `json:"secrets,omitempty"`
 
-	// Egress are the hosts the bot may reach, each named once.
+	// Egress are the hosts the bot may reach, each named once. A confined bot, and one whose Internet is
+	// Listed, reaches no other, and so none where Egress names none (CONF-1, INET-1).
 	// +optional
 	// +listType=map
 	// +listMapKey=host
 	// +kubebuilder:validation:MaxItems=64
 	Egress []EgressPermission `json:"egress,omitempty"`
+
+	// Internet is Open, for a bot that reaches any public address beside Egress, or Listed, for one
+	// that reaches Egress alone, none where Egress is empty. Absent, the place decides (INET-1).
+	// Added in release 0.18.0.
+	// +optional
+	Internet Internet `json:"internet,omitempty"`
 
 	// Services are the services the bot's workspace reaches with their own clients, each named once
 	// (SVC-1). Added in release 0.6.0.
@@ -303,6 +331,16 @@ type ServicePermission struct {
 	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Pattern=`^[\x21-\x7e]+$`
 	Audience string `json:"audience"`
+
+	// Scope are the scope tokens the place's exchange asks for, each once and as RFC 6749 spells
+	// one (SVC-1). Added in release 0.18.0.
+	// +required
+	// +listType=set
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=32
+	// +kubebuilder:validation:items:MaxLength=128
+	// +kubebuilder:validation:items:Pattern=`^[\x21\x23-\x5b\x5d-\x7e]+$`
+	Scope []string `json:"scope,omitempty"`
 }
 
 // ServiceCodehub is codehub, a code repository the workspace reaches with its CLI ch.
@@ -377,6 +415,26 @@ const ConditionAvailable = "Available"
 
 // ReasonAvailable is the reason of a True Available condition.
 const ReasonAvailable = "Available"
+
+// ReasonNotFromGaram is the reason of a False Available condition of a Bot garam did not declare, at a
+// place that runs garam's Bots alone (STA-2). Added in release 0.18.0.
+const ReasonNotFromGaram = "NotFromGaram"
+
+// ConditionServicesAvailable is the Bot condition that says whether the place reaches each service the Bot
+// declares (STA-3). It is absent on a Bot that declares none.
+const ConditionServicesAvailable = "ServicesAvailable"
+
+// The reasons of the ServicesAvailable condition.
+const (
+	// ReasonServicesReached is the reason of a True condition: every declared service has its route.
+	ReasonServicesReached = "Reached"
+	// ReasonNoRoute is the reason of a False condition: the place holds no route for a service, and the
+	// condition's message names the services.
+	ReasonNoRoute = "NoRoute"
+	// ReasonRoutesUnreadable is the reason of a False condition: the place binds a route it must list,
+	// and may not list it. A connector that names a service's connection itself lists none.
+	ReasonRoutesUnreadable = "RoutesUnreadable"
+)
 
 // BotStatus is the observed state of a Bot, written by what runs it.
 type BotStatus struct {

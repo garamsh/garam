@@ -1,4 +1,4 @@
-.PHONY: packages test-packages test-package-arch local-images lint format format-fix test test-privileged test-podworkspace test-containerworkspace test-claude-code test-acp-engines build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
+.PHONY: packages test-packages test-package-arch local-images lint format format-fix test test-privileged test-privileged-container test-podworkspace test-containerworkspace test-claude-code test-acp-engines test-login-engine build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
 
 # The toolchain floor every go command below runs under: `go install tool@version`
 # and `go run tool@version` take the toolchain from the tool's own `go.mod` rather
@@ -282,6 +282,30 @@ test-acp-engines:
 	npm install --no-save --no-audit --no-fund --prefix $(ACP_ENGINES) $(ACP_ENGINE_PACKAGES)
 	ACP_ENGINES_PATH=$(ACP_ENGINES)/node_modules/.bin go test -tags conformance -count=1 -timeout 30m -v ./internal/acpadapter/ -run TestEngines
 
+# The login folders' run (pkg/hostworkspace, ADR 0109) against the real Claude Code at the version below,
+# in the host sandbox: it renews, signs in and says whose a login is against a stand-in of its provider,
+# so the run needs no login and sends nothing off the machine. It needs bubblewrap, and is not part of
+# `make ci`: it pulls the package. The lock and the exit it tests are Claude Code's own, so a new version
+# is taken here first. Codex's cases skip.
+LOGIN_ENGINE = $(CURDIR)/.cache/login-engine
+LOGIN_ENGINE_VERSION = 2.1.354
+# The package of the program itself for this machine, and the SHA-512 of its archive, which npm names as
+# its integrity: what is run here is what was looked at, whoever serves the package.
+LOGIN_ENGINE_ARCH = $(if $(filter aarch64 arm64,$(shell uname -m)),arm64,x64)
+LOGIN_ENGINE_SHA512_x64 = f9ed3414ca370ccfc92c40fbc54761b13ec318a8331ae0ae150e13b11c5bd0ea88d982542a3dade93e315259f95809b72c46fd10c5ce182800da18947e1303cd
+LOGIN_ENGINE_SHA512_arm64 = ecdba19ada6c2f2fc0e12020ecc5354ad3cc4a39eedb4031d6d077636d9ad6b8a7651f5b876c65e7c7aaa2d53c865b5b72b41fae1bc791e51ad2d7cf9744cbe0
+LOGIN_ENGINE_PACKAGE = claude-code-linux-$(LOGIN_ENGINE_ARCH)
+LOGIN_ENGINE_ARCHIVE = $(LOGIN_ENGINE)/$(LOGIN_ENGINE_PACKAGE)-$(LOGIN_ENGINE_VERSION).tgz
+
+test-login-engine:
+	rm -rf $(LOGIN_ENGINE)/package && mkdir -p $(LOGIN_ENGINE)
+	curl -fsSL --retry 3 -o $(LOGIN_ENGINE_ARCHIVE) https://registry.npmjs.org/@anthropic-ai/$(LOGIN_ENGINE_PACKAGE)/-/$(notdir $(LOGIN_ENGINE_ARCHIVE))
+	echo "$(LOGIN_ENGINE_SHA512_$(LOGIN_ENGINE_ARCH))  $(LOGIN_ENGINE_ARCHIVE)" | sha512sum --check --strict
+	tar -xzf $(LOGIN_ENGINE_ARCHIVE) -C $(LOGIN_ENGINE)
+	program=$(LOGIN_ENGINE)/package/claude && \
+	case "$$($$program --version)" in "$(LOGIN_ENGINE_VERSION) "*) ;; *) echo "$$program is not Claude Code $(LOGIN_ENGINE_VERSION)" >&2; exit 1 ;; esac && \
+	GARAM_BOT_CLAUDE=$$program go test -count=1 -timeout 15m -v ./pkg/hostworkspace/ ./internal/claudeadapter/ -run "TestEngines|TestEngine_"
+
 # `go build ./...` prints nothing on success and reports an empty match as a
 # stderr warning rather than an error, so a module holding no packages exits
 # zero exactly like a run that compiled every one (#715, #653). The count
@@ -425,6 +449,12 @@ toolchain_image = $(shell sed -n 's/^FROM \([^ ]*\) AS build$$/\1/p' $(TOOLCHAIN
 toolchain-image:
 	@test "$(words $(toolchain_image))" = 1 || { echo "$(TOOLCHAIN_DOCKERFILE): want exactly one 'FROM <image> AS build' line, read [$(toolchain_image)]"; exit 1; }
 	@echo "$(toolchain_image)"
+
+# `test-privileged` in a container of that image holding the one
+# capability it needs, which is how CI runs it: the tree is mounted read
+# only, so nothing root writes is left in it.
+test-privileged-container: toolchain-image
+	docker run --rm --cap-add=SYS_ADMIN -v '$(abspath $(CURDIR)/..):/src:ro' -w /src/bot '$(toolchain_image)' make test-privileged
 
 # Interface 6's server suite against its reference server
 # (api/bot-token/v1alpha1/conformance.md), which serves from a directory of

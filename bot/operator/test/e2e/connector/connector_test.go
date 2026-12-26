@@ -44,7 +44,8 @@ func botSpec(name string) map[string]any {
 		"spec": map[string]any{
 			"persona": map[string]any{"role": "End-to-end tester"},
 			// It reaches its model through the stub issuer's route, a paid key (interface 1 ACCT-2).
-			"agent": map[string]any{"harness": harness, "paidKeys": true},
+			"agent":      map[string]any{"harness": harness, "paidKeys": true},
+			"workspaces": []any{map[string]any{"name": "main", "template": map[string]any{"lifetime": kindBot}}},
 		},
 	}
 }
@@ -94,6 +95,9 @@ var _ = Describe("the connector chart on kind, against the reference server", Or
 	})
 
 	It("shows a garam-declared Bot as garam-owned, with its StatefulSet of one Ready and status Running", func() {
+		// A credential issued in the 30 seconds after a connector's first start is refused until the kubelet
+		// replaces it, about 8 minutes in (ADR 0131), so the Bot is declared after them.
+		time.Sleep(time.Until(env.installedAt.Add(35 * time.Second)))
 		env.declare("decl-garam-bot", botSpec("garam-bot-one"))
 		eventually(3*time.Minute, func() error {
 			report, _, err := env.latestReport()
@@ -108,29 +112,10 @@ var _ = Describe("the connector chart on kind, against the reference server", Or
 			return fmt.Errorf("the report holds no garam-owned Bot garam-bot-one")
 		}).Should(Succeed())
 		eventually(5*time.Minute, env.running("garam-bot-one")).Should(Succeed())
-
-		By("obtaining its garam token through the connector's exchange")
-		eventually(3*time.Minute, func() error {
-			s, err := env.status("garam-bot-one")
-			if err != nil {
-				return err
-			}
-			if s.Token == nil || s.Token.ObtainedAt == "" || s.Token.Stale {
-				return fmt.Errorf("the Bot holds no garam token: %+v", s.Token)
-			}
-			return nil
-		}).Should(Succeed())
 	})
 
 	It("shows a Bot applied by kubectl in garam as cluster-owned within a minute", func() {
 		manifest := `apiVersion: bot.garam.sh/v1alpha1
-kind: WorkspaceClass
-metadata: {name: standard, namespace: bots}
-spec:
-  provider: pod
-  resources: {cpu: "1", memory: 1Gi, disk: 1Gi}
----
-apiVersion: bot.garam.sh/v1alpha1
 kind: Bot
 metadata: {name: crd-bot, namespace: bots}
 spec:
@@ -138,7 +123,7 @@ spec:
   agent: {harness: claude-code}
   workspaces:
     - name: main
-      template: {class: standard, lifetime: Bot}
+      template: {lifetime: Bot}
 `
 		_, err := env.kubectlIn(manifest, "apply", "-f", "-")
 		Expect(err).NotTo(HaveOccurred())
@@ -154,13 +139,23 @@ spec:
 			}
 			return fmt.Errorf("the report holds no cluster-owned Bot crd-bot")
 		}).Should(Succeed())
-		eventually(5*time.Minute, env.running("crd-bot")).Should(Succeed())
+		By("running no process for it, and saying so on it")
+		eventually(time.Minute, func() error {
+			reason, err := env.kubectl("-n", botsNS, "get", "bot", "crd-bot", "-o",
+				`jsonpath={.status.conditions[?(@.type=="Available")].reason}`)
+			if err != nil || strings.TrimSpace(reason) != "NotFromGaram" {
+				return fmt.Errorf("the Bot crd-bot has Available reason %q, err %v", reason, err)
+			}
+			return nil
+		}).Should(Succeed())
+		_, err = env.kubectl("-n", botsNS, "get", "statefulset", "crd-bot")
+		Expect(err).To(HaveOccurred(), "garam did not declare it, so it has no process")
 	})
 
 	It("runs a Bot's whole path: its workspace, its tokens, the adapter, and one message from its inbox", func() {
 		By("acquiring the workspace and writing the tokens")
 		eventually(5*time.Minute, func() error {
-			s, err := env.status("crd-bot")
+			s, err := env.status("garam-bot-one")
 			if err != nil {
 				return err
 			}
@@ -174,12 +169,12 @@ spec:
 
 		By("giving the inbox one message")
 		_, err := env.kubectlIn("say that the task is done",
-			"-n", botsNS, "exec", "-i", "crd-bot-0", "--", "/garam-bot", "send", "task-1")
+			"-n", botsNS, "exec", "-i", "garam-bot-one-0", "--", "/garam-bot", "send", "task-1")
 		Expect(err).NotTo(HaveOccurred())
 
 		By("reading session.completed")
 		eventually(5*time.Minute, func() error {
-			s, err := env.status("crd-bot")
+			s, err := env.status("garam-bot-one")
 			if err != nil {
 				return err
 			}
@@ -198,20 +193,31 @@ spec:
 		Expect(seen).To(ContainSubstring("e2e-stub-model-token"))
 	})
 
-	It("keeps both Bots running with the connector scaled to zero", func() {
+	It("keeps a Bot running with the connector scaled to zero", func() {
 		env.mustKubectl("-n", releaseNS, "scale", "deployment", releaseName+"-connector", "--replicas=0")
 		env.mustKubectl("-n", releaseNS, "wait", "--for=delete", "pod",
 			"-l", "app.kubernetes.io/name=connector", "--timeout=2m")
-		Consistently(func() error {
-			for _, name := range []string{"garam-bot-one", "crd-bot"} {
-				if err := env.running(name)(); err != nil {
-					return err
-				}
-			}
-			return nil
-		}).WithTimeout(time.Minute).WithPolling(10 * time.Second).Should(Succeed())
+		Consistently(env.running("garam-bot-one")).WithTimeout(time.Minute).WithPolling(10 * time.Second).Should(Succeed())
 		env.mustKubectl("-n", releaseNS, "scale", "deployment", releaseName+"-connector", "--replicas=1")
 		env.mustKubectl("-n", releaseNS, "rollout", "status", "deployment", releaseName+"-connector", "--timeout=3m")
+	})
+
+	// The specs above run the Bot on its inbox, where it holds no token of garam's: only a Bot of garam's
+	// controller binding does (ADR 0113), and it reads its mailbox in place of its inbox. The reference
+	// server holds no mailbox, so what is read here is the token alone.
+	It("gives a garam-declared Bot its garam token through the connector's exchange, "+
+		"once the chart names garam's machine listener", func() {
+		env.setMachineListener()
+		eventually(5*time.Minute, func() error {
+			s, err := env.status("garam-bot-one")
+			if err != nil {
+				return err
+			}
+			if s.Token == nil || s.Token.ObtainedAt == "" || s.Token.Stale {
+				return fmt.Errorf("the Bot holds no garam token: %+v", s.Token)
+			}
+			return nil
+		}).Should(Succeed())
 	})
 
 	It("deletes a garam-declared Bot by its tombstone, "+

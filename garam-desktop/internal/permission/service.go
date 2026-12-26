@@ -13,6 +13,8 @@ const mailWindow = time.Hour
 
 // Service is the Checker and what the owner changes about it.
 type Service interface {
+	// Grantable answers g as it would be kept, where it may be given now.
+	Grantable(ctx context.Context, g Grant) (Grant, error)
 	Checker
 	// Grant keeps a standing grant. A group in it, other than as a
 	// connector or a secret, is its lead.
@@ -37,6 +39,7 @@ type service struct {
 	now           func() time.Time
 	organizations orgpolicy.Service
 	registrations Registrations
+	modelKey      func(ctx context.Context, secret string) (bool, error)
 }
 
 // Option changes what NewService makes.
@@ -63,7 +66,7 @@ func NewService(
 }
 
 func (s *service) Grant(ctx context.Context, g Grant) error {
-	g, err := s.resolve(ctx, g)
+	g, err := s.Grantable(ctx, g)
 	if err != nil {
 		return err
 	}
@@ -123,4 +126,17 @@ func (s *service) SetSettings(ctx context.Context, settings Settings) error {
 		return ErrLimit
 	}
 	return s.repository.SetSettings(ctx, settings)
+}
+
+// Grantable implements Service.
+func (s *service) Grantable(ctx context.Context, g Grant) (Grant, error) {
+	g, err := s.resolve(ctx, g)
+	if err != nil {
+		return Grant{}, err
+	}
+	refused, err := s.withheld(ctx, g.Principal, g.Action, g.Resource)
+	if err == nil && refused {
+		err = ErrRegistered
+	}
+	return g, err
 }

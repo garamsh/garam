@@ -246,6 +246,11 @@ func (s *accessServer) Run(ctx context.Context) {
 		defer asking.Done()
 		s.watchProvider(ctx)
 	}()
+	asking.Add(1)
+	go func() {
+		defer asking.Done()
+		s.moveIdle(ctx)
+	}()
 	defer asking.Wait()
 	check := time.NewTicker(dialCheck)
 	defer check.Stop()

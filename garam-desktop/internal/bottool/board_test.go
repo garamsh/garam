@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
-	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
 // acted is one change a bot asked of the platform.
@@ -328,16 +327,6 @@ func TestCall_AnUnregisteredBotIsRefusedWhatTheBoardServes(t *testing.T) {
 		assert.True(t, answer.Failed, name)
 		assert.Contains(t, answer.Text, "only to a bot registered with an organization", name)
 	}
-}
-
-func TestCall_ARegisteredBotWithNoCredentialIsToldSo(t *testing.T) {
-	b := newBoard()
-	b.refuse = registeredbot.ErrNoCredential
-
-	answer := newBoardTools(b).Call(t.Context(), call(bottool.ListProducts, `{}`))
-
-	assert.True(t, answer.Failed)
-	assert.Contains(t, answer.Text, "holds no credential")
 }
 
 func TestCall_PlacesAnOrderAsTheCallingBot(t *testing.T) {

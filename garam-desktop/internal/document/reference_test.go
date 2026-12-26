@@ -28,25 +28,6 @@ func TestReferences_ReadNodeLinksAndMentionsFromMarkdownOnce(t *testing.T) {
 	assert.Equal(t, "(node:n-1)", document.LinkTarget("n-1"))
 }
 
-func TestWakes_CallOnWhomAChangeNewlyMentionsOrAssignsAndNeverTheEditor(t *testing.T) {
-	bot, other, editor := "grn:acme/iam/bot/b1", "grn:acme/iam/bot/b2", "grn:acme/iam/user/ada"
-	before := document.Node{Type: document.NodeTodo, Body: "for [@B1](person:" + bot + ")", Editor: editor,
-		Properties: document.Properties{"Owner": editor}}
-	after := before
-	after.Body = before.Body + " and [@me](person:" + editor + ")"
-	after.Properties = document.Properties{"Owner": editor, "Helpers": []any{bot, other}}
-
-	assert.Equal(t, []document.Wake{
-		{Who: bot, Reason: document.WakeAssigned}, {Who: other, Reason: document.WakeAssigned},
-	}, document.Wakes(&before, after), "a mention kept wakes nobody again; the editor is never woken")
-
-	page := after
-	page.Type = document.NodePage
-	assert.Empty(t, document.Wakes(&before, page), "a page's properties assign nobody")
-	assert.Equal(t, []document.Wake{{Who: bot, Reason: document.WakeMentioned}}, document.Wakes(nil, page),
-		"a new node calls on whom it mentions")
-}
-
 func TestStarts_IsAMeetingsEarliestTimeOfDay(t *testing.T) {
 	meeting := document.Node{Type: document.NodeSchedule, Properties: document.Properties{
 		"Day": "2026-12-14", "Start": "2026-12-14T10:00:00+09:00", "End": "2026-12-14T11:00:00+09:00",

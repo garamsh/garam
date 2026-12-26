@@ -20,6 +20,13 @@ import (
 // as 0.4.0 or later, with login answering every login route.
 func serveLogins(t *testing.T, login http.HandlerFunc) {
 	t.Helper()
+	serveRoutes(t, "/logins/", login)
+}
+
+// serveRoutes serves the reference daemon with handler answering every
+// route under the prefix's path below it, where handler is not nil.
+func serveRoutes(t *testing.T, routes string, handler http.HandlerFunc) {
+	t.Helper()
 	dir, err := os.MkdirTemp("", "app-")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
@@ -29,8 +36,8 @@ func serveLogins(t *testing.T, login http.HandlerFunc) {
 	daemon := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}})
 	mux := http.NewServeMux()
 	mux.Handle("/", daemon.Handler())
-	if login != nil {
-		mux.Handle(v1alpha1.Prefix+"/logins/", login)
+	if handler != nil {
+		mux.Handle(v1alpha1.Prefix+routes, handler)
 	}
 	server := &http.Server{Handler: mux, ConnContext: v1alpha1.ConnContext}
 	go func() { _ = server.Serve(listener) }()
@@ -77,6 +84,18 @@ func TestLogin_AnswersWhyTheStepIsUnavailable(t *testing.T) {
 			assert.Equal(t, tc.want, answer.State)
 			assert.Nil(t, answer.Login)
 		})
+	}
+}
+
+func TestLogin_SaysWhetherTheDaemonNamesTheBotsThatWait(t *testing.T) {
+	for release, named := range map[string]bool{"0.31.0": false, "0.33.0": true} {
+		serveDaemon(t, http.StatusOK, `{"versions":[{"version":"v1alpha1","specRelease":"`+release+`"}],"harness":"claude-code","state":"missing"}`)
+
+		answer, err := app.NewLoginService(place.New(nil)).Login(t.Context())
+
+		require.NoError(t, err)
+		assert.Equal(t, app.LoginRead, answer.State)
+		assert.Equal(t, named, answer.WaitingNamed, release)
 	}
 }
 

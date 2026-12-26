@@ -57,6 +57,11 @@ edges no workspace file declares.
 - **`garam-cli/`**, the one client CLI, the `garam` binary
   ([cli.md](./cli.md),
   [ADR-0133](./adr/0133-garam-is-the-one-client-cli-and-carries-every-services-commands-from-garam-cli.md)).
+- **`garam-launch/`**, the program the `garam` package installs as
+  `/usr/bin/garam-desktop` and `/usr/bin/garam-bot`, which starts the
+  version in turn and goes back from one that fails
+  ([desktop-update.md](./desktop-update.md),
+  [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
 - **`bot/`**, garam-bot's tree, merged with its history
   ([ADR-0218](./adr/0218-garam-absorbs-garam-bot-under-bot-and-the-daemon-boundary-becomes-a-module-boundary.md)):
   the runtime and `garam-bot daemon` (the root module
@@ -69,6 +74,30 @@ edges no workspace file declares.
 - **`lib/`**, the code libraries:
   - `lib/errorx/` and `lib/grn/`, a library module each
     ([grn-model.md](./grn-model.md));
+  - `lib/card/`, the card a bot asks a person with: its limits, which
+    answer it takes and the digest a press names, for the platform and
+    the desktop app
+    ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md));
+  - `lib/contacts/`, how a contact is found by its name or its work and
+    in what order, for the platform and the desktop app
+    ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md));
+  - `lib/skilltext/`, the rules of a skill's text: how a `SKILL.md` is
+    read and which texts no bot is given
+    ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md));
+  - `lib/cowork/`, the rules of a Cowork page the platform and the
+    desktop app's personal store both apply: the kinds of a property
+    and their checks, a page's sheet, which sheets make a page a folder
+    ([ADR-0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)),
+    what a page's values name (what its parent defines and what it
+    defines for itself,
+    [ADR-0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)),
+    the filter, sort and grouping
+    of its views, the roles a share names
+    ([ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)),
+    a task's stages, moves and questions
+    ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)),
+    and where a comment's words stand in a page's body
+    ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md));
   - `lib/platform-sdk-go/`, the Go client generated from
     `api/openapi.yaml`, with `lib/platform-sdk-go/machine` generated
     from `api/machine.yaml` for a caller of the machine listener;
@@ -83,11 +112,20 @@ edges no workspace file declares.
   - `lib/pluginregistry/`, which reads a workspace plugin's versions
     from its OCI registry and holds garam's default plugin list
     (garam#3002, garam-bot ADR 0098);
-  - `lib/design/`, the design package the web pages share.
+  - `lib/versions/`, what a version of garam says of itself, how its
+    signature and files are checked and how two versions compare, for
+    the launcher and the desktop app (ADR-0395);
+  - `lib/design/`, the design package the web pages share, and under
+    `src/cowork/` the Cowork screens the console and the desktop
+    both mount, reaching their data through one `CoworkPort`
+    ([ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)).
 - **`packaging/`**, the one install, the `garam` package carrying the
   desktop app and garam-bot's daemon together
   ([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md),
   `packaging/README.md`).
+- **`skills/`**, garam's list of public skills as it is published
+  (`skills/catalog/README.md`,
+  [ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
 - **`tooling/`**, the repository's Go tools and scripts, and
   **`docs/`**.
 - **`go.work`** and **`pnpm-workspace.yaml`** at the root, naming every
@@ -97,8 +135,8 @@ The rules the tree keeps:
 
 - **A top-level folder is one responsibility**, of one of two kinds
   here (ADR-0132): an executable unit (`garam-desktop/`, `garam-cli/`,
-  `bot/`), or a supporting responsibility (`api/`,
-  `lib/`, `packaging/`, `tooling/`, `docs/`).
+  `garam-launch/`, `bot/`), or a supporting responsibility (`api/`,
+  `lib/`, `packaging/`, `skills/`, `tooling/`, `docs/`).
 - **`lib/` holds code libraries, and no binary.** Each package in it is
   named for what it is. A Go library is a module of its own, its
   package at the module root, as `docs/convention/stack-go.md` §1 lays
@@ -177,6 +215,9 @@ reach the site, and then a package `main.go` calls
 - **`garam-cli/`**: `garam-cli/internal/cli`, whose tree
   `garam-cli/cmd/garam/main.go` executes.
 - **`garam-desktop/`**: `garam-desktop/cmd/garam-desktop/main.go`.
+  `cmd/release-facts` beside it prints what a release says of the app
+  and is no part of one.
+- **`garam-launch/`**: `garam-launch/cmd/garam-launch/main.go`.
 - **`bot/`**: each binary under `bot/cmd/`, and the operator's under
   `bot/operator/cmd/`, as garam-bot's own documents state.
 

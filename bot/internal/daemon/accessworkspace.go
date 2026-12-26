@@ -24,7 +24,7 @@ import (
 // The labels of a Bot's attachment's workspace, where the provider keeps labels.
 const (
 	labelBot        = "bot.garam.sh/bot-name"
-	labelBotUID     = "bot.garam.sh/bot-uid"
+	labelBotUID     = hostworkspace.LabelBotUID
 	labelHarness    = "bot.garam.sh/harness"
 	labelAttachment = "bot.garam.sh/attachment"
 )
@@ -35,10 +35,12 @@ const maxFilesBody = 4 * access.MaxContentBytes
 // target is the workspace a caller's attachment names, and what it is made from.
 type target struct {
 	name     workspace.Name
-	class    string
-	spec     declaration.WorkspaceClassSpec
+	home     Home
 	provider *WorkspaceProvider
 }
+
+// noSandbox is why a Bot that requires a sandbox does not run at a place in developer mode.
+const noSandbox = "the bot runs in a sandbox alone, and this PC is in developer mode, which runs its workspace with none"
 
 func unsupported(reason string) error {
 	return refuse(http.StatusUnprocessableEntity, access.CodeUnsupported, reason)
@@ -54,17 +56,20 @@ func (s *accessServer) targetOf(c caller) (target, error) {
 	case attachment.Template.Lifetime != declaration.LifetimeBot:
 		return target{}, unsupported("the daemon serves the Bot lifetime alone")
 	}
-	class, ok := c.place.WorkspaceClass(attachment.Template.Class)
+	home, ok := c.place.Home(c.name, c.attachment)
 	if !ok {
-		return target{}, unsupported(fmt.Sprintf("the place declares no WorkspaceClass %q", attachment.Template.Class))
+		return target{}, unsupported(noClass(home.Class))
 	}
-	provider, ok := s.providers[class.Provider]
+	provider, ok := s.providers[home.Provider]
 	if !ok {
-		return target{}, unsupported(fmt.Sprintf("the daemon runs no %q provider", class.Provider))
+		return target{}, unsupported(fmt.Sprintf("the daemon runs no %q provider", home.Provider))
+	}
+	if provider.Unsandboxed && c.bot.SandboxRequired {
+		return target{}, waiting(noSandbox)
 	}
 	return target{
-		name:  workspaceName(c.place.Place().ID, c.name, c.bot.UID, c.attachment, provider.Isolated != nil && !c.bot.Egress),
-		class: attachment.Template.Class, spec: class, provider: provider,
+		name: workspaceName(c.place.Place().ID, c.name, c.bot.UID, c.attachment, provider.Isolated != nil && !c.bot.Egress),
+		home: home, provider: provider,
 	}, nil
 }
 
@@ -84,6 +89,7 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	if err := takesNoBody(r); err != nil {
 		return err
 	}
+	c.place.WorkspaceAsked(c.name)
 	t, err := s.targetOf(c)
 	if err != nil {
 		return err
@@ -107,66 +113,22 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	if err != nil {
 		return fmt.Errorf("read the provider's capabilities: %w", err)
 	}
-	spec := workspace.Spec{
-		Image: image,
-		Resources: workspace.Resources{
-			CPU:         uint32(max(0, (t.spec.Resources.CPU.MilliValue()+999)/1000)), //nolint:gosec // a class's CPUs fit
-			MemoryBytes: bytesOf(t.spec.Resources.Memory),
-			DiskBytes:   bytesOf(t.spec.Resources.Disk),
-		},
-		Ports: []uint16{agent.Port},
-	}
-	if caps.Labels {
-		spec.Labels = map[string]string{labelBot: c.name, labelBotUID: c.bot.UID, labelAttachment: c.attachment}
-		// claude-code's workspaces keep the spec they had before the other harnesses, so a provider
-		// that picks its adapter by harness reads the label of the others alone.
-		if c.bot.Harness != "claude-code" {
-			spec.Labels[labelHarness] = c.bot.Harness
-		}
-		// The engine account the workspace's login is seeded from (bot ADR 0070). A Bot whose accounts
-		// all rest or were refused has no workspace until one resumes.
-		account, err := c.place.EngineAccount(c.name)
-		switch {
-		case errors.Is(err, ErrAuthExhausted):
-			return waiting(account.Message)
-		case err != nil:
-			return err
-		case account.ID != "":
-			spec.Labels[hostworkspace.LabelAccount] = account.ID
-		}
-	}
-	if s.tools != nil && caps.Sockets {
-		// Every workspace binds its directory, so an entry declared later is reached with no
-		// workspace made again: SOCK-1 binds the directory as it stands.
-		dir, err := s.tools.prepare(t.name)
-		if err != nil {
+	spec, refused := s.specOf(c, t, image, caps)
+	differs := false
+	if refused == nil {
+		if differs, err = s.remakeHeld(ctx, t, &spec); err != nil {
 			return err
 		}
-		spec.SocketDirs = []workspace.SocketDir{dir}
 	}
-	// A claude-code bot signs in to Claude Code inside its Machine, which reaches Anthropic through the
-	// provider's egress gateway with no secret of the daemon's bound to these hosts (bot ADR 0077).
-	spec.GatewayHosts = gatewayHostsOf(c.bot, caps)
-	if caps.Egress && c.bot.Egress {
-		// The Bot's declared hosts are resolved to the prefixes the place's rule allows and written
-		// as the workspace's egress (NET-1). A host that does not resolve waits: the daemon retries
-		// it, and the condition says so. A Bot whose every declared host is outside the place's rule
-		// acquires nothing: a workspace with no rule would have the whole place network, wider than
-		// the Bot declared.
-		rules, unresolved, err := c.place.EgressRules(c.name)
-		switch {
-		case err != nil:
-			return waiting("the daemon cannot resolve the bot's egress hosts: " + err.Error())
-		case len(unresolved) > 0:
-			return waiting("the daemon cannot resolve every host the bot declares: " + strings.Join(unresolved, ", "))
-		case len(rules) == 0:
-			return waiting("every host the bot declares is outside the place's network rule")
-		}
-		spec.Egress = rules
-	}
-	differs, err := s.remakeHeld(ctx, t, &spec)
+	kept, err := s.keepWorking(ctx, c, t, spec, refused)
 	if err != nil {
 		return err
+	}
+	if kept != nil {
+		return s.writeWorkspace(w, c, t, *kept)
+	}
+	if refused != nil {
+		return refused
 	}
 	ws, _, err := provider.Create(ctx, t.name, spec)
 	remade, egressMoved := false, false
@@ -181,6 +143,7 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 			if err = provider.Delete(ctx, t.name); err != nil {
 				return providerError(err)
 			}
+			t.provider.forget(t.name)
 			if len(spec.SocketDirs) > 0 && !slices.Equal(held.Spec.SocketDirs, spec.SocketDirs) {
 				s.log.Warn("a workspace made without the tool socket directory is made again, and its data is deleted",
 					"bot", c.name, "workspace", t.name, "provider", t.provider.Name)
@@ -214,8 +177,145 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	if err != nil {
 		return providerError(err)
 	}
+	// The run before is over by now, and the host is answered of this one only after.
+	if err := s.keepTaskEnd(c, t); err != nil {
+		return err
+	}
 	return s.writeWorkspace(w, c, t, ws)
 }
+
+// specOf is the workspace the Bot now declares, or why it has none yet, with what was learned before that.
+func (s *accessServer) specOf(c caller, t target, image string, caps workspace.Capabilities) (workspace.Spec, error) {
+	spec := workspace.Spec{
+		Image: image,
+		Resources: workspace.Resources{
+			CPU:         uint32(max(0, (t.home.Resources.CPU.MilliValue()+999)/1000)), //nolint:gosec // a workspace's CPUs fit
+			MemoryBytes: bytesOf(t.home.Resources.Memory),
+			DiskBytes:   bytesOf(t.home.Resources.Disk),
+		},
+		Ports: []uint16{agent.Port},
+	}
+	if caps.Labels {
+		spec.Labels = map[string]string{labelBot: c.name, labelBotUID: c.bot.UID, labelAttachment: c.attachment}
+		// claude-code's workspaces keep the spec they had before the other harnesses, so a provider
+		// that picks its adapter by harness reads the label of the others alone.
+		if c.bot.Harness != "claude-code" {
+			spec.Labels[labelHarness] = c.bot.Harness
+		}
+		if c.bot.Confined {
+			spec.Labels[hostworkspace.LabelConfined] = "true"
+		}
+		if _, ok := replacerOf(t.provider.Provider, t.name); ok {
+			for _, host := range c.bot.EgressHosts {
+				spec.Labels[hostLabel(host)] = "true"
+			}
+		}
+		account, err := s.loginAccount(c, t)
+		if err != nil {
+			return spec, err
+		}
+		if account != "" {
+			spec.Labels[hostworkspace.LabelAccount] = account
+		}
+		if t.provider.Logins != nil {
+			if enginesOwnModel(c.bot.Harness, c.bot.Model) {
+				spec.Labels[hostworkspace.LabelEngineHosts] = "true"
+			}
+			if why := t.provider.Logins.Ready(t.name, c.name, c.bot.Harness, account); why != "" {
+				return spec, waiting(why)
+			}
+		}
+	}
+	if s.tools != nil && caps.Sockets {
+		// Every workspace binds its directory, so an entry declared later is reached with no
+		// workspace made again: SOCK-1 binds the directory as it stands.
+		dir, err := s.tools.prepare(t.name)
+		if err != nil {
+			return spec, err
+		}
+		spec.SocketDirs = []workspace.SocketDir{dir}
+	}
+	// A claude-code bot signs in to Claude Code inside its Machine, which reaches Anthropic through the
+	// provider's egress gateway with no secret of the daemon's bound to these hosts (bot ADR 0077).
+	spec.GatewayHosts = gatewayHostsOf(c.bot, caps)
+	if caps.Egress && c.bot.Egress {
+		// The Bot's declared hosts are resolved to the prefixes the place's rule allows and written
+		// as the workspace's egress (NET-1). A host that does not resolve waits: the daemon retries
+		// it, and the condition says so. A Bot whose every declared host is outside the place's rule
+		// acquires nothing: a workspace with no rule would have the whole place network, wider than
+		// the Bot declared.
+		rules, unresolved, err := c.place.EgressRules(c.name)
+		switch {
+		case err != nil:
+			return spec, waiting("the daemon cannot resolve the bot's egress hosts: " + err.Error())
+		case len(unresolved) > 0:
+			return spec, waiting("the daemon cannot resolve every host the bot declares: " + strings.Join(unresolved, ", "))
+		case len(rules) == 0:
+			return spec, waiting("every host the bot declares is outside the place's network rule")
+		}
+		spec.Egress = rules
+	}
+
+	return spec, nil
+}
+
+// loginAccount is the engine account the Bot's workspace runs on (bot ADR 0070), empty for none. A Bot
+// whose accounts all rest or were refused waits, and has no workspace until one resumes. Where the
+// workspaces run on login folders a Bot on a model key has none (bot ADR 0109). Where they have no login at
+// all, or none for its engine (bot ADR 0138), a Bot on no model key waits, so that none of its messages is
+// lost to a run that cannot reach a model.
+//
+// A provider that has neither, such as the container one, is given no account: a Bot there signs in inside
+// its workspace (LOGIN-11), which the place's accounts say nothing of.
+func (s *accessServer) loginAccount(c caller, t target) (string, error) {
+	if t.provider.Logins == nil && !t.provider.Loginless {
+		c.place.LeaveEngineAccount(c.name)
+		return "", nil
+	}
+	_, key, err := gatewayModel(c, t)
+	if err != nil {
+		var wait keyWait
+		if errors.As(err, &wait) {
+			return "", waiting(wait.Error())
+		}
+		s.log.Warn("a Bot's model keys could not be read", "bot", c.name, "error", err)
+		return "", waiting("the bot's model keys cannot be read")
+	}
+	c.place.WorkspaceOnKey(c.name, key)
+	if key {
+		c.place.LeaveEngineAccount(c.name)
+		return "", nil
+	}
+	if c.bot.APIKey {
+		// It declares a key, so it is given no login in its place.
+		c.place.LeaveEngineAccount(c.name)
+		return "", waiting("the place holds no model key for the bot, which declares that it runs on one")
+	}
+	keyOnly := hostworkspace.Profiles[c.bot.Harness].KeyOnly()
+	if t.provider.Loginless || keyOnly {
+		c.place.LeaveEngineAccount(c.name)
+		switch {
+		case !needsLogin(c.bot.Harness, c.bot.Model, c.bot.Subscription):
+			return "", nil
+		case keyOnly:
+			return "", waiting(noModel)
+		default:
+			return "", waiting(noLogin)
+		}
+	}
+	account, err := c.place.EngineAccount(c.name)
+	if errors.Is(err, ErrAuthExhausted) {
+		return "", waiting(account.Message)
+	}
+
+	return account.ID, err
+}
+
+// noLogin is why a Bot waits whose workspace would have no login and no model key.
+const noLogin = "the place keeps no login for the bot, and it was given no model key"
+
+// noModel is noLogin of an engine that runs on a model key alone, whose Bot's model says which key.
+const noModel = "the bot's engine runs on a model key alone: choose its model, and give it a model key of that model's provider"
 
 // remakeHeld judges the workspace the provider holds against the spec the Bot now declares and
 // answers whether spec asks for a workspace that differs from the one held, touching nothing. The
@@ -295,10 +395,13 @@ func (s *accessServer) read(w http.ResponseWriter, r *http.Request, c caller) er
 // controller-mode tools at the sockets it serves them at. It links no tool proxy, so it holds no view of
 // a tool with a server: a Bot that declares one waits (WS-1).
 func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target, ws workspace.Workspace) error {
-	phase := knownPhase(ws.Status.Phase)
+	phase, version := knownPhase(ws.Status.Phase), ""
+	if provider, ok := replacerOf(t.provider.Provider, t.name); ok {
+		version = provider.Version(t.name)
+	}
 	if err := c.place.PutWorkspace(v1alpha1.Workspace{
-		Name: string(t.name), Provider: t.provider.Name, Class: t.class, Phase: string(phase), Reason: ws.Status.Reason,
-		For: v1alpha1.Ref{Kind: v1alpha1.KindBot, Name: c.name},
+		Name: string(t.name), Provider: t.provider.Name, Class: t.home.Class, Phase: string(phase), Reason: ws.Status.Reason,
+		For: v1alpha1.Ref{Kind: v1alpha1.KindBot, Name: c.name}, Version: version,
 	}); err != nil {
 		return err
 	}
@@ -316,11 +419,12 @@ func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target,
 	w.Header().Set("Cache-Control", "no-store")
 	answer(w, http.StatusOK, access.Workspace{
 		Attachment: c.attachment, Phase: phase, Reason: ws.Status.Reason, Model: model, Tools: tools,
+		Services: servicesOf(c),
 	})
 	return nil
 }
 
-// toolsOf is the tools the Bot reaches in ws: its controller-mode entries, each at its socket, where the
+// toolsOf is the tools the Bot reaches in ws: its controller-mode entries, and the daemon's screen tools where it declares a target on, each at its socket, where the
 // daemon serves tool sockets and ws binds their directory, and none otherwise, as tools the place
 // holds unavailable (WS-1). They are in order of name, as the cluster's connector answers them, so a
 // Bot's harness is given its MCP servers in the same order at a PC and at a cluster (bot ADR 0099
@@ -330,7 +434,7 @@ func (s *accessServer) toolsOf(c caller, ws workspace.Workspace) ([]access.Tool,
 	if c.bot.ServerTools {
 		return nil, waiting("the place holds no view of the bot's tools")
 	}
-	if len(c.bot.ControllerTools) == 0 || s.tools == nil || !s.tools.served(ws) {
+	if s.tools == nil || !s.tools.served(ws) || len(c.bot.ControllerTools) == 0 && (s.tools.screens == nil || len(c.bot.ScreenTargets) == 0) {
 		return []access.Tool{}, nil
 	}
 	return s.tools.serve(c, ws.Name, slices.Sorted(slices.Values(c.bot.ControllerTools)))
@@ -487,6 +591,12 @@ func (s *accessServer) tokens(w http.ResponseWriter, r *http.Request, c caller) 
 		tokens.Model = access.Token{Token: model.Placeholder, ExpiresIn: modelKeyLife}
 	}
 	for _, tool := range tools {
+		if tool.Name == ScreenEntry {
+			// The screen socket is the Bot's own, as its directory is, and admits no token; the harness's
+			// proxy sends one all the same, so it is given one that names nothing.
+			tokens.Tools[tool.Name] = access.Token{Token: "screen-socket", ExpiresIn: int64(time.Hour / time.Second)}
+			continue
+		}
 		token, err := s.tools.issue(r.Context(), c, tool.Name)
 		if err != nil {
 			return err
@@ -496,4 +606,20 @@ func (s *accessServer) tokens(w http.ResponseWriter, r *http.Request, c caller) 
 	w.Header().Set("Cache-Control", "no-store")
 	answer(w, http.StatusOK, tokens)
 	return nil
+}
+
+// servicesOf is the placeholder of each service the Bot declares: the connection of its name, which the
+// desktop's egress gateway replaces with the token its broker obtains for the Bot where the connection's
+// allow list grants it (garam ADR 0346, bot ADR 0108). A declared service is answered whether or not a
+// connection grants the Bot, since the desktop's allow list is the gateway's to read: an ungranted Bot's
+// request reaches codehub with the placeholder and is refused there by the connection's refusal.
+func servicesOf(c caller) map[string]string {
+	if len(c.bot.Services) == 0 {
+		return nil
+	}
+	services := make(map[string]string, len(c.bot.Services))
+	for _, name := range c.bot.Services {
+		services[name] = "{{connection:" + name + "}}"
+	}
+	return services
 }

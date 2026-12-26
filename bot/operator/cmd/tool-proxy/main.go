@@ -10,6 +10,7 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"flag"
 	"fmt"
@@ -17,12 +18,14 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
 	"time"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
@@ -55,7 +58,12 @@ type options struct {
 	issuerEvery    time.Duration
 	kubeQPS        float64
 	kubeBurst      int
+	relayURL       string
+	relayTrust     string
 }
+
+// relayedEntry is the controller-mode entry the connector serves: the Cowork task tools.
+const relayedEntry = "hub"
 
 // prefixes is a flag of comma-separated CIDRs.
 type prefixes []netip.Prefix
@@ -117,6 +125,11 @@ func (o *options) register(flags *flag.FlagSet) {
 	// 5 reads a second would queue the calls behind one another.
 	flags.Float64Var(&o.kubeQPS, "kube-qps", 50, "How many requests a second the proxy makes of the API server.")
 	flags.IntVar(&o.kubeBurst, "kube-burst", 100, "How many requests the proxy makes of the API server at once.")
+	flags.StringVar(&o.relayURL, "relay-url", "",
+		"The connector's https base URL, which the controller-mode entry "+relayedEntry+" is relayed to (CTRL-4). "+
+			"Empty, no entry is relayed.")
+	flags.StringVar(&o.relayTrust, "relay-trust-configmap", "",
+		"The ConfigMap, as <namespace>/<name>, the roots of --relay-url are read from, under "+servingkube.TrustKey+".")
 }
 
 func main() {
@@ -215,6 +228,13 @@ func build(o options, d deps) (assembled, error) {
 		Issuer: issuerSubject(o.issuer), SigningKey: d.signingKey, Own: o.own, Allowed: o.allowed,
 		BotBurst: o.botBurst, BotEvery: o.botEvery, IssuerBurst: o.issuerBurst, IssuerEvery: o.issuerEvery, Log: d.log,
 	}
+	if o.relayURL != "" {
+		issuer, err := url.Parse(o.relayURL)
+		if err != nil {
+			return assembled{}, fmt.Errorf("--relay-url is no URL: %w", err)
+		}
+		config.Relay = &proxy.Relay{Entries: []string{relayedEntry}, URL: issuer, Roots: relayRoots(d.kube, o.relayTrust)}
+	}
 	served, err := proxy.New(config)
 	if err != nil {
 		return assembled{}, err
@@ -224,6 +244,23 @@ func build(o options, d deps) (assembled, error) {
 	return assembled{config: config, serve: func(ctx context.Context) error {
 		return serve(ctx, d.listener, d.issueListener, tools, issues, d.serving.GetCertificate, d.log)
 	}}, nil
+}
+
+// relayRoots reads the roots the connector publishes its serving certificates under, from the ConfigMap
+// named <namespace>/<name>.
+func relayRoots(kube kubernetes.Interface, configMap string) func(context.Context) (*x509.CertPool, error) {
+	namespace, name, _ := strings.Cut(configMap, "/")
+	return func(ctx context.Context) (*x509.CertPool, error) {
+		published, err := kube.CoreV1().ConfigMaps(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return nil, fmt.Errorf("read the roots of ConfigMap %s: %w", configMap, err)
+		}
+		roots := x509.NewCertPool()
+		if !roots.AppendCertsFromPEM([]byte(published.Data[servingkube.TrustKey])) {
+			return nil, fmt.Errorf("the ConfigMap %s holds no root under %s", configMap, servingkube.TrustKey)
+		}
+		return roots, nil
+	}
 }
 
 // budgeted is a copy of cfg under the proxy's API server budget, --kube-qps and --kube-burst.
@@ -247,6 +284,11 @@ func (o options) check() error {
 	case len(o.own) == 0:
 		return errors.New("--own-ranges is required: the cluster's Service and Pod CIDRs, which the proxy connects to no " +
 			"address of (SEC-4)")
+	case (o.relayURL == "") != (o.relayTrust == ""):
+		return errors.New("--relay-url and --relay-trust-configmap are given together, or neither")
+	case o.relayTrust != "" && (strings.Count(o.relayTrust, "/") != 1 || strings.HasPrefix(o.relayTrust, "/") ||
+		strings.HasSuffix(o.relayTrust, "/")):
+		return errors.New("--relay-trust-configmap is a ConfigMap, as <namespace>/<name>")
 	case o.kubeQPS <= 0 || o.kubeBurst <= 0:
 		return errors.New("--kube-qps and --kube-burst are above zero")
 	}

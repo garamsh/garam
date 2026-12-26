@@ -20,11 +20,11 @@ import {
 import { Kind, TaskState } from "./hub";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
-import { toMenu } from "./shellTesting";
+import { toMenu, spaceMenu } from "./shellTesting";
 import { stubCowork } from "./stubCowork";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
-import { stubOrganization } from "./stubOrganization";
+import { organizationsOf, stubOrganization } from "./stubOrganization";
 import { stubRegisteredBots } from "./stubRegisteredBots";
 import { stubWorkspace } from "./workspaceKind";
 import {
@@ -37,6 +37,7 @@ import {
   MemoryState,
   type OpenedChat,
   StartOutcome,
+  DeleteStep,
 } from "./place";
 
 stubLocalStorage();
@@ -57,6 +58,8 @@ function bot(name: string, over: Partial<Bot> = {}): Bot {
     origin: Origin.OriginFile,
     revision: "",
     role: "",
+    harness: "claude-code",
+    model: "",
     stopped: false,
     stopping: false,
     activity: { finished: [] },
@@ -76,6 +79,21 @@ const working = (summary: string) => ({
   current: { summary, startedAt: SINCE },
   finished: [],
 });
+
+// The core of a PC that joined Acme and works in no organization.
+const joinedAcme = {
+  organizations: async () => ({
+    ...(await stubOrganization.organizations()),
+    joined: [
+      {
+        id: "acme-id",
+        name: "Acme",
+        joinedAt: "2026-12-11T10:00:00Z",
+        registered: [],
+      },
+    ],
+  }),
+};
 
 const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   ...stubAccount,
@@ -125,19 +143,48 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   onRegistrationEnded: () => () => {},
   accessTrouble: async () => [],
   onOpenChat: () => () => {},
+  onLinkOpened: () => () => {},
+  takeLink: async () => null,
   copy: async () => {},
   stop: async () => ({ afterCurrentUnsupported: false }),
-  start: async () => {},
+  start: async () => ({ notReconnected: false }),
   restart: async () => {},
-  deleteBot: async () => ({ deleted: true, afterCurrentUnsupported: false }),
+  deleteBot: async () => ({
+    deleted: true,
+    afterCurrentUnsupported: false,
+    trashUnavailable: false,
+    left: DeleteStep.$zero,
+    mounted: false,
+    kept: { keptBy: "", botRemoved: false },
+  }),
+  openBotFolders: async () => {},
+  leftFolders: async () => [],
+  checkDelete: async () => ({
+    tooOld: false,
+    trashUnavailable: false,
+    mounted: false,
+  }),
+  leftFolderSize: async () => 0,
+  removeLeftFolders: async () => ({
+    trashUnavailable: false,
+    mounted: false,
+  }),
   memory: async () => ({ state: MemoryState.MemoryRead, lines: [], files: [] }),
   forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
+  screenTargets: async () => [],
+  takeOver: async () => {},
+  handBack: async () => {},
+  screenInput: async () => {},
+  clearProfile: async () => {},
+  screenActivity: async () => [],
+  stopScreens: async () => {},
+  watchScreen: async () => () => {},
   openLink: () => {},
 });
 
 // The app opens on the chats or on making the first bot: these tests
 // are of the Bots screen.
-const toBots = () => toMenu("Bots");
+const toBots = () => toMenu("My bots");
 
 function show(bots: Bot[]) {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
@@ -146,12 +193,20 @@ function show(bots: Bot[]) {
   return screen.findByRole("heading", { level: 1 });
 }
 
+const pick = (name: RegExp) =>
+  within(screen.getByRole("table")).getByRole("button", {
+    name,
+  });
+
+// Each bot's name and state, as the table says them.
 const rows = () =>
-  [
-    ...within(screen.getByRole("navigation", { name: "Bots" })).getByRole(
-      "list",
-    ).children,
-  ].map((row) => row.textContent);
+  within(screen.getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => {
+      const [, name, state] = within(row).getAllByRole("cell");
+      return `${name.textContent}${state.textContent}`;
+    });
 
 test("lists each bot with one state word", async () => {
   await show([
@@ -160,7 +215,7 @@ test("lists each bot with one state word", async () => {
     bot("scribe", { stopped: true, available: down("Stopped") }),
   ]);
 
-  expect(rows()).toEqual(["reviewerWorking", "helperReady", "scribePaused"]);
+  expect(rows()).toEqual(["reviewerWorking", "helperOnline", "scribePaused"]);
 });
 
 test("words a bot not responding or failed to start in its row", async () => {
@@ -177,7 +232,7 @@ test("words a bot not responding or failed to start in its row", async () => {
   expect(rows()).toEqual([
     "testerNot responding",
     "builderFailed to start",
-    "helperReady",
+    "helperOnline",
   ]);
 });
 
@@ -191,24 +246,31 @@ test("does not call a bot ready that is not", async () => {
   expect(rows()).toEqual(["aStarting", "bNot ready", "cPausing"]);
 });
 
-test("opens the first bot, and another on a click", async () => {
+test("opens a bot's profile on a click, and another on the next", async () => {
   await show([bot("helper"), bot("reviewer")]);
 
-  expect(
-    (await screen.findByRole("heading", { level: 1, name: "helper" }))
-      .textContent,
-  ).toBe("helper");
-  fireEvent.click(screen.getByRole("button", { name: /^reviewer/ }));
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "reviewer" }),
-  ).toBeDefined();
+  const opened = (name: string) =>
+    screen.getByRole("heading", { level: 1, name });
+  fireEvent.click(pick(/^helper/));
+  expect(opened("helper")).toBeDefined();
+  fireEvent.click(
+    within(screen.getByRole("navigation", { name: "breadcrumb" })).getByRole(
+      "button",
+      { name: "My bots" },
+    ),
+  );
+  fireEvent.click(pick(/^reviewer/));
+  expect(opened("reviewer")).toBeDefined();
 });
 
 test("says how to get a first bot where the place holds none", async () => {
-  const verdict = await show([]);
+  const title = await show([]);
 
-  expect(verdict.textContent).toBe("No bots on this PC yet");
-  expect(screen.getByText("Make one here. It runs on this PC.")).toBeDefined();
+  expect(title.textContent).toBe("My bots0");
+  expect(screen.getByText("No bots on this PC yet")).toBeDefined();
+  expect(
+    within(screen.getByRole("main")).getByRole("button", { name: "New bot" }),
+  ).toBeDefined();
   expect(screen.queryByRole("button", { name: "Connect this PC" })).toBeNull();
   const main = within(screen.getByRole("main"));
   expect(main.queryByRole("heading", { level: 2 })).toBeNull();
@@ -217,6 +279,7 @@ test("says how to get a first bot where the place holds none", async () => {
 
 test("says who is signed in and where, in the account menu", async () => {
   const me = async () => ({
+    id: "grn:user:sam",
     name: "sam",
     orgs: [
       { id: "o1", name: "Acme" },
@@ -231,7 +294,7 @@ test("says who is signed in and where, in the account menu", async () => {
   });
 
   expect((await screen.findByRole("menu")).textContent).toBe(
-    "samAcme, GlobexSign out",
+    "samAcme, GlobexStoreSign out",
   );
 });
 
@@ -254,13 +317,11 @@ test("shows the core's error and reads again on request", async () => {
     "the daemon cannot be reached",
   );
   expect(within(screen.getByRole("main")).queryByRole("list")).toBeNull();
-  expect(screen.getByRole("navigation", { name: "Main" })).toBeDefined();
+  expect(screen.getByRole("navigation", { name: "Menu" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "helper" }),
-  ).toBeDefined();
+  await waitFor(() => expect(rows()).toEqual(["helperOnline"]));
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -279,7 +340,7 @@ test("reads again by itself and keeps the last list where that fails", async () 
   expect(screen.getByRole("alert").textContent).toBe(
     "Couldn’t check just now: the daemon cannot be reached",
   );
-  expect(rows()).toEqual(["helperReady"]);
+  expect(rows()).toEqual(["helperOnline"]);
 });
 
 test("goes back to the chat from its sign-in", async () => {
@@ -294,13 +355,49 @@ test("goes back to the chat from its sign-in", async () => {
   expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
 });
 
+test("disconnecting this device empties the account and asks to sign in again", async () => {
+  const disconnectDevice = vi.fn(async () => ({ revoked: true }));
+  render(<App core={{ ...coreOf(async () => []), disconnectDevice }} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Disconnect this device" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Disconnect this device" }),
+  );
+
+  await screen.findByText(/This device is disconnected\./);
+  expect(disconnectDevice).toHaveBeenCalledOnce();
+  expect(
+    screen.queryByRole("button", { name: "Disconnect this device" }),
+  ).toBeNull();
+});
+
+test("deleting the account opens the page of garam that does it, in the browser", async () => {
+  const openLink = vi.fn();
+  const web = async () => "https://garam.example";
+  render(<App core={{ ...coreOf(async () => []), web, openLink }} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Delete account" }),
+  );
+
+  await waitFor(() =>
+    expect(openLink).toHaveBeenCalledExactlyOnceWith(
+      "https://garam.example/console/sessions",
+    ),
+  );
+});
+
 test("opens the chat with no account, where this PC holds no bot", async () => {
   render(
     <App core={{ ...coreOf(async () => []), signedIn: async () => false }} />,
   );
 
   // The first bot is made here: it needs no account.
-  await screen.findByText("Make your personal assistant");
+  await screen.findByText("Name your first bot");
   toMenu("Chat");
 
   expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
@@ -309,7 +406,7 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
   expect(await screen.findByRole("list", { name: "Messages" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-  fireEvent.click(screen.getByRole("button", { name: "Bot-to-bot limits" }));
+  fireEvent.click(screen.getByRole("button", { name: "This computer" }));
   expect(
     await screen.findByLabelText("Messages a sender may send in an hour"),
   ).toBeDefined();
@@ -333,13 +430,22 @@ test("carries no bot's failure to the next bot opened", async () => {
     />,
   );
   await toBots();
-  fireEvent.click(await screen.findByRole("button", { name: /^first/ }));
+  fireEvent.click(
+    await within(await screen.findByRole("table")).findByRole("button", {
+      name: /^first/,
+    }),
+  );
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pause or remove" }));
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Doing" }));
   expect((await screen.findByRole("alert")).textContent).toBe("no room");
 
   act(() => openBot("second"));
 
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("second");
+  expect(
+    screen.getByRole("heading", { level: 1, name: "second" }),
+  ).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -353,6 +459,7 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
     group: "",
     body,
     repliedTo: "",
+    Card: "",
     sentAt: "2026-12-11T10:00:00Z",
     state: State.StateSent,
     task: TaskState.$zero,
@@ -393,8 +500,10 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
   // The read is an effect, which may run after the heading shows.
   await waitFor(() => expect(conversation).toHaveBeenCalledWith("ada"));
   expect(
-    screen.getByRole("tab", { name: /Chat/ }).getAttribute("aria-selected"),
-  ).toBe("true");
+    within(spaceMenu())
+      .getByRole("button", { name: /^Chat/, current: "page" })
+      .hasAttribute("data-row"),
+  ).toBe(true);
   expect(
     (await screen.findByText("Here is the plan"))
       .closest("li")
@@ -408,12 +517,13 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
   ).toBeNull();
 });
 
-test("a registration that ended tells the owner the bot was removed and what it built is the organization's", async () => {
+test("a registration that ended tells the owner the bot stays on this PC", async () => {
   let ended: (r: { organization: string; name: string }) => void = () => {};
   render(
     <App
       core={{
         ...coreOf(async () => []),
+        ...joinedAcme,
         onRegistrationEnded: (told) => {
           ended = told;
           return () => {};
@@ -423,13 +533,13 @@ test("a registration that ended tells the owner the bot was removed and what it 
   );
   await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
 
-  act(() => ended({ organization: "Acme", name: "Scout" }));
+  act(() => ended({ organization: "acme-id", name: "Scout" }));
 
   const notice = await screen.findByRole("status");
-  expect(notice.textContent).toContain("Acme ended the registration of Scout");
-  expect(notice.textContent).toContain("belongs to Acme");
+  expect(notice.textContent).toContain("Scout’s connection to Acme has ended");
+  expect(notice.textContent).toContain("stay on this PC");
   fireEvent.click(within(notice).getByRole("button", { name: "Dismiss" }));
-  expect(screen.queryByText(/ended the registration/)).toBeNull();
+  expect(screen.queryByText(/connection to Acme has ended/)).toBeNull();
 });
 
 test("a registered bot whose organization is not told who opened it shows on the screen", async () => {
@@ -437,9 +547,10 @@ test("a registered bot whose organization is not told who opened it shows on the
     <App
       core={{
         ...coreOf(async () => []),
+        ...joinedAcme,
         accessTrouble: async () => [
           {
-            organization: "Acme",
+            organization: "acme-id",
             name: "Scout",
             failures: 3,
             full: false,
@@ -450,9 +561,316 @@ test("a registered bot whose organization is not told who opened it shows on the
     />,
   );
 
-  const alert = await screen.findByText(
-    /Acme has not been told who opened Scout/,
+  const alert = await screen.findByText(/Acme can’t see yet who opened Scout/);
+  const notice = alert.closest("[role=alert]")!;
+  const details = within(notice as HTMLElement).getByText("Details");
+  expect(details.closest("details")!.open).toBe(false);
+  expect(details.closest("details")!.textContent).toContain(
+    "Sending failed 3 times in a row",
   );
-  expect(alert.textContent).toContain("failed 3 times");
-  expect(alert.textContent).toContain("garam.sh does not answer");
+  expect(notice.textContent).not.toContain("does not answer");
+});
+
+// A prompt dismissed at start leaves no answer on who is signed in, and
+// a keyring locked while the app runs leaves a stale one.
+test("a locked keyring is said where the account is, with its unlock", async () => {
+  let locked = true;
+  const unlockKeyring = vi.fn(async () => {
+    locked = false;
+  });
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        signedIn: async () => {
+          if (locked) throw new Error("locked");
+          return true;
+        },
+        keyringLocked: async () => locked,
+        unlockKeyring,
+      }}
+    />,
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Unlock keyring" }),
+  );
+
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Unlock keyring" })).toBeNull(),
+  );
+  expect(unlockKeyring).toHaveBeenCalledOnce();
+});
+
+test("leaving a settings screen with text nothing has sent asks first", async () => {
+  render(<App core={coreOf(async () => [])} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Connectors" }));
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Advanced: add an MCP server by hand",
+    }),
+  );
+  const name = screen.getByLabelText("Name") as HTMLInputElement;
+  fireEvent.change(name, { target: { value: "Tickets" } });
+
+  fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+  const asked = await screen.findByRole("alertdialog");
+  fireEvent.click(within(asked).getByRole("button", { name: "Cancel" }));
+  expect(name.value).toBe("Tickets");
+
+  fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Discard and leave",
+    }),
+  );
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Notifications" }),
+  ).toBeDefined();
+});
+
+test("a role that could not be read says so and is read again", async () => {
+  const organizationRole = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("refused"))
+    .mockResolvedValue("admin");
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        ...organizationsOf([{ id: "o1", name: "Acme" }], "o1"),
+        organizationRole,
+      }}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+  fireEvent.click(await screen.findByRole("button", { name: "General" }));
+  expect(
+    await screen.findByText("Couldn’t read your role: refused"),
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() =>
+    expect(screen.queryByText("Couldn’t read your role: refused")).toBeNull(),
+  );
+  expect(screen.getByRole("button", { name: "General" })).toBeDefined();
+});
+
+test("a garam address opens the Inbox, launched with one or running", async () => {
+  const link = { organization: "acme", request: "r1" };
+  for (const launched of [true, false]) {
+    let opened = () => {};
+    let pending: typeof link | null = launched ? link : null;
+    render(
+      <App
+        core={{
+          ...coreOf(async () => [bot("ada")]),
+          onLinkOpened: (open) => {
+            opened = open;
+            return () => {};
+          },
+          takeLink: async () => {
+            const taken = pending;
+            pending = null;
+            return taken;
+          },
+        }}
+      />,
+    );
+    if (!launched) {
+      await waitFor(() =>
+        expect(
+          within(spaceMenu()).queryByRole("button", {
+            name: /^Inbox/,
+            current: "page",
+          }),
+        ).toBeNull(),
+      );
+      pending = link;
+      act(() => opened());
+    }
+
+    await waitFor(() =>
+      expect(
+        within(spaceMenu()).getByRole("button", {
+          name: /^Inbox/,
+          current: "page",
+        }),
+      ).toBeTruthy(),
+    );
+    cleanup();
+  }
+});
+
+test("a garam address that came before the sign-in was read selects its request", async () => {
+  let signedIn = () => {};
+  const read = new Promise<boolean>((done) => {
+    signedIn = () => done(true);
+  });
+  let pending: { organization: string; request: string } | null = {
+    organization: "o1",
+    request: "r1",
+  };
+  const base = coreOf(async () => [bot("ada")]);
+  render(
+    <App
+      core={{
+        ...base,
+        signedIn: () => read,
+        organizations: async () => ({
+          ...(await base.organizations()),
+          joined: [{ id: "o1", name: "Acme" } as never],
+        }),
+        seats: async () => [
+          {
+            organization: "o1",
+            id: "s1",
+            state: "asked",
+            request: {
+              id: "r1",
+              byOrganization: true,
+              version: 1,
+              at: "2026-12-21T09:00:00Z",
+            },
+            terms: {
+              version: 1,
+              name: "Support",
+              job: "",
+              instructions: "Answer the mail.",
+              at: "2026-12-20T09:00:00Z",
+            },
+          } as never,
+        ],
+        takeLink: async () => {
+          const taken = pending;
+          pending = null;
+          return taken;
+        },
+      }}
+    />,
+  );
+  await waitFor(() => expect(pending).toBeNull());
+
+  await act(async () => signedIn());
+
+  expect(await screen.findByText("Answer the mail.")).toBeTruthy();
+});
+
+test("a garam address leaves a sign-in as it is until it is put away", async () => {
+  let opened = () => {};
+  let pending: { organization: string; request: string } | null = null;
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        signedIn: async () => false,
+        onLinkOpened: (open) => {
+          opened = open;
+          return () => {};
+        },
+        takeLink: async () => {
+          const taken = pending;
+          pending = null;
+          return taken;
+        },
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+
+  pending = { organization: "acme", request: "r1" };
+  await act(async () => opened());
+
+  expect(screen.getByRole("button", { name: "Not now" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  await waitFor(() =>
+    expect(
+      within(spaceMenu()).getByRole("button", {
+        name: /^Inbox/,
+        current: "page",
+      }),
+    ).toBeTruthy(),
+  );
+});
+
+test("a garam address waits on the first bot's screen", async () => {
+  let opened = () => {};
+  let pending: { organization: string; request: string } | null = null;
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        onLinkOpened: (open) => {
+          opened = open;
+          return () => {};
+        },
+        takeLink: async () => {
+          const taken = pending;
+          pending = null;
+          return taken;
+        },
+      }}
+    />,
+  );
+  await screen.findByText("Name your first bot");
+  const inbox = () =>
+    within(spaceMenu()).queryByRole("button", {
+      name: /^Inbox/,
+      current: "page",
+    });
+
+  pending = { organization: "acme", request: "r1" };
+  await act(async () => opened());
+  expect(inbox()).toBeNull();
+
+  toMenu("Chat");
+  await waitFor(() => expect(inbox()).toBeTruthy());
+});
+
+test("a garam address waits while a new bot is being made", async () => {
+  let opened = () => {};
+  let pending: { organization: string; request: string } | null = null;
+  render(
+    <App
+      core={{
+        ...coreOf(async () => [bot("ada")]),
+        onLinkOpened: (open) => {
+          opened = open;
+          return () => {};
+        },
+        takeLink: async () => {
+          const taken = pending;
+          pending = null;
+          return taken;
+        },
+      }}
+    />,
+  );
+  toBots();
+  fireEvent.click(
+    await within(screen.getByRole("main")).findByRole("button", {
+      name: "New bot",
+    }),
+  );
+  const inbox = () =>
+    within(spaceMenu()).queryByRole("button", {
+      name: /^Inbox/,
+      current: "page",
+    });
+
+  pending = { organization: "acme", request: "r1" };
+  await act(async () => opened());
+  expect(inbox()).toBeNull();
+
+  toMenu("Chat");
+  await waitFor(() => expect(inbox()).toBeTruthy());
+});
+
+test("starts a chat from the chats' row on another screen", async () => {
+  await show([]);
+
+  fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+
+  expect(await screen.findByRole("dialog", { name: "New chat" })).toBeDefined();
 });

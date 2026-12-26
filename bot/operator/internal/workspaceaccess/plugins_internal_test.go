@@ -127,9 +127,6 @@ func (b *pluginBots) Bot(_ context.Context, bot Bot) (Declared, bool, error) {
 	}
 	return b.declared, true, nil
 }
-func (b *pluginBots) Class(context.Context, string, string) (Class, bool, error) {
-	return Class{}, false, nil
-}
 func (b *pluginBots) UID(context.Context, Bot) (string, bool, error) {
 	return b.declared.UID, true, nil
 }
@@ -166,22 +163,23 @@ type pluginHarness struct {
 func newPluginHarness(t *testing.T, plugins ...botv1.Plugin) *pluginHarness {
 	t.Helper()
 	h := &pluginHarness{
-		bots: &pluginBots{declared: Declared{UID: "mira-uid", Plugins: plugins}},
+		bots: &pluginBots{declared: Declared{UID: miraUID, Plugins: plugins}},
 		mvmd: newFakeMvmd(),
 	}
 	provider := workspacefake.New(workspace.Capabilities{Labels: true})
 	built, err := NewService(Config{
 		Release: sweepRelease, Namespaces: []string{team}, Origins: []string{"https://garam.invalid"},
 		Keys: noKeys{}, Pods: pods{}, Bots: h.bots, LiveBots: h.bots, PluginStatus: h.bots,
+		Provider: sandboxworkspace.Name, DefaultResources: testDefaults,
 		Places: map[string]Place{sandboxworkspace.Name: {Provider: provider, Plugins: h.mvmd}},
 	})
 	require.NoError(t, err)
 	h.service = built.(*service)
-	h.name = workspaceName(sweepRelease, mira, "mira-uid", "main")
+	h.name = workspaceName(sweepRelease, mira, miraUID, "main")
 	_, _, err = provider.Create(context.Background(), h.name, workspace.Spec{
 		Image:     "registry.invalid/agent@sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		Resources: workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}, Ports: []uint16{7700},
-		Labels: labelsOf(sweepRelease, mira, "mira-uid", "main"),
+		Labels: labelsOf(sweepRelease, mira, miraUID, "main"),
 	})
 	require.NoError(t, err)
 	return h

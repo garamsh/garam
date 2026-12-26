@@ -57,6 +57,8 @@ type adapterPlace struct {
 	refuseInfo atomic.Bool
 	// release, where set, is the specRelease the adapter's info answers in place of agentfake's.
 	release atomic.Pointer[string]
+	// cutForget has the connection of a forget cut with no answer.
+	cutForget atomic.Bool
 	// holding is the number of events reads the adapter holds open, held how many it has held, and
 	// broken how many it had held at the test's last break.
 	holding, held atomic.Int32
@@ -113,6 +115,9 @@ func startAdapter(t *testing.T) *adapterPlace {
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(agent.Info{Harness: agentfake.Harness, SpecRelease: *release, Services: p.serves})
 			return
+		}
+		if p.cutForget.Load() && strings.HasSuffix(r.URL.Path, "/forget") {
+			panic(http.ErrAbortHandler)
 		}
 		if p.refuseInfo.Load() && strings.HasSuffix(r.URL.Path, "/info") {
 			w.Header().Set("Content-Type", "application/json")
@@ -895,6 +900,33 @@ func TestDriver_NamesTheBotsModelInItsSessionAndNoneWhereItNamesNone(t *testing.
 	}
 }
 
+// A PC whose daemon has no login folder gets a workspace that names no model.
+func TestDriver_AsksForNoSessionWhereThereIsNeitherAModelNorALogin(t *testing.T) {
+	p := startAdapter(t)
+	p.space.Model = access.Model{}
+	out := &logs{}
+	driver := runDriver(t, p, driverBot(agentfake.Harness), t.TempDir(), &sleeps{}, out)
+
+	require.Eventually(t, func() bool { return driver.Status().Reason == bot.ReasonAdapterUnavailable },
+		5*time.Second, time.Millisecond)
+	// Long enough for many of the driver's polls, which here wait no time.
+	time.Sleep(200 * time.Millisecond)
+	_, opened := p.session()
+	assert.False(t, opened)
+	assert.Equal(t, 1, strings.Count(out.String(), "level=WARN"), out.String())
+
+	// Control: the same workspace gets its session where there is a login.
+	signed := startAdapter(t)
+	signed.space.Model = access.Model{}
+	control, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: signed, Messages: newFakeMailbox(), UserLogin: true,
+		Sleep: (&sleeps{}).sleep,
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, control)
+	require.Eventually(t, func() bool { _, ok := signed.session(); return ok }, 5*time.Second, time.Millisecond)
+}
+
 func TestDriver_AsksForTheUsersOwnLoginOfAnAdapterThatKnowsItAlone(t *testing.T) {
 	for release, opens := range map[string]bool{"0.4.0": true, "1.0.0": true, "0.3.0": false} {
 		t.Run(release, func(t *testing.T) {
@@ -925,22 +957,26 @@ func TestDriver_AsksForTheUsersOwnLoginOfAnAdapterThatKnowsItAlone(t *testing.T)
 
 func TestDriver_NamesEachPresentedServiceToAnAdapterThatAnswersIt(t *testing.T) {
 	declared := v1alpha1.ServicePermission{Name: "codehub", Server: "https://codehub.place.test", Audience: "codehub"}
-	named := []agent.Service{{Name: "codehub", URL: declared.Server, TokenFile: "/run/garam-bot/services/codehub/token"}}
+	named := []agent.Service{{Name: "codehub", URL: declared.Server, Placeholder: "{sandbox-route:codehub}"}}
+	reaches := map[string]string{"codehub": "{sandbox-route:codehub}"}
 	for name, c := range map[string]struct {
 		release   string
 		serves    []string
 		presented []v1alpha1.ServicePermission
 		want      []agent.Service
+		reached   map[string]string
 	}{
-		"an adapter of 0.5.0 answering it":     {"0.5.0", []string{"codehub"}, []v1alpha1.ServicePermission{declared}, named},
-		"an adapter of 0.4.0":                  {"0.4.0", []string{"codehub"}, []v1alpha1.ServicePermission{declared}, nil},
-		"an adapter that does not answer it":   {"0.5.0", nil, []v1alpha1.ServicePermission{declared}, nil},
-		"a service the place does not present": {"0.5.0", []string{"codehub"}, nil, nil},
+		"an adapter of 0.12.0 answering it":             {"0.12.0", []string{"codehub"}, []v1alpha1.ServicePermission{declared}, named, reaches},
+		"an adapter of 0.11.0, which asks a token file": {"0.11.0", []string{"codehub"}, []v1alpha1.ServicePermission{declared}, nil, reaches},
+		"an adapter that does not answer it":            {"0.12.0", nil, []v1alpha1.ServicePermission{declared}, nil, reaches},
+		"a service the place does not present":          {"0.12.0", []string{"codehub"}, nil, nil, reaches},
+		"a place that reaches it by no route":           {"0.12.0", []string{"codehub"}, []v1alpha1.ServicePermission{declared}, nil, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := startAdapter(t)
 			p.release.Store(&c.release)
 			p.serves, p.services = c.serves, c.presented
+			p.space.Services = c.reached
 			runDriver(t, p, driverBot(agentfake.Harness), t.TempDir(), &sleeps{}, &logs{})
 			require.Eventually(t, func() bool { _, opened := p.session(); return opened }, 5*time.Second, time.Millisecond)
 			session, _ := p.session()
@@ -964,13 +1000,18 @@ const envValue = "granted-secret-value-2b9e"
 type environments struct {
 	byMessage map[string]map[string]string
 	fail      atomic.Bool
-	asked     atomic.Int32
+	// done is set once the place ended the message, as one its client forgot.
+	done  atomic.Bool
+	asked atomic.Int32
 }
 
 func (e *environments) Environment(_ context.Context, message string) (map[string]string, error) {
 	e.asked.Add(1)
 	if e.fail.Load() {
 		return nil, errors.New("the hosting server answered 503 internal")
+	}
+	if e.done.Load() {
+		return nil, bot.ErrMessageDone
 	}
 	return e.byMessage[message], nil
 }
@@ -1028,6 +1069,24 @@ func TestDriver_GivesNoTaskWhileItsEnvironmentIsNotAnswered(t *testing.T) {
 	given := p.tasksGiven()
 	require.Len(t, given, 1)
 	assert.Equal(t, map[string]string{"API_KEY": envValue}, given[0].Environment)
+}
+
+// A message held while its environment was not answered is deleted by its sender before it is.
+func TestDriver_DropsAMessageThePlaceEndedWhileItWaited(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	writeFile(t, filepath.Join(inbox, "task-1"), "deleted while waiting")
+	env := &environments{}
+	env.fail.Store(true)
+	driver := runDriverWith(t, p, inbox, env, &logs{})
+	require.Eventually(t, func() bool { return env.asked.Load() >= 1 }, 5*time.Second, time.Millisecond)
+
+	env.done.Store(true)
+	env.fail.Store(false)
+
+	require.Eventually(t, func() bool { return driver.Status().Stopped == 1 }, 5*time.Second, time.Millisecond)
+	assert.Empty(t, p.tasksGiven())
+	assert.NoFileExists(t, filepath.Join(inbox, "task-1"))
 }
 
 func TestDriver_RejectsAMessageWithAnEnvironmentAnAdapterBefore080CannotTake(t *testing.T) {
@@ -1263,4 +1322,105 @@ func TestDriver_RejectsAMessageWhoseIdentifierIsNoSafeWorktreeNameWithoutGivingI
 		assert.NotEqual(t, "a..b", event.Task, "the unsafe task is never given")
 	}
 	assert.FileExists(t, filepath.Join(inbox, ".a..b.rejected"))
+}
+
+func confinedDriver(t *testing.T, p *adapterPlace, messages ...string) *bot.Driver {
+	t.Helper()
+	inbox := t.TempDir()
+	for _, id := range messages {
+		writeFile(t, filepath.Join(inbox, id), "work")
+	}
+	waits := &sleeps{}
+	logger := slog.New(slog.NewTextHandler(&logs{}, nil))
+	b := driverBot(agentfake.Harness)
+	b.Spec.Agent.Confined = true
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: b, Place: p, Sleep: waits.sleep, Logger: logger,
+		Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, driver)
+	return driver
+}
+
+func TestDriver_AConfinedBotsTasksAreTurnsOfOneConversationInAConfinedSession(t *testing.T) {
+	p := startAdapter(t)
+	driver := confinedDriver(t, p, "task-1", "task-2")
+
+	require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 5*time.Second, time.Millisecond)
+	session, _ := p.session()
+	assert.True(t, session.Spec.Confined)
+	given := p.tasksGiven()
+	require.Len(t, given, 2)
+	assert.NotEmpty(t, given[0].Conversation)
+	assert.Equal(t, given[0].Conversation, given[1].Conversation)
+}
+
+func TestDriver_OpensNoSessionOfAConfinedBotAtAnAdapterThatConfinesNone(t *testing.T) {
+	p := startAdapter(t)
+	release := "0.14.0"
+	p.release.Store(&release)
+	driver := confinedDriver(t, p, "task-1")
+
+	require.Eventually(t, func() bool { return driver.Status().Reason == bot.ReasonAdapterUnavailable }, 5*time.Second, time.Millisecond)
+	_, opened := p.session()
+	assert.False(t, opened)
+	assert.Empty(t, p.tasksGiven())
+}
+
+func TestDriver_HandsOnTheSuggestionOfAMessageWhoseRecordAsksForOne(t *testing.T) {
+	for name, c := range map[string]struct {
+		release string
+		asked   bool
+	}{
+		"an adapter of this release":  {release: agent.SpecRelease, asked: true},
+		"a 0.17.0 adapter, not asked": {release: "0.17.0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := startAdapter(t)
+			p.release.Store(&c.release)
+			inbox := t.TempDir()
+			records := bot.NewMessageRecords(t.TempDir())
+			for _, id := range []string{"task-1", "task-2"} {
+				require.NoError(t, records.Create(id, time.Now()))
+				writeFile(t, filepath.Join(inbox, id), "work")
+			}
+			require.NoError(t, records.AsksSuggestion("task-1"))
+			var mu sync.Mutex
+			handed := map[string]string{}
+			waits := &sleeps{}
+			out := &logs{}
+			logger := slog.New(slog.NewTextHandler(out, nil))
+			driver, err := bot.NewDriver(bot.DriverConfig{
+				Bot: driverBot(agentfake.Harness), Place: p, Records: records, Sleep: waits.sleep, Logger: logger,
+				Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+				Suggestions: func(_ context.Context, message, text string) error {
+					record, err := records.Get(message)
+					if err != nil || record.Outcome != "" {
+						return errors.New("handed on after the message was done")
+					}
+					mu.Lock()
+					defer mu.Unlock()
+					handed[message] = text
+					return nil
+				},
+			})
+			require.NoError(t, err)
+			runUntilCleanup(t, driver)
+
+			require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 5*time.Second, time.Millisecond)
+			require.Eventually(t, func() bool {
+				record, err := records.Get("task-2")
+				return err == nil && record.Outcome != ""
+			}, 5*time.Second, time.Millisecond)
+			mu.Lock()
+			defer mu.Unlock()
+			if c.asked {
+				assert.Equal(t, map[string]string{"task-1": agentfake.Suggestion}, handed)
+			} else {
+				assert.Empty(t, handed)
+			}
+			assert.NotContains(t, out.String(), agentfake.Suggestion)
+		})
+	}
 }

@@ -54,15 +54,32 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: h.getMessage, http.MethodPut: h.putMessage, http.MethodDelete: h.deleteMessage,
 	})
+	route(p+"/objects/Bot/{name}/messages/{id}/steps", map[string]http.HandlerFunc{http.MethodGet: h.stepsOwnerOnly(h.messageSteps)})
+	route(p+"/objects/Bot/{name}/messages/{id}/stop", map[string]http.HandlerFunc{http.MethodPost: h.stepsOwnerOnly(h.stopMessage)})
+	route(p+"/objects/Bot/{name}/forget-messages", map[string]http.HandlerFunc{http.MethodPost: h.forgetMessages})
+	route(p+"/objects/Bot/{name}/folders", map[string]http.HandlerFunc{http.MethodGet: h.folderOwner(owners, h.botFolderList)})
+	route(p+"/objects/Bot/{name}/folders/check", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.checkBotFolders)})
+	route(p+"/folders/{uid}/size", map[string]http.HandlerFunc{http.MethodGet: h.folderOwner(owners, h.leftFolderSize)})
+	route(p+"/objects/Bot/{name}/folders/remove", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.removeBotFolders)})
+	route(p+"/folders", map[string]http.HandlerFunc{http.MethodGet: h.folderOwner(owners, h.leftFolders)})
+	route(p+"/folders/remove", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.removeLeftFolders)})
 	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.editMemory)})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.forgetMemory)})
+	route(p+"/objects/Bot/{name}/screen", map[string]http.HandlerFunc{http.MethodGet: h.screenOwner(owners, h.listScreen)})
+	route(p+"/objects/Bot/{name}/screen/{target}/frames", map[string]http.HandlerFunc{http.MethodGet: h.screenOwner(owners, h.framesScreen)})
+	route(p+"/objects/Bot/{name}/screen/{target}/takeover", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.holdScreen(true))})
+	route(p+"/objects/Bot/{name}/screen/{target}/handback", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.holdScreen(false))})
+	route(p+"/objects/Bot/{name}/screen/{target}/input", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.inputScreen)})
+	route(p+"/objects/Bot/{name}/screen/confirm-task", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.confirmScreen)})
+	route(p+"/objects/Bot/{name}/screen/{target}/clear-profile", map[string]http.HandlerFunc{http.MethodPost: h.screenOwner(owners, h.clearScreen)})
 	route(p+"/objects/Bot/{name}/memory/{topic}", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/tools/{tool}", map[string]http.HandlerFunc{
 		http.MethodPut: h.toolOwner(owners, h.putToolList), http.MethodGet: h.toolOwner(owners, h.getToolList),
 		http.MethodDelete: h.toolOwner(owners, h.deleteToolList),
 	})
 	route(p+v1alpha1.ToolCallsPath, map[string]http.HandlerFunc{http.MethodGet: h.toolOwner(owners, h.takeToolCalls)})
+	route(p+v1alpha1.ToolHandoverPath, map[string]http.HandlerFunc{http.MethodPost: h.toolOwner(owners, h.handOverTools)})
 	route(p+v1alpha1.ToolCallsPath+"/{id}", map[string]http.HandlerFunc{http.MethodPut: h.toolOwner(owners, h.answerToolCall)})
 	route(p+"/workspaces", map[string]http.HandlerFunc{http.MethodGet: h.listWorkspaces})
 	route(p+"/workspaces/{name}", map[string]http.HandlerFunc{http.MethodGet: h.getWorkspace})
@@ -81,7 +98,13 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	})
 	route(p+"/logins/{harness}/session/code", map[string]http.HandlerFunc{http.MethodPost: h.ownerOnly(owners, h.answerLoginCode)})
 	route(p+"/accounts/{harness}", map[string]http.HandlerFunc{http.MethodGet: h.ownerOnly(owners, h.listAccounts)})
+	route(p+"/accounts/{harness}/changes", map[string]http.HandlerFunc{http.MethodGet: h.ownerOnly(owners, h.listLoginChanges)})
+	route(p+"/accounts/{harness}/records", map[string]http.HandlerFunc{http.MethodGet: h.ownerOnly(owners, h.listLeftRecords)})
 	route(p+"/accounts/{harness}/order", map[string]http.HandlerFunc{http.MethodPut: h.ownerOnly(owners, h.putAccountOrder)})
+	route(p+"/accounts/{harness}/in-use", map[string]http.HandlerFunc{http.MethodPut: h.ownerOnly(owners, h.putAccountInUse)})
+	route(p+"/account-switching", map[string]http.HandlerFunc{
+		http.MethodGet: h.ownerOnly(owners, h.getAccountSwitching), http.MethodPut: h.ownerOnly(owners, h.putAccountSwitching),
+	})
 	route(p+"/accounts/{harness}/{id}", map[string]http.HandlerFunc{
 		http.MethodPut: h.ownerOnly(owners, h.putAccountLabel), http.MethodDelete: h.ownerOnly(owners, h.deleteAccount),
 	})
@@ -137,6 +160,12 @@ type handler struct {
 	log    *slog.Logger
 	// memory serves the Bots' memory, nil where the daemon links no workspace provider.
 	memory Memory
+	// folders serves the Bots' folders, nil where there is no workspace.
+	folders Folders
+	// records removes what the Bots' workspaces keep of a task, nil where there is no workspace.
+	records RunRecords
+	// screens holds the Bots' screen targets, nil where the daemon runs none.
+	screens *ScreenHub
 }
 
 // traceKey is the context key a request's trace_id is kept under.
@@ -160,6 +189,13 @@ func (r *recorder) Write(b []byte) (int, error) {
 		r.status = http.StatusOK
 	}
 	return r.ResponseWriter.Write(b)
+}
+
+// Flush sends what is written, which a stream does.
+func (r *recorder) Flush() {
+	if f, ok := r.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
 }
 
 // Hijack takes the connection over, which an upgrade does.
@@ -247,6 +283,14 @@ var refusals = []refusal{
 	{ErrMemoryTooLarge, http.StatusRequestEntityTooLarge, v1alpha1.ErrMemoryTooLarge},
 	{ErrMemoryForbidden, http.StatusForbidden, v1alpha1.ErrMemoryForbidden},
 	{ErrMemoryChanged, http.StatusConflict, v1alpha1.ErrMemoryChanged},
+	{ErrScreenForbidden, http.StatusForbidden, v1alpha1.ErrScreenForbidden},
+	{ErrScreenHeld, http.StatusConflict, v1alpha1.ErrScreenHeld},
+	{ErrScreenNotHeld, http.StatusConflict, v1alpha1.ErrScreenNotHeld},
+	{ErrScreenStopped, http.StatusConflict, v1alpha1.ErrScreenStopped},
+	{ErrBotBusy, http.StatusConflict, v1alpha1.ErrBotBusy},
+	{ErrFoldersForbidden, http.StatusForbidden, v1alpha1.ErrFoldersForbidden},
+	{ErrTrashUnavailable, http.StatusConflict, v1alpha1.ErrTrashUnavailable},
+	{ErrFolderMounted, http.StatusConflict, v1alpha1.ErrFolderMounted},
 }
 
 // fail answers err with its status and code. A body past MaxBody is 413 (T-7), a failure of no
@@ -399,7 +443,7 @@ func (h *handler) putMessage(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, fmt.Errorf("%w: %v", ErrInvalidRequest, err))
 		return
 	}
-	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content, given.Environment, given.Files)
+	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given.Content, given.Environment, given.Files, given.Suggest)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -407,12 +451,16 @@ func (h *handler) putMessage(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusCreated, message)
 }
 
-// getMessage answers one message and its task's end (MSG-3).
+// getMessage answers one message and its task's end (MSG-3). The account it moved to may be named by its
+// owner's email, which the place's owners alone are answered (MSG-13).
 func (h *handler) getMessage(w http.ResponseWriter, r *http.Request) {
 	message, err := h.svc.Message(r.PathValue("name"), r.PathValue("id"))
 	if err != nil {
 		h.fail(w, r, err)
 		return
+	}
+	if !v1alpha1.Admitted(r.Context(), h.owners) {
+		message.MovedTo = ""
 	}
 	answer(w, http.StatusOK, message)
 }
@@ -421,6 +469,94 @@ func (h *handler) getMessage(w http.ResponseWriter, r *http.Request) {
 func (h *handler) deleteMessage(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.TakeMessage(r.PathValue("name"), r.PathValue("id")); err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// messageSteps answers a message's steps that changed after after, holding the request while after is
+// their revision (STEPS-1).
+func (h *handler) messageSteps(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	var after *int64
+	if raw := query.Get("after"); raw != "" {
+		revision, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || revision < 0 {
+			h.fail(w, r, fmt.Errorf("%w: after is a revision an answer gave", ErrInvalidRequest))
+			return
+		}
+		after = &revision
+	}
+	wait := v1alpha1.MaxWait
+	if raw := query.Get("wait"); raw != "" {
+		var err error
+		if wait, err = strconv.Atoi(raw); err != nil || wait < 0 || wait > v1alpha1.MaxWait {
+			h.fail(w, r, fmt.Errorf("%w: wait is from 0 to %d", ErrInvalidRequest, v1alpha1.MaxWait))
+			return
+		}
+	}
+	steps, err := h.svc.MessageSteps(r.Context(), r.PathValue("name"), r.PathValue("id"), after, time.Duration(wait)*time.Second)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	answer(w, http.StatusOK, steps)
+}
+
+// stopMessage stops the task of one message and answers the message as it now stands (STEPS-4).
+func (h *handler) stopMessage(w http.ResponseWriter, r *http.Request) {
+	message, err := h.svc.StopMessage(r.PathValue("name"), r.PathValue("id"))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	answer(w, http.StatusOK, message)
+}
+
+// forgetMessages removes what the daemon and the Bot's workspaces keep of messages and their tasks
+// (MSG-13). The messages are ended first, so that no task of one begins while their records go, and
+// the records of all go in one pass over the Bot's folders.
+func (h *handler) forgetMessages(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	var request v1alpha1.ForgetMessages
+	if err := decode(r, &request); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if len(request.IDs) == 0 || len(request.IDs) > v1alpha1.MaxForgotten {
+		h.fail(w, r, fmt.Errorf("%w: ids takes 1 to %d message identifiers", ErrInvalidRequest, v1alpha1.MaxForgotten))
+		return
+	}
+	// No task begins while the records go, so that stopping a workspace for them cuts none that
+	// began after the Bot was seen idle.
+	release := h.svc.HoldTasks(name)
+	defer release()
+	runs, mayRun, err := h.svc.EndForgottenMessages(name, request.IDs)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	kept := ""
+	if len(runs) > 0 {
+		if h.records == nil {
+			h.fail(w, r, fmt.Errorf("%w: this place removes no task's records", ErrNotKept))
+			return
+		}
+		if kept, err = h.records.Forget(r.Context(), name, runs, mayRun); err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		for _, id := range request.IDs {
+			// A message never given, or taken before, is held no longer.
+			if err := h.svc.TakeMessage(name, id); err != nil && !errors.Is(err, ErrNotFound) {
+				h.fail(w, r, err)
+				return
+			}
+		}
+	}
+	if kept != "" {
+		answer(w, http.StatusOK, v1alpha1.MessageForgotten{KeptBy: kept})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -545,6 +681,18 @@ func (h *handler) ownerOnly(owners []int, next http.HandlerFunc) http.HandlerFun
 	}
 }
 
+// stepsOwnerOnly serves next to the place's owners alone: a step holds the commands a task ran and what
+// they printed, and another admitted peer reads and stops none of them (STEPS-1, STEPS-4).
+func (h *handler) stepsOwnerOnly(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !v1alpha1.Admitted(r.Context(), h.owners) {
+			answer(w, http.StatusForbidden, v1alpha1.Error{Error: v1alpha1.ErrStepsForbidden, Message: "a message's steps are the place owner's"})
+			return
+		}
+		next(w, r)
+	}
+}
+
 func (h *handler) listLogins(w http.ResponseWriter, _ *http.Request) {
 	answer(w, http.StatusOK, v1alpha1.List[v1alpha1.Login]{Items: h.svc.Logins()})
 }
@@ -610,6 +758,26 @@ func (h *handler) listAccounts(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusOK, v1alpha1.List[v1alpha1.Account]{Items: list})
 }
 
+// listLoginChanges lists the changes of the harness's logins (ACCT-7).
+func (h *handler) listLoginChanges(w http.ResponseWriter, r *http.Request) {
+	list, err := h.svc.LoginChanges(r.PathValue("harness"))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	answer(w, http.StatusOK, v1alpha1.List[v1alpha1.LoginChange]{Items: list})
+}
+
+// listLeftRecords lists the folders the engine's records of before stayed in (ACCT-8).
+func (h *handler) listLeftRecords(w http.ResponseWriter, r *http.Request) {
+	list, err := h.svc.LeftRecords(r.PathValue("harness"))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	answer(w, http.StatusOK, v1alpha1.List[v1alpha1.LeftRecords]{Items: list})
+}
+
 // putAccountOrder sets the order the place tries the harness's accounts in (ACCT-2).
 func (h *handler) putAccountOrder(w http.ResponseWriter, r *http.Request) {
 	var body v1alpha1.AccountOrder
@@ -622,6 +790,43 @@ func (h *handler) putAccountOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.listAccounts(w, r)
+}
+
+// putAccountInUse has the harness's Bots run on an account (ACCT-10).
+func (h *handler) putAccountInUse(w http.ResponseWriter, r *http.Request) {
+	var body v1alpha1.AccountInUse
+	if err := decode(r, &body); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if err := h.svc.UseAccount(r.PathValue("harness"), body.Account); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.listAccounts(w, r)
+}
+
+func (h *handler) getAccountSwitching(w http.ResponseWriter, _ *http.Request) {
+	answer(w, http.StatusOK, v1alpha1.AccountSwitching{Auto: h.svc.AccountAuto()})
+}
+
+// putAccountSwitching sets whether a Bot goes on with another account at a usage limit (ACCT-11).
+func (h *handler) putAccountSwitching(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Auto *bool `json:"auto"`
+	}
+	err := decode(r, &body)
+	if err == nil && body.Auto == nil {
+		err = fmt.Errorf("%w: auto is required", ErrInvalidRequest)
+	}
+	if err == nil {
+		err = h.svc.SetAccountAuto(*body.Auto)
+	}
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.getAccountSwitching(w, r)
 }
 
 // putAccountLabel renames an account (ACCT-3).
@@ -709,6 +914,9 @@ type HandlerOption func(*handler)
 
 // WithMemory serves the Bots' memory through m (MEM-1). Without it no Bot has a home to read.
 func WithMemory(m Memory) HandlerOption { return func(h *handler) { h.memory = m } }
+
+// WithRunRecords removes the records of a forgotten message's task through r (MSG-13).
+func WithRunRecords(r RunRecords) HandlerOption { return func(h *handler) { h.records = r } }
 
 // memoryOwner serves a memory route to the uids that name the place owner alone (MEM-4).
 func (h *handler) memoryOwner(owners []int, next http.HandlerFunc) http.HandlerFunc {

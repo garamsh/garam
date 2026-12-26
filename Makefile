@@ -10,21 +10,28 @@ include tooling/make/test-images.mk
 # The modules, in the order tooling/ci/modules lists them, and the
 # ones whose Makefile defines a verb. A module leaves out a verb it has
 # no use for rather than defining an empty one.
-MODULES := $(shell sed 's/\#.*//' tooling/ci/modules | awk 'NF {print $$1}')
+MODULE_TABLE := $(shell sed 's/\#.*//' tooling/ci/modules | awk 'NF {print $$1}')
+MODULES := $(MODULE_TABLE)
 modules-with = $(strip $(foreach m,$(MODULES),$(if $(shell grep -q '^$(1):' $(m)/Makefile && echo y),$(m))))
 
 # Every verb a module answers, run in each module defining it, in table
-# order. `ci` is the whole set: every module's fast gate, Docker-free.
+# order, each whatever the ones before it answered. `ci` is the whole
+# set: every module's fast gate, Docker-free. MODULES='a b' narrows a
+# verb to those, as ci.yml's jobs do.
 # `install` installs every web package from its lockfile.
 VERBS := ci install format lint test build gen check-gen
 
 .PHONY: $(VERBS) affected template-diff search
-.PHONY: bundle-deps package-files package-arch package test-package-arch separate-packages test-packages
+.PHONY: package-files update-files package-arch package test-package-arch separate-packages test-packages test-repositories
+.PHONY: test-package-deb test-package-rpm packages-check desktop-packages desktop-appimage desktop-install-rpm desktop-install-arch repositories-check
 
 $(VERBS):
+	@test -z '$(filter-out $(MODULE_TABLE),$(MODULES))' || { echo '$@: tooling/ci/modules lists no $(filter-out $(MODULE_TABLE),$(MODULES))' >&2; exit 1; }
 	@test -n '$(call modules-with,$@)' || { echo '$@: no module defines it — tooling/ci/modules or a module Makefile is misread'; exit 1; }
 	@echo '$@: $(words $(call modules-with,$@)) modules — $(call modules-with,$@)'
-	@set -e; for m in $(call modules-with,$@); do $(MAKE) --no-print-directory -C $$m $@; done
+	@failed=; for m in $(call modules-with,$@); do \
+		echo "$@: $$m"; $(MAKE) --no-print-directory -C $$m $@ || failed="$$failed $$m"; \
+	done; test -z "$$failed" || { echo "$@: failed in$$failed" >&2; exit 1; }
 
 # affected prints the modules a change since BASE can affect, each with
 # its reason; tooling/ci/affected.sh states how it chooses. CI runs the
@@ -60,13 +67,15 @@ search:
 # carrying the desktop app and garam-bot's daemon together, into
 # packaging/out/dist/. It replaces the separate packages, the host
 # connector's included, which no release carries (ADR-0331). It
-# is no part of `ci`: the bundle-package job of .github/workflows/ci.yml
-# runs it and test-package-arch in one invocation so the build runs
-# once. Nothing uploads what it builds.
+# is no part of `ci`: the packages job of .github/workflows/ci.yml runs
+# it through `packages-check`. Nothing uploads what it builds.
 #
-# sluice, the egress gateway the app runs (garam-bot ADR 0096 decision
-# 5), builds from the release garam-desktop/go.mod names as a tool, the
-# one whose egressapi and sealed modules the app links.
+# The app and sluice, the egress gateway it runs (garam-bot ADR 0096
+# decision 5), are garam-desktop's own `package-build`.
+#
+# What the package installs as /usr/bin/garam-desktop and
+# /usr/bin/garam-bot is garam-launch, and the programs it runs are in
+# /usr/lib/garam, one version whole (ADR-0395).
 #
 # The daemon's files build from the in-tree module under bot/: cmd/garam-bot
 # and cmd/claude-adapter, the host sandbox's entrypoint, are built
@@ -83,40 +92,51 @@ BUNDLE_FILES := $(BUNDLE_OUT)/files
 BUNDLE_DAEMON := $(BUNDLE_OUT)/garam-bot
 NFPM := go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
 
-# What the bundle needs beyond the two modules' own builds: the
-# desktop's system libraries, and rpm and bsdtar to read the built
-# packages back.
-BUNDLE_PACKAGES := rpm file libarchive-tools
+DESKTOP_OUT := garam-desktop/packaging/out
 
-bundle-deps:
-	@$(MAKE) --no-print-directory -C garam-desktop system-deps
-	@if test -n "$$CI"; then \
-		sudo apt-get install -y -qq $(BUNDLE_PACKAGES) && echo 'bundle-deps: installed $(BUNDLE_PACKAGES)'; \
-	else \
-		echo 'bundle-deps: needs $(BUNDLE_PACKAGES), not checked outside CI'; \
-	fi
-
-package-files: bundle-deps
+# garam-desktop's `package-build` also installs, on a runner, what reads
+# the packages back.
+package-files:
 	chmod -R u+w $(BUNDLE_OUT) 2>/dev/null || true
 	rm -rf $(BUNDLE_OUT)
-	mkdir -p $(BUNDLE_DIST) $(BUNDLE_FILES)/usr/bin $(BUNDLE_FILES)/usr/lib/garam-bot $(BUNDLE_FILES)/usr/lib/garam \
+	mkdir -p $(BUNDLE_DIST) $(BUNDLE_FILES)/usr/bin $(BUNDLE_FILES)/usr/lib/garam \
 		$(BUNDLE_FILES)/usr/share/applications \
 		$(BUNDLE_FILES)/usr/share/icons/hicolor/scalable/apps
-	@$(MAKE) --no-print-directory -C garam-desktop/frontend install build
-	cd garam-desktop && go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -X github.com/garamsh/garam/garam-desktop/internal/app.Version=$(VERSION)' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-desktop ./cmd/garam-desktop
-	cd garam-desktop && CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam/sluice github.com/garamsh/sluice/cmd/sluice
+	@$(MAKE) --no-print-directory -C garam-desktop package-build
+	@$(MAKE) --no-print-directory -C garam-launch package-build OUT=$(CURDIR)/$(BUNDLE_FILES)/usr/bin
+	cp $(DESKTOP_OUT)/garam-desktop $(BUNDLE_FILES)/usr/lib/garam/garam-desktop
+	cp $(DESKTOP_OUT)/sluice $(BUNDLE_FILES)/usr/lib/garam/sluice
 	cp garam-desktop/packaging/garam-desktop.desktop $(BUNDLE_FILES)/usr/share/applications/garam-desktop.desktop
 	cp garam-desktop/packaging/garam-desktop.svg $(BUNDLE_FILES)/usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
-	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/bin/garam-bot ./cmd/garam-bot
-	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam-bot/claude-adapter ./cmd/claude-adapter
-	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam-bot/acp-adapter ./cmd/acp-adapter
+	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w -X main.version=$(VERSION)' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam/garam-bot ./cmd/garam-bot
+	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam/claude-adapter ./cmd/claude-adapter
+	cd bot && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags='-s -w' -o $(CURDIR)/$(BUNDLE_FILES)/usr/lib/garam/acp-adapter ./cmd/acp-adapter
 	mkdir -p $(BUNDLE_DAEMON)
 	cp -r bot/packaging/. $(BUNDLE_DAEMON)/ && chmod -R u+w $(BUNDLE_DAEMON)
 
+# What an app updates itself from (ADR-0395): the archive of the
+# version's programs and update.json, unsigned until the release signs
+# it. Every package holds the same update.json. The facts in it are the
+# code's own, printed by each module's cmd/release-facts, and those of
+# packaging/release.json. The date is the commit's, so that the same
+# commit makes the same bytes.
+UPDATE_DATE ?= $(shell TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd)
+UPDATE_OUT := $(BUNDLE_OUT)/update
+
+update-files: package-files
+	mkdir -p $(UPDATE_OUT)/programs
+	cp $(BUNDLE_FILES)/usr/lib/garam/* $(UPDATE_OUT)/programs/
+	cd bot && go run ./cmd/release-facts >$(CURDIR)/$(UPDATE_OUT)/bot.json
+	cd garam-desktop && go run ./cmd/release-facts >$(CURDIR)/$(UPDATE_OUT)/app.json
+	node tooling/update-manifest.mjs facts $(UPDATE_OUT)/bot.json $(UPDATE_OUT)/app.json packaging/release.json >$(UPDATE_OUT)/facts.json
+	tooling/update-bundle.sh make '$(VERSION)' '$(UPDATE_DATE)' $(UPDATE_OUT)/facts.json $(UPDATE_OUT)/programs $(BUNDLE_DIST)
+
 # The Arch package alone, for a PC that has bsdtar and neither dpkg-deb
 # nor rpm. `package` builds on it, so CI builds and reads back all three.
-# Each artifact is read back: its metadata, and the files it holds.
-package-arch: package-files
+# Each artifact is read back: its metadata, and the files it holds. The
+# .deb without one of its AppArmor profiles fails here, so a release
+# publishes none (ADR-0361, ADR-0384).
+package-arch: update-files
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager archlinux --target '$(BUNDLE_DIST)/garam-$(VERSION)-x86_64.pkg.tar.zst'
 	bsdtar -xOf '$(BUNDLE_DIST)/garam-$(VERSION)-x86_64.pkg.tar.zst' .PKGINFO
 	bsdtar -tf '$(BUNDLE_DIST)/garam-$(VERSION)-x86_64.pkg.tar.zst'
@@ -127,6 +147,12 @@ package: package-arch
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager rpm --target '$(BUNDLE_DIST)/garam-$(VERSION).x86_64.rpm'
 	dpkg-deb --info '$(BUNDLE_DIST)/garam_$(VERSION)_amd64.deb'
 	dpkg-deb --contents '$(BUNDLE_DIST)/garam_$(VERSION)_amd64.deb'
+	@for profile in garam-bwrap:/usr/lib/garam/bwrap garam-desktop:/usr/bin/garam-desktop; do \
+		dpkg-deb --fsys-tarfile '$(BUNDLE_DIST)/garam_$(VERSION)_amd64.deb' \
+			| tar -xO "./etc/apparmor.d/$${profile%%:*}" \
+			| grep -q "^profile $${profile%%:*} $${profile#*:} " \
+			|| { echo "package: the .deb holds no AppArmor profile of $${profile#*:}" >&2; exit 1; }; \
+	done; echo 'package: the .deb holds its 2 AppArmor profiles'
 	rpm -qp --info --requires --list '$(BUNDLE_DIST)/garam-$(VERSION).x86_64.rpm'
 	@echo 'package: $(VERSION)' && ls -l $(BUNDLE_DIST)
 
@@ -169,16 +195,67 @@ separate-packages: package
 # privileged container, or systemd inside one, crashed this host (sauce,
 # 2026-12-08); neither is needed to install with dpkg/apt and rpm/dnf
 # and read what they wrote. It is not part of `make ci` either.
-test-packages: separate-packages
+test-packages: test-package-deb test-package-rpm
+
+test-package-deb: separate-packages
 	@deb=$$(cd $(BUNDLE_DIST) && ls *.deb); \
 	docker run --rm \
 		-v '$(CURDIR)/$(BUNDLE_DIST):/packages:ro' \
 		-v '$(CURDIR)/$(SEPARATE_DIR):/separate:ro' \
 		-v '$(CURDIR)/packaging/test:/test:ro' \
 		$(DEBIAN_TEST_IMAGE) /test/install-deb.sh "/packages/$$deb"
+
+test-package-rpm: separate-packages
 	@rpm=$$(cd $(BUNDLE_DIST) && ls *.rpm); \
-	docker run --rm \
+	docker run --rm -e DNF_NET='$(DNF_NET)' \
 		-v '$(CURDIR)/$(BUNDLE_DIST):/packages:ro' \
 		-v '$(CURDIR)/$(SEPARATE_DIR):/separate:ro' \
 		-v '$(CURDIR)/packaging/test:/test:ro' \
 		$(FEDORA_TEST_IMAGE) /test/install-rpm.sh "/packages/$$rpm"
+
+# The apt, dnf and pacman repositories (ADR-0376), with a throwaway key
+# and stand-ins of the package: an Ubuntu container, as the release's
+# runner is, publishes them into a directory standing for the release
+# storage, and Debian, Fedora and Arch containers install and upgrade
+# from it. It is not part of `make ci` either.
+REPOS_OUT := $(CURDIR)/$(BUNDLE_OUT)/repositories
+REPOS_TEST := $(CURDIR)/packaging/test/repositories
+
+test-repositories:
+	rm -rf $(REPOS_OUT)
+	mkdir -p $(REPOS_OUT)/made $(REPOS_OUT)/out
+	$(REPOS_TEST)/build.sh $(REPOS_OUT)/made $(NFPM)
+	docker run --rm -e HOST_OWNER="$$(id -u):$$(id -g)" \
+		-v '$(CURDIR):/src:ro' -v '$(REPOS_OUT)/made:/made:ro' -v '$(REPOS_OUT)/out:/out' \
+		$(UBUNTU_TEST_IMAGE) /src/packaging/test/repositories/publish.sh
+	@set -e; for pair in 'deb $(DEBIAN_TEST_IMAGE)' 'rpm $(FEDORA_TEST_IMAGE)' 'arch $(ARCH_TEST_IMAGE)'; do \
+		docker run --rm -v '$(REPOS_OUT)/out/first:/first:ro' -v '$(REPOS_OUT)/out/last:/last:ro' \
+			-v '$(REPOS_TEST):/test:ro' \
+			$${pair#* } /test/install-$${pair%% *}.sh "$$(cat $(REPOS_OUT)/made/key.fpr)"; \
+	done
+
+# Every check of the packages, garam-desktop's own beside the bundle's,
+# over one build: `make -j4 -O packages-check` builds, then installs and
+# packs side by side. The packages job of .github/workflows/ci.yml and
+# .github/workflows/dev-packages.yml run it. The repositories wait for
+# the build although they need none of it, since it empties their folder.
+packages-check: test-package-arch test-packages repositories-check desktop-appimage desktop-install-rpm desktop-install-arch
+	@echo 'packages-check: $(VERSION)' && ls -l $(BUNDLE_DIST) $(DESKTOP_OUT)/dist
+
+repositories-check: package
+	@$(MAKE) --no-print-directory test-repositories
+
+# The desktop app's own packages take package-build's binaries from
+# package-files and nothing from the bundle's packages, so they do not
+# wait for them.
+desktop-packages: package-files
+	@$(MAKE) --no-print-directory -C garam-desktop package-linux
+
+desktop-appimage: desktop-packages
+	@$(MAKE) --no-print-directory -C garam-desktop package-appimage
+
+desktop-install-rpm: desktop-packages
+	@$(MAKE) --no-print-directory -C garam-desktop install-rpm
+
+desktop-install-arch: desktop-packages
+	@$(MAKE) --no-print-directory -C garam-desktop install-arch

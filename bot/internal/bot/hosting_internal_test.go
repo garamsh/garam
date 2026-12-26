@@ -12,10 +12,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,6 +26,7 @@ import (
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	bottoken "github.com/garamsh/garam/bot/api/bot-token/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
@@ -271,7 +274,7 @@ func TestReports_SendsAnItemOfTheTaskInHandAndNoMoreItemsAfterA404(t *testing.T)
 	member.Item("i-1", "Subagent Explore", "", nil)
 	require.Eventually(t, func() bool { return len(s.requests()) == 2 }, 5*time.Second, time.Millisecond)
 	task, item := s.requests()[0], s.requests()[1]
-	assert.Equal(t, task.path+hosting.ItemsSegment+"i-1", item.path, "ITEM-1: an item of the task in hand; none before it")
+	assert.Equal(t, task.path+hosting.ItemsSegment+itemID(path.Base(task.path), "i-1"), item.path, "ITEM-1: an item of the task in hand; none before it")
 	assert.JSONEq(t, `{"summary":"Subagent Explore"}`, item.body)
 
 	member.Item("i-1", "Subagent Explore", TaskDone, []string{"Grep"})
@@ -284,6 +287,56 @@ func TestReports_SendsAnItemOfTheTaskInHandAndNoMoreItemsAfterA404(t *testing.T)
 	got := s.requests()
 	require.Len(t, got, 4, "ITEM-3: no item is sent after a 404")
 	assert.Equal(t, task.path, got[3].path, "the task's end is still sent")
+}
+
+func TestReports_SendsTheUsageOfTheTaskInHandInItsOrderAndNoMoreAfterA404(t *testing.T) {
+	s := startStandIn(t)
+	hold := make(chan struct{})
+	var unknown atomic.Bool
+	s.answer = func(w http.ResponseWriter, r *http.Request) {
+		if len(s.requests()) == 1 {
+			<-hold
+		}
+		if unknown.Load() && strings.HasSuffix(r.URL.Path, hosting.UsageSuffix) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+	member := newTestReports(t, s.client(t, &fakeClock{at: time.Now()})).member("mira")
+	said := func(percent float64) agent.Usage {
+		return agent.Usage{Limits: []agent.UsageLimit{{Window: agent.UsageWeek, Percent: &percent}}}
+	}
+	member.Usage(said(1))
+	member.TaskStarted("from Ada", "")
+	require.Eventually(t, func() bool { return len(s.requests()) == 1 }, 5*time.Second, time.Millisecond)
+	five := 9.0
+	member.Usage(agent.Usage{Limits: []agent.UsageLimit{{Window: agent.UsageFiveHour, Percent: &five}}})
+	member.Usage(said(2))
+	member.Usage(said(3))
+	member.Usage(agent.Usage{Limits: []agent.UsageLimit{{Window: agent.UsageWeek}}})
+	close(hold)
+	require.Eventually(t, func() bool { return len(s.requests()) == 4 }, 5*time.Second, time.Millisecond)
+	task, usage := s.requests()[0], s.requests()[2]
+	assert.JSONEq(t, `{"limits":[{"window":"fiveHour","percent":9}]}`, s.requests()[1].body, "one of another limit is not left out")
+	assert.Equal(t, task.path+hosting.UsageSuffix, usage.path, "USAGE-1: of the task in hand; none before it")
+	assert.JSONEq(t, `{"limits":[{"window":"week","percent":3}]}`, usage.body, "USAGE-2: the latest of those queued")
+
+	assert.JSONEq(t, `{"limits":[{"window":"week"}]}`, s.requests()[3].body, "one with no percent leaves the one before it")
+
+	unknown.Store(true)
+	member.Usage(said(4))
+	require.Eventually(t, func() bool { return len(s.requests()) == 5 }, 5*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool {
+		member.mu.Lock()
+		defer member.mu.Unlock()
+		return member.noUsage
+	}, 5*time.Second, time.Millisecond)
+	member.Usage(said(5))
+	member.TaskEnded(TaskDone, nil)
+
+	require.Eventually(t, func() bool { return len(s.requests()) == 6 }, 5*time.Second, time.Millisecond)
+	assert.Equal(t, task.path, s.requests()[5].path, "no usage is sent after a 404, and the task's end is")
 }
 
 func TestReports_SendsABotsAvailabilityOnEachChangeAndAgainWithin30Seconds(t *testing.T) {
@@ -368,13 +421,19 @@ func TestAssign_RunsAPartForEachAssignedBotAndRestartsOnlyAChangedOne(t *testing
 	require.NoError(t, json.Unmarshal(mira.Bot, &reordered))
 	rewritten, err := json.Marshal(reordered)
 	require.NoError(t, err)
-	assign(hosting.AssignedBot{Bot: rewritten, Drain: true})
-	assert.Same(t, first, slotOf("mira"), "ASSIGN-3: a change of drain alone restarts no part")
+	woken := reports.member("mira").wake.next()
+	assign(hosting.AssignedBot{Bot: rewritten, Drain: true, Wake: 1})
+	assert.Same(t, first, slotOf("mira"), "ASSIGN-3: a change of drain and wake alone restarts no part")
+	assert.True(t, closed(woken), "ASSIGN-4")
 	assert.True(t, drainSet(reports.member("mira").drain), "DRAIN-1")
 	assert.Nil(t, slotOf("noor"), "ASSIGN-3: a Bot that left")
 	assign(mira)
 	assert.False(t, drainSet(reports.member("mira").drain), "DRAIN-1: taken again")
 	assert.Same(t, first, slotOf("mira"))
+	assign(hosting.AssignedBot{Bot: mira.Bot, StopMessages: []string{"turn-1"}})
+	assert.True(t, reports.member("mira").stops.has("turn-1"), "STEPS-4")
+	assert.Same(t, first, slotOf("mira"), "STEPS-4: a change of the stops alone restarts no part")
+	assign(mira)
 
 	bound := mira
 	bound.Binding = json.RawMessage(`{"controller":"game"}`)
@@ -398,6 +457,144 @@ func TestAssign_RunsAPartForEachAssignedBotAndRestartsOnlyAChangedOne(t *testing
 		got := s.pathed(availabilityPath("mira"))
 		return len(got) > 0 && strings.Contains(got[len(got)-1].body, `"reason":"BotInvalid"`)
 	}, 5*time.Second, time.Millisecond)
+}
+
+// before0442 is the assignment a PC's daemon of 0.1.4 and of 0.1.5 answered for a Bot of the packaged class.
+const before0442 = `{"cursor":"e3b74b7dd4ab9b83af477a276dfc6321","namespace":"default","pc":true,"bots":[{"bot":` +
+	`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"mira","namespace":"default","generation":1},` +
+	`"spec":{"persona":{"role":"Lead"},"agent":{"harness":"claude-code"},` +
+	`"workspaces":[{"name":"home","template":{"class":"standard","lifetime":"Bot"}}],"placement":"Shared"}}}]}`
+
+func TestAssign_RunsTheBotOfAPCsDaemonThatStillNamesAClass(t *testing.T) {
+	named := `"template":{"class":"standard",`
+	for name, c := range map[string]struct {
+		change func(a string) string
+		runs   bool
+	}{
+		"as the daemon of before gives it": {change: func(a string) string { return a }, runs: true},
+		"at a place that is no PC":         {change: func(a string) string { return strings.Replace(a, `"pc":true,`, "", 1) }},
+		"with a class of the Bot itself": {change: func(a string) string {
+			return strings.Replace(a, `"placement"`, `"class":"standard","placement"`, 1)
+		}},
+		"with another unknown field of the template": {change: func(a string) string {
+			return strings.Replace(a, named, named+`"size":"big",`, 1)
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var given hosting.Assignment
+			require.NoError(t, json.Unmarshal([]byte(c.change(before0442)), &given))
+			reports := newTestReports(t, startStandIn(t).client(t, &fakeClock{at: time.Now()}))
+			h := &host{options: Options{
+				StatusFile: filepath.Join(t.TempDir(), "status.json"), HeartbeatInterval: 10 * time.Millisecond,
+				Now: time.Now, Logger: slog.New(slog.DiscardHandler),
+			}, slots: map[string]*slot{}, awaiting: true}
+			var started []*v1alpha1.Bot
+			h.prepare = func(_ *service, bot *v1alpha1.Bot) { started = append(started, bot) }
+			var refused []Reason
+			h.failed = func(_ string, _ int64, reason Reason, _ string) { refused = append(refused, reason) }
+			t.Cleanup(h.stopAll)
+
+			h.assign(t.Context(), given, reports)
+			if !c.runs {
+				assert.Empty(t, started)
+				assert.Equal(t, []Reason{ReasonBotInvalid}, refused)
+				return
+			}
+			require.Len(t, started, 1)
+			assert.Equal(t, []v1alpha1.WorkspaceAttachment{{Name: "home", Template: &v1alpha1.WorkspaceTemplate{
+				Lifetime: v1alpha1.LifetimeBot,
+			}}}, started[0].Spec.Workspaces)
+
+			first := h.slots["mira"]
+			given.Bots[0].Bot = json.RawMessage(strings.Replace(string(given.Bots[0].Bot), named, `"template":{`, 1))
+			h.assign(t.Context(), given, reports)
+			assert.Same(t, first, h.slots["mira"], "the same Bot from a daemon that names no class restarts no part")
+		})
+	}
+}
+
+// outcomes are the messages and outcomes of the task reports sent for mira, one for each, as the tasks they
+// are of are numbered from 1.
+func (s *hostingStandIn) outcomes() []string {
+	numbers := map[string]int{}
+	var all []string
+	for _, r := range s.requests() {
+		if !strings.HasPrefix(r.path, hosting.BotsPath+"mira"+hosting.TasksSegment) {
+			continue
+		}
+		if numbers[r.path] == 0 {
+			numbers[r.path] = len(numbers) + 1
+		}
+		var task hosting.Task
+		_ = json.Unmarshal([]byte(r.body), &task)
+		all = append(all, fmt.Sprintf("%d %s %s", numbers[r.path], task.Message, task.Outcome))
+	}
+
+	return all
+}
+
+// sends asserts that the task reports sent for mira are want and no more.
+func (s *hostingStandIn) sends(t *testing.T, want ...string) {
+	t.Helper()
+	assert.Eventually(t, func() bool { return len(s.outcomes()) >= len(want) }, 5*time.Second, time.Millisecond)
+	time.Sleep(20 * time.Millisecond)
+	assert.Equal(t, want, s.outcomes())
+}
+
+func TestReports_AMessageTakenAgainGoesOnWithItsTask(t *testing.T) {
+	s := startStandIn(t)
+	member := newTestReports(t, s.client(t, &fakeClock{at: time.Now()})).member("mira")
+	member.TaskStarted("hello", "first")
+	member.TaskStarted("hello", "first")
+	member.TaskStarted("hello", "second")
+	member.TaskEnded(TaskDone, nil)
+	member.TaskEnded(TaskDone, nil)
+	member.TaskStarted("no message", "")
+	member.TaskStarted("no message", "")
+	member.unassigned()
+	member.unassigned()
+	s.sends(t, "1 first ", "1 first cancelled", "2 second ", "2 second done", "3  ", "3  cancelled", "4  ", "4  cancelled")
+}
+
+func TestAssign_ARestartedPartGoesOnWithTheTaskInHandUnlessItTakesNoMessage(t *testing.T) {
+	mira := func(role string, drain bool, resume string) hosting.AssignedBot {
+		return hosting.AssignedBot{Bot: assignedBot("mira", role), Drain: drain, Resume: resume}
+	}
+	unread := mira("Lead", false, "")
+	unread.Bot = json.RawMessage(strings.Replace(string(unread.Bot), "game-team", "other-team", 1))
+	for name, c := range map[string]struct {
+		next  []hosting.AssignedBot
+		drain drainState
+		want  []string
+	}{
+		"it changed":                             {[]hosting.AssignedBot{mira("Director", false, "")}, drainState{}, []string{"1 first "}},
+		"it changed as it stops after the task":  {[]hosting.AssignedBot{mira("Director", true, "first")}, drainState{set: true, resume: "first"}, []string{"1 first "}},
+		"it changed as it stops after no task":   {[]hosting.AssignedBot{mira("Director", true, "")}, drainState{set: true}, []string{"1 first ", "1 first cancelled"}},
+		"it only stops, and its part goes on":    {[]hosting.AssignedBot{mira("Lead", true, "")}, drainState{set: true}, []string{"1 first "}},
+		"it changed to one that no part can run": {[]hosting.AssignedBot{unread}, drainState{}, []string{"1 first ", "1 first cancelled"}},
+		"it left":                                {nil, drainState{}, []string{"1 first ", "1 first cancelled"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := startStandIn(t)
+			reports := newTestReports(t, s.client(t, &fakeClock{at: time.Now()}))
+			h := &host{options: Options{
+				StatusFile: filepath.Join(t.TempDir(), "status.json"), HeartbeatInterval: 10 * time.Millisecond,
+				Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+			}, slots: map[string]*slot{}, awaiting: true}
+			h.prepare = hostedPart(reports, func() bool { return false })
+			h.failed = func(string, int64, Reason, string) {}
+			t.Cleanup(h.stopAll)
+			h.assign(t.Context(), hosting.Assignment{Cursor: "c", Namespace: "game-team", Bots: []hosting.AssignedBot{mira("Lead", false, "")}}, reports)
+			member := reports.member("mira")
+			member.TaskStarted("hello", "first")
+
+			h.assign(t.Context(), hosting.Assignment{Cursor: "d", Namespace: "game-team", Bots: c.next}, reports)
+			s.sends(t, c.want...)
+			got := member.drain.state()
+			got.changed, got.late = nil, nil
+			assert.Equal(t, c.drain, got)
+		})
+	}
 }
 
 func TestHostedPart_GivesAPartItsNameThePCFactAndTheBotsReportsAndDrain(t *testing.T) {
@@ -455,8 +652,7 @@ func TestHostsRequestsNameTheirBot(t *testing.T) {
 }
 
 func drainSet(d *Drain) bool {
-	set, _ := d.state()
-	return set
+	return !d.takesNew()
 }
 
 func TestMessageEnvironments_ReadsTheMessagesEnvironmentAndNoneFromAServerBefore040(t *testing.T) {
@@ -489,6 +685,10 @@ func TestMessageEnvironments_ReadsTheMessagesEnvironmentAndNoneFromAServerBefore
 	env, err = source.Environment(t.Context(), "task-1")
 	require.NoError(t, err, "a server before 0.4.0 answers 404, which is no environment (ENV-3)")
 	assert.Empty(t, env)
+
+	answer(http.StatusConflict, `{"error":"message_done"}`)
+	_, err = source.Environment(t.Context(), "task-1")
+	assert.ErrorIs(t, err, ErrMessageDone, "a message the place ended is given to no adapter (ENV-4)")
 
 	answer(http.StatusServiceUnavailable, `{"error":"internal"}`)
 	_, err = source.Environment(t.Context(), "task-1")
@@ -548,5 +748,14 @@ func TestMessageFiles_AsksTheServerToPutTheMessagesFilesAndReadsWhereTheyAre(t *
 		answer(http.StatusOK, body)
 		_, err = source.Files(t.Context(), "task-1")
 		assert.Error(t, err, label)
+	}
+}
+
+func closed(c <-chan struct{}) bool {
+	select {
+	case <-c:
+		return true
+	default:
+		return false
 	}
 }

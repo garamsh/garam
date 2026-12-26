@@ -2,9 +2,12 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -15,8 +18,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
-
-func ptr[T any](v T) *T { return &v }
 
 // chats records the chats sent.
 type chats struct{ sent []message.Draft }
@@ -46,33 +47,16 @@ func meetingsDrawer(t *testing.T, s *app.CoworkService) {
 	require.NoError(t, err)
 }
 
-// TestCoworkService_AnOwnersWriteWakesTheBotsItNewlyNames holds that a
-// node the owner writes wakes, by a chat from the owner, each bot it
-// newly mentions or names, once.
-func TestCoworkService_AnOwnersWriteWakesTheBotsItNewlyNames(t *testing.T) {
-	store, err := disk.Open(filepath.Join(t.TempDir(), "cowork"), time.Now)
-	require.NoError(t, err)
-	sent := &chats{}
-	s := app.WakingBots(app.NewCoworkService(store, disk.OpenPins(filepath.Join(t.TempDir(), "pins.json")), func(string, any) {}),
-		sent, mira{})
+// apiKeys are the bots whose engine runs on an API key.
+type apiKeys map[string]bool
 
-	n, err := s.CreateCoworkNode(t.Context(), document.NodeDraft{Name: "Plan", Body: ptr("for [@Mira](person:mira)")})
-	require.NoError(t, err)
-	require.Len(t, sent.sent, 1)
-	assert.Equal(t, message.Draft{
-		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira",
-		Body: `You are mentioned in "Plan" (Plan), Cowork node ` + n.ID + ".",
-	}, sent.sent[0])
-	_, err = s.ChangeCoworkNode(t.Context(), n.ID, document.NodeChange{Body: ptr("still [@Mira](person:mira)"), Version: 1})
-	require.NoError(t, err)
-	assert.Len(t, sent.sent, 1, "a bot already mentioned is not woken again")
-}
+func (k apiKeys) RunsUnattended(_ context.Context, bot string) (bool, error) { return k[bot], nil }
 
 // TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts holds that a
 // sweep wakes the bots a meeting names when its start has come since
 // the sweep before, and none for a meeting that started earlier.
 func TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts(t *testing.T) {
-	store, err := disk.Open(filepath.Join(t.TempDir(), "cowork"), time.Now)
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	s := app.NewCoworkService(store, disk.OpenPins(filepath.Join(t.TempDir(), "pins.json")), func(string, any) {})
 	meetingsDrawer(t, s)
@@ -85,7 +69,7 @@ func TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts(t *testing.T) {
 
 	sent := &chats{}
 	now := at
-	wakes := app.NewMeetingWakes(store, sent, mira{}, func() time.Time { return now }, nil)
+	wakes := app.NewMeetingWakes(store, sent, mira{}, apiKeys{"mira": true}, func() time.Time { return now }, nil)
 	require.NoError(t, wakes.Sweep(t.Context()))
 	assert.Empty(t, sent.sent, "nothing started since the app opened")
 
@@ -95,8 +79,129 @@ func TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts(t *testing.T) {
 	assert.Equal(t, participant.OwnerID, sent.sent[0].Sender)
 	assert.Equal(t, "mira", sent.sent[0].Recipient)
 	assert.Contains(t, sent.sent[0].Body, `The meeting "Standup"`)
+	assert.False(t, sent.sent[0].Own, "the hub sent it, and the owner did not write it")
+	assert.False(t, sent.sent[0].ForOrganization, "a meeting of the owner's is no organization's work")
 
 	now = at.Add(3 * time.Minute)
 	require.NoError(t, wakes.Sweep(t.Context()))
 	assert.Len(t, sent.sent, 1, "a meeting wakes once")
+}
+
+// TestMeetingWakes_JudgesABotsSignInWhenTheMeetingStarts holds that a
+// meeting wakes no bot that does not run on an API key, and that one
+// whose sign-in changed is judged by the new one at the next start.
+func TestMeetingWakes_JudgesABotsSignInWhenTheMeetingStarts(t *testing.T) {
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	s := app.NewCoworkService(store, disk.OpenPins(filepath.Join(t.TempDir(), "pins.json")), func(string, any) {})
+	meetingsDrawer(t, s)
+	at := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	for name, when := range map[string]time.Time{"First": at.Add(time.Minute), "Second": at.Add(3 * time.Minute)} {
+		_, err := s.CreateCoworkNode(t.Context(), document.NodeDraft{Parent: "Meetings", Name: name,
+			Schedule: &document.Schedule{Start: when, Attendees: []string{"mira"}}})
+		require.NoError(t, err)
+	}
+	keys := apiKeys{}
+	sent := &chats{}
+	now := at
+	wakes := app.NewMeetingWakes(store, sent, mira{}, keys, func() time.Time { return now }, nil)
+
+	now = at.Add(2 * time.Minute)
+	require.NoError(t, wakes.Sweep(t.Context()))
+	assert.Empty(t, sent.sent)
+
+	keys["mira"] = true
+	now = at.Add(4 * time.Minute)
+	require.NoError(t, wakes.Sweep(t.Context()))
+	require.Len(t, sent.sent, 1)
+	assert.Contains(t, sent.sent[0].Body, `The meeting "Second"`)
+}
+
+// failingOnce is a hub whose bots cannot be read the first time.
+type failingOnce struct {
+	mira
+	failed bool
+}
+
+func (f *failingOnce) List(ctx context.Context) ([]participant.Participant, error) {
+	if !f.failed {
+		f.failed = true
+		return nil, errors.New("the hub is busy")
+	}
+	return f.mira.List(ctx)
+}
+
+// TestMeetingWakes_WakesTheBotsAloneAndLosesNoMeetingToAFailedRead holds
+// that a meeting sends the owner and a name nobody has no chat, and that
+// one that started while the bots could not be read wakes them at the
+// next sweep.
+func TestMeetingWakes_WakesTheBotsAloneAndLosesNoMeetingToAFailedRead(t *testing.T) {
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	s := app.NewCoworkService(store, disk.OpenPins(filepath.Join(t.TempDir(), "pins.json")), func(string, any) {})
+	meetingsDrawer(t, s)
+	at := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	_, err = s.CreateCoworkNode(t.Context(), document.NodeDraft{Parent: "Meetings", Name: "Standup",
+		Schedule: &document.Schedule{Start: at.Add(time.Minute), Attendees: []string{participant.OwnerID, "mira", "gone"}}})
+	require.NoError(t, err)
+	sent := &chats{}
+	now := at
+	everyone := apiKeys{participant.OwnerID: true, "mira": true, "gone": true}
+	wakes := app.NewMeetingWakes(store, sent, &failingOnce{}, everyone, func() time.Time { return now }, nil)
+
+	now = at.Add(2 * time.Minute)
+	require.Error(t, wakes.Sweep(t.Context()))
+	assert.Empty(t, sent.sent)
+	now = at.Add(3 * time.Minute)
+	require.NoError(t, wakes.Sweep(t.Context()))
+	require.Len(t, sent.sent, 1)
+	assert.Equal(t, "mira", sent.sent[0].Recipient)
+}
+
+// TestMeetingWakes_WakesForTheOwnersMeetingsAlone holds that a meeting
+// a bot made, or whose title or attendees a bot changed last, wakes
+// nobody, and so does one whose writer is not known.
+func TestMeetingWakes_WakesForTheOwnersMeetingsAlone(t *testing.T) {
+	at := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	called := &document.Schedule{Start: at.Add(time.Minute), Attendees: []string{"mira", "bo"}}
+	changed := &document.Schedule{Start: called.Start, Attendees: []string{"mira"}}
+	title := "Renamed"
+	for name, tt := range map[string]struct {
+		author  string
+		editor  string
+		edit    document.NodeChange
+		renames bool
+		wakes   bool
+	}{
+		"the owner's":                          {author: participant.OwnerID, wakes: true},
+		"the owner's, changed by the owner":    {author: participant.OwnerID, editor: participant.OwnerID, edit: document.NodeChange{Schedule: changed}, wakes: true},
+		"a bot's":                              {author: "mira"},
+		"a bot's, changed by the owner":        {author: "mira", editor: participant.OwnerID, edit: document.NodeChange{Schedule: changed}},
+		"the owner's, attendees set by a bot":  {author: participant.OwnerID, editor: "bo", edit: document.NodeChange{Schedule: changed}},
+		"the owner's, its title set by a bot":  {author: participant.OwnerID, editor: "bo", renames: true},
+		"one whose writer nobody can tell now": {author: "garam"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+			require.NoError(t, err)
+			n, err := store.CreateNode(t.Context(), tt.author, document.NodeDraft{Name: "Standup", Type: document.NodeSchedule, Schedule: called})
+			require.NoError(t, err)
+			switch {
+			case tt.renames:
+				_, err = store.ChangePage(t.Context(), tt.editor, n.ID, document.CoworkPageEdit{Title: &title, Version: n.Version})
+			case tt.editor != "":
+				tt.edit.Version = n.Version
+				_, err = store.ChangeNode(t.Context(), tt.editor, n.ID, tt.edit)
+			}
+			require.NoError(t, err)
+
+			sent := &chats{}
+			now := at
+			wakes := app.NewMeetingWakes(store, sent, mira{}, apiKeys{"mira": true}, func() time.Time { return now }, nil)
+			now = at.Add(2 * time.Minute)
+			require.NoError(t, wakes.Sweep(t.Context()))
+
+			assert.Equal(t, tt.wakes, len(sent.sent) == 1)
+		})
+	}
 }

@@ -1,15 +1,11 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { OrgAdmin } from "./OrgAdmin";
 import { OrgPeople } from "./OrgPeople";
+import type { Bot } from "./place";
+import { RegistrationState } from "./registeredBots";
 import { stubCore } from "./stubCore";
+import { registrationOf } from "./stubRegisteredBots";
 
 afterEach(cleanup);
 
@@ -46,6 +42,7 @@ test("People lists who is in the organization and what each is", async () => {
       admin={false}
       manage={() => {}}
       changed={() => {}}
+      chat={() => {}}
     />,
   );
   fireEvent.click(await screen.findByRole("button", { name: /Ada/ }));
@@ -67,49 +64,13 @@ test("People shows an administrator the way to manage the members", async () => 
       admin
       manage={manage}
       changed={() => {}}
+      chat={() => {}}
     />,
   );
   fireEvent.click(
     await screen.findByRole("button", { name: "Invite or manage members ›" }),
   );
   expect(manage).toHaveBeenCalled();
-});
-
-test("Admin opens its sections and links to Products without a tab of its own", async () => {
-  const products = vi.fn();
-  const show = vi.fn();
-  render(
-    <OrgAdmin
-      core={stubCore({ members })}
-      org={acme}
-      role="admin"
-      section="overview"
-      show={show}
-      products={products}
-      changed={() => {}}
-    />,
-  );
-  const nav = screen.getByRole("navigation", { name: "Admin of Acme" });
-  expect(
-    within(nav)
-      .getAllByRole("button")
-      .map((b) => b.textContent),
-  ).toEqual([
-    "Overview",
-    "Members",
-    "Groups and leads",
-    "Bots and clusters",
-    "Requests",
-    "Access log",
-    "Settings",
-  ]);
-  fireEvent.click(screen.getByRole("button", { name: "Open Products ›" }));
-  expect(products).toHaveBeenCalled();
-  expect(await screen.findByText("2")).toBeDefined();
-  fireEvent.click(
-    within(nav).getByRole("button", { name: "Groups and leads" }),
-  );
-  expect(show).toHaveBeenCalledWith("groups");
 });
 
 test("People tells an administrator how many invitations wait, and a member nothing", async () => {
@@ -131,6 +92,7 @@ test("People tells an administrator how many invitations wait, and a member noth
       admin
       manage={manage}
       changed={() => {}}
+      chat={() => {}}
     />,
   );
   fireEvent.click(
@@ -147,8 +109,103 @@ test("People tells an administrator how many invitations wait, and a member noth
       admin={false}
       manage={() => {}}
       changed={() => {}}
+      chat={() => {}}
     />,
   );
   await screen.findByRole("button", { name: /Ada/ });
   expect(screen.queryByText(/Invitations waiting/)).toBeNull();
+});
+
+test("People lists the bots on the organization's clusters with the others, and Chat opens one's chat", async () => {
+  const chat = vi.fn();
+  render(
+    <OrgPeople
+      core={stubCore({
+        members,
+        chatBots: async () => [
+          {
+            grn: "grn:o1/iam/bot/cb",
+            org: "o1",
+            name: "Cleo",
+            namespace: "",
+            instance: "grn:o1/iam/instance/lab",
+            instanceName: "lab-1",
+          },
+        ],
+      })}
+      org={acme}
+      role="member"
+      admin={false}
+      manage={() => {}}
+      changed={() => {}}
+      chat={chat}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /^CleoBot$/ }));
+
+  expect(screen.getByRole("heading", { name: "Cleo" })).toBeDefined();
+  // The bot chosen is the one row marked.
+  expect(
+    [...document.querySelectorAll("[aria-current]")].map((e) => e.textContent),
+  ).toEqual(["CleoBot"]);
+  expect(screen.getByTitle("lab-1").textContent).toBe("Organization cluster");
+  fireEvent.click(screen.getByRole("button", { name: "People" }));
+  expect(screen.queryByRole("button", { name: /^CleoBot$/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "All" }));
+  fireEvent.click(screen.getByRole("button", { name: /^CleoBot$/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+  expect(chat).toHaveBeenCalledWith("grn:o1/iam/bot/cb");
+});
+
+// Acme's People with one bot registered, which this PC holds or not.
+const withScribe = (held: Partial<Bot>[]) => {
+  const core = stubCore({
+    members,
+    registrations: async () => [
+      registrationOf({
+        id: "b",
+        name: "Scribe",
+        bot: "scribe",
+        state: RegistrationState.StateActive,
+        // What garam was told before the bot's AI changed.
+        ai: { engine: "codex", company: "OpenAI", model: "gpt-9" },
+      }),
+    ],
+    listBots: async () => ({
+      state: "read" as never,
+      bots: held as Bot[],
+      detail: "",
+      user: "",
+      daemonOlder: false,
+    }),
+  });
+  render(
+    <OrgPeople
+      core={core}
+      org={acme}
+      role="member"
+      admin={false}
+      manage={() => {}}
+      changed={() => {}}
+      chat={() => {}}
+    />,
+  );
+};
+
+test("People says the AI a bot of this PC runs on now, whatever garam was told before", async () => {
+  withScribe([{ name: "scribe", harness: "claude-code", model: "opus-5-5" }]);
+  fireEvent.click(await screen.findByRole("button", { name: /^Scribe/ }));
+
+  expect(await screen.findByText("opus-5-5")).toBeDefined();
+  expect(screen.queryByText("gpt-9")).toBeNull();
+  expect(screen.getByText("On this PC")).toBeDefined();
+});
+
+test("People says garam's answer for a bot that is not on this PC, and not that it runs here", async () => {
+  withScribe([]);
+  fireEvent.click(await screen.findByRole("button", { name: /^Scribe/ }));
+
+  expect(await screen.findByText("gpt-9")).toBeDefined();
+  expect(screen.queryByText("On this PC")).toBeNull();
+  expect(screen.queryByText("Runs")).toBeNull();
 });

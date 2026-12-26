@@ -1,6 +1,8 @@
 # ADR 0264: The You space's screens are one chat for each bot or person, a mailbox with what needs the owner, and a tree of documents with search
 
-> Status: accepted; amends ADR-0261
+> Status: accepted; amends ADR-0261; decisions 5 and 6 in part
+> superseded by
+> [ADR-0404](./0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)
 > Date: 2026-12-13
 
 Drafted for #2806 and #2821. The number is the next free on `dev` when

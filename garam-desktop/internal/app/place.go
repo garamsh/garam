@@ -7,21 +7,78 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os/user"
+	"slices"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // PlaceService is the PC's own place, reached through interface 12.
 type PlaceService struct {
 	client *place.Client
+	// personal keeps garam's record of the personal bots as they are
+	// made and deleted; nil keeps none.
+	personal personalRecord
+	reveal   func(folder string) error
+	// chats ends the chat of a Bot that is deleted; nil ends none.
+	chats chatEnder
+	// pauses is told of a bot paused or started here, and spent answers
+	// the bots with no tokens of their model key left for the day.
+	pauses Pauses
+	spent  func(ctx context.Context) (map[string]bool, error)
+	// seats is nil where no bot fills a seat.
+	seats SeatBots
 }
 
-// NewPlaceService returns the service over client.
-func NewPlaceService(client *place.Client) *PlaceService {
-	return &PlaceService{client: client}
+// Pauses is what goes on for a bot beside its own work. errand.Service
+// is it.
+type Pauses interface {
+	// Paused ends what is done for bot.
+	Paused(bot string)
+	// Touch has what waits for a bot looked at again.
+	Touch()
+}
+
+// PlaceOption sets what NewPlaceService is not given positionally.
+type PlaceOption func(*PlaceService)
+
+// WithPauses tells pauses of the bots paused and started here.
+func WithPauses(pauses Pauses) PlaceOption { return func(s *PlaceService) { s.pauses = pauses } }
+
+// WithSpent has the list say which bots have no tokens of their model
+// key left for the day.
+func WithSpent(spent func(ctx context.Context) (map[string]bool, error)) PlaceOption {
+	return func(s *PlaceService) { s.spent = spent }
+}
+
+// chatEnder is what a delete does with the owner's chat with the Bot.
+type chatEnder interface {
+	DeleteChat(ctx context.Context, bot string) (message.Deletion, error)
+	SetChat(ctx context.Context, bot string, change message.ChatChange) error
+}
+
+// WithChats has a delete end the Bot's chat with chats.
+func WithChats(chats chatEnder) PlaceOption { return func(s *PlaceService) { s.chats = chats } }
+
+// NewPlaceService returns the service over client. reveal opens a folder
+// in the system's file manager. A bot it makes is
+// declared to garam as the person's own, and one it deletes is deleted
+// there, through personal, which is nil where this PC has no account.
+// seats is nil where no bot fills a seat.
+func NewPlaceService(client *place.Client, personal personalRecord,
+	reveal func(folder string) error, seats SeatBots, opts ...PlaceOption) *PlaceService {
+	s := &PlaceService{client: client, personal: personal, reveal: reveal, seats: seats}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // listWait is how long the daemon has to answer a list before its
@@ -61,6 +118,7 @@ func (s *PlaceService) Bots(ctx context.Context) (Listing, error) {
 	defer cancel()
 	bots, err := s.client.Bots(ctx)
 	if err == nil {
+		s.markSpent(ctx, bots)
 		return Listing{State: ListingRead, Bots: bots}, nil
 	}
 	listing := Listing{Bots: []place.Bot{}, Detail: err.Error()}
@@ -80,6 +138,20 @@ func (s *PlaceService) Bots(ctx context.Context) (Listing, error) {
 		return Listing{}, err
 	}
 	return listing, nil
+}
+
+func (s *PlaceService) markSpent(ctx context.Context, bots []place.Bot) {
+	if s.spent == nil {
+		return
+	}
+	spent, err := s.spent(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "what the bots used of their model keys was not read", "error", err)
+		return
+	}
+	for i := range bots {
+		bots[i].KeySpent = spent[bots[i].Name]
+	}
 }
 
 // DaemonStatus is the daemon's own account of itself, or why there is
@@ -139,13 +211,36 @@ func (s *PlaceService) Stop(ctx context.Context, name string, mode place.StopMod
 	if mode != place.StopNow && errors.Is(err, place.ErrUnsupported) {
 		return StopAnswer{AfterCurrentUnsupported: true}, nil
 	}
+	if err == nil && s.pauses != nil {
+		s.pauses.Paused(name)
+	}
 	return StopAnswer{}, err
 }
 
+// StartAnswer is what a start that started the Bot came to.
+type StartAnswer struct {
+	// NotReconnected says the Bot runs and was not connected again to
+	// the organization it was cut off from, which another start does.
+	NotReconnected bool `json:"notReconnected"`
+}
+
 // Start starts the Bot name, cancelling a pending stop.
-func (s *PlaceService) Start(ctx context.Context, name string) error {
+func (s *PlaceService) Start(ctx context.Context, name string) (StartAnswer, error) {
 	_, err := s.client.Start(ctx, name)
-	return err
+	if err != nil {
+		return StartAnswer{}, err
+	}
+	if s.pauses != nil {
+		s.pauses.Touch()
+	}
+	if s.seats == nil {
+		return StartAnswer{}, nil
+	}
+	if err := s.seats.Started(ctx, name); err != nil {
+		slog.WarnContext(ctx, "a started bot could not be connected to its organization again", "bot", name, "error", err)
+		return StartAnswer{NotReconnected: true}, nil
+	}
+	return StartAnswer{}, nil
 }
 
 // Restart stops the Bot name at once and starts it again.
@@ -167,12 +262,54 @@ func (s *PlaceService) Settings(ctx context.Context, name string) (place.Describ
 // CreateBot writes a new Bot of this PC's own from the form. A name any
 // Bot of the place holds is refused with place.ErrExists.
 func (s *PlaceService) CreateBot(ctx context.Context, name string, form place.Settings) error {
-	_, err := s.client.CreateBot(ctx, name, form)
-	return err
+	if _, err := s.client.CreateBot(ctx, name, form); err != nil {
+		return err
+	}
+	if s.personal != nil {
+		s.personal.made(context.WithoutCancel(ctx), name)
+	}
+	return nil
+}
+
+// SeatBots says which bots fill a seat of an organization.
+type SeatBots interface {
+	Seated(ctx context.Context, bot string) (bool, error)
+	// Started is told that the owner started a bot.
+	Started(ctx context.Context, bot string) error
+	// BotDeleted gives up the seat of a bot that was deleted.
+	BotDeleted(ctx context.Context, bot string) error
+}
+
+// seatKeeps refuses a form that changes what a seat's bot is told, or
+// puts it on an engine a seat's bot does not run on (ADR-0394 decisions
+// 8 and 10).
+func (s *PlaceService) seatKeeps(ctx context.Context, name string, form place.Settings) error {
+	if s.seats == nil {
+		return nil
+	}
+	seated, err := s.seats.Seated(ctx, name)
+	if err != nil || !seated {
+		return err
+	}
+	if !slices.Contains(seatEngines, form.Definition.Harness) {
+		return registeredbot.ErrSeatEngine
+	}
+	held, err := s.Settings(ctx, name)
+	if err != nil {
+		return err
+	}
+	was := held.Settings.Definition
+	if form.Definition.Soul != was.Soul || form.Definition.Instructions != was.Instructions {
+		return registeredbot.ErrSeatInstructions
+	}
+	return nil
 }
 
 // UpdateBot changes the Bot name to the form after its current task.
 func (s *PlaceService) UpdateBot(ctx context.Context, name string, form place.Settings) (StopAnswer, error) {
+	if err := s.seatKeeps(ctx, name, form); err != nil {
+		return StopAnswer{}, err
+	}
 	err := s.client.UpdateBot(ctx, name, form)
 	if errors.Is(err, place.ErrUnsupported) {
 		return StopAnswer{AfterCurrentUnsupported: true}, nil
@@ -200,14 +337,143 @@ type DeleteAnswer struct {
 	// AfterCurrentUnsupported says the daemon is too old to wait for
 	// the current task, so the Bot was left as it was.
 	AfterCurrentUnsupported bool `json:"afterCurrentUnsupported"`
+	// TrashUnavailable says the PC has no trash for the Bot's folders,
+	// so it was stopped and left, to be deleted for good if the person
+	// says so.
+	TrashUnavailable bool `json:"trashUnavailable"`
+	// Left is the step that failed once the Bot had stopped, empty where
+	// none did; Mounted says why it was the folders.
+	Left    place.DeleteStep `json:"left"`
+	Mounted bool             `json:"mounted"`
+	// Kept is what stayed of its chat.
+	Kept message.Deletion `json:"kept"`
+}
+
+// DeleteCheck is what stands against deleting a Bot, asked before
+// anything of it is deleted.
+type DeleteCheck struct {
+	// TooOld says the daemon cannot remove the Bot's folders.
+	TooOld bool `json:"tooOld"`
+	// TrashUnavailable says the PC has no trash for them.
+	TrashUnavailable bool `json:"trashUnavailable"`
+	// Mounted says something is mounted inside one of its folders.
+	Mounted bool `json:"mounted"`
+}
+
+// CheckDelete answers whether the Bot name can be deleted as asked, its
+// folders to the trash or for good. It stops and changes nothing.
+func (s *PlaceService) CheckDelete(ctx context.Context, name string, permanent bool) (DeleteCheck, error) {
+	ctx, cancel := context.WithTimeout(ctx, listWait)
+	defer cancel()
+	err := s.client.CheckRemoval(ctx, name, permanent)
+	switch {
+	case errors.Is(err, place.ErrUnsupported):
+		return DeleteCheck{TooOld: true}, nil
+	case errors.Is(err, place.ErrTrashUnavailable):
+		return DeleteCheck{TrashUnavailable: true}, nil
+	case errors.Is(err, place.ErrFolderMounted):
+		return DeleteCheck{Mounted: true}, nil
+	}
+	return DeleteCheck{}, err
 }
 
 // DeleteAfterTask deletes the Bot name once its current task has ended,
-// and returns then. Start undoes it until it has been deleted.
-func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string) (DeleteAnswer, error) {
-	outcome, err := s.client.DeleteAfterTask(ctx, name)
-	if errors.Is(err, place.ErrUnsupported) {
-		return DeleteAnswer{AfterCurrentUnsupported: true}, nil
+// and returns then. Start undoes it until it has been deleted. Once it
+// has stopped, its folders go, as removal says, then its chat, deleted
+// where removal takes the conversations and archived, to be read only,
+// where it does not (ADR-0413), then the Bot.
+func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string,
+	removal place.FolderRemoval) (DeleteAnswer, error) {
+	// Which bots are personal is read while the bot still exists.
+	personal := s.personal != nil && s.personal.isPersonal(ctx, name)
+	var kept message.Deletion
+	var chat func(context.Context) error
+	if s.chats != nil {
+		chat = func(ctx context.Context) error {
+			if !removal.Conversations {
+				archived := true
+				return s.chats.SetChat(ctx, name, message.ChatChange{Archived: &archived})
+			}
+			var err error
+			kept, err = s.chats.DeleteChat(ctx, name)
+			return err
+		}
 	}
-	return DeleteAnswer{Deleted: outcome == place.Deleted}, err
+	outcome, err := s.client.DeleteAfterTask(ctx, name, removal, chat)
+	var step *place.StepError
+	switch {
+	case errors.Is(err, place.ErrUnsupported):
+		return DeleteAnswer{AfterCurrentUnsupported: true}, nil
+	case errors.Is(err, place.ErrTrashUnavailable):
+		return DeleteAnswer{TrashUnavailable: true}, nil
+	case errors.As(err, &step):
+		slog.WarnContext(ctx, "a bot was stopped and not deleted", "bot", name, "error", err)
+		return DeleteAnswer{Left: step.Step, Mounted: errors.Is(err, place.ErrFolderMounted), Kept: kept}, nil
+	}
+	if err == nil && outcome == place.Deleted && s.seats != nil {
+		if err := s.seats.BotDeleted(context.WithoutCancel(ctx), name); err != nil {
+			slog.WarnContext(ctx, "the deleted bot's seat was not given up", "bot", name, "error", err)
+		}
+	}
+	if err == nil && outcome == place.Deleted && personal {
+		s.personal.deleted(context.WithoutCancel(ctx), name)
+	}
+	return DeleteAnswer{Deleted: outcome == place.Deleted, Kept: kept}, err
+}
+
+// OpenBotFolders opens the folders that hold the data of the Bot name.
+// The page names no folder, so it can open these alone.
+func (s *PlaceService) OpenBotFolders(ctx context.Context, name string) error {
+	ctx, cancel := context.WithTimeout(ctx, listWait)
+	defer cancel()
+	folders, err := s.client.BotFolders(ctx, name)
+	if err != nil {
+		return err
+	}
+	for _, folder := range folders {
+		if err := s.reveal(folder); err != nil {
+			return errorx.Wrap(err, "open the bot's folder", errorx.KindInternal)
+		}
+	}
+	return nil
+}
+
+// LeftFolders reads what the PC keeps of bots deleted before, none where
+// the daemon says of none: one too old or not this account's.
+func (s *PlaceService) LeftFolders(ctx context.Context) ([]place.LeftFolder, error) {
+	ctx, cancel := context.WithTimeout(ctx, listWait)
+	defer cancel()
+	left, err := s.client.LeftFolders(ctx)
+	if errors.Is(err, place.ErrUnsupported) || errors.Is(err, place.ErrNotAdmitted) {
+		return []place.LeftFolder{}, nil
+	}
+	return left, err
+}
+
+// LeftFolderSize is what is left of the bot uid holds. It reads every
+// file's size, so it has no time limit of its own.
+func (s *PlaceService) LeftFolderSize(ctx context.Context, uid string) (int64, error) {
+	return s.client.LeftFolderSize(ctx, uid)
+}
+
+// LeftAnswer is what moving what is left of a bot came to.
+type LeftAnswer struct {
+	// TrashUnavailable says the PC has no trash for the folders, which
+	// stay until the person says to remove them for good.
+	TrashUnavailable bool `json:"trashUnavailable"`
+	// Mounted says something is mounted inside one of them, so none went.
+	Mounted bool `json:"mounted"`
+}
+
+// RemoveLeftFolders moves what is left of the bot uid to the trash, or
+// removes it for good where permanent says so.
+func (s *PlaceService) RemoveLeftFolders(ctx context.Context, uid string, permanent bool) (LeftAnswer, error) {
+	err := s.client.RemoveLeftFolders(ctx, uid, permanent)
+	if errors.Is(err, place.ErrTrashUnavailable) {
+		return LeftAnswer{TrashUnavailable: true}, nil
+	}
+	if errors.Is(err, place.ErrFolderMounted) {
+		return LeftAnswer{Mounted: true}, nil
+	}
+	return LeftAnswer{}, err
 }

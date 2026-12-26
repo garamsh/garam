@@ -15,7 +15,7 @@ Six interfaces govern every component boundary (ADR 0031, ADR 0042):
 
 | Interface | Responsibility |
 |---|---|
-| Declaration spec | Bot, Workspace, WorkspaceClass, BotPool objects |
+| Declaration spec | Bot, Workspace objects |
 | Agent | How a harness (Claude Code, Codex) connects and operates a workspace |
 | Workspace provider | Supplies isolated workspaces (the workspace gRPC contract and MCP server are candidates) |
 | Control connection protocol | The optional garam plane's connection to garam-bot |
@@ -156,8 +156,9 @@ Individual targets: `make lint`, `make format`, `make test`, `make build`.
 both the shell tests and shipped-workspace Exec with a distinct exec UID.
 The binary cases verify credentials, shared file ownership, environment and
 network isolation, resource limits, and deadlines; missing privilege fails
-instead of skipping. The privileged CI job invokes the same target on PRs to
-`main`.
+instead of skipping. `make test-privileged-container` runs it in a container of
+the workspace's toolchain image holding `CAP_SYS_ADMIN`, which is what
+`bot-ci.yml` does on a pull request.
 
 ## Development
 

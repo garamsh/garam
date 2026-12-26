@@ -2,7 +2,9 @@ package sandboxworkspace
 
 import (
 	"errors"
+	"fmt"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,7 +91,48 @@ func TestCreate_TheSandboxAsksForWhatTheSpecSays(t *testing.T) {
 	assert.Equal(t, dataClaim, templates[0].(map[string]any)["metadata"].(map[string]any)["name"])
 }
 
-func TestCreate_AWorkspaceWithoutADataClaimHasNoClaimTemplateAndNoDataMount(t *testing.T) {
+func TestCreate_TheClaimNamesTheStorageClassThePlaceSetsAndNoneWhereItSetsNone(t *testing.T) {
+	for _, tc := range []struct {
+		configured string
+		want       []string
+	}{
+		{configured: "", want: nil},
+		{configured: "keeps-files", want: []string{"keeps-files"}},
+	} {
+		p, f := newTestProvider(t)
+		p.cfg.StorageClass = tc.configured
+		_, _, err := p.Create(t.Context(), "ws", testSpec())
+		require.NoError(t, err)
+
+		claims, _, err := unstructured.NestedSlice(f.sandbox(t, "ws").Object, "spec", "volumeClaimTemplates")
+		require.NoError(t, err)
+		require.Len(t, claims, 1)
+		class, found, err := unstructured.NestedString(claims[0].(map[string]any), "spec", "storageClassName")
+		require.NoError(t, err)
+		var got []string
+		if found {
+			got = []string{class}
+		}
+		assert.Equal(t, tc.want, got, "storageClass %q", tc.configured)
+	}
+}
+
+func TestNew_RefusesAStorageClassWhereThePlaceCreatesNoClaim(t *testing.T) {
+	cfg := Config{Rest: &rest.Config{Host: "https://cluster.example"}, Namespace: testNamespace, HelperImage: testHelper,
+		RuntimeClass: testRuntimeClass, DataVolume: DataVolumeNone}
+	_, err := New(cfg)
+	require.NoError(t, err, "control: the same config without a StorageClass is taken")
+
+	cfg.StorageClass = "keeps-files"
+	_, err = New(cfg)
+	require.ErrorContains(t, err, "creates no claim")
+
+	cfg.DataVolume = DataVolumeClaim
+	_, err = New(cfg)
+	require.NoError(t, err)
+}
+
+func TestCreate_AWorkspaceWithoutADataClaimHasNoClaimTemplateAndAnEmptyDirAtTheDataPath(t *testing.T) {
 	sandboxOf := func(t *testing.T, volume DataVolume) *unstructured.Unstructured {
 		t.Helper()
 		f := newFakeCluster(t)
@@ -112,13 +155,34 @@ func TestCreate_AWorkspaceWithoutADataClaimHasNoClaimTemplateAndNoDataMount(t *t
 	none := sandboxOf(t, DataVolumeNone)
 	_, found, _ := unstructured.NestedSlice(none.Object, "spec", "volumeClaimTemplates")
 	assert.False(t, found, "a claim a node cannot provision holds the Pod back")
-	assert.Equal(t, []string{podguest.HelperVolume}, mountNames(t, none))
+	assert.Equal(t, []string{scratchVolume, podguest.HelperVolume}, mountNames(t, none))
+	assert.Contains(t, podSpecOf(t, none).Containers[0].VolumeMounts, corev1.VolumeMount{Name: scratchVolume, MountPath: v1alpha1.DataPath},
+		"an image with no /workspace, or a root-owned one, leaves the non-root helper nowhere to write")
+	var scratch *corev1.Volume
+	for i, v := range podSpecOf(t, none).Volumes {
+		if v.Name == scratchVolume {
+			scratch = &podSpecOf(t, none).Volumes[i]
+		}
+	}
+	require.NotNil(t, scratch)
+	require.NotNil(t, scratch.EmptyDir)
+	assert.Empty(t, scratch.EmptyDir.Medium, "the data is the VM's disk, not its memory")
+	require.NotNil(t, scratch.EmptyDir.SizeLimit)
+	assert.Equal(t, int64(1<<30), scratch.EmptyDir.SizeLimit.Value(), "the volume holds the disk asked")
+	assert.Nil(t, podSpecOf(t, none).SecurityContext.FSGroup, "the runtime opens the volume to every uid; no group is asked for")
+	container := podSpecOf(t, none).Containers[0].SecurityContext
+	assert.True(t, *container.RunAsNonRoot)
+	assert.False(t, *container.AllowPrivilegeEscalation)
+	assert.Equal(t, []corev1.Capability{"ALL"}, container.Capabilities.Drop)
 	noneLimits := podSpecOf(t, none).Containers[0].Resources
 	assert.Equal(t, int64(1<<30), noneLimits.Limits.StorageEphemeral().Value(), "the runtime reads the root disk's size from the limit")
 	assert.True(t, noneLimits.Requests.StorageEphemeral().IsZero(), "a request would be held against the node's capacity")
 
 	for _, volume := range []DataVolume{"", DataVolumeClaim} {
 		claimed := sandboxOf(t, volume)
+		for _, v := range podSpecOf(t, claimed).Volumes {
+			assert.Nil(t, v.EmptyDir, "volume %q: the claim holds the data, no emptyDir", volume)
+		}
 		templates, _, _ := unstructured.NestedSlice(claimed.Object, "spec", "volumeClaimTemplates")
 		assert.Len(t, templates, 1, "volume %q", volume)
 		assert.Equal(t, []string{dataClaim, podguest.HelperVolume}, mountNames(t, claimed), "volume %q", volume)
@@ -317,6 +381,222 @@ func TestCreate_ReplacesTheWorkloadThroughASuspendAndKeepsTheClaim(t *testing.T)
 	sandbox := f.sandbox(t, "ws")
 	assert.Equal(t, modeRunning, modeOf(sandbox))
 	assert.Equal(t, map[string]string{"bot.garam.sh/owner": "u2", labelWorkspace: "ws"}, sandbox.GetLabels())
+}
+
+func TestCreate_AReplaceAcrossDataVolumesIsRefusedAndTheSandboxIsLeftAsItIs(t *testing.T) {
+	next := testSpec()
+	next.Image = "registry.example/next@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+	for _, tc := range []struct{ made, set DataVolume }{
+		{made: DataVolumeNone, set: DataVolumeClaim},
+		{made: DataVolumeClaim, set: DataVolumeNone},
+	} {
+		p, f := newTestProvider(t)
+		p.cfg.DataVolume = tc.made
+		_, _, err := p.Create(t.Context(), "ws", testSpec())
+		require.NoError(t, err)
+		before, pod := f.sandbox(t, "ws"), f.pods["ws"]
+		p.cfg.DataVolume = tc.set
+
+		_, _, err = p.Create(t.Context(), "ws", testSpec())
+		require.NoError(t, err, "%s to %s: the same spec is the same workspace, which keeps running", tc.made, tc.set)
+		_, _, err = p.Create(t.Context(), "ws", next)
+		require.ErrorIs(t, err, v1alpha1.ErrUnsupported, "%s to %s", tc.made, tc.set)
+		assert.ErrorContains(t, err, fmt.Sprintf("set data volume %q back", tc.made))
+		assert.Equal(t, before, f.sandbox(t, "ws"), "%s to %s: the Sandbox is not written", tc.made, tc.set)
+		assert.Same(t, pod, f.pods["ws"], "%s to %s: its Pod is not ended", tc.made, tc.set)
+
+		// Control: with the data volume set back, the same spec replaces the workload.
+		p.cfg.DataVolume = tc.made
+		_, _, err = p.Create(t.Context(), "ws", next)
+		require.NoError(t, err)
+		assert.Equal(t, next.Image, f.pods["ws"].image)
+	}
+}
+
+// The claim is collected with its Sandbox, so what keeps a workspace's files is that nothing but
+// Delete deletes the Sandbox.
+func TestProvider_OnlyDeleteDeletesTheSandboxAndTheClaimWithIt(t *testing.T) {
+	p, f := newTestProvider(t)
+	_, _, err := p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	require.NoError(t, p.WriteFile(t.Context(), "ws", "/workspace/kept", []byte("data")))
+	deletes := func() int {
+		count := 0
+		for _, action := range f.dynamic.Actions() {
+			if action.GetResource() == sandboxes && strings.HasPrefix(action.GetVerb(), "delete") {
+				count++
+			}
+		}
+		return count
+	}
+
+	image, env, resources := testSpec(), testSpec(), testSpec()
+	image.Image = "registry.example/next@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+	env.Env = map[string]string{"A": "b"}
+	resources.Resources.CPU, resources.Resources.MemoryBytes = resources.Resources.CPU*2, resources.Resources.MemoryBytes*2
+	for _, spec := range []v1alpha1.Spec{image, env, resources} {
+		_, _, err = p.Create(t.Context(), "ws", spec)
+		require.NoError(t, err)
+		_, err = p.Stop(t.Context(), "ws", 0)
+		require.NoError(t, err)
+		_, err = p.Start(t.Context(), "ws")
+		require.NoError(t, err)
+	}
+	disk := resources
+	disk.Resources.DiskBytes *= 2
+	_, _, err = p.Create(t.Context(), "ws", disk)
+	require.ErrorIs(t, err, v1alpha1.ErrConflict, "another disk is refused, not a new claim")
+	assert.Zero(t, deletes())
+	assert.Equal(t, []byte("data"), f.claims["data-ws"]["/workspace/kept"])
+
+	// Control: Delete does delete it, and the claim goes with it.
+	require.NoError(t, p.Delete(t.Context(), "ws"))
+	assert.Equal(t, 1, deletes())
+	assert.NotContains(t, f.claims, "data-ws")
+}
+
+// holdSnapshot records a suspend snapshot on the Sandbox ws, as the node's agent does.
+func holdSnapshot(t *testing.T, f *fakeCluster, snapshot string) {
+	t.Helper()
+	sandbox := f.sandbox(t, "ws")
+	annotations := sandbox.GetAnnotations()
+	annotations[annotationSuspendSnapshot] = snapshot
+	sandbox.SetAnnotations(annotations)
+	_, err := f.dynamic.Resource(sandboxes).Namespace(testNamespace).Update(t.Context(), sandbox, metav1.UpdateOptions{})
+	require.NoError(t, err)
+}
+
+func TestCreate_AReplaceThatChangesTheTemplateDropsTheSuspendSnapshot(t *testing.T) {
+	changes := map[string]func(*v1alpha1.Spec){
+		"the image": func(s *v1alpha1.Spec) {
+			s.Image = "registry.example/next@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+		},
+		"the CPU":                     func(s *v1alpha1.Spec) { s.Resources.CPU = 2 },
+		"the memory":                  func(s *v1alpha1.Spec) { s.Resources.MemoryBytes = 512 << 20 },
+		"a variable's value":          func(s *v1alpha1.Spec) { s.Env = map[string]string{"A": "c"} },
+		"the last variable's removal": func(s *v1alpha1.Spec) { s.Env = nil },
+		"the last port's removal":     func(s *v1alpha1.Spec) { s.Ports = nil },
+		"a label's removal":           func(s *v1alpha1.Spec) { s.Labels = nil },
+	}
+	for what, change := range changes {
+		t.Run(what, func(t *testing.T) {
+			p, f := newTestProvider(t)
+			spec := testSpec()
+			spec.Env = map[string]string{"A": "b"}
+			spec.Labels = map[string]string{"team": "a"}
+			_, _, err := p.Create(t.Context(), "ws", spec)
+			require.NoError(t, err)
+			holdSnapshot(t, f, `{"snapshotId":"s"}`)
+
+			change(&spec)
+			_, _, err = p.Create(t.Context(), "ws", spec)
+			require.NoError(t, err)
+
+			assert.NotContains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot)
+		})
+	}
+}
+
+func TestCreate_ASnapshotTheNodeTakesAsTheOldPodEndsIsDroppedWhereTheTemplateChanges(t *testing.T) {
+	p, f := newTestProvider(t)
+	spec := testSpec()
+	_, _, err := p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	f.snapshotOnSuspend = `{"snapshotId":"s"}`
+
+	spec.Resources.MemoryBytes = 512 << 20
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+
+	assert.NotContains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot)
+}
+
+// Under data volume none the snapshot is the only copy of the files.
+func TestCreate_WithoutADataClaimOnlyAChangedImageDropsTheSuspendSnapshot(t *testing.T) {
+	p, f := newTestProvider(t)
+	p.cfg.DataVolume = DataVolumeNone
+	spec := testSpec()
+	_, _, err := p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	holdSnapshot(t, f, `{"snapshotId":"s"}`)
+
+	spec.Resources.CPU = 2
+	spec.Resources.MemoryBytes = 512 << 20
+	spec.Env = map[string]string{"A": "b"}
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.Contains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "a new size and environment keep the files")
+
+	spec.Image = "registry.example/next@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.NotContains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "the node refuses other images")
+}
+
+// The API server's defaults, what others add and the affinity MICA sets are not changes.
+func TestCreate_AReplaceThatLeavesTheTemplateKeepsTheSuspendSnapshot(t *testing.T) {
+	p, f := newTestProvider(t)
+	p.cfg.Nodes = []string{"node-1", "node-2"}
+	spec := testSpec()
+	spec.Env = map[string]string{"A": "b"}
+	spec.GatewayHosts = []string{"a.example:443"}
+	_, _, err := p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+
+	sandbox := f.sandbox(t, "ws")
+	template, _, err := unstructured.NestedMap(sandbox.Object, "spec", "podTemplate")
+	require.NoError(t, err)
+	pod := template["spec"].(map[string]any)
+	pod["dnsPolicy"] = "ClusterFirst"
+	pod["schedulerName"] = "default-scheduler"
+	pod["affinity"] = map[string]any{"nodeAffinity": map[string]any{"requiredDuringSchedulingIgnoredDuringExecution": map[string]any{
+		"nodeSelectorTerms": []any{map[string]any{"matchExpressions": []any{
+			map[string]any{"key": "kubernetes.io/hostname", "operator": "In", "values": []any{"node-1"}},
+		}}},
+	}}}
+	container := pod["containers"].([]any)[0].(map[string]any)
+	container["imagePullPolicy"] = "IfNotPresent"
+	container["terminationMessagePath"] = "/dev/termination-log"
+	pod["volumes"].([]any)[0].(map[string]any)["defaulted"] = "yes"
+	template["metadata"].(map[string]any)["labels"].(map[string]any)["added-by-another"] = "yes"
+	require.NoError(t, unstructured.SetNestedMap(sandbox.Object, template, "spec", "podTemplate"))
+	_, err = f.dynamic.Resource(sandboxes).Namespace(testNamespace).Update(t.Context(), sandbox, metav1.UpdateOptions{})
+	require.NoError(t, err)
+	holdSnapshot(t, f, `{"snapshotId":"s"}`)
+
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.Contains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "the same spec")
+
+	spec.GatewayHosts = []string{"b.example:443"}
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.Contains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "other hosts change the policy and no template")
+}
+
+func TestCreate_ASnapshotTheNodeTookOfOtherImagesAfterTheReplaceIsDroppedByTheNextCreateAndOneOfTheSameIsKept(t *testing.T) {
+	p, f := newTestProvider(t)
+	spec := testSpec()
+	_, _, err := p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	hold := func(snapshot string) {
+		t.Helper()
+		sandbox := f.sandbox(t, "ws")
+		sandbox.SetAnnotations(map[string]string{annotationSpec: sandbox.GetAnnotations()[annotationSpec], annotationSuspendSnapshot: snapshot})
+		_, err := f.dynamic.Resource(sandboxes).Namespace(testNamespace).Update(t.Context(), sandbox, metav1.UpdateOptions{})
+		require.NoError(t, err)
+	}
+	digest := spec.Image[strings.LastIndex(spec.Image, "sha256:"):]
+
+	hold(`{"snapshotId":"s","images":{"` + containerName + `":"` + digest + `"}}`)
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.Contains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "a snapshot of the template's images stays")
+
+	hold(`{"snapshotId":"s","images":{"` + containerName + `":"sha256:4444444444444444444444444444444444444444444444444444444444444444"}}`)
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.NotContains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "one of other images is dropped though the spec is the same")
 }
 
 func TestCreate_AReplaceWhosePodDoesNotEndFailsWithinItsTimeout(t *testing.T) {

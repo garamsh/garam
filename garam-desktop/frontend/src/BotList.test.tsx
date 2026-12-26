@@ -4,6 +4,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import { BotList } from "./BotList";
 import { LanguageProvider } from "./i18n";
 import type { Bot } from "./place";
+import { RegistrationState } from "./registeredBots";
+import { stubCore } from "./stubCore";
 
 afterEach(cleanup);
 
@@ -29,19 +31,56 @@ test("names each bot's state in Korean where the account speaks it", async () =>
   render(
     <LanguageProvider core={language as never}>
       <BotList
+        core={stubCore()}
         bots={[
           bot("mira", { stopped: true }),
           bot("noor", { available: undefined }),
         ]}
         open={() => {}}
         newBot={() => {}}
-        empty={{ detail: "" }}
-      >
-        {null}
-      </BotList>
+        changed={() => {}}
+        paused={() => {}}
+        chat={() => {}}
+      />
     </LanguageProvider>,
   );
 
-  expect(await screen.findByText("일시 중지됨")).toBeDefined();
-  expect(screen.getByText("알 수 없음")).toBeDefined();
+  expect(
+    (await screen.findByRole("row", { name: /mira/ })).textContent,
+  ).toContain("일시 중지됨");
+  expect(screen.getByRole("row", { name: /noor/ }).textContent).toContain(
+    "알 수 없음",
+  );
+});
+
+test("marks the bot whose registration ended as disconnected from the organization, whoever ended it, and says what stays", async () => {
+  const drawn = (selected?: string) => (
+    <BotList
+      core={{
+        ...stubCore(),
+        registrations: async () =>
+          [{ bot: "scout", state: RegistrationState.StateEnded }] as never,
+      }}
+      bots={[bot("scout", { stopped: true }), bot("mira", { stopped: true })]}
+      selected={selected}
+      open={() => {}}
+      newBot={() => {}}
+      changed={() => {}}
+      paused={() => {}}
+      chat={() => {}}
+    />
+  );
+  const { rerender } = render(drawn());
+
+  const row = await screen.findByRole("row", {
+    name: /scout.*Disconnected from the organization/,
+  });
+  expect(row.textContent).toContain("Disconnected from the organization");
+  expect(screen.getByRole("row", { name: /mira/ }).textContent).not.toContain(
+    "Disconnected from the organization",
+  );
+  rerender(drawn("scout"));
+  expect(
+    screen.getByText(/Its memory, files and your chats stay on this PC/),
+  ).toBeTruthy();
 });

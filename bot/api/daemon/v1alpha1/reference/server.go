@@ -74,10 +74,12 @@ type Server struct {
 	wake    chan struct{}
 	waiters int
 
-	host          v1alpha1.Host
-	objects       map[string]*object
-	stopped       map[string]bool
-	stopping      map[string]bool
+	host     v1alpha1.Host
+	objects  map[string]*object
+	stopped  map[string]bool
+	stopping map[string]bool
+	// awaited is the message of the task each pending stop waits for, empty where it is of none (STOP-10).
+	awaited       map[string]string
 	activity      map[string]*v1alpha1.Activity
 	workspaces    map[string]v1alpha1.Workspace
 	bindings      map[string]v1alpha1.Binding
@@ -87,14 +89,20 @@ type Server struct {
 	botSlots map[string]*login
 	// accounts are the accounts of AccountHarness, in the place's order (ACCT-1).
 	accounts []v1alpha1.Account
+	// switching is whether a Bot goes on with another account at a limit (ACCT-11).
+	switching v1alpha1.AccountSwitching
 	// messages holds each Bot's messages by identifier, nil where taken, which a restart keeps (MSG-6).
 	messages map[string]map[string]*v1alpha1.Message
+	// steps holds each message's steps, by Bot and message, which a restart keeps (STEPS-5).
+	steps map[string]map[string]*stepLog
 	// files holds the files each message of a Bot was given, in memory (MSG-10).
 	files map[string]map[string][]v1alpha1.MessageFile
 	// homes holds the memory files of the Bots the fixture gave a home, by Bot and then file.
 	homes map[string]map[string]string
 	// fifos holds the memory files, by Bot and file, that are not regular files.
 	fifos map[string]bool
+	// held holds the screen targets the owner took over, by Bot and target (SCREEN-4); a restart drops them.
+	held  map[string]bool
 	tools tools
 	key   *ecdsa.PrivateKey
 	kid   string
@@ -107,6 +115,7 @@ type changeKey struct{ typ, key string }
 type object struct {
 	kind, name string
 	value      manifest.Object
+	form       v1alpha1.OldForm
 	spec       []byte
 	origin     v1alpha1.Origin
 	owner      string
@@ -136,11 +145,13 @@ func New(opts Options) *Server {
 		objects:    map[string]*object{},
 		stopped:    map[string]bool{},
 		stopping:   map[string]bool{},
+		awaited:    map[string]string{},
 		workspaces: map[string]v1alpha1.Workspace{},
 		bindings:   map[string]v1alpha1.Binding{},
 		logins:     map[string]*login{},
 		accounts:   seedAccounts(),
 		messages:   map[string]map[string]*v1alpha1.Message{},
+		steps:      map[string]map[string]*stepLog{},
 		files:      map[string]map[string][]v1alpha1.MessageFile{},
 		homes:      map[string]map[string]string{},
 		fifos:      map[string]bool{},
@@ -166,12 +177,15 @@ func (s *Server) start() {
 	s.wake = make(chan struct{})
 	s.registrations = map[string]*registration{}
 	s.activity = map[string]*v1alpha1.Activity{}
+	s.held = map[string]bool{}
 	s.restartToolsLocked()
 	for _, l := range s.slotsLocked() {
 		l.Session, l.code = nil, ""
 	}
 	for name := range s.stopping {
-		s.completeStopLocked(name)
+		if m := s.messages[name][s.awaited[name]]; m == nil || m.State != v1alpha1.MessageWaiting {
+			s.completeStopLocked(name)
+		}
 	}
 	s.host = v1alpha1.Host{State: v1alpha1.HostRunning, Instance: newUUID(), Since: s.opts.Now().UTC().Truncate(time.Second)}
 }
@@ -222,15 +236,32 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: s.getMessage, http.MethodPut: s.putMessage, http.MethodDelete: s.deleteMessage,
 	})
+	route(p+"/objects/Bot/{name}/messages/{id}/steps", map[string]http.HandlerFunc{http.MethodGet: ownerSteps(owners, s.getSteps)})
+	route(p+"/objects/Bot/{name}/messages/{id}/stop", map[string]http.HandlerFunc{http.MethodPost: ownerSteps(owners, s.stopMessage)})
+	route(p+"/objects/Bot/{name}/forget-messages", map[string]http.HandlerFunc{http.MethodPost: s.forgetMessages})
+	route(p+"/objects/Bot/{name}/folders", map[string]http.HandlerFunc{http.MethodGet: ownerFolders(owners, s.botFolders)})
+	route(p+"/objects/Bot/{name}/folders/check", map[string]http.HandlerFunc{http.MethodPost: ownerFolders(owners, s.checkBotFolders)})
+	route(p+"/folders/{uid}/size", map[string]http.HandlerFunc{http.MethodGet: ownerFolders(owners, s.leftFolderSize)})
+	route(p+"/objects/Bot/{name}/folders/remove", map[string]http.HandlerFunc{http.MethodPost: ownerFolders(owners, s.removeBotFolders)})
+	route(p+"/folders", map[string]http.HandlerFunc{http.MethodGet: ownerFolders(owners, s.leftFolders)})
+	route(p+"/folders/remove", map[string]http.HandlerFunc{http.MethodPost: ownerFolders(owners, s.removeLeftFolders)})
 	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: ownerMemory(owners, s.getMemory)})
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: ownerMemory(owners, s.changeMemory(true))})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: ownerMemory(owners, s.changeMemory(false))})
 	route(p+"/objects/Bot/{name}/memory/{topic}", map[string]http.HandlerFunc{http.MethodGet: ownerMemory(owners, s.getMemory)})
+	route(p+"/objects/Bot/{name}/screen", map[string]http.HandlerFunc{http.MethodGet: ownerScreen(owners, s.listScreen)})
+	route(p+"/objects/Bot/{name}/screen/{target}/frames", map[string]http.HandlerFunc{http.MethodGet: ownerScreen(owners, s.screenFrames)})
+	route(p+"/objects/Bot/{name}/screen/{target}/takeover", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenHold(true))})
+	route(p+"/objects/Bot/{name}/screen/{target}/handback", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenHold(false))})
+	route(p+"/objects/Bot/{name}/screen/{target}/input", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenInput)})
+	route(p+"/objects/Bot/{name}/screen/confirm-task", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenConfirm)})
+	route(p+"/objects/Bot/{name}/screen/{target}/clear-profile", map[string]http.HandlerFunc{http.MethodPost: ownerScreen(owners, s.screenClear)})
 	route(p+"/objects/Bot/{name}/tools/{tool}", map[string]http.HandlerFunc{
 		http.MethodPut: ownerTools(owners, s.putToolList), http.MethodGet: ownerTools(owners, s.getToolList),
 		http.MethodDelete: ownerTools(owners, s.deleteToolList),
 	})
 	route(p+v1alpha1.ToolCallsPath, map[string]http.HandlerFunc{http.MethodGet: ownerTools(owners, s.pollToolCalls)})
+	route(p+v1alpha1.ToolHandoverPath, map[string]http.HandlerFunc{http.MethodPost: ownerTools(owners, s.handOverTools)})
 	route(p+v1alpha1.ToolCallsPath+"/{id}", map[string]http.HandlerFunc{http.MethodPut: ownerTools(owners, s.answerToolCall)})
 	route(p+"/objects/Bot/{name}/start", map[string]http.HandlerFunc{http.MethodPost: s.stopper(false)})
 	route(p+"/workspaces", map[string]http.HandlerFunc{http.MethodGet: s.listWorkspaces})
@@ -248,7 +279,11 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/logins/{harness}/session", map[string]http.HandlerFunc{http.MethodPost: ownerOnly(owners, s.startSession), http.MethodDelete: ownerOnly(owners, s.cancelSession)})
 	route(p+"/logins/{harness}/session/code", map[string]http.HandlerFunc{http.MethodPost: ownerOnly(owners, s.answerCode)})
 	route(p+"/accounts/{harness}", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listAccounts)})
+	route(p+"/accounts/{harness}/changes", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listLoginChanges)})
+	route(p+"/accounts/{harness}/records", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listLeftRecords)})
 	route(p+"/accounts/{harness}/order", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountOrder)})
+	route(p+"/accounts/{harness}/in-use", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountInUse)})
+	route(p+"/account-switching", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.getAccountSwitching), http.MethodPut: ownerOnly(owners, s.putAccountSwitching)})
 	route(p+"/accounts/{harness}/{id}", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountLabel), http.MethodDelete: ownerOnly(owners, s.deleteAccount)})
 	route(p+"/credentials/jwks", map[string]http.HandlerFunc{http.MethodGet: s.jwks})
 	route(p+"/state", map[string]http.HandlerFunc{http.MethodGet: func(w http.ResponseWriter, r *http.Request) { s.state(w, r, owners) }})
@@ -305,7 +340,7 @@ func (s *Server) place(w http.ResponseWriter, _ *http.Request) {
 
 // entry is an object's answer (OBJ-1). s.mu is held.
 func (s *Server) entry(o *object) v1alpha1.Entry {
-	value, err := json.Marshal(o.value)
+	value, err := encoded(o.value, o.form)
 	if err != nil {
 		panic(err)
 	}
@@ -413,7 +448,7 @@ func (s *Server) admit(data []byte) (*object, error) {
 	if ns := head.Metadata.Namespace; ns != "" && ns != s.opts.Namespace {
 		return nil, refuse(http.StatusConflict, v1alpha1.ErrNamespaceMismatch, "the place's namespace is %s, not %s", s.opts.Namespace, ns)
 	}
-	value, err := manifest.Parse(data)
+	value, form, err := v1alpha1.ParseObject(data)
 	if err != nil {
 		return nil, refuse(http.StatusBadRequest, v1alpha1.ErrInvalidObject, "%v", err)
 	}
@@ -427,18 +462,27 @@ func (s *Server) admit(data []byte) (*object, error) {
 	var whole struct {
 		Spec json.RawMessage `json:"spec"`
 	}
-	encoded, err := json.Marshal(value)
+	document, err := encoded(value, form)
 	if err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(encoded, &whole); err != nil {
+	if err := json.Unmarshal(document, &whole); err != nil {
 		return nil, err
 	}
 	value.SetNamespace(s.opts.Namespace)
 	return &object{
-		kind: value.GetObjectKind().GroupVersionKind().Kind, name: value.GetName(), value: value,
+		kind: value.GetObjectKind().GroupVersionKind().Kind, name: value.GetName(), value: value, form: form,
 		spec: whole.Spec, owner: owner,
 	}, nil
+}
+
+// encoded is value as JSON, with what form holds beside it.
+func encoded(value manifest.Object, form v1alpha1.OldForm) ([]byte, error) {
+	document, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	return form.Put(document)
 }
 
 // store keeps o in the place of what was stored at its key, with its generation (DMN-1) and status.
@@ -563,8 +607,15 @@ func (s *Server) deleteObject(w http.ResponseWriter, r *http.Request) {
 	if kind == v1alpha1.KindBot {
 		delete(s.stopped, name)
 		delete(s.stopping, name)
+		delete(s.awaited, name)
 		delete(s.messages, name)
+		delete(s.steps, name)
 		delete(s.activity, name)
+		for key := range s.held {
+			if strings.HasPrefix(key, name+"/") {
+				delete(s.held, key)
+			}
+		}
 		s.pruneToolsLocked(name)
 	}
 	s.changed(v1alpha1.ChangeObject, kind+"/"+name)
@@ -601,7 +652,7 @@ func (s *Server) stopper(stop bool) http.HandlerFunc {
 		case s.stopped[name]:
 		case mode == v1alpha1.StopAfterCurrent && s.activityLocked(name).Current != nil:
 			if !s.stopping[name] {
-				s.stopping[name] = true
+				s.stopping[name], s.awaited[name] = true, s.tools.messages[name]
 				s.writeStatus(o)
 			}
 		default:
@@ -616,6 +667,7 @@ func (s *Server) stopper(stop bool) http.HandlerFunc {
 // completeStopLocked sets a Bot's stop flag and ends its pending stop. s.mu is held.
 func (s *Server) completeStopLocked(name string) {
 	delete(s.stopping, name)
+	delete(s.awaited, name)
 	s.stopped[name] = true
 	if o, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok {
 		s.writeStatus(o)

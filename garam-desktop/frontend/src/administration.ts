@@ -30,10 +30,8 @@ export const administrationCore = {
     const read = await AdministrationService.Computers(org);
     return { clusters: read.clusters ?? [], bots: read.bots ?? [] };
   },
-  // The organization's bot registrations in every state, and one with
-  // the SOUL an administrator reads before accepting it.
-  orgRegistrations: async (org: string) =>
-    (await AdministrationService.Registrations(org)) ?? [],
+  // A bot registration with the SOUL an administrator reads before
+  // accepting it.
   orgRegistration: async (org: string, slug: string) =>
     await AdministrationService.Registration(org, slug),
   // Accepts an offer. soulVersion is the version that was read: the

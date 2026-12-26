@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // EngineAccountService lists, orders, renames and removes the accounts
@@ -13,11 +14,13 @@ import (
 // account carries a credential: the daemon keeps every login (LOGIN-7).
 type EngineAccountService struct {
 	client *place.Client
+	reveal func(folder string) error
 }
 
-// NewEngineAccountService returns the service over client.
-func NewEngineAccountService(client *place.Client) *EngineAccountService {
-	return &EngineAccountService{client: client}
+// NewEngineAccountService returns the service over client. reveal opens
+// a folder of this computer in the system's file manager.
+func NewEngineAccountService(client *place.Client, reveal func(folder string) error) *EngineAccountService {
+	return &EngineAccountService{client: client, reveal: reveal}
 }
 
 // accountsWait bounds an accounts call.
@@ -66,6 +69,41 @@ func (s *EngineAccountService) Rename(ctx context.Context, harness, id, label st
 	})
 }
 
+// Use has harness's bots run on the account id (ACCT-10).
+func (s *EngineAccountService) Use(ctx context.Context, harness, id string) (AccountsAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) ([]place.EngineAccount, error) {
+		return s.client.UseEngineAccount(ctx, harness, id)
+	})
+}
+
+// Auto answers whether a bot goes on with another account at a usage
+// limit (ACCT-11), and nothing where the place has no such switch.
+func (s *EngineAccountService) Auto(ctx context.Context) (*bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, accountsWait)
+	defer cancel()
+	on, err := s.client.AccountAuto(ctx)
+	switch {
+	case errors.Is(err, place.ErrUnsupported):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	return &on, nil
+}
+
+// SetAuto sets what Auto answers.
+func (s *EngineAccountService) SetAuto(ctx context.Context, on bool) error {
+	ctx, cancel := context.WithTimeout(ctx, accountsWait)
+	defer cancel()
+	return s.client.SetAccountAuto(ctx, on)
+}
+
+// Follow has the bot run on the account in use, after its current task,
+// whatever accounts it was kept to.
+func (s *EngineAccountService) Follow(ctx context.Context, bot string) error {
+	return s.client.FollowAccountInUse(ctx, bot)
+}
+
 // Remove removes an account other than the engine's own login.
 func (s *EngineAccountService) Remove(ctx context.Context, harness, id string) (AccountsAnswer, error) {
 	return s.answer(ctx, func(ctx context.Context) ([]place.EngineAccount, error) {
@@ -73,9 +111,38 @@ func (s *EngineAccountService) Remove(ctx context.Context, harness, id string) (
 	})
 }
 
+// LeftRecords reads the folders that records of runs before the login
+// folders stayed in (ACCT-8), none where the place says of none.
+func (s *EngineAccountService) LeftRecords(ctx context.Context, harness string) ([]place.LeftRecords, error) {
+	ctx, cancel := context.WithTimeout(ctx, accountsWait)
+	defer cancel()
+	records, err := s.client.LeftRecords(ctx, harness)
+	if errors.Is(err, place.ErrUnsupported) || errors.Is(err, place.ErrNoAccounts) ||
+		errors.Is(err, place.ErrLoginForbidden) {
+		return nil, nil
+	}
+	return records, err
+}
+
+// OpenLeftRecords opens each folder that records of harness's earlier
+// runs stayed in. The page names no folder, so it can open these alone.
+func (s *EngineAccountService) OpenLeftRecords(ctx context.Context, harness string) error {
+	records, err := s.LeftRecords(ctx, harness)
+	if err != nil {
+		return err
+	}
+	for _, left := range records {
+		if err := s.reveal(left.Folder); err != nil {
+			return errorx.Wrap(err, "open the records' folder", errorx.KindInternal)
+		}
+	}
+	return nil
+}
+
 // answer makes call and reads a daemon too old, or a harness without
 // accounts, as an answer the page acts on; any other failure is an
-// error.
+// error. Accounts this account may not see are none of its own: the
+// page says why once, with the login (ErrLoginForbidden).
 func (s *EngineAccountService) answer(ctx context.Context,
 	call func(context.Context) ([]place.EngineAccount, error)) (AccountsAnswer, error) {
 	ctx, cancel := context.WithTimeout(ctx, accountsWait)
@@ -88,7 +155,7 @@ func (s *EngineAccountService) answer(ctx context.Context,
 	switch {
 	case errors.Is(err, place.ErrUnsupported):
 		answer.State = AccountsDaemonOlder
-	case errors.Is(err, place.ErrNoAccounts):
+	case errors.Is(err, place.ErrNoAccounts), errors.Is(err, place.ErrLoginForbidden):
 		answer.State = AccountsNone
 	default:
 		return AccountsAnswer{}, err

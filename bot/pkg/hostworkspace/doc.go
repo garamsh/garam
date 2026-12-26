@@ -13,7 +13,14 @@
 // egress proxy's and those of the socket directories, starts the entrypoint and serves Exec,
 // ReadFile, WriteFile and Dial on a Unix socket the provider made.
 //
-// The workspace sends out only through an HTTP proxy of the provider on the host, reached at
+// Each run of a workspace is held by a process of its own on the host, its runner (RunnerMain, garam
+// ADR-0395): the sandbox, which dies with it, the egress proxy, the log and the lock of the login folder. The
+// provider lays the run out, hands it over the runner's control socket and holds the runner's lease; nothing
+// of the workspace's environment is on a command line. A runner is the provider's child and ends with it, or,
+// with Config.StartRunner, outlives it, and a provider made anew takes it over.
+// A browser has a runner of its own where BrowserRunners starts it, which holds the browser's pipe as well.
+//
+// The workspace sends out only through an HTTP proxy of its runner, reached at
 // guest.ProxyPort on the workspace's loopback and named by its HTTP_PROXY and HTTPS_PROXY. The proxy
 // resolves each destination and allows an address that the spec's Egress rules allow, or, with no
 // rule and Config.PublicNetwork on, a public address alone, as package publicaddr decides it
@@ -26,7 +33,12 @@
 // socket. Every other destination is held to the rules above. Such a workspace has its proxy whatever
 // else it reaches, and its tools trust the host's roots and the CA the gateway makes for its Bot,
 // which the desktop writes beside the Bot's sockets: SSL_CERT_FILE and the like name a file of both in
-// the proxy's folder, written again when the CA changes.
+// the proxy's folder, written again when the CA changes. The proxy on the host names the Bot's sockets
+// by their paths at each connection, so it reaches the gateway's new ones once the gateway starts
+// again with new keys. No sandbox binds the gateway's folder, so a workspace connects by path to no
+// Bot's proxy or LLM socket, its own included, nor to the gateway's control socket or the desktop's
+// token broker beside them: the provider refuses a gateway folder in a folder every workspace sees,
+// and a read-only path or socket directory that holds it or lies in it.
 //
 // A workspace runs its engine on the person's own login for it (bot ADR 0099): the engine's login
 // folder, as its Profile names it, is bound read-write at the same path below the workspace's HOME,
@@ -50,4 +62,14 @@
 // in a sandbox built by the code that builds a workspace's, with the guest helper's run stage in
 // the serve stage's place, and sends nothing out. The daemon checks with one at its start, so that
 // a host that cannot make a workspace is reported then.
+//
+// A Sandbox also starts a Bot's browser (StartBrowser, bot ADR 0106 decision 4), a sandbox of a
+// second kind built by the same code: the pinned chrome-headless-shell, its own sandbox on, in a
+// sandbox that writes its profile folder, /workspace/downloads and /tmp alone, with the helper's
+// run stage making the files it creates without the execute bit. Its DevTools pipe is the two
+// descriptors the stage passes it, which the Browser's Read and Write are the ends of. Its egress
+// socket is its own and its proxy takes a list of names alone: a name on the list, on port 80 or
+// 443, at a public address that is not the PC's own. It holds no secret, no sign-in host and no
+// trusted root, and a name that resolves to a loopback, private, link-local or node address, like
+// an address given as the host, is refused.
 package hostworkspace

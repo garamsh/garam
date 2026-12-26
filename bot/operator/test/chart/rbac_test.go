@@ -72,7 +72,7 @@ func configRights(t *testing.T, file string) map[right]bool {
 }
 
 // secretGet is a read of a Secret, which config/ grants the manager only for the tool copy.
-var secretGet = right{"", "secrets", verbGet}
+var secretGet = right{"", resourceSecrets, verbGet}
 
 // TestConfig_BindsTheManagerNoSecretRight checks that config/, which binds the generated ClusterRole
 // cluster-wide and runs the manager with the tool proxy off, grants it no right on Secrets (ADR 0101
@@ -98,11 +98,11 @@ func TestConfig_BindsTheManagerNoSecretRight(t *testing.T) {
 
 // connectorRights are the connector's rights in a watched namespace (connector.md §Rights in the
 // user's cluster, ADR 0097
-// decision 5): interface 1's four kinds, which it applies; the claim, which it reads; and the Pods and
+// decision 5): interface 1's Bot and Workspace, which it applies; the claim, which it reads; and the Pods and
 // StatefulSets a bot's credential is bound to.
 var connectorRights = func() map[right]bool {
 	all := map[right]bool{}
-	for _, kind := range []string{"bots", "workspaces", "workspaceclasses", "botpools"} {
+	for _, kind := range []string{"bots", "workspaces"} {
 		for _, verb := range []string{verbList, verbWatch, verbCreate, "patch", verbDelete} {
 			all[right{"bot.garam.sh", kind, verb}] = true
 		}
@@ -110,7 +110,7 @@ var connectorRights = func() map[right]bool {
 	for _, verb := range readVerbs {
 		all[right{"coordination.k8s.io", "leases", verb}] = true
 	}
-	all[right{"", "pods", readVerbs[0]}] = true
+	all[right{"", resourcePods, readVerbs[0]}] = true
 	all[right{"apps", "statefulsets", readVerbs[0]}] = true
 	return all
 }()
@@ -197,7 +197,7 @@ func checkRule(t *testing.T, key string, watchedNamespace bool, rule rbacv1.Poli
 	namespace, _, _ := strings.Cut(key, "/")
 	for _, resource := range rule.Resources {
 		switch resource {
-		case "secrets":
+		case resourceSecrets:
 			switch {
 			case key == credentialsNamespace+"/"+proxyName+"-credentials" && fmt.Sprint(rule.Verbs) == "[get]" &&
 				len(rule.ResourceNames) == 0:

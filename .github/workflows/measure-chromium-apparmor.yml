@@ -1,0 +1,172 @@
+name: measure chromium apparmor
+
+# A measurement, not a check: whether chrome-headless-shell's own sandbox
+# comes up inside garam's two-stage host sandbox, through garam's copy of
+# bubblewrap under the AppArmor profile of ADR-0361, on the Ubuntu release
+# whose AppArmor restricts unprivileged user namespaces (ADR-0366 §Open
+# questions, 2). It runs by hand only and gates nothing. The runner is
+# `ubuntu-24.04`; `sudo` here is the runner's own, never a privileged
+# container.
+
+on:
+  workflow_dispatch:
+    inputs:
+      chrome_version:
+        description: chrome-headless-shell version from Chrome for Testing
+        required: false
+        default: 159.0.8154.112
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: chrome-headless-shell under garam's bubblewrap and AppArmor profile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OUT: ${{ github.workspace }}/measurement
+      CHROME_VERSION: ${{ inputs.chrome_version || '159.0.8154.112' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: bot/go.mod
+
+      - name: Record the machine
+        run: |
+          mkdir -p "$OUT"
+          {
+            . /etc/os-release; echo "os: $PRETTY_NAME"
+            echo "kernel: $(uname -r)"
+            echo "apparmor_restrict_unprivileged_userns: $(sysctl -n kernel.apparmor_restrict_unprivileged_userns)"
+            echo "unprivileged_userns_clone: $(sysctl -n kernel.unprivileged_userns_clone 2>&1)"
+            echo "lsm: $(cat /sys/kernel/security/lsm)"
+          } | tee "$OUT/machine.txt"
+
+      - name: Install bubblewrap and garam's profile the way the .deb does
+        run: |
+          # packaging/postinstall.sh needs systemd and the unit files the
+          # .deb carries, so its two steps that matter here are done from
+          # the same files: the copy of bubblewrap (refresh_bwrap_copy)
+          # and the profile load.
+          sudo apt-get update -q
+          sudo apt-get install -y -q bubblewrap apparmor-utils curl unzip
+          bwrap --version | tee "$OUT/bwrap-version.txt"
+          sudo install -m 644 -o root -g root packaging/apparmor/garam-bwrap /etc/apparmor.d/garam-bwrap
+          sudo mkdir -p /usr/lib/garam
+          sudo sh -c 'ln -f /usr/bin/bwrap /usr/lib/garam/bwrap.new 2>/dev/null || cp -p --preserve=all /usr/bin/bwrap /usr/lib/garam/bwrap.new; mv -f /usr/lib/garam/bwrap.new /usr/lib/garam/bwrap'
+          sudo apparmor_parser -r -W /etc/apparmor.d/garam-bwrap
+          sudo aa-status 2>&1 | tee "$OUT/aa-status.txt" | grep -E 'garam|bwrap|unprivileged_userns' || true
+
+      - name: Build the guest helper garam-bot
+        working-directory: bot
+        run: go build -o "$RUNNER_TEMP/garam-bot" ./cmd/garam-bot
+
+      - name: Fetch chrome-headless-shell
+        run: |
+          mkdir -p "$RUNNER_TEMP/chrome"
+          curl -fsSL -o "$RUNNER_TEMP/chrome.zip" \
+            "https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VERSION}/linux64/chrome-headless-shell-linux64.zip"
+          sha256sum "$RUNNER_TEMP/chrome.zip" | tee "$OUT/chrome-zip.sha256"
+          unzip -q "$RUNNER_TEMP/chrome.zip" -d "$RUNNER_TEMP/chrome"
+          "$RUNNER_TEMP/chrome/chrome-headless-shell-linux64/chrome-headless-shell" --version | tee "$OUT/chrome-version.txt"
+
+      - name: Write the probe that runs inside the sandbox
+        run: |
+          # It starts the browser with no --no-sandbox, waits for the page,
+          # and reads each browser process's sandbox state from /proc.
+          cat > "$RUNNER_TEMP/probe.sh" <<'PROBE'
+          #!/bin/bash
+          set -u
+          chrome=$1
+          log=$2
+          "$chrome" --remote-debugging-port=9222 --disable-dev-shm-usage \
+            --enable-logging=stderr --v=0 about:blank >"$log" 2>&1 &
+          pid=$!
+          up=
+          for _ in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:9222/json/version >/dev/null 2>&1; then up=yes; break; fi
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 0.5
+          done
+          echo "devtools answered: ${up:-no}"
+          echo "browser alive: $(kill -0 "$pid" 2>/dev/null && echo yes || echo no)"
+          curl -fsS http://127.0.0.1:9222/json/list 2>/dev/null | grep -E '"(url|type)"' || true
+          echo "--- processes (type, seccomp, no_new_privs, cap_eff, user ns, pid ns)"
+          for d in /proc/[0-9]*; do
+            p=${d#/proc/}
+            cmd=$(tr '\0' ' ' <"$d/cmdline" 2>/dev/null) || continue
+            case $cmd in *chrome-headless-shell*) ;; *) continue ;; esac
+            type=$(echo "$cmd" | grep -o -- '--type=[a-z-]*' | head -1)
+            printf '%s %s seccomp=%s nnp=%s capeff=%s userns=%s pidns=%s\n' "$p" "${type:---type=browser}" \
+              "$(awk '/^Seccomp:/{print $2}' "$d/status")" \
+              "$(awk '/^NoNewPrivs:/{print $2}' "$d/status")" \
+              "$(awk '/^CapEff:/{print $2}' "$d/status")" \
+              "$(readlink "$d/ns/user")" "$(readlink "$d/ns/pid")"
+          done
+          echo "--- browser's own log"
+          grep -i -E 'sandbox|namespace|zygote|No usable|Operation not permitted' "$log" | head -40 || true
+          kill "$pid" 2>/dev/null
+          wait "$pid" 2>/dev/null
+          [ -n "$up" ]
+          PROBE
+          chmod +x "$RUNNER_TEMP/probe.sh"
+
+      - name: Measure under garam's bubblewrap, and under the restricted one for contrast
+        run: |
+          helper="$RUNNER_TEMP/garam-bot"
+          chrome="$RUNNER_TEMP/chrome/chrome-headless-shell-linux64/chrome-headless-shell"
+          probe="$RUNNER_TEMP/probe.sh"
+          uid=$(id -u); gid=$(id -g)
+
+          # The argv bot/pkg/hostworkspace/bubblewrap.go `args` builds, with
+          # the folders a Bot would bind replaced by the three the probe needs.
+          sandbox() {
+            bwrap=$1; shift
+            "$bwrap" --unshare-user --unshare-net --uid 0 --gid 0 --cap-add ALL \
+              --die-with-parent --bind / / --dev /dev --proc /proc \
+              -- "$helper" sandbox-guest net -- "$bwrap" \
+              --unshare-user --uid "$uid" --gid "$gid" --die-with-parent --clearenv \
+              --unshare-pid --unshare-ipc --unshare-uts --unshare-cgroup-try \
+              --new-session --cap-drop ALL --hostname measure \
+              --setenv PATH /usr/bin:/bin --setenv HOME /home/sandbox \
+              --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/sbin /sbin \
+              --symlink usr/lib /lib --symlink usr/lib64 /lib64 --ro-bind /etc /etc \
+              --dev /dev --proc /proc --tmpfs /tmp --tmpfs /home/sandbox \
+              --ro-bind "$RUNNER_TEMP" "$RUNNER_TEMP" --bind "$OUT" "$OUT" \
+              --ro-bind "$helper" /.garam/guest --chdir /tmp \
+              -- /.garam/guest sandbox-guest run --landlock="$1" --workdir /tmp --writable /tmp --writable /home/sandbox --writable "$OUT" -- "${@:2}"
+          }
+
+          set +e
+          for case in "garam:/usr/lib/garam/bwrap:true" "garam-no-landlock:/usr/lib/garam/bwrap:false" "ubuntu-bwrap-control:/usr/bin/bwrap:false"; do
+            IFS=: read -r name bwrap landlock <<<"$case"
+            echo "=== $name ($bwrap, landlock=$landlock)"
+            sandbox "$bwrap" "$landlock" /bin/bash "$probe" "$chrome" "$OUT/$name.browser.log" \
+              >"$OUT/$name.probe.txt" 2>"$OUT/$name.sandbox.err"
+            echo "exit=$?" | tee -a "$OUT/$name.probe.txt"
+            cat "$OUT/$name.sandbox.err" "$OUT/$name.probe.txt"
+          done
+          exit 0
+
+      - name: Collect AppArmor denials
+        if: always()
+        run: |
+          {
+            echo "# dmesg"; sudo dmesg 2>&1 | grep -i -E 'apparmor|audit' | tail -200
+            echo "# journalctl -k"; sudo journalctl -k --no-pager 2>&1 | grep -i apparmor | tail -200
+            echo "# journalctl audit"; sudo journalctl --no-pager _TRANSPORT=audit 2>&1 | tail -200
+          } >"$OUT/apparmor-denials.txt" 2>&1
+          grep -c 'apparmor="DENIED"' "$OUT/apparmor-denials.txt" || true
+          grep 'apparmor="DENIED"' "$OUT/apparmor-denials.txt" | sed -E 's/^[^a]*(apparmor=)/\1/' | sort | uniq -c | sort -rn | head -30
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: chromium-apparmor-measurement
+          path: measurement/
+          if-no-files-found: error

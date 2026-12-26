@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 )
 
 // scanned is what the last scan of each directory read, by file name. A nil map has the next scan
@@ -27,6 +28,7 @@ func (s *service) Rescan() {
 	defer s.mu.Unlock()
 	dropped := s.scanBindingsLocked()
 	dropped = s.scanDeclarationsLocked() || dropped
+	dropped = s.holdHomesLocked() || dropped
 	if dropped {
 		if err := s.saveLocked(); err != nil {
 			s.log.Error("keep the place after a scan of its directories", "error", err)
@@ -54,7 +56,11 @@ func readDir(dir string, match func(name string) bool) (map[string][]byte, error
 			continue
 		}
 		path := filepath.Join(dir, name)
-		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		info, err := os.Stat(path)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
 		data, err := os.ReadFile(path)
@@ -78,6 +84,7 @@ func isBindingFile(name string) bool { return filepath.Ext(name) == ".json" }
 // place of an API's (OBJ-6). It reports whether it dropped what DMN-4 keeps. s.mu is held.
 func (s *service) scanDeclarationsLocked() bool {
 	files, err := readDir(s.opts.DeclarationsDir, isDeclarationFile)
+	s.unread = err != nil
 	if err != nil {
 		s.log.Error("read the declarations directory", "dir", s.opts.DeclarationsDir, "error", err)
 		return false
@@ -102,9 +109,22 @@ func (s *service) scanDeclarationsLocked() bool {
 		desired[o.key()], from[o.key()] = o, name
 	}
 	dropped := false
+	withheld := s.withheld
+	s.withheld = map[string]bool{}
 	for _, key := range slices.Sorted(maps.Keys(desired)) {
 		o, old := desired[key], s.objects[key]
 		if old != nil && old.origin == v1alpha1.OriginFile && bytes.Equal(old.source, o.source) {
+			continue
+		}
+		if old != nil {
+			if err := manifest.CheckChange(old.value, o.value); err != nil {
+				s.log.Warn("a declaration file asks for a change that is not made, and its object stays as it was", "file", from[key], "object", key, "error", err)
+				continue
+			}
+		}
+		if old == nil && s.otherwiseConfinedLocked(o) {
+			s.log.Warn("a declaration file's object is left out", "file", from[key], "object", key, "error", errConfinedOtherwise)
+			s.withheld[o.name] = true
 			continue
 		}
 		if old != nil && old.origin == v1alpha1.OriginAPI {
@@ -123,6 +143,12 @@ func (s *service) scanDeclarationsLocked() bool {
 				s.forgetLocked(o.name)
 			}
 			s.changed(v1alpha1.ChangeObject, key)
+		}
+	}
+	for name := range withheld {
+		if key := v1alpha1.KindBot + "/" + name; desired[key] == nil && s.objects[key] == nil {
+			s.forgetUIDLocked(name)
+			dropped = true
 		}
 	}
 	return dropped

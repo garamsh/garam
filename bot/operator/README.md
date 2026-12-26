@@ -100,12 +100,15 @@ apiServer:
   port: <the port from step 4>
 connector:
   garamURL: <garam's connection URL>
+  garamAudience: <garam's issuer identifier, https://<host>/api>
   garamRoot:
     configMap: garam-root
   garamMachine:
     url: <garam's connection URL>
     origin: <garam's machine origin>
 ```
+
+`garamAudience` is the audience of the token a bot's process presents to garam. With the tool proxy on it is also where the task tools of your bots are called, so the connector must reach its host: where no proxy is set and `garamEgressCIDR` is narrowed to `garamURL`'s address, set `connector.garamAPIEgressCIDR` to the issuer's. The connector proves its own workload to garam by a projected ServiceAccount token whose audience defaults to `<garamMachine.origin>/oauth/token`, and registers that token's issuer and subject and the API server's service account keys for the cluster, so you write none of them. Where `garamMachine.origin` is unset, set `connector.workloadIdentity.audience` to garam's token endpoint. With SPIFFE instead, see `connector.workloadIdentity` in `values.yaml`.
 
 Your bots need their workspaces too. Add the Pod workspaces, whose model calls go to your cluster's egress gateway (garam runs no model gateway, garam-bot ADR 0096), with the tool proxy, which holds your organization's model provider key so no workspace does, and the tool proxy, which holds your tools' credentials the same way:
 
@@ -118,6 +121,7 @@ images:
 workspaces:
   namespace: bot-workspaces
   pod:
+    egressLLMURL: <your egress gateway's LLM listener URL>
     egress:
       - {cidr: 0.0.0.0/0, protocol: udp, port: 53}
       - {cidr: 0.0.0.0/0, protocol: tcp, port: 53}
@@ -158,25 +162,43 @@ From here, bots your organization places on this cluster in garam appear as `Bot
    kubectl apply --server-side --force-conflicts -f garam-connector/crds/
    ```
 
-3. Upgrade with the same values and the new image references:
+3. Upgrade with the same values and the new image references, and with `connector.garamAudience` set where the release you come from lacks it. The connector, the manager, the tool proxy and the runtime image of one release are upgraded together, the chart with them: an image of an earlier release does not start under the flags a later chart gives it, the chart refuses a connector and a tool proxy of different tags, a bot's runtime and its adapter of another release do not agree on the token they hand each other (bot ADR 0108), and the connector of the new release registers the cluster's workload identity with garam by itself, at its start.
 
    ```sh
    helm upgrade garam oci://registry.garam.sh/garam/charts/garam-connector --version <version> \
      --namespace garam-system --values values.yaml --wait
    ```
 
+Changing `workspaces.agentSandbox.dataVolume` moves no files. A Sandbox made under the old value keeps running, and an acquire that would replace its workload is refused, so copy its files out, delete the Sandbox and copy them into the new one.
+
+Where `workspaces.agentSandbox.dataVolume` is `none`, an upgrade that changes the workspace image or the workspace helper image empties each bot's `/workspace`. On mvmd, set `dataVolume` to `none` rather than `claim`: mvmd ignores a PersistentVolumeClaim with no error (garamsh/mica#833), so the files are written to the VM's disk and go with the VM.
+
+**After a rollback to a release that keeps no key pins, empty them before you upgrade again.** The connector keeps the keys its bots' credentials are pinned to in the Secrets `garam-connector-key-pins-0` to `-15` (operator ADR 0131), and a release without them does not write what it pins there. `helm rollback` deletes the Secrets, so the next upgrade makes them empty. A tool that applies the chart and prunes nothing leaves them, so empty them yourself while the earlier release runs:
+
+```sh
+for n in $(seq 0 15); do
+  kubectl -n garam-system patch secret "garam-connector-key-pins-$n" --type merge --patch '{"data":null}'
+done
+```
+
+Empty them the same way after you restore the release namespace from a backup, then restart the connector. A start that finds the Secrets empty refuses the credentials issued before it and in its first 30 seconds, so bots wait up to 8 minutes for their next one.
+
+**A bot that stays refused with `invalid_key` after its container restarted** runs on a node whose clock was set back or whose container state was lost, so the connector cannot tell its new container from an earlier one. Delete the bot's Pod: the one made in its place is pinned anew.
+
 The cluster keeps its key: the chart never rewrites the identity Secret. The connector is replaced, not rolled, so the live tunnel drops for a moment while bots keep running.
 
 ## Removing
 
-1. Delete your bots first, so the manager removes what it built for each: `kubectl -n bots delete bots,botpools,workspaces --all`.
-2. `helm uninstall garam --namespace garam-system`. It deletes the programs, their rights, the claims, the workspace namespace with every workspace in it, and the identity Secret, with the cluster's key.
+1. Delete your bots first, so the manager removes what it built for each: `kubectl -n bots delete bots,workspaces --all`.
+2. `helm uninstall garam --namespace garam-system`. It deletes the programs, their rights, the claims in the release namespace, the workspace namespace with every workspace in it, and the identity Secret, with the cluster's key.
 3. Delete the cluster in garam, which revokes its keys. A later install registers again with a new token.
-4. What stays until you delete it: interface 1's CRDs, the tool proxy's namespace with its keys, the tool Secrets' namespace, and the namespaces you created.
+4. What stays until you delete it: interface 1's CRDs, the tool proxy's namespace with its keys, the tool Secrets' namespace, the agent-sandbox namespace with its Sandboxes and their claims, and the namespaces you created. Deleting the agent-sandbox namespace deletes the bots' files in it; a release installed again under the same name and namespace takes it over.
 
    ```sh
-   kubectl delete crd bots.bot.garam.sh botpools.bot.garam.sh workspaces.bot.garam.sh workspaceclasses.bot.garam.sh
+   kubectl delete crd bots.bot.garam.sh workspaces.bot.garam.sh
    ```
+
+   A cluster that ran a release before 0.2.0 may also hold the definitions of kinds interface 1 has removed. Nothing reads them, no upgrade deletes them, and `kubectl get crd | grep bot.garam.sh` lists them.
 
 ## What it does
 

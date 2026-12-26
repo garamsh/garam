@@ -65,11 +65,10 @@ const (
 	// namespaces is how many conformance-<n> namespaces the release watches, as the suite names one per
 	// bot it places.
 	namespaces = 400
-	// provider and class are the one provider the place runs and the one class its Bots name.
+	// podProvider is the one provider the place runs.
 	podProvider = "pod"
 	// linkCommand is the subcommand that plants a link.
 	linkCommand = "link"
-	class       = "standard"
 )
 
 // The fixture's answers (conformance.md §The fixture).
@@ -179,6 +178,7 @@ func serve(ctx context.Context, dir string) error {
 			Provider: p.provider, ModelURL: "https://gateway.harness.invalid/v1", ToolProxyURL: "https://tools.harness.invalid",
 			Model: p, Tools: p,
 		}},
+		Provider: podProvider, DefaultResources: workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30},
 		Images: map[string]string{harness: image},
 		Now:    p.now, BindingFresh: time.Millisecond, Recheck: 100 * time.Millisecond,
 	})
@@ -239,6 +239,7 @@ type bot struct {
 
 type pod struct {
 	namespace, name, uid, serviceAccount, botUID, container string
+	restarts                                                int32
 }
 
 func newPlace(key *ecdsa.PublicKey) *place {
@@ -267,6 +268,7 @@ func (p *place) Pod(_ context.Context, namespace, name string) (workspaceaccess.
 		if held.namespace == namespace && held.name == name {
 			return workspaceaccess.Pod{
 				UID: held.uid, ServiceAccount: held.serviceAccount, BotUID: held.botUID, Container: held.container,
+				Restarts: held.restarts,
 			}, true, nil
 		}
 	}
@@ -288,7 +290,7 @@ func (p *place) Bot(_ context.Context, b workspaceaccess.Bot) (workspaceaccess.D
 		PaidKeys: true,
 	}
 	for name, unsupported := range held.attachments {
-		declared.Attachments[name] = workspaceaccess.Attachment{Class: class, Unsupported: unsupported}
+		declared.Attachments[name] = workspaceaccess.Attachment{Unsupported: unsupported}
 	}
 	return declared, true, nil
 }
@@ -302,14 +304,6 @@ func (p *place) UID(_ context.Context, b workspaceaccess.Bot) (string, bool, err
 		return "", false, nil
 	}
 	return held.uid, true, nil
-}
-
-func (p *place) Class(_ context.Context, _, name string) (workspaceaccess.Class, bool, error) {
-	if name != class {
-		return workspaceaccess.Class{}, false, nil
-	}
-	resources := workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}
-	return workspaceaccess.Class{Provider: podProvider, Resources: resources}, true, nil
 }
 
 // ModelRoutes answers one route its place takes for every Bot while the issuer is on, and none while it
@@ -421,6 +415,7 @@ func (p *place) run(ctx context.Context, name string, args []string) (any, error
 			delete(p.pods, id)
 		} else {
 			held.container = "containerd://" + newID()
+			held.restarts++
 		}
 		return instanceAnswer{Instance: args[0]}, nil
 	case "workspace":
@@ -492,9 +487,11 @@ func (p *place) addBot(args []string) (any, error) {
 		return nil, errors.New("bot takes NAMESPACE NAME and its flags")
 	}
 	// A cluster serves no controller-mode tool until B6, and has no place owner's login.
-	if slices.Contains(args, "--socket-tool") || slices.Contains(args, "--user-login") {
+	if slices.Contains(args, "--socket-tool") || slices.Contains(args, "--user-login") ||
+		slices.Contains(args, "--service") || slices.Contains(args, "--unreachable-service") {
 		return map[string]string{
-			"cannotModel": "a cluster serves no controller-mode tool at a socket, and has no place owner's login",
+			"cannotModel": "a cluster serves no controller-mode tool at a socket, has no place owner's login, " +
+				"and binds its services' routes by the connector's own tests (internal/workspaceaccess)",
 		}, nil
 	}
 	key := workspaceaccess.Bot{Namespace: args[0], Name: args[1]}

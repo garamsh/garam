@@ -3,8 +3,11 @@ package bottoken
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -13,6 +16,7 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 	"golang.org/x/sync/singleflight"
 
+	"github.com/garamsh/garam/bot/operator/internal/keypins"
 	"github.com/garamsh/garam/bot/pkg/placebinding"
 )
 
@@ -25,6 +29,9 @@ const (
 	keysRetry = 10 * time.Second
 	// maxCredential bounds the credential read, as a projected ServiceAccount token is a few KiB.
 	maxCredential = 16 << 10
+	// pinKept is how long past its credential's exp a pin is kept: the leeway, and as much again for the
+	// clock of a connector that reads it after a restart.
+	pinKept = 2 * leeway
 	// maxLifetime bounds a credential's life, exp - iat. The manager projects one of 10 minutes; the
 	// bound refuses one a person issued for longer by TokenRequest (CRED-2).
 	maxLifetime = time.Hour
@@ -33,46 +40,54 @@ const (
 // serviceAccountPrefix begins the sub of every ServiceAccount token, system:serviceaccount:<ns>:<name>.
 const serviceAccountPrefix = "system:serviceaccount:"
 
-// credentials verifies the place credential, a projected ServiceAccount token, and spends each once
-// (CRED-2, CRED-3).
+// credentials verifies the place credential, a projected ServiceAccount token, and pins each to the key it
+// first obtained a token for (CRED-2, CRED-3).
 type credentials struct {
 	keys     Keys
 	audience string
 	now      func() time.Time
-	// startedAt is when this process started. A credential issued before it is refused, as one spent
-	// before a restart is not in spent (CRED-3).
-	startedAt time.Time
+	// pins holds the key each credential that obtained a token obtained it for, by the credential's digest.
+	// It is read for each request, so what another connector pinned is seen (ADR 0131).
+	pins keypins.Stores
 
 	// reads makes the credentials that find the keys old or unknown at once wait on one read.
 	reads singleflight.Group
 
-	mu      sync.Mutex
-	issuer  Issuer
-	readAt  time.Time
-	pending map[[sha256.Size]byte]bool
-	// spent holds each spent credential's digest until it expires, when it can no longer verify.
-	spent map[[sha256.Size]byte]time.Time
+	mu     sync.Mutex
+	issuer Issuer
+	readAt time.Time
 }
 
-func newCredentials(keys Keys, audience string, now func() time.Time) *credentials {
-	return &credentials{
-		// A credential's iat is in whole seconds.
-		keys: keys, audience: audience, now: now, startedAt: now().Truncate(time.Second),
-		pending: map[[sha256.Size]byte]bool{}, spent: map[[sha256.Size]byte]time.Time{},
+func newCredentials(keys Keys, audience string, now func() time.Time, pins keypins.Stores) *credentials {
+	return &credentials{keys: keys, audience: audience, now: now, pins: pins}
+}
+
+// openAll begins every part of the pins that has not begun.
+func (c *credentials) openAll(ctx context.Context) error {
+	failed := make([]error, len(c.pins))
+	var parts sync.WaitGroup
+	for i, store := range c.pins {
+		parts.Go(func() { _, failed[i] = keypins.Open(ctx, store, c.now) })
 	}
+	parts.Wait()
+	return errors.Join(failed...)
 }
 
-// claim is a credential verified and held for one request: no other request takes it until release.
+// claim is a credential verified for one request.
 type claim struct {
 	bot Bot
 	// bound is the Pod the credential was issued to, which must run the Bot (CRED-2).
-	bound  placebinding.Object
-	digest [sha256.Size]byte
+	bound placebinding.Object
+	// digest is the SHA-256 of the claims verified, so a credential is one however its text is encoded.
+	digest string
+	issued time.Time
 	expiry time.Time
+	// pinned is the pin the credential had when it was taken, and nil where it had none.
+	pinned *keypins.Pin
 }
 
-// take verifies raw and holds it for one request. It answers errCredential for one that does not
-// verify, was spent, or another request holds.
+// take verifies raw and reads its pin. It answers errCredential for one that does not verify, or that was
+// issued before every pin made was kept, and errUnavailable where the pins cannot be read.
 func (c *credentials) take(ctx context.Context, raw string) (claim, error) {
 	if raw == "" || len(raw) > maxCredential {
 		return claim{}, errCredential
@@ -81,31 +96,66 @@ func (c *credentials) take(ctx context.Context, raw string) (claim, error) {
 	if err != nil {
 		return claim{}, fmt.Errorf("%w: %w", errCredential, err)
 	}
-	digest := sha256.Sum256([]byte(raw))
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	now := c.now()
-	for spent, until := range c.spent {
-		if now.After(until) {
-			delete(c.spent, spent)
-		}
+	kept, err := keypins.Open(ctx, c.pins[c.pins.Part(verified.bot.String())], c.now)
+	if err != nil {
+		return claim{}, fmt.Errorf("%w: %w", errUnavailable, err)
 	}
-	if _, spent := c.spent[digest]; spent || c.pending[digest] {
-		return claim{}, fmt.Errorf("%w: it was spent", errCredential)
+	if verified.issued.Before(kept.Since) {
+		return claim{}, fmt.Errorf("%w: it was issued before its pin was kept", errCredential)
 	}
-	c.pending[digest] = true
-	verified.digest = digest
+	if pin, ok := kept.Pins[verified.digest]; ok {
+		verified.pinned = &pin
+	}
 	return verified, nil
 }
 
-// release ends the request holding cl, spending the credential where the request obtained a token.
-func (c *credentials) release(cl claim, obtained bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	delete(c.pending, cl.digest)
-	if obtained {
-		c.spent[cl.digest] = cl.expiry.Add(leeway)
+// serves answers errCredential where cl has obtained a token for a key other than thumbprint, in the
+// runtime container named or a later one (CRED-3). A credential no key has obtained a token for serves any,
+// and so does one pinned in an earlier container, whose process is gone. A container that is not known is no
+// later one: a Pod's runtime container is unknown while it restarts, and a credential read out of the
+// workspace would otherwise find the pin gone.
+func (cl claim) serves(thumbprint string, in keypins.Container) error {
+	if cl.pinned == nil {
+		return nil
 	}
+	if _, served := cl.pinned.Take(thumbprint, in); !served {
+		return errPinned
+	}
+	return nil
+}
+
+// errPinned is a credential another key obtained a token for.
+var errPinned = fmt.Errorf("%w: it obtained a token for another key", errCredential)
+
+// commit pins cl to thumbprint where a token was obtained for it, or answers errCredential where another
+// key obtained one first: of two keys that present one credential at once, only the first keeps its token,
+// whichever connectors they reach. It answers errUnavailable where the pin is not kept, and the token is
+// then not answered.
+func (c *credentials) commit(ctx context.Context, cl claim, thumbprint string, in keypins.Container) error {
+	err := c.pins[c.pins.Part(cl.bot.String())].Change(ctx, func(kept *keypins.Entry) (bool, error) {
+		if kept.Since.IsZero() || cl.issued.Before(kept.Since) {
+			return false, fmt.Errorf("%w: its pins began again since it was taken", errCredential)
+		}
+		pin, served := keypins.Pin{Key: thumbprint, Container: in, Until: cl.expiry.Add(pinKept).UTC()}, true
+		held, ok := kept.Pins[cl.digest]
+		if ok {
+			pin, served = held.Take(thumbprint, in)
+		}
+		if !served {
+			return false, errPinned
+		}
+		if ok && pin == held {
+			return false, nil
+		}
+		now := c.now()
+		maps.DeleteFunc(kept.Pins, func(_ string, held keypins.Pin) bool { return now.After(held.Until) })
+		kept.Pins[cl.digest] = pin
+		return true, nil
+	})
+	if errors.Is(err, keypins.ErrUnavailable) {
+		return fmt.Errorf("%w: %w", errUnavailable, err)
+	}
+	return err
 }
 
 // verify answers the ServiceAccount raw names, the Bot of the same namespace and name, the Pod it was
@@ -124,7 +174,8 @@ func (c *credentials) verify(ctx context.Context, raw string) (claim, error) {
 	}
 	var claims jwt.Claims
 	var private placebinding.Claims
-	if err := token.Claims(issuer.Keys, &claims, &private); err != nil {
+	var verified json.RawMessage
+	if err := token.Claims(issuer.Keys, &claims, &private, &verified); err != nil {
 		return claim{}, errors.New("its signature does not verify")
 	}
 	expected := jwt.Expected{Issuer: issuer.URL, AnyAudience: jwt.Audience{c.audience}, Time: c.now()}
@@ -139,8 +190,6 @@ func (c *credentials) verify(ctx context.Context, raw string) (claim, error) {
 		return claim{}, errors.New("it carries no exp or no iat")
 	case claims.Expiry.Time().Sub(claims.IssuedAt.Time()) > maxLifetime:
 		return claim{}, fmt.Errorf("it lives longer than %v", maxLifetime)
-	case claims.IssuedAt.Time().Before(c.startedAt):
-		return claim{}, errors.New("it was issued before this process started")
 	}
 	bot, err := botOf(claims.Subject)
 	if err != nil {
@@ -150,7 +199,11 @@ func (c *credentials) verify(ctx context.Context, raw string) (claim, error) {
 	if err != nil {
 		return claim{}, err
 	}
-	return claim{bot: bot, bound: bound, expiry: claims.Expiry.Time()}, nil
+	digest := sha256.Sum256(verified)
+	return claim{
+		bot: bot, bound: bound, digest: hex.EncodeToString(digest[:]),
+		issued: claims.IssuedAt.Time(), expiry: claims.Expiry.Time(),
+	}, nil
 }
 
 // issuerFor answers the issuer, read again where kid names no key held and the last read is old enough.

@@ -2,14 +2,21 @@ package app
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
+	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
+	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
 )
@@ -21,20 +28,53 @@ type MessageService struct {
 	messages message.Service
 	opens    Opens
 	cluster  ClusterChat
+	held     *bottool.HeldTasks
+	// cards are what bots ask the owner with; nil keeps none.
+	cards *cardask.Service
+	// granting runs the grant of a secret's use as the secrets do.
+	granting func(ctx context.Context, id string, grant func(context.Context) error) error
+	// chatsOpened holds the bots whose chats were opened, each with a
+	// line in its record, since the app started.
+	chatsOpened sync.Map
 }
 
 // ClusterChat is the signed-in person's chat with the bots their
 // organizations placed on a cluster, kept by the platform (ADR-0303).
 // *account.Client is one.
 type ClusterChat interface {
+	// Suggestions reports whether the person has the bot with's answers
+	// come with a suggestion, and SetSuggestions keeps it.
+	Suggestions(ctx context.Context, org, with string) (bool, error)
+	SetSuggestions(ctx context.Context, org, with string, on bool) error
+	// SetChat names or archives the person's chat with the bot with.
+	SetChat(ctx context.Context, org, with string, name *string, archived *bool) error
+	// DeleteChat deletes that chat.
+	DeleteChat(ctx context.Context, org, with string) error
 	// ChatBots lists the bots org placed on its clusters that the
 	// person may chat with.
 	ChatBots(ctx context.Context, org string) ([]account.ChatBot, error)
-	// PostChat says body to the bot to in org's chat.
-	PostChat(ctx context.Context, org, to, body string) (account.ChatMessage, error)
-	// ChatMessages answers the latest page of the person's chat with
-	// the bot with in org, oldest first.
-	ChatMessages(ctx context.Context, org, with string) ([]account.ChatMessage, error)
+	// PostChat says body to the bot to in org's chat, answering the
+	// message repliedTo where that is one.
+	PostChat(ctx context.Context, org, to, body, repliedTo string) (account.ChatMessage, error)
+	// ChatMessages answers a page of the person's chat with the bot with
+	// in org, oldest first: the latest where pageToken is empty, and
+	// next, which reads the page before it, empty at the chat's start;
+	// the latest has suggestion, what the person might say next.
+	ChatMessages(ctx context.Context, org, with, pageToken string) (
+		said []account.ChatMessage, next, suggestion string, err error)
+	// MyOrgChats reads the person's conversations in every
+	// organization, or in only alone; orgs are those read one at a
+	// time where the platform has no list of them all.
+	MyOrgChats(ctx context.Context, only string, orgs []string) (account.OrgChats, error)
+	// ReadChat marks the person's chat with the bot with in org read up
+	// to the message upTo.
+	ReadChat(ctx context.Context, org, with, upTo string) error
+	// ChatCards answers the cards of the person's chat with the bot
+	// with, MyChatCards those that wait in every organization, and
+	// AnswerChatCard answers one as it was shown at revision.
+	ChatCards(ctx context.Context, org, with string) ([]cardask.Card, error)
+	MyChatCards(ctx context.Context) ([]account.OrgCard, error)
+	AnswerChatCard(ctx context.Context, org, id, revision string, a card.Answer) (cardask.Card, error)
 }
 
 var _ ClusterChat = (*account.Client)(nil)
@@ -43,11 +83,23 @@ var _ ClusterChat = (*account.Client)(nil)
 // cluster: the platform's chat carries text alone.
 var ErrClusterBotFiles = errorx.New(errorx.KindInvalidArgument, "a chat to a bot on a cluster carries no files")
 
+// ErrChatNotOpened refuses the steps of a work whose conversation was
+// not opened.
+var ErrChatNotOpened = errorx.New(errorx.KindFailedPrecondition, "open the bot's chat to read its work's steps")
+
 // WithClusterChat has s chat with the bots placed on the clusters of
 // the person's organizations through chat. It is a function rather than
 // a method so the page's bindings do not carry it.
 func WithClusterChat(s *MessageService, chat ClusterChat) *MessageService {
 	s.cluster = chat
+	return s
+}
+
+// WithHeldTasks has s answer and decide the tasks held waits for the
+// owner with. It is a function rather than a method so the page's
+// bindings do not carry it.
+func WithHeldTasks(s *MessageService, held *bottool.HeldTasks) *MessageService {
+	s.held = held
 	return s
 }
 
@@ -72,13 +124,81 @@ func (s *MessageService) ChatBots(ctx context.Context, org string) ([]account.Ch
 	return s.cluster.ChatBots(ctx, org)
 }
 
+// OrgChats answers the owner's conversations in every organization;
+// orgs are those this PC joined.
+func (s *MessageService) OrgChats(ctx context.Context, orgs []string) (account.OrgChats, error) {
+	return s.orgChats(ctx, "", orgs)
+}
+
+// ChatsOfOrg answers the owner's conversations in one organization
+// alone, which "Try again" on it reads.
+func (s *MessageService) ChatsOfOrg(ctx context.Context, org string) (account.OrgChats, error) {
+	return s.orgChats(ctx, org, []string{org})
+}
+
+func (s *MessageService) orgChats(ctx context.Context, only string, orgs []string) (account.OrgChats, error) {
+	if s.cluster == nil {
+		return account.OrgChats{Chats: []account.OrgChat{}}, nil
+	}
+	return s.cluster.MyOrgChats(ctx, only, orgs)
+}
+
+// ReadOrgChat marks the owner's chat with a bot placed on a cluster read
+// up to the message upTo.
+func (s *MessageService) ReadOrgChat(ctx context.Context, bot, upTo string) error {
+	org, ok := clusterBot(bot)
+	if !ok || s.cluster == nil {
+		return organization.ErrSignedOut
+	}
+	return s.cluster.ReadChat(ctx, org, bot, upTo)
+}
+
+// SetChat names or archives the owner's chat with a bot.
+func (s *MessageService) SetChat(ctx context.Context, bot string, change message.ChatChange) error {
+	if org, ok := clusterBot(bot); ok {
+		if s.cluster == nil {
+			return organization.ErrSignedOut
+		}
+		return s.cluster.SetChat(ctx, org, bot, change.Name, change.Archived)
+	}
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return err
+	}
+	return s.messages.SetChat(ctx, bot, change)
+}
+
+// DeleteChat deletes the owner's chat with a bot: the words, their files
+// and the engine's records of it. The bot and its memory stay. It answers
+// only when everything is gone, but for what it says is kept.
+func (s *MessageService) DeleteChat(ctx context.Context, bot string) (message.Deletion, error) {
+	if org, ok := clusterBot(bot); ok {
+		if s.cluster == nil {
+			return message.Deletion{}, organization.ErrSignedOut
+		}
+		return message.Deletion{}, s.cluster.DeleteChat(ctx, org, bot)
+	}
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return message.Deletion{}, err
+	}
+	deleted, err := s.messages.DeleteChat(ctx, bot)
+	if err != nil || s.cards == nil {
+		return deleted, err
+	}
+	// After, so that what is held while the bot is being stopped is
+	// refused too, and a delete that fails refuses nothing.
+	return deleted, s.cards.Forget(ctx, bot)
+}
+
 // sendCluster says body to the bot placed on a cluster of org, as the
-// owner, and answers it as the hub answers a chat it sent.
-func (s *MessageService) sendCluster(ctx context.Context, org, bot, body string) (message.Message, error) {
+// owner, answering the message repliedTo where that is one, and answers
+// it as the hub answers a chat it sent.
+func (s *MessageService) sendCluster(
+	ctx context.Context, org, bot, body, repliedTo string,
+) (message.Message, error) {
 	if s.cluster == nil {
 		return message.Message{}, organization.ErrSignedOut
 	}
-	sent, err := s.cluster.PostChat(ctx, org, bot, body)
+	sent, err := s.cluster.PostChat(ctx, org, bot, body, repliedTo)
 	if err != nil {
 		return message.Message{}, err
 	}
@@ -92,10 +212,23 @@ func clusterMessage(m account.ChatMessage, bot string) message.Message {
 	if m.Sender == bot {
 		sender, recipient = bot, participant.OwnerID
 	}
-	return message.Message{
+	out := message.Message{
 		ID: m.ID, Kind: message.KindChat, Sender: sender, Recipient: recipient, Body: m.Body,
 		RepliedTo: m.RepliedTo, SentAt: m.SentAt, State: message.StateSent,
 	}
+	if q := m.Quoted; q != nil {
+		writer := func(sender string) string {
+			if sender == bot {
+				return bot
+			}
+			return participant.OwnerID
+		}
+		out.Quoted = &message.Quoted{Sender: writer(q.Sender), Body: q.Body, Again: q.Again}
+		if said := q.Quoted; said != nil {
+			out.Quoted.Quoted = &message.Said{Sender: writer(said.Sender), Body: said.Body}
+		}
+	}
+	return out
 }
 
 // NewMessageService returns the service over messages.
@@ -112,39 +245,92 @@ func NewAccessedMessageService(messages message.Service, opens Opens) *MessageSe
 	return &MessageService{messages: messages, opens: opens}
 }
 
+// WithSecretGrants has the approval of a bot's request for a secret
+// grant it through secrets, whose gateway follows the grants. It is a
+// function rather than a method so the page's bindings do not carry it.
+func WithSecretGrants(s *MessageService, secrets secret.Service) *MessageService {
+	s.granting = secrets.Granting
+	return s
+}
+
 // opened is the owner's open of target of bot, which no bot but another
 // is.
 func (s *MessageService) opened(ctx context.Context, bot string, target botaccess.Target) error {
 	if s.opens.Access == nil || bot == participant.OwnerID {
 		return nil
 	}
-	return s.opens.open(ctx, participant.OwnerID, bot, target)
+	if err := s.opens.open(ctx, participant.OwnerID, bot, target); err != nil {
+		return err
+	}
+	if target == botaccess.TargetChat {
+		s.chatsOpened.Store(bot, true)
+	}
+	return nil
 }
 
 // SendMessage keeps the owner's chat to the bot, which the courier
-// gives it as a task. A bot placed on a cluster of an organization,
+// gives it as a task. repliedTo is the message of the chat it quotes,
+// empty for none. A bot placed on a cluster of an organization,
 // named by its GRN, is chatted with on the platform, where the
 // organization decides whether the owner may (ADR-0303).
-func (s *MessageService) SendMessage(ctx context.Context, bot, body string) (message.Message, error) {
+func (s *MessageService) SendMessage(ctx context.Context, bot, body, repliedTo string) (message.Message, error) {
 	if org, ok := clusterBot(bot); ok {
-		return s.sendCluster(ctx, org, bot, body)
+		return s.sendCluster(ctx, org, bot, body, repliedTo)
 	}
-	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body})
+	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body, RepliedTo: repliedTo})
+}
+
+// CheckTasks has the bot look at its tasks now, by instruction, the
+// screen's fixed words: a chat as SendMessage sends, but none the owner
+// wrote themselves (message.Draft.Own). What the bot reads for it is
+// what others gave it, so a task it gives another in it is held as one
+// from any other task is.
+func (s *MessageService) CheckTasks(ctx context.Context, bot, instruction string) (message.Message, error) {
+	if org, ok := clusterBot(bot); ok {
+		return s.sendCluster(ctx, org, bot, instruction, "")
+	}
+	return s.messages.Send(ctx, message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot, Body: instruction,
+		ForOrganization: true,
+	})
+}
+
+// SendAgain sends the owner's chat id to the bot once more, as a reply
+// to it, so both the app and the console read the first as sent again.
+// What an automation sent goes out as that automation's still.
+func (s *MessageService) SendAgain(ctx context.Context, bot, id string) (message.Message, error) {
+	org, ok := clusterBot(bot)
+	if !ok {
+		return s.messages.Send(ctx, message.Draft{Sender: participant.OwnerID, Recipient: bot, Again: id})
+	}
+	if s.cluster == nil {
+		return message.Message{}, organization.ErrSignedOut
+	}
+	said, _, _, err := s.cluster.ChatMessages(ctx, org, bot, "")
+	if err != nil {
+		return message.Message{}, err
+	}
+	for _, m := range said {
+		if m.ID == id && m.Sender != bot {
+			return s.sendCluster(ctx, org, bot, m.Body, id)
+		}
+	}
+	return message.Message{}, errorx.Wrap(message.ErrUnknown, "send the chat again")
 }
 
 // SendMessageWithFiles keeps the owner's chat to the bot with the
 // files attached to it. The core keeps their bytes.
 func (s *MessageService) SendMessageWithFiles(
-	ctx context.Context, bot, body string, files []message.Upload,
+	ctx context.Context, bot, body, repliedTo string, files []message.Upload,
 ) (message.Message, error) {
 	if org, ok := clusterBot(bot); ok {
 		if len(files) > 0 {
 			return message.Message{}, ErrClusterBotFiles
 		}
-		return s.sendCluster(ctx, org, bot, body)
+		return s.sendCluster(ctx, org, bot, body, repliedTo)
 	}
 	return s.send(ctx, message.Draft{
-		Kind: message.KindChat, Recipient: bot, Body: body, Files: files,
+		Kind: message.KindChat, Recipient: bot, Body: body, RepliedTo: repliedTo, Files: files,
 	})
 }
 
@@ -165,7 +351,9 @@ func (s *MessageService) SendMail(
 }
 
 func (s *MessageService) send(ctx context.Context, draft message.Draft) (message.Message, error) {
-	draft.Sender = participant.OwnerID
+	// This is the one sender of what the owner wrote themselves: whatever
+	// else sends as the owner leaves Own unset.
+	draft.Sender, draft.Own = participant.OwnerID, true
 	return s.messages.Send(ctx, draft)
 }
 
@@ -196,6 +384,56 @@ func (s *MessageService) Waiting(ctx context.Context, bot string) ([]message.Ent
 	return s.messages.Waiting(ctx, bot)
 }
 
+// Works answers what every bot of this PC works on: the works that
+// wait, run or ended within the last hour, in the order of their
+// messages.
+func (s *MessageService) Works(ctx context.Context) ([]message.Work, error) {
+	return s.messages.Works(ctx)
+}
+
+// ChatWorks answers the works of the owner's chat with bot. A bot on a
+// cluster has none here: the platform keeps them. A chat's works, their
+// steps are of an open conversation, whose reading is what the bot's
+// record holds: the screen reads them every few seconds, and none of
+// those reads is an open of its own.
+func (s *MessageService) ChatWorks(ctx context.Context, bot string) ([]message.Work, error) {
+	if _, ok := clusterBot(bot); ok {
+		return nil, nil
+	}
+	return s.messages.ChatWorks(ctx, bot)
+}
+
+// WorkSteps answers the steps of the work of the message id. It is read
+// for an open conversation alone: while the work runs, the read has its
+// running output reported.
+func (s *MessageService) WorkSteps(ctx context.Context, id string) ([]message.Step, error) {
+	if s.opens.Access != nil {
+		bot, err := s.messages.WorkBot(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if _, open := s.chatsOpened.Load(bot); !open {
+			return nil, ErrChatNotOpened
+		}
+	}
+	return s.messages.WorkSteps(ctx, id)
+}
+
+// StopWork stops the work of the message id, and no other of the bot's,
+// which the bot's record holds.
+func (s *MessageService) StopWork(ctx context.Context, id string) error {
+	if s.opens.Access != nil {
+		bot, err := s.messages.WorkBot(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+			return err
+		}
+	}
+	return s.messages.StopWork(ctx, id)
+}
+
 // Conversation answers the chat between the owner and the bot, the
 // latest page of it, oldest first, for a bot placed on a cluster.
 func (s *MessageService) Conversation(ctx context.Context, bot string) ([]message.Entry, error) {
@@ -205,14 +443,50 @@ func (s *MessageService) Conversation(ctx context.Context, bot string) ([]messag
 	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
 		return nil, err
 	}
-	return s.messages.Conversation(ctx, participant.OwnerID, bot)
+	entries, err := s.messages.Conversation(ctx, participant.OwnerID, bot)
+	if err != nil || len(entries) == 0 {
+		return entries, err
+	}
+	last := &entries[len(entries)-1]
+	last.Suggestion = s.messages.Suggested(bot, last.ID)
+	return entries, nil
+}
+
+// SetSuggestions has the bot asked, or not, for what the owner might say
+// next (ADR-0424). A bot of this PC is named by its name and a cluster's
+// by its GRN, whose setting garam keeps.
+func (s *MessageService) SetSuggestions(ctx context.Context, bot string, on bool) error {
+	if org, ok := clusterBot(bot); ok {
+		if s.cluster == nil {
+			return organization.ErrSignedOut
+		}
+		return s.cluster.SetSuggestions(ctx, org, bot, on)
+	}
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return err
+	}
+	return s.messages.SetSuggestions(ctx, bot, on)
+}
+
+// Suggestions reports whether the bot is asked for them.
+func (s *MessageService) Suggestions(ctx context.Context, bot string) (bool, error) {
+	if org, ok := clusterBot(bot); ok {
+		if s.cluster == nil {
+			return false, organization.ErrSignedOut
+		}
+		return s.cluster.Suggestions(ctx, org, bot)
+	}
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return false, err
+	}
+	return s.messages.Suggestions(ctx, bot)
 }
 
 func (s *MessageService) clusterConversation(ctx context.Context, org, bot string) ([]message.Entry, error) {
 	if s.cluster == nil {
 		return nil, organization.ErrSignedOut
 	}
-	said, err := s.cluster.ChatMessages(ctx, org, bot)
+	said, _, suggestion, err := s.cluster.ChatMessages(ctx, org, bot, "")
 	if err != nil {
 		return nil, err
 	}
@@ -220,7 +494,40 @@ func (s *MessageService) clusterConversation(ctx context.Context, org, bot strin
 	for _, m := range said {
 		entries = append(entries, message.Entry{Message: clusterMessage(m, bot)})
 	}
+	if len(entries) > 0 {
+		entries[len(entries)-1].Suggestion = suggestion
+	}
 	return entries, nil
+}
+
+// ChatPage is a page of a chat read back from its latest.
+type ChatPage struct {
+	Messages []message.Entry `json:"messages"`
+	// Next reads the page before this one, empty at the chat's start.
+	Next string `json:"next"`
+}
+
+// EarlierChat answers a page of the owner's chat with bot older than
+// what Conversation answers: the page pageToken reads, or, with none,
+// the latest, whose Next reads the first earlier one. A bot of this PC
+// has its whole chat in Conversation, so it has none.
+func (s *MessageService) EarlierChat(ctx context.Context, bot, pageToken string) (ChatPage, error) {
+	org, ok := clusterBot(bot)
+	if !ok {
+		return ChatPage{}, nil
+	}
+	if s.cluster == nil {
+		return ChatPage{}, organization.ErrSignedOut
+	}
+	said, next, _, err := s.cluster.ChatMessages(ctx, org, bot, pageToken)
+	if err != nil {
+		return ChatPage{}, err
+	}
+	page := ChatPage{Messages: make([]message.Entry, 0, len(said)), Next: next}
+	for _, m := range said {
+		page.Messages = append(page.Messages, message.Entry{Message: clusterMessage(m, bot)})
+	}
+	return page, nil
 }
 
 // ConversationBetween answers the chat between two participants, which
@@ -258,9 +565,18 @@ func (s *MessageService) MarkRead(ctx context.Context, id string) error {
 	return s.messages.MarkRead(ctx, participant.OwnerID, id)
 }
 
+// MarkChatRead marks read what with chatted to the owner.
+func (s *MessageService) MarkChatRead(ctx context.Context, with string) error {
+	return s.messages.MarkChatRead(ctx, participant.OwnerID, with)
+}
+
 // HeldMessages answers the messages waiting for the owner.
 func (s *MessageService) HeldMessages(ctx context.Context) ([]message.Message, error) {
-	return s.messages.Held(ctx)
+	held, err := s.messages.Held(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return uncarded(ctx, s, cardask.RefHeldMessage, held, func(m message.Message) string { return m.ID })
 }
 
 // ApproveMessage sends the held message, once or granting it for good.
@@ -273,14 +589,105 @@ func (s *MessageService) RefuseMessage(ctx context.Context, id string) error {
 	return s.messages.Refuse(ctx, id)
 }
 
+// HeldTasks answers what bots give or ask others in tasks that waits
+// for the owner, the oldest first.
+func (s *MessageService) HeldTasks(ctx context.Context) ([]bottool.HeldTask, error) {
+	if s.held == nil {
+		return []bottool.HeldTask{}, nil
+	}
+	held, err := s.held.List(ctx)
+	if page.IsLocked(err) {
+		// Held in the locked personal Cowork, which says so itself.
+		return []bottool.HeldTask{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return uncarded(ctx, s, cardask.RefHeldTask, held, func(t bottool.HeldTask) string { return t.ID })
+}
+
+// ApproveTask does the held task as its bot wrote it, once, and where
+// forGood lets the bot's tasks and mail to its scope go from now on.
+// One that can no longer be done is dropped, and the error says why. One
+// that may have been done or not is never done again, and waits as
+// unknown for RefuseTask.
+func (s *MessageService) ApproveTask(ctx context.Context, id string, forGood bool) error {
+	if s.held == nil {
+		return bottool.ErrNotHeld
+	}
+	return s.held.Approve(ctx, id, forGood)
+}
+
+// RefuseTask drops the held task, which nobody is given, or one that is
+// unknown.
+func (s *MessageService) RefuseTask(ctx context.Context, id string) error {
+	if s.held == nil {
+		return bottool.ErrNotHeld
+	}
+	return s.held.Refuse(ctx, id)
+}
+
+// HeldComments answers the comments of bots that wait for the owner,
+// the oldest first: each mentions someone who has not written in its
+// conversation.
+func (s *MessageService) HeldComments(ctx context.Context) ([]bottool.HeldComment, error) {
+	if s.held == nil {
+		return []bottool.HeldComment{}, nil
+	}
+	held, err := s.held.Comments(ctx)
+	if page.IsLocked(err) {
+		// Held in the locked personal Cowork, which says so itself.
+		return []bottool.HeldComment{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return uncarded(ctx, s, cardask.RefHeldComment, held, func(c bottool.HeldComment) string { return c.ID })
+}
+
+// ApproveComment makes the held comment as its bot wrote it, once, and
+// ends as ApproveTask does.
+func (s *MessageService) ApproveComment(ctx context.Context, id string, forGood bool) error {
+	if s.held == nil {
+		return bottool.ErrCommentNotHeld
+	}
+	return s.held.ApproveComment(ctx, id, forGood)
+}
+
+// RefuseComment drops the held comment, which is not made, or one that
+// is unknown.
+func (s *MessageService) RefuseComment(ctx context.Context, id string) error {
+	if s.held == nil {
+		return bottool.ErrCommentNotHeld
+	}
+	return s.held.RefuseComment(ctx, id)
+}
+
 // GrantRequests answers the grant requests waiting for the owner.
 func (s *MessageService) GrantRequests(ctx context.Context) ([]message.Request, error) {
-	return s.messages.Requests(ctx)
+	open, err := s.messages.Requests(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return uncarded(ctx, s, cardask.RefGrant, open, func(r message.Request) string { return r.ID })
 }
 
 // ApproveGrantRequest grants what the request asks for.
 func (s *MessageService) ApproveGrantRequest(ctx context.Context, id string) error {
-	return s.messages.Grant(ctx, id)
+	grant := func(ctx context.Context) error { return s.messages.Grant(ctx, id) }
+	if s.granting == nil {
+		return grant(ctx)
+	}
+	open, err := s.messages.Requests(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range open {
+		if r.ID == id && r.Action == permission.ActionSecretUse {
+			return s.granting(ctx, r.Resource, grant)
+		}
+	}
+	return grant(ctx)
 }
 
 // RefuseGrantRequest closes the request without a grant.
@@ -288,14 +695,13 @@ func (s *MessageService) RefuseGrantRequest(ctx context.Context, id string) erro
 	return s.messages.Decline(ctx, id)
 }
 
-// OwnerAsks answers the choices bots asked the owner that wait for an
-// answer, the oldest first.
+// OwnerAsks answers the applications bots asked the owner to send that
+// wait for an answer, the oldest first.
 func (s *MessageService) OwnerAsks(ctx context.Context) ([]message.Ask, error) {
 	return s.messages.Asks(ctx)
 }
 
-// AnswerOwnerAsk answers the ask with one of its choices. Retry gives
-// the bot its task again; reply is the page's to open the chat for.
+// AnswerOwnerAsk answers the ask with one of its choices.
 func (s *MessageService) AnswerOwnerAsk(ctx context.Context, id string, choice message.Choice) (message.Ask, error) {
 	return s.messages.AnswerAsk(ctx, id, choice)
 }

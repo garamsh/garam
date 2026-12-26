@@ -6,15 +6,23 @@ import * as AdministrationService from "./administrationservice.js";
 import * as AutomationService from "./automationservice.js";
 import * as BotPermissionService from "./botpermissionservice.js";
 import * as BotStatusService from "./botstatusservice.js";
+import * as ChangeService from "./changeservice.js";
+import * as ClosingService from "./closingservice.js";
 import * as ConnectorService from "./connectorservice.js";
+import * as CoworkCommentService from "./coworkcommentservice.js";
+import * as CoworkFileService from "./coworkfileservice.js";
+import * as CoworkPageService from "./coworkpageservice.js";
 import * as CoworkRoomService from "./coworkroomservice.js";
 import * as CoworkService from "./coworkservice.js";
 import * as CoworkShareService from "./coworkshareservice.js";
+import * as CoworkTaskService from "./coworktaskservice.js";
+import * as CoworkUnsentService from "./coworkunsentservice.js";
 import * as DaemonService from "./daemonservice.js";
 import * as DocumentAskService from "./documentaskservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
+import * as LinkService from "./linkservice.js";
 import * as LoginService from "./loginservice.js";
 import * as MakerService from "./makerservice.js";
 import * as MaterialService from "./materialservice.js";
@@ -26,11 +34,18 @@ import * as OrgKeyService from "./orgkeyservice.js";
 import * as OrgMailService from "./orgmailservice.js";
 import * as OrganizationService from "./organizationservice.js";
 import * as ParticipantService from "./participantservice.js";
+import * as PersonalBotService from "./personalbotservice.js";
 import * as PlaceService from "./placeservice.js";
 import * as RegisteredBotService from "./registeredbotservice.js";
+import * as ScreenService from "./screenservice.js";
+import * as SeatAdminService from "./seatadminservice.js";
+import * as SeatMemoryService from "./seatmemoryservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as ShopService from "./shopservice.js";
+import * as SkillAdminService from "./skilladminservice.js";
+import * as SkillService from "./skillservice.js";
+import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
 export {
     AccountService,
@@ -38,15 +53,23 @@ export {
     AutomationService,
     BotPermissionService,
     BotStatusService,
+    ChangeService,
+    ClosingService,
     ConnectorService,
+    CoworkCommentService,
+    CoworkFileService,
+    CoworkPageService,
     CoworkRoomService,
     CoworkService,
     CoworkShareService,
+    CoworkTaskService,
+    CoworkUnsentService,
     DaemonService,
     DocumentAskService,
     DocumentService,
     EngineAccountService,
     EngineService,
+    LinkService,
     LoginService,
     MakerService,
     MaterialService,
@@ -58,11 +81,18 @@ export {
     OrgMailService,
     OrganizationService,
     ParticipantService,
+    PersonalBotService,
     PlaceService,
     RegisteredBotService,
+    ScreenService,
+    SeatAdminService,
+    SeatMemoryService,
     SecretService,
     SettingsService,
     ShopService,
+    SkillAdminService,
+    SkillService,
+    TeamService,
     UpdateService
 };
 
@@ -75,6 +105,7 @@ export {
     ListingState,
     LoginState,
     MemoryState,
+    PackageReason,
     SecretState,
     StartOutcome
 } from "./models.js";
@@ -83,24 +114,50 @@ export type {
     AccountsAnswer,
     BotIsolation,
     BotPermissions,
+    ChatPage,
     ConnectorAnswer,
     CoworkFile,
+    CoworkNotices,
     DaemonAdmit,
     DaemonDeveloperMode,
     DaemonStart,
     DaemonStatus,
     DeleteAnswer,
+    DeleteCheck,
+    Disconnected,
+    Handed,
+    Import,
+    LeftAnswer,
     Listing,
     LoginAnswer,
     MemoryLine,
+    MemoryPiece,
     MemoryResult,
     MemoryView,
     MixedOrganizations,
+    NewerSkill,
     Offer,
+    OrgInbox,
     OrgKeys,
+    OrgPreview,
     OrganizationDecisions,
+    OwnSkill,
+    PersonalBotSwitch,
+    PersonalBotTrouble,
+    PreparedUpdate,
+    PublicRef,
+    PublicSkill,
+    PublicSkills,
+    ReferredSkill,
+    ScreenActivity,
+    SeatLink,
     SecretAnswer,
     Sender,
+    SkillImport,
+    SkillPreview,
+    StartAnswer,
     StopAnswer,
+    TaskInbox,
+    TaskNoticeInbox,
     Update
 } from "./models.js";

@@ -19,10 +19,10 @@ func TestCall_KeepsTheToolUseOfATask(t *testing.T) {
 	m := &messages{}
 	s := toolsOver(m)
 
-	s.Call(t.Context(), bottool.Call{Bot: "mira", Task: "m1", Name: bottool.ListParticipants})
-	s.Call(t.Context(), bottool.Call{Bot: "mira", Name: bottool.ListParticipants})
+	s.Call(t.Context(), bottool.Call{Bot: "mira", Task: "m1", Name: bottool.ListContacts})
+	s.Call(t.Context(), bottool.Call{Bot: "mira", Name: bottool.ListContacts})
 
-	assert.Equal(t, [][3]string{{"mira", "m1", bottool.ListParticipants}}, m.used, "a call with no task is in no conversation")
+	assert.Equal(t, [][3]string{{"mira", "m1", bottool.ListContacts}}, m.used, "a call with no task is in no conversation")
 }
 
 func TestCall_KeepsNoUseOfACallThatFailed(t *testing.T) {
@@ -44,7 +44,7 @@ func TestCall_AnswersAndLogsWhereTheUseIsNotKept(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(before) })
 	s := toolsOver(&messages{recordFails: errors.New("disk full")})
 
-	answer := s.Call(t.Context(), bottool.Call{Bot: "mira", Task: "m1", Name: bottool.ListParticipants})
+	answer := s.Call(t.Context(), bottool.Call{Bot: "mira", Task: "m1", Name: bottool.ListContacts})
 
 	assert.False(t, answer.Failed)
 	assert.Contains(t, logged.String(), "the tool use was not kept")

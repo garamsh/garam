@@ -1,3 +1,4 @@
+import { useHanded } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { useCallback, useEffect, useState } from "react";
@@ -39,13 +40,13 @@ export function BotPermissions({
   const t = useT();
   const read = useCallback(() => core.botPermissions(name), [core, name]);
   const { data, failure, refresh } = usePolled(read);
-  const [who, setWho] = useState("");
+  const [who, setWho] = useHanded(`botAccess.who ${name}`, "");
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
 
   const [declared, setDeclared] = useState<BotSettings>();
   const [decisions, setDecisions] = useState<OrganizationDecisions>();
-  const [host, setHost] = useState("");
+  const [host, setHost] = useHanded(`botAccess.site ${name}`, "");
 
   useEffect(() => {
     core

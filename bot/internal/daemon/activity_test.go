@@ -108,7 +108,7 @@ func TestItems_ARunningItemIsCancelledWhenTheHostChildEnds(t *testing.T) {
 	require.NoError(t, svc.ReportTask("child-1", "reviewer", "t-1", hosting.Task{Summary: "Review"}))
 	require.NoError(t, svc.ReportItem("child-1", "reviewer", "t-1", "i-1", hosting.Item{Summary: "Subagent"}))
 
-	svc.SetHost(v1alpha1.HostStopped, "", "")
+	svc.HostTerminated("Failed", "")
 
 	got, err := svc.Activity("reviewer")
 	require.NoError(t, err)

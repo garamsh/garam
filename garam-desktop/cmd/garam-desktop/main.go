@@ -8,16 +8,24 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"log/slog"
+	"net/url"
 	"os"
+	"os/signal"
 	"os/user"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"syscall"
 	"time"
 
+	"github.com/godbus/dbus/v5"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
-	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/garam-desktop/frontend"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/administration"
@@ -26,20 +34,67 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
+	"github.com/garamsh/garam/garam-desktop/internal/egress"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
+	"github.com/garamsh/garam/garam-desktop/internal/fileserve"
+	"github.com/garamsh/garam/garam-desktop/internal/handover"
+	"github.com/garamsh/garam/garam-desktop/internal/launched"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/presence"
 	secretkeyring "github.com/garamsh/garam/garam-desktop/internal/secret/keyring"
+	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
+	"github.com/garamsh/garam/garam-desktop/internal/skill/catalog"
+	skillgithub "github.com/garamsh/garam/garam-desktop/internal/skill/github"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
+	"github.com/garamsh/garam/garam-desktop/internal/update"
+	"github.com/garamsh/garam/garam-desktop/internal/webkitgtk"
+	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/versions"
 )
 
 func main() {
+	// Before anything else of the app: an app that looks whether a version
+	// it brought runs here asks for no more (internal/update).
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		fmt.Println(update.VersionLine(versions.App, cmp.Or(app.Version, "none")))
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == egress.KeeperCommand {
+		if err := keepEgress(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	run := launched.FromEnvironment()
+	// Whatever answers a command line without running the app goes above
+	// the claim. A version that takes over from a running one claims
+	// nothing, and waits for that one's name (desktop-update.md §The
+	// button).
+	links := &app.Links{}
+	follow := follows{Run: run, before: handover.FromEnvironment(links.Launched)}
+	if follow.before != nil {
+		followInstance(links)
+	} else {
+		handed, err := onlyApp(run, links, os.Args)
+		if err != nil {
+			sayNotAnswering(systemLocale())
+			log.Fatal(err)
+		}
+		if handed {
+			return
+		}
+	}
+	parts := newBackground(follow.begins())
+	// The work beside the parts ends with them.
+	working, endWork := context.WithCancel(context.Background())
+	defer endWork()
 	dist, err := fs.Sub(frontend.Dist, "dist")
 	if err != nil {
 		log.Fatal(err)
 	}
-	signedIn, err := account.FromEnvironment(os.Getenv, os.UserHomeDir)
+	signedIn, err := account.FromEnvironment(os.Getenv, os.UserHomeDir, secretkeyring.Keyring{})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -47,9 +102,25 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	hubPath, err := store.Path(os.Getenv, os.UserHomeDir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	// The list of public skills is published with the releases.
+	publicSkills := catalog.New(updates.Releases, filepath.Join(filepath.Dir(hubPath), "public-skills.json"), nil, time.Now)
+	// Without its own path the app is not known to be the package's, and
+	// is offered the download as before.
+	executable, err := os.Executable()
+	if err != nil {
+		executable = ""
+	}
 	local := place.New(nil)
+	gateway := gatewayRunner(run.Tool() != "")
 	var wails *application.App
-	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, notices{
+	speech := app.NewSpeech(signedIn.Language, systemLocale())
+	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, gateway.Dir(), app.HubParts{
+		PublicSkills: publicSkills, Tongue: speech.Tongue, OrgSkills: account.SkillAdmin{Client: signedIn},
+	}, notices{
 		opened: func(n app.Notice) {
 			if wails != nil {
 				wails.Event.Emit(app.NoticeEvent, n)
@@ -65,7 +136,6 @@ func main() {
 		log.Fatal(err)
 	}
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
-	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	var window *application.WebviewWindow
 	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), speech: speech, open: func(event string, data any) {
 		window.Show()
@@ -73,17 +143,119 @@ func main() {
 		window.Focus()
 		wails.Event.Emit(event, data)
 	}}
-	shares := app.NewCoworkShareService(cowork, signedIn, disk.OpenShares(disk.SharesPath(cowork.Location())), func(event string, data any) {
+	shares := app.NewCoworkShareService(cowork, signedIn, cowork.Shares(), cowork, func(event string, data any) {
 		wails.Event.Emit(event, data)
 	})
+	comments := app.NewCoworkCommentService(shares)
+	if hub.BotComments != nil {
+		hub.BotComments.Through(comments)
+	}
 	shareSync := app.NewCoworkShareSync(shares)
 	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
-	chats := app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn)
+	chats := app.WithCards(app.WithSecretGrants(app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks), hub.Secrets), hub.Cards)
 	// The page's offers, and the ones the owner sends from the Inbox at a
 	// bot's ask, go through one service (ADR-0335).
 	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))
 	hub.Applications.Through(registeredBots)
-	wails = application.New(application.Options{
+	pc, err := store.PC(context.Background(), db)
+	if err != nil {
+		log.Fatal(err)
+	}
+	garam := account.RegisteredBots{Client: signedIn, PC: pc}
+	personalBots := app.NewPersonalBotService(local, hub.Participants, hub.Registered, garam, hub.PersonalRemovals, hub.Errands.Removed, hub.Skills.Removed)
+	app.ConnectRequests(hub, pc, garam.Webhooks(), app.RecordsOf(personalBots))
+	// What a start missed is taken up now, and what a sign-in comes
+	// after, by the account service below.
+	go func() {
+		select {
+		case <-parts.ready:
+			personalBots.Retry(working)
+		case <-working.Done():
+		}
+	}()
+	// The files of Cowork are served beside the app's own assets, and a
+	// document framed from there reaches nothing of the app.
+	files, err := fileserve.Listen(fileserve.AppOrigin(runtime.GOOS), time.Now)
+	if err != nil {
+		log.Fatal(err)
+	}
+	unsent := cowork.Unsent()
+	reporter := presence.NewService(local, app.NewPresenceRoster(hub.Registered, garam, hub.PersonalRemovals),
+		app.NewPresenceWork(hub.Messages, hub.HeldTasks), app.NewPresenceRunner(garam, hub.Errands.Touch, hub.Automations.Touch), hub.Registered, place.ClockSleep, time.Now)
+	accountChanged := make(chan struct{}, 1)
+	changed := func() {
+		select {
+		case accountChanged <- struct{}{}:
+		default:
+		}
+	}
+	hooks := app.AccountHooks{SignedIn: func(ctx context.Context) {
+		reporter.Again()
+		hub.Errands.Touch()
+		hub.Automations.Purge()
+		changed()
+		// It asks garam once for each bot, which the sign-in does not
+		// wait for.
+		go personalBots.Retry(ctx)
+	}, Known: unsent.KeepFor, SignedOut: func() {
+		files.EndOrganizations()
+		changed()
+	}}
+	if hub.Apps != nil {
+		hooks.Disconnected = hub.Apps.Unbind
+	}
+	coworkNodes := app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
+		wails.Event.Emit(event, data)
+		if event == app.CoworkChanged {
+			shareSync.Touch()
+		}
+	})
+	ask := secretkeyring.Keyring{}.Unlock
+	keyringLocked := secretservice.Reader(secretservice.Locked)
+	accountService := app.WithOrganizationList(app.WithKeyringRead(
+		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked),
+		hub.Organizations)
+	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
+		disk.OpenMenus(disk.MenusPath(cowork.Location()))),
+		func(ctx context.Context) error {
+			// A locked Cowork took none of the hub's documents at start.
+			return app.MoveDocuments(ctx, hub.Documents, cowork)
+		}), ask)
+	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() },
+		app.WithRun(follow))
+	handed := follow.handed()
+	change := app.NewChangeService(app.Change{
+		TurnOn: run.TurnOn, HandOver: hub.Tools.HandOver, TakeBack: hub.Tools.TakeBack,
+		Window: func() app.WindowView { return viewOf(window) },
+		Settle: func(ctx context.Context) {
+			if err := signedIn.Settle(ctx); err != nil && errorx.KindOf(err) != errorx.KindUnauthenticated {
+				slog.WarnContext(ctx, "the sign-in is not renewed before the change", "error", err)
+			}
+		},
+		LetGo: func() {
+			endWork()
+			parts.handOver(partsWait)
+			// It writes to the database until it ends.
+			if err := personalBots.ServiceShutdown(); err != nil {
+				slog.Error("what is told of the personal bots did not end", "error", err)
+			}
+			signedIn.Close()
+			if err := db.Close(); err != nil {
+				slog.Error("the hub's database is not closed", "error", err)
+			}
+		},
+		Start: func(view handover.View, undoes string) (app.Follower, error) {
+			return handover.Start(run.Tool(), view, undoes)
+		},
+		Forward: links.Forward,
+		Copying: func(on bool) { wails.Event.Emit(app.DataCopying, on) },
+		Quit: func() {
+			time.AfterFunc(quitLimit, func() { os.Exit(0) })
+			wails.Quit()
+		},
+	}, closing, handed)
+	daemon := app.NewDaemonUpdate(run, app.ExecRunner{}, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
+	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
 		// sign-in's code is one: the app never logs at debug (LOGIN-7).
@@ -91,62 +263,163 @@ func main() {
 		// A coded error reaches the page as its code, which the page words
 		// in the person's language.
 		MarshalError: app.MarshalError,
+		// Signals are taken below, where no person is asked.
+		DisableDefaultSignalHandler: true,
+		// A quit that closes no window first is held the same way.
+		ShouldQuit: func() bool { return !closing.Hold() },
 		Services: []application.Service{
-			application.NewService(app.NewPlaceService(local)),
-			application.NewService(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
-			application.NewService(app.NewMaterialService(hub.Material)),
-			application.NewService(app.NewLoginService(local)),
-			application.NewService(app.NewEngineAccountService(local)),
-			application.NewService(app.NewMemoryService(local)),
-			application.NewService(app.NewAccountService(signedIn, gate, speech, hub.Decisions)),
-			application.NewService(app.NewParticipantService(hub.Participants)),
-			application.NewService(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
-			application.NewService(chats),
-			application.NewService(app.NewSettingsService(hub.Permissions)),
-			application.NewService(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
-			application.NewService(app.NewConnectorService(hub.Connectors)),
-			application.NewService(app.NewSecretService(hub.Secrets)),
-			application.NewService(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage}),
-			application.NewService(app.NewUpdateService(app.Version, updates, nil)),
-			application.NewService(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
-				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps}),
-			application.NewService(&repair{participants: hub.Participants}),
-			application.NewService(app.NewAutomationService(hub.Automations, automations)),
-			application.NewService(app.NewDocumentService(hub.Documents)),
-			application.NewService(app.WakingBots(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
-				wails.Event.Emit(event, data)
-				if event == app.CoworkChanged {
-					shareSync.Touch()
-				}
-			}), hub.Messages, hub.Participants)),
-			application.NewService(shares),
-			application.NewService(&coworkShares{sync: shareSync}),
-			application.NewService(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
+			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
+				return wails.Env.OpenFileManager(folder, false)
+			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent))),
+			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
+			app.Bound(app.NewMaterialService(hub.Material)),
+			app.Bound(app.NewLoginService(local)),
+			app.Bound(app.NewEngineAccountService(local, func(folder string) error {
+				return wails.Env.OpenFileManager(folder, false)
+			})),
+			app.Bound(app.NewMemoryService(local)),
+			app.Bound(app.NewScreenService(local, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
-			application.NewService(app.NewOrgCoworkService(signedIn)),
-			application.NewService(app.NewOrgCoworkLiveService(signedIn, func(event string, data any) {
+			app.Bound(accountService),
+			app.Bound(app.NewParticipantService(hub.Participants, personalBots, hub.Registered)),
+			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}))),
+			app.Bound(chats),
+			app.Bound(app.NewSettingsService(hub.Permissions)),
+			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
+			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
+			app.Bound(app.NewSkillService(hub.Skills, app.SkillSources{
+				List: publicSkills, GitHub: skillgithub.New(), Tongue: speech.Tongue,
+				Orgs:    account.SkillAdmin{Client: signedIn},
+				Applied: account.SkillAdmin{Client: signedIn},
+				Listed:  hub.Organizations,
+				PickFile: func() (string, error) {
+					return wails.Dialog.OpenFile().AddFilter("Markdown, text", "*.md;*.txt").PromptForSingleSelection()
+				},
+			})),
+			parts.of(&skillList{publicSkills}),
+			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
+			parts.of(&gatewayStart{secrets: hub.Secrets, gateway: gateway, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
+			app.Bound(app.NewUpdateService(app.Version, updates, nil,
+				app.FromRepository(executable, os.DirFS("/"), updates.Releases),
+				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)), app.WithDaemon(daemon),
+				app.CutsWork(gateway.CutsWork))),
+			parts.of(&daemonFollows{daemon}),
+			parts.of(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
+				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter, errands: hub.Errands,
+				sweep: hub.SweepRequests}),
+			parts.of(&repair{participants: hub.Participants}),
+			app.Bound(app.NewAutomationService(hub.Automations, automations)),
+			app.Bound(app.NewDocumentService(hub.Documents)),
+			app.Bound(coworkNodes),
+			app.Bound(app.NewCoworkFileService(cowork,
+				func(org string) app.FileSpace { return signedIn.OrgFiles(org) }, files, coworkNodes,
+				func(name string) (string, error) {
+					return wails.Dialog.SaveFile().SetFilename(name).PromptForSingleSelection()
+				})),
+			app.Bound(pages),
+			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn, app.WithErrands(hub.Errands, pc))),
+			app.Bound(app.NewCoworkUnsentService(unsent)),
+			app.Bound(shares),
+			app.Bound(comments),
+			parts.of(&coworkShares{sync: shareSync}),
+			app.Bound(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
-			application.NewService(app.NewDocumentAskService(documentask.New(cowork, hub.Registered, chats, signedIn, signedIn))),
-			application.NewService(registeredBots),
-			application.NewService(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
-			application.NewService(app.NewOrgMailService(signedIn)),
-			application.NewService(app.NewOrgKeyService(signedIn)),
-			application.NewService(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
-			application.NewService(app.NewShopService(signedIn)),
-			application.NewService(app.NewMakerService(signedIn)),
-			application.NewService(&scheduler{automations: hub.Automations}),
-			application.NewService(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, time.Now, place.ClockSleep)}),
-			application.NewService(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders())),
-			application.NewService(botNotes),
+			app.Bound(app.NewOrgCoworkService(signedIn)),
+			app.Bound(app.NewOrgCoworkLiveService(signedIn, func(event string, data any) {
+				wails.Event.Emit(event, data)
+			})),
+			app.Bound(app.NewDocumentAskService(documentask.New(cowork, hub.Registered, chats, signedIn, signedIn))),
+			app.Bound(registeredBots),
+			app.Bound(app.NewSeatMemoryService(hub.Registered, local, chats)),
+			app.Bound(personalBots),
+			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered, app.LeftSkills(hub.Skills, account.SkillAdmin{Client: signedIn}))),
+			app.Bound(app.NewTeamService(app.AccountTeams{Client: signedIn})),
+			app.Bound(app.NewSeatAdminService(account.SeatAdmin{Client: signedIn})),
+			app.Bound(app.NewSkillAdminService(account.SkillAdmin{Client: signedIn})),
+			app.Bound(app.NewOrgMailService(signedIn)),
+			app.Bound(app.NewOrgKeyService(signedIn)),
+			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
+			app.Bound(app.NewShopService(signedIn)),
+			app.Bound(app.NewMakerService(signedIn)),
+			parts.of(&online{garam: signedIn}),
+			parts.of(&scheduler{automations: hub.Automations}),
+			parts.of(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)}),
+			app.Bound(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)),
+			parts.of(botNotes),
+			app.Bound(closing),
+			app.Bound(change),
+			app.Bound(app.NewLinkService(links)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),
 		},
+	}
+	// An upload nothing has been sent to for a day goes.
+	go func() {
+		for range time.Tick(time.Hour) {
+			if working.Err() != nil {
+				return
+			}
+			if err := cowork.SweepUploads(working); err != nil {
+				slog.Warn("abandoned uploads were not cleared", "error", err)
+			}
+		}
+	}()
+	options.KeyBindings = pageKeys(runtime.GOOS)
+	handKey := fileserve.Shut(&options, files.Origin())
+	wails = application.New(options)
+	window = wails.Window.NewWithOptions(placed(windowOptions(), handed))
+	moveTo(window, handed)
+	handKey(window)
+	webkitgtk.ForgetPresses(window)
+	links.Attach(func() {
+		window.Show()
+		window.UnMinimise()
+		window.Focus()
+	}, func() { wails.Event.Emit(app.LinkOpened) })
+	// The address this launch was made with, if any.
+	links.Launched(os.Args)
+	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if closing.Hold() {
+			e.Cancel()
+		}
 	})
-	window = wails.Window.NewWithOptions(windowOptions())
+	go func() {
+		select {
+		case <-parts.ready:
+		case <-working.Done():
+			return
+		}
+		app.WhenUnlocked(working, keyringLocked, place.ClockSleep, keyringWatch,
+			app.CoworkWaiter(pages), app.GatewayWaiter(hub.Secrets))
+	}()
+	go func() {
+		if err := run.FollowShutdown(context.Background(), dbus.ConnectSystemBus); err != nil {
+			slog.Info("a restart of the PC is not told apart from a failure of the app", "error", err)
+		}
+	}()
+	signals := make(chan os.Signal, 2)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	go func() {
+		for range signals {
+			closing.Signal()
+		}
+	}()
+	if hub.Tasks != nil {
+		// A task's move changes its page, so the screens read it again.
+		hub.Tasks.OnChanged(func(page string) {
+			wails.Event.Emit(app.CoworkChanged, app.CoworkNamed{Node: page})
+			shareSync.Touch()
+		})
+	}
 	err = wails.Run()
+	// Work with no end of its own may be refreshing the session still.
+	signedIn.Close()
+	if closeErr := files.Close(); closeErr != nil {
+		log.Print(closeErr)
+	}
 	if closeErr := db.Close(); closeErr != nil {
 		log.Print(closeErr)
 	}
@@ -155,11 +428,26 @@ func main() {
 	}
 }
 
+// onlyApp is [claimInstance] for a run the launcher may watch. One that
+// ends here did what it was opened for, or could not for a reason of the
+// other app's, and is no failure of its version.
+func onlyApp(run *launched.Run, links *app.Links, args []string) (handed bool, err error) {
+	handed, err = claimInstance(links, args, run.Joins())
+	if handed || err != nil {
+		run.Ends()
+	}
+	return handed, err
+}
+
+// keyringWatch is how often what a locked keyring holds back reads
+// whether it has been unlocked.
+const keyringWatch = 5 * time.Second
+
 // windowOptions is the app's one window.
 func windowOptions() application.WebviewWindowOptions {
 	return application.WebviewWindowOptions{
 		Title:  "garam",
-		URL:    "/",
+		URL:    pageURL(runtime.GOOS, os.Getenv),
 		Width:  1100,
 		Height: 750,
 		// Narrower, Settings' list leaves its page too little room beside
@@ -167,6 +455,32 @@ func windowOptions() application.WebviewWindowOptions {
 		MinWidth:  900,
 		MinHeight: 600,
 	}
+}
+
+// pageURL is the window's page. On Linux its address says that the
+// engine is WebKitGTK and what GTK draws the window over, since both end
+// a drag in ways of their own (frontend/src/webkit-drags.ts).
+func pageURL(goos string, getenv func(string) string) string {
+	if goos != "linux" {
+		return "/"
+	}
+	backend, _, _ := strings.Cut(getenv("GDK_BACKEND"), ",")
+	if backend == "" && getenv("WAYLAND_DISPLAY") == "" {
+		backend = "x11"
+	}
+	return "/?webkitgtk=" + url.QueryEscape(cmp.Or(backend, "wayland"))
+}
+
+// pageKeys are the keys that Wails acts on by itself unless they are
+// bound. On Linux it takes back writing at each Ctrl+Z, also where the
+// page took back something else, so the page does it alone
+// (frontend/src/undo-writing.ts).
+func pageKeys(goos string) map[string]func(application.Window) {
+	if goos != "linux" {
+		return nil
+	}
+	left := func(application.Window) {}
+	return map[string]func(application.Window){"Ctrl+Z": left, "Ctrl+Shift+Z": left}
 }
 
 // notices are what the core shows on the screen: a personal bot opening
@@ -177,10 +491,12 @@ type notices struct {
 }
 
 // openHub opens the hub's database and wires the hub over it, with the
-// operating system's user as the owner, and opens the personal Cowork
-// kept beside it. It answers the folder the automations are kept in,
-// beside it too.
-func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, notify notices) (*sql.DB, app.Hub, *disk.Store, string, error) {
+// operating system's user as the owner and the egress gateway in
+// egressDir, and opens the personal Cowork kept beside it. It answers
+// the folder the automations are kept in, beside it too.
+func openHub(ctx context.Context, local *place.Client, signedIn *account.Client, egressDir string, skills app.HubParts,
+	notify notices,
+) (*sql.DB, app.Hub, *disk.Store, string, error) {
 	path, err := store.Path(os.Getenv, os.UserHomeDir)
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err
@@ -197,17 +513,34 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err
 	}
-	cowork, err := disk.Open(disk.Root(path), time.Now)
+	pc, err := store.PC(ctx, db)
+	if err != nil {
+		return nil, app.Hub{}, nil, "", errors.Join(err, db.Close())
+	}
+	// The start asks for a locked keyring once. Dismissed, it is asked
+	// again by a step of the person's own alone, and what needs it
+	// meanwhile is refused as locked.
+	if err := (secretkeyring.Keyring{}).Unlock(ctx); err != nil {
+		slog.WarnContext(ctx, "the keyring stays locked", "error", err)
+	}
+	cowork, err := disk.Open(ctx, disk.Root(path), secretkeyring.Keyring{}, time.Now)
 	if err != nil {
 		return nil, app.Hub{}, nil, "", errors.Join(err, db.Close())
 	}
 	automations := filestore.Dir(path)
+	services, err := tokenServices(os.Getenv)
+	if err != nil {
+		return nil, app.Hub{}, nil, "", errors.Join(err, db.Close())
+	}
+	garam := account.RegisteredBots{Client: signedIn, PC: pc}
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
-		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
-		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Automations: automations,
-		EgressDir: egresssocket.DefaultDir(),
+		Registered: garam, Errands: garam.Errands(), Notify: notify.opened, NotifyEnded: notify.ended,
+		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,
+		EgressDir: egressDir, TokenServices: services,
+		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
+		PublicSkills:     skills.PublicSkills, Tongue: skills.Tongue, OrgSkills: skills.OrgSkills,
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err

@@ -55,9 +55,7 @@ export function SignIn({
   if (at.step === "waiting") {
     return (
       <div className="flex flex-col items-start gap-3 pt-8">
-        <h1 className="text-2xl font-bold tracking-tight">
-          {t("signIn.continueTitle")}
-        </h1>
+        <h1 className="screen-title">{t("signIn.continueTitle")}</h1>
         <p className="text-sm text-muted-foreground">{t("signIn.inBrowser")}</p>
         <p role="status" className="text-xs text-muted-foreground">
           {t("signIn.waiting")}
@@ -75,7 +73,7 @@ export function SignIn({
   }
   return (
     <div className="flex flex-col items-start gap-3 pt-8">
-      <h1 className="text-2xl font-bold tracking-tight">{t("signIn.title")}</h1>
+      <h1 className="screen-title">{t("signIn.title")}</h1>
       <p className="text-sm text-muted-foreground">{t("signIn.why")}</p>
       {at.step === "ask" && at.failure && (
         <p role="alert" className="text-sm text-danger">

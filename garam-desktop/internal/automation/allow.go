@@ -3,6 +3,7 @@ package automation
 import (
 	"slices"
 
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 )
 
@@ -14,9 +15,13 @@ var Outputs = map[string][]string{
 	"document": {
 		bottool.CreateDocument, bottool.ChangeDocument, bottool.SuggestChange, bottool.DecideSuggestion,
 		bottool.WriteDraft, bottool.DecideDraft, bottool.UndoVersion, bottool.CreatePage, bottool.EditNode,
-		bottool.WriteMeetingNotes,
+		bottool.WriteMeetingNotes, bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation,
 	},
-	"todo": {bottool.AddTodo, bottool.AssignTodo, bottool.FinishTodo, bottool.ScheduleMeeting},
+	// The reads are among them: a write to a task names what was read.
+	"todo": {
+		bottool.ScheduleMeeting, tasktool.ListTasks, tasktool.ReadTask, tasktool.GiveTask, tasktool.TakeTask,
+		tasktool.UpdateTask, tasktool.AskAboutTask, tasktool.AnswerTask, tasktool.ReturnTask, tasktool.FinishTask,
+	},
 }
 
 // Allow is what the task an automation's firing gives may call: the

@@ -1,0 +1,71 @@
+package main
+
+import (
+	"context"
+	"log"
+	"os"
+	"path/filepath"
+
+	"github.com/garamsh/garam/bot/api/egresssocket"
+	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/egress"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
+	secretkeyring "github.com/garamsh/garam/garam-desktop/internal/secret/keyring"
+)
+
+// As garam-seed, the app does one step on what lies on this PC, and ends:
+//
+//	keyed <name>  adds a model's key that is no account's, and a bot that has it
+//	site <name>   adds a secret for the model's host, and a bot on the login that has it
+//	empties       has the gateway in use forget what an app before gave it,
+//	              as an app does that takes a secret back with the keyring locked
+func init() {
+	if filepath.Base(os.Args[0]) != "garam-seed" {
+		return
+	}
+	if err := seed(context.Background(), os.Args[1:]); err != nil {
+		log.Fatal(err)
+	}
+	os.Exit(0)
+}
+
+func seed(ctx context.Context, args []string) error {
+	if args[0] == "empties" {
+		sockets, err := filepath.EvalSymlinks(egresssocket.Sockets(egresssocket.DefaultDir()))
+		if err != nil {
+			return err
+		}
+		_, err = egress.New(filepath.Dir(sockets)).Drop(ctx, "none", "none")
+		return err
+	}
+	bot := participant.NewBot{Name: args[1], Role: "Helper", Harness: "claude-code", Model: "claude-haiku-5-5"}
+	key := secret.NewSecret{
+		Name: "test", Kind: secret.KindModel, Provider: secret.ProviderAnthropic,
+		AllowedModels: []string{"claude-haiku-5-5"}, Value: "sk-ant-api03-a-key-of-no-account",
+	}
+	if args[0] == "site" {
+		key = secret.NewSecret{Name: "test", Value: "a-key-of-no-account", Sites: []string{"api.anthropic.com"}}
+	}
+	signedIn, err := account.FromEnvironment(os.Getenv, os.UserHomeDir, secretkeyring.Keyring{})
+	if err != nil {
+		return err
+	}
+	quiet := notices{opened: func(app.Notice) {}, ended: func(app.EndedNotice) {}}
+	db, hub, _, _, err := openHub(ctx, place.New(nil), signedIn, egresssocket.DefaultDir(), quiet)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	added, err := hub.Secrets.Add(ctx, key)
+	if err != nil {
+		return err
+	}
+	made, err := hub.Participants.CreateBot(ctx, bot)
+	if err != nil {
+		return err
+	}
+	return hub.Secrets.Give(ctx, added.ID, made.ID)
+}

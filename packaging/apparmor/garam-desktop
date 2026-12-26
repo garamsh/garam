@@ -1,0 +1,16 @@
+# Lets the desktop app make a user namespace on a computer whose AppArmor
+# refuses one to a program it does not know (Ubuntu 23.10 and later,
+# kernel.apparmor_restrict_unprivileged_userns=1). The app's WebKitGTK
+# starts /usr/bin/bwrap for its own sandbox, and without this the app
+# stops as it opens (ADR-0384). The profile confines nothing else, as
+# Ubuntu's profiles for web browsers do. The package's postinstall loads
+# it with apparmor_parser; a person adds to it in
+# /etc/apparmor.d/local/garam-desktop.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile garam-desktop /usr/bin/garam-desktop flags=(unconfined) {
+  userns,
+
+  include if exists <local/garam-desktop>
+}

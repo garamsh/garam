@@ -1,9 +1,12 @@
 package v1alpha1
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.11.0"
+const SpecRelease = "0.18.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -45,13 +48,16 @@ type SessionSpec struct {
 	Tools []Tool `json:"tools,omitempty"`
 	// WorkingDir is where the harness works, the workspace's data volume when empty.
 	WorkingDir string `json:"workingDir,omitempty"`
-	// Services are the services the harness reaches with its own client and a token file (SVC-1).
-	// Added in release 0.5.0.
+	// Services are the services the harness reaches with its own client through the egress gateway's
+	// connection of the service's name (SVC-1). Added in release 0.5.0.
 	Services []Service `json:"services,omitempty"`
 	// Home carries the Bot's definition and has the adapter work in the Bot's home: a worktree and a
 	// new conversation for each task, from the Bot's SOUL and memory (HOME-1). With it, Instructions
 	// and WorkingDir are empty. Added in release 0.9.0.
 	Home *Home `json:"home,omitempty"`
+	// Confined has the harness work with its tool servers and its skills alone (CONF-1). It is named
+	// only with Home. Added in release 0.15.0.
+	Confined bool `json:"confined,omitempty"`
 }
 
 // Home is the definition the adapter writes into the Bot's home at every task's start, replacing
@@ -122,18 +128,20 @@ const ServiceCodehub = "codehub"
 // ServiceNames are the names of the services this release presents (SVC-1).
 var ServiceNames = []string{ServiceCodehub}
 
-// ServiceTokenDir is the directory of the service token files, each named by its service.
-const ServiceTokenDir = "/run/garam-bot/services/"
+// MaxPlaceholderBytes bounds a service's placeholder (SVC-1).
+const MaxPlaceholderBytes = 256
 
 // Service is one service the harness reaches directly, with its own client, not as an MCP server.
-// Added in release 0.5.0.
+// Added in release 0.5.0. Release 0.12.0 removed its token file: the egress gateway holds the token.
 type Service struct {
 	// Name is one of ServiceNames, which says how the adapter presents the service (SVC-1).
 	Name string `json:"name"`
 	// URL is the service's https base URL.
 	URL string `json:"url"`
-	// TokenFile is the workspace file holding the short-lived bearer token the service takes (CRED-1).
-	TokenFile string `json:"tokenFile"`
+	// Placeholder is what the service's client sends where it takes a token, as the place named it: the
+	// stand-in its egress gateway replaces with the bot's token for the service. It is no secret, and the
+	// place's, never the adapter's (SVC-1, release 0.12.0).
+	Placeholder string `json:"placeholder"`
 }
 
 // SessionState is where a session is.
@@ -155,6 +163,9 @@ type Session struct {
 	State SessionState `json:"state"`
 	// Task is the running task's identifier, empty while idle.
 	Task string `json:"task,omitempty"`
+	// ResultDirs are the directories of the workspace where the harness saves what calls answered,
+	// absolute and clean, absent where the adapter knows none (STEP-2). Since 0.17.0.
+	ResultDirs []string `json:"resultDirs,omitempty"`
 }
 
 // TaskRequest is the body of POST .../sessions/{session}/tasks.
@@ -169,6 +180,14 @@ type TaskRequest struct {
 	// Model is the model the harness runs this task on, in place of the session's model.name, in the
 	// harness's own words (WMODEL-1). Empty, the task runs on the session's. Added in release 0.8.0.
 	Model string `json:"model,omitempty"`
+	// Conversation names the conversation the task is the next turn of, under a session with a home
+	// (CONV-1). Tasks of one name continue one conversation in one worktree, and a task of another
+	// name, or of none, never sees it. Empty, the task is a new conversation (HOME-2). A caller names
+	// nothing a sender or the bot chose. Added in release 0.13.0.
+	Conversation string `json:"conversation,omitempty"`
+	// Suggest asks for what the person might say next, as an EventSuggestion where the harness offers
+	// one with its answer (SUGG-1). Added in release 0.18.0.
+	Suggest bool `json:"suggest,omitempty"`
 }
 
 // The bounds of a task's environment (ENV-1).
@@ -178,6 +197,9 @@ const (
 	// MaxEnvironmentBytes bounds the bytes of a task's environment's names and values together.
 	MaxEnvironmentBytes = 64 << 10
 )
+
+// MaxSuggestionBytes bounds a suggestion's text (SUGG-1).
+const MaxSuggestionBytes = 500
 
 // Input is one message the task gives the harness.
 type Input struct {
@@ -197,6 +219,18 @@ const (
 	EventToolCall EventType = "toolCall"
 	// EventToolResult is the result of a call: Result.
 	EventToolResult EventType = "toolResult"
+	// EventConversationStarted says a task that names a conversation runs as its first turn, as the
+	// adapter held no record of it or the harness could not continue it (CONV-2). It comes before
+	// what the harness said. Since 0.13.0.
+	EventConversationStarted EventType = "conversationStarted"
+	// EventUsage is what the harness said of the usage limits of the account it runs on: Usage (USE-1).
+	// Since 0.14.0.
+	EventUsage EventType = "usage"
+	// EventToolUpdate is what became known of a call while it runs: Update (STEP-1). Since 0.16.0.
+	EventToolUpdate EventType = "toolUpdate"
+	// EventSuggestion is what the harness suggests the person says next: Text, one line of at most
+	// MaxSuggestionBytes, of a task that asked for it (SUGG-1). Since 0.18.0.
+	EventSuggestion EventType = "suggestion"
 	// EventTaskDone is the task's end, its last event: Outcome and Reason (EVT-2).
 	EventTaskDone EventType = "taskDone"
 )
@@ -218,16 +252,51 @@ type Event struct {
 	Seq  uint64    `json:"seq"`
 	Task string    `json:"task"`
 	Type EventType `json:"type"`
-	// Text is an EventMessage's text.
-	Text   string      `json:"text,omitempty"`
-	Call   *ToolCall   `json:"call,omitempty"`
-	Result *ToolResult `json:"result,omitempty"`
+	// Text is an EventMessage's or an EventSuggestion's text.
+	Text string `json:"text,omitempty"`
+	// Continued is true for an EventMessage whose text goes on from the message event before it of
+	// the same task and parent, joined with nothing between (STEP-3). Since 0.17.0.
+	Continued bool        `json:"continued,omitempty"`
+	Call      *ToolCall   `json:"call,omitempty"`
+	Result    *ToolResult `json:"result,omitempty"`
+	// Update is an EventToolUpdate's. Since 0.16.0.
+	Update *ToolUpdate `json:"update,omitempty"`
 	// Outcome and Reason are an EventTaskDone's.
 	Outcome Outcome `json:"outcome,omitempty"`
 	Reason  string  `json:"reason,omitempty"`
 	// Parent is the ID of the call that started the subagent whose event this is, empty for an event
 	// of the harness's own (SUB-1). Since 0.10.0.
 	Parent string `json:"parent,omitempty"`
+	// Usage is an EventUsage's. Since 0.14.0.
+	Usage *Usage `json:"usage,omitempty"`
+}
+
+// Usage is what a harness said of its account's usage limits (USE-1). Since 0.14.0.
+type Usage struct {
+	// Limits are the limits it named, each window once.
+	Limits []UsageLimit `json:"limits"`
+	// Refused is true where the provider refuses the account's requests over a limit, and ResumesAt when
+	// it takes them again, where the harness named it.
+	Refused   bool       `json:"refused,omitempty"`
+	ResumesAt *time.Time `json:"resumesAt,omitempty"`
+}
+
+// The windows of a usage limit. The enumeration is open.
+const (
+	UsageFiveHour = "fiveHour"
+	UsageWeek     = "week"
+)
+
+// UsageLimit is one of an account's usage limits.
+type UsageLimit struct {
+	// Window is what the limit counts over: UsageFiveHour or UsageWeek.
+	Window string `json:"window"`
+	// Percent is how much of it is used, 0 to 100, absent where the harness named none.
+	Percent *float64 `json:"percent,omitempty"`
+	// Limited is true where the limit is reached.
+	Limited bool `json:"limited,omitempty"`
+	// ResetsAt is when the window begins anew, absent where the harness named none.
+	ResetsAt *time.Time `json:"resetsAt,omitempty"`
 }
 
 // ToolCall is a call to a tool, as the harness made it.
@@ -239,12 +308,66 @@ type ToolCall struct {
 	// Agent is set on a call that starts one of the harness's subagents: the subagent's name, as the
 	// harness names its kind, never its prompt. The call's result ends it (SUB-1). Since 0.10.0.
 	Agent string `json:"agent,omitempty"`
+	// Kind is what the call does, empty where the adapter does not say (STEP-1). Since 0.16.0.
+	Kind ToolKind `json:"kind,omitempty"`
+	// Server is true for a call of a tool of an MCP server (STEP-1). Since 0.16.0.
+	Server bool `json:"server,omitempty"`
+	// Label is the phrase the model wrote for the call, Title the tool's own title, which decides no
+	// kind, and Subject what the call acts on, such as a file or a command. Each is empty where the
+	// harness gives none (STEP-1). Since 0.16.0.
+	Label   string `json:"label,omitempty"`
+	Title   string `json:"title,omitempty"`
+	Subject string `json:"subject,omitempty"`
+	// InputBytes and SubjectBytes are the sizes Input and Subject had where each was cut (STEP-3).
+	// Since 0.17.0.
+	InputBytes   int `json:"inputBytes,omitempty"`
+	SubjectBytes int `json:"subjectBytes,omitempty"`
+}
+
+// ToolKind says what a call does (STEP-1). The enumeration is open: a caller reads a kind it does not
+// know as ToolKindOther. Added in release 0.16.0.
+type ToolKind string
+
+// The kinds of a call.
+const (
+	ToolKindRead      ToolKind = "read"
+	ToolKindEdit      ToolKind = "edit"
+	ToolKindCreate    ToolKind = "create"
+	ToolKindSearch    ToolKind = "search"
+	ToolKindCommand   ToolKind = "command"
+	ToolKindFetch     ToolKind = "fetch"
+	ToolKindWebSearch ToolKind = "webSearch"
+	ToolKindSubagent  ToolKind = "subagent"
+	ToolKindSkill     ToolKind = "skill"
+	// ToolKindOther is every other call: a tool server's among them, and one of a tool with no name or
+	// one the adapter does not know.
+	ToolKindOther ToolKind = "other"
+)
+
+// ToolUpdate is what became known of the call ID while it runs: its input, the next piece of its
+// output, or both (STEP-1). Since 0.16.0.
+type ToolUpdate struct {
+	ID string `json:"id"`
+	// Input is the call's arguments as they are now known, in place of what the call gave.
+	Input json.RawMessage `json:"input,omitempty"`
+	// Output is what the call wrote since the update before.
+	Output string `json:"output,omitempty"`
+	// InputBytes is the size Input had, and OutputCut what Output was cut from (STEP-3). Since
+	// 0.17.0.
+	InputBytes int  `json:"inputBytes,omitempty"`
+	OutputCut  *Cut `json:"outputCut,omitempty"`
 }
 
 // ToolResult is the result of the call ID.
 type ToolResult struct {
 	ID      string `json:"id"`
 	IsError bool   `json:"isError"`
+	// Output is what the call answered, empty where the adapter does not say (STEP-1). Since 0.16.0.
+	// A long one keeps its beginning and its end, and OutputCut says so (STEP-3), since 0.17.0.
+	Output    string `json:"output,omitempty"`
+	OutputCut *Cut   `json:"outputCut,omitempty"`
+	// ExitCode is a command's exit code, absent where the harness gives none (STEP-1). Since 0.16.0.
+	ExitCode *int `json:"exitCode,omitempty"`
 }
 
 // EventPage is the body of GET .../sessions/{session}/events: the events after the sequence number

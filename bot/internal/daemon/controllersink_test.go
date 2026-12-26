@@ -141,3 +141,27 @@ func TestNewControllerSink_AnswersAToolAbsentFromTheListAsUnknown(t *testing.T) 
 	_, err := sink.CallControllerTool(t.Context(), ada, "hub", "shout", json.RawMessage(`{}`))
 	require.ErrorIs(t, err, toolproxy.ErrUnknownTool)
 }
+
+// DMN-9: the instructions are those given with the list, beside the Bot's own declaration, which the list
+// leaves as it was (TOOLS-6).
+func TestNewControllerSink_AnswersTheInstructionsGivenWithTheList(t *testing.T) {
+	svc, ada := sinkPlace(t)
+	sink, ok := daemon.NewControllerSink(svc).(toolproxy.Instructed)
+	require.True(t, ok)
+	before, err := svc.Object(v1alpha1.KindBot, "ada")
+	require.NoError(t, err)
+
+	said, err := sink.ControllerInstructions(t.Context(), ada, "hub")
+	require.NoError(t, err)
+	assert.Empty(t, said)
+	_, err = svc.PutToolList("ada", "hub", v1alpha1.ToolList{Tools: []v1alpha1.Tool{echo}, Instructions: "You are ada."})
+	require.NoError(t, err)
+
+	said, err = sink.ControllerInstructions(t.Context(), ada, "hub")
+
+	require.NoError(t, err)
+	assert.Equal(t, "You are ada.", said)
+	after, err := svc.Object(v1alpha1.KindBot, "ada")
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+}

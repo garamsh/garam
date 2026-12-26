@@ -53,7 +53,7 @@ func run(m *testing.M) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	env.CRDs = append(definitions, trustPolicyDefinition(), egressRouteDefinition())
+	env.CRDs = append(definitions, trustPolicyDefinition(), modelProviderDefinition())
 	if cfg, err = env.Start(); err != nil {
 		fmt.Fprintln(os.Stderr, "start envtest:", err)
 		return 1
@@ -93,8 +93,8 @@ func readDefinitions() ([]*apiextv1.CustomResourceDefinition, error) {
 		out = append(out, definition)
 		return nil
 	})
-	if err == nil && len(out) != 4 {
-		err = fmt.Errorf("interface 1 carries %d definitions, not 4", len(out))
+	if err == nil && len(out) != 2 {
+		err = fmt.Errorf("interface 1 carries %d definitions, not 2", len(out))
 	}
 	return out, err
 }
@@ -124,7 +124,9 @@ func started(t *testing.T, config *rest.Config, namespaces ...string) *kube.Obje
 		cancel()
 		<-done
 	})
-	require.True(t, objects.WaitForCacheSync(ctx))
+	syncing, stop := context.WithTimeout(ctx, 3*eventually)
+	defer stop()
+	require.True(t, objects.WaitForCacheSync(syncing), "the cache holds every watched kind")
 	return objects
 }
 
@@ -179,7 +181,7 @@ const (
 	statusKey    = "status"
 )
 
-// trustPolicyDefinition is a stand-in for the TrustPolicy CustomResourceDefinition of garamsh/sandbox-capabilities:
+// trustPolicyDefinition is a stand-in for the TrustPolicy CustomResourceDefinition of specs/sandbox-capabilities:
 // its group, kind and scope, with a spec whose fields are kept as written.
 func trustPolicyDefinition() *apiextv1.CustomResourceDefinition {
 	preserve := true
@@ -201,17 +203,17 @@ func trustPolicyDefinition() *apiextv1.CustomResourceDefinition {
 	}
 }
 
-// egressRouteDefinition is a stand-in for the EgressRoute CustomResourceDefinition of garamsh/sandbox-capabilities:
+// modelProviderDefinition is a stand-in for the ModelProvider CustomResourceDefinition of specs/sandbox-capabilities:
 // its group, kind and scope, with a spec and a status subresource whose fields are kept as written.
-func egressRouteDefinition() *apiextv1.CustomResourceDefinition {
+func modelProviderDefinition() *apiextv1.CustomResourceDefinition {
 	preserve := true
 	return &apiextv1.CustomResourceDefinition{
-		Name: "egressroutes.sandbox.garam.sh",
+		Name: "modelproviders.sandbox.garam.sh",
 		Spec: apiextv1.CustomResourceDefinitionSpec{
 			Group: sandboxGroup,
 			Scope: apiextv1.ClusterScoped,
-			Names: apiextv1.CustomResourceDefinitionNames{Kind: "EgressRoute", ListKind: "EgressRouteList",
-				Plural: "egressroutes", Singular: "egressroute"},
+			Names: apiextv1.CustomResourceDefinitionNames{Kind: "ModelProvider", ListKind: "ModelProviderList",
+				Plural: modelProviders, Singular: "modelprovider"},
 			Versions: []apiextv1.CustomResourceDefinitionVersion{{Name: "v1alpha1", Served: true, Storage: true,
 				Subresources: &apiextv1.CustomResourceSubresources{Status: &apiextv1.CustomResourceSubresourceStatus{}},
 				Schema: &apiextv1.CustomResourceValidation{OpenAPIV3Schema: &apiextv1.JSONSchemaProps{

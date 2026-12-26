@@ -42,8 +42,30 @@ type Session interface {
 	// task at a time and starts the next only once Run has returned. ctx ends when the caller stops
 	// the task or deletes the session, and Run then returns once the harness has stopped.
 	Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string)
+	// Forget removes what the workspace holds of the conversation name: the harness's records of it,
+	// the adapter's and its worktree (CONV-3). A conversation it holds nothing of is no error. The
+	// Server calls it as it calls Run, never while a task runs, and only for a session with a home.
+	Forget(ctx context.Context, conversation string) error
 	// Close ends the session, after its last Run has returned, and releases what it holds.
 	Close()
+}
+
+// settleKey keys, in the context a Run is given, what Settle calls.
+type settleKey struct{}
+
+// Settle says, from inside a Run and of ctx, its context, whether the task has its answer while Run
+// goes on. A stop that comes while it has ends Run as any stop does, and the task is reported as Run
+// returns it, not as stopped. A harness that goes on to another turn takes it back.
+func Settle(ctx context.Context, settled bool) {
+	if settle, ok := ctx.Value(settleKey{}).(func(bool)); ok {
+		settle(settled)
+	}
+}
+
+// ResultSaver is a Session that knows where its harness saves what calls answered.
+type ResultSaver interface {
+	// ResultDirs are those directories, absolute and clean (STEP-2).
+	ResultDirs() []string
 }
 
 // Config is what a Server is made of besides its harness.
@@ -74,9 +96,15 @@ type session struct {
 	// running is the running task's identifier, and stop ends its run.
 	running string
 	stop    context.CancelFunc
+	// settled is whether the running task has its answer (Settle).
+	settled bool
 	// last is closed when the most recent run has ended, so the next waits for it.
 	last   chan struct{}
 	events []v1alpha1.Event
+	// held is how many bytes of calls' inputs and outputs events hold, and forgotten how many of the
+	// oldest events hold none any more.
+	held      int
+	forgotten int
 }
 
 // New returns a Server running harness.
@@ -112,6 +140,8 @@ func (a *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.stopTask(w, p[1], p[3])
 	case len(p) == 3 && p[0] == "sessions" && p[2] == "events" && r.Method == http.MethodGet:
 		a.events(w, r, p[1])
+	case len(p) == 5 && p[0] == "sessions" && p[2] == "conversations" && p[4] == "forget" && r.Method == http.MethodPost:
+		a.forget(w, r, p[1], p[3])
 	default:
 		refuse(w, http.StatusNotFound, v1alpha1.CodeNotFound, "no operation at "+r.Method+" "+r.URL.Path)
 	}
@@ -218,6 +248,11 @@ func (a *Server) postTask(w http.ResponseWriter, r *http.Request, id string) {
 			return
 		}
 	}
+	if s.spec.Home == nil && task.Conversation != "" {
+		// Without a home the session is one conversation, which a name would be mixed into.
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, "a task names a conversation and the session has no home")
+		return
+	}
 	if earlier, ok := s.tasks[task.ID]; ok {
 		if !earlier.Same(task) {
 			refuse(w, http.StatusConflict, v1alpha1.CodeConflict, "task "+task.ID+" holds another body")
@@ -234,13 +269,51 @@ func (a *Server) postTask(w http.ResponseWriter, r *http.Request, id string) {
 	kept := task
 	kept.Environment = nil
 	s.tasks[task.ID] = kept
-	s.running = task.ID
+	s.running, s.settled = task.ID, false
 	ctx, stop := context.WithCancel(context.Background())
 	s.stop = stop
 	previous := s.last
 	s.last = make(chan struct{})
 	go a.run(ctx, s, task, previous, s.last)
 	w.WriteHeader(http.StatusAccepted)
+}
+
+// forget removes a conversation (CONV-3), in the order of the session's tasks: a task given while it
+// runs starts once it is done. It is refused while a task runs, which may be the conversation's own.
+func (a *Server) forget(w http.ResponseWriter, r *http.Request, id, conversation string) {
+	if err := v1alpha1.CheckConversation(conversation); err != nil {
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, err.Error())
+		return
+	}
+	a.mu.Lock()
+	s := a.find(w, id)
+	if s == nil {
+		a.mu.Unlock()
+		return
+	}
+	if s.running != "" {
+		refuse(w, http.StatusConflict, v1alpha1.CodeBusy, "task "+s.running+" runs")
+		a.mu.Unlock()
+		return
+	}
+	previous, done := s.last, make(chan struct{})
+	s.last = done
+	a.mu.Unlock()
+	defer close(done)
+	if previous != nil {
+		<-previous
+	}
+	if s.spec.Home == nil {
+		// No task of the session named a conversation, and it has no home that could hold one.
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if err := s.harness.Forget(r.Context(), conversation); err != nil {
+		a.cfg.Log.Error("a conversation could not be forgotten", "error", err)
+		refuse(w, http.StatusInternalServerError, v1alpha1.CodeInternal, "the conversation could not be forgotten: "+err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *Server) stopTask(w http.ResponseWriter, id, task string) {
@@ -255,9 +328,12 @@ func (a *Server) stopTask(w http.ResponseWriter, id, task string) {
 		return
 	}
 	if s.running == task {
-		s.running = ""
 		s.stop()
-		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeStopped, Reason: "stopped by the caller"})
+		// A task that has its answer ends as its Run says it did, once the harness has stopped.
+		if !s.settled {
+			s.running = ""
+			a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeStopped, Reason: "stopped by the caller"})
+		}
 	}
 	w.WriteHeader(http.StatusAccepted)
 }
@@ -282,7 +358,14 @@ func (a *Server) run(ctx context.Context, s *session, task v1alpha1.TaskRequest,
 			a.add(s, e)
 		}
 	}
-	outcome, reason := s.harness.Run(ctx, task, emit)
+	settle := func(settled bool) {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if s.running == task.ID && a.session == s {
+			s.settled = settled
+		}
+	}
+	outcome, reason := s.harness.Run(context.WithValue(ctx, settleKey{}, settle), task, emit)
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -307,11 +390,7 @@ func (a *Server) events(w http.ResponseWriter, r *http.Request, id string) {
 			a.mu.Unlock()
 			return
 		}
-		page := v1alpha1.EventPage{Events: []v1alpha1.Event{}, Next: after}
-		if after < uint64(len(s.events)) {
-			page.Events = append(page.Events, s.events[after:]...)
-			page.Next = uint64(len(s.events))
-		}
+		page := v1alpha1.PageAfter(s.events, after)
 		changed := a.changed
 		a.mu.Unlock()
 		if len(page.Events) > 0 || wait == 0 {
@@ -355,11 +434,83 @@ func (a *Server) find(w http.ResponseWriter, id string) *session {
 	return a.session
 }
 
-// add numbers e and appends it to s's events. The caller holds a.mu.
+// add appends e to s's events, numbered, as the events it is told in (STEP-3). The caller holds
+// a.mu.
 func (a *Server) add(s *session, e v1alpha1.Event) {
-	e.Seq = uint64(len(s.events)) + 1
-	s.events = append(s.events, e)
+	for _, e := range v1alpha1.Fit(e) {
+		e.Seq = uint64(len(s.events)) + 1
+		s.events = append(s.events, e)
+		s.held += heldBy(e)
+	}
+	s.forget()
 	a.wake()
+}
+
+// maxHeld bounds the calls' inputs and outputs a session keeps in memory, over all its events.
+const maxHeld = 8 << 20
+
+// heldBy is how many bytes of a call's input and output e holds.
+func heldBy(e v1alpha1.Event) int {
+	switch {
+	case e.Call != nil:
+		return len(e.Call.Input)
+	case e.Result != nil:
+		return len(e.Result.Output)
+	case e.Update != nil:
+		return len(e.Update.Input) + len(e.Update.Output)
+	}
+
+	return 0
+}
+
+// forget leaves out the oldest calls' inputs and outputs while the session holds more than maxHeld
+// of them. The events, their order and their words stay, and each says the size of what it held. An
+// event already read by a page is not changed under it: the member is replaced.
+func (s *session) forget() {
+	for ; s.held > maxHeld && s.forgotten < len(s.events); s.forgotten++ {
+		e := &s.events[s.forgotten]
+		size := heldBy(*e)
+		if size == 0 {
+			continue
+		}
+		s.held -= size
+		switch {
+		case e.Call != nil:
+			call := *e.Call
+			call.Input, call.InputBytes = nil, sizeBefore(call.Input, call.InputBytes)
+			e.Call = &call
+		case e.Result != nil:
+			result := *e.Result
+			result.Output, result.OutputCut = "", leftOut(result.Output, result.OutputCut)
+			e.Result = &result
+		default:
+			update := *e.Update
+			update.Input, update.InputBytes = nil, sizeBefore(update.Input, update.InputBytes)
+			update.Output, update.OutputCut = "", leftOut(update.Output, update.OutputCut)
+			e.Update = &update
+		}
+	}
+}
+
+// sizeBefore is the size an input had before anything of it was left out.
+func sizeBefore(input json.RawMessage, before int) int {
+	if before > 0 {
+		return before
+	}
+
+	return len(input)
+}
+
+// leftOut says that the whole of output is left out, or leaves cut as it is where there is none.
+func leftOut(output string, cut *v1alpha1.Cut) *v1alpha1.Cut {
+	switch {
+	case cut != nil:
+		return &v1alpha1.Cut{Bytes: cut.Bytes}
+	case output == "":
+		return nil
+	}
+
+	return &v1alpha1.Cut{Bytes: len(output)}
 }
 
 func (a *Server) wake() {
@@ -373,7 +524,12 @@ func (s *session) answer() v1alpha1.Session {
 		state = v1alpha1.SessionWorking
 	}
 
-	return v1alpha1.Session{ID: s.id, Spec: s.spec, State: state, Task: s.running}
+	var results []string
+	if saving, ok := s.harness.(ResultSaver); ok {
+		results = saving.ResultDirs()
+	}
+
+	return v1alpha1.Session{ID: s.id, Spec: s.spec, State: state, Task: s.running, ResultDirs: results}
 }
 
 // decode reads the body into v, refusing a member v does not name, or answers 400 and reports
@@ -396,7 +552,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 func answer(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
+	encoder := json.NewEncoder(w)
+	// A page is bounded as encoded (EVT-3), and HTML's characters would have six bytes each.
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(body)
 }
 
 func refuse(w http.ResponseWriter, status int, code v1alpha1.Code, message string) {

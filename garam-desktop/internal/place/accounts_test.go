@@ -52,3 +52,43 @@ func TestEngineAccounts_RefuseWhatThePlaceRefuses(t *testing.T) {
 	_, err = client.OrderEngineAccounts(t.Context(), harness, []string{"default"})
 	require.Error(t, err)
 }
+
+func TestUseEngineAccount_ChoosesOneAndRefusesOneThatNeedsASignIn(t *testing.T) {
+	serveOwned(t)
+	client := place.New(nil)
+	harness := reference.AccountHarness
+
+	used, err := client.UseEngineAccount(t.Context(), harness, "default")
+	require.NoError(t, err)
+	assert.True(t, used[0].InUse)
+	assert.False(t, used[1].InUse)
+
+	_, err = client.UseEngineAccount(t.Context(), harness, "second")
+	require.Error(t, err)
+}
+
+func TestAccountAuto_IsWhatWasSet(t *testing.T) {
+	serveOwned(t)
+	client := place.New(nil)
+
+	on, err := client.AccountAuto(t.Context())
+	require.NoError(t, err)
+	assert.False(t, on)
+	require.NoError(t, client.SetAccountAuto(t.Context(), true))
+	on, err = client.AccountAuto(t.Context())
+	require.NoError(t, err)
+	assert.True(t, on)
+}
+
+func TestLeftRecords_ReadsTheReferencePlaces(t *testing.T) {
+	serveOwned(t)
+	client := place.New(nil)
+
+	records, err := client.LeftRecords(t.Context(), reference.AccountHarness)
+	require.NoError(t, err)
+	require.Len(t, records, 1)
+	assert.Equal(t, 3, records[0].Unknown)
+
+	_, err = client.LeftRecords(t.Context(), "opencode")
+	require.ErrorIs(t, err, place.ErrNoAccounts)
+}

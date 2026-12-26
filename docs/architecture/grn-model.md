@@ -177,6 +177,12 @@ subject is refused rather than handed the account it names
 The prefix is what keeps the two kinds of account in disjoint spaces,
 so neither can ever resolve to the other's row.
 
+Decided, not built: a new account's identifier is drawn at random and
+neither a username nor a provider's subject is in it, so an account made
+again after a deletion is another identifier. Accounts made before keep
+theirs, and `local-` marks those alone
+([ADR-0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)).
+
 The same character rule binds every segment before `#`, the service
 and the `type` segments included. Everything before `#` is at most 512
 characters: the platform keys `text` columns by a GRN and a table by

@@ -1,85 +1,221 @@
-import { Button } from "@garam/design/ui/button";
+import {
+  SettingsButton,
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
+  SettingsSwitch,
+} from "@garam/design/settings/frame";
 
 import { DaemonSection } from "./DaemonSection";
-import { useT } from "./i18n";
+import { useFormat, useT } from "./i18n";
+import { LeftFolders } from "./LeftFolders";
 import type { Core } from "./place";
-import { useUpdates } from "./updates";
+import type { Word } from "./messages.en";
+import { packageHow, packageWhy, useChanging, useReady } from "./UpdateNotice";
+import { useUpdates, type WentBackNow } from "./updates";
+import { useVersionChange } from "./VersionChange";
 
-// Settings › This PC › Advanced: whether the app looks for a newer
+// Settings › Advanced, its updates: whether the app looks for a newer
 // release, and what it found.
 export function Advanced({
   core,
 }: {
   core: Pick<
     Core,
-    "openLink" | "daemonStatus" | "startService" | "setDeveloperMode"
+    | "openLink"
+    | "daemonStatus"
+    | "participants"
+    | "startService"
+    | "setDeveloperMode"
+    | "leftFolders"
+    | "leftFolderSize"
+    | "removeLeftFolders"
   >;
 }) {
   const t = useT();
-  const { checks, setChecks, checked, checkNow } = useUpdates();
+  const { checks, setChecks, checked, checkNow, prepared, app, daemon } =
+    useUpdates();
   const found = checked?.state === "found" ? checked.update : undefined;
+  const fromPackage =
+    !prepared || (prepared.state === "done" && !!packageWhy(prepared.update));
+  const status =
+    checked?.state === "checking"
+      ? t("advanced.checking")
+      : found && !found.current
+        ? t("advanced.devBuild")
+        : found?.current && !found.available
+          ? t("advanced.newest", { version: found.current })
+          : found?.available
+            ? t("advanced.available", {
+                latest: found.latest,
+                current: found.current,
+              })
+            : undefined;
   return (
-    <section className="flex flex-col gap-4 pt-2">
-      <h1 className="text-2xl font-bold tracking-tight">
-        {t("advanced.title")}
-      </h1>
-      <label className="flex items-center gap-2 text-sm font-medium">
-        <input
-          type="checkbox"
-          checked={checks}
-          onChange={(event) => setChecks(event.target.checked)}
-          className="size-4 accent-primary"
-        />
-        {t("advanced.checks")}
-      </label>
-      {checks && (
-        <div className="flex flex-col items-start gap-2" aria-live="polite">
-          {checked?.state === "checking" && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("advanced.checking")}
-            </p>
+    <div className="flex flex-col gap-8">
+      <SettingsSection title={t("advanced.updates")}>
+        <SettingsGroup>
+          <WentBackRow
+            of={app}
+            title="update.wentBack"
+            again="update.turnedOn"
+          />
+          <WentBackRow
+            of={daemon}
+            title="update.daemonWentBack"
+            again="update.daemonAgain"
+          />
+          <SettingsRow id="updates" title={t("advanced.checks")}>
+            <SettingsSwitch
+              label={t("advanced.checks")}
+              checked={checks}
+              onChange={setChecks}
+            />
+          </SettingsRow>
+          {checks && (
+            <SettingsRow
+              title={
+                <div aria-live="polite">
+                  {status && <p role="status">{status}</p>}
+                  {checked?.state === "failed" && (
+                    <p role="alert" className="text-xs text-danger">
+                      {t("advanced.checkFailed", { reason: checked.reason })}
+                    </p>
+                  )}
+                </div>
+              }
+              detail={
+                found?.available && (
+                  <div aria-live="polite" className="flex flex-col gap-1">
+                    <Brought />
+                    {fromPackage && (
+                      <p>
+                        {t(
+                          packageHow(found) === "update.install"
+                            ? "update.verify"
+                            : packageHow(found),
+                        )}
+                      </p>
+                    )}
+                  </div>
+                )
+              }
+              wrap
+            >
+              <div className="flex gap-2">
+                {found?.available &&
+                  fromPackage &&
+                  packageHow(found) === "update.install" && (
+                    <SettingsButton
+                      variant="default"
+                      onClick={() => core.openLink(found.downloadUrl)}
+                    >
+                      {t("advanced.download")}
+                    </SettingsButton>
+                  )}
+                <SettingsButton
+                  disabled={checked?.state === "checking"}
+                  onClick={() => checkNow()}
+                >
+                  {t("advanced.checkNow")}
+                </SettingsButton>
+              </div>
+            </SettingsRow>
           )}
-          {checked?.state === "failed" && (
-            <p role="alert" className="text-xs text-danger">
-              {t("advanced.checkFailed", { reason: checked.reason })}
-            </p>
-          )}
-          {found && !found.current && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("advanced.devBuild")}
-            </p>
-          )}
-          {found?.current && !found.available && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t("advanced.newest", { version: found.current })}
-            </p>
-          )}
-          {found?.available && (
-            <>
-              <p role="status" className="text-sm font-medium">
-                {t("advanced.available", {
-                  latest: found.latest,
-                  current: found.current,
-                })}
-              </p>
-              <Button onClick={() => core.openLink(found.downloadUrl)}>
-                {t("advanced.download")}
-              </Button>
-              <p className="max-w-prose text-xs text-muted-foreground">
-                {t("update.verify")}
-              </p>
-            </>
-          )}
-          <Button
-            variant="outline"
-            disabled={checked?.state === "checking"}
-            onClick={() => checkNow()}
-          >
-            {t("advanced.checkNow")}
-          </Button>
-        </div>
-      )}
+        </SettingsGroup>
+      </SettingsSection>
       <DaemonSection core={core} />
-    </section>
+      <LeftFolders core={core} />
+    </div>
+  );
+}
+
+// A version that did not start here, and the way to try it again.
+function WentBackRow({
+  of: { back, tryAgain },
+  title,
+  again,
+}: {
+  of: WentBackNow;
+  title: Word;
+  again: Word;
+}) {
+  const t = useT();
+  if (!back) return null;
+  return (
+    <SettingsRow
+      title={t(title, { version: back.from })}
+      detail={
+        (back.again || back.failed) && (
+          <>
+            {back.again && <p>{t(again)}</p>}
+            {back.failed && (
+              <p role="alert" className="text-danger">
+                {t("update.failed", { reason: back.failed })}
+              </p>
+            )}
+          </>
+        )
+      }
+      wrap
+    >
+      {!back.again && (
+        <SettingsButton onClick={tryAgain}>
+          {t("update.tryAgain")}
+        </SettingsButton>
+      )}
+    </SettingsRow>
+  );
+}
+
+// The version the app brought by itself, or why it brought none.
+function Brought() {
+  const t = useT();
+  const format = useFormat();
+  const ready = useReady("date");
+  const { checked, prepared } = useUpdates();
+  const { changing, change } = useVersionChange();
+  const says = useChanging();
+  if (!prepared || checked?.state !== "found") return null;
+  if (prepared.state === "preparing") return <p>{t("update.preparing")}</p>;
+  if (prepared.state === "failed")
+    return (
+      <p role="alert" className="text-danger">
+        {t("update.failed", { reason: prepared.reason })}
+      </p>
+    );
+  const { update } = prepared;
+  const reason = packageWhy(update);
+  if (reason) return <p>{t(reason)}</p>;
+  if (!update.version) return <p>{t("update.undone")}</p>;
+  return (
+    <>
+      <p>
+        {t("update.ready", { version: update.version })} {ready(update)}
+      </p>
+      <p>
+        {t("update.currentSigned", {
+          version: checked.update.current,
+          date: format.date(checked.update.currentDate, {
+            dateStyle: "medium",
+          }),
+        })}
+      </p>
+      <SettingsButton
+        className="self-start"
+        disabled={changing.at !== "none"}
+        onClick={() => change(update.version, update.asksPassword)}
+      >
+        {t("update.turnOn")}
+      </SettingsButton>
+      {says && (
+        <p
+          role={changing.at === "none" ? "alert" : "status"}
+          className={changing.at === "none" ? "text-danger" : undefined}
+        >
+          {says}
+        </p>
+      )}
+    </>
   );
 }

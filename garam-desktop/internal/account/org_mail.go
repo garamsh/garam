@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
@@ -28,19 +29,21 @@ type OrgMail struct {
 type OrgMailPage struct {
 	Mail          []OrgMail `json:"mail"`
 	NextPageToken string    `json:"nextPageToken,omitempty"`
+	// Orgs is how each organization went, where garam says.
+	Orgs []document.OrgRead `json:"orgs,omitempty"`
 }
 
 // MyOrgMail reads a page of the mail every member of an organization
 // was sent that reached the signed-in person, from every organization,
-// newest first, as many as the platform answers a page: the newest
-// page, or with the token a page answered, the page after it. Mail is
-// never nil.
-func (c *Client) MyOrgMail(ctx context.Context, pageToken string) (OrgMailPage, error) {
+// or from only alone where it names one, newest first, as many as the
+// platform answers a page: the newest page, or with the token a page
+// answered, the page after it. Mail is never nil.
+func (c *Client) MyOrgMail(ctx context.Context, only, pageToken string) (OrgMailPage, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return OrgMailPage{}, err
 	}
-	params := &platformsdk.ListMyOrgMailParams{}
+	params := &platformsdk.ListMyOrgMailParams{OnlyOrg: optionalText(only)}
 	if pageToken != "" {
 		params.PageToken = &pageToken
 	}
@@ -58,8 +61,21 @@ func (c *Client) MyOrgMail(ctx context.Context, pageToken string) (OrgMailPage, 
 			Subject: m.Subject, Body: m.Body, SentAt: m.SentAt,
 		})
 	}
+	out.Orgs = orgReads(resp.JSON200.Orgs)
 	if resp.JSON200.NextPageToken != nil {
 		out.NextPageToken = *resp.JSON200.NextPageToken
 	}
 	return out, nil
+}
+
+// orgReads is how each organization of an answer went.
+func orgReads(reads *platformsdk.OrgReads) []document.OrgRead {
+	if reads == nil {
+		return nil
+	}
+	out := make([]document.OrgRead, 0, len(*reads))
+	for _, r := range *reads {
+		out = append(out, document.OrgRead{Org: r.Org, Name: r.Name, State: string(r.State)})
+	}
+	return out
 }

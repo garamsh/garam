@@ -127,3 +127,23 @@ export function parseBotLook(text: string, botId: string): BotLook {
     ? knownBotLook(saved, botId)
     : defaultBotLook(botId);
 }
+
+/**
+ * A look as garam answers it: a slot the bot leaves empty is left out,
+ * and a name may be one this kit does not hold.
+ */
+export interface AnsweredLook {
+  color: string;
+  head?: string | null;
+  face?: string | null;
+  tool?: string | null;
+}
+
+/**
+ * The look garam answered, as this kit draws it. A slot left out is
+ * empty, where `knownBotLook` takes one from the default look.
+ */
+export function lookOfAnswer(answered: AnsweredLook, botId: string): BotLook {
+  const { color, head = null, face = null, tool = null } = answered;
+  return knownBotLook({ color, head, face, tool }, botId);
+}

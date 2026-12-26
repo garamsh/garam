@@ -1,10 +1,12 @@
 package store_test
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -48,15 +50,131 @@ func TestOpen_ClosesTheDatabaseToOthersAndMigratesOnce(t *testing.T) {
 
 	db, err = store.Open(t.Context(), path)
 	require.NoError(t, err)
-	var rows int
+	var rows, version int
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM participants").Scan(&rows))
 	assert.Equal(t, 1, rows)
-
-	_, err = db.Exec("PRAGMA user_version = 99")
+	require.NoError(t, db.QueryRow("PRAGMA user_version").Scan(&version))
+	writes, oldestReader, err := store.Form()
 	require.NoError(t, err)
+	assert.Equal(t, version, writes, "a release says which form it leaves")
+	assert.LessOrEqual(t, oldestReader, version)
+	var recorded int
+	require.NoError(t, db.QueryRow("SELECT form FROM oldest_reader").Scan(&recorded))
+	assert.Equal(t, oldestReader, recorded, "a version before reads it in the database")
 	require.NoError(t, db.Close())
-	_, err = store.Open(t.Context(), path)
-	assert.ErrorIs(t, err, store.ErrNewerSchema)
+}
+
+func TestOpen_OpensADatabaseOfANewerVersionThatThisOneReads(t *testing.T) {
+	writes, _, err := store.Form()
+	require.NoError(t, err)
+	for name, c := range map[string]struct {
+		newer string
+		opens bool
+	}{
+		"it reads it":          {fmt.Sprintf("UPDATE oldest_reader SET form = %d", writes), true},
+		"it is too old for it": {fmt.Sprintf("UPDATE oldest_reader SET form = %d", writes+1), false},
+		"nothing says so":      {"DELETE FROM oldest_reader", false},
+		"nothing can say so":   {"DROP TABLE oldest_reader", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "hub.db")
+			db, err := store.Open(t.Context(), path)
+			require.NoError(t, err)
+			_, err = db.Exec(c.newer + "; CREATE TABLE added_since (a INTEGER); PRAGMA user_version = 99")
+			require.NoError(t, err)
+			require.NoError(t, db.Close())
+
+			db, err = store.Open(t.Context(), path)
+			if !c.opens {
+				require.ErrorIs(t, err, store.ErrNewerSchema)
+				return
+			}
+			require.NoError(t, err)
+			_, err = db.Exec("INSERT INTO participants (id, kind, name, role) VALUES ('owner', 'person', 'Ada', '')")
+			require.NoError(t, err)
+			var version, oldest int
+			require.NoError(t, db.QueryRow("PRAGMA user_version").Scan(&version))
+			require.NoError(t, db.QueryRow("SELECT form FROM oldest_reader").Scan(&oldest))
+			assert.Equal(t, [2]int{99, writes}, [2]int{version, oldest}, "what the newer version says stays")
+			require.NoError(t, db.Close())
+		})
+	}
+}
+
+// TestMigrations_SaysWhichVersionsReadIt holds a migration after the
+// oldest form that still works on the database to what such a version
+// does not notice.
+func TestMigrations_SaysWhichVersionsReadIt(t *testing.T) {
+	_, oldest, err := store.Form()
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	for _, file := range files[oldest:] {
+		if _, said := mayBeRead[filepath.Base(file)]; said {
+			continue
+		}
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		for _, s := range unnoticedNot(string(statements)) {
+			t.Errorf("%s: a version of form %d may not work on what this leaves: raise oldestReader in store.go to this migration's form, or say here why it may:\n%s", file, oldest, s)
+		}
+	}
+	assert.Len(t, unnoticedNot(`CREATE TABLE a (b INTEGER);
+CREATE UNIQUE INDEX c ON a (b); -- one; more
+ALTER TABLE a ADD COLUMN d TEXT NOT NULL DEFAULT '';
+ALTER TABLE a ADD COLUMN e TEXT NOT NULL;
+ALTER TABLE a DROP COLUMN b;
+UPDATE a SET b = 1;`), 3, "control")
+}
+
+// mayBeRead are the migrations that do more, each with why the oldest
+// reader works on what it leaves.
+var mayBeRead = map[string]string{
+	"0077_organizations_followed.sql": "it writes a column and tables that version reads none of, " +
+		"and drops seat choices, which that version reads as none made",
+}
+
+// unnoticedNot are the statements that do more than add a table, an
+// index, or a column that a row may be written without.
+func unnoticedNot(statements string) []string {
+	statements = regexp.MustCompile(`--[^\n]*`).ReplaceAllString(statements, "")
+	var more []string
+	for s := range strings.SplitSeq(statements, ";") {
+		s = strings.ToUpper(strings.Join(strings.Fields(s), " "))
+		column := strings.HasPrefix(s, "ALTER TABLE") && strings.Contains(s, " ADD COLUMN ") &&
+			(!strings.Contains(s, " NOT NULL") || strings.Contains(s, " DEFAULT "))
+		if s != "" && !column && !regexp.MustCompile(`^CREATE (TABLE|(UNIQUE )?INDEX) `).MatchString(s) {
+			more = append(more, s)
+		}
+	}
+	return more
+}
+
+// TestMigrations_AreNumberedInTheOrderTheyMerged holds each new
+// migration to the number after the last. A database counts the
+// migrations it applied, so one that merges below a number an installed
+// app applied takes that one's place in the count and is never run
+// there, and the one it moved up is run twice.
+func TestMigrations_AreNumberedInTheOrderTheyMerged(t *testing.T) {
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	require.NotEmpty(t, files)
+	numbers := make([]string, 0, len(files))
+	for _, file := range files {
+		number, _, _ := strings.Cut(filepath.Base(file), "_")
+		numbers = append(numbers, number)
+	}
+
+	// Numbers no migration was released with, which none may take now.
+	unused := []int{15, 22, 23, 44}
+	var want []string
+	for n := 1; len(want) < len(files); n++ {
+		if !slices.Contains(unused, n) {
+			want = append(want, fmt.Sprintf("%04d", n))
+		}
+	}
+	assert.Equal(t, want, numbers,
+		"rename a new migration to the number after dev's last; one that skips a number merges after the pull request that has it")
 }
 
 func TestOpen_BringsADatabaseAtVersion10UpToProducts(t *testing.T) {
@@ -648,4 +766,101 @@ func TestOpen_HasTheBotsThatNamedAContainerFollowTheDefaultAndTheDefaultBeTheHos
 	assert.Empty(t, registered, "a registered bot that named a container follows the default")
 	require.NoError(t, db.QueryRow("SELECT kind FROM workspace_default").Scan(&fallback))
 	assert.Equal(t, "host-sandbox", fallback)
+}
+
+// The database is made by the migrations of the version before, so what
+// 0060 meets is that version's own schema (garam#3292).
+func TestOpen_CarriesTheApplicationsOverAndLeavesNoOwnerAsks(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0060_register_applications.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role) VALUES
+		('owner', 'person', 'Ada', ''), ('mira', 'bot', 'mira', 'Writer'), ('noor', 'bot', 'noor', 'Writer')`)
+	require.NoError(t, err)
+	offer := `{"organization":"acme","bot":"mira","name":"Painter","about":"","soul":"Paint it\u0027s asked."}`
+	_, err = db.Exec(`INSERT INTO owner_asks (seq, id, bot, question, choices, state, choice, asked_at, answered_at, offer) VALUES
+		(1, 'plain-open', 'noor', 'Go on?', 'leave,reply', 'open', '', 1, NULL, ''),
+		(2, 'plain-answered', 'noor', 'Go on?', 'leave,reply', 'answered', 'leave', 2, 20, ''),
+		(3, 'withdrawn', 'mira', 'Register Painter?', 'register,leave', 'withdrawn', '', 3, NULL, ?),
+		(5, 'answered', 'mira', 'Register Painter?', 'register,leave', 'answered', 'register', 5, 50, ?),
+		(9, 'open', 'mira', 'Register Painter?', 'register,leave', 'open', '', 9, NULL, ?)`, offer, offer, offer)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state) VALUES
+		('m1', 'chat', 'owner', 'mira', 'start', 1, 'sent')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO grant_requests VALUES
+		('r1', 'mira', 'tool.call', 'linear', 'open', 1), ('r2', 'mira', 'secret.use', 'key', 'refused', 2)`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	type application struct {
+		Seq                                    int
+		ID, Bot, Question, Offer, State, Taken string
+		Asked                                  int
+		Answered                               sql.NullInt64
+	}
+	rows, err := db.Query(`SELECT seq, id, bot, question, offer, state, choice, asked_at, answered_at
+		FROM register_applications ORDER BY seq`)
+	require.NoError(t, err)
+	defer func() { _ = rows.Close() }()
+	var kept []application
+	for rows.Next() {
+		var a application
+		require.NoError(t, rows.Scan(&a.Seq, &a.ID, &a.Bot, &a.Question, &a.Offer, &a.State, &a.Taken, &a.Asked, &a.Answered))
+		kept = append(kept, a)
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, []application{
+		{3, "withdrawn", "mira", "Register Painter?", offer, "withdrawn", "", 3, sql.NullInt64{}},
+		{5, "answered", "mira", "Register Painter?", offer, "answered", "register", 5, sql.NullInt64{Int64: 50, Valid: true}},
+		{9, "open", "mira", "Register Painter?", offer, "open", "", 9, sql.NullInt64{}},
+	}, kept)
+
+	var tables int
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name LIKE 'owner_asks%'").Scan(&tables))
+	assert.Zero(t, tables)
+	var requests string
+	require.NoError(t, db.QueryRow(`SELECT group_concat(id || ' ' || principal || ' ' || action || ' ' || resource || ' ' || state || ' ' || asked_at, ', ')
+		FROM (SELECT * FROM grant_requests ORDER BY id)`).Scan(&requests))
+	assert.Equal(t, "r1 mira tool.call linear open 1, r2 mira secret.use key refused 2", requests)
+	var own int
+	require.NoError(t, db.QueryRow("SELECT own FROM messages WHERE id = 'm1'").Scan(&own))
+	assert.Zero(t, own, "a message of before is not marked as the owner's own")
+}
+
+func TestOpen_EmptiesTheLogAnAppLeftWithoutClosing(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "hub.db")
+	left, err := store.Open(ctx, path)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, left.Close()) })
+	_, err = left.ExecContext(ctx, "CREATE TABLE written (x)")
+	require.NoError(t, err)
+	log, err := os.Stat(path + "-wal")
+	require.NoError(t, err)
+	require.NotZero(t, log.Size())
+
+	db, err := store.Open(ctx, path)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, db.Close()) })
+
+	log, err = os.Stat(path + "-wal")
+	require.NoError(t, err)
+	assert.Zero(t, log.Size())
 }

@@ -44,3 +44,15 @@ func TestMessageStart_ATaskOfNoMessageOrOfOneNotHeldKeepsNothing(t *testing.T) {
 	_, err := s.Message("mira", "stray")
 	assert.ErrorIs(t, err, ErrNotFound, "a start makes no record of a message no one gave")
 }
+
+func TestStopMessage_ForgetsTheVariablesOfAMessageItEnds(t *testing.T) {
+	s, _, _, _, _ := accountPlace(t)
+	_, err := s.GiveMessage("mira", "m1", "review", map[string]string{"TOKEN": "value"}, nil, false)
+	require.NoError(t, err)
+	require.NotEmpty(t, s.environments)
+
+	_, err = s.StopMessage("mira", "m1")
+
+	require.NoError(t, err)
+	assert.Empty(t, s.environments)
+}

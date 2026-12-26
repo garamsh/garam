@@ -5,6 +5,14 @@ ConfigMap names are its flags' defaults, which the manager's flags name too.
 {{- define "garam-connector.serviceName" -}}garam-connector{{- end -}}
 {{- define "garam-connector.identitySecret" -}}garam-connector-identity{{- end -}}
 {{- define "garam-connector.trustConfigMap" -}}garam-connector-trust{{- end -}}
+{{- define "garam-connector.certificateSecret" -}}garam-connector-bot-token{{- end -}}
+{{/* The Secrets the key pins are kept in, as a JSON list, divided by Bot (ADR 0131). Another number begins
+every pin again, which refuses the credentials issued before it. */}}
+{{- define "garam-connector.keyPinsSecrets" -}}
+{{- $names := list -}}
+{{- range $i := until 16 }}{{ $names = append $names (printf "garam-connector-key-pins-%d" $i) }}{{ end -}}
+{{- toJson $names -}}
+{{- end -}}
 {{- define "garam-connector.claimName" -}}garam-connector-claim{{- end -}}
 {{- define "garam-connector.audience" -}}garam-connector{{- end -}}
 {{- define "garam-connector.botTokenPort" -}}8443{{- end -}}
@@ -14,6 +22,9 @@ ConfigMap names are its flags' defaults, which the manager's flags name too.
 {{- define "garam-connector.toolProxyServingSecret" -}}garam-tool-proxy-serving{{- end -}}
 {{- define "garam-connector.toolProxyTrustConfigMap" -}}garam-tool-proxy-trust{{- end -}}
 {{- define "garam-connector.toolProxyAudience" -}}garam-tool-proxy{{- end -}}
+{{/* The connector's port the tool proxy relays the declared bots' task tools to (interface 8's CTRL-4),
+which the chart serves where garam and the tool proxy are both on. */}}
+{{- define "garam-connector.toolRelayPort" -}}8445{{- end -}}
 {{- define "garam-connector.toolProxyPort" -}}8443{{- end -}}
 {{- define "garam-connector.toolProxyIssuePort" -}}8444{{- end -}}
 {{/* The label the Pod provider gives every workspace Pod (pkg/podworkspace). */}}
@@ -115,6 +126,16 @@ capabilities:
 
 
 {{/*
+readModelProviders answers "true" where the connector reads the cluster's ModelProviders:
+connector.readModelProviders, with garam on and the agent-sandbox place on, whose workspaces alone use one.
+*/}}
+{{- define "garam-connector.readModelProviders" -}}
+{{- if and .Values.connector.readModelProviders .Values.workspaces.agentSandbox.namespace (include "garam-connector.garamOn" .) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
 garamOn answers "true" where the connector connects to garam: connector.garamURL and
 connector.garamRoot.configMap are set together. Neither set, garam is off: the connector registers
 nothing and reaches no garam (ADR 0099 decision 3), so a proxy to garam is refused.
@@ -179,6 +200,25 @@ refuses the old workspaces.<provider>.modelGatewayURL, which a render would othe
 true
 {{- else if and .Values.connector.enabled (or .Values.images.workspaceHelper .Values.images.agents $w.pod.egressLLMURL $w.pod.toolProxyURL $w.pod.egress $w.agentSandbox.namespace $w.agentSandbox.egressLLMURL $w.agentSandbox.toolProxyURL) -}}
 {{- fail "images.workspaceHelper, images.agents, workspaces.pod or workspaces.agentSandbox is set without workspaces.namespace" -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+workspaceProvider is the provider new workspaces are made at: workspaces.provider, or the Pod provider
+where it is the only one that is on.
+*/}}
+{{- define "garam-connector.workspaceProvider" -}}
+{{- $w := .Values.workspaces -}}
+{{- if and (eq $w.provider "agent-sandbox") (not $w.agentSandbox.namespace) -}}
+{{- fail "workspaces.provider is agent-sandbox without workspaces.agentSandbox.namespace" -}}
+{{- else if has $w.provider (list "pod" "agent-sandbox") -}}
+{{- $w.provider -}}
+{{- else if $w.provider -}}
+{{- fail (printf "workspaces.provider %q is neither pod nor agent-sandbox" $w.provider) -}}
+{{- else if $w.agentSandbox.namespace -}}
+{{- fail "workspaces.provider is required where workspaces.agentSandbox.namespace is set: pod or agent-sandbox" -}}
+{{- else -}}
+pod
 {{- end -}}
 {{- end -}}
 
@@ -410,4 +450,53 @@ a gateway mounts it, and not the release namespace, whose gateway reads the trus
 {{- end -}}
 {{- end -}}
 {{- $out | uniq | toJson -}}
+{{- end -}}
+
+{{/*
+garam-connector.workloadProof is --workload-proof: how the connector proves its workload to garam at the
+delegation exchange, kubernetes (a projected ServiceAccount token) or spiffe (a JWT-SVID).
+*/}}
+{{- define "garam-connector.workloadProof" -}}
+{{- $method := .Values.connector.workloadIdentity.method | default "kubernetes" -}}
+{{- if not (has $method (list "kubernetes" "spiffe")) -}}
+{{- fail (printf "connector.workloadIdentity.method is %s, and must be kubernetes or spiffe" $method) -}}
+{{- end -}}
+{{- $method -}}
+{{- end -}}
+
+{{/*
+garam-connector.workloadAudience is the audience of the projected ServiceAccount token: garam's token
+endpoint, which a workload proof names (cluster-connection WID-5). Unset, it is the machine origin's.
+*/}}
+{{- define "garam-connector.workloadAudience" -}}
+{{- $c := .Values.connector -}}
+{{- if $c.workloadIdentity.audience -}}
+{{- $c.workloadIdentity.audience -}}
+{{- else if $c.garamMachine.origin -}}
+{{- printf "%s/oauth/token" $c.garamMachine.origin -}}
+{{- else -}}
+{{- fail "connector.workloadIdentity.audience is required where garam is on and connector.garamMachine.origin is unset: it is garam's token endpoint" -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+garam-connector.workloadIdentityDir is where the workload proof is mounted.
+*/}}
+{{- define "garam-connector.workloadIdentityDir" -}}
+{{- if eq (include "garam-connector.workloadProof" .) "spiffe" -}}
+{{- .Values.connector.workloadIdentity.spiffe.mountPath -}}
+{{- else -}}
+/var/run/secrets/garam/workload-identity
+{{- end -}}
+{{- end -}}
+
+{{/*
+garam-connector.workloadProofFile is --workload-proof-file.
+*/}}
+{{- define "garam-connector.workloadProofFile" -}}
+{{- if eq (include "garam-connector.workloadProof" .) "spiffe" -}}
+{{- printf "%s/%s" .Values.connector.workloadIdentity.spiffe.mountPath .Values.connector.workloadIdentity.spiffe.tokenFile -}}
+{{- else -}}
+{{- include "garam-connector.workloadIdentityDir" . }}/token
+{{- end -}}
 {{- end -}}

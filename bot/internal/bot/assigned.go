@@ -1,8 +1,11 @@
 package bot
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -93,17 +96,25 @@ func (s *service) assigned(ctx context.Context) error {
 }
 
 // hostedPart gives a part what only a host of an assignment has: its name in Garam-Bot, the place's
-// pc fact (PLACE-1), and the bot's reports and drain flag.
+// pc fact (PLACE-1), and the bot's reports, drain flag and wake.
 func hostedPart(reports *reports, pc func() bool) func(*service, *v1alpha1.Bot) {
 	return func(part *service, bot *v1alpha1.Bot) {
 		member := reports.member(bot.Name)
 		part.botHeader, part.userLogin = bot.Name, pc()
 		part.available = member.available
 		part.options.TaskHooks = func(BotRef) (TaskReporter, *Drain) { return member, member.drain }
+		part.options.Wake = &member.wake
+		part.options.Stops = &member.stops
+		part.options.Credentials = reports.client.credentials
 		part.options.Environments = func(BotRef) EnvironmentSource {
 			return messageEnvironments{client: reports.client, bot: bot.Name}
 		}
 		part.options.Files = func(BotRef) FileSource { return messageFiles{client: reports.client, bot: bot.Name} }
+		part.options.Suggestions = func(BotRef) func(context.Context, string, string) error {
+			return func(ctx context.Context, message, text string) error {
+				return reports.client.put(ctx, suggestionPath(bot.Name, message), hosting.Suggestion{Text: text})
+			}
+		}
 	}
 }
 
@@ -137,7 +148,7 @@ func poll(ctx context.Context, client *hostingClient, o Options, assignments cha
 }
 
 // assign starts, stops and restarts parts to match the assignment (ASSIGN-3). A part is restarted
-// where its `bot` or `binding` changed, and a change of `drain` reaches it as it runs.
+// where its `bot` or `binding` changed, and a change of `drain`, `resume` or `wake` reaches it as it runs (ASSIGN-4).
 func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *reports) {
 	o := h.options
 	h.mu.Lock()
@@ -150,11 +161,17 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		name       string
 		generation int64
 		drain      bool
+		resume     string
+		wake       int64
+		stops      []string
 		binding    json.RawMessage
 	}
 	want := map[string]wanted{}
 	claimed := map[string]string{}
 	for i, b := range a.Bots {
+		if a.PC {
+			b.Bot = withoutClasses(b.Bot)
+		}
 		// The name and generation are read apart from the Bot, so one that is refused is still
 		// reported under them.
 		var head struct {
@@ -170,7 +187,7 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		}
 		v := h.judge(file, b.Bot, claimed)
 		v.key = a.Namespace + "\n" + canonical(b.Bot) + "\n" + canonical(b.Binding)
-		w := wanted{verdict: v, generation: head.Metadata.Generation, drain: b.Drain, binding: b.Binding}
+		w := wanted{verdict: v, generation: head.Metadata.Generation, drain: b.Drain, resume: b.Resume, wake: b.Wake, stops: b.StopMessages, binding: b.Binding}
 		if validBotName(file) == nil {
 			w.name = file
 		}
@@ -190,7 +207,10 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		// The flag is set before a part starts, so one that starts draining takes no message
 		// (DRAIN-1).
 		if w.name != "" {
+			reports.member(w.name).drain.Resume(w.resume)
 			reports.member(w.name).drain.Set(w.drain)
+			reports.member(w.name).wake.Set(w.wake)
+			reports.member(w.name).stops.Set(w.stops)
 		}
 		sl, present := h.slots[file]
 		if present && sl.key == w.key {
@@ -198,6 +218,10 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		}
 		if present {
 			h.stopLocked(sl)
+			// The Bot's next part takes the message in hand again, unless there is none to take any.
+			if w.name != "" && (w.bot == nil || w.drain && w.resume == "") {
+				reports.member(w.name).cancel()
+			}
 		}
 		sl = &slot{key: w.key, binding: w.binding, HostSlot: HostSlot{File: file, Name: w.name, Generation: w.generation, Since: o.Now()}}
 		h.slots[file] = sl
@@ -213,6 +237,30 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		h.failed(w.name, w.generation, Reason(AvailabilityStarting), "")
 		h.startLocked(ctx, sl, w.bot)
 	}
+}
+
+// withoutClasses is the Bot raw with no `template.class`, which a PC's daemon of a release up to 0.1.5 still
+// gives a host of a later one and interface 1 has no more: the daemon makes the workspace, so the host has no
+// use for it. Everything else raw states is left for judge to read.
+func withoutClasses(raw json.RawMessage) json.RawMessage {
+	var bot map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&bot); err != nil {
+		return raw
+	}
+	spec, _ := bot["spec"].(map[string]any)
+	workspaces, _ := spec["workspaces"].([]any)
+	for _, w := range workspaces {
+		attachment, _ := w.(map[string]any)
+		template, _ := attachment["template"].(map[string]any)
+		delete(template, "class")
+	}
+	encoded, err := json.Marshal(bot)
+	if err != nil {
+		return raw
+	}
+	return encoded
 }
 
 // canonical is raw with its members in one order, so a rewriting that changes nothing restarts nothing.
@@ -255,6 +303,9 @@ func (m messageEnvironments) Environment(ctx context.Context, message string) (m
 	var refused *hostingRefusal
 	if errors.As(err, &refused) && refused.status == http.StatusNotFound {
 		return nil, nil
+	}
+	if errors.As(err, &refused) && refused.code == hosting.CodeMessageDone {
+		return nil, ErrMessageDone
 	}
 	if err != nil {
 		return nil, err
@@ -313,6 +364,11 @@ func filesPath(bot, message string) string {
 	return hosting.BotsPath + url.PathEscape(bot) + hosting.MessagesSegment + url.PathEscape(message) + hosting.FilesSuffix
 }
 
+// suggestionPath is the path of the suggestion of the bot's message.
+func suggestionPath(bot, message string) string {
+	return hosting.BotsPath + url.PathEscape(bot) + hosting.MessagesSegment + url.PathEscape(message) + hosting.SuggestionSuffix
+}
+
 // environmentPath is the path of the environment of the bot's message.
 func environmentPath(bot, message string) string {
 	return hosting.BotsPath + url.PathEscape(bot) + hosting.MessagesSegment + url.PathEscape(message) + hosting.EnvironmentSuffix
@@ -325,8 +381,11 @@ func availabilityPath(bot string) string {
 // newTaskID is a DNS label new for each task (TASK-1).
 func newTaskID() string { return "t-" + strings.ToLower(rand.Text()) }
 
-// newItemID is a new identifier of an item, a DNS label (interface 9's ITEM-1).
-func newItemID() string { return "i-" + strings.ToLower(rand.Text()) }
+// itemID is the identifier of the item called id among those of the task of, a DNS label (interface 9's ITEM-1).
+func itemID(of, id string) string {
+	sum := sha256.Sum256([]byte(of + "\n" + id))
+	return "i-" + hex.EncodeToString(sum[:16])
+}
 
 func links(from []TaskLink) []daemon.Link {
 	var to []daemon.Link

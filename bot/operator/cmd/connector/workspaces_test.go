@@ -24,11 +24,14 @@ import (
 	k8stesting "k8s.io/client-go/testing"
 
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
-	"github.com/garamsh/garam/bot/operator/internal/egressroute"
+	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
+	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
 	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
+	"github.com/garamsh/garam/bot/operator/internal/usage"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 	"github.com/garamsh/garam/bot/pkg/sandboxworkspace"
 )
@@ -45,6 +48,8 @@ const (
 	toolProxyURL = "https://tools.invalid"
 	// defaultAccount is the ServiceAccount every namespace is given.
 	defaultAccount = "default"
+	// defaultSize is the memory and the disk of a workspace whose Bot names none.
+	defaultSize = "2Gi"
 )
 
 func TestAgentImages_TakesEachHarnessOnceAndEachImageByDigest(t *testing.T) {
@@ -125,6 +130,7 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 	complete := workspaceOptions{
 		namespace: workspaces, helperImage: "registry.invalid/helper@sha256:" + digest,
 		podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL,
+		defaultCPU: "1", defaultMemory: defaultSize, defaultDisk: defaultSize,
 	}
 	// Every namespace has its default ServiceAccount, so a refusal is the option's alone.
 	accounts := func() kubernetes.Interface {
@@ -169,6 +175,17 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 		{"no egress LLM URL", func(o *workspaceOptions) { o.podEgressLLMURL = "" }},
 		{"no tool proxy", func(o *workspaceOptions) { o.podToolProxyURL = "" }},
 		{"an agent image not by digest", func(o *workspaceOptions) { o.agentImages = stringList{"claude-code=agent"} }},
+		{"a harness context that is none of them", func(o *workspaceOptions) { o.harnessContext = "lean" }},
+		{"a provider that is none of them", func(o *workspaceOptions) { o.provider = "machine" }},
+		{"the agent-sandbox provider without its namespace",
+			func(o *workspaceOptions) { o.provider = sandboxworkspace.Name }},
+		{"both places and no provider named", func(o *workspaceOptions) {
+			*o = withSandboxes(*o)
+			o.provider = ""
+		}},
+		{"a default CPU of none", func(o *workspaceOptions) { o.defaultCPU = "0" }},
+		{"a default memory that does not parse", func(o *workspaceOptions) { o.defaultMemory = "much" }},
+		{"no default disk", func(o *workspaceOptions) { o.defaultDisk = "" }},
 		{"egress that does not parse", func(o *workspaceOptions) { o.podEgress = "anywhere" }},
 		{"an agent-sandbox URL without its namespace", func(o *workspaceOptions) { o.sandboxEgressLLMURL = gatewayURL }},
 		{"an agent-sandbox flag without its namespace", func(o *workspaceOptions) {
@@ -194,6 +211,14 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 			*o = withSandboxes(*o)
 			o.sandboxToolProxyURL = ""
 		}},
+		{"agent-sandbox with a data volume that is neither claim nor none", func(o *workspaceOptions) {
+			*o = withSandboxes(*o)
+			o.sandboxDataVolume = "volume"
+		}},
+		{"agent-sandbox with a StorageClass and no claim to hold it", func(o *workspaceOptions) {
+			*o = withSandboxes(*o)
+			o.sandboxDataVolume, o.sandboxStorageClass = "none", "keeps-files"
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -212,27 +237,49 @@ func TestPlacesOf_GivesTheAgentSandboxPlaceAloneAModelIssuer(t *testing.T) {
 		sandboxEgressLLMURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
 	}
 
-	routes := egressroute.Reader{}
-	places, err := placesOf(with, workspaceEnv{routes: routes}, nil, nil, sandboxStub{})
+	providers := modelprovider.Reader{}
+	places, err := placesOf(with, workspaceEnv{providers: providers}, nil, nil, sandboxStub{})
 	require.NoError(t, err)
 	pod := places["pod"]
 	assert.Equal(t, gatewayURL, pod.ModelURL)
 	assert.Nil(t, pod.Model, "the Pod place's workspaces leave by no egress gateway, so it binds no route (bot ADR 0096)")
 	assert.Nil(t, pod.Tools, "no place has a tool issuer before the tool proxy (G6)")
 	sandboxes, ok := places[sandboxworkspace.Name]
-	require.True(t, ok, "a WorkspaceClass's spec.provider names the place agent-sandbox")
+	require.True(t, ok, "--workspace-provider names the place agent-sandbox")
 	assert.Equal(t, sandboxStub{}, sandboxes.Provider)
 	assert.Equal(t, sandboxGatewayURL, sandboxes.ModelURL)
 	assert.Equal(t, sandboxToolsURL, sandboxes.ToolProxyURL)
 	assert.Empty(t, sandboxes.Egress, "its provider refuses every egress rule")
-	assert.Equal(t, egressroute.Issuer{Routes: routes}, sandboxes.Model,
-		"it binds the cluster's routes its Bots name (operator ADR 0120)")
+	issuer := modelprovider.Issuer{Providers: providers}
+	assert.Equal(t, issuer, sandboxes.Model, "it binds the model providers its Bots name (operator ADR 0120)")
+	assert.Equal(t, issuer, sandboxes.Providers, "no service takes the name of a model provider")
 	assert.Nil(t, sandboxes.Tools)
 
 	without, err := placesOf(workspaceOptions{podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL},
 		workspaceEnv{}, nil, nil, nil)
 	require.NoError(t, err)
 	assert.NotContains(t, without, sandboxworkspace.Name, "without its provider there is no agent-sandbox place")
+}
+
+// Every place tells its workspaces the flag's harness context, and tells them nothing where it is full.
+func TestPlacesOf_GivesEveryPlaceTheHarnessContextAndNoneWhereItIsFull(t *testing.T) {
+	o := workspaceOptions{
+		podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL,
+		sandboxEgressLLMURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
+		harnessContext: harnesscontext.Search,
+	}
+
+	searching, err := placesOf(o, workspaceEnv{}, nil, nil, sandboxStub{})
+	require.NoError(t, err)
+	o.harnessContext = harnesscontext.Full
+	full, err := placesOf(o, workspaceEnv{}, nil, nil, sandboxStub{})
+	require.NoError(t, err)
+
+	require.Len(t, searching, 2)
+	for name, place := range searching {
+		assert.Equal(t, harnesscontext.Search, place.HarnessContext, name)
+		assert.Empty(t, full[name].HarnessContext, name)
+	}
 }
 
 // sandboxStub is the agent-sandbox provider, which building the places calls nothing of.
@@ -246,8 +293,9 @@ const (
 
 // withSandboxes is o with the agent-sandbox place on, in a namespace of its own.
 func withSandboxes(o workspaceOptions) workspaceOptions {
-	o.sandboxNamespace, o.sandboxRuntimeClass = "garam-sandboxes", "test-runtime-class"
+	o.sandboxNamespace, o.sandboxRuntimeClass = "garam-sandboxes", testRuntimeClass
 	o.sandboxEgressLLMURL, o.sandboxToolProxyURL = sandboxGatewayURL, sandboxToolsURL
+	o.provider = sandboxworkspace.Name
 	return o
 }
 
@@ -269,9 +317,6 @@ func (placeStub) Bot(context.Context, workspaceaccess.Bot) (workspaceaccess.Decl
 }
 func (placeStub) UID(context.Context, workspaceaccess.Bot) (string, bool, error) {
 	return "", false, nil
-}
-func (placeStub) Class(context.Context, string, string) (workspaceaccess.Class, bool, error) {
-	return workspaceaccess.Class{}, false, nil
 }
 
 func TestUnmountDefaultToken_StopsTheDefaultServiceAccountMountingItsToken(t *testing.T) {
@@ -369,7 +414,14 @@ func TestPlacesOf_GivesThePodPlaceTheChartsToolProxyAsItsToolIssuerWhereItsFlags
 	assert.Equal(t, []workspaceaccess.PlaceTool{{Name: "deploy", Audience: "deploy.example.com"}}, held,
 		"the Bots' tools are read from their catalogs' namespace")
 	assert.Nil(t, places[sandboxworkspace.Name].Tools,
-		"the agent-sandbox place has no tool issuer, so the credential never leaves the chart")
+		"a tool proxy of the installer's own is sent no credential of the chart's proxy's audience (ADR 0125)")
+
+	same := with
+	same.sandboxToolProxyURL = toolProxyURL
+	places, err = placesOf(same, env, nil, nil, sandboxStub{})
+	require.NoError(t, err)
+	assert.Same(t, places["pod"].Tools, places[sandboxworkspace.Name].Tools,
+		"where the chart's proxy is the agent-sandbox place's too, one issuer serves both (ADR 0125)")
 
 	for name, change := range map[string]func(*workspaceOptions){
 		"no credential":           func(o *workspaceOptions) { o.toolCredentialFile = "" },
@@ -400,24 +452,52 @@ func TestPlaceAudiences_AreTheSharedSetOfInterface7sTheBotTokenServersAndTheAPIS
 	assert.Equal(t, ownaudience.Of(workspaceaccess.DefaultAudience, bottoken.DefaultAudience, o.apiAudiences), audiences)
 }
 
+func TestServiceAudiences_AreThePlacesGaramsAndEveryOtherEndpointsAndReachTheWorkspaceAccess(t *testing.T) {
+	o := options{
+		botTokenAudience: bottoken.DefaultAudience, garamAudience: "https://garam.example/api",
+		tokenBrokerAudience: tokenbroker.DefaultAudience, usageAudience: usage.DefaultAudience,
+		workspaces: workspaceOptions{
+			audience: workspaceaccess.DefaultAudience, apiAudiences: stringList{"extra-issuer"},
+			sandboxNodeAudience: nodeAudience,
+		},
+	}
+
+	got := serviceAudiences(o)
+
+	assert.ElementsMatch(t, []string{
+		workspaceaccess.DefaultAudience, bottoken.DefaultAudience, "garam-tool-proxy", "extra-issuer",
+		"https://garam.example/api", tokenbroker.DefaultAudience, usage.DefaultAudience, nodeAudience,
+	}, got)
+	assert.Equal(t, got, accessConfig(o.workspaces, workspaceEnv{serviceAudiences: got}).ServiceAudiences)
+
+	o.garamAudience, o.workspaces.sandboxNodeAudience = "", ""
+	assert.NotContains(t, serviceAudiences(o), "", "garam and the node API off")
+}
+
 func TestAnnouncedRuntimeClass_IsTheSandboxPlacesAndNoneWhereThePlaceIsOff(t *testing.T) {
 	on := workspaceOptions{sandboxNamespace: "sandboxes", sandboxRuntimeClass: "sandbox-class"}
 	assert.Equal(t, "sandbox-class", on.announcedRuntimeClass())
 	assert.Empty(t, workspaceOptions{sandboxRuntimeClass: "sandbox-class"}.announcedRuntimeClass(), "the place is off")
 }
 
+const (
+	egressProxy = "http://10.77.255.1:3128"
+	toolProxy   = "https://garam-tool-proxy.tools.svc"
+)
+
 func TestPlacesOf_GivesTheAgentSandboxPlaceTheEgressProxyAndTheToolProxysHost(t *testing.T) {
 	tests := []struct {
 		name, toolURL, proxyURL, host string
 		ok                            bool
 	}{
-		{"a Service on 443", "https://garam-tool-proxy.tools.svc", "http://10.77.255.1:3128", "garam-tool-proxy.tools.svc:443", true},
-		{"a named port", "https://garam-tool-proxy.tools.svc:8443", "http://10.77.255.1:3128", "garam-tool-proxy.tools.svc:8443", true},
-		{"a proxy of no port", "https://garam-tool-proxy.tools.svc", "http://10.77.255.1", "", false},
-		{"a proxy with a credential", "https://garam-tool-proxy.tools.svc", "http://u:p@10.77.255.1:3128", "", false},
-		{"a tool proxy over http", "http://garam-tool-proxy.tools.svc", "http://10.77.255.1:3128", "", false},
-		{"a tool proxy of an upper-case name", "https://Tools.Example", "http://10.77.255.1:3128", "", false},
-		{"a tool proxy of an address", "https://10.0.0.1", "http://10.77.255.1:3128", "", false},
+		{"a Service on 443", toolProxy, egressProxy, "garam-tool-proxy.tools.svc:443", true},
+		{"a named port", "https://garam-tool-proxy.tools.svc:8443", egressProxy,
+			"garam-tool-proxy.tools.svc:8443", true},
+		{"a proxy of no port", toolProxy, "http://10.77.255.1", "", false},
+		{"a proxy with a credential", toolProxy, "http://u:p@10.77.255.1:3128", "", false},
+		{"a tool proxy over http", "http://garam-tool-proxy.tools.svc", egressProxy, "", false},
+		{"a tool proxy of an upper-case name", "https://Tools.Example", egressProxy, "", false},
+		{"a tool proxy of an address", "https://10.0.0.1", egressProxy, "", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

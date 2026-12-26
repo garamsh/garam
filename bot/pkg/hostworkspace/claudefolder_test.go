@@ -17,55 +17,12 @@ import (
 func aClaudePlace(t *testing.T) *Provider {
 	t.Helper()
 	root := t.TempDir()
-	login, accounts := filepath.Join(root, "login"), filepath.Join(root, "accounts")
-	require.NoError(t, os.MkdirAll(login, 0o700))
-	require.NoError(t, os.MkdirAll(filepath.Join(accounts, "second"), 0o700))
-
-	return &Provider{cfg: Config{StateDir: t.TempDir(), RuntimeDir: t.TempDir(), Place: "pc", Entrypoint: []string{"/claude-adapter"}, LoginDir: login, ClaudeAccounts: accounts}}
-}
-
-func TestClaudeFolder_AWorkspaceSeesOnlyTheFolderOfTheAccountItsLabelNames(t *testing.T) {
-	p := aClaudePlace(t)
-	spec := func(account string) v1alpha1.Spec {
-		return v1alpha1.Spec{Labels: map[string]string{LabelAccount: account}}
+	logins := filepath.Join(root, "logins")
+	for _, account := range []string{DefaultAccount, "second"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(logins, ClaudeHarness, account), 0o700))
 	}
 
-	target := filepath.Join(homePath, ".claude")
-	def := p.sandbox("w", spec(DefaultAccount), p.layout("w", false))
-	require.NoError(t, def.err)
-	assert.Equal(t, []string{"--bind", p.cfg.LoginDir, target}, def.binds[:3])
-	assert.NotContains(t, def.environment(), "CLAUDE_CONFIG_DIR", "the engine finds its login where it looks when the person runs it")
-
-	second := p.sandbox("w", spec("second"), p.layout("w", false))
-	require.NoError(t, second.err)
-	assert.Equal(t, []string{"--bind", filepath.Join(p.cfg.ClaudeAccounts, "second"), target}, second.binds[:3])
-	assert.NotContains(t, second.binds, p.cfg.LoginDir, "no other folder of the place is in view")
-	assert.NotContains(t, second.environment(), "CLAUDE_CODE_OAUTH_TOKEN")
-}
-
-func TestClaudeFolder_RefusesAnAccountThePlaceDoesNotKeep(t *testing.T) {
-	p := aClaudePlace(t)
-	for _, id := range []string{"../login", "a.b", "missing"} {
-		_, err := p.claudeAccountFolder(id)
-		assert.Error(t, err, id)
-	}
-	p.cfg.LoginDir = ""
-	_, err := p.claudeAccountFolder(DefaultAccount)
-	assert.Error(t, err, "a place with accounts only has no default folder")
-}
-
-func TestNew_TakesAccountsWithoutADefaultFolder(t *testing.T) {
-	cfg := Config{Place: "pc", StateDir: t.TempDir(), RuntimeDir: shortDir(t), Entrypoint: []string{"/a"}, ClaudeAccounts: t.TempDir()}
-	_, err := New(cfg)
-	assert.NotContains(t, errString(err), "accounts folder")
-}
-
-func errString(err error) string {
-	if err == nil {
-		return ""
-	}
-
-	return err.Error()
+	return &Provider{cfg: Config{StateDir: t.TempDir(), RuntimeDir: t.TempDir(), Place: "pc", Entrypoint: []string{"/claude-adapter"}, Logins: logins}}
 }
 
 func TestSwitchAccount_MovesTheClaudeWorkspacesOfTheBotToTheNextFolderAndStopsThem(t *testing.T) {
@@ -73,7 +30,7 @@ func TestSwitchAccount_MovesTheClaudeWorkspacesOfTheBotToTheNextFolderAndStopsTh
 	p.log = slog.New(slog.DiscardHandler)
 	p.live = map[v1alpha1.Name]*process{}
 	save := func(name v1alpha1.Name, bot, account string) {
-		labels := map[string]string{labelBotName: bot}
+		labels := map[string]string{LabelBotName: bot}
 		if account != "" {
 			labels[LabelAccount] = account
 		}
@@ -105,6 +62,92 @@ func TestSwitchAccount_MovesTheClaudeWorkspacesOfTheBotToTheNextFolderAndStopsTh
 
 func TestSandbox_AFolderThatIsGoneIsAnErrorAndNoBindIsSkipped(t *testing.T) {
 	p := aClaudePlace(t)
-	sb := p.sandbox("w", v1alpha1.Spec{Labels: map[string]string{LabelAccount: "missing"}}, p.layout("w", false))
+	sb := p.sandbox("w", v1alpha1.Spec{Labels: map[string]string{LabelAccount: "missing"}}, p.layout("w", false), p.release())
 	assert.Error(t, sb.err)
+}
+
+// aClaudeCommand makes an executable file and a link to it, as Claude Code's installer leaves them,
+// and answers the link and the file.
+func aClaudeCommand(t *testing.T) (link, file string) {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	file, link = filepath.Join(root, "versions", "1.0.0"), filepath.Join(root, "bin", "claude")
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	require.NoError(t, os.MkdirAll(filepath.Dir(link), 0o700))
+	require.NoError(t, os.WriteFile(file, []byte("#!/bin/sh\n"), 0o700))
+	require.NoError(t, os.Symlink(file, link))
+
+	return link, file
+}
+
+func TestSandbox_RunsThePersonsOwnClaudeWhereTheSystemHoldsNone(t *testing.T) {
+	p := aClaudePlace(t)
+	link, file := aClaudeCommand(t)
+	p.cfg.ClaudeCommand, p.commandPath = link, t.TempDir()
+	p.cfg.Engines = map[string]Engine{"codex": {Entrypoint: []string{"/acp-adapter", "codex"}}}
+	claude := v1alpha1.Spec{Labels: map[string]string{LabelAccount: DefaultAccount}}
+
+	sb := p.sandbox("w", claude, p.layout("w", false), p.release())
+	require.NoError(t, sb.err)
+	assert.Subset(t, sb.binds, []string{"--ro-bind", file, file}, "the file the link names is in view, not the folder the link is in")
+	assert.NotContains(t, sb.binds, link)
+	assert.Equal(t, file, sb.environment()[claudeCommandVariable])
+
+	claude.Env = map[string]string{claudeCommandVariable: "/opt/claude"}
+	assert.Equal(t, "/opt/claude", p.sandbox("w", claude, p.layout("w", false), p.release()).environment()[claudeCommandVariable], "what the spec sets stays")
+
+	other := p.sandbox("w", v1alpha1.Spec{Labels: map[string]string{HarnessLabel: "codex"}}, p.layout("w", false), p.release())
+	require.NoError(t, other.err)
+	assert.NotContains(t, other.binds, file, "another engine's workspace does not see it")
+	assert.NotContains(t, other.environment(), claudeCommandVariable)
+}
+
+func TestSandbox_RunsTheSystemsClaudeWhereItHoldsOne(t *testing.T) {
+	p := aClaudePlace(t)
+	link, file := aClaudeCommand(t)
+	p.cfg.ClaudeCommand, p.commandPath = link, t.TempDir()
+	spec := v1alpha1.Spec{Labels: map[string]string{LabelAccount: DefaultAccount}}
+	require.Contains(t, p.sandbox("w", spec, p.layout("w", false), p.release()).environment(), claudeCommandVariable, "control: the person's own is named while the system holds none")
+
+	require.NoError(t, os.WriteFile(filepath.Join(p.commandPath, "claude"), []byte("#!/bin/sh\n"), 0o700))
+	sb := p.sandbox("w", spec, p.layout("w", false), p.release())
+	require.NoError(t, sb.err)
+	assert.NotContains(t, sb.binds, file)
+	assert.NotContains(t, sb.environment(), claudeCommandVariable)
+}
+
+func TestSandbox_APersonWithNoClaudeOfTheirOwnGetsNoBind(t *testing.T) {
+	p := aClaudePlace(t)
+	link, file := aClaudeCommand(t)
+	p.cfg.ClaudeCommand, p.commandPath = link, t.TempDir()
+	spec := v1alpha1.Spec{Labels: map[string]string{LabelAccount: DefaultAccount}}
+	require.NoError(t, os.Remove(file))
+
+	sb := p.sandbox("w", spec, p.layout("w", false), p.release())
+	require.NoError(t, sb.err, "a link to nothing is no claude, and the adapter reports the command it cannot find")
+	assert.NotContains(t, sb.environment(), claudeCommandVariable)
+
+	require.NoError(t, os.WriteFile(file, []byte("#!/bin/sh\n"), 0o600))
+	assert.ErrorContains(t, p.sandbox("w", spec, p.layout("w", false), p.release()).err, "not an executable file")
+}
+
+func errString(err error) string {
+	if err == nil {
+		return ""
+	}
+
+	return err.Error()
+}
+
+func TestNew_RefusesAClaudeCommandThatIsNoCleanAbsolutePath(t *testing.T) {
+	cfg := Config{Place: "pc", StateDir: t.TempDir(), RuntimeDir: shortDir(t), Entrypoint: []string{"/a"}, RunnerArgs: []string{"r"}}
+	for _, path := range []string{"claude", "/home/sam/../claude"} {
+		cfg.ClaudeCommand = path
+		_, err := New(cfg)
+		assert.ErrorContains(t, err, "claude command", path)
+	}
+	cfg.ClaudeCommand = "/home/sam/.local/bin/claude"
+	_, err := New(cfg)
+	assert.NotContains(t, errString(err), "claude command", "control: a clean absolute path is taken")
 }

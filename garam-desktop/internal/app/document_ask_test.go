@@ -9,6 +9,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -18,8 +19,8 @@ import (
 // and the chats, which record what is sent.
 type askWorld struct{ sent []string }
 
-func (askWorld) Node(context.Context, string) (document.Node, error) {
-	return document.Node{ID: "readme", Name: "Readme", Path: "Readme", Type: document.NodePage, Body: "Hi."}, nil
+func (askWorld) Readable(context.Context, string) (page.Page, bool, error) {
+	return page.Page{ID: "readme", Title: "Readme", Body: "Hi."}, true, nil
 }
 
 func (askWorld) Standing(context.Context, string) (string, registeredbot.State, bool, error) {
@@ -30,7 +31,9 @@ func (askWorld) Active(context.Context, string) (registeredbot.Registration, boo
 	return registeredbot.Registration{}, false, nil
 }
 
-func (w *askWorld) SendMessageWithFiles(_ context.Context, bot, body string, files []message.Upload) (message.Message, error) {
+func (w *askWorld) SendMessageWithFiles(
+	_ context.Context, bot, body, _ string, files []message.Upload,
+) (message.Message, error) {
 	w.sent = append(w.sent, bot+" "+body+" "+files[0].Name)
 	return message.Message{ID: "m"}, nil
 }

@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -13,7 +14,7 @@ import (
 
 // requireReferencesAlone fails unless every secret bot declares is a
 // reference of SEC-1, and every tool's secretRef is one of them.
-func requireReferencesAlone(t *testing.T, bot declared.Bot) {
+func requireReferencesAlone(t *testing.T, bot v1alpha1.Bot) {
 	t.Helper()
 	for _, ref := range bot.Spec.Permissions.Secrets {
 		_, _, err := declared.ParseSecretKeyRef(string(ref))

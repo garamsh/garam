@@ -2,33 +2,107 @@
 // the notices) and of the errors the core returns by code, in English.
 // Merged into `en` in messages.en.ts.
 export const shellEn = {
-  "shell.readSignInFailed": "Couldn’t read your sign-in: {reason}",
-  "shell.readPersonFailed": "Couldn’t read who is signed in: {reason}",
-  "shell.signOutFailed": "Couldn’t sign out: {reason}",
+  "shell.readSignInFailed":
+    "Can’t read your sign-in on this PC. garam keeps trying; if this stays, close the app and open it again.",
+  "shell.readPersonFailed":
+    "Can’t read your account from garam.sh. garam keeps trying; check this PC’s internet connection.",
+  "shell.switchOrgFailed": "Couldn’t switch organizations. Try again.",
+  "shell.leaveAsk": "Leave and discard what you wrote?",
+  "shell.leaveLoses": "What you haven’t saved is lost.",
+  "shell.leave": "Discard and leave",
+  "shell.signOutFailed": "You’re still signed in. Try signing out again.",
+  "shell.disconnectFailed":
+    "This device is still connected. Check the internet connection and disconnect again.",
+  "notice.details": "Details",
   "shell.accessNotice":
     "One of your bots opened the Inbox of a bot registered with {organization}; that organization can see it.",
-  "shell.accessNoticeDismiss": "Dismiss",
   "shell.registrationEnded":
-    "{organization} ended the registration of {name}. The bot was removed from this PC, and what it built belongs to {organization}.",
+    "{name}’s connection to {organization} has ended. The bot is paused, and its memory, files and your chats stay on this PC. You can go on using it or delete it.",
+  "shell.accessNoticeUnnamed":
+    "One of your bots opened the Inbox of a bot registered with an organization; that organization can see it.",
+  "shell.registrationEndedUnnamed":
+    "{name}’s connection to an organization has ended. The bot is paused, and its memory, files and your chats stay on this PC. You can go on using it or delete it.",
   "shell.accessTrouble":
-    "{organization} has not been told who opened {name}: sending has failed {failures} times in a row ({error}). Nothing is lost; it is sent again.",
+    "{organization} can’t see yet who opened {name}. garam keeps sending it and nothing is lost; if this stays, check the internet connection.",
   "shell.accessTroubleFull":
-    "{organization} has not been told who opened {name}, and the waiting list is full ({error}). Repeated opens are counted into one; nothing is lost.",
-  "shell.undoFailed": "Couldn’t undo: {reason}",
+    "{organization} can’t see yet who opened {name}, and the waiting list is full. Repeated opens are counted as one and nothing is lost; check the internet connection.",
+  "shell.accessTroubleUnnamed":
+    "An organization can’t see yet who opened {name}. garam keeps sending it and nothing is lost; if this stays, check the internet connection.",
+  "shell.accessTroubleFullUnnamed":
+    "An organization can’t see yet who opened {name}, and the waiting list is full. Repeated opens are counted as one and nothing is lost; check the internet connection.",
+  "shell.accessFailures": "Sending failed {count} times in a row",
+  "shell.unsaved.title": "Some writing is not saved",
+  "shell.unsaved.about":
+    "Closing garam now loses what you wrote in Cowork that could not be saved.",
+  "shell.unsaved.stay": "Stay",
+  "shell.unsaved.close": "Close anyway",
+  "shell.unsaved.copy": "Copy",
+  "shell.unsaved.discard": "Discard this",
+  "shell.unsaved.signOut": "Sign out anyway",
+  "shell.unsaved.signOutAbout":
+    "Signing out loses what you wrote in an organization's Cowork that could not be saved.",
+  "shell.undoFailed":
+    "{name} is still paused. Start it from its screen in Bots.",
   "shell.checkFailedTitle": "Couldn’t check the bots on this PC",
   "shell.checkFailedNow": "Couldn’t check just now: {reason}",
   "shell.checking": "Checking…",
   "shell.tryAgain": "Try again",
   "shell.checkingBots": "Checking the bots on this PC",
-  "shell.emptyDetail": "Make one here. It runs on this PC.",
+  "shell.reading": "Reading",
 
   "toast.undo": "Undo",
+  "toast.close": "Dismiss",
+  "toast.region": "Notifications",
 
-  "update.available": "garam {latest} is available.",
+  "update.available": "New version {latest}",
+  "update.system": "Get it through your system update.",
   "update.verify":
     "Before installing, check the package against the key fingerprint shown on the download page: run gpg --show-keys on its signing-key.asc and compare the fingerprint, then gpg --verify on the package’s signature.",
   "update.download": "Download",
+  "update.install": "Download the package and install it.",
+  "update.turnOn": "Update",
+  "update.changes": "What changed",
+  "update.goesOn": "Your bots go on with their work.",
+  "update.cuts": "Installing it ends the work your bots have in hand.",
+  "update.wentBack":
+    "Version {version} didn’t start, so you’re on the version before it.",
+  "update.daemonWentBack":
+    "The service that runs your bots didn’t start as version {version}, so it runs the version before it.",
+  "update.daemonAgain": "The service is starting as the new version again.",
+  "update.missed": "garam couldn’t change to version {version}.",
+  "update.tryAgain": "Try again",
   "update.later": "Later",
+  "update.asksPassword":
+    "It also changes files garam installed on the system, so it asks for an administrator’s password once.",
+  "update.installing":
+    "It installs once you enter the administrator’s password. Your bots keep working.",
+  "update.finishing":
+    "Finishing what your bots asked of the app. You can go on working.",
+  "update.waiting":
+    "It changes once what you have open or are sending is done.",
+  "update.copying": "Copying your data…",
+  "update.changing": "Changing to garam {version}…",
+  "update.unsaved.about":
+    "If you update now, what you wrote in Cowork that couldn’t be saved is gone.",
+  "update.unsaved.go": "Update anyway",
+  "update.managed": "This PC’s administrator manages its updates.",
+  "update.signed": "Signed on {date}.",
+  "update.urgent": "Please don’t wait with this one: {why}",
+  "update.turnedOn": "The app opens as this version the next time.",
+  "update.preparing": "Downloading and checking it…",
+  "update.ready": "garam {version} is ready on this PC.",
+  "update.currentSigned": "You have {version}, signed on {date}.",
+  "update.undone":
+    "No newer version can run on this PC now. One that didn’t start here isn’t offered again.",
+  "update.failed": "The update didn’t work: {reason}",
+  "update.packageNone": "This version can’t be updated to inside the app.",
+  "update.packageSystem":
+    "This version also changes garam’s system files, which the app can’t do.",
+  "update.packageKey":
+    "This PC’s copy of garam’s signing key is too old to check this version.",
+  "update.packageRuns":
+    "This PC doesn’t let programs run from your home folder, so the app can’t update itself.",
+  "update.packageStart": "This version was tried on this PC and didn’t start.",
 
   "signIn.continueTitle": "Continue in your browser",
   "signIn.inBrowser":
@@ -38,7 +112,7 @@ export const shellEn = {
   "signIn.cancel": "Cancel",
   "signIn.title": "Sign in to garam",
   "signIn.why":
-    "Then you can join your organizations and register your bots with them. Your bots run on this PC and use its CPU and memory while it is on.",
+    "Then your organizations show here and you can register your bots with them. Your bots run on this PC and use its CPU and memory while it is on.",
   "signIn.failed": "Couldn’t sign in: {reason}",
   "signIn.starting": "Starting…",
   "signIn.signIn": "Sign in",
@@ -60,19 +134,23 @@ export const shellEn = {
   "error.connector.sign_in_again":
     "This connector needs signing in again: its server refused the token, or this PC holds none.",
 
-  "conversation.idle": "Idle",
-  "conversation.doing": "What it is doing",
+  "conversation.profile": "Profile",
   "conversation.sendFailed": "Couldn’t send: {reason}",
   "conversation.readFailed": "Couldn’t read the conversation: {reason}",
-  "conversation.empty": "Nothing said yet. Write to {name} below.",
+  "conversation.empty": "Nothing said yet.",
   "conversation.waiting": "Waiting for {name}…",
   "conversation.attach": "Attach files",
   "conversation.files": "Files to send",
   "conversation.detach": "Leave out {name}",
   "conversation.you": "You",
   "conversation.messageTo": "Message to {name}",
+  "conversation.takeSuggestion": "Press Tab to put it in.",
   "conversation.send": "Send",
+  "star.favorites": "Favorites",
+  "star.starred": "Starred",
+  "star.others": "Others",
   "star.star": "Star",
+  "star.unstar": "Remove star",
   "markdown.copyCode": "Copy code",
 
   "error.message.body_invalid":
@@ -81,16 +159,40 @@ export const shellEn = {
     "Not sent: over the message limit or the wake chain’s, or a bot chatting with another bot, which sends it a message instead.",
   "error.message.daemon_unreachable":
     "This PC’s daemon can’t be asked now. Check that the garam bot service is running, then try again.",
+  "error.message.stop_unsupported":
+    "The garam bot service on this PC is too old to stop work. Update it.",
+  "error.message.stop_refused":
+    "This account may not stop this bot’s work. Ask the bot’s owner on this PC.",
+  "error.message.work_ended": "The work has ended.",
   "error.message.gone": "The daemon has no such bot or message.",
-  "error.message.ask_task_gone":
-    "The task is no longer the one in hand, so it can’t be tried again. The ask stays open.",
   "error.message.refused": "The daemon refuses the message.",
+  "error.place.unreachable": "The garam bot service on this PC isn’t running.",
+  "error.place.not_admitted": "This account can’t use the garam bot service.",
+  "error.place.folders_kept": "Couldn’t remove the bot’s folders. Try again.",
   "error.workspace.kind_unknown": "That is not a kind of workspace.",
   "error.workspace.kind_not_ready": "This PC can’t run that kind of workspace.",
   "error.engine.unknown": "garam supports no such engine.",
   "error.engine.unknown_model": "The engine doesn’t offer that model.",
   "error.permission.action": "There is no such action.",
   "error.permission.limit": "A limit can’t be below zero.",
+  "error.server.unsupported":
+    "The server does not have this yet. It may need an update.",
+  "error.update.refused":
+    "What was downloaded is not what garam released, so it was thrown away.",
+  "error.update.space":
+    "There isn’t enough free space on the disk. Make some room and try again.",
+  "error.update.download":
+    "The download didn’t finish. It goes on where it stopped the next time.",
+  "error.update.launcher":
+    "This PC couldn’t get ready to change versions. Try again later.",
+  "error.update.password":
+    "It wasn’t installed, because no administrator’s password was entered.",
+  "error.update.install":
+    "The package couldn’t be installed. If something else is being installed, try again once it’s done.",
+  "error.update.reopen":
+    "garam couldn’t come up again while it changed versions. Close this window and open garam again.",
+  "error.update.clock":
+    "This PC’s date is before the day the new version was signed. Check the PC’s clock.",
   "error.update.unreadable":
     "Couldn’t read the list of releases from garam.sh. Try again later.",
   "error.secret.no_keyring":
@@ -116,6 +218,13 @@ export const shellEn = {
     "A condition’s scope is the organization or anyone the message server can tell.",
   "error.automation.allow":
     "An allow list names tools and the outputs chat, mail, document and todo, and only an automation from before allows every tool.",
+  "error.automation.webhook_id":
+    "Only an automation made in the app can start from a request. Make a new one.",
+  "error.automation.webhook_bot":
+    "A bot in an organization cannot be used. Choose another bot.",
+  "error.automation.not_webhook":
+    "This automation is not started by a request from outside.",
+  "error.automation.unserved": "This cannot be used now. Try again later.",
   "error.automation.file":
     "This file holds no automation: it opens with a head between --- lines that names its bot.",
   "error.document.canvas": "This canvas can’t be read as pages of elements.",
@@ -128,39 +237,74 @@ export const shellEn = {
   "error.document.too_large": "A document’s content is at most {kib} KiB.",
   "error.document.encoding":
     "A document is text in UTF-8, with no control character but a tab or a line break.",
+  "error.cowork.locked": "Unlock this PC's keyring to use your Cowork.",
+  "error.cowork.key_lost":
+    "The keyring no longer holds the key, so your Cowork stays sealed.",
   "error.cowork.name":
     "A name is 1 to {max} characters on one line, holds no slash and does not start with a dot.",
   "error.cowork.type":
-    "Choose a drawer, page, chat room, schedule, to-do, file or canvas.",
+    "Choose a folder, page, chat room, schedule, to-do, file or canvas.",
   "error.cowork.body": "This type of item keeps no text.",
   "error.cowork.path": "This is not a place in Cowork.",
-  "error.cowork.not_drawer": "Only a drawer holds other items.",
-  "error.cowork.depth": "Drawers nest at most {max} deep.",
+  "error.cowork.not_drawer": "Only a folder holds other items.",
+  "error.cowork.depth": "Folders nest at most {max} deep.",
   "error.cowork.into_itself":
-    "A drawer cannot move into itself or into what it holds.",
+    "A folder cannot move into itself or into what it holds.",
   "error.cowork.field":
-    "A drawer has at most 30 fields, each with its own name and a kind; a choice field needs its options.",
+    "A folder has at most 30 fields, each with its own name and a kind; a choice field needs its options.",
+  "error.cowork.stale": "This page changed since you read it.",
   "error.cowork.schedule":
     "A schedule has a start, an end not before it and at most {max} attendees, each once.",
   "error.cowork.room":
     "A schedule's room is a chat room of this Cowork, outside the trash.",
   "error.cowork.todo":
-    "A to-do is planned, doing, waiting or done, is due on a day, and is assigned to someone of this space.",
+    "A to-do is planned, in progress, waiting, needs review or done, is due on a day, and is assigned to someone of this space.",
   "error.cowork.accountable":
     "A to-do keeps a participant accountable: a person or a bot.",
+  "error.cowork.server_property":
+    "Who a task waits on, who asked for it and what it came from change by the task's own steps only.",
+  "error.cowork.task_moved": "The task has moved since you read it.",
+  "error.held_comment.not_allowed":
+    "The comment was made, but “always allow” couldn’t be saved.",
+  "error.held_comment.unknown": "This comment is no longer held.",
+  "error.held_comment.moved":
+    "The conversation, or the text it is on or beside, has changed, so it wasn’t made.",
+  "error.held_comment.nobody":
+    "The bot, or someone it mentions, is no longer there, so it wasn’t made.",
+  "error.held_comment.no_page":
+    "The page is gone or in the trash, so the comment wasn’t made.",
+  "error.held_comment.unsure":
+    "It isn’t known whether this was made. Look in Cowork, then delete it, and have the bot write it again if it wasn’t.",
+  "error.held_comment.refused": "Cowork doesn’t take this, so it wasn’t made.",
+  "error.held_task.not_allowed":
+    "The task was sent, but “always allow” couldn’t be saved.",
+  "error.held_task.unknown": "This task is no longer held.",
+  "error.held_task.moved":
+    "The task or its page has changed since the bot wrote this, so it wasn’t sent.",
+  "error.held_task.nobody":
+    "The bot, or who it was for, is no longer there, so it wasn’t sent.",
+  "error.held_task.no_page":
+    "The task’s page is gone or in the trash, so it wasn’t sent.",
+  "error.held_task.unsure":
+    "It isn’t known whether this was sent. Look in Cowork, then delete it, and have the bot write it again if it wasn’t.",
+  "error.held_task.refused": "Cowork doesn’t take this, so it wasn’t sent.",
+  "error.cowork.answered": "This question already has an answer.",
+  "error.cowork.question_withdrawn": "This question was taken back.",
   "error.cowork.not_assignee":
     "Only the bot a to-do is assigned to records a run on it.",
   "error.cowork.run": "A run is done or failed, with a short note.",
   "error.cowork.view": "Choose a table, board, calendar or list.",
   "error.cowork.property":
-    "A value belongs to one of the drawer's fields and holds what that field takes.",
+    "A value belongs to one of the folder's fields and holds what that field takes.",
   "error.cowork.query": "Search for 1 to 200 characters.",
+  "error.cowork.trashed":
+    "A page in the trash is restored before it is changed.",
   "error.cowork.reserved":
     "The trash and the bots' memory are kept by garam. Restore an item from the trash before you change it.",
   "error.cowork.unknown": "There is no such item.",
-  "error.cowork.unknown_parent": "There is no drawer there.",
+  "error.cowork.unknown_parent": "There is no folder there.",
   "error.cowork.taken":
-    "This drawer already holds an item with that name. Choose another name.",
+    "This folder already holds an item with that name. Choose another name.",
   "error.cowork.not_trashed":
     "Only an item in the trash is restored or deleted for good.",
   "error.cowork.export_format": "A page is exported to Markdown, PDF or HTML.",
@@ -184,6 +328,10 @@ export const shellEn = {
   "error.cowork.not_file": "Only a file item keeps a file.",
   "error.cowork.file_size": "A file is at most {mib} MiB.",
   "error.cowork.no_file": "This file item has no file yet.",
+  "error.cowork.files_full": "There is not enough room for this file.",
+  "error.cowork.upload_unknown": "That upload is gone. Send the file again.",
+  "error.cowork.upload_incomplete": "The file was not sent in full.",
+  "error.cowork.upload_part": "What was sent does not fit the file.",
   "error.cowork.not_room": "Only a chat room holds talk and meetings.",
   "error.cowork.room_message": "A message says something, in at most 32 KiB.",
   "error.cowork.room_member":
@@ -195,6 +343,31 @@ export const shellEn = {
     "A meeting is already on in this room. End it before you start another.",
   "error.cowork.meeting_ended": "This meeting has already ended.",
   "error.cowork.unknown_meeting": "There is no such meeting in this room.",
+  "error.cowork.comment": "A comment says something, in at most 8 KiB.",
+  "error.cowork.unknown_comment": "There is no such comment on this page.",
+  "error.cowork.comment_author": "Only its writer can change a comment.",
+  "error.cowork.thread_resolved":
+    "This conversation is resolved. Reopen it first.",
+  "error.cowork.thread":
+    "Only the first comment of a conversation resolves it.",
+  "error.cowork.threads": "This page holds as many comments as it can.",
+  "error.cowork.place": "A comment's place is some words of the page.",
+  "error.cowork.place_gone":
+    "The page no longer holds those words there. Read it again.",
+  "error.cowork.place_repeated":
+    "Those words appear more than once. Say which you mean.",
+  "error.cowork.copy_comments":
+    "Something new was said on the shared page. Try again.",
+  "error.cowork.comments_not_home":
+    "No one else can read the page now, but its comments could not all be saved to this PC. Try again.",
+  "error.cowork.comments_damaged": "This page’s comments file does not open.",
+  "error.cowork.comments_readable": "The comments file opens, so it stays.",
+  "error.cowork.share_kept":
+    "The shared copy is there. End the sharing instead.",
+  "error.cowork.copy_missing":
+    "This account has no shared copy of the page. Sign in with the account that shared it.",
+  "error.cowork.other_account":
+    "Another account shared this page. Sign in as {account}.",
   "error.document.author":
     "Only a participant of this PC can write a document. Sign in as one, then try again.",
   "error.document.unknown": "There is no such document.",
@@ -231,11 +404,26 @@ export const shellEn = {
     "An image of a canvas is a png, jpeg, gif or webp of at most {mib} MiB.",
   "error.document.stale":
     "The document changed in another process. Read it again.",
-  "error.organization.join_signed_out":
-    "Sign in to garam.sh to join an organization.",
-  "error.organization.not_member":
-    "The signed-in account does not belong to that organization. Join it on garam.sh first.",
-  "error.organization.unknown": "This PC has not joined that organization.",
+  "error.organization.rights_left":
+    "The teams are set, but the bot could still be given rights of a team the seat left. Try again.",
+  "error.organization.registration_none":
+    "The organization keeps no such registration.",
+  "error.organization.skill_changed":
+    "This skill changed since you read it. Look again.",
+  "error.organization.skill_too_many":
+    "No more skills can be switched on. Switch one off first.",
+  "error.organization.skill_exists": "The organization already has this skill.",
+  "error.organization.skill_page_exists":
+    "Its page is still there, so the skill is not deleted.",
+  "error.organization.skill_text":
+    "This page cannot be applied. It is empty or too long, or its title is missing or too long.",
+  "error.organization.skill_line":
+    "Line {line} holds a character that cannot be seen or turns the text around.",
+  "error.organization.unanswered":
+    "garam did not answer, so this may have been done. Look before you try again.",
+  "error.organization.other_account":
+    "Another account is signed in now. Open this screen again.",
+  "error.organization.unknown": "This PC does not list that organization.",
   "error.organization.bot":
     "Only this PC’s bots can be registered with an organization.",
   "error.product.name":
@@ -278,6 +466,9 @@ export const shellEn = {
   "error.product.unknown_item": "There is no such item.",
   "error.document.canvas_line":
     "Line {line} of this canvas is not a page or an element that can be kept.",
+  "error.session.try_later": "Too many requests. Try again in {minutes} min.",
+  "error.session.proof_refused":
+    "garam.sh refused this PC's sign-in. Check that the PC's clock is right and that the app is the latest version, then try again.",
   "error.document.image_id":
     "An image’s id is 1 to 64 letters, digits, - or _.",
   "error.document.image_mime": "An image is a png, jpeg, gif or webp.",
@@ -285,4 +476,9 @@ export const shellEn = {
   "error.document.image_mismatch":
     "The image’s bytes are not the type it says. Choose the file again.",
   "error.document.image_not_canvas": "Only a canvas holds images.",
+  "error.card.answered": "This was already answered.",
+  "error.card.withdrawn": "The bot withdrew this.",
+  "error.card.changed": "The question changed. Check it again.",
+  "error.card.unknown": "This question is no longer there.",
+  "error.card.answer": "That answer can’t be given here.",
 } as const;

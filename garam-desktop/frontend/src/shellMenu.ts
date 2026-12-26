@@ -1,32 +1,32 @@
-import type { Word } from "./messages.en";
+import type { MenuKey } from "@garam/design/menu/space-menu";
 
-// The screens a space's tabs open: what its menu names, and an
-// organization's Chat, which its menu no longer lists.
-export type MenuKey =
-  "chat" | "cowork" | "products" | "bots" | "people" | "inbox" | "admin";
+// The screens a menu's row opens (ADR-0398), and the words that name them.
+export { MENU_WORDS, type MenuKey } from "@garam/design/menu/space-menu";
 
-export const MENU_WORDS: Record<MenuKey, Word> = {
-  chat: "menu.chat",
-  cowork: "menu.cowork",
-  products: "menu.products",
-  bots: "menu.bots",
-  people: "menu.people",
-  inbox: "menu.inbox",
-  admin: "menu.admin",
-};
-
-// The person's own space is the empty id, as the core names it; the
-// organizations' are their ids.
+// The space of a screen that belongs to no organization, as the core
+// names the person's own: the screens of the menu's upper group,
+// Settings and the Store. The organizations' are their ids.
 export const YOU = "";
 
-// The menu of a space (mockup 14): the person's own is Chat, Inbox,
-// Cowork and Bots; an organization's is Cowork, Products, Bots and
-// People, with Admin where the person administers it. Documents is no
-// screen: its documents are pages and drawers in Cowork (ADR-0300).
-// An organization's Chat, the bots the person runs that it registered,
-// is no menu either: the dock opens it.
-export function menuOf(space: string, admin: boolean): MenuKey[] {
-  if (space === YOU) return ["chat", "inbox", "cowork", "bots"];
-  const own: MenuKey[] = ["cowork", "products", "bots", "people"];
-  return admin ? [...own, "admin"] : own;
+// The menu's upper group: the person's own, the same whichever
+// organization is chosen.
+export const UPPER: readonly MenuKey[] = [
+  "chat",
+  "inbox",
+  "bots",
+  "documents",
+  "skills",
+];
+
+// The lower group: the chosen organization's.
+export const LOWER: readonly MenuKey[] = ["teams", "cowork"];
+
+// The menus whose screen keeps a list, which folds out under the
+// menu's row; the others open straight onto their screen.
+export const NESTS: ReadonlySet<MenuKey> = new Set(["chat", "documents"]);
+
+// The menu: the person's five, and under them the organization's two
+// where the person is in one.
+export function menuOf(inOrganization: boolean): MenuKey[] {
+  return inOrganization ? [...UPPER, ...LOWER] : [...UPPER];
 }

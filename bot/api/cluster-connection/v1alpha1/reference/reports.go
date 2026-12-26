@@ -51,6 +51,8 @@ type ReportConnector struct {
 	Namespaces       []string `json:"namespaces"`
 	ClaimedElsewhere []string `json:"claimedElsewhere,omitempty"`
 	ContactInterval  *int     `json:"contactInterval,omitempty"`
+	// Hub is true where the client serves hub to every Bot it applied (REP-17).
+	Hub bool `json:"hub,omitempty"`
 	// Definitions is the cluster's definitions of interface 1 (REP-12), nil where the client could not read them.
 	Definitions *Definitions `json:"definitions,omitempty"`
 	// TrustPolicyAccess is the client's right on its cluster's TrustPolicy (REP-13), empty where it sent none.

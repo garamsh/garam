@@ -39,6 +39,8 @@ type change struct {
 	Op         string `json:"op"`
 	ID         string `json:"id"`
 	Generation int64  `json:"generation"`
+	// GRN is the GRN of the declared resource (DECL-19), empty from a server of release 0.17.0 or earlier.
+	GRN string `json:"grn"`
 	// Traceparent is the W3C traceparent of the request that wrote the revision (DECL-18), telemetry alone.
 	Traceparent string          `json:"traceparent"`
 	Object      json.RawMessage `json:"object"`
@@ -51,6 +53,8 @@ type page struct {
 	Changes []change `json:"changes"`
 	// TrustPolicy is the organization's trusted signers (DECL-17), nil where it keeps none.
 	TrustPolicy *connection.TrustPolicySpec `json:"trustPolicy"`
+	// Place names the organization and the record (DECL-20), zero from a server that names neither.
+	Place Names `json:"place"`
 }
 
 // errCursorExpired is DECL-6's 410: the full set is read again.
@@ -104,13 +108,14 @@ func (s *service) feed(ctx context.Context) error {
 		}
 		wait = firstBackoff
 		s.holdTrustPolicy(got.TrustPolicy)
+		s.holdNames(got.Place)
 		if cursor == "" && staged == nil {
 			staged = map[string]declared{}
 		}
 		if staged != nil {
 			for _, c := range got.Changes {
 				if c.Op == opApply {
-					staged[c.ID] = declare(s.cfg.Record, c)
+					staged[c.ID] = s.declare(c)
 				}
 			}
 			if !got.More {

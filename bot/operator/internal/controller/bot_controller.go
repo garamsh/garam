@@ -66,6 +66,11 @@ type BotReconciler struct {
 	// source; any other runs on its inbox with no controller token (ADR 0051 decision 2).
 	Bindings map[string]*ControllerBinding
 
+	// GaramConnected is whether the connector is connected to garam. A Bot then runs only where it carries
+	// the whole marker of the cluster's record, which the connector publishes under declaration.RecordKey
+	// of the trust ConfigMap (garam ADR 0442 decision 14).
+	GaramConnected bool
+
 	// Tools is where each Bot's tools are copied for the chart's tool proxy, and nil where the proxy is
 	// off. Where it is set, every claimed Bot is reconciled again each toolRefresh.
 	Tools *Tools
@@ -94,6 +99,7 @@ type BotReconciler struct {
 // Reconcile builds a Bot's ServiceAccount, Bot file, trust copy and StatefulSet, each owned by the Bot,
 // copies its tools where Tools is set, and writes its Running condition from its Pod. Of a Bot whose
 // namespace is not claimed for this release it builds nothing, and removes its tools where Tools is set.
+// A Bot garam did not declare it stands down where GaramConnected is set.
 func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, err error) {
 	bot := &botv1.Bot{}
 	if err := r.Get(ctx, req.NamespacedName, bot); err != nil {
@@ -135,6 +141,17 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result
 		return ctrl.Result{}, nil
 	}
 	r.unclaimed.Delete(bot.UID)
+	switch whose, err := r.whose(ctx, bot); {
+	case err != nil:
+		return ctrl.Result{}, err
+	case whose == notGarams:
+		return ctrl.Result{}, r.standDown(ctx, bot)
+	case whose == notKnown:
+		setBotCondition(bot, metav1.ConditionFalse, reasonWaitingForTrust, "The connector has published no cluster "+
+			"record in "+r.TrustNamespace+"/"+r.TrustConfigMap+" yet.")
+		return r.refresh(), r.writeBotStatus(ctx, bot)
+	}
+	clearNotFromGaram(bot)
 	if r.Tools != nil {
 		if err := r.copyTools(ctx, bot); err != nil {
 			return ctrl.Result{}, err
@@ -189,7 +206,7 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result
 	} else if !metav1.IsControlledBy(pod, set) {
 		pod = nil
 	}
-	setRunning(bot, pod)
+	setRunning(bot, pod, set.Spec.Template.Annotations[annotationBotDigest])
 	return r.refresh(), r.writeBotStatus(ctx, bot)
 }
 
@@ -260,6 +277,14 @@ func (r *BotReconciler) reconcileObjects(ctx context.Context, bot *botv1.Bot, bu
 	if err != nil {
 		return nil, fmt.Errorf("render the Bot file: %w", err)
 	}
+	var binding []byte
+	if controller != nil {
+		binding = controller.file
+	}
+	digest, err := botDigest(bot, binding)
+	if err != nil {
+		return nil, fmt.Errorf("digest the Bot's files: %w", err)
+	}
 	meta := func(name string) metav1.ObjectMeta { return metav1.ObjectMeta{Name: name, Namespace: bot.Namespace} }
 	account := &corev1.ServiceAccount{ObjectMeta: meta(bot.Name)}
 	botConfig := &corev1.ConfigMap{ObjectMeta: meta(botFileConfigMapName(bot))}
@@ -288,7 +313,7 @@ func (r *BotReconciler) reconcileObjects(ctx context.Context, bot *botv1.Bot, bu
 			}
 		}})
 	}
-	objects = append(objects, owned{set, func() { r.applyStatefulSet(bot, set, bundle != "", controller, subjects) }})
+	objects = append(objects, owned{set, func() { r.applyStatefulSet(bot, set, bundle != "", controller, subjects, digest) }})
 	for _, object := range objects {
 		operation, err := controllerutil.CreateOrUpdate(ctx, r.Client, object.object, func() error {
 			object.apply()

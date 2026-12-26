@@ -2,6 +2,7 @@ package bot_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 )
 
@@ -89,6 +91,15 @@ func (r *taskReports) TaskEnded(outcome bot.TaskOutcome, _ []bot.TaskLink) {
 
 func (r *taskReports) Item(_, summary string, outcome bot.TaskOutcome, steps []string) {
 	r.add(strings.TrimSpace("item " + summary + " " + string(outcome) + " " + strings.Join(steps, ",")))
+}
+
+func (r *taskReports) Step(daemon.StepContent)   {}
+func (r *taskReports) Output(daemon.StepContent) {}
+func (r *taskReports) Heard()                    {}
+
+func (r *taskReports) Usage(said agent.Usage) {
+	raw, _ := json.Marshal(said)
+	r.add("usage " + string(raw))
 }
 
 func (r *taskReports) add(told string) {
@@ -169,7 +180,20 @@ func TestDriver_ReportsASubagentAsAnItemOfItsTaskNamedByItsKindWithTheToolsItCal
 	}, told.all())
 }
 
-func TestDriver_ReportsATaskStoppedOrCutShortByTheProcessEndingAsCancelled(t *testing.T) {
+func TestDriver_ReportsWhatTheHarnessSaysOfItsAccountsUsageBeforeTheTasksEnd(t *testing.T) {
+	p := startAdapter(t)
+	mailbox, told := newFakeMailbox(), &taskReports{}
+	startReporting(t, p, mailbox, told, nil)
+
+	mailbox.order("1", agentfake.UsageText)
+
+	require.Eventually(t, func() bool { return len(told.all()) == 3 }, 5*time.Second, time.Millisecond)
+	assert.Equal(t, []string{
+		"started Message", `usage {"limits":[{"window":"fiveHour","percent":42}]}`, "ended done",
+	}, told.all())
+}
+
+func TestDriver_ReportsATaskStoppedAsCancelledAndOneInHandAsItsProcessEndsNotAtAll(t *testing.T) {
 	p := startAdapter(t)
 	mailbox, told := newFakeMailbox(), &taskReports{}
 	stop := startReporting(t, p, mailbox, told, nil)
@@ -183,8 +207,8 @@ func TestDriver_ReportsATaskStoppedOrCutShortByTheProcessEndingAsCancelled(t *te
 
 	assert.Equal(t, []string{
 		"started Message", "ended cancelled",
-		"started Message", "ended cancelled",
-	}, told.all())
+		"started Message",
+	}, told.all(), "the workspace may run it on, and the next process tells its end")
 }
 
 func TestDriver_FinishesTheTaskInHandWhileDrainedTakesNoOtherAndResumes(t *testing.T) {

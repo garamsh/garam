@@ -43,6 +43,7 @@ const core = (first: DaemonStatus, then: DaemonStatus = first) => {
   let asked = false;
   return {
     daemonStatus: vi.fn(async () => (asked ? then : first)),
+    participants: vi.fn(async () => []),
     startService: vi.fn(async () => ({
       outcome: StartOutcome.Started,
       detail: "",

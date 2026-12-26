@@ -7,6 +7,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
 )
 
 // The labels each workspace carries where its provider keeps labels (ADR 0099 decision 5), which the
@@ -46,26 +47,41 @@ func labelsOf(r Release, bot Bot, uid, attachment string) map[string]string {
 	}
 }
 
+// loopbackNames is what a workspace's NO_PROXY holds: the names of its own host, which a forward proxy
+// outside it cannot reach.
+const loopbackNames = "127.0.0.1,localhost,::1"
+
 func digest(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
 }
 
-// specOf is the interface 3 spec of a workspace of class for the Bot's harness at place: the harness's
+// specOf is the interface 3 spec of a workspace of resources for the Bot's harness at place: the harness's
 // image, interface 2's port, and the egress the place gives that provider's workspaces (WS-1). Where the
 // provider serves gateway hosts and the place names its gateway's proxy, the workspace reaches
-// the place's gateway hosts through that proxy alone: its HTTPS_PROXY names it, and NO_PROXY is left
-// unset, since a name the workspace reaches directly it cannot reach at all.
-func specOf(image string, class Class, place Place, caps workspace.Capabilities) workspace.Spec {
+// the place's gateway hosts through that proxy alone: its HTTPS_PROXY names it, and NO_PROXY holds the
+// loopback names alone, which the workspace reaches directly and the proxy cannot (the adapter's own
+// listener for its harness is one). No other name is in it, since a name the workspace reaches
+// directly it cannot reach at all.
+func specOf(image, harness string, resources workspace.Resources, place Place, caps workspace.Capabilities) workspace.Spec {
 	spec := workspace.Spec{
 		Image:     image,
-		Resources: class.Resources,
+		Resources: resources,
 		Ports:     []uint16{agent.Port},
 		Egress:    slices.Clone(place.Egress),
 	}
+	env := map[string]string{}
+	// Another harness reads no context, so its workspace is not replaced for one.
+	if place.HarnessContext != "" && harness == harnesscontext.Harness {
+		env[harnesscontext.Variable] = place.HarnessContext
+	}
 	if caps.GatewayHosts && place.GatewayProxyURL != "" {
 		spec.GatewayHosts = slices.Clone(place.GatewayHosts)
-		spec.Env = map[string]string{"HTTPS_PROXY": place.GatewayProxyURL, "https_proxy": place.GatewayProxyURL}
+		env["HTTPS_PROXY"], env["https_proxy"] = place.GatewayProxyURL, place.GatewayProxyURL
+		env["NO_PROXY"], env["no_proxy"] = loopbackNames, loopbackNames
+	}
+	if len(env) > 0 {
+		spec.Env = env
 	}
 
 	return spec

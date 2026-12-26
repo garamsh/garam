@@ -9,18 +9,26 @@ export {
     RequestState,
     Standing,
     State,
-    TaskState
+    TaskState,
+    WorkState
 } from "./models.js";
 
 export type {
     Ask,
+    ChatChange,
     Conversation,
+    Cut,
+    Deletion,
     Entry,
     Event,
     FileInfo,
     Mail,
     Message,
     Offer,
+    Quoted,
     Request,
-    Upload
+    Said,
+    Step,
+    Upload,
+    Work
 } from "./models.js";

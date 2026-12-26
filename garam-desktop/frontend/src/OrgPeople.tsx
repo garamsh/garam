@@ -1,6 +1,9 @@
 import { Button } from "@garam/design/ui/button";
-import { useCallback, useState } from "react";
+import { useHeld, useHeldScroll } from "@garam/design/hooks/use-held";
+import { useCallback, useEffect } from "react";
 
+import { declaredAI, useAIWords } from "./botAI";
+import { ChatButton, PlaceTag } from "./BotProfile";
 import { useFormat, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { Membership } from "./Membership";
@@ -27,6 +30,9 @@ export function OrgPeople({
   admin,
   manage,
   changed,
+  opened,
+  onOpened,
+  chat,
 }: {
   core: Core;
   org: Joined;
@@ -37,9 +43,15 @@ export function OrgPeople({
   manage: () => void;
   // Called once the person has left.
   changed: () => void;
+  // A member to show, as the search found them: a new object each time.
+  opened?: { id: string };
+  onOpened?: () => void;
+  // Opens the chat with a bot in Chat (ADR-0365).
+  chat: (bot: string) => void;
 }) {
   const t = useT();
   const { date } = useFormat();
+  const words = useAIWords(core);
   const { data, failure } = useRead(
     useCallback(() => core.members(org.id), [core, org.id]),
   );
@@ -50,8 +62,20 @@ export function OrgPeople({
       [core, org.id, admin],
     ),
   );
-  const [selected, setSelected] = useState<string>();
-  const [filter, setFilter] = useState<"all" | "people" | "bots">("all");
+  const scrolled = useHeldScroll({ org: org.id, screen: "people" });
+  const [selected, setSelected] = useHeld<string | undefined>(
+    { org: org.id, screen: "people", id: "open" },
+    undefined,
+  );
+  useEffect(() => {
+    if (!opened) return;
+    setSelected(opened.id);
+    onOpened?.();
+  }, [opened, onOpened]);
+  const [filter, setFilter] = useHeld<"all" | "people" | "bots">(
+    { org: org.id, screen: "people", id: "filter" },
+    "all",
+  );
   // The bots of this organization that work on this PC; the bots of
   // other people are not listed by any route the app can read.
   const registered = useRead(core.registrations);
@@ -59,13 +83,25 @@ export function OrgPeople({
     (r) =>
       r.organization === org.id && r.state === RegistrationState.StateActive,
   );
+  // What this PC says of its own bots now: a registration holds what
+  // the organization was last told, by whichever PC holds the bot.
+  const own = useRead(core.listBots);
+  // The bots the organization placed on its clusters (ADR-0303),
+  // listed with the bots of this PC and not apart (ADR-0365).
+  const placed = useRead(
+    useCallback(() => core.chatBots(org.id), [core, org.id]),
+  );
   const people = filter === "bots" ? [] : (data ?? []);
   const shownBots = filter === "people" ? [] : bots;
+  const shownPlaced = filter === "people" ? [] : (placed.data ?? []);
   const chosen = people.find((m) => m.id === selected);
   const chosenBot = shownBots.find((r) => r.id === selected);
+  const ownBot = own.data?.bots?.find((b) => b.name === chosenBot?.bot);
+  const chosenPlaced = shownPlaced.find((b) => b.grn === selected);
+  const shown = chosen ?? chosenBot ?? chosenPlaced;
   return (
     <div className="flex min-h-0 flex-1">
-      <InColumn>
+      <InColumn pane="flex w-60 shrink-0 flex-col overflow-y-auto border-r p-2">
         <nav
           aria-label={t("orgPeople.list", { name: org.name })}
           className="flex shrink-0 flex-col gap-0.5"
@@ -73,8 +109,8 @@ export function OrgPeople({
           <button
             type="button"
             onClick={() => setSelected(undefined)}
-            aria-current={!chosen && !chosenBot ? true : undefined}
-            className={`rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-muted/50 ${chosen || chosenBot ? "" : "bg-muted"}`}
+            aria-current={!shown || undefined}
+            className={`min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${shown ? "" : "bg-sidebar-accent font-medium"}`}
           >
             {t("orgPeople.mine")}
           </button>
@@ -103,7 +139,7 @@ export function OrgPeople({
                   type="button"
                   onClick={() => setSelected(m.id)}
                   aria-current={m.id === chosen?.id || undefined}
-                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${m.id === chosen?.id ? "bg-muted" : ""}`}
+                  className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${m.id === chosen?.id ? "bg-sidebar-accent font-medium" : ""}`}
                 >
                   <span className="min-w-0 flex-1 truncate text-sm">
                     {m.name || m.id}
@@ -123,10 +159,27 @@ export function OrgPeople({
                   type="button"
                   onClick={() => setSelected(r.id)}
                   aria-current={r.id === chosenBot?.id || undefined}
-                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${r.id === chosenBot?.id ? "bg-muted" : ""}`}
+                  className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${r.id === chosenBot?.id ? "bg-sidebar-accent font-medium" : ""}`}
                 >
                   <span className="min-w-0 flex-1 truncate text-sm">
                     {r.name}
+                  </span>
+                  <span className="rounded-full border px-2 text-xs text-muted-foreground">
+                    {t("orgPeople.bot")}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {shownPlaced.map((b) => (
+              <li key={b.grn}>
+                <button
+                  type="button"
+                  onClick={() => setSelected(b.grn)}
+                  aria-current={b.grn === chosenPlaced?.grn || undefined}
+                  className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${b.grn === chosenPlaced?.grn ? "bg-sidebar-accent font-medium" : ""}`}
+                >
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {b.name}
                   </span>
                   <span className="rounded-full border px-2 text-xs text-muted-foreground">
                     {t("orgPeople.bot")}
@@ -159,24 +212,56 @@ export function OrgPeople({
           )}
         </nav>
       </InColumn>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
+      <div
+        ref={scrolled}
+        className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6"
+      >
         {failure && (
           <p role="alert" className="text-xs text-danger">
             {t("orgPeople.readFailed", { reason: failure })}
           </p>
         )}
-        {chosenBot ? (
+        {chosenPlaced ? (
+          <section className="flex max-w-xl flex-col gap-3">
+            <h1 className="text-xl font-bold">{chosenPlaced.name}</h1>
+            <dl className="divide-y rounded-xl border bg-card text-sm">
+              <div className="flex justify-between gap-3 px-4 py-3">
+                <dt className="font-semibold">{t("bots.ai")}</dt>
+                <dd>{words(chosenPlaced.ai)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <dt className="font-semibold">{t("bots.where")}</dt>
+                <dd>
+                  <PlaceTag where={chosenPlaced.instanceName} />
+                </dd>
+              </div>
+            </dl>
+            <div>
+              <ChatButton chat={() => chat(chosenPlaced.grn)} />
+            </div>
+          </section>
+        ) : chosenBot ? (
           <section className="flex max-w-xl flex-col gap-3">
             <h1 className="text-xl font-bold">{chosenBot.name}</h1>
             <dl className="divide-y rounded-xl border bg-card text-sm">
               <div className="flex justify-between gap-3 px-4 py-3">
-                <dt className="font-semibold">{t("orgBots.isolation")}</dt>
+                <dt className="font-semibold">{t("bots.ai")}</dt>
                 <dd>
-                  {chosenBot.isolation === "isolated"
-                    ? t("orgBots.isolated")
-                    : t("orgBots.onThisPc")}
+                  {!own.data && !own.failure
+                    ? ""
+                    : words(ownBot ? declaredAI(ownBot) : chosenBot.ai)}
                 </dd>
               </div>
+              {ownBot && (
+                <div className="flex justify-between gap-3 px-4 py-3">
+                  <dt className="font-semibold">{t("orgBots.isolation")}</dt>
+                  <dd>
+                    {chosenBot.isolation === "isolated"
+                      ? t("orgBots.isolated")
+                      : t("orgBots.onThisPc")}
+                  </dd>
+                </div>
+              )}
             </dl>
           </section>
         ) : chosen ? (

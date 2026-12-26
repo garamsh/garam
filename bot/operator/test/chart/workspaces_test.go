@@ -45,6 +45,7 @@ var workspaceValues = []string{
 
 // sandboxWorkspaceValues add the agent-sandbox place to workspaceValues (bot ADR 0095).
 var sandboxWorkspaceValues = append(slices.Clone(workspaceValues),
+	"--set=workspaces.provider=agent-sandbox",
 	"--set=workspaces.agentSandbox.namespace="+sandboxNamespace,
 	"--set=workspaces.agentSandbox.runtimeClass="+sandboxRuntimeClass,
 	"--set=workspaces.agentSandbox.egressLLMURL=https://gateway.sandbox.example",
@@ -59,7 +60,7 @@ const sandboxRuntimeClass = "test-runtime-class"
 
 // workspaceFlags are the connector's flags of interface 7 (cmd/connector/workspaces.go).
 var workspaceFlags = []string{
-	"--workspace-", "--agent-image", "--max-dials", "--pod-", "--agent-sandbox-",
+	"--workspace-", "--agent-image", "--max-dials", "--bot-harness-context", "--pod-", "--agent-sandbox-",
 	"--tool-proxy-", "--api-audience",
 }
 
@@ -123,10 +124,15 @@ func TestChart_ServesTheBotsWorkspacesOnlyWhereANamespaceIsSet(t *testing.T) {
 	on := render(t, workspaceValues...)
 	want := []string{
 		"--workspace-namespace=" + workspaceNamespace,
+		"--workspace-provider=pod",
+		"--workspace-default-cpu=1",
+		"--workspace-default-memory=2Gi",
+		"--workspace-default-disk=2Gi",
 		"--workspace-audience=garam-workspace",
 		"--agent-image=claude-code=" + agentImage,
 		"--workspace-helper-image=" + helperImage,
 		"--max-dials=256",
+		"--bot-harness-context=search",
 		"--pod-workspace-enforces-egress=true",
 		"--pod-egress-llm-url=https://gateway.example",
 		"--pod-tool-proxy-url=https://tools.example",
@@ -177,7 +183,7 @@ func TestChart_GrantsTheConnectorThePodProvidersRightsInTheWorkspaceNamespaceAlo
 		// none of the provider's other rights there: no exec, port-forward or Pod creation that reaches
 		// a bot's process.
 		for _, r := range rights(role.Rules) {
-			if want[r] && r != (right{"", "pods", readVerbs[0]}) {
+			if want[r] && r != (right{"", resourcePods, readVerbs[0]}) {
 				t.Errorf("Role %s grants the Pod provider's %+v outside the workspace namespace", key, r)
 			}
 		}
@@ -291,6 +297,7 @@ func TestChart_GivesTheConnectorTheAgentSandboxPlaceAndItsRightsInItsNamespaceAl
 		"--agent-sandbox-namespace=" + sandboxNamespace,
 		"--agent-sandbox-runtime-class=" + sandboxRuntimeClass,
 		"--agent-sandbox-stop-grace=30s",
+		"--agent-sandbox-data-volume=claim",
 		"--agent-sandbox-egress-llm-url=https://gateway.sandbox.example",
 		"--agent-sandbox-tool-proxy-url=https://tools.sandbox.example",
 	} {
@@ -323,6 +330,22 @@ func TestChart_GivesTheConnectorTheAgentSandboxPlaceAndItsRightsInItsNamespaceAl
 		if object.GetNamespace() == sandboxNamespace && object.GetKind() != kindRole && object.GetKind() != "RoleBinding" {
 			t.Errorf("%s %s rendered in the agent-sandbox namespace", object.GetKind(), object.GetName())
 		}
+	}
+}
+
+// The gateway names a workspace by its Pod's UID, so a connector that takes its events lists the Pods of
+// the agent-sandbox namespace too.
+func TestChart_ListsTheSandboxesPodsWhereTheConnectorTakesUsageEvents(t *testing.T) {
+	listPods := rbacv1.PolicyRule{APIGroups: []string{""}, Resources: []string{resourcePods}, Verbs: []string{verbList}}
+	rules := func(args []string) []rbacv1.PolicyRule {
+		return named[rbacv1.Role](
+			t, render(t, args...), kindRole, sandboxNamespace, releaseName+"-connector-agent-sandbox").Rules
+	}
+	without := rules(sandboxWorkspaceValues)
+	with := rules(append(slices.Clone(sandboxWorkspaceValues), `--set-json=connector.usage.senders=`+
+		`[{"namespace":"egress-gateway","serviceAccount":"sluice","podLabels":{"app":"sluice"}}]`))
+	if want := append(slices.Clone(without), listPods); !reflect.DeepEqual(with, want) {
+		t.Errorf("with a usage sender the agent-sandbox Role grants %+v, want %+v", with, want)
 	}
 }
 
@@ -359,6 +382,15 @@ func TestChart_RefusesAWorkspaceConfigurationTheConnectorWouldRefuse(t *testing.
 		"the old model gateway URL where workspaces are off": {nil,
 			[]string{"--set=workspaces.pod.modelGatewayURL=https://gateway.example"},
 			"workspaces.pod.modelGatewayURL is now workspaces.pod.egressLLMURL"},
+		"both places on and no provider named": {sandboxWorkspaceValues, []string{"--set=workspaces.provider="},
+			"workspaces.provider is required"},
+		"the agent-sandbox provider without its place": {workspaceValues,
+			[]string{"--set=workspaces.provider=agent-sandbox"},
+			"workspaces.provider is agent-sandbox without workspaces.agentSandbox.namespace"},
+		"a provider that is neither": {workspaceValues, []string{"--set=workspaces.provider=machine"},
+			"is neither pod nor agent-sandbox"},
+		"no default disk": {workspaceValues, []string{"--set=workspaces.defaultResources.disk="},
+			"workspaces.defaultResources.disk is required"},
 		"no egress LLM URL": {workspaceValues, []string{"--set=workspaces.pod.egressLLMURL="},
 			"workspaces.pod.egressLLMURL is required"},
 		"no tool proxy": {workspaceValues, []string{"--set=workspaces.pod.toolProxyURL="},
@@ -459,6 +491,7 @@ func TestChart_GivesTheConnectorTheNodeAPIWhereItsRootsAreNamed(t *testing.T) {
 	got := workspaceArgs(t, objects)
 	for _, arg := range []string{
 		"--agent-sandbox-node-api-credential-file=/var/run/secrets/sandbox-node-api/token",
+		"--agent-sandbox-node-api-audience=sandbox-node-api",
 		"--agent-sandbox-node-api-ca-file=/etc/garam-connector/node-api-roots/ca.crt",
 	} {
 		if !slices.Contains(got, arg) {
@@ -485,5 +518,65 @@ func TestChart_GivesTheConnectorTheNodeAPIWhereItsRootsAreNamed(t *testing.T) {
 		return strings.Contains(arg, "nodeAPI.cidr")
 	})...); err == nil {
 		t.Error("the node API is rendered without the nodes' CIDR its egress needs")
+	}
+}
+
+// workspaces.agentSandbox.dataVolume reaches the connector as the flag, "none" included: a cluster whose
+// RuntimeClass takes no claim sets it, and the Sandbox's /workspace is then an emptyDir the provider adds
+// (bot ADR 0103, operator ADR 0126), so the chart adds no fsGroup or volume of its own.
+func TestChart_GivesTheAgentSandboxPlaceItsDataVolume(t *testing.T) {
+	got := workspaceArgs(t, render(t, append(slices.Clone(sandboxWorkspaceValues),
+		"--set=workspaces.agentSandbox.dataVolume=none")...))
+	if !slices.Contains(got, "--agent-sandbox-data-volume=none") {
+		t.Errorf("the connector's workspace arguments %v lack --agent-sandbox-data-volume=none", got)
+	}
+	for _, arg := range got {
+		if strings.Contains(strings.ToLower(arg), "fsgroup") {
+			t.Errorf("the connector is given %q, but the emptyDir is open to every uid and needs no group", arg)
+		}
+	}
+}
+
+// workspaces.agentSandbox.storageClass reaches the connector as the flag, and with none set the claims
+// take the cluster's default class, so no flag is given (bot ADR 0103).
+func TestChart_GivesTheAgentSandboxPlaceItsStorageClass(t *testing.T) {
+	got := workspaceArgs(t, render(t, append(slices.Clone(sandboxWorkspaceValues),
+		"--set=workspaces.agentSandbox.storageClass=keeps-files")...))
+	if !slices.Contains(got, "--agent-sandbox-storage-class=keeps-files") {
+		t.Errorf("the connector's workspace arguments %v lack --agent-sandbox-storage-class=keeps-files", got)
+	}
+	for _, arg := range workspaceArgs(t, render(t, slices.Clone(sandboxWorkspaceValues)...)) {
+		if strings.HasPrefix(arg, "--agent-sandbox-storage-class") {
+			t.Errorf("with no storageClass set the connector is given %q", arg)
+		}
+	}
+}
+
+// The namespace holds the Sandboxes and their claims, so neither an uninstall nor an upgrade that names
+// another namespace may delete it (operator ADR 0129).
+func TestChart_KeepsTheAgentSandboxPlacesNamespace(t *testing.T) {
+	objects := render(t, slices.Clone(sandboxWorkspaceValues)...)
+	kept := named[corev1.Namespace](t, objects, "Namespace", "", sandboxNamespace)
+	if got := kept.Annotations["helm.sh/resource-policy"]; got != "keep" {
+		t.Errorf("the Namespace %s's resource policy = %q, want keep", sandboxNamespace, got)
+	}
+}
+
+// Without the value the place keeps a claim, so the provider adds no emptyDir (operator ADR 0126).
+func TestChart_KeepsTheAgentSandboxPlacesClaimByDefault(t *testing.T) {
+	got := workspaceArgs(t, render(t, slices.Clone(sandboxWorkspaceValues)...))
+	if slices.Contains(got, "--agent-sandbox-data-volume=none") {
+		t.Errorf("the connector's workspace arguments %v name none with no dataVolume set", got)
+	}
+}
+
+func TestChart_NamesTheProviderNewWorkspacesAreMadeAt(t *testing.T) {
+	for provider, args := range map[string][]string{
+		"agent-sandbox": sandboxWorkspaceValues,
+		"pod":           append(slices.Clone(sandboxWorkspaceValues), "--set=workspaces.provider=pod"),
+	} {
+		if got := workspaceArgs(t, render(t, args...)); !slices.Contains(got, "--workspace-provider="+provider) {
+			t.Errorf("the connector's workspace arguments = %v, want the provider %s", got, provider)
+		}
 	}
 }

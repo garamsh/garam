@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -20,10 +21,17 @@ import (
 const Binary = "sluice"
 
 // LibDir is the folder, beside the app's own executable's, that the
-// app's packages install the gateway's program in: /usr/lib/garam for
-// /usr/bin/garam-desktop, and the same within an AppImage. It is not
-// on PATH, so a sluice another package installs is not the app's.
+// garam-desktop package and the AppImage install the gateway's program
+// in: /usr/lib/garam for /usr/bin/garam-desktop. It is not on PATH, so a
+// sluice another package installs is not the app's. A version of the
+// garam package's holds the program and the app in one folder
+// (ADR-0395).
 const LibDir = "../lib/garam"
+
+// fakeIPs is the range a VPN or a proxy on a PC may answer names from
+// instead of their addresses. The gateway takes one for a name that its
+// table has.
+const fakeIPs = "198.18.0.0/15"
 
 // startTimeout bounds how long Run waits for a gateway it started to
 // answer on its control socket.
@@ -65,41 +73,38 @@ func findBeside(self string) (string, bool) {
 // Process runs the gateway's program as the owner's process.
 type Process struct {
 	binary string
-	dir    string
-	log    *slog.Logger
+	// home holds the gateway's keys and the certificate authorities it
+	// makes, which every generation uses, and dir its sockets.
+	home, dir string
+	log       *slog.Logger
 }
 
-// NewProcess returns the Process that runs binary with its folders in
-// dir, logging what the gateway writes to log.
-func NewProcess(binary, dir string, log *slog.Logger) *Process {
-	return &Process{binary: binary, dir: dir, log: log}
+// NewProcess returns the Process that runs binary with its keys in home
+// and its sockets in dir, logging what the gateway writes to log.
+func NewProcess(binary, home, dir string, log *slog.Logger) *Process {
+	return &Process{binary: binary, home: home, dir: dir, log: log}
 }
 
-// TokenBroker is the socket the gateway asks the desktop's token broker
-// on, in the gateway's folder (ADR-0346).
-func (p *Process) TokenBroker() string { return egresssocket.TokenBroker(p.dir) }
-
-// Run makes the gateway's folders, each the owner's and mode 0700,
-// starts the gateway, which makes its key there the first time and asks
-// the desktop's token broker on TokenBroker for an app connection's
-// token, and
+// Run makes the gateway's folders and starts the gateway, which makes
+// its key there the first time and asks the socket
+// egresssocket.TokenBroker for an app connection's token (ADR-0346). It
 // answers once the gateway answers on its control socket, or fails.
 // The gateway runs until ctx ends; done closes once it has exited.
 func (p *Process) Run(ctx context.Context) (done <-chan struct{}, err error) {
-	keys := filepath.Join(p.dir, "keys")
-	for _, d := range []string{p.dir, keys, egresssocket.Sockets(p.dir)} {
-		if err := os.MkdirAll(d, 0o700); err != nil {
-			return nil, errorOf("make the gateway's folder", err)
-		}
-		// A folder made before with a wider mode is narrowed: the mode is
-		// what keeps another of the owner's processes off the sockets.
-		if err := os.Chmod(d, 0o700); err != nil {
-			return nil, errorOf("narrow the gateway's folder", err)
-		}
+	if err := makeFolders(p.home, p.dir); err != nil {
+		return nil, err
 	}
 	control := egresssocket.Control(p.dir)
+	// One that an app which was killed left behind may listen there still,
+	// of another release perhaps. It would answer until the new one listens,
+	// and be given the table.
+	if err := removeSocket(control); err != nil {
+		return nil, errorOf("remove an old socket of the gateway's", err)
+	}
 	cmd := exec.CommandContext(ctx, p.binary, //nolint:gosec // the app names the program and every argument
-		"--control", control, "--state", p.dir, "--keys", keys, "--create-key", "--token-broker", "unix://"+p.TokenBroker())
+		"--control", control, "--state", p.home, "--keys", filepath.Join(p.home, "keys"), "--create-key",
+		"--token-broker", "unix://"+egresssocket.TokenBroker(p.dir), "--fake-ip-range", fakeIPs)
+	cmd.Args[0] = Binary
 	cmd.Stdout = logWriter{log: p.log, stream: "stdout"}
 	cmd.Stderr = logWriter{log: p.log, stream: "stderr"}
 	cmd.WaitDelay = 5 * time.Second
@@ -132,6 +137,18 @@ func (p *Process) Run(ctx context.Context) (done <-chan struct{}, err error) {
 		case <-tick.C:
 		}
 	}
+}
+
+// removeSocket removes the socket at path, and nothing that is none.
+func removeSocket(path string) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && info.Mode().Type() != fs.ModeSocket {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return os.Remove(path)
 }
 
 // Keep runs the gateway until ctx ends, and starts it again when it

@@ -29,6 +29,8 @@ func (f *slowFire) Fire(ctx context.Context) error {
 	return ctx.Err()
 }
 
+func (f *slowFire) Run(context.Context, func(error)) {}
+
 func TestSchedulerShutdownWaitsForAFiring(t *testing.T) {
 	fire := &slowFire{started: make(chan struct{})}
 	s := &scheduler{automations: fire}

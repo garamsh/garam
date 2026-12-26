@@ -1,6 +1,7 @@
 package certificate_test
 
 import (
+	"crypto"
 	"crypto/x509"
 	"testing"
 	"time"
@@ -33,4 +34,34 @@ func TestIssue_MakesACertificateItsBundleAloneVerifiesForItsNamesWhileValid(t *t
 	assert.Error(t, err, "another certificate of the same names is not verified by the bundle")
 	assert.Len(t, certificate.Bundle(issued, other), len(certificate.Bundle(issued))+len(certificate.Bundle(other)),
 		"a bundle is each certificate's PEM, in order")
+}
+
+func TestEncode_IsReadAgainByDecode(t *testing.T) {
+	issued, err := certificate.Issue("gateway", []string{issuedName}, time.Now(), time.Hour)
+	require.NoError(t, err)
+	pemCertificate, pemKey, err := certificate.Encode(issued)
+	require.NoError(t, err)
+
+	read, err := certificate.Decode(pemCertificate, pemKey)
+	require.NoError(t, err)
+	assert.Equal(t, issued.Certificate, read.Certificate)
+	assert.True(t, issued.Leaf.Equal(read.Leaf))
+	assert.True(t, issued.PrivateKey.(interface{ Equal(crypto.PrivateKey) bool }).Equal(read.PrivateKey),
+		"the key read is the key written")
+}
+
+func TestDecode_RefusesAKeyThatIsNotTheCertificates(t *testing.T) {
+	first, err := certificate.Issue("gateway", []string{issuedName}, time.Now(), time.Hour)
+	require.NoError(t, err)
+	second, err := certificate.Issue("gateway", []string{issuedName}, time.Now(), time.Hour)
+	require.NoError(t, err)
+	pemCertificate, _, err := certificate.Encode(first)
+	require.NoError(t, err)
+	_, otherKey, err := certificate.Encode(second)
+	require.NoError(t, err)
+
+	_, err = certificate.Decode(pemCertificate, otherKey)
+	assert.Error(t, err)
+	_, err = certificate.Decode(nil, nil)
+	assert.Error(t, err)
 }

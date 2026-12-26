@@ -83,7 +83,7 @@ func TestBubblewrap_BoundsAWorkspaceAndTheCheckAlike(t *testing.T) {
 	p := &Provider{cfg: cfg, bubblewrap: box}
 	s := &Sandbox{bubblewrap: box}
 	spec := v1alpha1.Spec{Egress: []v1alpha1.EgressRule{{Protocol: v1alpha1.ProtocolTCP}}}
-	workspace := p.bubblewrap.args(p.sandbox("ws", spec, p.layout("ws", p.sendsOut(spec))))
+	workspace := p.bubblewrap.args(p.sandbox("ws", spec, p.layout("ws", p.sendsOut(spec)), p.release()))
 	sandboxes := map[string][]string{
 		"a workspace's": workspace,
 		"the check's":   s.bubblewrap.args(s.sandbox([]string{"true"})),
@@ -113,7 +113,7 @@ func TestBubblewrap_BoundsAWorkspaceAndTheCheckAlike(t *testing.T) {
 	// The control: developer mode's workspace drops the bounds, and missingBounds says so, so the
 	// sandboxes above pass for carrying them and not for a check that sees nothing.
 	p.cfg.Unsandboxed = true
-	dev := p.bubblewrap.args(p.sandbox("ws", v1alpha1.Spec{}, p.layout("ws", true)))
+	dev := p.bubblewrap.args(p.sandbox("ws", v1alpha1.Spec{}, p.layout("ws", true), p.release()))
 	if missing := missingBounds(dev, box); !slices.Contains(missing, "--cap-drop ALL") || !slices.Contains(missing, "Landlock") {
 		t.Errorf("developer mode's sandbox lacks %v, want the capabilities and Landlock among them", missing)
 	}

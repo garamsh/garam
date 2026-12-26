@@ -22,6 +22,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilyaml "k8s.io/apimachinery/pkg/util/yaml"
@@ -81,7 +82,7 @@ func TestMain(m *testing.M) {
 func template(t *testing.T, args ...string) ([]byte, error) {
 	t.Helper()
 	cmd := exec.Command(helm, append([]string{
-		"template", releaseName, chartDir, "--namespace", releaseNamespace, "--values", fullValues,
+		"template", releaseName, chartDir, namespaceFlag, releaseNamespace, "--values", fullValues,
 	}, args...)...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -191,11 +192,19 @@ var runtimeClassRead = []string{
 	"ClusterRoleBinding " + releaseName + "-connector-runtime-class",
 }
 
-// beyondDefinitionsRead names what forbidden names in objects other than definitionsRead and
-// runtimeClassRead.
+// modelProvidersRead is the connector's read of the cluster's ModelProviders, its ClusterRole and its
+// binding, which a render with garam on and the agent-sandbox place on holds by default (operator ADR 0120).
+var modelProvidersRead = []string{
+	"ClusterRole " + releaseName + "-connector-model-providers",
+	"ClusterRoleBinding " + releaseName + "-connector-model-providers",
+}
+
+// beyondDefinitionsRead names what forbidden names in objects other than definitionsRead,
+// runtimeClassRead and modelProvidersRead.
 func beyondDefinitionsRead(objects []unstructured.Unstructured) []string {
 	return slices.DeleteFunc(forbidden(objects), func(found string) bool {
-		return slices.Contains(definitionsRead, found) || slices.Contains(runtimeClassRead, found)
+		return slices.Contains(definitionsRead, found) || slices.Contains(runtimeClassRead, found) ||
+			slices.Contains(modelProvidersRead, found)
 	})
 }
 
@@ -580,7 +589,7 @@ func TestChart_RequiresWatchedNamespacesThatLeaveOutTheReleaseNamespace(t *testi
 	}
 	// The control: the chart's own default, rendered with no values file at all, is refused too, so a
 	// default install never watches the release namespace.
-	cmd := exec.Command(helm, "template", releaseName, chartDir, "--namespace", releaseNamespace)
+	cmd := exec.Command(helm, "template", releaseName, chartDir, namespaceFlag, releaseNamespace)
 	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "watchNamespaces is required") {
 		t.Fatalf("helm template with the chart's defaults = %v, %s; want watchNamespaces required", err, out)
 	}
@@ -617,6 +626,97 @@ func TestChart_SupportsTheThreeKubernetesMinorsItsClientIsBuiltFor(t *testing.T)
 		}
 		if !admitted && (err == nil || !strings.Contains(err.Error(), "kubeVersion")) {
 			t.Errorf("helm template for Kubernetes 1.%d = %v, want refused by kubeVersion", minor, err)
+		}
+	}
+}
+
+// The connector keeps its serving certificate and key in a Secret the chart creates empty, and is told its
+// name, so a restart serves the certificate it had; its right on that Secret is get and update, by name,
+// and no create (ADR 0124).
+func TestChart_KeepsTheServingCertificateInAnEmptySecretTheConnectorMayGetAndUpdateByName(t *testing.T) {
+	objects := render(t)
+	const name = "garam-connector-bot-token"
+
+	secret := named[corev1.Secret](t, objects, secretKind, releaseNamespace, name)
+	if len(secret.Data) != 0 || len(secret.StringData) != 0 {
+		t.Errorf("the Secret holds data %v, want none: the connector writes it", secret.Data)
+	}
+	connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
+	args := connector.Spec.Template.Spec.Containers[0].Args
+	if !slices.Contains(args, "--bot-token-certificate-secret="+name) {
+		t.Errorf("the connector's arguments = %q, want --bot-token-certificate-secret=%s", args, name)
+	}
+	role := named[rbacv1.Role](t, objects, kindRole, releaseNamespace, releaseName+"-connector")
+	var found bool
+	for _, rule := range role.Rules {
+		if slices.Contains(rule.ResourceNames, name) {
+			found = true
+			if !slices.Equal(rule.Resources, []string{resourceSecrets}) || !slices.Equal(rule.Verbs, []string{"get", "update"}) {
+				t.Errorf("the connector's right on %s = %v %v, want get and update on secrets", name, rule.Resources, rule.Verbs)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("the connector's Role names no right on the Secret %s", name)
+	}
+}
+
+// The connector keeps its key pins in Secrets the chart creates empty, and is told each name; its right on
+// them is get and update, by name, and no create (ADR 0131).
+func TestChart_KeepsTheKeyPinsInEmptySecretsTheConnectorMayGetAndUpdateByName(t *testing.T) {
+	objects := render(t)
+	connector := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-connector")
+	var names []string
+	for _, arg := range connector.Spec.Template.Spec.Containers[0].Args {
+		if value, ok := strings.CutPrefix(arg, "--key-pins-secrets="); ok {
+			names = strings.Split(value, ",")
+		}
+	}
+	if len(names) != 16 {
+		t.Fatalf("--key-pins-secrets names %q, want 16 Secrets", names)
+	}
+	role := named[rbacv1.Role](t, objects, kindRole, releaseNamespace, releaseName+"-connector")
+	for _, name := range names {
+		secret := named[corev1.Secret](t, objects, secretKind, releaseNamespace, name)
+		if len(secret.Data) != 0 || len(secret.StringData) != 0 {
+			t.Errorf("the Secret %s holds data, want none: the connector writes it", name)
+		}
+		var rules []rbacv1.PolicyRule
+		for _, rule := range role.Rules {
+			if slices.Contains(rule.ResourceNames, name) {
+				rules = append(rules, rule)
+			}
+		}
+		if len(rules) != 1 || !slices.Equal(rules[0].Resources, []string{resourceSecrets}) ||
+			!slices.Equal(rules[0].Verbs, []string{"get", "update"}) {
+			t.Errorf("the connector's rights on %s = %v, want get and update on secrets", name, rules)
+		}
+	}
+}
+
+// No step of an upgrade or an uninstall deletes a definition, and with it every object of its kind: the
+// chart renders no hook and no Job, and gives no program a right to change one (garam ADR 0442 decision 15).
+func TestChart_RendersNothingThatDeletesADefinition(t *testing.T) {
+	for name, args := range map[string][]string{
+		"the default values": nil, "every workspace place": sandboxWorkspaceValues, "the tool proxy": sandboxProxyValues,
+		caseGaramOff: garamOffValues, caseConnectorOff: {connectorOffFlag},
+	} {
+		objects := render(t, args...)
+		for _, object := range objects {
+			_, hook := object.GetAnnotations()["helm.sh/hook"]
+			if hook || object.GetKind() == "Job" || object.GetKind() == "CronJob" {
+				t.Errorf("%s: %s %s is rendered, a hook or a Job", name, object.GetKind(), object.GetName())
+			}
+			if object.GetKind() == "CustomResourceDefinition" {
+				t.Errorf("%s: the definition %s is a template, which helm deletes with its release", name, object.GetName())
+			}
+		}
+		for _, role := range typed[rbacv1.ClusterRole](t, objects, "ClusterRole") {
+			for _, granted := range rights(role.Rules) {
+				if granted.resource == definitionsResource && granted.verb != verbGet {
+					t.Errorf("%s: %s may %s a definition", name, role.Name, granted.verb)
+				}
+			}
 		}
 	}
 }

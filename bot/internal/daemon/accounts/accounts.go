@@ -5,18 +5,23 @@
 package accounts
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -61,8 +66,8 @@ var (
 	ErrInvalid = errors.New("accounts: invalid value")
 )
 
-// maxLabel is the longest label of an account.
-const maxLabel = 64
+// maxLabel is the longest label of an account, in characters.
+const maxLabel = 128
 
 // Account is one account as the API shows it. It carries no credential.
 type Account struct {
@@ -71,31 +76,82 @@ type Account struct {
 	Kind      Kind       `json:"kind"`
 	State     State      `json:"state"`
 	RestUntil *time.Time `json:"restUntil,omitempty"`
+	// RestGuessed is set where no engine named RestUntil: it is only when the account is tried again.
+	RestGuessed bool `json:"restGuessed,omitempty"`
+	// Usage is what the account's engine last said of its usage limits that still holds.
+	Usage []Usage `json:"usage,omitempty"`
+	// rests is meta's ModelRests, those that are not over, and guesses is meta's Guessed.
+	rests   map[string]time.Time
+	guesses map[string]bool
+}
+
+// For is the account as it is to a Bot whose tasks run on model, empty for the engine's own default: it
+// rests too while its limit of that model is reached.
+func (a Account) For(model string) Account {
+	for of, until := range a.rests {
+		if !isOf(model, of) || a.State != StateReady && (a.State != StateResting || !a.RestUntil.Before(until)) {
+			continue
+		}
+		a.State, a.RestUntil, a.RestGuessed = StateResting, &until, a.guesses[of]
+	}
+
+	return a
+}
+
+// isOf reports whether model is of, or of the models named by a part of their names, as "opus" is.
+func isOf(model, of string) bool {
+	return model == of || of != "" && strings.Contains(strings.ToLower(model), of)
 }
 
 type meta struct {
-	Label     string     `json:"label"`
+	// Label is what the person named the account, and Email what its engine says its owner is known by,
+	// which names it where the person did not.
+	Label string `json:"label"`
+	Email string `json:"email,omitempty"`
+	// EmailOf is whose login gave the email, as the guard's digest.
+	EmailOf   string     `json:"emailOf,omitempty"`
 	State     State      `json:"state"`
 	RestUntil *time.Time `json:"restUntil,omitempty"`
+	// ModelRests is until when the account rests for the Bots on one model alone, by isOf's names.
+	ModelRests map[string]time.Time `json:"modelRests,omitempty"`
+	// Guessed are the rests whose end no engine named, and Backoff the last such rest of each: by the
+	// names of ModelRests, and by wholeRest for RestUntil.
+	Guessed map[string]bool    `json:"guessed,omitempty"`
+	Backoff map[string]backoff `json:"backoff,omitempty"`
 	// Made is set on a Claude folder the daemon created, which Remove deletes; a folder the person
 	// made is theirs, and Remove sets it aside instead.
 	Made bool `json:"made,omitempty"`
 	// Pending is set on a made folder whose sign-in has not completed: the store does not list it, so
 	// no Bot is moved to an account that holds no login yet.
 	Pending bool `json:"pending,omitempty"`
+	// Adopted is set on an account that had a whole Claude Code folder before the login folders
+	// (Adopt), and Unmoved while that folder is not known to be set aside.
+	Adopted bool `json:"adopted,omitempty"`
+	Unmoved bool `json:"unmoved,omitempty"`
+	// Folder is the name an adopted account's earlier folder had, where that is no name of a login
+	// folder and the account was given an id of its own.
+	Folder string `json:"folder,omitempty"`
+	// Removed is set on an adopted account the person removed, whose earlier folder may still be there
+	// and is not adopted again.
+	Removed bool `json:"removed,omitempty"`
 }
 
-// Store is a place's Claude accounts. Its default account is the PC's own Claude Code configuration
-// folder (--user-login-dir), where one is named, and its further accounts are the folders of the
-// accounts folder (--claude-accounts-dir), each a configuration folder the person signs in to (bot
-// ADR 0077). WithClaude sets both; the accounts folder alone keeps accounts. Another engine has one
-// login, the PC's own folder its sandbox binds (bot ADR 0099), and no accounts here.
+// Store is a place's accounts of the engines with login folders (bot ADR 0109), Claude Code and Codex.
+// What it knows of an account is in a folder of its own, no workspace being shown it, and an account
+// is there by that record whether or not it has a login folder yet. Another engine has one login and
+// no accounts here.
 type Store struct {
-	// claudeLogin is the PC's Claude Code folder, the default Claude account, empty where the place
-	// names none, and claudeDir the folder of the further ones, empty where the place keeps none.
-	claudeLogin, claudeDir string
-	now                    func() time.Time
-	mu                     sync.Mutex
+	// records and logins are WithLogins's folders, empty without it.
+	records, logins string
+	now             func() time.Time
+	mu              sync.Mutex
+	// unnamed are the accounts, by harness/id, whose kept email is of a login before and could not be
+	// dropped.
+	unnamed map[string]bool
+	// usage is what the engines said of the accounts' usage limits, by harness.
+	usage map[string]*usageBook
+	// writing is held while usage is written, and never taken with mu held.
+	writing sync.Mutex
 }
 
 // Open returns an empty store. now is the clock; nil, time.Now.
@@ -104,30 +160,24 @@ func Open(now func() time.Time) *Store {
 		now = time.Now
 	}
 
-	return &Store{now: now}
+	return &Store{now: now, unnamed: map[string]bool{}, usage: map[string]*usageBook{}}
 }
 
-// WithClaude makes the store keep Claude accounts too: login is the PC's own Claude Code folder, the
-// default account, and dir the folder that holds one folder for each further account. Either may be
-// empty. It answers the store.
-func (s *Store) WithClaude(login, dir string) *Store {
-	s.claudeLogin, s.claudeDir = login, dir
+// WithLogins makes the store keep the accounts of the login folders at logins, one at
+// <harness>/<account>, and what it knows of each at records. It answers the store.
+func (s *Store) WithLogins(records, logins string) *Store {
+	s.records, s.logins = records, logins
 
 	return s
 }
 
-// Dir is the folder the further accounts of the harness are in, empty for a harness with none.
-func (s *Store) Dir(harness string) string {
-	if harness == hostworkspace.ClaudeHarness {
-		return s.claudeDir
-	}
+// Dir is the folder what the store knows of the harness's accounts is in.
+func (s *Store) Dir(harness string) string { return filepath.Join(s.records, harness) }
 
-	return ""
-}
-
-// Keeps reports whether the store keeps accounts of the harness: Claude, where WithClaude was given.
+// Keeps reports whether the store keeps accounts of the harness: each engine with a login folder of an
+// account, where WithLogins was given.
 func (s *Store) Keeps(harness string) bool {
-	return harness == hostworkspace.ClaudeHarness && (s.claudeLogin != "" || s.claudeDir != "")
+	return s.logins != "" && hostworkspace.Profiles[harness].Account != nil
 }
 
 func (s *Store) known(harness string) error {
@@ -138,30 +188,14 @@ func (s *Store) known(harness string) error {
 	return nil
 }
 
-// defaultAccount names the default Claude account, the PC's folder, which names no account, so it is
-// a fixed name.
-func (s *Store) defaultAccount(harness string) (string, error) {
-	if harness != hostworkspace.ClaudeHarness || s.claudeLogin == "" {
-		return "", ErrNotFound
-	}
-
-	return "claude/default", nil
-}
-
-// kindOf is the kind of the account a login proves: an opencode API key names itself `key`.
-func kindOf(account string) Kind {
-	if strings.Contains(account, "/key/") {
-		return KindAPIKey
-	}
-
-	return KindSubscription
-}
-
 func (s *Store) metaPath(harness, id string) string { return filepath.Join(s.Dir(harness), id+".json") }
 
-func (s *Store) readMeta(harness, id string) meta {
+func (s *Store) readMeta(harness, id string) meta { return metaIn(s.Dir(harness), id) }
+
+// metaIn is what is known of the account id in the folder dir of records.
+func metaIn(dir, id string) meta {
 	var m meta
-	if raw, err := os.ReadFile(s.metaPath(harness, id)); err == nil {
+	if raw, err := os.ReadFile(filepath.Join(dir, id+".json")); err == nil {
 		_ = json.Unmarshal(raw, &m)
 	}
 	if m.State == "" {
@@ -179,18 +213,30 @@ func (s *Store) writeMeta(harness, id string, m meta) error {
 	if err := os.MkdirAll(s.Dir(harness), 0o700); err != nil {
 		return err
 	}
-	tmp := s.metaPath(harness, id) + ".tmp"
+
+	return writeWhole(s.metaPath(harness, id), raw)
+}
+
+// writeWhole writes the file so that a reader finds the old or the new one whole.
+func writeWhole(path string, raw []byte) error {
+	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
 		return err
 	}
 
-	return os.Rename(tmp, s.metaPath(harness, id))
+	return os.Rename(tmp, path)
 }
 
-func (s *Store) orderPath(harness string) string { return filepath.Join(s.Dir(harness), "order") }
+// orderFile is the file of the accounts' order beside their records.
+const orderFile = "order"
 
-func (s *Store) readOrder(harness string) []string {
-	raw, err := os.ReadFile(s.orderPath(harness))
+func (s *Store) orderPath(harness string) string { return filepath.Join(s.Dir(harness), orderFile) }
+
+func (s *Store) readOrder(harness string) []string { return orderIn(s.Dir(harness)) }
+
+// orderIn is the order of the accounts in the folder dir of records.
+func orderIn(dir string) []string {
+	raw, err := os.ReadFile(filepath.Join(dir, orderFile))
 	if err != nil {
 		return nil
 	}
@@ -208,28 +254,17 @@ func (s *Store) listLocked(harness string) ([]Account, error) {
 	if err := s.known(harness); err != nil {
 		return nil, err
 	}
-	var all []Account
-	if account, err := s.defaultAccount(harness); err == nil {
-		all = append(all, s.build(harness, DefaultID, "This PC's login", kindOf(account)))
-	}
-	entries, err := os.ReadDir(s.Dir(harness))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	all := []Account{s.build(harness, DefaultID, "This PC's login", KindSubscription)}
+	ids, err := s.furtherIDs(harness)
+	if err != nil {
 		return nil, err
 	}
-	for _, e := range entries {
-		if !e.IsDir() || strings.Contains(e.Name(), ".") {
+	for _, id := range ids {
+		m := s.readMeta(harness, id)
+		if m.Pending || m.Removed {
 			continue
 		}
-		account := "claude/" + e.Name()
-		m := s.readMeta(harness, e.Name())
-		if m.Pending {
-			continue
-		}
-		label := m.Label
-		if label == "" {
-			label = "Account " + e.Name()[:4]
-		}
-		all = append(all, s.build(harness, e.Name(), label, kindOf(account)))
+		all = append(all, s.build(harness, id, "Account "+id[:min(4, len(id))], KindSubscription))
 	}
 	order := s.readOrder(harness)
 	rank := func(a Account) int {
@@ -244,15 +279,37 @@ func (s *Store) listLocked(harness string) ([]Account, error) {
 	return all, nil
 }
 
+// furtherIDs are the ids of the harness's further accounts, those not to be listed among them.
+func (s *Store) furtherIDs(harness string) ([]string, error) {
+	entries, err := os.ReadDir(s.Dir(harness))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	var ids []string
+	for _, e := range entries {
+		id, account := strings.CutSuffix(e.Name(), ".json")
+		if account && id != DefaultID && !strings.Contains(id, ".") {
+			ids = append(ids, id)
+		}
+	}
+
+	return ids, nil
+}
+
+// build is the account as it is listed: by the name the person gave it, else by its owner's email, else
+// by the label.
 func (s *Store) build(harness, id, label string, kind Kind) Account {
 	m := s.readMeta(harness, id)
-	if id == DefaultID {
-		m.Label = label
+	if s.unnamed[harness+"/"+id] {
+		m.Email = ""
 	}
-	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil}
+	label = cmp.Or(m.Label, m.Email, label)
+	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil, Usage: s.usageOfLocked(harness, id)}
 	if a.State == StateResting && m.RestUntil != nil && !m.RestUntil.After(s.now()) {
 		a.State, a.RestUntil = StateReady, nil
 	}
+	a.RestGuessed = a.State == StateResting && m.Guessed[wholeRest]
+	a.rests, a.guesses = s.running(m.ModelRests), m.Guessed
 
 	return a
 }
@@ -265,14 +322,13 @@ func (s *Store) List(harness string) ([]Account, error) {
 	return s.listLocked(harness)
 }
 
-// Create makes the folder of a further Claude account, mode 0700, named by a random id with no dot, and
-// answers the account. The person signs in inside the folder with Claude Code's own login, so the
-// store writes nothing in it (bot ADR 0077 decision 2). The label is the person's and may be empty.
+// Create makes a further Claude account, named by a random id with no dot, and answers it. It has no
+// login folder until its sign-in makes it. The label is the person's and may be empty.
 func (s *Store) Create(label string) (Account, error) {
 	return s.create(label, false)
 }
 
-// CreatePending is Create for a folder whose sign-in is about to run: the account is not listed, and
+// CreatePending is Create for an account whose sign-in is about to run: the account is not listed, and
 // so is chosen by no Bot, until Complete.
 func (s *Store) CreatePending(label string) (string, error) {
 	a, err := s.create(label, true)
@@ -296,24 +352,60 @@ func (s *Store) Complete(harness, id string) error {
 	return s.writeMeta(harness, id, m)
 }
 
+// Holds reports whether the place holds the account, listed or not yet.
+func (s *Store) Holds(harness, id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id == DefaultID {
+		return true
+	}
+	ids, err := s.furtherIDs(harness)
+
+	return err == nil && slices.Contains(ids, id) && !s.readMeta(harness, id).Removed
+}
+
+// Known are the accounts the place holds, and apart from them those whose sign-in has not completed.
+func (s *Store) Known(harness string) (held, pending []string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids, err := s.furtherIDs(harness)
+	if err != nil {
+		return nil, nil, err
+	}
+	held = []string{DefaultID}
+	for _, id := range ids {
+		switch m := s.readMeta(harness, id); {
+		case m.Pending:
+			pending = append(pending, id)
+		case !m.Removed:
+			held = append(held, id)
+		}
+	}
+
+	return held, pending, nil
+}
+
+// newID is a random id of an account.
+func newID() (string, error) {
+	raw := make([]byte, 6)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+
+	return hex.EncodeToString(raw), nil
+}
+
 func (s *Store) create(label string, pending bool) (Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.claudeDir == "" {
-		return Account{}, fmt.Errorf("%w: the place keeps no folder of further Claude accounts", ErrNotFound)
+	if err := s.known(hostworkspace.ClaudeHarness); err != nil {
+		return Account{}, err
 	}
-	if len(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
+	if utf8.RuneCountInString(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
 		return Account{}, fmt.Errorf("%w: a label of at most %d characters on one line", ErrInvalid, maxLabel)
 	}
-	if err := os.MkdirAll(s.claudeDir, 0o700); err != nil {
-		return Account{}, err
-	}
-	raw := make([]byte, 6)
-	if _, err := rand.Read(raw); err != nil {
-		return Account{}, err
-	}
-	id := hex.EncodeToString(raw)
-	if err := os.Mkdir(filepath.Join(s.claudeDir, id), 0o700); err != nil {
+	id, err := newID()
+	if err != nil {
 		return Account{}, err
 	}
 	if err := s.writeMeta(hostworkspace.ClaudeHarness, id, meta{Label: label, State: StateReady, Made: true, Pending: pending}); err != nil {
@@ -333,33 +425,6 @@ func (s *Store) create(label string, pending bool) (Account, error) {
 	}
 
 	return Account{}, ErrNotFound
-}
-
-// Folder is the Claude Code configuration folder of a Claude account: the PC's own for the default
-// account, and the account's folder of the accounts folder for any other. It answers ErrNotFound for
-// an account the place does not hold, and for a folder that is a link or not a folder, which no
-// sign-in is run in (bot ADR 0077).
-func (s *Store) Folder(harness, id string) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if harness != hostworkspace.ClaudeHarness {
-		return "", fmt.Errorf("%w: %q has no configuration folders", ErrNotFound, harness)
-	}
-	dir := s.claudeLogin
-	if id != "" && id != DefaultID {
-		if s.claudeDir == "" || id != filepath.Base(id) || strings.Contains(id, ".") {
-			return "", ErrNotFound
-		}
-		dir = filepath.Join(s.claudeDir, id)
-	}
-	if dir == "" {
-		return "", ErrNotFound
-	}
-	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-		return "", ErrNotFound
-	}
-
-	return dir, nil
 }
 
 // SetOrder puts the accounts in the order of ids, which must name every account of the harness once.
@@ -394,8 +459,19 @@ func (s *Store) SetOrder(harness string, ids []string) error {
 // Remove deletes an account and its login. The default account stays: it is the engine's own login.
 // A Claude folder the daemon did not create is the person's, with their sign-in in it, so Remove does
 // not delete it: it renames the folder to `<id>.kept`, which the store does not list, and leaves it
-// for the person (bot ADR 0077). A folder the daemon created is deleted.
+// for the person (bot ADR 0077). A folder the daemon created is deleted. What was set aside of an
+// account's earlier folder stays.
 func (s *Store) Remove(harness, id string) error {
+	if err := s.remove(harness, id); err != nil {
+		return err
+	}
+	// What is left of it in the file is of no account, and goes with the next one that is written.
+	_ = s.KeepUsage(harness)
+
+	return nil
+}
+
+func (s *Store) remove(harness, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.known(harness); err != nil {
@@ -407,21 +483,46 @@ func (s *Store) Remove(harness, id string) error {
 	if id == "" || id != filepath.Base(id) || strings.Contains(id, ".") {
 		return ErrNotFound
 	}
-	if _, err := os.Lstat(filepath.Join(s.Dir(harness), id)); err != nil {
-		return ErrNotFound
-	}
-	dir := filepath.Join(s.Dir(harness), id)
-	if harness == hostworkspace.ClaudeHarness && !s.readMeta(harness, id).Made {
-		if err := os.Rename(dir, dir+".kept"); err != nil {
-			return err
-		}
-	} else if err := os.RemoveAll(dir); err != nil {
+	ids, err := s.furtherIDs(harness)
+	if err != nil {
 		return err
 	}
-	_ = os.Remove(s.metaPath(harness, id))
+	m := s.readMeta(harness, id)
+	if !slices.Contains(ids, id) || m.Removed {
+		return ErrNotFound
+	}
+	if err := s.dropFolder(harness, id, m); err != nil {
+		return err
+	}
+	s.forgetUsageLocked(harness, id)
+	if m.Adopted {
+		m.Removed = true
+		if err := s.writeMeta(harness, id, m); err != nil {
+			return err
+		}
+	} else {
+		_ = os.Remove(s.metaPath(harness, id))
+	}
 	if order := s.readOrder(harness); slices.Contains(order, id) {
 		raw, _ := json.Marshal(slices.DeleteFunc(order, func(o string) bool { return o == id }))
 		return os.WriteFile(s.orderPath(harness), raw, 0o600)
+	}
+
+	return nil
+}
+
+// dropFolder deletes the account's folder where the daemon made it, and else renames it out of use.
+func (s *Store) dropFolder(harness, id string, m meta) error {
+	dir := filepath.Join(s.logins, harness, id)
+	if harness != hostworkspace.ClaudeHarness || m.Made {
+		return os.RemoveAll(dir)
+	}
+	kept := dir + ".kept"
+	if _, err := os.Lstat(kept); err == nil {
+		kept += "-" + strconv.FormatInt(s.now().UnixNano(), 10)
+	}
+	if err := os.Rename(dir, kept); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 
 	return nil
@@ -431,7 +532,7 @@ func (s *Store) Remove(harness, id string) error {
 func (s *Store) Rename(harness, id, label string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if label == "" || len(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
+	if label == "" || utf8.RuneCountInString(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
 		return fmt.Errorf("%w: a label of 1 to %d characters on one line", ErrInvalid, maxLabel)
 	}
 	list, err := s.listLocked(harness)
@@ -441,17 +542,65 @@ func (s *Store) Rename(harness, id, label string) error {
 	if !slices.ContainsFunc(list, func(a Account) bool { return a.ID == id }) {
 		return ErrNotFound
 	}
-	if id == DefaultID {
-		return ErrDefault
-	}
 	m := s.readMeta(harness, id)
 	m.Label = label
 
 	return s.writeMeta(harness, id, m)
 }
 
+// EmailOf drops the account's email where another login than owner's gave it, or none where owner is
+// empty. A daemon that ended may have left one it could not drop.
+func (s *Store) EmailOf(harness, id, owner string) error {
+	s.mu.Lock()
+	m := s.readMeta(harness, id)
+	s.mu.Unlock()
+	if m.Email == "" || owner != "" && m.EmailOf == owner {
+		return nil
+	}
+	_, err := s.Email(harness, id, "", "")
+
+	return err
+}
+
+// Email keeps the email that owner, whose login the account is, is known by, none where it is empty, and
+// answers whether it is another than before. The one before is shown no more, also where the new one could not be
+// written. One that is no line of a label's length is taken for none, and no error carries it.
+func (s *Store) Email(harness, id, owner, email string) (news bool, err error) {
+	if utf8.RuneCountInString(email) > maxLabel || strings.ContainsFunc(email, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		email = ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.known(harness); err != nil {
+		return false, err
+	}
+	m := s.readMeta(harness, id)
+	key := harness + "/" + id
+	if email == "" {
+		owner = ""
+	}
+	if m.Email == email && m.EmailOf == owner || m.Removed {
+		news = s.unnamed[key]
+		delete(s.unnamed, key)
+		return news, nil
+	}
+	if _, err := os.Stat(s.metaPath(harness, id)); id != DefaultID && err != nil {
+		// The person removed the account meanwhile.
+		return false, nil //nolint:nilerr // there is no account to name
+	}
+	news = m.Email != email || s.unnamed[key]
+	m.Email, m.EmailOf = email, owner
+	if err := s.writeMeta(harness, id, m); err != nil {
+		s.unnamed[key] = true
+		return true, err
+	}
+	delete(s.unnamed, key)
+
+	return news, nil
+}
+
 // mark records the state of an account.
-func (s *Store) mark(harness, id string, state State, until *time.Time) error {
+func (s *Store) mark(harness, id string, state State) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	list, err := s.listLocked(harness)
@@ -462,22 +611,172 @@ func (s *Store) mark(harness, id string, state State, until *time.Time) error {
 		return ErrNotFound
 	}
 	m := s.readMeta(harness, id)
-	m.State, m.RestUntil = state, until
+	m.State, m.RestUntil = state, nil
+	delete(m.Guessed, wholeRest)
 
 	return s.writeMeta(harness, id, m)
 }
 
-// Rest records that the account reached its usage limit and is usable again at until.
+// backoff is a rest of no named end: how long it was, and when it ends.
+type backoff struct {
+	Length time.Duration `json:"length"`
+	Until  time.Time     `json:"until"`
+}
+
+// wholeRest names the rest of an account as a whole among its rests of models. No model has this name.
+const wholeRest = "*"
+
+// Rest records that the account reached its usage limit and is usable again at until. Where until is zero
+// it is tried again after DefaultRest, twice as long as the time before where no task was done on it since
+// (Answered), up to MaxRest, and no sooner than a rest it has already. A rest that ended longer than
+// restForgotten ago counts no more.
 func (s *Store) Rest(harness, id string, until time.Time) error {
-	if !until.After(s.now()) {
+	return s.rest(harness, id, until, func(m *meta, end endOfRest) {
+		var before time.Time
+		if m.State == StateResting && m.RestUntil != nil {
+			before = *m.RestUntil
+		}
+		at := end(wholeRest, before)
+		m.State, m.RestUntil = StateResting, &at
+	})
+}
+
+// RestModel records that the account reached its limit of the models named by family, and is usable for
+// them again at until, as Rest reads it. ran is the model of the task that met it, which may name none of the
+// family.
+func (s *Store) RestModel(harness, id, family, ran string, until time.Time) error {
+	return s.rest(harness, id, until, func(m *meta, end endOfRest) {
+		m.ModelRests = s.running(m.ModelRests)
+		m.ModelRests[family] = end(family, m.ModelRests[family])
+		if ran = strings.ToLower(ran); !isOf(ran, family) {
+			m.ModelRests[ran] = end(ran, m.ModelRests[ran])
+		}
+	})
+}
+
+// endOfRest is when the rest of the name ends, where before is the end written there, zero for none.
+type endOfRest func(of string, before time.Time) time.Time
+
+// rest has keep write a rest down in the account's record.
+func (s *Store) rest(harness, id string, until time.Time, keep func(m *meta, end endOfRest)) error {
+	if !until.IsZero() && !until.After(s.now()) {
 		return fmt.Errorf("%w: a limit's reset is in the future", ErrInvalid)
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(list, func(a Account) bool { return a.ID == id }) {
+		return ErrNotFound
+	}
+	m := s.readMeta(harness, id)
+	if m.Guessed == nil {
+		m.Guessed, m.Backoff = map[string]bool{}, map[string]backoff{}
+	}
+	if m.Backoff == nil {
+		m.Backoff = map[string]backoff{}
+	}
+	keep(&m, func(of string, before time.Time) time.Time {
+		if !until.IsZero() {
+			delete(m.Guessed, of)
+			delete(m.Backoff, of)
+			return until
+		}
+		last := m.Backoff[of]
+		length := last.Length
+		switch {
+		case length == 0 || s.now().Sub(last.Until) > restForgotten:
+			length = DefaultRest
+		case !before.After(s.now()):
+			// It was tried again and met the limit still.
+			length = min(2*length, MaxRest)
+		}
+		usual := s.now().Add(length)
+		if !usual.After(before) {
+			return before
+		}
+		m.Guessed[of], m.Backoff[of] = true, backoff{Length: length, Until: usual}
 
-	return s.mark(harness, id, StateResting, &until)
+		return usual
+	})
+
+	return s.writeMeta(harness, id, m)
+}
+
+// Answered records that a task on model was done on the account, so that the next limit that names no
+// reset rests it for DefaultRest again.
+func (s *Store) Answered(harness, id, model string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.known(harness); err != nil {
+		return err
+	}
+	m := s.readMeta(harness, id)
+	was := len(m.Backoff)
+	model = strings.ToLower(model)
+	maps.DeleteFunc(m.Backoff, func(of string, _ backoff) bool { return of == wholeRest || isOf(model, of) })
+	if len(m.Backoff) == was {
+		return nil
+	}
+
+	return s.writeMeta(harness, id, m)
+}
+
+// running are the rests that are not over.
+func (s *Store) running(rests map[string]time.Time) map[string]time.Time {
+	out := map[string]time.Time{}
+	for of, until := range rests {
+		if until.After(s.now()) {
+			out[of] = until
+		}
+	}
+
+	return out
 }
 
 // Expire records that the account's provider refused its login.
-func (s *Store) Expire(harness, id string) error { return s.mark(harness, id, StateExpired, nil) }
+func (s *Store) Expire(harness, id string) error { return s.mark(harness, id, StateExpired) }
+
+// Renewed records that the account's login works again, since a task ran on it: an expired one is ready.
+func (s *Store) Renewed(harness, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.readyLocked(harness, id, StateExpired)
+}
+
+// SignedIn records that the person signed the account in: one that is expired or rests is ready, and what
+// was known of its usage is forgotten, since the login may be another provider account's.
+func (s *Store) SignedIn(harness, id string) error {
+	s.mu.Lock()
+	s.forgetUsageLocked(harness, id)
+	err := s.readyLocked(harness, id, StateExpired, StateResting)
+	if m := s.readMeta(harness, id); err == nil && (len(m.ModelRests) > 0 || len(m.Backoff) > 0) {
+		m.ModelRests, m.Guessed, m.Backoff = nil, nil, nil
+		err = s.writeMeta(harness, id, m)
+	}
+	err = errors.Join(err, s.unleaveLocked(harness, id))
+	s.mu.Unlock()
+
+	return errors.Join(err, s.KeepUsage(harness))
+}
+
+// readyLocked makes the account ready where it is in one of the states. s.mu is held.
+func (s *Store) readyLocked(harness, id string, from ...State) error {
+	if err := s.known(harness); err != nil {
+		return err
+	}
+	m := s.readMeta(harness, id)
+	if !slices.Contains(from, m.State) {
+		return nil
+	}
+	m.State, m.RestUntil = StateReady, nil
+	delete(m.Guessed, wholeRest)
+
+	return s.writeMeta(harness, id, m)
+}
 
 // Choice is the account a Bot uses now, or why it has none.
 type Choice struct {
@@ -486,41 +785,124 @@ type Choice struct {
 	// ResumesAt is when the first resting account is usable again, where none is usable now and one
 	// rests.
 	ResumesAt *time.Time
+	// ResumesGuessed is set where no engine named ResumesAt.
+	ResumesGuessed bool
 }
 
-// Choose answers the account a Bot uses: the first account that is ready in the order of the Bot's
-// own list, or in the place's order where the list is empty. An account of a kind apiKey is used only
-// where paidKeys is true. A listed account that does not exist is skipped.
-func (s *Store) Choose(harness string, wanted []string, paidKeys bool) (Choice, error) {
+// Ordered are the accounts a Bot runs on, the first that is usable: the one in use, or the first of the
+// Bot's own list where that list has it not (bot ADR 0114), and after it, where Auto is on, the others of
+// the list, or of the place's where it is empty. Each is as it is to a Bot on the model (For).
+func (s *Store) Ordered(harness string, wanted []string, model string) ([]Account, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.orderedLocked(harness, list, wanted, model), nil
+}
+
+// Home is the account a Bot runs on where no usage limit is reached, none where it has none.
+func (s *Store) Home(harness string, wanted []string) (string, error) {
+	ordered, err := s.Ordered(harness, wanted, "")
+	if err != nil || len(ordered) == 0 {
+		return "", err
+	}
+
+	return ordered[0].ID, nil
+}
+
+func (s *Store) orderedLocked(harness string, list []Account, wanted []string, model string) []Account {
+	own := s.ownLocked(harness, list, wanted)
+	if len(own) == 0 {
+		return nil
+	}
+	use := s.inUseLocked(harness, list)
+	i := max(0, slices.IndexFunc(own, func(a Account) bool { return a.ID == use.Account }))
+	ordered, left := []Account{own[i].For(model)}, use.leftBy(own)
+	if !s.switchingLocked().Auto {
+		return ordered
+	}
+	for j, a := range own {
+		// A subscription's limit has no Bot spend money, and one whose login was refused was left.
+		if j == i || a.Kind != own[i].Kind || a.State == StateExpired && slices.Contains(left, a.ID) {
+			continue
+		}
+		ordered = append(ordered, a.For(model))
+	}
+
+	return ordered
+}
+
+// Own are the harness's accounts a Bot's own list names, in its order, or all where it is empty.
+func (s *Store) Own(harness string, wanted []string) ([]Account, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.ownLocked(harness, list, wanted), nil
+}
+
+// ownLocked are the accounts of list a Bot's own list names, in its order, or all where it is empty. s.mu
+// is held.
+func (s *Store) ownLocked(harness string, list []Account, wanted []string) []Account {
+	if len(wanted) == 0 {
+		return slices.Clone(list)
+	}
+	byID := map[string]Account{}
+	for _, a := range list {
+		byID[a.ID] = a
+	}
+	var own []Account
+	for _, id := range wanted {
+		a, ok := byID[id]
+		if !ok {
+			// A Bot's list may name an account as it was named before Adopt.
+			a, ok = byID[s.adoptedAs(harness, id)]
+		}
+		if ok {
+			own = append(own, a)
+		}
+	}
+
+	return own
+}
+
+// Choose answers the account a Bot uses: the first of Ordered that is ready, and none
+// where the first needs a sign-in. An account of a kind apiKey is used only
+// where paidKeys is true. A listed account that does not exist is skipped. model is the one the Bot's tasks
+// run on, for which an account may rest that is ready for others.
+func (s *Store) Choose(harness string, wanted []string, paidKeys bool, model string) (Choice, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	list, err := s.listLocked(harness)
 	if err != nil {
 		return Choice{}, err
 	}
-	byID := map[string]Account{}
-	for _, a := range list {
-		byID[a.ID] = a
-	}
-	ordered := list
-	if len(wanted) > 0 {
-		ordered = nil
-		for _, id := range wanted {
-			if a, ok := byID[id]; ok {
-				ordered = append(ordered, a)
-			}
-		}
-	}
+
+	return pick(s.orderedLocked(harness, list, wanted, model), paidKeys), nil
+}
+
+// pick is the Choice among the accounts of Ordered.
+func pick(ordered []Account, paidKeys bool) Choice {
 	var out Choice
-	for _, a := range ordered {
+	for i, a := range ordered {
+		if i == 0 && a.State == StateExpired {
+			// A limit alone has a Bot go on with another account.
+			break
+		}
 		switch {
 		case a.Kind == KindAPIKey && !paidKeys, a.State == StateExpired:
 		case a.State == StateReady:
-			return Choice{ID: a.ID}, nil
+			return Choice{ID: a.ID}
 		case a.State == StateResting && (out.ResumesAt == nil || a.RestUntil.Before(*out.ResumesAt)):
-			out.ResumesAt = a.RestUntil
+			out.ResumesAt, out.ResumesGuessed = a.RestUntil, a.RestGuessed
 		}
 	}
 
-	return out, nil
+	return out
 }

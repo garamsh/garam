@@ -37,9 +37,9 @@ func (s *service) Object(kind, name string) (v1alpha1.Entry, error) {
 
 // entry is an object's answer (OBJ-1). s.mu is held.
 func (s *service) entry(o *object) v1alpha1.Entry {
-	value, err := json.Marshal(o.value)
+	value, err := answered(o)
 	if err != nil {
-		// An object manifest.Parse returned always encodes.
+		// An object admission returned always encodes.
 		panic(err)
 	}
 	entry := v1alpha1.Entry{Object: value, Origin: o.origin, Owner: o.owner, Revision: o.revision}
@@ -48,6 +48,7 @@ func (s *service) entry(o *object) v1alpha1.Entry {
 		entry.Stopped, entry.Stopping, entry.Activity = s.stops[o.name] == stopDone, s.stops[o.name] == stopPending, &activity
 		if bot, ok := o.value.(*declaration.Bot); ok {
 			entry.AuthKind = s.authKindLocked(bot)
+			entry.ConfinedReason = s.confinableLocked(bot)
 		}
 	}
 	return entry
@@ -72,12 +73,12 @@ func (s *service) admit(data []byte) (*object, error) {
 			Namespace string `json:"namespace"`
 		} `json:"metadata"`
 	}
-	// A body that is not JSON is manifest.Parse's to refuse, so this read's failure is not one.
+	// A body that is not JSON is admission's to refuse, so this read's failure is not one.
 	_ = json.Unmarshal(data, &head)
 	if ns := head.Metadata.Namespace; ns != "" && ns != s.opts.Namespace {
 		return nil, fmt.Errorf("%w: the place's namespace is %s, not %s", ErrNamespaceMismatch, s.opts.Namespace, ns)
 	}
-	value, err := manifest.Parse(data)
+	value, form, err := v1alpha1.ParseObject(data)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidObject, err)
 	}
@@ -88,7 +89,16 @@ func (s *service) admit(data []byte) (*object, error) {
 	if _, bound := s.bindings[owner]; owner != v1alpha1.OwnerCluster && !bound {
 		return nil, fmt.Errorf("%w: no binding is named %s", ErrUnknownBinding, owner)
 	}
+	o := &object{
+		kind: value.GetObjectKind().GroupVersionKind().Kind, name: value.GetName(), value: value,
+		source: data, owner: owner, classes: form.Classes, pool: form.Pool,
+	}
+	s.nameClassesLocked(o)
 	encoded, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	encoded, err = o.form().Put(encoded)
 	if err != nil {
 		return nil, err
 	}
@@ -98,11 +108,9 @@ func (s *service) admit(data []byte) (*object, error) {
 	if err := json.Unmarshal(encoded, &whole); err != nil {
 		return nil, err
 	}
+	o.spec = whole.Spec
 	value.SetNamespace(s.opts.Namespace)
-	return &object{
-		kind: value.GetObjectKind().GroupVersionKind().Kind, name: value.GetName(), value: value,
-		spec: whole.Spec, source: data, owner: owner,
-	}, nil
+	return o, nil
 }
 
 // put puts o at its key in the place of old, which may be nil, carrying old's generation on and
@@ -117,9 +125,11 @@ func (s *service) put(o, old *object) {
 	}
 	o.value.SetGeneration(generation)
 	s.objects[o.key()] = o
+	s.holdDefaultsLocked(o)
 	if o.kind == v1alpha1.KindBot {
 		s.pruneToolsLocked(o.name)
 	}
+	s.holdHomesLocked()
 }
 
 // restore puts old back at key, or removes key where old is nil. s.mu is held.
@@ -169,6 +179,9 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition) (v
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if kind == v1alpha1.KindBot {
+		body = s.withScopesLocked(name, body)
+	}
 	o, err := s.admit(body)
 	if err != nil {
 		return v1alpha1.Entry{}, false, err
@@ -190,10 +203,19 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition) (v
 	if err := pre.check(revision, present); err != nil {
 		return v1alpha1.Entry{}, false, err
 	}
+	if present {
+		if err := manifest.CheckChange(old.value, o.value); err != nil {
+			return v1alpha1.Entry{}, false, fmt.Errorf("%w: %w", ErrInvalidObject, err)
+		}
+	} else if s.otherwiseConfinedLocked(o) {
+		return v1alpha1.Entry{}, false, fmt.Errorf("%w: %w", ErrInvalidObject, errConfinedOtherwise)
+	}
 	o.origin = v1alpha1.OriginAPI
+	homes := maps.Clone(s.homes)
 	s.put(o, old)
 	if err := s.saveLocked(); err != nil {
 		s.restore(o.key(), old)
+		s.homes = homes
 		return v1alpha1.Entry{}, false, err
 	}
 	s.writeStatus(o)
@@ -248,35 +270,42 @@ func (s *service) SetStopped(name string, stopped bool) (v1alpha1.Entry, error) 
 		to = stopDone
 	}
 	if s.stops[name] != to {
-		if err := s.setStopLocked(o, to); err != nil {
+		if err := s.setStopLocked(o, to, ""); err != nil {
 			return v1alpha1.Entry{}, err
 		}
 	}
 	return s.entry(o), nil
 }
 
-// setStopLocked moves a Bot's stop to to, none where zero, keeping it before anything acts on it. A
+// setStopLocked moves a Bot's stop to to, none where zero, keeping it before anything acts on it. A pending
+// one waits for the task of the message awaits, empty where it has none. A
 // Bot that stops has its task in hand cancelled (TASK-5), and one whose assignment changes is not yet
 // reported. s.mu is held.
-func (s *service) setStopLocked(o *object, to stop) error {
-	was := s.stops[o.name]
-	put := func(v stop) {
+func (s *service) setStopLocked(o *object, to stop, awaits string) error {
+	was, waited := s.stops[o.name], s.awaited[o.name]
+	put := func(v stop, message string) {
+		if s.awaited[o.name] = message; v != stopPending || message == "" {
+			delete(s.awaited, o.name)
+		}
 		if v == 0 {
 			delete(s.stops, o.name)
 			return
 		}
 		s.stops[o.name] = v
 	}
-	put(to)
+	put(to, awaits)
 	if err := s.saveLocked(); err != nil {
-		put(was)
+		put(was, waited)
 		return err
 	}
 	if to == stopDone || was == stopDone {
 		delete(s.reports, o.name)
 	}
-	if a := s.activity[o.name]; to == stopDone && a != nil {
-		a.cancel(s.clock())
+	if to == stopDone {
+		if a := s.activity[o.name]; a != nil {
+			a.cancel(s.clock())
+		}
+		s.endBegunStepsLocked(o.name)
 	}
 	s.writeStatus(o)
 	return nil

@@ -21,6 +21,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/agenthome"
 	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/harnessproxy"
+	"github.com/garamsh/garam/bot/internal/loginrenewal"
 )
 
 // Harness is the name Info answers: what a Bot's spec.agent.harness names.
@@ -56,13 +57,16 @@ type Config struct {
 
 // harness is the claude-code harness an agentserver.Server runs.
 type harness struct {
-	cfg Config
+	cfg     Config
+	suggest *suggestions
 }
 
 type session struct {
 	cfg  Config
 	spec v1alpha1.SessionSpec
 	dir  string
+	// services is the environment that names each presented service to its client (SVC-1).
+	services []string
 
 	model  *harnessproxy.Proxy
 	tools  map[string]*harnessproxy.Proxy
@@ -70,6 +74,7 @@ type session struct {
 	// resumable is whether the harness's own session of claude has a turn to continue. Runs are one
 	// at a time, so only the running one reads or writes it.
 	resumable bool
+	suggest   *suggestions
 }
 
 // New returns the adapter: agent/v1alpha1 served for one workspace, running Claude Code.
@@ -87,7 +92,7 @@ func New(cfg Config) *agentserver.Server {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
 
-	return agentserver.New(&harness{cfg: cfg}, agentserver.Config{Token: cfg.Token, Log: cfg.Log})
+	return agentserver.New(&harness{cfg: cfg, suggest: &suggestions{}}, agentserver.Config{Token: cfg.Token, Log: cfg.Log})
 }
 
 func (h *harness) Info() v1alpha1.Info {
@@ -113,7 +118,7 @@ func (h *harness) Start(spec v1alpha1.SessionSpec) (agentserver.Session, error) 
 	if err != nil {
 		return nil, err
 	}
-	s := &session{cfg: h.cfg, spec: spec, dir: dir, tools: map[string]*harnessproxy.Proxy{}, claude: uuid()}
+	s := &session{cfg: h.cfg, spec: spec, dir: dir, tools: map[string]*harnessproxy.Proxy{}, claude: uuid(), suggest: h.suggest}
 	if err := s.start(); err != nil {
 		s.Close()
 		return nil, err
@@ -127,6 +132,9 @@ func (s *session) start() (err error) {
 		if err := os.Mkdir(filepath.Join(s.dir, d), 0o700); err != nil {
 			return err
 		}
+	}
+	if s.services, err = harnessproxy.ServiceEnv(s.dir, s.spec.Services); err != nil {
+		return err
 	}
 	if !s.spec.Model.UserLogin {
 		if s.model, err = harnessproxy.Start(s.spec.Model.BaseURL, s.spec.Model.KeyFile, "", false, s.cfg.Log); err != nil {
@@ -145,7 +153,12 @@ func (s *session) start() (err error) {
 			return err
 		}
 		s.tools[t.Name] = p
-		servers[t.Name] = map[string]string{"type": "http", "url": p.URL() + "/"}
+		server := map[string]any{"type": "http", "url": p.URL() + "/"}
+		if t.Socket != "" {
+			// In milliseconds. Without it Claude Code ends a call that has no answer after a minute.
+			server["timeout"] = harnessproxy.SocketCallLimit.Milliseconds()
+		}
+		servers[t.Name] = server
 	}
 	raw, err := json.Marshal(map[string]any{"mcpServers": servers})
 	if err != nil {
@@ -175,17 +188,33 @@ func (s *session) Close() {
 
 // Run runs one `claude -p` on the task and returns how it ended.
 func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string) {
-	end := s.runClaude(ctx, task, emit)
+	if s.spec.Home != nil {
+		if task.Conversation != "" {
+			return s.runConversation(ctx, task, emit)
+		}
+		// Each task is a conversation of its own, in the worktree it works in (HOME-2).
+		end := s.runClaude(ctx, task, uuid(), false, emit)
+
+		return end.Outcome, end.Reason
+	}
+	if !s.resumable {
+		// A conversation that never finished a turn has nothing to continue, and the harness
+		// refuses an identifier it has begun.
+		s.claude = uuid()
+	}
+	end := s.runClaude(ctx, task, s.claude, s.resumable, emit)
 	s.resumable = s.resumable || end.Seen
 
 	return end.Outcome, end.Reason
 }
 
-// runClaude runs one `claude -p` on the task and returns how it ended.
-func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) outcome {
-	resume, claudeID := s.resumable, s.claude
-	// Under a home each task is a conversation of its own, in the worktree it works in, and a
-	// conversation in another worktree cannot be continued (HOME-2).
+// runClaude runs one `claude -p` on the task, in the harness's conversation claudeID, which it
+// continues where resume is set, and returns how it ended. The harness's own notices of a task
+// that names a conversation are held in what it returns.
+func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, claudeID string, resume bool, emit func(v1alpha1.Event)) outcome {
+	// An earlier run of the task may have answered before it failed, as one of a conversation the harness
+	// cannot continue does. This one has no answer yet, so a stop of it is a stop.
+	agentserver.Settle(ctx, false)
 	var home agenthome.Task
 	var homeArgs []string
 	if s.spec.Home != nil {
@@ -194,13 +223,20 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 		if err := os.RemoveAll(s.homeConfigDir()); err != nil {
 			return failed("the home cannot be made ready: " + err.Error())
 		}
-		folder := agenthome.ConfigFolder{Dir: s.homeConfigDir(), Harness: Harness, InPrompt: []string{"CLAUDE.md"}}
+		folder := agenthome.ConfigFolder{Dir: s.homeConfigDir(), Harness: Harness, InPrompt: []string{"CLAUDE.md"}, NoMemory: s.spec.Confined}
+		definition := s.spec.Home
+		if s.spec.Confined {
+			definition = confinedHome(definition)
+		}
 		var err error
-		home, err = agenthome.Prepare(s.cfg.DefaultDir, folder, s.spec.Home, task.ID)
+		if task.Conversation != "" {
+			home, err = agenthome.PrepareConversation(s.cfg.DefaultDir, folder, definition, task.ID, s.conversation(task.Conversation))
+		} else {
+			home, err = agenthome.Prepare(s.cfg.DefaultDir, folder, definition, task.ID)
+		}
 		if err != nil {
 			return failed("the home cannot be made ready: " + err.Error())
 		}
-		resume = false
 		if err := os.MkdirAll(s.homeDir(), 0o700); err != nil {
 			return failed("the home cannot be made ready: " + err.Error())
 		}
@@ -208,15 +244,9 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 			return failed("the home cannot be made ready: " + err.Error())
 		}
 	}
-	if !resume {
-		// A conversation that never finished a turn has nothing to continue, and the harness
-		// refuses an identifier it has begun.
-		s.claude = uuid()
-		claudeID = s.claude
-	}
 
 	args := []string{"-p", "--output-format", "stream-json", "--verbose"}
-	args = append(args, limitArgs(s.settingsPath(), filepath.Join(s.dir, "mcp.json"))...)
+	args = append(args, limitArgs(s.builtinTools(), s.settingsPath(), filepath.Join(s.dir, "mcp.json"))...)
 	args = append(args, homeArgs...)
 	if resume {
 		args = append(args, "--resume", claudeID)
@@ -235,13 +265,25 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 		instructions, dir = home.Prompt, home.Dir
 		// --restricted confines the file tools to the working directories, and the home's memory
 		// folder and MEMORY.md, which the prompt tells the harness to write, sit beside the task's
-		// worktree under the home's root, so the root is one of them.
-		args = append(args, "--add-dir", s.cfg.DefaultDir)
+		// worktree under the home's root, so the root is one of them. A confined session has no file
+		// tool to reach it with.
+		if !s.spec.Confined {
+			args = append(args, "--add-dir", s.cfg.DefaultDir)
+		}
+	}
+	if lean() {
+		instructions = strings.TrimSpace(instructions + "\n\n" + leanRules)
 	}
 	if instructions != "" {
 		args = append(args, "--append-system-prompt", instructions)
 	}
-	cmd := exec.CommandContext(ctx, s.cfg.Command, args...)
+	asks := task.Suggest && s.suggest.supported(ctx, s.cfg.Command, s.harnessEnv(nil))
+	if asks {
+		args = append(args, suggestFlag, "true")
+	}
+	runs, release := loginrenewal.After(ctx)
+	defer release()
+	cmd := exec.CommandContext(runs, s.cfg.Command, args...)
 	cmd.Dir = dir
 	cmd.Env = s.harnessEnv(task.Environment)
 	cmd.Stdin = strings.NewReader(prompt(task))
@@ -251,15 +293,47 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	if err != nil {
 		return failed("the harness cannot start: " + err.Error())
 	}
-	cmd.WaitDelay = 5 * time.Second
+	run := group(cmd, out)
 	if err := cmd.Start(); err != nil {
 		return failed("the harness cannot start: " + err.Error())
 	}
-	end := readStream(out, emit)
+	var late *time.Timer
+	var answered func(bool)
+	if asks {
+		// The harness exits once it has made its suggestion, so the task's end waits for that no longer
+		// than suggestWait, and a stop that comes meanwhile leaves the answer a completed one. A task of
+		// the harness's own that still runs brings another turn, which nothing bounds.
+		answered = func(quiet bool) {
+			if late != nil {
+				late.Stop()
+				late = nil
+			}
+			agentserver.Settle(ctx, quiet)
+			if quiet {
+				late = time.AfterFunc(suggestWait, func() { _ = run.stop() })
+			}
+		}
+	}
+	end := readStream(out, s.cfg.Log.With("task", task.ID), task.Conversation != "", emit, answered)
 	werr := cmd.Wait()
+	if late != nil {
+		late.Stop()
+	}
+	close(run.ended)
+	if ctx.Err() != nil || !end.Seen {
+		// A harness that did not end by itself may have left a command running, which would write in the
+		// worktree beside the conversation's next turn.
+		run.kill()
+	}
 	if end.Seen {
+		if asks && end.Suggestion != "" && ctx.Err() == nil {
+			emit(v1alpha1.Event{Type: v1alpha1.EventSuggestion, Text: end.Suggestion})
+		}
+
 		return end
 	}
+	end.Silent, end.Killed = true, bySignal(werr)
+	end.Outcome = v1alpha1.OutcomeFailed
 	reason := "the harness ended without a result"
 	if werr != nil {
 		reason += ": " + werr.Error()
@@ -267,8 +341,9 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	if t := stderr.String(); t != "" {
 		reason += ": " + t
 	}
+	end.Reason = reason
 
-	return failed(reason)
+	return end
 }
 
 // configDir is the harness's configuration folder through the gateway, which CLAUDE_CONFIG_DIR
@@ -300,6 +375,19 @@ func (s *session) homeDir() string {
 	return filepath.Join(s.dir, "home")
 }
 
+// ResultDirs is where Claude Code saves a result too large to hand its model: under projects/ in its
+// configuration folder, in the tool-results folder of the conversation's session (bot ADR 0117
+// decision 10). The session's ID is the harness's to make, so the folder named is projects/ whole.
+// A folder that is not absolute is not known.
+func (s *session) ResultDirs() []string {
+	dir := filepath.Join(harnessFolder(s.harnessEnv(nil)), "projects")
+	if !filepath.IsAbs(dir) {
+		return nil
+	}
+
+	return []string{dir}
+}
+
 // harnessEnv is the harness's whole environment: the adapter's own is not passed on, so no
 // credential or model endpoint in it reaches the harness (MODEL-1). Through the gateway, the harness
 // has a home of the session's, the proxy's address and the placeholder. With the user's login, it has
@@ -321,11 +409,17 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 		"DISABLE_AUTOUPDATER=1",
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
 	)
+	if lean() {
+		env = append(env, leanEnv...)
+	}
+	if s.spec.Confined {
+		env = append(env, confinedEnv...)
+	}
 	if s.spec.Model.UserLogin {
-		// The harness finds its login in the configuration folder CLAUDE_CONFIG_DIR names, which the
-		// place bound for it (bot ADR 0077). The adapter reads no file of it and gives the harness
+		// The harness finds its login in the folder the place bound for it, apart from its configuration
+		// folder where loginDirVariable names one (bot ADR 0109). The adapter reads no file of it and gives the harness
 		// no token (MODEL-1).
-		for _, name := range []string{"HOME", "CLAUDE_CONFIG_DIR", "USER", "LOGNAME"} {
+		for _, name := range []string{"HOME", "CLAUDE_CONFIG_DIR", loginDirVariable, "USER", "LOGNAME"} {
 			if value := os.Getenv(name); value != "" {
 				env = append(env, name+"="+value)
 			}
@@ -339,15 +433,9 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 		)
 	}
 
-	// ch reads its token file on each call and talks to codehub itself (SVC-1). It is given no
-	// exchange setting of its own.
-	for _, service := range s.spec.Services {
-		if service.Name == v1alpha1.ServiceCodehub {
-			env = append(env, "CH_SERVER="+service.URL, "CH_TOKEN_FILE="+service.TokenFile)
-		}
-	}
-
-	return append(append(env, harnessproxy.EgressEnv()...), s.cfg.Env...)
+	// ch talks to codehub itself, with the connection's placeholder the egress gateway replaces
+	// (SVC-1). It is given no exchange setting of its own.
+	return append(append(append(env, s.services...), harnessproxy.EgressEnv()...), s.cfg.Env...)
 }
 
 // hasUserHome reports whether the adapter runs with a home directory a user's login can be in.

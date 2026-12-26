@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -6,11 +7,9 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
-import { BotChat } from "./BotChat";
 import { BotMemory } from "./BotMemory";
 import { BotWork } from "./BotWork";
 import { DeleteDialog } from "./DeleteDialog";
@@ -31,6 +30,8 @@ const bot: Bot = {
   origin: Origin.OriginFile,
   revision: "",
   role: "",
+  harness: "claude-code",
+  model: "",
   stopped: false,
   stopping: false,
   available: { status: "True", reason: "Available", since: AT },
@@ -60,7 +61,17 @@ const mail: Automation = {
     allow: { tools: null, outputs: ["mail"] },
   },
   instruction: "Summarise the mail",
-  status: { lastFiredAt: null, nextAt: "2026-12-14T09:00:00", error: "" },
+  status: {
+    lastFiredAt: null,
+    nextAt: "2026-12-14T09:00:00",
+    error: "",
+    held: false,
+    unchecked: false,
+    restart: false,
+    checkKey: false,
+    address: "",
+    waiting: "",
+  },
 };
 
 function work(over: Partial<HubCore>, current = bot) {
@@ -71,6 +82,27 @@ function work(over: Partial<HubCore>, current = bot) {
   );
   return quote;
 }
+
+test("holds the work's place while it is read, then says in one line that nothing is in hand", async () => {
+  let answer = (_: never[]) => {};
+  work(
+    {
+      waiting: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    },
+    { ...bot, activity: { finished: [] } },
+  );
+
+  expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
+  await act(async () => answer([]));
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByText("Nothing in hand.")).toBeDefined();
+  expect(screen.queryByRole("region", { name: "In progress" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Up next" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Done" })).toBeNull();
+});
 
 test("unfolds the steps of the task in hand, only those since it began", async () => {
   work({
@@ -172,10 +204,7 @@ test("lists an ended subagent in Done with the finished tasks, newest first", as
   expect(lines[0]).toContain("Subagent Explore");
   expect(lines[0]).toContain("Failed");
   expect(lines[1]).toContain("Reviewed PR #411");
-  const progress = screen.getByRole("region", { name: "In progress" });
-  expect(
-    within(progress).queryByRole("button", { name: /Subagent/ }),
-  ).toBeNull();
+  expect(screen.queryByRole("region", { name: "In progress" })).toBeNull();
 });
 
 test("lists what an automation does next, and quotes an item", async () => {
@@ -213,17 +242,6 @@ test("lists what an automation does next, and quotes an item", async () => {
   expect(quote).toHaveBeenCalledWith("Summarise the mail");
 });
 
-test("says nothing is in progress and leaves Up next out", async () => {
-  work({}, { ...bot, activity: { finished: [] } });
-
-  expect(
-    await screen.findByRole("region", { name: "In progress" }),
-  ).toBeDefined();
-  expect(screen.queryByRole("button", { name: /Reviewing/ })).toBeNull();
-  expect(screen.queryByRole("region", { name: "Up next" })).toBeNull();
-  expect(screen.queryByRole("region", { name: "Done" })).toBeNull();
-});
-
 test("says where the work could not be read", async () => {
   work({
     conversationEvents: async () => {
@@ -232,45 +250,6 @@ test("says where the work could not be read", async () => {
   });
 
   expect((await screen.findByRole("alert")).textContent).toContain("hub down");
-});
-
-function chat(over: Partial<HubCore>) {
-  const core = { ...stubCore(), ...over } as never;
-  function Host() {
-    const [draft, setDraft] = useState("");
-    return <BotChat core={core} bot="ada" draft={draft} setDraft={setDraft} />;
-  }
-  render(<Host />);
-  return screen.getByRole("textbox", { name: "Message ada" });
-}
-
-test("sends on Enter, keeps the line on Shift+Enter, and empties the box", async () => {
-  const send = vi.fn(async () => {});
-  const box = chat({ send });
-
-  fireEvent.change(box, { target: { value: "hello" } });
-  fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
-  expect(send).not.toHaveBeenCalled();
-  fireEvent.keyDown(box, { key: "Enter" });
-
-  expect(send).toHaveBeenCalledWith("ada", "hello");
-  await waitFor(() => expect((box as HTMLTextAreaElement).value).toBe(""));
-});
-
-test("sends nothing for an empty box, and says why a send failed", async () => {
-  const send = vi.fn(async () => {
-    throw new Error("offline");
-  });
-  const box = chat({ send });
-
-  expect(
-    screen.getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled,
-  ).toBe(true);
-  fireEvent.change(box, { target: { value: "hi" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
-
-  expect((await screen.findByRole("alert")).textContent).toContain("offline");
-  expect((box as HTMLTextAreaElement).value).toBe("hi");
 });
 
 test("lists the memory lines, or says there is none, or why it failed", async () => {
@@ -306,17 +285,27 @@ test("lists the memory lines, or says there is none, or why it failed", async ()
 
 test("deletes after asking, and says an old daemon cannot wait", async () => {
   const close = vi.fn();
-  const remove = vi.fn(async () => false);
-  render(<DeleteDialog bot={bot} now={0} remove={remove} close={close} />);
+  const remove = vi.fn(
+    async (): Promise<"done" | "tooOld" | "noTrash"> => "tooOld",
+  );
+  render(
+    <DeleteDialog
+      bot={bot}
+      now={0}
+      remove={remove}
+      openFolders={async () => {}}
+      close={close}
+    />,
+  );
 
-  fireEvent.click(screen.getByRole("button", { name: "Delete ada" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
   expect(remove).toHaveBeenCalled();
   expect((await screen.findByRole("alert")).textContent).toContain("old");
   expect(close).not.toHaveBeenCalled();
 
-  remove.mockResolvedValueOnce(true);
-  fireEvent.click(screen.getByRole("button", { name: "Delete ada" }));
+  remove.mockResolvedValueOnce("done");
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(close).toHaveBeenCalled());
 });
 

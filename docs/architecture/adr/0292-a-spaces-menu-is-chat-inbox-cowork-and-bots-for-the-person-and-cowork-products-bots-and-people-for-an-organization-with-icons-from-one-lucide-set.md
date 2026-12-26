@@ -1,6 +1,7 @@
 # ADR 0292: A space's menu is Chat, Inbox, Cowork and Bots for the person and Cowork, Products, Bots and People for an organization, with icons from one Lucide set
 
-> Status: accepted
+> Status: accepted; decisions 2 and 4 superseded by
+> [ADR-0362](./0362-the-desktop-shell-is-one-column-holding-the-space-a-search-and-a-tree-menu-whose-shown-menu-folds-its-list-out-and-an-organization-opens-on-its-home.md)
 > Date: 2026-12-13
 
 Drafted for #2879, under #2460 and the owner's mockup 14 (screens `01`

@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"regexp"
+	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
@@ -18,8 +21,21 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 	}
 	var replies []Message
 	var failed []error
+	owed, err := s.repository.StopsOwed(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, task := range owed {
+		failed = append(failed, waits(task, s.stopOwed(ctx, task)))
+	}
+	if len(owed) > 0 {
+		// A stop may have ended or given a task.
+		if heads, err = s.repository.Heads(ctx); err != nil {
+			return nil, err
+		}
+	}
 	for _, task := range heads {
-		reply, err := s.step(ctx, task)
+		reply, err := s.stepHeld(ctx, task.Bot)
 		if reply != nil {
 			replies = append(replies, *reply)
 		}
@@ -32,7 +48,29 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 	for _, task := range untaken {
 		failed = append(failed, waits(task, s.take(ctx, task)))
 	}
+	failed = append(failed, s.repository.DropOutputs(ctx, s.now().Add(-outputKept)))
 	return replies, errors.Join(failed...)
+}
+
+// stepHeld steps the bot's head task, read with its delivery held, since
+// a chat deleted meanwhile takes its tasks with it. A bot held already is
+// left to the next pass, so that it holds up no other.
+func (s *service) stepHeld(ctx context.Context, bot string) (*Message, error) {
+	mu := s.delivery(bot)
+	if !mu.TryLock() {
+		return nil, nil
+	}
+	defer mu.Unlock()
+	heads, err := s.repository.Heads(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, task := range heads {
+		if task.Bot == bot {
+			return s.step(ctx, task)
+		}
+	}
+	return nil, nil
 }
 
 // waits drops the error of a daemon that cannot be asked now.
@@ -48,25 +86,15 @@ func waits(task Task, err error) error {
 func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	id := task.Message.ID
 	if task.State == TaskPending {
-		unread, err := s.repository.Unread(ctx, task.Bot)
+		runs, waits, err := s.mayBegin(ctx, task)
+		if waits {
+			// It holds up none of the owner's words behind it.
+			return nil, s.giveNext(ctx, task.Bot)
+		}
 		if err != nil {
 			return nil, err
 		}
-		content := input(task.Message.Sender, task.Message.Body, unread)
-		files, err := s.uploads(ctx, task.Message)
-		if err != nil {
-			return nil, err
-		}
-		err = s.bots.Give(ctx, task.Bot, id, content, files)
-		switch {
-		// A given identifier is one an earlier run gave and did not
-		// record.
-		case err == nil, errors.Is(err, ErrGiven):
-			return nil, s.repository.Given(ctx, id)
-		case errors.Is(err, ErrGone), errors.Is(err, ErrRefused):
-			return nil, s.fail(ctx, id, err)
-		}
-		return nil, err
+		return nil, s.give(ctx, task, runs)
 	}
 	result, err := s.bots.Read(ctx, task.Bot, id)
 	if errors.Is(err, ErrGone) {
@@ -75,32 +103,246 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !reasonWord.MatchString(result.Reason) {
+		result.Reason = ""
+	}
+	// barred is one the hub stopped as its bot runs on a login. The
+	// reason is kept before the stop is sent, since the task may begin
+	// meanwhile and end stopped.
+	barred := !task.StopAsked && task.Reason == ReasonAutomationOnLogin
+	if !barred && !task.StopAsked && !result.Ended && !task.Started && result.Started.IsZero() {
+		runs, waits, err := s.mayBegin(ctx, task)
+		if err != nil {
+			return nil, err
+		}
+		if !runs && !waits {
+			if err := s.repository.Reason(ctx, id, ReasonAutomationOnLogin); err != nil {
+				return nil, err
+			}
+			return nil, s.bots.Stop(ctx, task.Bot, id)
+		}
+	}
+	switch {
+	case barred && !result.Ended && result.Started.IsZero():
+		return nil, s.bots.Stop(ctx, task.Bot, id)
+	case barred && !result.Ended:
+		result.Reason = task.Reason
+	case barred && result.Cancelled:
+		result.Failed, result.Reason = true, task.Reason
+	}
 	if !task.Started && !result.Started.IsZero() {
 		if err := s.repository.Started(ctx, id, result.Started); err != nil {
 			return nil, err
 		}
 	}
+	if result.MovedTo != "" && result.MovedTo != task.MovedTo {
+		if err := s.repository.Moved(ctx, id, result.MovedTo); err != nil {
+			return nil, err
+		}
+	}
+	if result.Restarted && !task.Restarted {
+		if err := s.repository.Restarted(ctx, id); err != nil {
+			return nil, err
+		}
+	}
+	if !result.NewsAt.IsZero() && !result.NewsAt.Equal(task.NewsAt) {
+		if err := s.repository.News(ctx, id, result.NewsAt); err != nil {
+			return nil, err
+		}
+	}
 	if !result.Ended {
-		return nil, nil
+		if result.Reason == task.Reason {
+			return nil, nil
+		}
+		return nil, s.repository.Reason(ctx, id, result.Reason)
+	}
+	// The steps are read once more before the result is taken, which
+	// drops them at the daemon. They are only shown, so a failure to read
+	// them does not hold the result back.
+	if err := s.readSteps(ctx, task); err != nil && !errors.Is(err, ErrGone) {
+		slog.WarnContext(ctx, "the last steps of a work were not read", "message", id, "bot", task.Bot, "error", err)
+	}
+	// A task that ended by itself before the stop reached it was not
+	// stopped.
+	stopped := task.StopAsked && result.Cancelled
+	if task.StopAsked && !stopped {
+		if err := s.repository.AskStop(ctx, id, false); err != nil {
+			return nil, err
+		}
+	}
+	if stopped {
+		result.Failed, result.Reason = false, ""
+	}
+	if result.Failed && !result.Cancelled && result.Reason == "" && s.keySpent != nil {
+		spent, err := s.keySpent(ctx, task.Bot)
+		if err != nil {
+			slog.WarnContext(ctx, "what a bot used of its key was not read", "message", id, "bot", task.Bot, "error", err)
+		}
+		if spent {
+			result.Reason = ReasonKeyLimit
+		}
 	}
 	state := TaskDone
 	if result.Failed {
 		state = TaskFailed
 	}
 	var reply *Message
-	if result.Text != "" {
-		m, err := s.reply(ctx, task, result.Text)
+	if result.Text != "" || result.Failed && result.Reason != "" {
+		m, err := s.reply(ctx, task, result)
 		if err != nil {
 			return nil, err
 		}
-		reply = &m
+		if m.Body != "" {
+			reply = &m
+		}
 	}
 	// The result is kept before it is taken, so none is lost.
-	kept, err := s.repository.Finish(ctx, id, state, reply)
+	if err := s.repository.Ended(ctx, id, s.now()); err != nil {
+		return nil, err
+	}
+	kept, err := s.repository.Finish(ctx, id, state, result.Reason, reply)
 	if err != nil || !kept {
 		return nil, err
 	}
+	if reply != nil && reply.Recipient == participant.OwnerID && reply.Kind == KindChat {
+		// The answer is kept by now and goes out; only the suggestion is lost.
+		if err := s.holdSuggestion(ctx, task.Bot, reply.ID, result.Suggestion); err != nil {
+			slog.WarnContext(ctx, "a suggestion was dropped: its setting was not read", "message", id, "bot", task.Bot, "error", err)
+		}
+	}
 	return reply, nil
+}
+
+// asks reports whether the task's answer is to come with a suggestion:
+// that of a chat the owner wrote, to a bot they did not turn it off for.
+func (s *service) asks(ctx context.Context, task Task) (bool, error) {
+	m := task.Message
+	if m.Kind != KindChat || m.Sender != participant.OwnerID || !m.Own {
+		return false, nil
+	}
+	return s.repository.Suggestions(ctx, task.Bot)
+}
+
+// giveNext gives bot its oldest pending task that waits for no key.
+func (s *service) giveNext(ctx context.Context, bot string) error {
+	pending, err := s.repository.Waiting(ctx, bot)
+	if err != nil {
+		return err
+	}
+	for _, task := range pending {
+		runs, waits, err := s.mayBegin(ctx, task)
+		if waits {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		return s.give(ctx, task, runs)
+	}
+	return nil
+}
+
+// give gives the bot the pending task, or ends it where it does not
+// run.
+func (s *service) give(ctx context.Context, task Task, runs bool) error {
+	id := task.Message.ID
+	// One whose stop the daemon has not heard is given to nobody.
+	if task.StopAsked {
+		return nil
+	}
+	if !runs {
+		return s.notRun(ctx, id)
+	}
+	unread, err := s.repository.Unread(ctx, task.Bot)
+	if err != nil {
+		return err
+	}
+	content, err := s.content(ctx, task.Message, unread)
+	if err != nil {
+		return err
+	}
+	files, err := s.uploads(ctx, task.Message)
+	if err != nil {
+		return err
+	}
+	suggest, err := s.asks(ctx, task)
+	if err != nil {
+		return err
+	}
+	err = s.bots.Give(ctx, task.Bot, id, content, files, suggest)
+	switch {
+	// A given identifier is one an earlier run gave and did not
+	// record.
+	case err == nil, errors.Is(err, ErrGiven):
+		return s.repository.Given(ctx, id)
+	case errors.Is(err, ErrGone), errors.Is(err, ErrRefused):
+		return s.fail(ctx, id, err)
+	}
+	return err
+}
+
+// content is the input the task of m gives its bot. A request from
+// outside goes with the owner's instruction alone: no quote and no word
+// of the mail that waits, which the Bot that does it cannot read.
+func (s *service) content(ctx context.Context, m Message, unread int) (string, error) {
+	if m.Outside != "" {
+		return outsideInput(m.Sender, m.Body, m.Outside, m.OutsideCut), nil
+	}
+	body, err := s.quoting(ctx, m)
+	if err != nil {
+		return "", err
+	}
+	said := m.Body
+	if m.CardNote != "" {
+		body, said = m.CardNote+"\n\n"+body, m.CardNote+"\n\n"+m.Body
+	} else if s.openCard != nil && m.Kind == KindChat && m.Sender == participant.OwnerID && m.Own {
+		open, err := s.openCard(ctx, m.Recipient)
+		if err != nil {
+			return "", err
+		}
+		if open {
+			body, said = OpenCardNote+"\n\n"+body, OpenCardNote+"\n\n"+m.Body
+		}
+	}
+	content := input(m.Sender, body, unread)
+	// A message near the longest a task takes goes without its quote,
+	// and then without garam's line.
+	if !s.bots.Fits(content) {
+		content = input(m.Sender, said, unread)
+	}
+	if !s.bots.Fits(content) {
+		content = input(m.Sender, m.Body, unread)
+	}
+	return content, nil
+}
+
+// mayBegin says whether the task may begin now. An automation's may
+// where its bot's engine runs on an API key (ADR-0377), and waits where
+// the bot was given one that it has not started on. One the owner
+// runs again is the owner's press, and may, as is one that answers a
+// card. A request from outside is
+// not asked about here: the Bot that does it is another, and Bots
+// decides for it.
+func (s *service) mayBegin(ctx context.Context, task Task) (runs, waits bool, err error) {
+	if s.engines == nil || task.Message.Automation == "" || task.Message.RepliedTo != "" || task.Message.Card != "" || task.Message.Outside != "" {
+		return true, false, nil
+	}
+	runs, err = s.engines.RunsUnattended(ctx, task.Bot)
+	if err != nil || runs {
+		return runs, false, err
+	}
+	waits, err = s.engines.GivenKey(ctx, task.Bot)
+	return false, waits, err
+}
+
+// notRun ends the automation's task id, which was given to nobody, as
+// its bot runs on a login.
+func (s *service) notRun(ctx context.Context, id string) error {
+	if err := s.repository.Ended(ctx, id, s.now()); err != nil {
+		return err
+	}
+	_, err := s.repository.Finish(ctx, id, TaskFailed, ReasonAutomationOnLogin, nil)
+	return err
 }
 
 // uploads reads the bytes of the files m carries, in the order they
@@ -122,25 +364,50 @@ func (s *service) uploads(ctx context.Context, m Message) ([]Upload, error) {
 
 // reply is a task's result in the conversation that started it. To a
 // bot it is mail, which wakes nobody and which that conversation
-// still shows.
-func (s *service) reply(ctx context.Context, task Task, text string) (Message, error) {
+// still shows. A bot is told in it why the task failed; a person reads
+// that beside the message they sent (Entry.Reason), and so gets none
+// where the bot said nothing.
+func (s *service) reply(ctx context.Context, task Task, result Result) (Message, error) {
 	to, err := s.participants.Resolve(ctx, task.Message.Sender)
 	if err != nil {
 		return Message{}, errorx.Wrap(err, fmt.Sprintf("find the sender %q", task.Message.Sender))
 	}
-	kind := KindChat
+	kind, text := KindChat, result.Text
 	if to.Kind == participant.KindBot {
 		kind = KindMail
+		if result.Failed && result.Reason != "" {
+			text = strings.TrimSpace(text + "\n\n" + whyFailed(result.Reason))
+		}
 	}
 	m := s.message(kind, task.Bot, to.ID, text, task.Message.ID)
 	m.Chain, m.Depth, m.Result = task.Message.Chain, task.Message.Depth+1, true
 	return m, nil
 }
 
-// fail ends a task the daemon will not run, and answers its reason, so
-// that it is reported.
+// reasonWord is the form of every reason a daemon names (MSG-12). What
+// has another form is no reason: it is kept and told to a bot as it is.
+var reasonWord = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]{0,63}$`)
+
+// whyFailed says to a bot why the task it gave failed.
+func whyFailed(reason string) string {
+	if reason == ReasonSignInLost {
+		return "[The task did not finish: the login its AI account runs on ended after the task had used a tool. " +
+			"It is not run again by itself. Once the person has signed in, ask again for what is left.]"
+	}
+	if reason == ReasonKeyLimit {
+		return "[The task did not finish: the tokens a day that the bot may use of its model key are used up. " +
+			"Ask again once the next day by UTC has begun.]"
+	}
+	return "[The task failed: " + reason + ".]"
+}
+
+// fail ends a task the daemon will not run, keeping the word of a
+// Refused, and answers its reason, so that it is reported.
 func (s *service) fail(ctx context.Context, id string, reason error) error {
-	if _, err := s.repository.Finish(ctx, id, TaskFailed, nil); err != nil {
+	if err := s.repository.Ended(ctx, id, s.now()); err != nil {
+		return errors.Join(reason, err)
+	}
+	if _, err := s.repository.Finish(ctx, id, TaskFailed, reasonOf(reason), nil); err != nil {
 		return errors.Join(reason, err)
 	}
 	return reason

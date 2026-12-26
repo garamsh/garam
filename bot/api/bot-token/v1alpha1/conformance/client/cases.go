@@ -50,7 +50,7 @@ func (s *scene) nextWait(n int) time.Duration {
 }
 
 func keyOfItsOwn(t *testing.T, c Client) {
-	first, second := start(t, c, 3600), start(t, c, 3600)
+	first, second := start(t, c, 600), start(t, c, 600)
 	a, b := first.token(), second.token()
 	if first.conn.boundTo(a) == "" || second.conn.boundTo(b) == "" {
 		t.Fatal("the token is not bound to the proof's key")
@@ -75,11 +75,11 @@ func keyOfItsOwn(t *testing.T, c Client) {
 }
 
 func renewsBeforeTwoThirds(t *testing.T, c Client) {
-	s := start(t, c, 3600)
+	s := start(t, c, 600)
 	held := s.token()
 	wait := s.nextWait(1)
-	if wait <= 0 || wait > 2400*time.Second {
-		t.Fatalf("REN-1: the client waits %s to renew a token of an hour, not up to 40 minutes", wait)
+	if wait <= 0 || wait > 400*time.Second {
+		t.Fatalf("REN-1: the client waits %s to renew a token of 10 minutes, not up to 400 seconds", wait)
 	}
 	s.clk.Advance(wait)
 	await(t, func() bool { return s.proc.Token() != "" && s.proc.Token() != held }, "the client did not renew after %s", wait)
@@ -102,7 +102,7 @@ func keepsTheTokenToItsExpiry(t *testing.T, c Client) {
 }
 
 func renewsAtOnceWhenRefused(t *testing.T, c Client) {
-	s := start(t, c, 3600)
+	s := start(t, c, 600)
 	held := s.token()
 	s.proc.Refused("garam_bt_another")
 	if s.proc.Token() != held {
@@ -118,7 +118,7 @@ func renewsAtOnceWhenRefused(t *testing.T, c Client) {
 
 func waitsDoublingTo60(t *testing.T, c Client) {
 	// Eight failures, alternating the two the rule names (503 and 401 invalid_credential), then a 200, then a failure.
-	s := start(t, c, 3600, unavailable, unauthorized, unavailable, unauthorized, unavailable, unauthorized, unavailable, unauthorized)
+	s := start(t, c, 600, unavailable, unauthorized, unavailable, unauthorized, unavailable, unauthorized, unavailable, unauthorized)
 	want := []time.Duration{1, 2, 4, 8, 16, 32, 60, 60}
 	for i, w := range want {
 		got := s.nextWait(i + 1)
@@ -139,7 +139,7 @@ func waitsDoublingTo60(t *testing.T, c Client) {
 }
 
 func waitsRetryAfter(t *testing.T, c Client) {
-	s := start(t, c, 3600,
+	s := start(t, c, 600,
 		step{Status: 429, Code: "temporarily_unavailable", RetryAfter: 5},
 		step{Status: 503, Code: "temporarily_unavailable", RetryAfter: 300},
 	)

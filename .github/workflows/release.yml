@@ -15,13 +15,13 @@ on:
 
 permissions: read-all
 
-# No concurrency group, and the absence is the guard rather than a
-# `cancel-in-progress: false` that would read like one. A group cancels
-# a pending run of that group when a newer one queues behind it,
-# whichever way that key is set, so a release tag could publish
-# nothing; and a run cancelled between two pushes leaves the version
-# half-published, which only the next version repairs (ADR-0039
-# §Consequences).
+# The workflow has no concurrency group. A group cancels a pending run
+# of that group when a newer one queues behind it unless it says
+# `queue: max`, so a release tag could publish nothing; and a run
+# cancelled between two pushes leaves the version half-published, which
+# only the next version repairs (ADR-0039 §Consequences). The two jobs
+# that write the storage share one job group that queues and cancels
+# nothing (ADR-0376).
 
 jobs:
   # The release's version and marks, read once for the jobs after it.
@@ -37,12 +37,15 @@ jobs:
       prerelease: ${{ steps.version.outputs.prerelease }}
       make-latest: ${{ steps.version.outputs.make_latest }}
     steps:
+      # The whole history, for the tags `--marks` reads.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - run: tooling/record-runner-image.sh
 
-      # ADR-0157: until launch a release is `v0.1.0-dev.N`,
-      # `v0.1.0-rc.N` or `v0.1.0`, and a package's version is that tag
-      # without the `v`. The trigger admits every `v*`, so any other tag
+      # ADR-0443: a release is `vH.M.L`, `vH.M.L-dev.N` or
+      # `vH.M.L-rc.N`, and a package's version is that tag without the
+      # `v`. The trigger admits every `v*`, so any other tag
       # is refused by tooling/release-version.sh rather than published
       # under a name nothing can take back. The same script says how
       # the release is marked, so this file matches no tag itself. The
@@ -73,6 +76,12 @@ jobs:
     needs: version
     runs-on: ubuntu-24.04
     environment: releases
+    # One writer of the storage at a time: two tags rewriting
+    # garam/index.json at once would lose one's entry (ADR-0376).
+    concurrency:
+      group: release-storage
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
     env:
@@ -135,9 +144,25 @@ jobs:
           for sig in packaging/out/dist/*.pkg.tar.zst.sig; do
             GNUPGHOME="$verify_home" gpg --batch --verify "$sig" "${sig%.sig}"
           done
+      # The browser target's pin (ADR-0368): browser-pin.json from the
+      # version bot/browser/chrome-for-testing.json names, valid 21 days,
+      # signed with the packages key and checked against its public half
+      # before anything is published. It goes to a directory of its own,
+      # not into the packages' dist, which the release storage never
+      # overwrites.
+      - name: Sign the browser pin
+        run: tooling/browser-pin.sh bot/browser/chrome-for-testing.json packaging/out/browser-pin
+      # What an app updates itself from (ADR-0395): `make package` made
+      # update.json and its archive, and this signs the first with every
+      # signing subkey of the packages key and reads the result back with
+      # the committed public key alone. release-publish.sh checks it
+      # again and publishes nothing without it.
+      - name: Sign the update
+        run: tooling/update-bundle.sh sign packaging/out/dist
       # The write-only key is in this step's environment and no other's.
       # tooling/release-publish.sh refuses before sending anything, and
-      # names which secret is unset when one is.
+      # names which secret is unset when one is. The pin is the one path
+      # it writes over what is there.
       - env:
           RELEASES_ENDPOINT: ${{ vars.RELEASES_ENDPOINT }}
           RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
@@ -147,7 +172,75 @@ jobs:
           AWS_DEFAULT_REGION: us-east-1
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-        run: tooling/release-publish.sh "$VERSION" "$PRERELEASE" packaging/out/dist
+        run: tooling/release-publish.sh "$VERSION" "$PRERELEASE" packaging/out/dist packaging/out/browser-pin
+      # Cloudflare caches a 404 for four hours, so the purge comes after
+      # the files and the index are written, never before: the files
+      # first, `garam/index.json` last, then the cache of each of them.
+      # The token is a cache-purge-only key in the `releases`
+      # environment; the zone id is no secret. A purge that fails is a
+      # warning and never the release's failure: the files are
+      # published by now and a rerun cannot unpublish them.
+      - continue-on-error: true
+        env:
+          RELEASES_PUBLIC: ${{ vars.RELEASES_PUBLIC }}
+          CLOUDFLARE_ZONE_ID: 378f17032f7b9e9dff2e35d933d217a6
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+        run: tooling/release-purge.sh "$VERSION" packaging/out/dist packaging/out/browser-pin
+
+  # ADR-0376: the apt, dnf and pacman repositories under garam/apt,
+  # garam/rpm and garam/arch of the release storage, built from the
+  # releases already listed, after this one's packages are there.
+  # tooling/repo-publish.sh uploads packages and hashed metadata first
+  # and the file a reader starts from last. One run at a time, in the
+  # group `packages` writes the storage under.
+  repositories:
+    needs: [version, packages]
+    runs-on: ubuntu-24.04
+    environment: releases
+    concurrency:
+      group: release-storage
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tooling/record-runner-image.sh
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends createrepo-c libarchive-tools makepkg pacman-package-manager rpm
+      - name: Prepare the signing key
+        env:
+          PACKAGES_SIGNING_KEY: ${{ secrets.PACKAGES_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PACKAGES_SIGNING_KEY:-}" ]; then
+            echo "::error::PACKAGES_SIGNING_KEY is unset in the releases environment (ADR-0322)"
+            exit 1
+          fi
+          key_file=$(mktemp "$RUNNER_TEMP/packages-signing-key.XXXXXX")
+          printf '%s\n' "$PACKAGES_SIGNING_KEY" >"$key_file"
+          echo "PACKAGES_SIGNING_KEY_FILE=$key_file" >>"$GITHUB_ENV"
+      - env:
+          VERSION: ${{ needs.version.outputs.version }}
+          RELEASES_ENDPOINT: ${{ vars.RELEASES_ENDPOINT }}
+          RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
+          RELEASES_PUBLIC: ${{ vars.RELEASES_PUBLIC }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASES_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASES_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: REPO_PURGE_LIST="$RUNNER_TEMP/repo-purge" tooling/repo-publish.sh "$VERSION"
+      - if: always()
+        continue-on-error: true
+        env:
+          RELEASES_PUBLIC: ${{ vars.RELEASES_PUBLIC }}
+          CLOUDFLARE_ZONE_ID: 378f17032f7b9e9dff2e35d933d217a6
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+        run: |
+          touch "$RUNNER_TEMP/repo-purge"
+          tooling/release-purge.sh --urls "$RUNNER_TEMP/repo-purge"
 
   # Releases go out on garam.sh, not GitHub Releases (discussion #10
   # §1-1, ADR-0231): this job creates no GitHub release. It writes the
@@ -155,7 +248,7 @@ jobs:
   # release-notes, the notes naming where `packages` put the files,
   # under garam/<version>/ of the release storage, and how the release
   # is marked: a `-dev.N` or `-rc.N` release is a pre-release and not
-  # latest, and `v0.1.0` is the first one marked latest (ADR-0157). Both
+  # latest, and the highest `vH.M.L` is latest (ADR-0443). Both
   # values come from tooling/release-version.sh. The job writes nothing
   # back to the repository, so it holds a read grant for the checkout
   # alone.

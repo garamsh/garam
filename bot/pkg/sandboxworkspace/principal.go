@@ -8,7 +8,7 @@ import (
 
 // annotationPrincipal is the Sandbox annotation that names whom the workspace acts for, an opaque
 // string the sandbox implementation passes to the egress gateway and the gateway to its token broker,
-// which compares it with its own record; no broker secret is bound for a Sandbox without it (garamsh/sandbox-capabilities).
+// which compares it with its own record; no broker secret is bound for a Sandbox without it (specs/sandbox-capabilities).
 const annotationPrincipal = "sandbox.garam.sh/principal"
 
 // SetPrincipal writes principal on the workspace's Sandbox, and writes nothing where the Sandbox

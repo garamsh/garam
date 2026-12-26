@@ -3,7 +3,14 @@
 > Status: accepted; superseded in part by
 > [ADR-0336](./0336-a-to-do-s-accountable-is-a-participant-a-person-or-a-bot-the-assignee-by-default.md)
 > (decision 6, whose premise that a bot is never accountable no longer
-> holds; the tools and the other decisions stand)
+> holds; the tools and the other decisions stand) and by
+> [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
+> (decision 5's wakes on a mention and on an assignment, its wake at a
+> meeting's start for a bot signed in with a subscription, and the tools
+> `add_todo`, `assign_todo` and `finish_todo`);
+> decision 4 amended by
+> [ADR-0394](./0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
+> (a registered bot's memory is kept on its owner's PC; not built)
 > Date: 2026-12-13
 
 Drafted for #2889, under #2460. It extends
@@ -133,3 +140,14 @@ rules are the same in both (ADR-0290 copies them).
 - Wakes are too many (a bot woken by every assignment in a busy drawer)
   or too late (meetings missed while the PC was closed), so the wake
   needs a subscription or a queue the bot reads instead.
+
+## Errata
+
+- 2026-12-26 — decision 5 has a sweep on this PC wake a meeting's bots
+  by the owner's chat, whoever wrote the meeting.
+  [ADR-0321](./0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)
+  has since let no bot wake a bot, so on this PC a meeting wakes them
+  only where the owner made it and changed it last. One a bot made or
+  changed last, or whose writer is not known, wakes nobody. A meeting of
+  the owner's that a bot changed and the owner changed again counts as
+  the owner's.

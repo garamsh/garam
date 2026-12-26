@@ -1,0 +1,399 @@
+{
+  "bound to a binding": {
+    "metadata": {
+      "labels": {
+        "app.kubernetes.io/instance": "writer",
+        "app.kubernetes.io/name": "garam-bot"
+      },
+      "annotations": {
+        "bot.garam.sh/bot-digest": "digest"
+      }
+    },
+    "spec": {
+      "volumes": [
+        {
+          "name": "bot",
+          "configMap": {
+            "name": "writer-bot",
+            "defaultMode": 288
+          }
+        },
+        {
+          "name": "connector-trust",
+          "configMap": {
+            "name": "writer-connector-trust",
+            "defaultMode": 288
+          }
+        },
+        {
+          "name": "connector-credential",
+          "projected": {
+            "sources": [
+              {
+                "serviceAccountToken": {
+                  "audience": "workspace",
+                  "expirationSeconds": 600,
+                  "path": "workspace-token"
+                }
+              },
+              {
+                "serviceAccountToken": {
+                  "audience": "connector",
+                  "expirationSeconds": 600,
+                  "path": "token"
+                }
+              }
+            ],
+            "defaultMode": 288
+          }
+        },
+        {
+          "name": "tool-subjects",
+          "projected": {
+            "sources": [
+              {
+                "serviceAccountToken": {
+                  "audience": "https://tool.test",
+                  "expirationSeconds": 600,
+                  "path": "tool"
+                }
+              }
+            ],
+            "defaultMode": 288
+          }
+        }
+      ],
+      "containers": [
+        {
+          "name": "runtime",
+          "image": "registry.test/bot:v1",
+          "args": [
+            "run",
+            "--bot-file",
+            "/etc/garam-bot/bot/bot.yaml",
+            "--connector-url",
+            "https://connector.release.svc:8443",
+            "--connector-trust-file",
+            "/etc/garam-bot/connector/ca.crt",
+            "--workspace-credential-file",
+            "/var/run/secrets/garam-connector/workspace-token",
+            "--credential-file",
+            "/var/run/secrets/garam-connector/token",
+            "--controller-binding-file",
+            "/etc/garam-bot/bot/binding.json",
+            "--tool-subject-dir",
+            "/var/run/secrets/garam-tools"
+          ],
+          "env": [
+            {
+              "name": "HTTPS_PROXY",
+              "value": "http://proxy.test:3128"
+            },
+            {
+              "name": "NO_PROXY",
+              "value": "connector.release.svc"
+            }
+          ],
+          "resources": {},
+          "volumeMounts": [
+            {
+              "name": "bot",
+              "readOnly": true,
+              "mountPath": "/etc/garam-bot/bot"
+            },
+            {
+              "name": "connector-trust",
+              "readOnly": true,
+              "mountPath": "/etc/garam-bot/connector"
+            },
+            {
+              "name": "connector-credential",
+              "readOnly": true,
+              "mountPath": "/var/run/secrets/garam-connector"
+            },
+            {
+              "name": "tool-subjects",
+              "readOnly": true,
+              "mountPath": "/var/run/secrets/garam-tools"
+            }
+          ],
+          "livenessProbe": {
+            "exec": {
+              "command": [
+                "/garam-bot",
+                "probe"
+              ]
+            },
+            "timeoutSeconds": 1,
+            "periodSeconds": 10,
+            "successThreshold": 1,
+            "failureThreshold": 3
+          },
+          "readinessProbe": {
+            "exec": {
+              "command": [
+                "/garam-bot",
+                "probe"
+              ]
+            },
+            "timeoutSeconds": 1,
+            "periodSeconds": 10,
+            "successThreshold": 1,
+            "failureThreshold": 3
+          },
+          "terminationMessagePath": "/dev/termination-log",
+          "terminationMessagePolicy": "File",
+          "imagePullPolicy": "Always",
+          "securityContext": {
+            "capabilities": {
+              "drop": [
+                "ALL"
+              ]
+            },
+            "allowPrivilegeEscalation": false
+          }
+        }
+      ],
+      "serviceAccountName": "writer",
+      "automountServiceAccountToken": false,
+      "securityContext": {
+        "runAsUser": 65532,
+        "runAsNonRoot": true,
+        "fsGroup": 65532,
+        "seccompProfile": {
+          "type": "RuntimeDefault"
+        }
+      }
+    }
+  },
+  "connector": {
+    "metadata": {
+      "labels": {
+        "app.kubernetes.io/instance": "writer",
+        "app.kubernetes.io/name": "garam-bot"
+      },
+      "annotations": {
+        "bot.garam.sh/bot-digest": "digest"
+      }
+    },
+    "spec": {
+      "volumes": [
+        {
+          "name": "bot",
+          "configMap": {
+            "name": "writer-bot",
+            "defaultMode": 288
+          }
+        },
+        {
+          "name": "connector-trust",
+          "configMap": {
+            "name": "writer-connector-trust",
+            "defaultMode": 288
+          }
+        },
+        {
+          "name": "connector-credential",
+          "projected": {
+            "sources": [
+              {
+                "serviceAccountToken": {
+                  "audience": "workspace",
+                  "expirationSeconds": 600,
+                  "path": "workspace-token"
+                }
+              }
+            ],
+            "defaultMode": 288
+          }
+        },
+        {
+          "name": "inbox",
+          "emptyDir": {}
+        }
+      ],
+      "containers": [
+        {
+          "name": "runtime",
+          "image": "registry.test/bot:v1",
+          "args": [
+            "run",
+            "--bot-file",
+            "/etc/garam-bot/bot/bot.yaml",
+            "--connector-url",
+            "https://connector.release.svc:8443",
+            "--connector-trust-file",
+            "/etc/garam-bot/connector/ca.crt",
+            "--workspace-credential-file",
+            "/var/run/secrets/garam-connector/workspace-token",
+            "--inbox-dir",
+            "/run/garam-bot/inbox"
+          ],
+          "resources": {},
+          "volumeMounts": [
+            {
+              "name": "bot",
+              "readOnly": true,
+              "mountPath": "/etc/garam-bot/bot"
+            },
+            {
+              "name": "connector-trust",
+              "readOnly": true,
+              "mountPath": "/etc/garam-bot/connector"
+            },
+            {
+              "name": "connector-credential",
+              "readOnly": true,
+              "mountPath": "/var/run/secrets/garam-connector"
+            },
+            {
+              "name": "inbox",
+              "mountPath": "/run/garam-bot/inbox"
+            }
+          ],
+          "livenessProbe": {
+            "exec": {
+              "command": [
+                "/garam-bot",
+                "probe"
+              ]
+            },
+            "timeoutSeconds": 1,
+            "periodSeconds": 10,
+            "successThreshold": 1,
+            "failureThreshold": 3
+          },
+          "readinessProbe": {
+            "exec": {
+              "command": [
+                "/garam-bot",
+                "probe"
+              ]
+            },
+            "timeoutSeconds": 1,
+            "periodSeconds": 10,
+            "successThreshold": 1,
+            "failureThreshold": 3
+          },
+          "terminationMessagePath": "/dev/termination-log",
+          "terminationMessagePolicy": "File",
+          "imagePullPolicy": "Always",
+          "securityContext": {
+            "capabilities": {
+              "drop": [
+                "ALL"
+              ]
+            },
+            "allowPrivilegeEscalation": false
+          }
+        }
+      ],
+      "serviceAccountName": "writer",
+      "automountServiceAccountToken": false,
+      "securityContext": {
+        "runAsUser": 65532,
+        "runAsNonRoot": true,
+        "fsGroup": 65532,
+        "seccompProfile": {
+          "type": "RuntimeDefault"
+        }
+      }
+    }
+  },
+  "no connector": {
+    "metadata": {
+      "labels": {
+        "app.kubernetes.io/instance": "writer",
+        "app.kubernetes.io/name": "garam-bot"
+      },
+      "annotations": {
+        "bot.garam.sh/bot-digest": "digest"
+      }
+    },
+    "spec": {
+      "volumes": [
+        {
+          "name": "bot",
+          "configMap": {
+            "name": "writer-bot",
+            "defaultMode": 288
+          }
+        },
+        {
+          "name": "inbox",
+          "emptyDir": {}
+        }
+      ],
+      "containers": [
+        {
+          "name": "runtime",
+          "image": "registry.test/bot:v1",
+          "args": [
+            "run",
+            "--bot-file",
+            "/etc/garam-bot/bot/bot.yaml",
+            "--inbox-dir",
+            "/run/garam-bot/inbox"
+          ],
+          "resources": {},
+          "volumeMounts": [
+            {
+              "name": "bot",
+              "readOnly": true,
+              "mountPath": "/etc/garam-bot/bot"
+            },
+            {
+              "name": "inbox",
+              "mountPath": "/run/garam-bot/inbox"
+            }
+          ],
+          "livenessProbe": {
+            "exec": {
+              "command": [
+                "/garam-bot",
+                "probe"
+              ]
+            },
+            "timeoutSeconds": 1,
+            "periodSeconds": 10,
+            "successThreshold": 1,
+            "failureThreshold": 3
+          },
+          "readinessProbe": {
+            "exec": {
+              "command": [
+                "/garam-bot",
+                "probe"
+              ]
+            },
+            "timeoutSeconds": 1,
+            "periodSeconds": 10,
+            "successThreshold": 1,
+            "failureThreshold": 3
+          },
+          "terminationMessagePath": "/dev/termination-log",
+          "terminationMessagePolicy": "File",
+          "imagePullPolicy": "Always",
+          "securityContext": {
+            "capabilities": {
+              "drop": [
+                "ALL"
+              ]
+            },
+            "allowPrivilegeEscalation": false
+          }
+        }
+      ],
+      "serviceAccountName": "writer",
+      "automountServiceAccountToken": false,
+      "securityContext": {
+        "runAsUser": 65532,
+        "runAsNonRoot": true,
+        "fsGroup": 65532,
+        "seccompProfile": {
+          "type": "RuntimeDefault"
+        }
+      }
+    }
+  }
+}

@@ -5,8 +5,10 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"path"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,6 +28,21 @@ func since0100(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T
 // since0110 is since0100 for a test of release 0.11.0.
 func since0110(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
 	return sinceAccounts(11, "0.11.0", test)
+}
+
+// since0280 is since0100 for a test of release 0.28.0.
+func since0280(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
+	return sinceAccounts(28, "0.28.0", test)
+}
+
+// since0310 is since0100 for a test of release 0.31.0.
+func since0310(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
+	return sinceAccounts(31, "0.31.0", test)
+}
+
+// since0340 is since0100 for a test of release 0.34.0.
+func since0340(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
+	return sinceAccounts(34, "0.34.0", test)
 }
 
 func sinceAccounts(minor int, release string, test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
@@ -72,10 +89,59 @@ func accountsListInOrder(t *testing.T, held []v1alpha1.Account) {
 		assert.NotEmpty(t, a.ID)
 		assert.NotEmpty(t, a.Label)
 		assert.Contains(t, []string{"subscription", "apiKey"}, a.Kind)
-		assert.Contains(t, []string{"ready", "resting", "expired"}, a.State)
+		assert.Contains(t, []string{"ready", "resting", "expired", "missing"}, a.State)
 	}
 	// Control: a harness the place keeps no accounts for is refused.
 	assert.Equal(t, http.StatusNotFound, api(t, http.MethodGet, "/accounts/no-such-harness", nil).status)
+}
+
+// accountsSayWhoWaits holds ACCT-6: an account that a sign-in is asked for is no usable one, and each Bot
+// that waits for it is one the place holds.
+func accountsSayWhoWaits(t *testing.T, held []v1alpha1.Account) {
+	for _, a := range held {
+		if a.SignIn == "" {
+			assert.Empty(t, a.WaitingBots, a.ID)
+			continue
+		}
+		assert.Contains(t, []string{v1alpha1.SignInNeeded, v1alpha1.SignInMayBeNeeded}, a.SignIn)
+		assert.Contains(t, []string{"expired", "missing"}, a.State)
+		assert.True(t, slices.IsSorted(a.WaitingBots))
+		for _, name := range a.WaitingBots {
+			assert.Equal(t, http.StatusOK, api(t, http.MethodGet, "/objects/Bot/"+name, nil).status, name)
+		}
+	}
+}
+
+// accountsListChanges holds ACCT-7: the changes come the oldest first, each of a known kind.
+func accountsListChanges(t *testing.T, _ []v1alpha1.Account) {
+	got := api(t, http.MethodGet, "/accounts/"+accountHarness+"/changes", nil)
+	require.Equal(t, http.StatusOK, got.status, got.raw)
+	var list v1alpha1.List[v1alpha1.LoginChange]
+	got.unmarshal(t, &list)
+	require.NotNil(t, list.Items)
+	assert.LessOrEqual(t, len(list.Items), 500)
+	for i, c := range list.Items {
+		assert.NotEmpty(t, c.Account)
+		assert.Contains(t, []string{v1alpha1.LoginChangeSignedIn, v1alpha1.LoginChangeRenewed, v1alpha1.LoginChangeGone, v1alpha1.LoginChangeReplaced}, c.Change)
+		assert.False(t, c.At.IsZero())
+		assert.False(t, c.Since != nil && c.Since.After(c.At))
+		assert.False(t, i > 0 && c.At.Before(list.Items[i-1].At), "the oldest first")
+	}
+	assert.Equal(t, http.StatusNotFound, api(t, http.MethodGet, "/accounts/no-such-harness/changes", nil).status)
+}
+
+// accountsListLeftRecords holds ACCT-8: each folder is named by its whole path and says what stayed.
+func accountsListLeftRecords(t *testing.T, _ []v1alpha1.Account) {
+	got := api(t, http.MethodGet, "/accounts/"+accountHarness+"/records", nil)
+	require.Equal(t, http.StatusOK, got.status, got.raw)
+	var list v1alpha1.List[v1alpha1.LeftRecords]
+	got.unmarshal(t, &list)
+	require.NotNil(t, list.Items)
+	for _, r := range list.Items {
+		assert.True(t, path.IsAbs(r.Folder), r.Folder)
+		assert.True(t, r.Unknown > 0 || r.Unread > 0 || r.LeftBehind || r.EngineNotes || len(r.NotCopied) > 0, r.Folder)
+	}
+	assert.Equal(t, http.StatusNotFound, api(t, http.MethodGet, "/accounts/no-such-harness/records", nil).status)
 }
 
 // accountsSetOrder holds ACCT-2: an order that names each account once is taken and answered, and one
@@ -102,6 +168,61 @@ func accountsSetOrder(t *testing.T, held []v1alpha1.Account) {
 	var after v1alpha1.List[v1alpha1.Account]
 	api(t, http.MethodGet, "/accounts/"+accountHarness, nil).unmarshal(t, &after)
 	assert.Equal(t, reversed, idsOf(after.Items), "a refused order changes none")
+}
+
+// inUseOf are the accounts of the list that are in use.
+func inUseOf(list []v1alpha1.Account) []string {
+	return idsOf(slices.DeleteFunc(slices.Clone(list), func(a v1alpha1.Account) bool { return !a.InUse }))
+}
+
+// accountsHaveOneInUse holds ACCT-10.
+func accountsHaveOneInUse(t *testing.T, held []v1alpha1.Account) {
+	before := inUseOf(held)
+	require.Len(t, before, 1)
+	use := "/accounts/" + accountHarness + "/in-use"
+	t.Cleanup(func() { putJSON(t, use, v1alpha1.AccountInUse{Account: before[0]}) })
+	for _, a := range held {
+		got := putJSON(t, use, v1alpha1.AccountInUse{Account: a.ID})
+		if a.State == v1alpha1.AccountMissing || a.State == "expired" || a.Kind != "subscription" {
+			assert.Equal(t, http.StatusBadRequest, got.status, a.ID)
+			continue
+		}
+		require.Equal(t, http.StatusOK, got.status, got.raw)
+		var list v1alpha1.List[v1alpha1.Account]
+		got.unmarshal(t, &list)
+		assert.Equal(t, []string{a.ID}, inUseOf(list.Items))
+		var bots []string
+		for _, one := range list.Items {
+			assert.True(t, slices.IsSorted(one.Bots))
+			bots = append(bots, one.Bots...)
+		}
+		assert.Len(t, slices.Compact(slices.Sorted(slices.Values(bots))), len(bots), "a Bot runs on one account")
+		before := inUseOf(list.Items)
+		assert.Equal(t, http.StatusNotFound, putJSON(t, use, v1alpha1.AccountInUse{Account: "no-such-account"}).status)
+		api(t, http.MethodGet, "/accounts/"+accountHarness, nil).unmarshal(t, &list)
+		assert.Equal(t, before, inUseOf(list.Items), "a refused choice changes none")
+	}
+	assert.Equal(t, http.StatusNotFound, putJSON(t, "/accounts/no-such-harness/in-use", v1alpha1.AccountInUse{Account: before[0]}).status)
+}
+
+// accountsSwitchWhereThePersonSays holds ACCT-11.
+func accountsSwitchWhereThePersonSays(t *testing.T, _ []v1alpha1.Account) {
+	const path = "/account-switching"
+	read := func() v1alpha1.AccountSwitching {
+		var s v1alpha1.AccountSwitching
+		got := api(t, http.MethodGet, path, nil)
+		require.Equal(t, http.StatusOK, got.status, got.raw)
+		got.unmarshal(t, &s)
+		return s
+	}
+	before := read()
+	t.Cleanup(func() { putJSON(t, path, before) })
+	for _, auto := range []bool{true, false} {
+		require.Equal(t, http.StatusOK, putJSON(t, path, v1alpha1.AccountSwitching{Auto: auto}).status)
+		assert.Equal(t, auto, read().Auto)
+	}
+	assert.Equal(t, http.StatusBadRequest, putJSON(t, path, map[string]any{}).status)
+	assert.False(t, read().Auto, "a refused body changes nothing")
 }
 
 // accountsRename holds ACCT-3.
@@ -157,5 +278,28 @@ func accountsRefuseASession(t *testing.T, _ []v1alpha1.Account) {
 		}
 		// Control: the refusal started no session.
 		assert.Equal(t, before, loginOf(t, l.Harness).Session, l.Harness)
+	}
+}
+
+// accountsSayTheirUsage holds ACCT-9: each window once, a percent of 0 to 100, when the engine said so,
+// and no window that began anew since.
+func accountsSayTheirUsage(t *testing.T, held []v1alpha1.Account) {
+	for _, a := range held {
+		assert.LessOrEqual(t, len(a.Usage), v1alpha1.MaxUsageLimits, a.ID)
+		seen := map[string]bool{}
+		for _, u := range a.Usage {
+			assert.NotEmpty(t, u.Window, a.ID)
+			assert.False(t, seen[u.Window], "%s names %s twice", a.ID, u.Window)
+			seen[u.Window] = true
+			assert.True(t, u.Percent != nil || u.Limited, "%s says nothing of %s", a.ID, u.Window)
+			if u.Percent != nil {
+				assert.GreaterOrEqual(t, *u.Percent, 0.0, a.ID)
+				assert.LessOrEqual(t, *u.Percent, 100.0, a.ID)
+			}
+			assert.False(t, u.AsOf.IsZero(), a.ID)
+			if u.ResetsAt != nil {
+				assert.True(t, u.ResetsAt.After(time.Now()), "%s: %s began anew", a.ID, u.Window)
+			}
+		}
 	}
 }

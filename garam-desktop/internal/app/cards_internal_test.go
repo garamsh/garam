@@ -1,0 +1,141 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/hubtool"
+	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/lib/card"
+)
+
+// lookedUp is an organization that names whom it is asked for, but for
+// "gone".
+type lookedUp struct{ bottool.Contacts }
+
+func (lookedUp) Lookup(_ context.Context, _ string, ids []string) (map[string]hubtool.Contact, error) {
+	out := map[string]hubtool.Contact{}
+	for _, id := range ids {
+		if id != "gone" {
+			out[id] = hubtool.Contact{Name: "Name of " + id}
+		}
+	}
+	return out, nil
+}
+
+func TestCardWorld_NamesAllWhomAHeldSendIsForOrNone(t *testing.T) {
+	w := cardWorld{contacts: lookedUp{}}
+
+	assert.Equal(t, "Name of a, Name of b", w.names(t.Context(), "mira", true, []string{"a", "b"}))
+	assert.Empty(t, w.names(t.Context(), "mira", true, []string{"a", "gone"}))
+}
+
+func TestCardWorld_SaysHowFarAHeldSendsScopeReaches(t *testing.T) {
+	w := cardWorld{organization: func(context.Context, string) (string, error) { return "Acme", nil }}
+
+	scope, name := w.scope(t.Context(), "mira", bottool.ScopeOrganization)
+	assert.Equal(t, cardask.ScopeOrganization, scope)
+	assert.Equal(t, "Acme", name)
+	scope, _ = w.scope(t.Context(), "mira", bottool.ScopeRecipient)
+	assert.Equal(t, cardask.ScopeRecipient, scope)
+	scope, _ = w.scope(t.Context(), "mira", "something newer")
+	assert.Empty(t, scope)
+}
+
+func TestEnded_TellsWhatLeftNothingHeldFromWhatIsStillHeld(t *testing.T) {
+	for err, sent := range map[error]bool{
+		bottool.ErrHeldMoved: false, bottool.ErrHeldNobody: false, bottool.ErrHeldNoPage: false,
+		bottool.ErrCommentMoved: false, bottool.ErrCommentNobody: false, bottool.ErrCommentNoPage: false,
+		bottool.ErrHeldNotAllowed: true, bottool.ErrCommentNotAllowed: true,
+	} {
+		var got *cardask.Ended
+		require.ErrorAs(t, ended(err), &got, err.Error())
+		assert.Equal(t, sent, got.Sent, err.Error())
+		assert.ErrorIs(t, ended(err), err)
+	}
+	var got *cardask.Ended
+	assert.False(t, errors.As(ended(bottool.ErrHeldUnsure), &got))
+	assert.NoError(t, ended(nil))
+}
+
+// deleting is the messages of a chat being deleted, whose delete fails
+// where told to.
+type deleting struct {
+	message.Service
+	fails error
+}
+
+func (d deleting) DeleteChat(context.Context, string) (message.Deletion, error) {
+	return message.Deletion{}, d.fails
+}
+
+// undecided is the cards' messages, in which no turn is found.
+type undecided struct{ cardask.Messages }
+
+func (undecided) Deciding(f func() error) error { return f() }
+
+func (undecided) Turn(context.Context, string) (message.Message, error) {
+	return message.Message{}, message.ErrUnknown
+}
+
+// oneCard is the cards' repository with one open card on a held task,
+// which notes whether a bot's cards were read to be forgotten.
+type oneCard struct {
+	cardask.Repository
+	read bool
+}
+
+func (o *oneCard) Of(context.Context, string) ([]cardask.Row, error) {
+	o.read = true
+	return nil, nil
+}
+
+func (o *oneCard) Delete(context.Context, string) error { return nil }
+
+func (o *oneCard) Deferred(context.Context) ([]cardask.Row, error) { return nil, nil }
+
+func (o *oneCard) Open(context.Context) ([]cardask.Row, error) {
+	return []cardask.Row{{
+		Card: cardask.Card{
+			Card: card.Card{ID: "c1", Kind: card.KindChoose, State: card.StateOpen},
+			Ref:  "held", RefKind: cardask.RefHeldTask,
+		},
+		Effect: []byte("{}"),
+	}}, nil
+}
+
+func cardsOver(o *oneCard) *cardask.Service {
+	return cardask.NewService(o, undecided{}, nil, nil, time.Now)
+}
+
+func TestDeleteChat_ADeleteThatFailsRefusesNothing(t *testing.T) {
+	kept, failed := &oneCard{}, errors.New("cannot")
+	s := WithCards(NewMessageService(deleting{fails: failed}), cardsOver(kept))
+
+	_, err := s.DeleteChat(t.Context(), "mira")
+
+	require.ErrorIs(t, err, failed)
+	assert.False(t, kept.read)
+	s = WithCards(NewMessageService(deleting{}), cardsOver(kept))
+	_, err = s.DeleteChat(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.True(t, kept.read)
+}
+
+func TestCarded_ACardThatCannotBeReadLeavesWhatItPointsAtWaiting(t *testing.T) {
+	s := WithCards(NewMessageService(nil), cardsOver(&oneCard{}))
+
+	got, err := s.carded(t.Context(), cardask.RefHeldTask)
+
+	require.NoError(t, err)
+	assert.Empty(t, got)
+}
+
+func (o *oneCard) Change(context.Context, cardask.Row) error { return nil }

@@ -1,18 +1,38 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { LanguageProvider } from "./i18n";
 import { NewBotCard } from "./NewBotCard";
-import { type Core, LoginState } from "./place";
+import { type Core, ListingState, LoginState } from "./place";
+import { PlaceStateContext } from "./PlaceState";
 import { stubCore } from "./stubCore";
 import { catalog } from "./stubSettings";
+import type { WorkspaceKind } from "./workspaceKind";
 
 stubLocalStorage();
 
+const openAccounts = vi.fn();
+
+// jsdom lays nothing out; the model list asks for both.
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+Element.prototype.scrollIntoView = () => {};
+
 afterEach(() => {
   cleanup();
+  openAccounts.mockClear();
   localStorage.clear();
 });
 
@@ -30,7 +50,12 @@ test("words the worker model in Korean where the account speaks it", async () =>
   };
   render(
     <LanguageProvider core={language as never}>
-      <NewBotCard core={core} created={() => {}} cancel={() => {}} />
+      <NewBotCard
+        core={core}
+        created={() => {}}
+        openAccounts={openAccounts}
+        cancel={() => {}}
+      />
     </LanguageProvider>,
   );
 
@@ -39,8 +64,8 @@ test("words the worker model in Korean where the account speaks it", async () =>
   ).toBeDefined();
   for (const label of [
     "이름",
-    "무엇을 위한 봇인가요?",
-    "더 알려 줄 내용이 있나요? (선택)",
+    "무엇을 위한 봇입니까?",
+    "더 알려 줄 내용이 있습니까? (선택)",
   ]) {
     expect(screen.getByLabelText(label)).toBeDefined();
   }
@@ -49,19 +74,14 @@ test("words the worker model in Korean where the account speaks it", async () =>
 
   fireEvent.click(screen.getByRole("button", { name: "추가 설정" }));
 
-  expect(await screen.findByRole("combobox", { name: "모델" })).toBeDefined();
-  expect(
-    screen.getByRole("option", { name: "Claude Code 기본값" }),
-  ).toBeDefined();
+  const model = await screen.findByRole("combobox", { name: "모델" });
+  expect(model.textContent).toContain("Claude Code 기본값");
   expect(screen.getByLabelText("접속할 수 있는 다른 사이트")).toBeDefined();
   expect(
     screen.getByLabelText("작업 사이에도 파일과 기억을 유지합니다"),
   ).toBeDefined();
   const worker = screen.getByRole("combobox", { name: "작업에 쓸 모델" });
-  expect(worker).toBeDefined();
-  expect(
-    screen.getByRole("option", { name: "봇의 모델과 같게 합니다" }),
-  ).toBeDefined();
+  expect(worker.textContent).toContain("봇의 모델과 같게 합니다");
 });
 
 // A card on a PC whose only engine is Codex, in the language given.
@@ -72,21 +92,29 @@ function codexCard(core: Core, language = "en") {
   };
   render(
     <LanguageProvider core={languages as never}>
-      <NewBotCard core={core} created={() => {}} cancel={() => {}} />
+      <NewBotCard
+        core={core}
+        created={() => {}}
+        openAccounts={openAccounts}
+        cancel={() => {}}
+      />
     </LanguageProvider>,
   );
 }
 
 const codexOnly = async () => catalog.filter((each) => each.id === "codex");
 
-test("says the bot runs on this PC's own Codex login, with nothing to hand over", async () => {
+test("leads to the AI accounts for a Codex bot, with no command to run", async () => {
   codexCard(stubCore({ engines: codexOnly }));
 
   expect(
     await screen.findByText(
-      "This bot uses this PC’s own Codex login, as you use it yourself. If you have not signed in yet, run “codex login” on this PC.",
+      "This bot works on this PC’s Codex account. If you have not signed in yet, sign in under AI accounts in Settings.",
     ),
   ).toBeDefined();
+  expect(screen.queryByText(/codex login/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Open AI accounts" }));
+  expect(openAccounts).toHaveBeenCalledOnce();
   expect(screen.queryByText(/engine-login/)).toBeNull();
   expect(screen.queryByRole("button", { name: /login$/ })).toBeNull();
 });
@@ -95,34 +123,174 @@ test("says the same in Korean", async () => {
   codexCard(stubCore({ engines: codexOnly }), "ko");
   expect(
     await screen.findByText(
-      "이 봇은 직접 쓰실 때와 같은 이 PC의 Codex 로그인을 씁니다. 아직 로그인하지 않았다면 이 PC에서 “codex login”를 실행하세요.",
+      "이 봇은 이 PC의 Codex 계정으로 일합니다. 아직 로그인하지 않았다면 설정의 AI 계정에서 로그인하세요.",
     ),
+  ).toBeDefined();
+  expect(screen.getByRole("button", { name: "AI 계정 열기" })).toBeDefined();
+});
+
+test("names the command of an engine the app does not sign in", async () => {
+  codexCard(
+    stubCore({
+      engines: async () =>
+        catalog
+          .filter((each) => each.id === "antigravity")
+          .map((each) => ({ ...each, installed: true })),
+    }),
+  );
+  expect(await screen.findByText(/run “agy”/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Open AI accounts" })).toBeNull();
+});
+
+test("asks for the model of an opencode bot, which runs on a model key alone, before it is made", async () => {
+  const createBot = vi.fn<Core["createBot"]>(async () => ({}) as never);
+  codexCard(
+    stubCore({
+      createBot,
+      engines: async () =>
+        catalog
+          .filter((each) => each.id === "opencode")
+          .map((each) => ({ ...each, installed: true })),
+    }),
+  );
+  expect(
+    await screen.findByText(
+      "opencode runs on a model key, not on your login. Choose a model, then give the bot that model’s key under Secrets in Settings.",
+    ),
+  ).toBeDefined();
+  expect(screen.queryByText(/opencode auth login/)).toBeNull();
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Loa" } });
+  fireEvent.change(screen.getByLabelText("What is it for?"), {
+    target: { value: "Plans my week" },
+  });
+  const create = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Create bot",
+  });
+  expect(create.disabled).toBe(true);
+  expect(screen.getByText("Choose a model.")).toBeDefined();
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Model" }));
+  expect(
+    screen.getAllByRole("option").map((option) => option.textContent),
+  ).toEqual(["Claude Opus 5.5", "Claude Sonnet 5.5"]);
+  fireEvent.click(screen.getByRole("option", { name: /Opus 5.5/ }));
+  fireEvent.click(create);
+
+  await waitFor(() => expect(createBot).toHaveBeenCalledOnce());
+  // The card forgets what was written once the bot is made.
+  await act(async () => {});
+  expect(createBot.mock.calls[0]![0]).toMatchObject({
+    harness: "opencode",
+    model: "anthropic/claude-opus-5-5",
+  });
+});
+
+test("names no login of this PC for a Codex bot that works apart from it", async () => {
+  const workspaceDefault = vi.fn(async () => "microvm" as WorkspaceKind);
+  codexCard(
+    stubCore({
+      engines: codexOnly,
+      workspaceDefault,
+    }),
+  );
+  await screen.findByRole("button", { name: "Create bot" });
+  await waitFor(() => expect(workspaceDefault).toHaveBeenCalled());
+  await act(async () => {});
+  expect(screen.queryByText(/this PC’s Codex account/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Open AI accounts" })).toBeNull();
+});
+
+// The card in English over core, with the window's place state.
+function card(core: Core, place?: ListingState, cancel?: () => void) {
+  render(
+    <PlaceStateContext.Provider value={place}>
+      <NewBotCard
+        core={core}
+        created={() => {}}
+        openAccounts={openAccounts}
+        cancel={cancel}
+      />
+    </PlaceStateContext.Provider>,
+  );
+}
+
+test("says beside a Create that is off why it is off", async () => {
+  card(
+    stubCore({
+      login: async () => ({
+        state: LoginState.LoginRead,
+        detail: "",
+        login: { harness: "claude-code", state: "missing" },
+      }),
+    }),
+    ListingState.ListingRead,
+  );
+  const create = await screen.findByRole("button", { name: "Create bot" });
+
+  expect(create.hasAttribute("disabled")).toBe(true);
+  expect(
+    screen.getByText("Give it a name and say what it is for."),
+  ).toBeDefined();
+
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: "Ada" },
+  });
+  fireEvent.change(screen.getByLabelText("What is it for?"), {
+    target: { value: "Keeps my week" },
+  });
+
+  expect(
+    await screen.findByText("Sign in to Claude above first."),
+  ).toBeDefined();
+  expect(create.hasAttribute("disabled")).toBe(true);
+});
+
+test("says the service must run first, where it does not", async () => {
+  card(stubCore(), ListingState.ListingDown);
+
+  expect(
+    await screen.findByText("Turn the bot service back on first, from Bots."),
   ).toBeDefined();
 });
 
-test("tells how to keep a bot running, in either language", async () => {
-  for (const [tongue, words] of [
-    [
-      "en",
-      "To keep a bot running, make it an organization bot (an organization of one will do).",
-    ],
-    ["ko", "계속 켜 두려면 조직 봇으로 만드세요(혼자인 조직도 됩니다)."],
-  ] as const) {
-    const language = {
-      language: vi.fn(async () => tongue),
-      setLanguage: vi.fn(async (kept: string) => kept),
-    };
-    render(
-      <LanguageProvider core={language as never}>
-        <NewBotCard core={stubCore()} created={() => {}} />
-      </LanguageProvider>,
-    );
+// The control: with every field filled, a login and the service
+// running, nothing is said and Create is on.
+test("says nothing beside a Create that is on", async () => {
+  card(stubCore(), ListingState.ListingRead);
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Ada" },
+  });
+  fireEvent.change(screen.getByLabelText("What is it for?"), {
+    target: { value: "Keeps my week" },
+  });
 
-    expect(await screen.findByText(words)).toBeDefined();
+  await waitFor(() =>
     expect(
-      screen.queryByRole("combobox", { name: /cluster|클러스터/ }),
-    ).toBeNull();
-    cleanup();
-    localStorage.clear();
-  }
+      screen
+        .getByRole("button", { name: "Create bot" })
+        .hasAttribute("disabled"),
+    ).toBe(false),
+  );
+  expect(screen.queryByText(/first|Give it a name/)).toBeNull();
+});
+
+test("keeps what was written while another screen is shown, until cancelled", async () => {
+  const cancel = vi.fn();
+  card(stubCore(), ListingState.ListingRead, cancel);
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Ada" },
+  });
+  cleanup();
+
+  card(stubCore(), ListingState.ListingRead, cancel);
+  expect(
+    ((await screen.findByLabelText("Name")) as HTMLInputElement).value,
+  ).toBe("Ada");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  cleanup();
+
+  card(stubCore(), ListingState.ListingRead, cancel);
+  expect(
+    ((await screen.findByLabelText("Name")) as HTMLInputElement).value,
+  ).toBe("");
 });

@@ -1,14 +1,9 @@
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-} from "@garam/design/ui/alert-dialog";
+import { ClosingSection, ConfirmDialog } from "@garam/design/settings/closing";
 import { Button } from "@garam/design/ui/button";
 import { useState } from "react";
 
 import { useT } from "./i18n";
+import { InSettings } from "./InSettings";
 import { message } from "./message";
 import type { Joined } from "./organization";
 import type { Core } from "./place";
@@ -18,30 +13,30 @@ export function OrgHere({
   core,
   org,
   changed,
+  inSettings = false,
 }: {
   core: Core;
   org: Joined;
   // Called once the core has changed what the organization keeps.
   changed: () => void;
+  // Drawn as the settings draw theirs: a named box of one row.
+  inSettings?: boolean;
 }) {
   const t = useT();
   const [failure, setFailure] = useState<string>();
-  const [leaving, setLeaving] = useState(false);
   const [leavingMembership, setLeavingMembership] = useState(false);
   // True while the platform call and the forget on this PC run, so the
   // confirmation cannot be sent twice.
   const [pending, setPending] = useState(false);
-  // True once the platform has accepted the leave; only this PC is left
-  // to forget it, which "Leave {name}" does.
+  // True once the platform has accepted the leave; only this PC's list
+  // is left to change.
   const [left, setLeft] = useState(false);
 
   const leaveMembership = async () => {
     setPending(true);
     try {
-      if (!left) {
-        await core.leaveMembership(org.id);
-        setLeft(true);
-      }
+      await core.leaveMembership(org.id);
+      setLeft(true);
     } catch (error) {
       setPending(false);
       setLeavingMembership(false);
@@ -61,6 +56,8 @@ export function OrgHere({
       setFailure(
         t("here.leftNotForgotten", { name: org.name, reason: message(error) }),
       );
+      // Reading the list again takes it out (ADR-0434).
+      changed();
       return;
     }
     setPending(false);
@@ -68,32 +65,55 @@ export function OrgHere({
     setFailure(undefined);
     changed();
   };
-  const change = (change: Promise<unknown>) =>
-    change.then(
-      () => {
-        setFailure(undefined);
-        changed();
-      },
-      (error) => setFailure(message(error)),
+  const dialogs = (
+    <InSettings>
+      {leavingMembership && (
+        <ConfirmDialog
+          title={t("here.leaveMembershipAsk", { name: org.name })}
+          description={t("here.leaveMembershipLoses", { name: org.name })}
+          confirm={t("here.leaveMembershipConfirm")}
+          pending={pending}
+          onConfirm={() => void leaveMembership()}
+          onClose={() => setLeavingMembership(false)}
+        />
+      )}
+    </InSettings>
+  );
+  if (inSettings) {
+    return (
+      <InSettings>
+        <ClosingSection
+          id="leave-organization"
+          title={t("here.section")}
+          name={org.name}
+          detail={t("here.line")}
+          action={t("here.leaveShort")}
+          actionLabel={t("here.leaveMembership", { name: org.name })}
+          act={left ? undefined : () => setLeavingMembership(true)}
+          failure={failure}
+        />
+        {dialogs}
+      </InSettings>
     );
-
+  }
   return (
-    <section aria-label={t("here.title")} className="flex flex-col gap-4">
-      <h1 className="pt-2 text-2xl font-bold tracking-tight">
+    <section
+      aria-label={t("here.title")}
+      className="flex shrink-0 flex-col rounded-xl border border-destructive/40 bg-card"
+    >
+      <h2 className="border-b border-destructive/40 px-4 py-3 text-base font-semibold text-danger">
         {t("here.title")}
-      </h1>
+      </h2>
       {failure && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="px-4 pt-3 text-xs text-danger">
           {failure}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onClick={() => setLeaving(true)}>
-          {t("here.leaveOrg", { name: org.name })}
-        </Button>
+      <div className="flex items-center justify-end gap-2 p-4">
+        <p className="mr-auto min-w-0 text-sm">{t("here.line")}</p>
         {!left && (
           <Button
-            variant="outline"
+            variant="destructive"
             size="sm"
             onClick={() => setLeavingMembership(true)}
           >
@@ -101,57 +121,7 @@ export function OrgHere({
           </Button>
         )}
       </div>
-      {leavingMembership && (
-        <AlertDialog
-          open
-          onOpenChange={(open) =>
-            !open && !pending && setLeavingMembership(false)
-          }
-        >
-          <AlertDialogContent className="gap-3 p-6 data-[size=default]:max-w-lg data-[size=default]:sm:max-w-lg">
-            <AlertDialogTitle className="text-xl font-bold">
-              {t("here.leaveMembershipAsk", { name: org.name })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("here.leaveMembershipLoses", { name: org.name })}
-            </AlertDialogDescription>
-            <div className="flex justify-end gap-2">
-              <AlertDialogCancel>{t("here.cancel")}</AlertDialogCancel>
-              <Button
-                variant="destructive"
-                disabled={pending}
-                onClick={() => void leaveMembership()}
-              >
-                {t("here.leaveMembershipConfirm")}
-              </Button>
-            </div>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
-      {leaving && (
-        <AlertDialog open onOpenChange={(open) => !open && setLeaving(false)}>
-          <AlertDialogContent className="gap-3 p-6 data-[size=default]:max-w-lg data-[size=default]:sm:max-w-lg">
-            <AlertDialogTitle className="text-xl font-bold">
-              {t("here.leaveAsk", { name: org.name })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("here.leaveStays")}
-            </AlertDialogDescription>
-            <div className="flex justify-end gap-2">
-              <AlertDialogCancel>{t("here.cancel")}</AlertDialogCancel>
-              <Button
-                variant="destructive"
-                onClick={() => {
-                  setLeaving(false);
-                  void change(core.leaveOrganization(org.id));
-                }}
-              >
-                {t("here.leave")}
-              </Button>
-            </div>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
+      {dialogs}
     </section>
   );
 }

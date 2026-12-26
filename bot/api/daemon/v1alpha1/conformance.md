@@ -23,6 +23,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `task start BOT SUMMARY [--message ID]` | Tells the daemon, as `BOT`'s host does, that a task began (ACT-1), handling the message `ID` where it is given (CALL-2). | `done` |
 | `task end BOT OUTCOME [--link URL] [--ago DURATION]` | Tells the daemon that `BOT`'s current task ended with `OUTCOME`, `DURATION` before now, now by default. | `done` |
 | `message BOT ID OUTCOME RESULT` | Ends the task of `BOT`'s waiting message `ID`, as `BOT`'s host does, with `OUTCOME` and `RESULT` (MSG-3, MSG-5). `RESULT` is every argument after `OUTCOME`, joined by single spaces. | `done` |
+| `step BOT STEP STATE [OUTPUT...]` | Tells the daemon, as `BOT`'s host does, that the step `STEP` of the task in hand, a call of the tool `Read`, is in `STATE` with `OUTPUT`, every argument after `STATE` joined by single spaces (STEPS-2). | `done` |
 | `tool call BOT TOOL NAME ARGUMENTS` | Calls the MCP tool `NAME` of `BOT`'s `garam`-mode entry `TOOL` with `ARGUMENTS`, a JSON object, as `BOT`'s harness does through the daemon's tool proxy, and waits for the call to end (CALL-1, DMN-9). `ARGUMENTS` of `-` reads the object from stdin, for one too large for a command line. A fixture process that is killed ends the harness's request (CALL-7). `result` is the `CallToolResult` the harness reads, and `rpcError` the JSON-RPC error's `code` and `message` where MCP answers one (CALL-10). | `result` or `rpcError` |
 | `tool pending BOT` | Names `BOT`'s open calls no poll has taken, oldest first, and changes nothing (CALL-3, CALL-5). | `ids` |
 | `tool lapse` | Has the `deadline` of every open call pass now (CALL-7). | `done` |
@@ -64,17 +65,35 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/activity/records-the-current-and-finished-tasks` | ACT-2, ACT-4's links, ACT-6's delete, ACT-7, ACT-8 |
 | `server/activity/keeps-24-hours` | ACT-5 |
 | `server/activity/keeps-200` | ACT-5 |
-| `server/activity/is-dropped-by-a-restart-which-completes-a-pending-stop` | ACT-6, STOP-10 |
+| `server/activity/is-dropped-by-a-restart-which-completes-a-pending-stop` | ACT-6, STOP-10 of a task of no message |
+| `server/stop/after-current-waits-for-a-messages-task-over-a-restart` | STOP-10, STOP-7 |
+| `server/stop/after-current-completes-over-a-restart-once-the-message-has-its-end` | STOP-10 |
+| `server/stop/after-current-over-a-restart-is-cancelled-by-start` | STOP-10, STOP-8 |
 | `server/messages/gives-reads-and-takes-a-message` | MSG-1's 201 and 409, MSG-3, MSG-7, its 409 after a take included |
+| `server/messages/forgets-a-message` | MSG-13: a waiting message is forgotten and read no more, its identifier is not given again, forgetting it again or one never given answers the same, no identifier is 400, and an unknown Bot is 404 |
+| `server/steps/follow-a-task` | STEPS-1, STEPS-2, STEPS-5: a step is read as it runs and as it ends, a read after the current revision holds and answers no step, a task's end cancels the step it left running, ended steps and their output are kept across a restart, and `newsAt` is set once the host has reported |
+| `server/steps/go-with-their-message` | STEPS-5: the steps of a taken and of a forgotten message are 404 |
+| `server/steps/wake-no-watch` | STEPS-5: a report of a step changes no object of the watch |
+| `server/steps/refuses` | STEPS-1, STEPS-4: an unknown message is 404 for its steps and its stop, and a `wait` past 50 or an `after` that is no number is refused |
+| `server/steps/stops-a-waiting-message-alone` | STEPS-4: a stop of a waiting message ends it `cancelled` with no result, a repeated stop changes nothing, the next message waits on, and a message whose task began is left to its host |
 | `server/messages/refuses-a-message-it-cannot-take` | MSG-1's 404 and its identifier and content rules |
 | `server/messages/keeps-across-a-restart-and-drops-with-the-bot` | MSG-6, MSG-8 |
+| `server/folders/are-the-place-owners-alone` | DIR-1 |
+| `server/folders/refuses-what-it-cannot-remove` | DIR-2's 404, DIR-3's 404, 409 and 204, DIR-6's request rule and 204, DIR-7's 204 and 404, DIR-8's answer for nothing left |
 | `server/memory/is-the-place-owners-alone` | MEM-4 |
 | `server/memory/refuses-what-it-cannot-read-or-change` | MEM-1's 404, MEM-2's file rule, MEM-5's and MEM-6's request rules |
+| `server/screen/is-the-place-owners-alone` | SCREEN-2 |
+| `server/screen/refuses-what-it-cannot-take` | SCREEN-1's 404s, SCREEN-4's and SCREEN-5's refusals and input rules |
+| `server/screen/is-taken-over-and-handed-back` | SCREEN-4's `held` |
+| `server/screen/streams-frames-of-a-held-target` | SCREEN-3 |
+| `server/screen/clears-the-profile-of-a-bot-with-no-task` | SCREEN-7 |
+| `server/screen/confirms-a-task-of-a-bot-with-a-target` | SCREEN-10 |
+| `server/screen/refuses-a-forbidden-target` | SCREEN-11 |
 | `server/messages/takes-an-environment-and-answers-none-of-it` | MSG-9: a message given with `environment` is 201, and neither its `PUT`'s answer nor its `GET` holds a value of it; one whose environment breaks interface 2's ENV-1 is 400 `invalid` naming no value. That the daemon writes no value to its directory or a log, and gives it to the host for the message alone, the daemon's own tests hold (`internal/daemon`'s `TestMessageEnvironment_…`) |
 | `server/messages/takes-files-past-the-body-limit-and-answers-none-of-them` | MSG-10: a message with two files, one of 2 MiB, so a body past T-7's 1 MiB, is 201, and neither its `PUT`'s answer, its `GET` nor the Bot's object holds a file's content. That the daemon keeps them readable by its account alone, across a restart and until the task is done, is the daemon's own tests' |
-| `server/messages/answers-when-its-task-began` | MSG-11: a message answers no `startedAt` until its task begins, then the time it began, which a task that begins again and the message's end leave as it was |
+| `server/messages/answers-when-its-task-began` | MSG-11: a message answers no `startedAt` until its task begins, then the time it began, which a task that begins again and the message's end leave as it was. A start told once more sets no `restarted` (MSG-15) |
 | `server/messages/refuses-files-it-cannot-take` | MSG-10: an empty name, `..`, a slash, a backslash, a control byte, a name past 255 bytes, a repeated name, a type with a newline, too many files, a file past its bound and files past the bound in all are each 400 `invalid` naming no content, and the message is not held |
-| `server/tools/keeps-a-bots-tool-list` | TOOLS-1, TOOLS-3, TOOLS-4: kept across a restart, dropped with the Bot |
+| `server/tools/keeps-a-bots-tool-list` | TOOLS-1, TOOLS-3, TOOLS-4, TOOLS-6: kept across a restart, dropped with the Bot |
 | `server/tools/refuses-a-list-it-cannot-take` | TOOLS-2: a Bot that does not exist, an entry with a `server`, a broken list |
 | `server/tools/are-the-place-owners-alone` | TOOLS-5 |
 | `server/tools/delivers-a-call-once-and-takes-its-answer` | CALL-1, CALL-2, CALL-3, CALL-4, CALL-5, its 404 before a poll takes the call and after the answer |
@@ -85,6 +104,8 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/tools/holds-no-call-past-1-mib` | CALL-6 |
 | `server/tools/ends-a-call-of-a-deleted-bot` | CALL-7's `bot_deleted`, CALL-5's 404 after it |
 | `server/tools/ends-a-call-the-harness-gave-up` | CALL-7's end with the harness's request, for a call no poll has taken |
+| `server/tools/holds-a-call-for-the-client-that-serves-next` | CALL-11: a poll that waits ends, a call outlasts CALL-7's 5 seconds, and the next poll ends the wait |
+| `server/tools/holds-a-call-of-before-the-handover` | CALL-11: a call that no poll had taken yet outlasts CALL-7's 5 seconds as well |
 | `server/workspaces/answers-the-places-workspaces` | WS-1, WS-2 |
 | `server/bindings/put-creates-then-replaces` | BIND-1, BIND-2 |
 | `server/bindings/a-files-binding-is-read-only` | BIND-1, BIND-3 |
@@ -106,13 +127,19 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/logins/refuses-a-second-session-until-the-first-ends` | LOGIN-4's 409, LOGIN-8's cancel |
 | `server/logins/takes-one-code-of-the-current-session` | LOGIN-6: another session's `id`, a second code, a code out of bounds, on the place's own session where its engine's login takes a code and else on a Bot's (LOGIN-11) |
 | `server/logins/say-whether-they-take-a-code` | LOGIN-3 since 0.24.0: `takesCode` is `true` on a session whose engine's login takes a code, the place's own or a Bot's workspace's (LOGIN-6, LOGIN-11), and where the fixture's engine takes no code for the place's own login, that session says it takes none and a code sent to it is refused (LOGIN-10) |
-| `server/logins/a-sign-in-the-engine-refuses-fails-the-session-and-leaves-the-login` | LOGIN-4, and LOGIN-6 or LOGIN-10: a wrong code, or a finish the engine reports no sign-in of, fails the session, and the login is as it was |
+| `server/logins/a-sign-in-the-engine-refuses-fails-the-session-and-leaves-the-login` | LOGIN-4, and LOGIN-6 or LOGIN-10: a wrong code, or a finish the engine reports no sign-in of, fails the session, a wrong code with the `reason` `codeRefused` (LOGIN-3 since 0.30.0), and the login is as it was |
 | `server/logins/never-answers-the-code` | LOGIN-7, in every answer and the watch, on the session `takes-one-code-…` uses |
 | `server/logins/answers-an-https-url-alone` | LOGIN-5: `http`, `file`, an `https` URL with no host, one past 4096 bytes |
 | `server/logins/a-restart-drops-the-session-and-keeps-the-login` | LOGIN-9 |
 | `server/logins/are-the-place-owners-alone` | T-5: the place names its login uids, a peer that is not one of them is refused, and its state and its watch carry no login |
 | `server/accounts/lists-the-accounts-in-the-places-order` | ACCT-1: the members, `default`, no credential, a harness with none refused |
+| `server/accounts/says-which-need-a-sign-in-and-who-waits` | ACCT-6: `signIn` with a state that is no usable one, and `waitingBots` sorted, of Bots the place holds, and absent where no sign-in is asked for |
+| `server/accounts/says-how-much-of-the-limits-is-used` | ACCT-9: each window once, `percent` of 0 to 100, no window that began anew |
+| `server/accounts/lists-the-changes-of-the-logins` | ACCT-7: the oldest first, each of a known kind, `since` not after `at`, at most 500, a harness with none refused |
+| `server/accounts/lists-the-folders-records-stayed-in` | ACCT-8: whole paths, something said of each, a harness with none refused |
 | `server/accounts/sets-the-order-of-each-account-once` | ACCT-2: a taken order, one that leaves out, repeats or invents an account, and that a refusal changes none |
+| `server/accounts/has-one-account-in-use` | ACCT-10: one account at most is `inUse`, no Bot is named by two, one that is chosen alone is, and one that is none or needs a sign-in is refused and changes nothing |
+| `server/accounts/goes-on-with-another-account-only-where-the-person-says-so` | ACCT-11: what is set is answered, and a body that says nothing is refused |
 | `server/accounts/renames-an-account` | ACCT-3: a label, an empty one, a line break, one too long, an account that is none |
 | `server/accounts/refuses-to-remove-what-stays` | ACCT-4's refusals: `default`, an account that is none |
 | `server/accounts/refuses-a-session-of-an-account-it-cannot-sign-in` | ACCT-5's refusals on each login: an account the harness does not keep, one the place does not hold, a body that is no JSON, and that a refusal starts no session |
@@ -135,6 +162,14 @@ What the suite does not hold, and why:
 - WATCH-6 is held only as far as the tests wait. WATCH-7's 429 past the daemon's bound is not held: the bound is the daemon's own, and a daemon with none passes.
 - The 60 seconds LOGIN-4 and LOGIN-6 hold an answer, LOGIN-7's disk and log, and LOGIN-8's 10 minutes, are not waited out or seen at a socket. LOGIN-4's rule that the daemon reads, copies and verifies nothing the engine's login writes, and sets no credential in an environment, binds the daemon's runs of Claude Code, which its own tests hold (`TestDaemon_OpensNoEnginesCredentialFile_ADR0097`, `internal/daemon/logins_test.go`, `internal/daemon/loginrun`); the suite holds what a client sees of it, LOGIN-2's `unknown`. LOGIN-8's ending of the engine's run, and DMN-8, are held by the daemon's own tests too.
 - ACT-9 to ACT-12 need a host whose harness runs a subagent, which the reference daemon's fixture host does not: they are held by the daemon's own tests (`internal/daemon/activity_test.go`, `TestItems_*`), and the reference daemon answers no `items`, as ACT-9 lets a daemon whose host reports none.
+- ACCT-9's values come of an engine's words during a task, and are held by the daemon's own tests (`internal/daemon/accountusage_internal_test.go`).
+- ACCT-6's Bots that wait and MSG-12's reasons need a place of login folders and an engine whose login ends, and are held by the daemon's own tests (`internal/daemon/loginvalues_internal_test.go`, `internal/bot/driver_records_test.go`).
+- MSG-14's suggestion needs a harness that suggests one, and is held by the daemon's own tests (`internal/daemon/messages_test.go`, `internal/bot/driver_test.go`, `internal/bot/chat_test.go`).
+- MSG-13's account needs an engine whose account reached its limit, and is held by the daemon's own tests (`internal/daemon/accountinuse_internal_test.go`).
+- DIR-4, DIR-5 and what DIR-7 and DIR-8 answer of a folder need folders on a PC, and are held by the daemon's own tests (`internal/daemon/folders_internal_test.go`, `pkg/hostworkspace/folders_linux_test.go`, `pkg/trash`).
+- LOGIN-3's `timedOut` is not waited out, and is held by the daemon's own tests (`internal/daemon/botsignin_internal_test.go`).
+- OBJ-11 needs an engine that names its plan, and is held by the daemon's own tests (`internal/daemon/confined_internal_test.go`) and, for the look at an installed engine, by `pkg/hostworkspace/enginelogin_linux_test.go`, with the Claude Code that ships too.
+- OBJ-10 needs a place in developer mode and LOGIN-2's `unsupported` an engine of another version, and are held by the daemon's own tests (`internal/daemon/accessworkspace_internal_test.go`, `internal/daemon/folderlogin_internal_test.go`, `pkg/hostworkspace/enginelogin_linux_test.go`).
 - ACCT-5's session that signs an account in needs an engine's own device sign-in, and is held by the daemon's own tests (`internal/daemon/loginrun`, `internal/daemon/accountlogin_internal_test.go`).
 - ACCT-4's removal of an account that is held changes the accounts the tests after it read, so it is held by the daemon's own tests (`internal/daemon/accountsvc_internal_test.go`). The daemon's choice of account, its rest at a usage limit and its expiry at a refusal need an engine that fails, and are held there too.
 - CRED-4 binds the server that verifies a credential, not the daemon. VER-3 to VER-5 bind the client.

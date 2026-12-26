@@ -7,15 +7,19 @@
 package account
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
@@ -66,17 +70,78 @@ type Bot struct {
 type Client struct {
 	session *session.Session
 	flow    Flow
+	// limit is how long one call about a page's sharing or comments, or
+	// one organization's chats, may take; zero is each one's own.
+	limit time.Duration
+	// uploadLimit is how long one file's way up may take; zero is
+	// uploadLimit.
+	uploadLimit time.Duration
+	// unplaced holds the documents of orders that were not placed.
+	unplaced unplaced
+	// readsNoPC is what RegisteredBots.ReadsNoPC answers.
+	readsNoPC atomic.Bool
+}
+
+// callLimit bounds a call that other work waits for: about a page's
+// sharing or comments, about what a bot may use, and sending what a
+// person wrote about an order.
+const callLimit = 30 * time.Second
+
+// bounded is ctx for one such call. A server that does not answer in
+// time is one that was not reached.
+func (c *Client) bounded(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, cmp.Or(c.limit, callLimit))
+}
+
+// uploadLimit bounds one file's way up, which a slow line takes minutes
+// over at the sizes the platform keeps.
+const uploadLimit = 5 * time.Minute
+
+// uploading is ctx for one file's way up.
+func (c *Client) uploading(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, cmp.Or(c.uploadLimit, uploadLimit))
 }
 
 // New is a client calling with s.
 func New(s *session.Session) *Client { return &Client{session: s} }
 
+// Close ends the client's refreshes of its session before the app exits,
+// waiting for one under way (session.Session.Close).
+func (c *Client) Close() { c.session.Close() }
+
+// Settle renews the session where it would be renewed soon, and waits
+// for a renewal under way, so that a Close that follows waits for none.
+func (c *Client) Settle(ctx context.Context) error {
+	_, err := c.session.Bearer(ctx)
+	return err
+}
+
 // Person is who is signed in.
 type Person struct {
+	// ID is the account's GRN, which stays as the nickname changes.
+	ID string `json:"id"`
 	// Name is the person's nickname.
 	Name string `json:"name"`
 	// Orgs are the organizations they belong to.
 	Orgs []Org `json:"orgs"`
+}
+
+// Who reads who is signed in, without their organizations.
+func (c *Client) Who(ctx context.Context) (Person, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return Person{}, err
+	}
+	resp, err := api.MeWithResponse(ctx)
+	if err != nil {
+		return Person{}, errorx.Wrap(err, "read who is signed in", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return Person{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return Person{ID: resp.JSON200.Grn, Name: resp.JSON200.Nickname}, nil
 }
 
 // Me reads who is signed in and the organizations they belong to.
@@ -96,7 +161,7 @@ func (c *Client) Me(ctx context.Context) (Person, error) {
 	if err != nil {
 		return Person{}, err
 	}
-	return Person{Name: resp.JSON200.Nickname, Orgs: orgs}, nil
+	return Person{ID: resp.JSON200.Grn, Name: resp.JSON200.Nickname, Orgs: orgs}, nil
 }
 
 // Rename changes the signed-in person's nickname and answers the one
@@ -378,6 +443,55 @@ func (c *Client) LeaveOrg(ctx context.Context, org string) error {
 	return nil
 }
 
+// OrgProfile is what garam says of an organization itself.
+type OrgProfile struct {
+	Name string
+	// Errands is absent from a garam that gives no errands.
+	Errands *bool
+}
+
+// Org reads org.
+func (c *Client) Org(ctx context.Context, org string) (OrgProfile, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return OrgProfile{}, err
+	}
+	resp, err := api.GetOrgWithResponse(ctx, org)
+	if err != nil {
+		return OrgProfile{}, errorx.Wrap(err, "read the organization", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return OrgProfile{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return OrgProfile{Name: resp.JSON200.Name, Errands: resp.JSON200.Errands}, nil
+}
+
+// RenameOrg gives org another name.
+func (c *Client) RenameOrg(ctx context.Context, org, name string) error {
+	return c.updateOrg(ctx, org, platformsdk.OrganizationPatch{Name: &name})
+}
+
+// SetOrgErrands turns on or off whether org's members may give their
+// own bots its tasks.
+func (c *Client) SetOrgErrands(ctx context.Context, org string, on bool) error {
+	return c.updateOrg(ctx, org, platformsdk.OrganizationPatch{Errands: &on})
+}
+
+func (c *Client) updateOrg(ctx context.Context, org string, patch platformsdk.OrganizationPatch) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.UpdateOrgWithResponse(ctx, org, patch)
+	if err != nil {
+		return errorx.Wrap(err, "change the organization", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
 // Notice is one stop of a bot's workspace an organization was told of.
 type Notice struct {
 	// Kind is egress-limit or disk-full.
@@ -423,6 +537,8 @@ func (c *Client) BotUsage(ctx context.Context, org string) (BotUsage, error) {
 // Identity answers who is signed in as the GRN the platform names the
 // person by, which stays the same for the person across sign-ins.
 func (c *Client) Identity(ctx context.Context) (string, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return "", err
@@ -455,6 +571,8 @@ type BotDecision struct {
 // (ADR-0248). The answers come in the order asked. A bot org holds no
 // declaration of is errorx.KindNotFound.
 func (c *Client) CheckBot(ctx context.Context, org, bot string, checks []BotCheck) ([]BotDecision, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err
@@ -633,12 +751,47 @@ func identifier(raw string) (string, error) {
 // its last slash.
 func lastSegment(g string) string { return g[strings.LastIndex(g, "/")+1:] }
 
+// refused is a refusal the API answered: the error of its kind that
+// says its detail, with the code and the detail as the API sent them.
+// status is the HTTP status.
+type refused struct {
+	err    errorx.Error
+	status int
+	code   string
+	detail string
+}
+
+// Error, Kind and Unwrap implement errorx.Error.
+func (r refused) Error() string     { return r.err.Error() }
+func (r refused) Kind() errorx.Kind { return r.err.Kind() }
+func (r refused) Unwrap() error     { return r.err }
+
+const (
+	// codeUnsupported is the code of a route the server does not have.
+	codeUnsupported = "server.unsupported"
+	// codeUnseen is the API's reason for refusing a name, of whatever,
+	// that holds a character nobody sees.
+	codeUnseen = "name.unseen"
+)
+
 // refusal reads a refusal the API answered, an RFC 9457 problem, into
 // an error carrying its kind and its detail.
 func refusal(resp *http.Response, body []byte) error {
 	var e platformsdk.Error
 	if json.Unmarshal(body, &e) != nil || e.Detail == nil || *e.Detail == "" {
-		return errorx.New(errorx.KindUnavailable, fmt.Sprintf("the API answered %s", resp.Status))
+		// A server without the route answers 404 with no problem to
+		// read: it was reached, so it is not the outage the others are.
+		if resp.StatusCode == http.StatusNotFound {
+			return refused{
+				err: errorx.NewWithCode(errorx.KindUnknown, codeUnsupported,
+					"the server does not have this yet", nil),
+				status: resp.StatusCode,
+			}
+		}
+		return refused{
+			err:    errorx.New(errorx.KindUnavailable, fmt.Sprintf("the API answered %s", resp.Status)),
+			status: resp.StatusCode, code: text(e.Reason),
+		}
 	}
 	kind := errorx.KindUnknown
 	switch resp.StatusCode {
@@ -657,7 +810,11 @@ func refusal(resp *http.Response, body []byte) error {
 	case http.StatusServiceUnavailable:
 		kind = errorx.KindUnavailable
 	}
-	return errorx.New(kind, *e.Detail)
+	said := errorx.New(kind, *e.Detail)
+	if text(e.Reason) == codeUnseen {
+		said = errorx.NewWithCode(kind, codeUnseen, *e.Detail, nil)
+	}
+	return refused{err: said, status: resp.StatusCode, code: text(e.Reason), detail: *e.Detail}
 }
 
 // The environment the app reads, as the CLI reads it.
@@ -666,10 +823,23 @@ const (
 	envConfig   = "XDG_CONFIG_HOME"
 )
 
+// lockPath is the file two instances of the app lock around a refresh
+// of the session they share in the keyring: under $XDG_RUNTIME_DIR,
+// which is the person's and cleared at logout, or in the
+// credentials folder where that is unset or relative.
+func lockPath(getenv func(string) string, credentials string) string {
+	if runtime := getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(runtime) {
+		return filepath.Join(runtime, "garam-desktop-session.lock")
+	}
+	return filepath.Join(filepath.Dir(credentials), "session.lock")
+}
+
 // FromEnvironment is the app's client of the garam GARAM_ENDPOINT
 // names (session.DefaultEndpoint where unset), keeping its session in
-// $XDG_CONFIG_HOME/garam/desktop/credentials.
-func FromEnvironment(getenv func(string) string, userHome func() (string, error)) (*Client, error) {
+// the vault NewVault makes of ring: the keyring, or memory where none
+// answers. The credentials file an earlier release kept it in,
+// $XDG_CONFIG_HOME/garam/desktop/credentials, is deleted.
+func FromEnvironment(getenv func(string) string, userHome func() (string, error), ring secret.Keyring) (*Client, error) {
 	raw := getenv(envEndpoint)
 	if raw == "" {
 		raw = session.DefaultEndpoint
@@ -690,5 +860,13 @@ func FromEnvironment(getenv func(string) string, userHome func() (string, error)
 	if err != nil {
 		return nil, err
 	}
-	return New(session.New(App, endpoint, path, nil)), nil
+	// A file left behind is never read, so failing to remove it stops
+	// nothing.
+	if err := removeLegacyCredentials(path); err != nil {
+		slog.Warn("could not remove the credentials file of an earlier release", "path", path, "error", err)
+	}
+	s := session.New(App, endpoint, path, nil)
+	s.Store.Vault = NewVault(context.Background(), ring)
+	s.Store.LockPath = lockPath(getenv, path)
+	return New(s), nil
 }

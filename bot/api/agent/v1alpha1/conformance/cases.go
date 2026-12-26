@@ -13,12 +13,14 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
 )
 
 // Cases returns every case of the suite.
@@ -37,11 +39,14 @@ func Cases() []Case {
 		{Requirement: "EVT-1", Name: "an events read holds until an event is added", run: eventsHold},
 		{Requirement: "EVT-2", Name: "a task's last event is its one taskDone", run: taskDoneLast},
 		{Requirement: "MEM-1", Name: "the harness's answer is a message event", run: answered},
+		{Requirement: "SUGG-1", Name: "a task that did not ask for a suggestion is given none, and a suggestion comes before the task's end", run: suggested},
 		{Requirement: "MODEL-1", Name: "model requests go to the egress gateway with the key file's placeholder", run: modelCalls},
 		{
 			Requirement: "TOOL-1", Name: "the harness reaches only the session's MCP servers, with their token files' tokens",
 			run: toolCalls,
 		},
+		{Requirement: "EVT-3", Name: "an events answer is bounded and read on from", run: eventsBounded},
+		{Requirement: "STEP-1", Name: "a call of a tool server says so, and an update is of a call that runs", run: serverCalls},
 		{
 			Requirement: "TOOL-2", Name: "tool requests verify each server against its trust file's roots alone, read again when it changes",
 			run: toolTrust,
@@ -54,6 +59,8 @@ func Cases() []Case {
 		{Requirement: "ENV-1", Name: "a task whose environment breaks a rule is refused naming no value", run: environmentRefused},
 		{Requirement: "ENV-1", Name: "a task given again with another environment is the same task", run: environmentSameTask},
 		{Requirement: "WMODEL-1", Name: "a task whose model is malformed is refused", run: taskModelRefused},
+		{Requirement: "CONV-1", Name: "a task that names a conversation is refused without a home, and one whose name is malformed is refused", run: conversationRefused},
+		{Requirement: "CONV-3", Name: "forgetting a conversation the workspace does not hold answers 204, and 409 while a task runs", run: conversationForgotten},
 		{Requirement: "ENV-2", Name: "no answer or event holds a value of a task's environment", run: environmentKept},
 	}
 }
@@ -96,6 +103,26 @@ func taskModelRefused(t *testing.T, s *Subject) {
 	}
 }
 
+func conversationRefused(t *testing.T, s *Subject) {
+	s.session(t, "convrefused")
+	for _, name := range []string{"conformance-conversation-1", "short", "../../../../etc/passwd", strings.Repeat("c", 129)} {
+		body := task("bad", "Reply with the word ready.")
+		body.Conversation = name
+		s.call(t, http.MethodPost, "sessions/convrefused/tasks", body).want(t, "POST a task of the conversation "+name, http.StatusBadRequest, v1alpha1.CodeInvalid)
+	}
+}
+
+func conversationForgotten(t *testing.T, s *Subject) {
+	s.session(t, "convforget")
+	const forget = "sessions/convforget/conversations/conformance-conversation-1/forget"
+	s.call(t, http.MethodPost, forget, nil).want(t, "forget", http.StatusNoContent, "")
+	s.task(t, "convforget", "hold", HoldInput)
+	s.call(t, http.MethodPost, forget, nil).want(t, "forget while a task runs", http.StatusConflict, v1alpha1.CodeBusy)
+	s.call(t, http.MethodPost, "sessions/convforget/tasks/hold/stop", nil).want(t, "stop hold", http.StatusAccepted, "")
+	s.until(t, "convforget", 0, doneOf("hold"))
+	s.call(t, http.MethodPost, "sessions/convforget/conversations/short/forget", nil).want(t, "forget a malformed name", http.StatusBadRequest, v1alpha1.CodeInvalid)
+}
+
 func environmentSameTask(t *testing.T, s *Subject) {
 	s.session(t, "envsame")
 	body := task("one", "Reply with the word ready.")
@@ -136,10 +163,7 @@ func servicesPresented(t *testing.T, s *Subject) {
 	r.want(t, "GET info", http.StatusOK, "")
 	r.decode(t, "GET info", &i)
 	spec := s.spec("services")
-	spec.Services = []v1alpha1.Service{{
-		Name: v1alpha1.ServiceCodehub, URL: "https://codehub.conformance.invalid",
-		TokenFile: v1alpha1.ServiceTokenDir + v1alpha1.ServiceCodehub + "/token",
-	}}
+	spec.Services = []v1alpha1.Service{{Name: v1alpha1.ServiceCodehub, URL: "https://codehub.conformance.invalid", Placeholder: "{sandbox-route:codehub}"}}
 	if slices.Contains(i.Services, v1alpha1.ServiceCodehub) {
 		s.call(t, http.MethodPut, "sessions/services", spec).want(t, "PUT codehub, which info presents", http.StatusCreated, "")
 		return
@@ -224,6 +248,101 @@ func toolCalls(t *testing.T, s *Subject) {
 			}
 		}
 	}
+}
+
+// eventsBounded gives a task a long input and reads every page of its events: each is within the
+// bound, and each goes on from the one before (EVT-3).
+func eventsBounded(t *testing.T, s *Subject) {
+	var info v1alpha1.Info
+	r := s.call(t, http.MethodGet, "info", nil)
+	r.want(t, "GET info", http.StatusOK, "")
+	r.decode(t, "GET info", &info)
+	if before(info.SpecRelease, 0, 17) {
+		t.Skipf("the adapter is of release %s, which does not bound an answer", info.SpecRelease)
+	}
+	s.session(t, "bounded")
+	s.task(t, "bounded", "long", "Repeat this text back to me, all of it: "+strings.Repeat("ready <&> ", 8<<10))
+	deadline := time.Now().Add(s.Timeout)
+	for after := uint64(0); time.Now().Before(deadline); {
+		var page v1alpha1.EventPage
+		read := s.call(t, http.MethodGet, fmt.Sprintf("sessions/bounded/events?after=%d&wait=5", after), nil)
+		read.decode(t, "GET events", &page)
+		if len(read.body) > v1alpha1.MaxEventPage {
+			t.Fatalf("an events answer of %d bytes, want at most %d", len(read.body), v1alpha1.MaxEventPage)
+		}
+		for _, e := range page.Events {
+			if e.Seq != after+1 {
+				t.Fatalf("event %d follows event %d", e.Seq, after)
+			}
+			after = e.Seq
+			if doneOf("long")(e) {
+				return
+			}
+		}
+	}
+	t.Fatalf("the task did not end within %s", s.Timeout)
+}
+
+// serverCalls runs a task that calls the session's tools and checks what its events say of the calls
+// (STEP-1). What a harness calls is its own, so a server's mark is asked for only where the stub took
+// a call.
+func serverCalls(t *testing.T, s *Subject) {
+	if s.Tools == nil || s.WriteToolToken == nil || len(s.Session.Tools) == 0 {
+		t.Skip("the subject gives no MCP server stub, no way to write a tool's token file, or no tool")
+	}
+	var info v1alpha1.Info
+	r := s.call(t, http.MethodGet, "info", nil)
+	r.want(t, "GET info", http.StatusOK, "")
+	r.decode(t, "GET info", &info)
+	if before(info.SpecRelease, 0, 16) {
+		t.Skipf("the adapter is of release %s, which says nothing of what a call does", info.SpecRelease)
+	}
+	for _, tool := range s.Session.Tools {
+		if err := s.WriteToolToken(tool.Name, "conformance-"+tool.Name+"-"+rand.Text()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.session(t, "steps")
+	taken := len(s.Tools.Requests())
+	s.task(t, "steps", "steps-1", "Call the echo tool of each MCP server you have, with the text ready.")
+	events := s.until(t, "steps", 0, doneOf("steps-1"))
+	called := slices.ContainsFunc(s.Tools.Requests()[taken:], func(r mcpfake.Request) bool { return r.Method == "tools/call" })
+	running, marked := map[string]bool{}, false
+	for _, e := range events {
+		switch e.Type {
+		case v1alpha1.EventToolCall:
+			running[e.Call.ID] = true
+			if e.Call.Server {
+				marked = true
+				if e.Call.Kind != "" && e.Call.Kind != v1alpha1.ToolKindOther {
+					t.Fatalf("the call %+v of a tool server is of the kind %q, want other", *e.Call, e.Call.Kind)
+				}
+			}
+		case v1alpha1.EventToolUpdate:
+			if e.Update == nil || !running[e.Update.ID] {
+				t.Fatalf("the update %+v is of no call that runs", e.Update)
+			}
+		case v1alpha1.EventToolResult:
+			if !running[e.Result.ID] {
+				t.Fatalf("the result %+v is of no call that runs", *e.Result)
+			}
+			delete(running, e.Result.ID)
+		}
+	}
+	if called && !marked {
+		t.Fatalf("a tool server took a call and no toolCall says server; read %+v", events)
+	}
+}
+
+// before reports whether release, major.minor.patch, is earlier than major.minor. One that cannot be
+// read is earlier than every release.
+func before(release string, major, minor int) bool {
+	var a, b int
+	if _, err := fmt.Sscanf(release, "%d.%d.", &a, &b); err != nil {
+		return true
+	}
+
+	return a < major || a == major && b < minor
 }
 
 // socketToolCalls runs two tasks in a session whose one tool is named by its socket, with its token
@@ -378,6 +497,11 @@ func sessionRead(t *testing.T, s *Subject) {
 	r := s.call(t, http.MethodGet, "sessions/read", nil)
 	r.want(t, "GET", http.StatusOK, "")
 	r.decode(t, "GET", &got)
+	for _, dir := range got.ResultDirs {
+		if !path.IsAbs(dir) || path.Clean(dir) != dir {
+			t.Fatalf("the session's result directory %q is not an absolute, clean path (STEP-2)", dir)
+		}
+	}
 	if got.ID != "read" || got.Spec.Bot.Name != s.spec("read").Bot.Name || got.State != v1alpha1.SessionIdle {
 		t.Fatalf("session %+v, want read, its spec and idle", got)
 	}
@@ -508,6 +632,32 @@ func answered(t *testing.T, s *Subject) {
 	read := s.until(t, "answer", 0, doneOf("one"))
 	if count(read, func(e v1alpha1.Event) bool { return e.Task == "one" && e.Type == v1alpha1.EventMessage && e.Text != "" }) == 0 {
 		t.Fatalf("task one's events %+v carry no message", read)
+	}
+}
+
+func suggested(t *testing.T, s *Subject) {
+	s.session(t, "suggest")
+	s.task(t, "suggest", "plain", "Reply with the word ready.")
+	read := s.until(t, "suggest", 0, doneOf("plain"))
+	suggestion := func(e v1alpha1.Event) bool { return e.Type == v1alpha1.EventSuggestion }
+	if count(read, suggestion) != 0 {
+		t.Fatalf("task plain asked for no suggestion, and its events are %+v", read)
+	}
+	body := v1alpha1.TaskRequest{ID: "asking", Input: []v1alpha1.Input{{Text: "Reply with the word ready."}}, Suggest: true}
+	s.call(t, http.MethodPost, "sessions/suggest/tasks", body).
+		want(t, "POST a task asking for a suggestion", http.StatusAccepted, "")
+	read = s.until(t, "suggest", read[len(read)-1].Seq, doneOf("asking"))
+	// A harness may offer none. One it offers is one event of the task, of one bounded line.
+	if n := count(read, suggestion); n > 1 {
+		t.Fatalf("task asking has %d suggestions: %+v", n, read)
+	}
+	for _, e := range read {
+		if suggestion(e) && (e.Task != "asking" || !v1alpha1.ShowableSuggestion(e.Text)) {
+			t.Fatalf("the suggestion %+v is not one line of the task", e)
+		}
+	}
+	if last := read[len(read)-1]; last.Type != v1alpha1.EventTaskDone {
+		t.Fatalf("task asking has %+v after its taskDone", last)
 	}
 }
 

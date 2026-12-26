@@ -31,6 +31,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/agenthome"
 	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/harnessproxy"
+	"github.com/garamsh/garam/bot/internal/loginrenewal"
 )
 
 // Config is what the bridge is made of.
@@ -95,6 +96,9 @@ func (h *harness) Info() v1alpha1.Info {
 // configuration folder and the agent runs through the gateway, as the user's login has the user's own,
 // and each lies under a root of the profile's harness.
 func (h *harness) Check(spec v1alpha1.SessionSpec) error {
+	if spec.Confined {
+		return fmt.Errorf("confined: the harness %s is not known to work with its tool servers alone", h.cfg.Profile.Harness)
+	}
 	if err := spec.Home.CheckConfig(h.cfg.Profile.Harness); err != nil && h.cfg.Profile.ConfigDir != nil && !spec.Model.UserLogin {
 		return err
 	}
@@ -156,8 +160,9 @@ type session struct {
 	emit func(v1alpha1.Event)
 	// text is the run of message chunks not yet reported as one message event.
 	text strings.Builder
-	// ended are the tool calls of the running task whose result has been reported.
-	ended map[string]bool
+	// steps are the running task's tool calls by their ids, and order the same as they began.
+	steps map[string]*step
+	order []*step
 }
 
 // agent is one running ACP agent and its one ACP session.
@@ -175,7 +180,9 @@ type agent struct {
 	// takesSystemPrompt is whether the agent offers session/new's system prompt, and instructions the
 	// text the current session was given: the session's, or under a home the task's (HOME-2).
 	takesSystemPrompt bool
-	instructions      string
+	// loads and deletes are whether the agent continues and removes a session it kept.
+	loads, deletes bool
+	instructions   string
 	// env is the environment of the task the agent was started for, which it and what it starts hold
 	// in their own (ENV-1).
 	env map[string]string
@@ -204,6 +211,19 @@ func (s *session) prepare() (err error) {
 		}
 	}
 	s.home = home
+	if records := s.cfg.Profile.Records; records != "" && agentHome != home {
+		// The agent keeps its sessions beside the configuration that is the adapter's, in the session's
+		// own folder, so that part alone is the volume's and outlives the session.
+		if err := os.MkdirAll(filepath.Join(agentHome, records), 0o700); err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(home, records)), 0o700); err != nil {
+			return err
+		}
+		if err := os.Symlink(filepath.Join(agentHome, records), filepath.Join(home, records)); err != nil {
+			return err
+		}
+	}
 	for _, t := range s.spec.Tools {
 		var p *harnessproxy.Proxy
 		if t.Socket != "" {
@@ -237,14 +257,18 @@ func (s *session) prepare() (err error) {
 		}
 		env = append(env, "HOME="+agentHome)
 	}
+	if s.cfg.Profile.ResultDirs != nil && lastOf(env, "XDG_DATA_HOME") == "" && lastOf(env, "HOME") != "" {
+		// Named here, so that a task's environment does not move where results are saved.
+		env = append(env, "XDG_DATA_HOME="+filepath.Join(lastOf(env, "HOME"), ".local", "share"))
+	}
 	s.pre = env
 	env = nil
-	// ch reads its token file on each call and talks to codehub itself (SVC-1).
-	for _, service := range s.spec.Services {
-		if service.Name == v1alpha1.ServiceCodehub {
-			env = append(env, "CH_SERVER="+service.URL, "CH_TOKEN_FILE="+service.TokenFile)
-		}
+	// ch talks to codehub itself, with the connection's placeholder the egress gateway replaces (SVC-1).
+	services, err := harnessproxy.ServiceEnv(s.dir, s.spec.Services)
+	if err != nil {
+		return err
 	}
+	env = append(env, services...)
 	s.post = append(append(env, harnessproxy.EgressEnv()...), s.cfg.Env...)
 
 	return nil
@@ -381,6 +405,7 @@ func (s *session) open(ctx context.Context, a *agent, model string) error {
 		return errors.New("the agent takes no MCP server over HTTP, which the session's tools are")
 	}
 	a.takesSystemPrompt = len(init.AgentCapabilities.SessionCapabilities.SystemPrompt) > 0
+	a.loads, a.deletes = init.AgentCapabilities.LoadSession, len(init.AgentCapabilities.SessionCapabilities.Delete) > 0
 	if s.spec.Home != nil {
 		// A session is made for each task, in the task's worktree (Run).
 		return nil
@@ -409,7 +434,13 @@ func (s *session) newSession(ctx context.Context, a *agent, dir, instructions, m
 		return fmt.Errorf("session/new: %w", err)
 	}
 	a.id = created.SessionID
-	for _, option := range created.ConfigOptions {
+
+	return s.chooseFrom(ctx, a, created, model)
+}
+
+// chooseFrom reads the model option of a session made or loaded, and has it run on model.
+func (s *session) chooseFrom(ctx context.Context, a *agent, opened newSessionResult, model string) error {
+	for _, option := range opened.ConfigOptions {
 		if option.Category == "model" {
 			a.modelOption, a.defaultModel = option.ID, option.CurrentValue
 		}
@@ -508,12 +539,22 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 		// the memory (HOME-2). The definition's config files are the claude harness's own, so the
 		// agent's configuration folder is the session's own, which the gateway points it at, and the
 		// definition's config files are written there, replacing each root whole.
-		made, err := agenthome.Prepare(s.cfg.DefaultDir, s.configFolder(), s.spec.Home, task.ID)
+		var made agenthome.Task
+		var err error
+		if task.Conversation != "" {
+			made, err = agenthome.PrepareConversation(s.cfg.DefaultDir, s.configFolder(), s.spec.Home, task.ID, s.conversation(task.Conversation))
+		} else {
+			made, err = agenthome.Prepare(s.cfg.DefaultDir, s.configFolder(), s.spec.Home, task.ID)
+		}
 		if err != nil {
 			return v1alpha1.OutcomeFailed, "the home cannot be made ready: " + err.Error()
 		}
 		open, cancel := context.WithTimeout(ctx, s.cfg.StartTimeout)
-		err = s.newSession(open, a, made.Dir, made.Prompt, model)
+		if task.Conversation != "" {
+			err = s.openConversation(open, a, task, made, model, emit)
+		} else {
+			err = s.newSession(open, a, made.Dir, made.Prompt, model)
+		}
 		cancel()
 		if err != nil {
 			return v1alpha1.OutcomeFailed, err.Error()
@@ -521,11 +562,12 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 	}
 
 	s.mu.Lock()
-	s.emit, s.ended = emit, map[string]bool{}
+	s.emit, s.steps, s.order = emit, map[string]*step{}, nil
 	s.text.Reset()
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
+		s.unfinished()
 		s.flush()
 		s.emit = nil
 		s.mu.Unlock()
@@ -541,11 +583,13 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 	select {
 	case <-done:
 	case <-ctx.Done():
+		until := time.Now().Add(loginrenewal.Limit)
+		loginrenewal.Wait(context.Background(), until)
 		_ = a.conn.notify("session/cancel", cancelParams{SessionID: a.id})
 		select {
 		case <-done:
 		case <-time.After(cancelGrace):
-			a.stop()
+			a.stopBy(until)
 			<-done
 		}
 		return v1alpha1.OutcomeStopped, "stopped by the caller"
@@ -644,27 +688,20 @@ func (s *session) update(a *agent, n sessionNotification) {
 			s.text.WriteString(block.Text)
 		}
 	case updateToolCall:
-		s.flush()
-		name := u.Name
-		if name == "" {
-			name = u.Title
-		}
-		server, tool := splitTool(name)
-		s.emit(v1alpha1.Event{Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: u.ToolCallID, Tool: server, Name: tool, Input: input(u.RawInput)}})
-		s.end(u)
+		s.begin(u)
 	case updateToolCallUpdate:
-		s.end(u)
+		s.advance(u)
 	}
 }
 
-// end reports a tool call's result once, when its status is completed or failed. s.mu is held.
-func (s *session) end(u sessionUpdate) {
-	if (u.Status != toolCompleted && u.Status != toolFailed) || s.ended[u.ToolCallID] {
-		return
+// ResultDirs is where the agent saves what a call answered too large for its model (STEP-2), none
+// where the profile does not know.
+func (s *session) ResultDirs() []string {
+	if s.cfg.Profile.ResultDirs == nil {
+		return nil
 	}
-	s.flush()
-	s.ended[u.ToolCallID] = true
-	s.emit(v1alpha1.Event{Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: u.ToolCallID, IsError: u.Status == toolFailed}})
+
+	return s.cfg.Profile.ResultDirs(s.agentEnv(nil, nil))
 }
 
 // flush reports the run of message chunks as one message event. s.mu is held.
@@ -728,7 +765,17 @@ func (a *agent) hasExited() bool {
 
 // stop closes the agent's input, which ends an ACP agent, and stops its process group where it has
 // not exited within cancelGrace.
-func (a *agent) stop() {
+//
+// An agent that is renewing its login ends once it has.
+func (a *agent) stop() { a.stopBy(time.Now().Add(loginrenewal.Limit)) }
+
+// stopBy is stop, which waits for a renewal until then at most.
+func (a *agent) stopBy(until time.Time) {
+	select {
+	case <-a.exited:
+	default:
+		loginrenewal.Wait(context.Background(), until)
+	}
 	_ = a.stdin.Close()
 	select {
 	case <-a.exited:

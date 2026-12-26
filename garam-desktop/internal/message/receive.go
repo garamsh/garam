@@ -33,6 +33,7 @@ func (s *service) Receive(ctx context.Context, bot, correspondent, body, standin
 		return Message{}, ErrNotCorrespondent
 	}
 	m := s.message(KindMail, from.ID, to.ID, body, "")
-	m.Standing = standingOf(standing)
+	// Only an organization's carrier brings mail here.
+	m.Standing, m.ForOrganization = standingOf(standing), true
 	return m, s.repository.Add(ctx, m, "")
 }

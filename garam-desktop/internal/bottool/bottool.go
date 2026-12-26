@@ -1,5 +1,5 @@
 // Package bottool owns the tools the hub serves a bot: sending chat and
-// mail, reading its inbox, listing whom it can address, listing,
+// mail, reading its inbox, finding whom it can write to, listing,
 // reading, creating and changing documents, reading products and moving
 // their items along a process, as the registered bot itself (ADR-0219 decisions 8 to 10, 14, 15 and
 // 18), the tools of each connector the owner gave it (decisions 12
@@ -12,6 +12,7 @@ package bottool
 import (
 	"context"
 	"encoding/json"
+	"sync"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -28,6 +29,8 @@ type Tool struct {
 	Description string
 	// Schema is the JSON Schema of the call's arguments, an object.
 	Schema json.RawMessage
+	// Annotations are the tool's MCP annotations, nil where it says none.
+	Annotations json.RawMessage
 }
 
 // Call is one call a bot made. Bot and Task are what the daemon knows
@@ -68,10 +71,13 @@ type Service interface {
 type Messages interface {
 	Send(ctx context.Context, d message.Draft) (message.Message, error)
 	Inbox(ctx context.Context, participant string) ([]message.Mail, error)
+	Exchanged(ctx context.Context, participant string) ([]message.Mail, error)
 	MarkRead(ctx context.Context, participant, id string) error
 	UseTool(ctx context.Context, bot, tool string) error
-	AskOwner(ctx context.Context, bot, question string, choices []message.Choice) (message.Ask, error)
+	OwnersChat(ctx context.Context, bot, task string) (bool, error)
+	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
 	RecordToolUse(ctx context.Context, bot, task, tool string) error
+	NameWork(ctx context.Context, bot, task, name string, done, total *int) error
 }
 
 // Participants is who a bot can address. participant.Service is it.
@@ -102,6 +108,7 @@ type Documents interface {
 }
 
 type service struct {
+	leftMemory   func(bot string) bool
 	messages     Messages
 	participants Participants
 	documents    Documents
@@ -120,6 +127,30 @@ type service struct {
 	// apps answers the app connections bound to a registered bot; nil
 	// answers none.
 	apps AppConnections
+	// channels answers whom a registered bot's mail goes to; nil answers
+	// nobody.
+	channels Channels
+	// contacts is whom the registered bots can write to; nil answers
+	// none.
+	contacts Contacts
+	// skills is the skills the registered bots are given; nil gives
+	// none.
+	skills Skills
+	// ownSkills is the skills the owner's bots are given; nil gives none.
+	ownSkills Skills
+	// finder finds the skills the owner's bots could be given; nil finds
+	// none.
+	finder  SkillFinder
+	remotes Remotes
+	// held keeps what a bot sends another in a task until the owner
+	// approves it; nil has the hub refuse it.
+	held *HeldTasks
+	// cards keeps what bots ask their owner with; nil asks by the old
+	// tools' ways alone.
+	cards Cards
+	// asking holds ask_owner from its look for the same question to the
+	// one it asks.
+	asking sync.Mutex
 }
 
 // Automations says what the task of an automation's firing may call.
@@ -132,6 +163,12 @@ type Automations interface {
 
 // Option sets what NewService is given besides its parts.
 type Option func(*service)
+
+// WithLeftMemory has a bot's recall say that some of its memory is not
+// among what it lists, where left answers so.
+func WithLeftMemory(left func(bot string) bool) Option {
+	return func(s *service) { s.leftMemory = left }
+}
 
 // WithAutomations holds each task an automation's firing gives to the
 // tools that automation allows, before any other check (ADR-0320).
@@ -162,6 +199,9 @@ func NewService(
 	}
 	for _, o := range options {
 		o(s)
+	}
+	if s.held != nil && s.cards != nil {
+		s.held.OnHeld(s.noticed)
 	}
 	return s
 }

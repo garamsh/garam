@@ -126,6 +126,25 @@ func TestService_DropsAHostOutsideThePlacesRule(t *testing.T) {
 
 // A Bot that declares egress where the place's network is off reaches nothing, and its condition
 // says why.
+func TestService_KeepsAnAddressOfTheHostsFile(t *testing.T) {
+	// Go answers an IPv4 address of /etc/hosts in its IPv6 form.
+	_, svc := startWithWorkspaceAnd(t, true, func(host string) ([]netip.Addr, error) {
+		addresses, err := resolveTestHost(host)
+		for i, a := range addresses {
+			addresses[i] = netip.AddrFrom16(a.As16())
+		}
+		return addresses, err
+	})
+	_, _, err := svc.PutObject(v1alpha1.KindBot, "helper", egressBot("helper", "example.com", "private.example"), daemon.Precondition{})
+	require.NoError(t, err)
+
+	rules, unresolved, err := svc.EgressRules("helper")
+	require.NoError(t, err)
+	assert.Empty(t, unresolved)
+	require.Len(t, rules, 1, "the public address is kept, and the private one is not")
+	assert.Equal(t, "93.184.216.34/32", rules[0].Prefix.String())
+}
+
 func TestService_ReportsTheNetworkIsOffForABotThatDeclaresEgress(t *testing.T) {
 	svc := startWithWorkspace(t, false)
 	_, _, err := svc.PutObject("Bot", "wide", egressBot("wide", "example.com"), daemon.Precondition{})

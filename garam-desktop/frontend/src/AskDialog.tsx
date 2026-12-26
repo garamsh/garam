@@ -22,6 +22,7 @@ export function AskDialog({
   action,
   working,
   failure,
+  destructive = false,
   confirm,
   close,
   children,
@@ -33,6 +34,8 @@ export function AskDialog({
   // The action was confirmed and has not answered.
   working: boolean;
   failure?: string;
+  // The action removes what cannot be had again.
+  destructive?: boolean;
   confirm: () => void;
   close: () => void;
   children?: React.ReactNode;
@@ -65,7 +68,11 @@ export function AskDialog({
           <AlertDialogCancel disabled={working}>
             {t("ask.cancel")}
           </AlertDialogCancel>
-          <Button onClick={confirm} disabled={working}>
+          <Button
+            variant={destructive ? "destructive" : "default"}
+            onClick={confirm}
+            disabled={working}
+          >
             {action}
           </Button>
         </div>

@@ -1,14 +1,21 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -22,6 +29,21 @@ const (
 	defaultSandboxACPEntrypoint = "/usr/lib/garam-bot/acp-adapter"
 )
 
+// installedBeside is the adapter in the program's own folder, as in each version of the garam package (garam
+// ADR-0395), and the path given, the garam-bot-daemon package's, where none is there.
+func installedBeside(path string) string {
+	program, err := os.Executable()
+	if err != nil {
+		return path
+	}
+	beside := filepath.Join(filepath.Dir(program), filepath.Base(path))
+	if info, err := os.Stat(beside); err != nil || !info.Mode().IsRegular() {
+		return path
+	}
+
+	return beside
+}
+
 // sandboxConfig is what the daemon's flags set of the host sandbox.
 type sandboxConfig struct {
 	// off turns the host sandbox off; at a PC it is linked unless this is set (ADR 0220 decision 3).
@@ -31,13 +53,26 @@ type sandboxConfig struct {
 	// acpEntrypoint is the ACP adapter the other harnesses' workspaces start, given the harness's
 	// name.
 	acpEntrypoint string
+	// bwrap is the bubblewrap program, looked up on PATH where it is empty.
+	bwrap string
 	// readOnly are host paths each workspace sees read-only at the same path, such as the folder
 	// the harness is installed in.
 	readOnly []string
 	// runtimeDir is the folder of the sockets the provider serves each workspace on.
 	runtimeDir string
+	// runnerUnit is the template unit each workspace's runner is an instance of, and runnersDir the folder of
+	// their folders; both empty, a runner is the daemon's child.
+	runnerUnit, runnersDir string
+	// daemonUnitFile is the file of the daemon's own unit, which tells whether the next daemon takes over what
+	// runs (staysOn); empty where it is not known.
+	daemonUnitFile string
 	// developerMode runs the host sandbox's workspaces with no sandbox (ADR 0220 decision 4).
 	developerMode bool
+	// claudeCommand is the person's own claude command, which a claude-code workspace runs where the
+	// system's paths hold none (ADR 0099 decision 1); empty, a workspace runs the system's alone.
+	claudeCommand string
+	// personHome is the home of the person whose own service the daemon is, empty where it is no one's.
+	personHome string
 }
 
 // engineHarnesses are the harnesses the host sandbox runs through the ACP adapter, in the order of
@@ -55,20 +90,22 @@ func hostImages() map[string]string {
 	return images
 }
 
-// hostEngines is each other harness's adapter and, where the place runs on the person's own login
-// (--user-login-dir), the engine's login folder on this host that its Profile names, where it
-// exists (Profile.HostLogin: below their home, or below their XDG_DATA_HOME for a data folder): a workspace of the engine binds it read-write and renews the login there (ADR 0099). The
+// hostEngines is each other harness's adapter and the person's own folder of the engine on this host,
+// (Profile.HostLogin: below their home, or below their XDG_DATA_HOME for a data folder), which the records
+// of earlier runs are copied from. A place without login folders is named only one that exists; one with
+// them looks for it while a Bot waits. An engine that runs on a key alone is named none (bot ADR 0138). The
 // daemon runs as the person (ADR 0100), so their home is its own.
 func hostEngines(cfg daemonConfig) map[string]hostworkspace.Engine {
 	home, err := os.UserHomeDir()
 	if cfg.userLoginDir == "" {
-		err = errors.New("the place runs on no login of the person's")
+		err = errors.New("the place names no folder of the person's")
 	}
 	engines := map[string]hostworkspace.Engine{}
 	for _, h := range engineHarnesses {
 		e := hostworkspace.Engine{Entrypoint: []string{cfg.sandbox.acpEntrypoint, h}}
-		if login := hostworkspace.Profiles[h].HostLogin(home); err == nil && login != "" {
-			if info, statErr := os.Stat(login); statErr == nil && info.IsDir() {
+		profile := hostworkspace.Profiles[h]
+		if login := profile.HostLogin(home); err == nil && login != "" && !profile.KeyOnly() {
+			if info, statErr := os.Stat(login); cfg.loginsDir != "" || statErr == nil && info.IsDir() {
 				e.LoginDir = login
 			}
 		}
@@ -76,6 +113,54 @@ func hostEngines(cfg daemonConfig) map[string]hostworkspace.Engine {
 	}
 
 	return engines
+}
+
+// engineFolderVariables name to an engine a folder of its own in place of the one in the person's home.
+var engineFolderVariables = []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME"}
+
+// personsEngineFolders are the folders where the engines keep the login and the conversations of the
+// person whose home is the daemon's, and those the daemon's environment names to the engines, whether
+// they are there yet or not: an engine makes its own at any time, and a read-only path that shows it is
+// refused before.
+func personsEngineFolders() []string {
+	home, err := os.UserHomeDir()
+	if err != nil || !filepath.IsAbs(home) {
+		return nil
+	}
+	var folders []string
+	for _, profile := range hostworkspace.Profiles {
+		if profile.Login != "" {
+			folders = append(folders, filepath.Join(home, profile.Login), profile.HostLogin(home))
+		}
+	}
+	for _, name := range engineFolderVariables {
+		if folder := os.Getenv(name); filepath.IsAbs(folder) {
+			folders = append(folders, filepath.Clean(folder))
+		}
+	}
+	slices.Sort(folders)
+
+	return slices.Compact(folders)
+}
+
+// garamFolders are the folders of the person's garam that no workspace is shown, there or not yet (garam
+// ADR-0395): its versions and what is downloaded of them, the launcher's state with its copies of data, and
+// the one folder that holds the egress gateway of every generation.
+func garamFolders() []string {
+	var folders []string
+	if gateway := egresssocket.DefaultDir(); gateway != "" {
+		folders = append(folders, gateway)
+	}
+	data := os.Getenv("XDG_DATA_HOME")
+	if !filepath.IsAbs(data) {
+		home, err := os.UserHomeDir()
+		if err != nil || !filepath.IsAbs(home) {
+			return folders
+		}
+		data = filepath.Join(home, ".local", "share")
+	}
+
+	return append(folders, filepath.Join(data, "garam", "versions"), filepath.Join(data, "garam", "launcher"))
 }
 
 // hostSandboxOf reports whether the daemon links the host sandbox, and why not where it is on and
@@ -87,6 +172,10 @@ func hostSandboxOf(cfg daemonConfig) (bool, string, error) {
 		return false, "", errors.New("--sandbox-developer-mode runs the host sandbox's workspaces, which --no-host-sandbox turns off")
 	case sb.developerMode && cfg.options.Kind != v1alpha1.PlacePC:
 		return false, "", errors.New("--sandbox-developer-mode is a pc's alone")
+	case (sb.runnerUnit == "") != (sb.runnersDir == ""):
+		return false, "", errors.New("--sandbox-runner-unit and --sandbox-runners-dir are given together")
+	case sb.runnerUnit != "" && !runnerUnits.MatchString(sb.runnerUnit):
+		return false, "", fmt.Errorf("--sandbox-runner-unit %q is no template of a service, such as garam-bot-runner@.service", sb.runnerUnit)
 	case sb.off || cfg.options.Kind != v1alpha1.PlacePC:
 		return false, "", nil
 	}
@@ -100,7 +189,7 @@ func hostSandboxOf(cfg daemonConfig) (bool, string, error) {
 // the daemon can see before it links it: what the provider itself checks of the host, and the
 // adapter.
 func hostSandboxMissing(sb sandboxConfig) string {
-	if err := hostworkspace.Check(""); err != nil {
+	if err := hostworkspace.Check(sb.bwrap); err != nil {
 		return err.Error()
 	}
 	for _, adapter := range []string{sb.entrypoint, sb.acpEntrypoint} {
@@ -110,7 +199,7 @@ func hostSandboxMissing(sb sandboxConfig) string {
 	}
 	// One sandbox built as a workspace's is, so that a kernel or a unit that refuses it is reported
 	// at the daemon's start and not at a workspace's.
-	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{HelperArgs: []string{guestCommand}})
+	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{Bwrap: sb.bwrap, HelperArgs: []string{guestCommand}})
 	if err != nil {
 		return err.Error()
 	}
@@ -119,6 +208,106 @@ func hostSandboxMissing(sb sandboxConfig) string {
 	}
 	return ""
 }
+
+// runnerUnits matches the names of template units of services.
+var runnerUnits = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*@\.service$`)
+
+// runnerStarter starts a workspace's runner as an instance of the unit, in place of one that is ending: the
+// service manager starts none beside another. It is nil where no unit is named.
+func runnerStarter(unit string) func(context.Context, string) error {
+	if unit == "" {
+		return nil
+	}
+
+	return func(ctx context.Context, id string) error {
+		name := strings.Replace(unit, "@", "@"+id, 1)
+		out, err := exec.CommandContext(ctx, "systemctl", "--user", "restart", "--", name).CombinedOutput() //nolint:gosec // the unit is the daemon's flag
+		if err != nil {
+			return fmt.Errorf("systemctl --user restart %s: %w: %s", name, err, bytes.TrimSpace(out))
+		}
+
+		return nil
+	}
+}
+
+// staysOn reports whether the daemon that the unit of the file starts next takes over the workspaces that run:
+// one of a package that was put back to before the runners would start each a second time.
+func staysOn(unitFile string) bool {
+	if unitFile == "" {
+		return true
+	}
+	unit, err := os.ReadFile(unitFile) //nolint:gosec // the daemon's flag names it
+
+	return err == nil && bytes.Contains(unit, []byte(" --sandbox-runner-unit="))
+}
+
+// loginless is why the host sandbox's Bots with no model key wait at a PC with no login folders, and
+// empty where it has them: their workspaces have no login to find.
+func loginless(cfg daemonConfig) string {
+	if cfg.options.Kind != v1alpha1.PlacePC || cfg.loginsDir != "" {
+		return ""
+	}
+
+	return "this place keeps no login folders: a Bot that was given no model key waits; a place that shares its socket keeps them where --login-uid names the login's owner and --user-login-dir or --claude-accounts-dir what its Bots ran on before"
+}
+
+// loginFolders names the place's login folders (bot ADR 0109), logins/ in its state folder, at a PC whose
+// login has an owner to sign in: the person's own service (personsOwn), and one that shares its socket
+// where its flags name what an earlier daemon ran the Bots on. Such a place that names nothing ran no Bot
+// on a login, and goes on so. Only the host sandbox runs a Bot on them.
+func loginFolders(cfg daemonConfig) daemonConfig {
+	shared := cfg.socketGroup >= 0 || cfg.admitDir != ""
+	named := cfg.userLoginDir != "" || cfg.claudeAccountsDir != ""
+	if cfg.options.Kind != v1alpha1.PlacePC || cfg.sandbox.off || len(cfg.loginUIDs) == 0 || shared && !named || !filepath.IsAbs(cfg.options.StateDir) {
+		return cfg
+	}
+	cfg.loginsDir = filepath.Join(cfg.options.StateDir, "logins")
+
+	return cfg
+}
+
+// personsOwn fills in what the person's own service leaves unnamed (ADR 0100): a PC's daemon whose
+// socket is its own account's alone. That account is the place owner's, the only one the socket
+// admits, and its Bots run with the person's own claude command, below their home (ADR 0099 decision
+// 1). The folders an earlier daemon gave its Bots, ~/.claude and the further accounts' under the state
+// folder, are named for what is brought over from them (bot ADR 0109). A uid or a folder that a flag
+// names stays as given, and so does a place that shares its socket. uid is the daemon's own, the one
+// the socket admits.
+func personsOwn(cfg daemonConfig, uid int) daemonConfig {
+	if cfg.options.Kind != v1alpha1.PlacePC || cfg.socketGroup >= 0 || cfg.admitDir != "" {
+		return cfg
+	}
+	if own := []int{uid}; len(cfg.loginUIDs) == 0 && daemon.RefuseConnectorLoginOwner(own) == nil {
+		cfg.loginUIDs = own
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || !filepath.IsAbs(home) {
+		return cfg
+	}
+	if cfg.userLoginDir == "" && cfg.claudeAccountsDir == "" {
+		login := hostworkspace.Profiles[hostworkspace.ClaudeHarness].HostLogin(home)
+		// Made where there is none, as an earlier daemon did: a place that names it is the person's own,
+		// so hostEngines looks for the other engines' folders. One that cannot be made, such as where a
+		// file has its name, is not named.
+		if err := os.MkdirAll(login, 0o700); err == nil {
+			cfg.userLoginDir = login
+			if filepath.IsAbs(cfg.options.StateDir) {
+				cfg.claudeAccountsDir = filepath.Join(cfg.options.StateDir, claudeAccounts)
+			}
+		}
+	}
+	cfg.sandbox.claudeCommand = filepath.Join(home, claudeInstalled)
+	cfg.sandbox.personHome = home
+
+	return cfg
+}
+
+// claudeAccounts is the folder of the whole Claude Code folders of further accounts below the state folder of the person's
+// own service.
+const claudeAccounts = "claude-accounts"
+
+// claudeInstalled is the link Claude Code's installer makes to the person's claude, below their home.
+const claudeInstalled = ".local/bin/claude"
 
 // linkHostSandbox links the host sandbox provider for the place, and the one whose workspaces send
 // nothing out beside it where the place's network is on: a workspace whose spec has no egress rule
@@ -130,39 +319,122 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 	if sb.developerMode {
 		cfg.options.Logger.Warn("developer mode is on: the host sandbox's workspaces run on the host with no sandbox, every file and address the daemon's account reaches open to them")
 	}
+	var loginStops func(bot string)
+	if cfg.loginsDir != "" {
+		loginStops = func(bot string) {
+			if err := daemon.LoginStops(cfg.options.StateDir, bot); err != nil {
+				cfg.options.Logger.Error("a task cut short by its login may be run again", "bot", bot, "error", err)
+			}
+		}
+	}
 	link := func(place string, network bool) (*hostworkspace.Provider, error) {
 		return hostworkspace.New(hostworkspace.Config{
 			Place:          place,
 			StateDir:       filepath.Join(cfg.options.StateDir, hostProvider),
 			RuntimeDir:     sb.runtimeDir,
+			Bwrap:          sb.bwrap,
 			HelperArgs:     []string{guestCommand},
+			RunnerArgs:     []string{runnerCommand},
+			StartRunner:    runnerStarter(sb.runnerUnit),
+			StaysOn:        func() bool { return staysOn(sb.daemonUnitFile) },
+			RunnersDir:     sb.runnersDir,
+			RunnerVersion:  version,
+			Before:         cfg.launched.runs,
 			Entrypoint:     []string{sb.entrypoint},
 			Engines:        hostEngines(cfg),
 			ReadOnly:       sb.readOnly,
+			Hidden:         append(personsEngineFolders(), garamFolders()...),
 			PublicNetwork:  network,
 			EgressGateway:  egressGatewayOf(cfg),
 			LoginDir:       cfg.userLoginDir,
 			ClaudeAccounts: cfg.claudeAccountsDir,
+			PersonHome:     sb.personHome,
+			Logins:         cfg.loginsDir,
+			LoginStops:     loginStops,
+			ClaudeCommand:  sb.claudeCommand,
 			Unsandboxed:    sb.developerMode,
 			Logger:         cfg.options.Logger,
+			Progress:       cfg.progress,
 		})
 	}
 	provider, err := link(place, cfg.workspaceNetwork && !sb.developerMode)
 	if err != nil {
 		return daemon.WorkspaceProvider{}, nil, fmt.Errorf("link the host sandbox: %w", err)
 	}
-	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg)}
+	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unsandboxed: sb.developerMode, Loginless: cfg.loginsDir == ""}
 	if cfg.workspaceNetwork && !sb.developerMode {
 		isolated, err := link(place+isolatedPlaceSuffix, false)
 		if err != nil {
 			return daemon.WorkspaceProvider{}, nil, errors.Join(fmt.Errorf("link the host sandbox with no network: %w", err), provider.Close())
 		}
 		linked.Isolated = isolated
-		// Closing ends every workspace's process; each recorded as running starts again with the
-		// daemon's next start.
-		return linked, func() error { return errors.Join(isolated.Close(), provider.Close()) }, nil
+		if linked.Logins, linked.Guard, err = loginMoves(cfg, provider, isolated); err != nil {
+			return daemon.WorkspaceProvider{}, nil, errors.Join(err, isolated.Close(), provider.Close())
+		}
+		// Closing leaves the workspaces whose runners are units to the daemon's next start, and ends every
+		// other one's process.
+		return linked, func() error {
+			return errors.Join(closeMoves(linked), isolated.Close(), provider.Close())
+		}, nil
 	}
-	return linked, provider.Close, nil
+	if linked.Logins, linked.Guard, err = loginMoves(cfg, provider, nil); err != nil {
+		return daemon.WorkspaceProvider{}, nil, errors.Join(err, provider.Close())
+	}
+	return linked, func() error { return errors.Join(closeMoves(linked), provider.Close()) }, nil
+}
+
+// loginMoves brings the place to its login folders and guards them, and is nil where it has none. isolated is nil
+// where the place's network is off.
+func loginMoves(cfg daemonConfig, provider, isolated *hostworkspace.Provider) (*daemon.LoginMoves, *daemon.LoginGuard, error) {
+	if cfg.loginsDir == "" {
+		return nil, nil, nil
+	}
+	own := map[string]string{hostworkspace.ClaudeHarness: cfg.userLoginDir}
+	for harness, engine := range hostEngines(cfg) {
+		own[harness] = engine.LoginDir
+	}
+	// A person may keep their own folder elsewhere behind a link, which reading the records follows
+	// nowhere else.
+	for _, harness := range []string{hostworkspace.ClaudeHarness, "codex"} {
+		if real, err := filepath.EvalSymlinks(own[harness]); own[harness] != "" && err == nil {
+			own[harness] = real
+		}
+	}
+	opts := daemon.LoginMovesOptions{
+		StateDir: cfg.options.StateDir, Accounts: cfg.options.Accounts, Whole: cfg.claudeAccountsDir,
+		Own: own, Provider: provider, Logger: cfg.options.Logger,
+	}
+	if isolated != nil {
+		opts.Isolated = isolated
+	}
+	moves, err := daemon.NewLoginMoves(opts)
+	if err != nil {
+		return nil, nil, fmt.Errorf("bring the place to its login folders: %w", err)
+	}
+	engines := &loginrun.Engines{Provider: provider, Isolated: isolated}
+	guard, err := daemon.NewLoginGuard(daemon.LoginGuardOptions{
+		StateDir: cfg.options.StateDir, Engine: engines,
+		Held: moves.Held, Logger: cfg.options.Logger,
+	})
+	if err != nil {
+		return nil, nil, errors.Join(err, moves.Close())
+	}
+	provider.AdmitLogins(guard.Admit)
+	provider.AdmitConfined(engines.AdmitConfined)
+	if isolated != nil {
+		isolated.AdmitLogins(guard.Admit)
+		isolated.AdmitConfined(engines.AdmitConfined)
+	}
+
+	return moves, guard, nil
+}
+
+func closeMoves(linked daemon.WorkspaceProvider) error {
+	if linked.Logins == nil {
+		return nil
+	}
+
+	return errors.Join(linked.Guard.Close(), linked.Logins.Close())
 }
 
 // egressGatewayOf is the folder of the PC's egress gateway the host sandbox forwards a Bot's

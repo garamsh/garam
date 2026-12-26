@@ -6,6 +6,7 @@
 package message
 
 import (
+	"errors"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
@@ -57,8 +58,32 @@ const (
 	StateRefused State = "refused"
 )
 
+// Quoted is the message a reply answers, as ChatQuote of the browser
+// API has it.
+type Quoted struct {
+	Sender string `json:"sender"`
+	Body   string `json:"body"`
+	// Again says the reply says this message's words again, and quotes
+	// what it quoted.
+	Again bool `json:"again"`
+	// Quoted is what the message said again quotes, nil where it quotes
+	// nothing.
+	Quoted *Said `json:"quoted,omitempty"`
+}
+
+// Said is who wrote a quoted message and how it starts.
+type Said struct {
+	Sender string `json:"sender"`
+	Body   string `json:"body"`
+}
+
 // Message is one thing a participant said to another.
 type Message struct {
+	// Card is the card this message answers, and CardNote garam's line on
+	// it, which the bot's input alone carries.
+	Card     string
+	CardNote string `json:"-"`
+
 	// ID is also the identifier of the message's task, where it has one.
 	ID        string `json:"id"`
 	Kind      Kind   `json:"kind"`
@@ -71,7 +96,11 @@ type Message struct {
 	// RepliedTo is the message this one answers, empty for none.
 	RepliedTo string    `json:"repliedTo"`
 	SentAt    time.Time `json:"sentAt"`
-	State     State     `json:"state"`
+	// Quoted is the message RepliedTo names, as a chat on a platform
+	// gives it with the reply, so that one page of the chat needs no
+	// other. A message the hub keeps has none: its chat is read whole.
+	Quoted *Quoted `json:"quoted,omitempty"`
+	State  State   `json:"state"`
 	// Chain names the wake chain by the message that started it, and
 	// Depth is that of what sent this one: a wake it causes is one
 	// deeper.
@@ -84,12 +113,28 @@ type Message struct {
 	// none: the task it gives may call only what that automation allows
 	// (ADR-0320).
 	Automation string `json:"-"`
+	// Own says the owner wrote the message themselves in the app. What
+	// the hub sends as the owner, a meeting's start, an automation's
+	// firing or the fixed words of Check tasks now among it, is not: that
+	// is the default (ADR-0377 decision 6).
+	Own bool `json:"-"`
+	// ForOrganization says the message is recorded as an organization's
+	// work: mail it carried to the bot, and the owner's Check tasks now.
+	// Every other message is the owner's work, which no organization is
+	// told of (ADR-0398 decision 6).
+	ForOrganization bool `json:"-"`
 	// Standing is where the sender stands to the recipient's
 	// organization, as the message server marked mail it carried here:
 	// one of the Standing values, and empty for a message no server
 	// marked. The hub keeps the mark it is given and works none out
 	// (ADR-0321).
 	Standing Standing `json:"standing,omitempty"`
+	// Outside is the request from outside that started the automation
+	// this message is the firing of (ADR-0428), empty for none. It is
+	// material and never the owner's words, which Body holds alone.
+	Outside string `json:"outside,omitempty"`
+	// OutsideCut says the request was longer than Outside holds.
+	OutsideCut bool `json:"outsideCut,omitempty"`
 	// Files lists what the message carries: name, type and size of each
 	// attached file, in the order they were attached. Their bytes are
 	// read through MessageService.MessageFile.
@@ -136,6 +181,10 @@ const (
 // Draft is a message to be sent. Recipient names a participant, or a
 // group, which is its lead.
 type Draft struct {
+	// Card is the card this answers, and CardNote what garam says of the
+	// answer to the bot (ADR-0432).
+	Card, CardNote string
+
 	Kind      Kind
 	Sender    string
 	Recipient string
@@ -151,6 +200,21 @@ type Draft struct {
 	// Automation is the automation whose firing this is, empty for
 	// none. Only the hub's automations set it.
 	Automation string
+	// Outside and OutsideCut are Message's. Only an automation's firing,
+	// sent as the owner, carries them.
+	Outside    string
+	OutsideCut bool
+	// Own says the owner wrote the message themselves. Only the app's own
+	// screen sets it, and it holds for the owner's messages alone.
+	Own bool
+	// ForOrganization says the owner asks for an organization's work.
+	// It holds for the owner's messages alone.
+	ForOrganization bool
+	// Again is the owner's chat to Recipient this one sends again: the
+	// new one takes that one's Body, Automation, Own and
+	// ForOrganization and replies to
+	// it, whatever else the draft says of them.
+	Again string
 }
 
 // Mail is one mail of an inbox.
@@ -201,6 +265,15 @@ type Task struct {
 	State   TaskState
 	// Started is whether the hub keeps the task's start.
 	Started bool
+	// Reason is the Result's, as the hub last kept it.
+	Reason string
+	// MovedTo and Restarted are the Result's, as the hub last kept them.
+	MovedTo   string
+	Restarted bool
+	// StopAsked says the owner asked to stop it.
+	StopAsked bool
+	// NewsAt is the Result's, as the hub last kept it.
+	NewsAt time.Time
 }
 
 // Entry is one message of a conversation.
@@ -209,7 +282,66 @@ type Entry struct {
 	// Task is the state of the message's task, empty for a message that
 	// wakes nobody.
 	Task TaskState `json:"task"`
+	// Reason is why the task waits or failed, in the word of the bot's
+	// daemon, ReasonSignInNeeded or ReasonSignInLost among them. A
+	// reader takes one it does not know for none.
+	Reason string `json:"reason,omitempty"`
+	// MovedTo is the engine account the bot went on to by itself at a
+	// usage limit or its end, first with this message, and empty where
+	// it did not.
+	MovedTo string `json:"movedTo,omitempty"`
+	// Suggestion is what the owner might say after this message, the last
+	// of the chat, as the bot's engine suggests it (ADR-0424). No record
+	// holds it.
+	Suggestion string `json:"suggestion,omitempty"`
+	// Restarted says that the task ran again from its start, for what it
+	// was running in is gone.
+	Restarted bool `json:"restarted,omitempty"`
 }
+
+// The reasons of a task that this hub knows, as the bot's daemon names
+// them.
+const (
+	// ReasonSignInNeeded is a task that waits until the person signs in
+	// to the account the bot's engine runs on.
+	ReasonSignInNeeded = "signInNeeded"
+	// ReasonSignInLost is a task that failed because that account's
+	// login ended after the task had used a tool.
+	ReasonSignInLost = "signInLost"
+	// ReasonKeyLimit is a task that failed while the tokens a day that the
+	// owner lets the bot use of its model key were used up. The hub names
+	// it, not the daemon.
+	ReasonKeyLimit = "keyLimit"
+	// ReasonModelKeysUnlisted is a task that waits until the hub has
+	// told the daemon of every bot's model key: the egress gateway does
+	// not run, or the keyring is locked.
+	ReasonModelKeysUnlisted = "modelKeysUnlisted"
+	// ReasonModelKeyMissing is a task that waits as the value of the
+	// bot's model key is not in the keyring.
+	ReasonModelKeyMissing = "modelKeyMissing"
+	// ReasonModelKeyRefused is a task that waits as the bot's model key
+	// names no model, or the bot is not allowed it now.
+	ReasonModelKeyRefused = "modelKeyRefused"
+	// ReasonNoModelKey is a task that waits as the bot was given no
+	// model key and has no login to run on.
+	ReasonNoModelKey = "noModelKey"
+	// ReasonEngineUnanswered is a task that waits as the bot's engine
+	// has not said for long whose the login is. The daemon asks again.
+	ReasonEngineUnanswered = "engineUnanswered"
+	// ReasonUsageLimit is a task that waits as every account the bot
+	// may use reached a usage limit.
+	ReasonUsageLimit = "usageLimit"
+	// ReasonBotInOrganization is a request from outside that was not
+	// run, as its bot is in an organization (ADR-0428).
+	ReasonBotInOrganization = "botInOrganization"
+	// ReasonWaitedTooLong is a request from outside that could not be
+	// done within a day.
+	ReasonWaitedTooLong = "waitedTooLong"
+	// ReasonAutomationOnLogin is an automation's task that was not run,
+	// as its bot came to run on a login before the task began. The hub
+	// names it, and no daemon.
+	ReasonAutomationOnLogin = "automationOnLogin"
+)
 
 // EventKind says what happened in a conversation besides a message.
 type EventKind string
@@ -262,10 +394,15 @@ type ToolUse struct {
 }
 
 // Conversation is the chat a participant has with another: who that
-// is, and the last message either sent.
+// is, the last message either sent, and how many of the other's the
+// participant has not read.
 type Conversation struct {
-	With string  `json:"with"`
-	Last Message `json:"last"`
+	With   string  `json:"with"`
+	Last   Message `json:"last"`
+	Unread int     `json:"unread"`
+	// Name is the name the owner gave the chat, empty for none.
+	Name     string `json:"name"`
+	Archived bool   `json:"archived"`
 }
 
 // Result is how the daemon says a task stands.
@@ -276,6 +413,23 @@ type Result struct {
 	Started time.Time
 	// Text is what the bot said in the task, empty where it said nothing.
 	Text string
+	// Reason is why the task waits or failed, in the daemon's word, and
+	// empty where it says none.
+	Reason string
+	// MovedTo is the name of the engine account the bot had gone on to by
+	// itself, first with this task, and empty where it had not.
+	MovedTo string
+	// Suggestion is what the engine suggests the sender says next, of a
+	// task that asked for one.
+	Suggestion string
+	// Restarted says that the task ran again from its start, for what it
+	// was running in is gone.
+	Restarted bool
+	// Cancelled says the task ended stopped.
+	Cancelled bool
+	// NewsAt is when the daemon last heard of anything the task did, zero
+	// where it says none.
+	NewsAt time.Time
 }
 
 var (
@@ -311,6 +465,31 @@ var (
 	ErrNeedsGrant = errorx.New(errorx.KindPermissionDenied,
 		"needs-grant: the owner has been asked, so call again after the grant")
 )
+
+// ErrOutside is a request from outside on a message that is not an
+// automation's firing sent as the owner.
+var ErrOutside = errorx.New(errorx.KindInvalidArgument,
+	"only an automation's firing carries a request from outside")
+
+// Refused is ErrRefused with the word that says why, which the task
+// keeps as its reason.
+func Refused(reason string) error { return refusal{reason: reason} }
+
+type refusal struct{ reason string }
+
+func (r refusal) Error() string { return ErrRefused.Error() + ": " + r.reason }
+
+func (r refusal) Unwrap() error { return ErrRefused }
+
+// reasonOf is the word of a Refused in err, and empty for any other
+// error.
+func reasonOf(err error) string {
+	var r refusal
+	if errors.As(err, &r) {
+		return r.reason
+	}
+	return ""
+}
 
 // The errors of Bots.
 var (

@@ -8,15 +8,17 @@ import {
   LoginService,
   MemoryService,
   ParticipantService,
+  LinkService,
   PlaceService,
   RegisteredBotService,
+  ScreenService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as app from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as engine from "../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
 import type * as place from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
 import { accountCore } from "./account";
 import { hubCore } from "./hub";
-import { coworkCore } from "./cowork";
+import { closingCore, coworkCore } from "./coworkCore";
 import { organizationCore } from "./organization";
 import { registeredBotCore } from "./registeredBots";
 import { workspaceCore } from "./workspaceKind";
@@ -24,6 +26,9 @@ import { workspaceCore } from "./workspaceKind";
 // The types of what the place takes and answers are generated from the
 // core's and the daemon's Go types (make -C garam-desktop gen); these
 // are the page's names for them.
+import type { AccountSwitching } from "./accounts";
+import { countWrites, NOT_WRITES } from "./countWrites";
+
 export {
   AdmitOutcome,
   DeveloperOutcome,
@@ -34,6 +39,7 @@ export {
   StartOutcome,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export {
+  DeleteStep,
   Fault,
   StopMode,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
@@ -46,6 +52,12 @@ export type Listing = app.Listing;
 export type DaemonStatus = app.DaemonStatus;
 export type DaemonStart = app.DaemonStart;
 export type MemoryView = app.MemoryView;
+// A target of a Bot that shows a screen, and what the owner does at one
+// they hold (interface 12's SCREEN-1, SCREEN-5).
+export type ScreenTarget = daemon.ScreenTarget;
+export type ScreenInput = daemon.ScreenInput;
+// A screen target a bot operates, the owner holds or a watch looks at.
+export type ScreenActivity = app.ScreenActivity;
 export type DaemonAdmit = app.DaemonAdmit;
 export type DaemonDeveloperMode = app.DaemonDeveloperMode;
 export type StopAnswer = app.StopAnswer;
@@ -61,6 +73,8 @@ export type Engine = engine.Engine;
 export { SignInKind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
 export type LoginAnswer = app.LoginAnswer;
 export type AccountsAnswer = app.AccountsAnswer;
+export type LeftRecords = place.LeftRecords;
+export type LeftFolder = place.LeftFolder;
 // One login an engine runs on, which holds no credential.
 export type EngineAccount = place.EngineAccount;
 
@@ -82,12 +96,17 @@ const REGISTRATION_ENDED = "registeredbot:ended";
 // The event the core sends when a chat's notification is clicked, with
 // an OpenedChat.
 const OPEN_CHAT = "open-chat";
+// The event the core emits when a garam:// address is opened;
+// internal/app/link.go spells it too.
+const LINK_OPENED = "link:opened";
 
 // The chat a clicked notification names: the participant whose chat
 // with the owner it is, and the message in it told of.
 export interface OpenedChat {
   participant: string;
   message: string;
+  // The work of the bot's the panel opens at; no event carries one.
+  work?: string;
 }
 
 // The OpenedChat an open-chat event carries, or undefined where it
@@ -106,13 +125,18 @@ export function openedChat(data: unknown): OpenedChat | undefined {
   return { participant, message };
 }
 
+// What the core tells the page of a watch of a Bot's screen.
+const SCREEN_FRAME = "screen:frame";
+const SCREEN_ENDED = "screen:ended";
+
 // What the page asks of the core. The page holds no socket and no
 // token: the core reaches the daemon.
-export const core = {
+const calls = {
   ...accountCore,
   ...hubCore,
   ...organizationCore,
   ...coworkCore,
+  ...closingCore,
   ...registeredBotCore,
   ...workspaceCore,
   listBots: async () => await PlaceService.Bots(),
@@ -164,7 +188,7 @@ export const core = {
     return trouble;
   },
   // Calls ended with the organization and name of a registered bot whose
-  // registration ended and was removed from this PC, and answers what
+  // registration ended, whose bot stays on this PC, and answers what
   // ends that.
   onRegistrationEnded: (
     ended: (registration: { organization: string; name: string }) => void,
@@ -182,18 +206,41 @@ export const core = {
       const chat = openedChat(event.data);
       if (chat) open(chat);
     }),
+  // Calls opened when a garam:// address is opened while the page is
+  // up, and answers what ends that.
+  onLinkOpened: (opened: () => void) => Events.On(LINK_OPENED, () => opened()),
+  // The seat request an address named and the page has not taken, or
+  // null. Any web page can have made it: the Inbox only matches it
+  // against what it read, and sends neither value anywhere.
+  takeLink: async () => await LinkService.Take(),
   copy: (text: string) => Clipboard.SetText(text),
   stop: async (name: string, mode: place.StopMode) =>
     await PlaceService.Stop(name, mode),
-  start: async (name: string) => {
-    await PlaceService.Start(name);
-  },
+  // Answers that the Bot runs and was not connected to its organization
+  // again, where so.
+  start: async (name: string) => await PlaceService.Start(name),
   restart: async (name: string) => {
     await PlaceService.Restart(name);
   },
   // Deletes the Bot once its task in hand has ended; start undoes it
   // until then.
-  deleteBot: async (name: string) => await PlaceService.DeleteAfterTask(name),
+  // Its folders go to the trash first, or for good where removal says so.
+  deleteBot: async (name: string, removal: place.FolderRemoval) =>
+    await PlaceService.DeleteAfterTask(name, removal),
+  // What stands against deleting the Bot, asked before anything of it is
+  // deleted; it stops and changes nothing.
+  checkDelete: async (name: string, permanent: boolean) =>
+    await PlaceService.CheckDelete(name, permanent),
+  // Opens the folders the Bot keeps its data in, in the system's file
+  // manager.
+  openBotFolders: async (name: string) =>
+    await PlaceService.OpenBotFolders(name),
+  // What the PC keeps of bots deleted before.
+  leftFolders: async () => await PlaceService.LeftFolders(),
+  // What one of those holds, which takes as long as it is large.
+  leftFolderSize: async (uid: string) => await PlaceService.LeftFolderSize(uid),
+  removeLeftFolders: async (uid: string, permanent: boolean) =>
+    await PlaceService.RemoveLeftFolders(uid, permanent),
   // The memory index of the Bot: one line for each memory.
   memory: async (name: string) => await MemoryService.Memory(name),
   // Drops one line of the memory, where it still holds what was read.
@@ -203,6 +250,62 @@ export const core = {
     number: number,
     was: string,
   ) => await MemoryService.ForgetMemoryLine(name, file, number, was),
+  // The targets of the Bot that show a screen.
+  screenTargets: async (name: string) =>
+    (await ScreenService.ScreenTargets(name)) ?? [],
+  // Holds the target for the owner; the Bot is told it is taken over.
+  takeOver: async (name: string, target: string) => {
+    await ScreenService.TakeOver(name, target);
+  },
+  // Gives the held target back to the Bot.
+  handBack: async (name: string, target: string) => {
+    await ScreenService.HandBack(name, target);
+  },
+  // One click, text or scroll at a held target.
+  screenInput: async (name: string, target: string, input: ScreenInput) => {
+    await ScreenService.Input(name, target, input);
+  },
+  // What is being done at any bot's screen on this PC, for the mark the
+  // whole app carries.
+  screenActivity: async () => (await ScreenService.Activity()) ?? [],
+  // The instant stop: takes over every target a bot operates.
+  stopScreens: async () => {
+    await ScreenService.StopAll();
+  },
+  // Empties the target's browser profile, which the Bot signs in with.
+  clearProfile: async (name: string, target: string) => {
+    await ScreenService.ClearProfile(name, target);
+  },
+  // Watches the target: frame gets each frame as a PNG data URL, ended
+  // the end of the stream. Answers what stops the watch.
+  watchScreen: async (
+    name: string,
+    target: string,
+    frame: (png: string) => void,
+    ended: (detail: string) => void,
+  ) => {
+    const watch = `${name}/${target}/${Date.now()}-${Math.random()}`;
+    const offFrame = Events.On(SCREEN_FRAME, (event) => {
+      const data = event.data as { watch: string; png: string };
+      if (data.watch === watch) frame(`data:image/png;base64,${data.png}`);
+    });
+    const offEnded = Events.On(SCREEN_ENDED, (event) => {
+      const data = event.data as { watch: string; detail?: string };
+      if (data.watch === watch) ended(data.detail ?? "");
+    });
+    const stop = () => {
+      offFrame();
+      offEnded();
+      void ScreenService.Unwatch(watch);
+    };
+    try {
+      await ScreenService.Watch(name, target, watch);
+    } catch (error) {
+      stop();
+      throw error;
+    }
+    return stop;
+  },
   // Whether a change of the Bot waits for its current task.
   changePending: async (name: string) => await PlaceService.ChangePending(name),
   // Drops the change that waits; the task goes on and the bot stays as
@@ -257,8 +360,32 @@ export const core = {
     await EngineAccountService.Rename(harness, id, label),
   removeAccount: async (harness: string, id: string) =>
     await EngineAccountService.Remove(harness, id),
+  // Where bots go on with another account: which one is in use, and
+  // whether a reached limit moves on by itself.
+  accountSwitching: {
+    use: async (harness: string, account: string) =>
+      await EngineAccountService.Use(harness, account),
+    auto: async () => (await EngineAccountService.Auto()) ?? undefined,
+    setAuto: async (on: boolean) => await EngineAccountService.SetAuto(on),
+    // Has a bot kept to accounts of its own run on the one in use, after
+    // its task in hand.
+    follow: async (bot: string) => await EngineAccountService.Follow(bot),
+  },
+  // The folders that records of a harness's earlier runs stayed in;
+  // none where the place says none.
+  leftRecords: async (harness: string) =>
+    await EngineAccountService.LeftRecords(harness),
+  // Opens those folders in the system's file manager.
+  openLeftRecords: async (harness: string) =>
+    await EngineAccountService.OpenLeftRecords(harness),
   // Opens a link in the system's browser, never in the app's window.
   openLink: (url: string) => void Browser.OpenURL(url),
 };
 
-export type Core = typeof core;
+export type Calls = typeof calls;
+export const core = countWrites(calls, NOT_WRITES);
+
+export type Core = Omit<typeof calls, "accountSwitching"> & {
+  // Absent where the app moves no bot between accounts.
+  accountSwitching?: AccountSwitching;
+};

@@ -20,7 +20,7 @@ func capabilitiesOf(r map[string]any) ([]any, bool) {
 
 func TestRun_ReportsTheCapabilitiesTheRuntimeClassAnnouncesAndNoneWhereItCannotBeRead(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	h.objects.setCapabilities([]string{nodeAPIV1, "grow-disk/v1", "grow-disk/v2"}, nil)
 	cfg, _ := pacedReports(h.config())
 	cfg.RuntimeClass = sandboxClass
@@ -49,7 +49,7 @@ func TestRun_ReportsTheCapabilitiesTheRuntimeClassAnnouncesAndNoneWhereItCannotB
 
 func TestRun_ReportsNoCapabilitiesWithoutARuntimeClass(t *testing.T) {
 	h := newHarness(t)
-	h.declare(poolA, pool(watched, "a", 1))
+	h.declare(spaceA, space(watched, "a", 1))
 	h.objects.setCapabilities([]string{nodeAPIV1}, nil)
 	cfg, _ := pacedReports(h.config())
 

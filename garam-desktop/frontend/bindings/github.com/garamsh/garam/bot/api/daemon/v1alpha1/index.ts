@@ -7,12 +7,16 @@ export {
 
 export type {
     Account,
+    AccountUsage,
     Activity,
     CurrentTask,
     FinishedTask,
+    LeftRecords,
     Link,
     Login,
     LoginSession,
     Provider,
+    ScreenInput,
+    ScreenTarget,
     WorkItem
 } from "./models.js";

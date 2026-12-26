@@ -74,61 +74,6 @@ func Named(p Properties) []string {
 	return out
 }
 
-// WakeReason is why a change to a node calls on someone.
-type WakeReason string
-
-// The reasons a node wakes a bot.
-const (
-	// WakeMentioned is a body that mentions them where it did not.
-	WakeMentioned WakeReason = "mentioned"
-	// WakeAssigned is a to-do or a meeting whose properties name them
-	// where they did not.
-	WakeAssigned WakeReason = "assigned"
-	// WakeStarts is a meeting whose time came.
-	WakeStarts WakeReason = "starts"
-)
-
-// Wake is one who a node calls on, and why. Who is whatever the
-// node names; the caller wakes those of them that are bots.
-type Wake struct {
-	Who    string
-	Reason WakeReason
-}
-
-// Wakes answers who a node written as after calls on that it did not
-// as before, nil for a new node: whom its body newly mentions, and,
-// for a to-do or a meeting, whom its properties newly name. Nobody is
-// called on twice, and the editor never.
-func Wakes(before *Node, after Node) []Wake {
-	var was Node
-	if before != nil {
-		was = *before
-	}
-	out := []Wake{}
-	seen := map[string]bool{after.Editor: true}
-	add := func(who string, why WakeReason) {
-		if !seen[who] {
-			seen[who] = true
-			out = append(out, Wake{Who: who, Reason: why})
-		}
-	}
-	had := Mentions(was.Body)
-	for _, who := range Mentions(after.Body) {
-		if !slices.Contains(had, who) {
-			add(who, WakeMentioned)
-		}
-	}
-	if after.Type == NodeTodo || after.Type == NodeSchedule {
-		had := CalledOn(was)
-		for _, who := range CalledOn(after) {
-			if !slices.Contains(had, who) {
-				add(who, WakeAssigned)
-			}
-		}
-	}
-	return out
-}
-
 // CalledOn answers whom a schedule or a to-do calls on: what its
 // properties name, a schedule's attendees and a to-do's assignee
 // (ADR-0294), each once and sorted.

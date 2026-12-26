@@ -1,12 +1,19 @@
 package bottoken
 
-import "context"
+import (
+	"context"
+	"time"
+
+	"github.com/garamsh/garam/bot/operator/internal/keypins"
+)
 
 // Applied is a Bot the connector applied from a declaration it holds: the declaration's identifier, and
 // the UID of the object the connector made for it.
 type Applied struct {
 	DeclarationID string
 	UID           string
+	// GRN is the Bot's GRN where garam named it (DECL-19), and empty where its declaration identifier makes it.
+	GRN string
 }
 
 // Bots answers the Bots the connector applied, from what it holds of its own writes. No object's marker
@@ -24,6 +31,20 @@ type Pod struct {
 	ServiceAccount string
 	// BotUID is the UID of the Bot whose StatefulSet controls the Pod, and empty where no Bot's does.
 	BotUID string
+	// Container is the containerID of the Pod's runtime container while that container runs, and empty
+	// otherwise, as while it restarts. A container that restarts is a new instance, whose process pins a
+	// key of its own, but only one that is known and started after the pinned one says so (CRED-3).
+	Container string
+	// Started is when that container started, and Restarts how often the Pod's has restarted.
+	Started  time.Time
+	Restarts int32
+	// Deleting is a Pod the API server is deleting, whose credential is refused.
+	Deleting bool
+}
+
+// run is the Pod's runtime container as a pin names it.
+func (p Pod) run() keypins.Container {
+	return keypins.Container{ID: p.Container, Started: p.Started.UTC(), Restarts: p.Restarts}
 }
 
 // Pods reads the Pods of the watched namespaces.

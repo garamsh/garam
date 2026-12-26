@@ -1,95 +1,182 @@
-import { cn } from "@garam/design/lib/utils";
 import {
-  BotIcon,
-  BotMessageSquareIcon,
-  ChevronRightIcon,
-  InboxIcon,
-  LayoutGridIcon,
-  PackageIcon,
-  SettingsIcon,
-  UsersIcon,
-  type LucideIcon,
-} from "lucide-react";
+  type MenuInside,
+  type MenuKey,
+  type MenuRow,
+  SettingsRow,
+  SpaceMenu as Menu,
+} from "@garam/design/menu/space-menu";
+import { MenuProvider } from "@garam/design/menu/env";
+import { cn } from "@garam/design/lib/utils";
+import { useContext, useMemo } from "react";
 
 import { useT } from "./i18n";
-import { MENU_WORDS, type MenuKey } from "./shellMenu";
+import { SlotTarget } from "./ListColumn";
+import type { Org } from "./OrgBadge";
+import { NESTS, UPPER } from "./shellMenu";
+import { useAccounts } from "./accounts";
 
-// The icon set of mockup 14's icon board: Lucide, one stroke.
-export const MENU_ICONS: Record<MenuKey, LucideIcon> = {
-  chat: BotMessageSquareIcon,
-  cowork: LayoutGridIcon,
-  products: PackageIcon,
-  bots: BotIcon,
-  people: UsersIcon,
-  inbox: InboxIcon,
-  admin: SettingsIcon,
-};
-
-// The column's first view: the space's menu. Admin, where the person
-// has it, stands apart at the bottom.
+// The desktop's column: the shared menu with this app's words and the
+// lists its screens fold out under their rows.
 export function SpaceMenu({
-  title,
+  orgs,
+  org,
+  choose,
+  join,
+  home,
   items,
   current,
-  waiting,
+  open,
+  fold,
   pick,
+  waiting,
+  yours,
+  yoursPartial = false,
+  unread,
+  action,
+  newChat,
+  search,
+  account,
+  settings,
+  settingsCurrent,
+  entered,
+  coworkMore,
 }: {
-  title: string;
+  orgs: readonly Org[];
+  // The organization chosen; absent in none.
+  org?: Org;
+  choose: (org: string) => void;
+  join: () => void;
+  // Opens the organization's home, from the organization chosen again.
+  home: () => void;
   items: MenuKey[];
   current?: MenuKey;
-  // How many items wait in the Store, shown beside Products.
-  waiting: number;
+  // Whether the list of the menu shown is folded out.
+  open: boolean;
+  fold: (open: boolean) => void;
   pick: (item: MenuKey) => void;
+  // How many items wait in the organization's products, marked on
+  // Settings, which holds them.
+  waiting: number;
+  // How many tasks wait for the person, shown beside Inbox.
+  yours: number;
+  // An organization's are missing, so the count is not the whole.
+  yoursPartial?: boolean;
+  // How many chat messages are unread, marked on Chat while its list is
+  // not out.
+  unread: number;
+  // What the menu shown offers beside its row, as a new document.
+  action?: React.ReactNode;
+  // What starts a chat, beside the chats' row on every screen.
+  newChat?: React.ReactNode;
+  search: () => void;
+  account: React.ReactNode;
+  // Opens Settings, on the screen given where one asks for attention.
+  settings: (section?: "products") => void;
+  settingsCurrent: boolean;
+  // A screen with a menu of its own, which puts its list in the menu's
+  // place.
+  entered?: Omit<MenuInside, "content">;
+  // What Cowork's row offers without being entered.
+  coworkMore?: React.ReactNode;
 }) {
   const t = useT();
-  const main = items.filter((item) => item !== "admin");
-  const admin = items.includes("admin");
-  const row = (item: MenuKey) => {
-    const Icon = MENU_ICONS[item];
-    const count = item === "products" ? waiting : 0;
-    return (
-      <li key={item}>
-        <button
-          type="button"
-          onClick={() => pick(item)}
-          aria-current={item === current ? "page" : undefined}
-          className={cn(
-            "flex h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm hover:bg-sidebar-accent",
-            item === current &&
-              "bg-sidebar-accent font-semibold text-sidebar-accent-foreground",
-          )}
-        >
-          <Icon aria-hidden className="size-4.5 shrink-0" />
-          <span className="flex-1 truncate">{t(MENU_WORDS[item])}</span>
-          {count ? (
-            <span
-              aria-label={t("store.waitingCount", { count })}
-              className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground"
-            >
-              {count}
-            </span>
-          ) : null}
-          <ChevronRightIcon
-            aria-hidden
-            className="size-4 shrink-0 text-muted-foreground"
-          />
-        </button>
-      </li>
-    );
+  const signInNeeded = useAccounts().waiting.size > 0;
+  const setSlot = useContext(SlotTarget);
+  const env = useMemo(() => ({ t }), [t]);
+
+  const row = (item: MenuKey): MenuRow => {
+    const shown = item === current;
+    const nests = NESTS.has(item);
+    const count = item === "inbox" ? yours : 0;
+    return {
+      key: item,
+      current: shown,
+      nests,
+      list:
+        shown && nests
+          ? {
+              out: open,
+              fold,
+              // The chat rows span the column and indent themselves.
+              content: (
+                <div
+                  ref={setSlot}
+                  // A page tree meets the rows above and below it.
+                  className={cn(
+                    "empty:p-0",
+                    item !== "cowork" && item !== "documents" && "pt-0.5 pb-1",
+                    item !== "chat" && "pl-4",
+                  )}
+                />
+              ),
+            }
+          : undefined,
+      count: count
+        ? {
+            text: yoursPartial ? `${count}+` : String(count),
+            label: t("inbox.yoursCount", { count }),
+          }
+        : undefined,
+      unread:
+        item === "chat" && unread > 0
+          ? t("chat.unread", { count: unread })
+          : undefined,
+      action:
+        item === "cowork" && coworkMore
+          ? { content: coworkMore, buttons: 1, quiet: true }
+          : item === "chat" && newChat
+            ? { content: newChat, buttons: 1 }
+            : shown && action
+              ? {
+                  content: action,
+                  // The person's documents offer a new page and more.
+                  buttons: item === "documents" ? 2 : 1,
+                }
+              : undefined,
+      onSelect: () => (shown && nests ? fold(!open) : pick(item)),
+    };
   };
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-topbar shrink-0 items-center border-b border-sidebar-border px-4">
-        <h2 className="truncate text-sm font-semibold">{title}</h2>
-      </div>
-      <ul
-        aria-label={t("shell.menu", { name: title })}
-        className="flex flex-col gap-1 p-2"
-      >
-        {main.map(row)}
-      </ul>
-      <div className="flex-1" />
-      {admin && <ul className="p-2">{row("admin")}</ul>}
-    </div>
+    <MenuProvider env={env}>
+      <Menu
+        org={org}
+        orgs={orgs.map((one) => ({
+          ...one,
+          onSelect: () => (one.id === org?.id ? home() : choose(one.id)),
+        }))}
+        join={{ onSelect: join }}
+        search={search}
+        mine={items.filter((item) => UPPER.includes(item)).map(row)}
+        organization={
+          org ? items.filter((item) => !UPPER.includes(item)).map(row) : []
+        }
+        account={account}
+        inside={
+          entered && {
+            ...entered,
+            content: <div ref={setSlot} className="flex h-full flex-col" />,
+          }
+        }
+        // Inside the settings the menu is theirs, and holds no way in.
+        settings={
+          settingsCurrent ? undefined : (
+            <SettingsRow
+              label={t("shell.settings")}
+              attention={
+                signInNeeded
+                  ? t("aiAccounts.settingsNeeded")
+                  : waiting > 0
+                    ? t("store.waitingCount", { count: waiting })
+                    : undefined
+              }
+              onClick={() =>
+                settings(!signInNeeded && waiting > 0 ? "products" : undefined)
+              }
+            />
+          )
+        }
+      />
+    </MenuProvider>
   );
 }

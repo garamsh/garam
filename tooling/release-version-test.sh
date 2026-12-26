@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks which tags tooling/release-version.sh takes for a release
-# (ADR-0157), how it marks each, and that
+# (ADR-0443), how it marks each, and that
 # .github/workflows/release.yml reads its version and those marks from
 # that script and from nothing else.
 #
@@ -13,7 +13,14 @@ root=$(pwd)
 guard=tooling/release-version.sh
 out=$(mktemp)
 err=$(mktemp)
-trap 'rm -f "$out" "$err"' EXIT INT TERM
+tags=$(mktemp -d)
+trap 'rm -rf "$out" "$err" "$tags"' EXIT INT TERM
+
+# The marks read the repository's tags, so they are read from one of the
+# test's own and never from the tags this checkout happens to hold.
+git init --quiet --bare "$tags"
+export GIT_DIR="$tags"
+blob=$(git hash-object -w --stdin </dev/null)
 
 cases=0
 failed=0
@@ -73,19 +80,63 @@ beside() {
 
 accepted v0.1.0-dev.16 0.1.0-dev.16
 accepted v0.1.0-dev.10 0.1.0-dev.10
+accepted v0.1.0 0.1.0
+accepted v0.1.1 0.1.1
+accepted v0.1.10 0.1.10
+accepted v0.1.1-dev.1 0.1.1-dev.1
+accepted v0.1.12-rc.3 0.1.12-rc.3
+accepted v0.2.0-dev.1 0.2.0-dev.1
+accepted v0.2.0-rc.1 0.2.0-rc.1
+accepted v0.2.0 0.2.0
+accepted v1.0.0 1.0.0
+accepted v10.20.30 10.20.30
 
 # A development build or a candidate is a pre-release and not latest,
-# and launch is the one release marked latest.
+# and a release is latest.
 marked v0.1.0-dev.1 true false
 marked v0.1.0-dev.16 true false
 marked v0.1.0-rc.1 true false
 marked v0.1.0-rc.12 true false
 marked v0.1.0 false true
+marked v0.1.1-dev.1 true false
+marked v0.1.1-rc.2 true false
+marked v0.1.1 false true
 
-beside v0.1.0 v0.9.0
-beside v0.1.0 v1.0.0
-beside v0.1.0 v0.1.1
+# Only the highest release is latest: numbers are compared as numbers,
+# and a pre-release of a higher one takes nothing from a release.
+for tag in v0.1.0 v0.1.2 v0.1.9 v0.1.10 v0.1.11-rc.1; do
+	git tag "$tag" "$blob"
+done
+marked v0.1.10 false true
+marked v0.1.11 false true
+marked v0.1.9 false false
+marked v0.1.3 false false
+marked v0.1.12-dev.1 true false
+marked v0.2.0-dev.1 true false
+marked v0.2.0 false true
+marked v1.0.0 false true
+
+# A higher minor or major line outranks every number below it, and a tag
+# of another component is no release of this one.
+for tag in v0.2.0 v0.10.0 v0.3.0-rc.1 bot/operator/v9.0.0; do
+	git tag "$tag" "$blob"
+done
+marked v0.10.0 false true
+marked v0.10.1 false true
+marked v1.0.0 false true
+marked v0.1.11 false false
+marked v0.2.1 false false
+marked v0.9.9 false false
+
+beside v0.1.1 v00.1.1
+beside v0.1.1 v01.1.1
+beside v0.1.1 v0.1.01
+beside v0.1.0 v0.1.00
+beside v0.1.1 v0.01.1
+beside v0.1.1 v0.1.-1
+beside v0.1.1 v0.1.x
 beside v0.1.0 v0.1
+beside v0.1.0 v0.1.
 beside v0.1.0 v0.1.0.0
 beside v0.1.0 v0.1.0+build
 beside v0.1.0 v0.1.0-
@@ -95,6 +146,11 @@ beside v0.1.0 V0.1.0
 beside v0.1.0 ' v0.1.0'
 beside v0.1.0 'v0.1.0 '
 beside v0.1.0 ''
+beside v0.1.1 "$(printf 'v0.1.1\nx')"
+beside v0.2.0-rc.1 v0.02.0-rc.1
+beside v0.2.0-dev.1 v0.2-dev.1
+beside v0.2.0 v0.2
+beside v0.1.1-rc.1 v0.1.01-rc.1
 beside v0.1.0-dev.1 v0.1.0-dev.0
 beside v0.1.0-dev.1 v0.1.0-dev.01
 beside v0.1.0-dev.1 v0.1.0-dev

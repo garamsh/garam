@@ -1,0 +1,25 @@
+[Unit]
+Description=garam's egress gateway %i
+Documentation=https://github.com/garamsh/garam/blob/dev/docs/architecture/desktop-update.md
+
+# One release of the gateway that puts a person's keys into what their bots send, whose process this one
+# holds (ADR-0395). The app starts it, and it goes on while the app is replaced: with no app for two minutes
+# it ends by itself, and the app has it end as the person quits. Nothing else starts it.
+[Service]
+Type=exec
+ExecStart=/usr/bin/garam-desktop egress-keeper --dir %S/garam/egress/%i
+Restart=no
+KillMode=mixed
+TimeoutStopSec=10
+OOMPolicy=continue
+UMask=0077
+
+# A user manager applies only the settings that need no privilege (garam-bot-daemon.service).
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

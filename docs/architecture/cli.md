@@ -67,14 +67,19 @@ garam-cli gen` runs and `make -C garam-cli check-gen` holds current.
   - query parameters and body properties are kebab-case flags, an object
     one as JSON or `@file`, and `--body` sends the whole body, except
     where a body property is itself named `body`: the flag is that
-    property's.
+    property's. The word `null` in the flag of a property that may be
+    null sends null;
   - `commands.yaml` renames the few whose derived name reads badly.
 - **Sessions.** An operation the specification lets a caller reach
   with none (`security: []`, as `getInvitation` is) sends no session,
   so it runs signed out.
 - **Output.** `-o json` is the API's own answer. A table shows the
   answer's scalar properties in declared order, and an answer with none
-  prints as JSON.
+  prints as JSON. Where it has one array of objects, those are the rows,
+  unless `commands.yaml` names another or says that the answer is one
+  row.
+  An organization that an answer of every organization could not read is
+  named on stderr, since the table has no row for it.
 - **Unknown words.** A word a noun does not hold, or a stray argument
   after it, is a usage error naming the word: exit 2, and no request is
   sent. It holds for every noun, derived or hand-written, and for the
@@ -91,7 +96,7 @@ garam-cli gen` runs and `make -C garam-cli check-gen` holds current.
   removed if garam refuses or cannot be reached. The command prints the
   answer without the secret and names the file on stderr; without
   `--out`, or with a file already there, it sends nothing.
-- **Coverage.** Each of the platform's 286 operations
+- **Coverage.** Each of the platform's 463 operations
   is derived, served by a hand-written command, excluded with its
   reason, or pending, and in exactly one of those. `cligen` refuses
   anything else, and so does

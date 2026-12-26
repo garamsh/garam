@@ -21,6 +21,25 @@ type ChatBot struct {
 	// what the organization calls it.
 	Instance     string `json:"instance"`
 	InstanceName string `json:"instanceName"`
+	// AI is what the bot runs on, nil where garam does not say.
+	AI *BotAI `json:"ai,omitempty"`
+}
+
+// BotAI is which AI runs a bot, as garam answers it (ADR-0394 decision
+// 19).
+type BotAI struct {
+	Engine string `json:"engine"`
+	// Company is empty where it is not known, and Model where the engine
+	// chooses.
+	Company string `json:"company"`
+	Model   string `json:"model"`
+}
+
+func botAI(a *platformsdk.BotAI) *BotAI {
+	if a == nil {
+		return nil
+	}
+	return &BotAI{Engine: a.Engine, Company: text(a.Company), Model: text(a.Model)}
 }
 
 // ChatMessage is one message of an organization's chat.
@@ -32,13 +51,39 @@ type ChatMessage struct {
 	Body      string
 	// RepliedTo is the message this one answers, empty for none.
 	RepliedTo string
-	SentAt    time.Time
+	// Quoted is the message RepliedTo names, nil where the platform gives
+	// none.
+	Quoted *ChatQuote
+	SentAt time.Time
+}
+
+// ChatQuote is the message a reply answers: who wrote it, how it
+// starts, and whether the reply only says it again.
+type ChatQuote struct {
+	Sender string
+	Body   string
+	Again  bool
+	// Quoted is what the message said again quotes, nil where it quotes
+	// nothing or the platform gives none.
+	Quoted *ChatSaid
+}
+
+// ChatSaid is who wrote a quoted message and how it starts.
+type ChatSaid struct {
+	Sender string
+	Body   string
 }
 
 func chatMessage(m platformsdk.ChatMessage) ChatMessage {
 	out := ChatMessage{ID: m.Id, Sender: m.Sender, Recipient: m.Recipient, Body: m.Body, SentAt: m.SentAt}
 	if m.RepliedTo != nil {
 		out.RepliedTo = *m.RepliedTo
+	}
+	if q := m.Quoted; q != nil {
+		out.Quoted = &ChatQuote{Sender: q.Sender, Body: q.Body, Again: q.Again}
+		if said := q.Quoted; said != nil {
+			out.Quoted.Quoted = &ChatSaid{Sender: said.Sender, Body: said.Body}
+		}
 	}
 	return out
 }
@@ -61,20 +106,24 @@ func (c *Client) ChatBots(ctx context.Context, org string) ([]ChatBot, error) {
 	for _, b := range resp.JSON200.Bots {
 		bots = append(bots, ChatBot{
 			GRN: b.Grn, Org: org, Name: b.Name, Namespace: b.Namespace,
-			Instance: b.Instance, InstanceName: b.InstanceName,
+			Instance: b.Instance, InstanceName: b.InstanceName, AI: botAI(b.Ai),
 		})
 	}
 	return bots, nil
 }
 
 // PostChat says body to the member or bot to in org's chat, as the
-// signed-in person.
-func (c *Client) PostChat(ctx context.Context, org, to, body string) (ChatMessage, error) {
+// signed-in person, answering the message repliedTo where that is one.
+func (c *Client) PostChat(ctx context.Context, org, to, body, repliedTo string) (ChatMessage, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return ChatMessage{}, err
 	}
-	resp, err := api.PostChatMessageWithResponse(ctx, org, platformsdk.ChatDraft{To: to, Body: body})
+	draft := platformsdk.ChatDraft{To: to, Body: body}
+	if repliedTo != "" {
+		draft.RepliedTo = &repliedTo
+	}
+	resp, err := api.PostChatMessageWithResponse(ctx, org, draft)
 	if err != nil {
 		return ChatMessage{}, errorx.Wrap(err, "send the chat", errorx.KindUnavailable)
 	}
@@ -84,23 +133,36 @@ func (c *Client) PostChat(ctx context.Context, org, to, body string) (ChatMessag
 	return chatMessage(*resp.JSON201), nil
 }
 
-// ChatMessages answers the latest page of the signed-in person's chat
-// with the member or bot with in org, oldest first.
-func (c *Client) ChatMessages(ctx context.Context, org, with string) ([]ChatMessage, error) {
+// ChatMessages answers a page of the signed-in person's chat with the
+// member or bot with in org, oldest first: the latest where pageToken is
+// empty, and next, which reads the page before it, empty at the start of
+// the chat. suggestion is what the person might say next to a bot, which
+// the latest page alone has (ADR-0424).
+func (c *Client) ChatMessages(ctx context.Context, org, with, pageToken string) (said []ChatMessage, next, suggestion string, err error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
-		return nil, err
+		return nil, "", "", err
 	}
-	resp, err := api.ListChatMessagesWithResponse(ctx, org, &platformsdk.ListChatMessagesParams{With: with})
+	params := &platformsdk.ListChatMessagesParams{With: with}
+	if pageToken != "" {
+		params.PageToken = &pageToken
+	}
+	resp, err := api.ListChatMessagesWithResponse(ctx, org, params)
 	if err != nil {
-		return nil, errorx.Wrap(err, "read the chat", errorx.KindUnavailable)
+		return nil, "", "", errorx.Wrap(err, "read the chat", errorx.KindUnavailable)
 	}
 	if resp.JSON200 == nil {
-		return nil, refusal(resp.HTTPResponse, resp.Body)
+		return nil, "", "", refusal(resp.HTTPResponse, resp.Body)
 	}
-	messages := make([]ChatMessage, 0, len(resp.JSON200.Messages))
+	said = make([]ChatMessage, 0, len(resp.JSON200.Messages))
 	for _, m := range resp.JSON200.Messages {
-		messages = append(messages, chatMessage(m))
+		said = append(said, chatMessage(m))
 	}
-	return messages, nil
+	if token := resp.JSON200.NextPageToken; token != nil {
+		next = *token
+	}
+	if s := resp.JSON200.Suggestion; s != nil {
+		suggestion = *s
+	}
+	return said, next, suggestion, nil
 }

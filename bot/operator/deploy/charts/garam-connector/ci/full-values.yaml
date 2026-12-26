@@ -7,5 +7,8 @@ apiServer:
   cidr: 10.0.0.1/32
 connector:
   garamURL: https://garam.example
+  garamAudience: "https://garam.example/api"
+  workloadIdentity:
+    audience: https://garam.example/oauth/token
   garamRoot:
     configMap: garam-root

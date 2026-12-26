@@ -16,6 +16,7 @@ import (
 	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/kubernetes"
@@ -23,7 +24,9 @@ import (
 
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam/bot/operator/internal/egressroute"
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
+	"github.com/garamsh/garam/bot/operator/internal/keypins"
+	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
@@ -36,7 +39,13 @@ import (
 // workspaceOptions configure interface 7 and the providers it runs (ADR 0099). With namespace empty it
 // is off, and every other option must be too.
 type workspaceOptions struct {
-	namespace         string
+	namespace string
+	// provider is the provider new workspaces are made at, and defaultCPU, defaultMemory and
+	// defaultDisk what each is given of a resource its Bot asks none of (garam ADR 0442 decision 13).
+	provider          string
+	defaultCPU        string
+	defaultMemory     string
+	defaultDisk       string
 	audience          string
 	agentImages       stringList
 	helperImage       string
@@ -45,6 +54,9 @@ type workspaceOptions struct {
 	podToolProxyURL   string
 	podEgress         string
 	maxDials          int
+	// harnessContext is what every place's workspaces are told of how much their harness sends its
+	// model (bot ADR 0111).
+	harnessContext string
 	// sandboxNamespace is the agent-sandbox place's one namespace, apart from namespace, its Sandboxes
 	// running under sandboxRuntimeClass and ending with sandboxStopGrace; sandboxEgressLLMURL and
 	// sandboxToolProxyURL are its workspaces' model gateway and tool proxy (bot ADR 0095). With
@@ -52,6 +64,8 @@ type workspaceOptions struct {
 	sandboxNamespace    string
 	sandboxRuntimeClass string
 	sandboxStopGrace    time.Duration
+	sandboxDataVolume   string
+	sandboxStorageClass string
 	sandboxEgressLLMURL string
 	sandboxToolProxyURL string
 	// sandboxEgressProxyURL is the egress gateway's forward proxy a Sandbox reaches the tool proxy
@@ -63,6 +77,8 @@ type workspaceOptions struct {
 	// channel is served on the place's workspaces (operator ADR 0117).
 	sandboxNodeCredentialFile string
 	sandboxNodeCAFile         string
+	// sandboxNodeAudience is that token's audience, which no Bot's service may name.
+	sandboxNodeAudience string
 	// toolCredentialFile is the Pod place's tool issuer's credential, podToolIssueURL the base URL of
 	// its tool proxy's issue surface, podToolTrust the trust ConfigMap that proxy publishes its roots to,
 	// as <namespace>/<name>, and podToolCatalogs the namespace of the Bots' tool catalogs
@@ -85,6 +101,15 @@ func (s *stringList) Set(v string) error { *s = append(*s, v); return nil }
 func (o *workspaceOptions) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.namespace, "workspace-namespace", "",
 		"The one namespace every Pod workspace lives in, never a watched one. Empty, interface 7 is off.")
+	fs.StringVar(&o.provider, "workspace-provider", "",
+		"The provider new workspaces are made at, "+podPlaceName+" or "+sandboxworkspace.Name+". One that exists "+
+			"stays at the provider it is at. Empty, it is "+podPlaceName+", and it is required where "+
+			"--agent-sandbox-namespace is set.")
+	fs.StringVar(&o.defaultCPU, "workspace-default-cpu", "1",
+		"The CPUs of a workspace whose Bot asks none, rounded up to whole ones.")
+	fs.StringVar(&o.defaultMemory, "workspace-default-memory", "2Gi", "The memory of a workspace whose Bot asks none.")
+	fs.StringVar(&o.defaultDisk, "workspace-default-disk", "2Gi",
+		"The disk of a new workspace whose Bot asks none. One that exists keeps the disk it has.")
 	fs.StringVar(&o.audience, "workspace-audience", workspaceaccess.DefaultAudience,
 		"The audience a Bot's projected ServiceAccount token names for interface 7.")
 	fs.Var(&o.agentImages, "agent-image",
@@ -107,6 +132,12 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 			"garam names none.")
 	fs.DurationVar(&o.sandboxStopGrace, "agent-sandbox-stop-grace", 30*time.Second,
 		"The termination grace of a Sandbox's Pod, which a stop ends it with.")
+	fs.StringVar(&o.sandboxDataVolume, "agent-sandbox-data-volume", string(sandboxworkspace.DataVolumeClaim),
+		"Whether a Sandbox's /workspace is a PersistentVolumeClaim of its own, claim, or the root disk its "+
+			"executor gives it, none (bot ADR 0103).")
+	fs.StringVar(&o.sandboxStorageClass, "agent-sandbox-storage-class", "",
+		"The StorageClass of the claim under a Sandbox's /workspace. Empty, the cluster's default. Refused with "+
+			"--agent-sandbox-data-volume=none. A Sandbox keeps the class it was made with.")
 	fs.StringVar(&o.sandboxEgressLLMURL, "agent-sandbox-egress-llm-url", "",
 		"The LLM listener of the egress gateway an agent-sandbox workspace reaches its model at (bot ADR 0096).")
 	fs.StringVar(&o.sandboxToolProxyURL, "agent-sandbox-tool-proxy-url", "",
@@ -118,10 +149,17 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 		"File of the connector's projected ServiceAccount token of the audience mvmd's node API accepts, which the "+
 			"live channel calls each workspace's node API with. Set with --agent-sandbox-node-api-ca-file and garam on; "+
 			"empty, the live channel is off.")
+	fs.StringVar(&o.sandboxNodeAudience, "agent-sandbox-node-api-audience", "",
+		"The audience of that token, which no service a Bot declares may name. Set with "+
+			"--agent-sandbox-node-api-credential-file.")
 	fs.StringVar(&o.sandboxNodeCAFile, "agent-sandbox-node-api-ca-file", "",
 		"PEM file of the roots the node agents' serving certificates chain to. Set with "+
 			"--agent-sandbox-node-api-credential-file.")
 	fs.IntVar(&o.maxDials, "max-dials", workspaceaccess.DefaultMaxDials, "The most dials open in all (DIAL-3).")
+	fs.StringVar(&o.harnessContext, "bot-harness-context", harnesscontext.Search,
+		"How much a Claude Code Bot's workspace has its harness send its model (bot ADR 0111): search, its short "+
+			"prompt with tool search; upfront, its short prompt with every tool in every request, for a model route "+
+			"that refuses tool search; full, the harness as it is by itself.")
 	fs.StringVar(&o.toolCredentialFile, "tool-proxy-credential-file", "",
 		"File of the connector's projected ServiceAccount token of the audience "+interface8.Audience+", with which "+
 			"the Pod place's tool issuer obtains its Bots' tool tokens from the chart's tool proxy. Set with "+
@@ -165,22 +203,29 @@ type workspaceEnv struct {
 	bots       workspaceaccess.Bots
 	liveBots   workspaceaccess.LiveBots
 	pods       workspaceaccess.Pods
+	pins       keypins.Stores
 	// pluginStatus writes the Bots' plugin states (bot ADR 0098).
 	pluginStatus workspaceaccess.PluginStatusWriter
-	// routes reads the cluster's model routes, which the agent-sandbox place binds (operator ADR 0120).
-	routes egressroute.Lister
+	// providers reads the cluster's model providers, which the agent-sandbox place binds (operator ADR 0120).
+	providers modelprovider.Lister
 	// service and address are the bot token server's Service and listen address, whose names and port
 	// are the origins a proof names.
 	service string
 	address string
 	// botTokenAudience is the audience the bot token server takes, one of the place's own.
 	botTokenAudience string
+	// serviceAudiences are the audiences no service a Bot declares may name (serviceAudiences).
+	serviceAudiences []string
 	// principal answers whom a Bot's workspaces act for (garam root ADR-0344).
 	principal func(workspaceaccess.Bot) string
 	// announced answers whether the cluster announces a capability, which the agent-sandbox place's plugins
 	// and model routes need (ADR 0356).
 	announced func(capability string) bool
-	log       *slog.Logger
+	// announcedInternet answers whether the cluster announces internet-egress, and whether that was read.
+	announcedInternet func() (announced, read bool)
+	log               *slog.Logger
+	// controllers serves the tools the places' tool proxy relays to the connector, nil where it serves none.
+	controllers workspaceaccess.ControllerIssuer
 }
 
 // workspaceAccess builds interface 7 from o, or answers nil where it is off. A partial configuration
@@ -199,7 +244,20 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 		return nil, errors.New("with --workspace-namespace, --workspace-helper-image, --pod-egress-llm-url and " +
 			"--pod-tool-proxy-url are all required")
 	}
+	switch o.harnessContext {
+	case "", harnesscontext.Search, harnesscontext.Upfront, harnesscontext.Full:
+	default:
+		return nil, fmt.Errorf("--bot-harness-context %q is none of search, upfront and full", o.harnessContext)
+	}
 	images, err := agentImages(o.agentImages)
+	if err != nil {
+		return nil, err
+	}
+	provider, err := o.madeAt()
+	if err != nil {
+		return nil, err
+	}
+	defaults, err := o.defaultResources()
 	if err != nil {
 		return nil, err
 	}
@@ -228,12 +286,61 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 	if err := unmountDefaultToken(ctx, env.kube, o.namespace); err != nil {
 		return nil, err
 	}
-	return workspaceaccess.NewService(workspaceaccess.Config{
-		Release: env.release, Namespaces: env.namespaces, Audience: o.audience, Origins: origins,
-		PlaceAudiences: placeAudiences(o, env),
-		Keys:           env.keys, Pods: env.pods, Bots: env.bots, LiveBots: env.liveBots, Places: places, Images: images,
+	config := accessConfig(o, env)
+	config.Origins, config.Images = origins, images
+	config.Places, config.Provider, config.DefaultResources = places, provider, defaults
+	return workspaceaccess.NewService(config)
+}
+
+// accessConfig is interface 7's configuration as far as o and env name it.
+func accessConfig(o workspaceOptions, env workspaceEnv) workspaceaccess.Config {
+	return workspaceaccess.Config{
+		Release: env.release, Namespaces: env.namespaces, Audience: o.audience,
+		PlaceAudiences: placeAudiences(o, env), ServiceAudiences: env.serviceAudiences,
+		Keys: env.keys, Pods: env.pods, Bots: env.bots, LiveBots: env.liveBots, Pins: env.pins,
 		MaxDials: o.maxDials, Log: env.log, PluginStatus: env.pluginStatus, Principal: env.principal,
-	})
+	}
+}
+
+// podPlaceName is the name of the Pod provider's place.
+const podPlaceName = "pod"
+
+// madeAt is the provider new workspaces are made at: the Pod provider where it is the only one, and the
+// one named where the agent-sandbox place is on too.
+func (o workspaceOptions) madeAt() (string, error) {
+	switch {
+	case o.provider == "" && o.sandboxNamespace == "", o.provider == podPlaceName:
+		return podPlaceName, nil
+	case o.provider == "":
+		return "", errors.New("--workspace-provider is required where --agent-sandbox-namespace is set")
+	case o.provider != sandboxworkspace.Name:
+		return "", fmt.Errorf("--workspace-provider %q is neither %s nor %s", o.provider, podPlaceName, sandboxworkspace.Name)
+	case o.sandboxNamespace == "":
+		return "", fmt.Errorf("--workspace-provider is %s without --agent-sandbox-namespace", sandboxworkspace.Name)
+	}
+	return o.provider, nil
+}
+
+// defaultResources reads what a workspace is given of each resource its Bot asks none of.
+func (o workspaceOptions) defaultResources() (workspace.Resources, error) {
+	read := func(name, value string) (resource.Quantity, error) {
+		quantity, err := resource.ParseQuantity(value)
+		if err != nil || quantity.Sign() <= 0 {
+			return resource.Quantity{}, fmt.Errorf("--workspace-default-%s %q is not a quantity more than zero", name, value)
+		}
+		return quantity, nil
+	}
+	cpu, errCPU := read("cpu", o.defaultCPU)
+	memory, errMemory := read("memory", o.defaultMemory)
+	disk, errDisk := read("disk", o.defaultDisk)
+	if err := errors.Join(errCPU, errMemory, errDisk); err != nil {
+		return workspace.Resources{}, err
+	}
+	return workspace.Resources{
+		CPU:         uint32(workspacekube.WholeCPUs(cpu)),
+		MemoryBytes: workspacekube.Bytes(memory),
+		DiskBytes:   workspacekube.Bytes(disk),
+	}, nil
 }
 
 // announcedRuntimeClass is the RuntimeClass whose capabilities the connector reports (REP-16): the one
@@ -263,6 +370,8 @@ func sandboxProvider(o workspaceOptions, env workspaceEnv) (workspace.Provider, 
 	provider, err := sandboxworkspace.New(sandboxworkspace.Config{
 		Rest: env.rest, Namespace: o.sandboxNamespace, HelperImage: o.helperImage,
 		RuntimeClass: o.sandboxRuntimeClass, StopGrace: o.sandboxStopGrace,
+		DataVolume: sandboxworkspace.DataVolume(o.sandboxDataVolume), StorageClass: o.sandboxStorageClass,
+		Log: env.log,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("build the agent-sandbox provider: %w", err)
@@ -273,13 +382,13 @@ func sandboxProvider(o workspaceOptions, env workspaceEnv) (workspace.Provider, 
 // placesOf are the places the connector serves workspaces at: the Pod place, and the agent-sandbox
 // place where its provider runs (bot ADR 0095). garam runs no model gateway, and a workspace reaches its
 // model at the egress gateway's LLM listener with the placeholder of the model route its place binds by
-// name (bot ADR 0096): the agent-sandbox place binds the cluster's EgressRoutes its Bots name (operator
+// name (bot ADR 0096): the agent-sandbox place binds the cluster's ModelProviders its Bots name (operator
 // ADR 0120), and the Pod place, whose workspaces leave by no egress gateway, binds none, so a Bot there
 // that reaches its model with an API key waits for one. The Pod place's tool issuer is
 // the chart's tool proxy's, verified against the roots it publishes (ADR 0103); the agent-sandbox place
 // has none in v1, since a credential of the chart's services' audiences is not sent to a service the
 // chart does not run for it (ADR 0100 decision 7). The agent-sandbox place is given no egress rule,
-// which its provider refuses: its workspaces leave by the EgressPolicy of their routes alone.
+// which its provider refuses: its workspaces leave by their EgressPolicy alone.
 func placesOf(
 	o workspaceOptions, env workspaceEnv, pod workspace.Provider, podEgress []workspace.EgressRule,
 	sandboxes workspace.Provider,
@@ -295,9 +404,14 @@ func placesOf(
 		return nil, err
 	}
 	if tools != nil {
-		podPlace.Tools = tools
+		podPlace.Tools, podPlace.Controllers = tools, env.controllers
 	}
-	places := map[string]workspaceaccess.Place{"pod": podPlace}
+	harnessContext := o.harnessContext
+	if harnessContext == harnesscontext.Full {
+		harnessContext = ""
+	}
+	podPlace.HarnessContext = harnessContext
+	places := map[string]workspaceaccess.Place{podPlaceName: podPlace}
 	if sandboxes == nil {
 		if o.sandboxEgressLLMURL != "" || o.sandboxToolProxyURL != "" {
 			return nil, errors.New("an --agent-sandbox-*-url option is set without --agent-sandbox-namespace")
@@ -308,9 +422,19 @@ func placesOf(
 		return nil, errors.New("with --agent-sandbox-namespace, --agent-sandbox-egress-llm-url and " +
 			"--agent-sandbox-tool-proxy-url are required")
 	}
+	issuer := modelprovider.Issuer{Providers: env.providers}
 	sandboxPlace := workspaceaccess.Place{
 		Provider: sandboxes, ModelURL: o.sandboxEgressLLMURL, ToolProxyURL: o.sandboxToolProxyURL,
-		Model: egressroute.Issuer{Routes: env.routes}, Announced: env.announced,
+		Model: issuer, Providers: issuer, Announced: env.announced, AnnouncedInternet: env.announcedInternet,
+		HarnessContext: harnessContext,
+	}
+	// The chart's tool proxy issues for the place only where it is the place's own tool proxy: a credential
+	// of its audience is not sent to a proxy the chart does not run (ADR 0125).
+	if tools != nil && o.sandboxToolProxyURL == o.podToolProxyURL {
+		sandboxPlace.Tools, sandboxPlace.Controllers = tools, env.controllers
+	} else if tools != nil && env.log != nil {
+		env.log.Warn("the agent-sandbox place's tool proxy is not the chart's, so its Bots are given neither " +
+			"the tools they declare nor garam's")
 	}
 	if o.sandboxEgressProxyURL != "" {
 		host, err := gatewayHostOf(o.sandboxToolProxyURL)
@@ -321,6 +445,10 @@ func placesOf(
 			return nil, err
 		}
 		sandboxPlace.GatewayProxyURL, sandboxPlace.GatewayHosts = o.sandboxEgressProxyURL, []string{host}
+	}
+	// The place's egress gateway reads what each workspace may reach from its EgressPolicy.
+	if host, ok := sandboxes.(workspaceaccess.EgressHost); ok {
+		sandboxPlace.EgressHost = host
 	}
 	// mvmd carries a Bot's plugins on its Sandboxes (bot ADR 0098).
 	if host, ok := sandboxes.(workspaceaccess.PluginHost); ok {

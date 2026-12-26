@@ -7,10 +7,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/kube-openapi/pkg/validation/spec"
+
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
 // rules holds, for each CEL rule the CustomResourceDefinitions carry, a Go function that admits
@@ -51,24 +52,25 @@ var rules = map[string]func(self any) bool{
 
 		return len(text) <= 65536
 	},
-	"!has(self.pool) || !has(self.placement) || self.placement != 'Dedicated'": func(self any) bool {
+	"!has(self.agent.confined) || !self.agent.confined || !has(self.screenTargets) || self.screenTargets.size() == 0": func(self any) bool {
 		object, _ := self.(map[string]any)
-		_, pool := object["pool"]
-		placement, _ := object["placement"].(string)
+		agent, _ := object["agent"].(map[string]any)
+		confined, _ := agent["confined"].(bool)
+		screens, _ := object["screenTargets"].([]any)
 
-		return !pool || placement != "Dedicated"
+		return !confined || len(screens) == 0
 	},
-	"quantity(string(self.cpu)).isGreaterThan(quantity('0')) && quantity(string(self.memory)).isGreaterThan(quantity('0')) && quantity(string(self.disk)).isGreaterThan(quantity('0'))": func(self any) bool {
+	"!has(self.agent.confined) || !self.agent.confined || !has(self.permissions) || !has(self.permissions.internet) || self.permissions.internet != 'Open'": func(self any) bool {
 		object, _ := self.(map[string]any)
-		for _, name := range []string{"cpu", "memory", "disk"} {
-			value, err := resource.ParseQuantity(fmt.Sprint(object[name]))
-			if err != nil || value.Sign() <= 0 {
-				return false
-			}
-		}
+		agent, _ := object["agent"].(map[string]any)
+		confined, _ := agent["confined"].(bool)
+		permissions, _ := object["permissions"].(map[string]any)
 
-		return true
+		return !confined || permissions["internet"] != "Open"
 	},
+	"!has(self.cpu) || (type(self.cpu) == int ? self.cpu > 0 : quantity(self.cpu).isGreaterThan(quantity('0')))":             positiveWhereSet("cpu"),
+	"!has(self.memory) || (type(self.memory) == int ? self.memory > 0 : quantity(self.memory).isGreaterThan(quantity('0')))": positiveWhereSet("memory"),
+	"!has(self.disk) || (type(self.disk) == int ? self.disk > 0 : quantity(self.disk).isGreaterThan(quantity('0')))":         positiveWhereSet("disk"),
 	"!(has(self.secretRef) && has(self.federated))": func(self any) bool {
 		object, _ := self.(map[string]any)
 		_, secretRef := object["secretRef"]
@@ -103,13 +105,43 @@ var rules = map[string]func(self any) bool{
 
 		return !placeHost.MatchString(text)
 	},
-	"duration(self.sleepAfter) > duration('0s')": func(self any) bool {
+	"self.kind == 'desktop' ? has(self.placement) : !has(self.placement)": func(self any) bool {
 		object, _ := self.(map[string]any)
-		text, _ := object["sleepAfter"].(string)
-		sleepAfter, err := time.ParseDuration(text)
+		kind, _ := object["kind"].(string)
+		_, placement := object["placement"]
 
-		return err == nil && sleepAfter > 0
+		return placement == (kind == "desktop")
 	},
+	"self.all(a, self.filter(b, b.kind == a.kind && (has(a.placement) ? a.placement : '') == (has(b.placement) ? b.placement : '')).size() == 1)": func(self any) bool {
+		targets, _ := self.([]any)
+		seen := map[string]bool{}
+		for _, target := range targets {
+			entry, _ := target.(map[string]any)
+			kind, _ := entry["kind"].(string)
+			placement, _ := entry["placement"].(string)
+			key := kind + "/" + placement
+			if seen[key] {
+				return false
+			}
+			seen[key] = true
+		}
+
+		return true
+	},
+}
+
+// positiveWhereSet admits an object whose quantity of name is absent or more than zero.
+func positiveWhereSet(name string) func(self any) bool {
+	return func(self any) bool {
+		object, _ := self.(map[string]any)
+		asked, present := object[name]
+		if !present {
+			return true
+		}
+		value, err := resource.ParseQuantity(fmt.Sprint(asked))
+
+		return err == nil && value.Sign() > 0
+	}
 }
 
 // placeHost matches a URL whose host is one of the place's own network: localhost, *.svc,
@@ -118,6 +150,24 @@ var placeHost = regexp.MustCompile(`^https://(([^/:]*\.)?localhost|[^/:]*\.(svc|
 
 // errNoRule is the refusal of a CEL rule rules does not hold.
 var errNoRule = errors.New("the rule has no implementation in this reader")
+
+// transitions are the CEL rules of a change, which hold between an object and the one it takes the place
+// of, so no one object breaks them. CheckChange has the same rules.
+var transitions = map[string]bool{
+	"(has(self.agent.confined) && self.agent.confined) == (has(oldSelf.agent.confined) && oldSelf.agent.confined)": true,
+}
+
+// CheckChange refuses next as what becomes of the object old: a Bot is confined from its first
+// declaration to its last, since what a workspace holds from before would run in it (CONF-1).
+func CheckChange(old, next Object) error {
+	was, wasBot := old.(*v1alpha1.Bot)
+	is, isBot := next.(*v1alpha1.Bot)
+	if wasBot && isBot && was.Spec.Agent.Confined != is.Spec.Agent.Confined {
+		return errors.New("spec: whether a bot is confined does not change: make another bot")
+	}
+
+	return nil
+}
 
 // checkRules applies each CEL rule the schema attaches to a value present in value.
 func checkRules(schema *spec.Schema, value any, path string) []error {
@@ -129,6 +179,7 @@ func checkRules(schema *spec.Schema, value any, path string) []error {
 		message, _ := entry["message"].(string)
 		admit, known := rules[rule]
 		switch {
+		case transitions[rule]:
 		case !known:
 			problems = append(problems, fmt.Errorf("%s: %q: %w", path, rule, errNoRule))
 		case !admit(value):

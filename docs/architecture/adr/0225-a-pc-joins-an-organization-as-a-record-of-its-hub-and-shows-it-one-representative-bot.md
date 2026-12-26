@@ -1,6 +1,8 @@
 # ADR 0225: A PC joins an organization as a record of its hub, and shows it one representative bot
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0434](./0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md) (decisions 2 and 5,
+> and joining as an act of a person)
 > Date: 2026-12-11
 
 Drafted for #2481, which reserves no number: 0225 is the next free one

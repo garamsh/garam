@@ -58,6 +58,8 @@ const usage = `usage: hosting-reference --dir DIR <subcommand> [arguments]
   stop-after-current INSTANCE NAME
   start INSTANCE NAME
   give-message INSTANCE NAME MESSAGE [NAME=VALUE]...
+  message-steps INSTANCE NAME MESSAGE
+  stop-message INSTANCE NAME MESSAGE
   clock --advance DURATION
   limits
 `

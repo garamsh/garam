@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -36,7 +38,7 @@ func TestDocumentService_PutsACanvasImageAsTheOwner(t *testing.T) {
 
 func TestCoworkService_WritesAsTheOwnerAndTellsThePageWhatChanged(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "cowork")
-	store, err := disk.Open(root, time.Now)
+	store, err := disk.Open(t.Context(), root, &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	var told []app.CoworkNamed
 	pins := disk.OpenPins(disk.PinsPath(filepath.Join(t.TempDir(), "hub.db")))

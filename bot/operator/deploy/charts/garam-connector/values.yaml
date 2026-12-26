@@ -50,12 +50,19 @@ connector:
   # nothing, and serves the bots' workspaces alone (ADR 0099 decision 3). The chart refuses one set
   # without the other, and a proxy with garam off.
   garamURL: ""
+  # garamAudience is garam's issuer identifier (GARAM_IDENTITY_ISSUER, https://<host>/api): the audience of
+  # the token a bot's process presents to garam's mailbox. Required with garamURL.
+  garamAudience: ""
   # garamRoot is the ConfigMap holding the PEM root garam's certificate chains to, under key.
   garamRoot:
     configMap: ""
     key: ca.crt
   # garamEgressCIDR is the address range garam is reached at on 443 where no proxy is set.
   garamEgressCIDR: 0.0.0.0/0
+  # garamAPIEgressCIDR is the address range garamAudience's host is reached at where no proxy is set, which
+  # the task tools of a bot the cluster declares are called at, at its port or 443. Empty is garamEgressCIDR:
+  # set it where that range is narrowed to garamURL's address and the issuer's is another.
+  garamAPIEgressCIDR: ""
   # garamMachine is garam's machine listener, where a Bot of garam's controller binding, named garam,
   # long-polls its mailbox for its tasks (garam's pollBotMailbox): url as a Bot's Pod dials it, and origin
   # garam's machine origin, which every proof and message signature names. Set, the chart renders garam's
@@ -80,13 +87,14 @@ connector:
   # On by default with garam on. Set false and the chart renders no cluster right for it, the reports
   # name no release, and garam takes the cluster's release as unknown.
   readDefinitions: true
-  # readRoutes gives the connector get, list and watch on the cluster's EgressRoutes, a right cluster-wide, so its
-  # reports name each model and API route of the cluster, its hosts, models and state, and never its key,
-  # and an agent-sandbox workspace binds the routes its Bot names (operator ADR 0120, cluster-connection
-  # REP-15). Off, the chart renders no cluster right for it, the reports carry no routes, garam takes the
-  # cluster's routes as unknown, and a Bot that reaches its model with an API key waits for a route.
-  # It needs garam on.
-  readRoutes: false
+  # readModelProviders gives the connector list on the cluster's ModelProviders, a right
+  # cluster-wide, so its reports name each model API of the cluster, its host, models and state, and never
+  # its key, and an agent-sandbox workspace binds the ones its Bot names (operator ADR 0120,
+  # cluster-connection REP-15). On by default, and it renders the right where workspaces.agentSandbox.namespace
+  # is set and garam is on. Set false and the chart renders no cluster right for it, the reports carry no
+  # routes, garam takes the cluster's as unknown, and a Bot that reaches its model with an API key waits for
+  # one.
+  readModelProviders: true
   trustPolicy:
     # access is the connector's right on the cluster's TrustPolicy (sandbox.garam.sh/v1alpha1, named default),
     # the trusted signers of workspace plugins and images the cluster enforces: none, read or write (operator ADR
@@ -103,7 +111,9 @@ connector:
   # Pods, which the connector's NetworkPolicy lets in on the bot token port. A gateway posts to
   # https://<release>-connector... as the chart's Service names it, at /usage/v1alpha1/events, with
   # --events-sink, --events-token-file (a projected token for audience) and --events-ca-file (ca.crt of
-  # the connector's trust ConfigMap). Empty, the connector takes none. It needs garam on.
+  # the connector's trust ConfigMap). Empty, the connector takes none. It needs garam on. The
+  # gateway names a workspace by its Pod's UID, so with senders the connector may list the agent-sandbox
+  # namespace's Pods (operator ADR 0132).
   usage:
     audience: garam-connector-usage
     senders: []
@@ -123,10 +133,34 @@ connector:
   # holding token-broker and audience, and gives the connector get and update on it there alone; the connector
   # writes ca.crt and keeps it in step with its serving certificates. Each must exist first and be a sender's;
   # there is no default, since the gateway's namespace is the operator's to name.
+  # A service a Bot's declaration names is exchanged by the broker itself, under garam's delegation exchange
+  # (garam-server ADR-0362), for the audience, scope and server garam declared (garam ADR 0442 decision 12);
+  # nothing is written here for it. Every other connection is asked of garam by interface 4's connection token
+  # call.
   tokenBroker:
     audience: garam-token-broker
     senders: []
     caNamespaces: []
+  # workloadIdentity is how the connector proves its cluster's workload to garam at that exchange. method
+  # kubernetes (the default) mounts a projected ServiceAccount token of the connector whose audience is
+  # garam's token endpoint, and garam checks it against the issuer, subject and keys the connector
+  # registers for the cluster (interface 4, WID-1 to WID-5). The connector takes the issuer and subject
+  # from that token and the keys from the API server's issuer discovery (/openid/v1/jwks, which every
+  # ServiceAccount may read by default), registers them with the cluster and sends them again at each
+  # start and whenever the keys change; you write none of them. audience defaults to
+  # <connector.garamMachine.origin>/oauth/token, and is required where that origin is unset. method
+  # spiffe reads a JWT-SVID from the volume spiffe.volume (a Kubernetes volume source, such as a SPIFFE
+  # CSI driver's csi: block) mounted at spiffe.mountPath, as the file spiffe.tokenFile, and registers
+  # the trust bundle's JWK Set that the file spiffe.jwksFile of that volume holds; its trust domain and
+  # SPIFFE ID are the SVID's.
+  workloadIdentity:
+    method: kubernetes
+    audience: ""
+    spiffe:
+      volume: {}
+      mountPath: /run/spiffe
+      tokenFile: jwt_svid.token
+      jwksFile: bundle.jwks
   # rotationPeriod is how long the cluster's key signs before the connector rotates it.
   rotationPeriod: 720h
   resources:
@@ -162,8 +196,28 @@ workspaces:
   # PodSecurity restricted, and gives the connector the Pod provider's rights there alone. It is never
   # the release namespace or a watched one. helm uninstall deletes it, and every workspace in it.
   namespace: ""
+  # provider is where new workspaces are made: pod, or agent-sandbox. Empty, it is the one that is on,
+  # and it is required where agentSandbox.namespace is set, which leaves both on. A workspace that exists
+  # stays where it is, with its files.
+  provider: ""
+  # defaultResources are what a workspace is given of each resource its Bot asks none of (interface 1
+  # RES-1), the CPU rounded up to whole ones. A changed disk reaches new workspaces alone: one that
+  # exists keeps the disk it has.
+  defaultResources:
+    cpu: "1"
+    memory: 2Gi
+    disk: 2Gi
   # maxDials is the most dials open in all (DIAL-3).
   maxDials: 256
+  # botHarnessContext is how much a Claude Code Bot's workspace has its harness send its model with
+  # each request (bot ADR 0111): search, the harness's short prompt with tool search, which has a tool
+  # sent once the model asks for it; upfront, the short prompt with every tool in every request, for a
+  # model route that refuses tool search; full, the harness as it is by itself. A running Bot takes a
+  # change only once it is turned off and on again: its workspace is replaced at its next create and
+  # keeps its /workspace. With agentSandbox.dataVolume "none", a change of this alone brings a Sandbox
+  # back from its suspend snapshot with its old memory, and so its old setting, until its image changes.
+  # A conversation begun before a change keeps the prompt and the tools it began with.
+  botHarnessContext: search
   # pod is the Pod provider, which runs every workspace as a Pod in namespace.
   pod:
     # enforcesNetworkPolicy says the cluster's network plugin enforces NetworkPolicy egress. Where it
@@ -180,18 +234,19 @@ workspaces:
     # Service's address. The chart refuses a list without a rule to port 53.
     egress: []
     # growDisk gives the connector get and list on StorageClasses, cluster-wide, the one cluster right a
-    # Pod workspace's provider reads, so a workspace whose WorkspaceClass's disk grows has its claim
+    # Pod workspace's provider reads, so a workspace whose Bot asks a larger disk has its claim
     # grown in place, with its data, where its storage class allows volume expansion (operator ADR
     # 0112, interface 3 LIFE-8). Off, the chart renders no cluster right for it and a larger disk is
     # refused, naming why, as before.
     growDisk: false
-  # agentSandbox is the agent-sandbox provider's place, which a WorkspaceClass names by spec.provider
-  # agent-sandbox (bot ADR 0095): each workspace is one Sandbox of agent-sandbox (agents.x-k8s.io) in
+  # agentSandbox is the agent-sandbox provider's place, which provider agent-sandbox makes workspaces at
+  # (bot ADR 0095): each workspace is one Sandbox of agent-sandbox (agents.x-k8s.io) in
   # namespace, its Pod under runtimeClass, the RuntimeClass the cluster gives its microVMs. It needs
   # agent-sandbox's controller and that RuntimeClass on the cluster. Off until namespace is set, which
   # the chart then renders, labelled for this release and enforcing PodSecurity restricted, and gives
   # the connector the provider's rights there alone. It is never the release namespace, a watched one
-  # or workspaces.namespace. helm uninstall deletes it, and every Sandbox in it.
+  # or workspaces.namespace. helm uninstall keeps it, and every Sandbox in it, and so does an upgrade
+  # that empties or changes namespace (operator ADR 0129): delete it by hand to delete the bots' files.
   agentSandbox:
     namespace: ""
     # runtimeClass is the RuntimeClass every Sandbox's Pod names, required where namespace is set. garam
@@ -199,14 +254,23 @@ workspaces:
     runtimeClass: ""
     # stopGrace is the termination grace of a Sandbox's Pod, which a stop ends it with.
     stopGrace: 30s
+    # dataVolume is whether a Sandbox's /workspace is a PersistentVolumeClaim of its own, "claim", or the
+    # root disk its executor gives it, "none", which sizes it by the workspace's disk (bot ADR 0103).
+    # Set "none" where the RuntimeClass takes no claim.
+    dataVolume: claim
+    # storageClass is the StorageClass of each claim. Empty is the cluster's default. A claim is deleted
+    # with its Sandbox, so what the class's reclaimPolicy does then is what becomes of a deleted bot's
+    # files. Set only with dataVolume "claim": the connector refuses to start on a class with "none". A
+    # Sandbox keeps the class it was made with, so a change reaches new workspaces alone.
+    storageClass: ""
     # egressLLMURL is the LLM listener of the egress gateway its workspaces reach their model at, and
     # toolProxyURL the tool proxy they reach, both required where namespace is set, except toolProxyURL
     # where toolProxy is enabled, which then may be left empty: the workspaces use the chart's proxy, at
     # its complete Service name https://garam-tool-proxy.<toolProxy.namespace>.svc (operator ADR 0123).
     # Set, toolProxyURL is the proxy they reach instead, and the chart opens nothing to the node for it.
     # A workspace reaches its model at egressLLMURL's /llm/<route>/ with the route's placeholder as its
-    # key, and its Sandbox's EgressPolicy names the routes its Bot uses, which connector.readRoutes lets
-    # the connector read.
+    # key, and its Sandbox's EgressPolicy names the model providers its Bot uses, which
+    # connector.readModelProviders lets the connector read.
     egressLLMURL: ""
     toolProxyURL: ""
     # egressProxyURL is the egress gateway's forward proxy, http://<host>:<port>, such as
@@ -225,7 +289,7 @@ workspaces:
     toolProxyNodes:
       cidr: ""
       cilium: false
-    # nodeAPI is the workspace node API (garamsh/sandbox-capabilities), which the connector passes the calls of garam's live channel to: a
+    # nodeAPI is the workspace node API (specs/sandbox-capabilities), which the connector passes the calls of garam's live channel to: a
     # person's terminal, files, port preview, wake and pause on a workspace of a Bot garam declared here
     # (operator ADR 0117). On where garam is on and caConfigMap.name is set; off, the connector opens no
     # live channel. The connector calls each Sandbox's node agent at the address its
@@ -267,7 +331,8 @@ toolProxy:
   # discovery answers, which the connector reads itself: each other --api-audiences, and each extra
   # --service-account-issuer, as during an issuer's rotation. A Bot's federated tool of one of them, or of
   # an audience of the chart's own services, is held unavailable, so no Bot has its own token for one
-  # sent to a tool's issuer. The manager reads them too, and gives no Bot's Pod a subject for one.
+  # sent to a tool's issuer. A service a Bot declares is held unavailable the same way, with the tool proxy
+  # off too. The manager reads them too, and gives no Bot's Pod a subject for one.
   apiAudiences: []
   # replicas share one signing key and one serving certificate. Each holds its own limits, so the
   # proxy admits replicas times each limit in all.

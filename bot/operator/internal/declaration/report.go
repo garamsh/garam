@@ -82,6 +82,8 @@ type reportConnector struct {
 	Namespaces       []string           `json:"namespaces"`
 	ClaimedElsewhere []string           `json:"claimedElsewhere"`
 	Definitions      *reportDefinitions `json:"definitions,omitempty"`
+	// Hub is REP-17's.
+	Hub bool `json:"hub,omitempty"`
 	// TrustPolicyAccess and TrustPolicy are REP-13's.
 	TrustPolicyAccess string                      `json:"trustPolicyAccess"`
 	TrustPolicy       *connection.TrustPolicySpec `json:"trustPolicy,omitempty"`
@@ -265,7 +267,7 @@ func (s *service) reportOf(status Status) report {
 	out := report{
 		ObservedAt: status.ObservedAt.UTC(),
 		Connector: reportConnector{Version: s.cfg.Version, Mode: mode, Namespaces: nonNil(status.Namespaces),
-			ClaimedElsewhere: nonNil(status.ClaimedElsewhere)},
+			ClaimedElsewhere: nonNil(status.ClaimedElsewhere), Hub: s.cfg.ServesHub},
 		Declarations: make([]reportOutcome, 0, len(status.Declarations)),
 		Objects:      make([]reportedObject, 0, len(status.Objects)),
 	}

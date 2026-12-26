@@ -25,7 +25,8 @@ func (s *Server) StartMessageTask(name, summary, message string) error {
 	if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; !ok {
 		return errors.New("no such Bot")
 	}
-	if s.stopped[name] || s.stopping[name] {
+	resumes := message != "" && s.awaited[name] == message && s.activityLocked(name).Current == nil
+	if s.stopped[name] || s.stopping[name] && !resumes {
 		return errors.New("a stopped or stopping Bot takes no new message")
 	}
 	s.endTaskLocked(name, v1alpha1.OutcomeCancelled, nil)
@@ -86,6 +87,7 @@ func (s *Server) endTaskLocked(name, outcome string, links []v1alpha1.Link) {
 
 // finishLocked moves the current task into the finished ones, newest first (ACT-2, ACT-5). s.mu is held.
 func (s *Server) finishLocked(name, outcome string, links []v1alpha1.Link, at time.Time) {
+	s.endStepsLocked(name)
 	a := s.activity[name]
 	// Prepended, so of two tasks that finished in one second the later recorded stays first.
 	a.Finished = slices.Insert(a.Finished, 0, v1alpha1.FinishedTask{Summary: a.Current.Summary, FinishedAt: at, Outcome: outcome, Links: links})

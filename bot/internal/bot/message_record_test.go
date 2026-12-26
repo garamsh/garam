@@ -70,3 +70,26 @@ func TestMessageRecordsKeepTheFirstStartOfAMessageAndNoneOfADoneOrStrayOne(t *te
 	_, err = records.Get("stray")
 	assert.ErrorIs(t, err, bot.ErrNoMessage)
 }
+
+func TestMessageRecords_AMessageThatGoesTakesItsStepsAndTheStopAskedOfIt(t *testing.T) {
+	for name, gone := range map[string]func(*bot.MessageRecords) error{
+		"taken":   func(r *bot.MessageRecords) error { return r.Take("m-1") },
+		"removed": func(r *bot.MessageRecords) error { return r.Remove("m-1") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			records := bot.NewMessageRecords(t.TempDir())
+			require.NoError(t, records.Create("m-1", time.Now()))
+			require.NoError(t, records.KeepSteps("m-1", []byte("{}")))
+			require.NoError(t, records.AskStop("m-1"))
+
+			require.NoError(t, gone(records))
+
+			steps, err := records.WithSteps()
+			require.NoError(t, err)
+			assert.Empty(t, steps)
+			stops, err := records.StopsAsked()
+			require.NoError(t, err)
+			assert.Empty(t, stops)
+		})
+	}
+}

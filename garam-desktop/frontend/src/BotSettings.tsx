@@ -1,24 +1,26 @@
 import { Button } from "@garam/design/ui/button";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 
+import { AccountSetting } from "./AccountSetting";
 import { Automations } from "./Automations";
 import { BotConnectors } from "./BotConnectors";
 import { BotInstructions } from "./BotInstructions";
 import { BotIsolationStatus } from "./BotIsolationStatus";
 import { BotLookSetting } from "./BotLookSetting";
 import { BotMemory } from "./BotMemory";
+import { BotMemoryPages } from "./BotMemoryPages";
+import { BotSwitch } from "./BotSwitch";
+import { BotScreenSetting } from "./BotScreenSetting";
 import { BotPermissions } from "./BotPermissions";
-import { ClaudeLogin } from "./ClaudeLogin";
 import { EngineSetting } from "./EngineSetting";
+import { SuggestionSetting, suggests } from "./SuggestionSetting";
 import { useT } from "./i18n";
-import { ModelSetting } from "./ModelSetting";
 import type { Bot, Core } from "./place";
-import { waitsForModel } from "./state";
 import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
 
 // A bot's settings, one line each that unfolds: its instructions,
-// memory, model, workspace, connectors and who may reach it, and
+// memory, engine, workspace, connectors and who may reach it, and
 // restarting or deleting it.
 export function BotSettings({
   core,
@@ -27,6 +29,7 @@ export function BotSettings({
   changed,
   restart,
   remove,
+  pause,
 }: {
   core: Core;
   bot: Bot;
@@ -35,9 +38,12 @@ export function BotSettings({
   changed: () => void;
   restart: () => void;
   remove: () => void;
+  // Pause or Resume, where the screen has no other place for it.
+  pause?: ReactNode;
 }) {
   const t = useT();
   const { name } = bot;
+  const personal = useMemo(() => core.coworkSpace(""), [core]);
   return (
     <div className="flex flex-col">
       {/* Kept mounted once opened, so an edit not yet saved survives. */}
@@ -46,24 +52,23 @@ export function BotSettings({
         <BotInstructions core={core} bot={bot} changed={changed} />
       </Section>
       <Section title={t("settings.memory")}>
-        <BotMemory core={core} bot={name} />
+        <div className="flex flex-col gap-4">
+          <BotMemory core={core} bot={name} />
+          <BotMemoryPages cowork={personal} bot={name} />
+        </div>
       </Section>
-      <Section title={t("settings.model")}>
-        {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}
+      <Section title={t("engine.label")}>
         <EngineSetting
-          key={name}
+          key={`engine-${name}`}
           core={core}
           bot={bot}
           now={now}
           changed={changed}
         />
-        <ModelSetting
-          key={name}
-          core={core}
-          bot={bot}
-          now={now}
-          changed={changed}
-        />
+        <AccountSetting key={`account-${name}`} core={core} bot={bot} />
+        {suggests(bot.harness) && (
+          <SuggestionSetting key={`suggest-${name}`} core={core} bot={name} />
+        )}
       </Section>
       <Section title={t("settings.workspace")}>
         <WorkspaceKindSetting
@@ -82,8 +87,13 @@ export function BotSettings({
       <Section title={t("settings.access")}>
         <BotPermissions core={core} bot={bot} changed={changed} />
       </Section>
+      <Section title={t("screen.settings")}>
+        <BotScreenSetting core={core} bot={name} changed={changed} />
+      </Section>
       <Section title={t("settings.stop")}>
-        <div className="flex gap-2">
+        <BotSwitch key={`switch-${name}`} core={core} bot={name} />
+        <div className="flex flex-wrap gap-2">
+          {pause}
           <Button variant="outline" size="sm" onClick={restart}>
             {t("settings.restart")}
           </Button>

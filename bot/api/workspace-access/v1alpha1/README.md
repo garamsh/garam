@@ -62,7 +62,7 @@ The normative specification of garam-bot's interface 7, workspace access, at ver
 | 204 | — | The files are written (FILE-1) |
 | 101 | — | The dial is open (DIAL-1) |
 | 400 | `invalid` | A body, member, path or header the specification refuses, a path that passes through a link, or a subject TOK-1 does not take (T-2, FILE-1, DIAL-1, TOK-1) |
-| 401 | `invalid_credential` | The place's credential is missing, does not verify, has expired, names another audience or more than one, lives longer than an hour, was issued before the server started, or is not bound to a running instance of the bot (CRED-2) |
+| 401 | `invalid_credential` | The place's credential is missing, does not verify, has expired, names another audience or more than one, lives longer than an hour, was issued before the server began to keep its pins, or is not bound to a running instance of the bot (CRED-2) |
 | 401 | `invalid_dpop_proof` | The proof is missing, does not verify, names another method, URL or credential, is outside the clock window, or replays a `jti` (PROOF-1) |
 | 401 | `invalid_key` | The proof's key is not the key pinned to the instance, or to the host's bot (PIN-1) |
 | 403 | `unknown_bot` | The credential names no bot the place runs: a workload that is not a bot's, or a bot in a namespace the place does not serve (BOT-1). Or `Garam-Bot` names no bot the credential reaches: a host's request naming none, or one the place did not assign it, and a single bot's naming another (BOT-2) |
@@ -97,7 +97,7 @@ Interface 3's errors reach the client so:
   - is missing or does not verify;
   - has expired, names another audience, or names the server's own with any other: its `aud` is exactly the server's one audience;
   - lives longer than an hour, or carries no `iat`;
-  - was issued before the server started;
+  - was issued before the server began to keep its pins (PIN-1): for a server that holds them in memory, before it started;
   - is not bound to a running workload instance of the bot, where the place's credential names one.
 
   Unlike interface 6's, the credential is not spent by use, and serves every request while it lives.
@@ -111,13 +111,14 @@ Interface 3's errors reach the client so:
     - names another method or credential;
     - names a `htu` whose scheme, host and port are not one of the server's configured origins, or whose path is not the request's;
     - carries an `iat` more than 60 seconds from the server's clock;
-    - carries a `jti` the server has seen in the last 120 seconds.
+    - carries a `jti` the server has seen in the last 120 seconds;
+    - was signed before the server started, with a credential an earlier server may have served: that server may have seen its `jti`. The server MAY allow for clocks that are ahead of its own, and refuse a proof whose `iat` is up to 5 seconds after its start and a credential whose `iat` is up to 30 seconds after it. A server that keeps no pins across a restart refuses such a credential already (CRED-2).
   - **The challenge.** Every 401 carries `WWW-Authenticate: DPoP error="<code>", algs="ES256"`.
 - **PIN-1.** The server MUST pin the first key whose proof verifies for a workload instance, and MUST answer every later request of that instance under another key with 401 `invalid_key`, the one answer for that case. For a host the pin is each bot's: the first key whose proof verifies for a request naming the bot, so each part of the host signs with its own key (BOT-2).
   - **Why the first key is the right one.** A credential is projected into its instance alone, so the first key presented is the instance's process's. A credential read later, from transit or a log, obtains nothing without that key.
-  - **A restarted container** is a new instance, so its new process pins its own key. Before it answers `invalid_key`, the server MUST read the instance again from its source, not from a cache, so a restart it has not yet seen is not refused.
+  - **A restarted container** is a new instance, so its new process pins its own key. Only a container that started after the pinned one is a restarted one: a late read of an earlier container takes no pin. Before it answers `invalid_key`, the server MUST read the instance again from its source, not from a cache, so a restart it has not yet seen is not refused.
   - **One server.** The place MUST run one such server at a time, so no two hold different pins.
-  - **Pins are lost to a restart of the server.** Because CRED-2 refuses credentials issued before it started, a credential leaked before the restart cannot pin a foreign key after it.
+  - **Across a restart.** A server that holds its pins in memory loses them, and CRED-2 has it refuse the credentials issued before it started, so one leaked before the restart cannot pin a foreign key after it. A server MAY keep its pins across restarts instead, and takes those credentials then. It MUST write a pin before it answers what the pin allows, and MUST answer 503 `temporarily_unavailable` where it cannot read or write the pins.
   - **Dropping pins.** The server MUST drop the pin of an instance that no longer exists, and a host's pin for a bot no longer assigned to it.
 - **BOT-1.** The server MUST resolve the bot, and its attachments, from the credential and what the place runs, never from the request.
   - **A workload that is not a bot's,** or a bot in a namespace the place does not serve, is answered 403 `unknown_bot`.
@@ -127,7 +128,7 @@ Interface 3's errors reach the client so:
   - **A single bot's request.** A header naming another bot than the credential's is answered 403 `unknown_bot`. The header selects a bot and never widens what the credential reaches.
   - **Each bot's own.** For a host, PIN-1's pin, LIMIT-2's limit and DIAL-3's bound on an instance's dials are each bot's, so one part of the host neither steals nor starves another's.
   - **A host is one trust boundary.** Bots hosted in one instance share a trust boundary, since every part of a host holds the host's credential, so Shared Bots of one pool can act for each other through their host. A user who wants a bot isolated declares it Dedicated, which runs it as a host of one under its own ServiceAccount (ADR 0047 decision 7).
-- **AUTH-2.** A client that is answered 401, whatever its code, MUST wait before its next request: from 1 second, doubling to 60 seconds, reset by an answer that is not 401. The place replaces a credential in its own time, and a server that restarted refuses the earlier one until then.
+- **AUTH-2.** A client that is answered 401, whatever its code, MUST wait before its next request: from 1 second, doubling to 60 seconds, reset by an answer that is not 401. The place replaces a credential in its own time, and a server that restarted without its pins refuses the earlier one until then.
 
 ## Workspaces
 
@@ -140,7 +141,7 @@ Interface 3's errors reach the client so:
     - Otherwise it changes nothing.
     - **What a start loses.** A stop and a recovery keep the data volume alone, and the token directory is not on it, so an acquire that started or recovered the workspace leaves no token there. The client writes its tokens again with FILE-1 after such an acquire, as TOK-2 writes them.
   - **Naming.** The server names the workspace from the bot's identity and the attachment, so no bot reaches another's, and a bot made again under the same name, with a new identity, gets a new workspace.
-  - **The spec.** It builds the workspace's interface 3 spec from the attachment's WorkspaceClass and the place's configuration: the image for the bot's harness, interface 2's `Port`, and the egress the place gives that provider's workspaces.
+  - **The spec.** It builds the workspace's interface 3 spec from the attachment's `resources` and the place's configuration, which has the provider and the size of one that names none: the image for the bot's harness, interface 2's `Port`, and the egress the place gives that provider's workspaces.
   - **What it refuses.** An attachment the server cannot serve is answered 422 `unsupported` with its reason: a provider the place does not run, a harness with no image, a class interface 3 refuses, or a form of attachment this release does not serve.
   - **No view of the bot's tools yet.** Where the bot declares tools and the place holds no view yet of which it holds available, the server MUST answer 503 `waiting_for_gateway` with `Retry-After` in place of the workspace, as TOK-1 does. The acquire is still made, and a later one changes nothing more. An answer of no tools would have a client that reads it once run without the tools it waits on.
 - **WS-2.** `GET` answers the same `Workspace` and changes nothing. It answers 404 `not_found` before the first acquire, and waits as WS-1 does while the place holds no view of the bot's tools.
@@ -151,9 +152,11 @@ Interface 3's errors reach the client so:
   - `model`: `{"baseUrl": <url>}`, the LLM listener of the place's egress gateway this workspace reaches its model at, which puts the route's own key in place of TOK-1's placeholder (bot ADR 0096). It is absent where the bot's harness reaches its model by the place owner's own login, whose token TOK-1 does not answer (release 0.9.0);
   - `tools`: an array in order of name, one per tool the bot may use, each `{"name": <tool>, "url": <MCP URL>, "trust": <PEM>, "federated": {"audience": <audience>}}` at the tool proxy this workspace reaches, or `{"name": <tool>, "socket": <path>}` at a socket.
     - `trust` is the roots the tool proxy's certificate chains to, where TRUST-1 asks for them.
-    - `socket` is the absolute, clean path in the workspace of the Unix socket a controller-mode tool is served at, its MCP endpoint at the socket's root, as interface 8's controller mode serves it (CTRL-2). The place binds the socket's directory into the workspace (interface 3's SOCK-1), so a workspace with no network reaches it. Such a tool has no `url`, `trust` or `federated`, and its token is TOK-1's as any tool's. Added in release 0.7.0.
+    - `socket` is the absolute, clean path in the workspace of the Unix socket a controller-mode tool is served at, its MCP endpoint at the socket's root, as interface 8's controller mode serves it (CTRL-2). The place binds the socket's directory into the workspace (interface 3's SOCK-1), so a workspace with no network reaches it. Such a tool has no `url`, `trust` or `federated`, and its token is TOK-1's as any tool's. Added in release 0.7.0. A place whose tool proxy relays the entry (interface 8's CTRL-4) answers it with `url` and `trust` instead, as any tool at the proxy (release 0.15.0).
     - `federated` is present only for a tool whose token the place obtains by an exchange of the bot's own token at the tool's issuer. Its `audience` is the audience that token is issued for, which TOK-1's subject carries.
+  - `services`: an object of each declared service's name (interface 1's SVC-1) to the placeholder the workspace's client sends where it takes a token, absent where the place reaches none. The place binds the placeholder to a route of its egress gateway that obtains the bot's token for the service (interface 3's GATE-2); the workspace holds no token. At a cluster the route is the app connection of the service's name in the workspace's `EgressPolicy`, and its placeholder `{sandbox-route:<name>}`; at a PC it is `{{connection:<name>}}`. **A service the place reaches by no route is absent**, and a place MUST NOT answer a token file, a token or another stand-in for it, so a client holds the service unavailable instead of sending a request that fails with a 401 (release 0.14.0, bot ADR 0108).
   - **A tool the place holds unavailable is absent** from `tools`, so TOK-1 waits on none of them. Among them are:
+  - **An entry the place serves every bot.** A place MAY answer a controller-mode entry, relayed or at a socket, for bots that do not declare it, and holds its name for itself: a bot's declared tool with a `server` of that name is then absent, and `tools` names the entry once (release 0.16.0, garam ADR-0386).
     - a controller-mode tool at a place that does not serve interface 8's controller mode, or that cannot bind its socket into this workspace;
     - a `secretRef` tool whose Secret does not opt in for its server (interface 1's TOOL-2);
     - a `federated` tool whose `audience` a service of the place's own accepts (TOK-1).
@@ -201,6 +204,7 @@ Interface 3's errors reach the client so:
   - `tools`: an object keyed by each tool name of WS-1's answer, each `{"token": <token>, "expiresIn": <seconds>}`.
 
   Each token lives at most an hour, and grants nothing outside its own service and this bot's workspace. The model's key grants nothing outside the egress gateway's listener for this workspace.
+  - **A shorter `expiresIn`.** A server MAY answer a token a life shorter than the one it has left, to be asked again sooner, as where it cannot yet say which controller-mode tools it serves the bot, after its own start. A client writes its tokens again by the shortest life answered, as TOK-2 says, so it needs no change.
   - **The issuers.** The server obtains the model's key from the place's binding of the bot's model route by name (bot ADR 0096) and the tool tokens from the place's tool proxy for the bot, and MUST NOT keep them past its answer. A controller-mode tool answered at a socket has its token from the place's own issuer (interface 8's CTRL-1).
   - **No issuer.** A server with no issuer of a token its answer names, or no model route bound for a bot that reaches its model through the egress gateway, MUST answer 503 `waiting_for_gateway`. An answer with no model key, of controller-mode tools at sockets alone, needs only the place's own issuer.
   - **No view of the bot's tools yet.** Where the bot declares tools and the place holds no view yet of which it holds available, the server MUST answer 503 `waiting_for_gateway` with `Retry-After`, and no token is issued. A tool absent from a view the place holds is unavailable, and is not waited for. WS-1 and WS-2 wait the same way.
@@ -237,7 +241,7 @@ Interface 3's errors reach the client so:
   - **Its size.** The limit is the server's to choose, and MUST leave room for a client's course: a renewal is one session tokens call and one write of files, and a reconnect one dial.
 - **LIMIT-2.** The server MUST limit, for each workload instance, every request it takes; for a host instance, for each bot assigned to it, and once more for every request naming none of them, so the limits of one instance stay bounded (BOT-2). The check comes right after the credential verifies against keys the server holds, and before anything else is read for it. A request past the limit is answered 429 `temporarily_unavailable` with `Retry-After`, refused, 404 and 401 requests among them. So a process that sends refused requests costs no one but itself.
 - **LIMIT-3.** DIAL-3's bounds are limits too.
-- **REN-1.** A 429 or 503 carrying `Retry-After` MUST be waited at least that long, at most 60 seconds.
+- **REN-1.** A 429 or 503 carrying `Retry-After` MUST be waited at least that long, at most 60 seconds. A 503 `waiting_for_gateway` alone MAY be asked again sooner, where interface 9 says that the Bot's login came back (its ASSIGN-4).
 
 ## Secrets
 
@@ -276,6 +280,10 @@ Interface 3's errors reach the client so:
 - **The egress gateway** is release 0.11.0 (bot ADR 0096): WS-1's `model.baseUrl` is the gateway's LLM listener, TOK-1's `model` is the placeholder of the place's model route, and `model.trust` is removed. The removal is made before the first release, where the rule above would otherwise ask a new version: no place runs interface 5's model gateway any more, so no server had a trust to answer, and every client is built in this repository. A client of an earlier release writes the placeholder as it wrote the model's token, and its harness sends it to the listener as it sent the token to the gateway.
 - **`machine_limit`** is release 0.12.0 (#2869): a create the place's cluster refuses at its workspace cap is answered 429 `machine_limit`, so a client waits and tries again with an increasing back-off instead of answering the limit as `temporarily_unavailable`. A client of an earlier release acts on the 429 as it does any `temporarily_unavailable` one, waiting and trying again, and loses nothing but the word.
 - **`tools` in order of name** is release 0.13.0, a tightening (garam#3042): the client gives its harness the tools in the answer's order, and an ACP harness takes its MCP servers as a list, so a Bot at a PC and at a cluster are given them in the same order (bot ADR 0099 decision 6). The reference server and the cluster's connector already answered so, and the daemon answered its controller-mode tools in the order its Bot declared them. No conforming client relies on an order, so no client changes.
+- **`services`** is release 0.14.0 (bot ADR 0108), a member of WS-1's answer: a client reads an answer without it as one of a place that reaches no service.
+- **A controller-mode tool by `url`** is release 0.15.0: a place whose tool proxy relays the entry answers it at the proxy (interface 8's CTRL-4). The members are a tool's own, so no client changes.
+- **An entry the place serves every bot** is release 0.16.0. The members are a tool's own, so no client changes.
+- **Pins kept across a restart** are release 0.17.0 (garam operator ADR 0131): a server that keeps them takes the credentials issued before it started, and one that holds them in memory answers as before. A client signs a proof for each request, so one refused for being signed before the server started, or up to 5 seconds after, is followed by one that is taken: within 7 seconds by AUTH-2's back-off, and later by as much as the client's clock is behind.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the cluster connector and the daemon.

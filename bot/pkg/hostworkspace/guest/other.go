@@ -2,12 +2,19 @@
 
 package guest
 
-import "errors"
+import (
+	"errors"
+	"io"
+)
 
 var errLinuxOnly = errors.New("the host sandbox runs on Linux alone")
+
+func unreadable() error { return nil }
 
 func network([]string) error { return errLinuxOnly }
 
 func serve([]string) error { return errLinuxOnly }
 
 func run([]string) error { return errLinuxOnly }
+
+func folders(string, io.Reader, io.Writer) error { return errLinuxOnly }

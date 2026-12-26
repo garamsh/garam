@@ -94,11 +94,11 @@ func HomeName(svc Service, bot string, isolated bool) (provider string, name wor
 	if first.Template == nil || first.Template.Lifetime != declaration.LifetimeBot {
 		return "", "", fmt.Errorf("%w: the first workspace of %s is not a template of the Bot lifetime", ErrNoHome, bot)
 	}
-	class, ok := svc.WorkspaceClass(first.Template.Class)
+	home, ok := svc.Home(bot, first.Name)
 	if !ok {
-		return "", "", fmt.Errorf("%w: the place declares no WorkspaceClass %q", ErrNoHome, first.Template.Class)
+		return "", "", fmt.Errorf("%w: %s", ErrNoHome, noClass(home.Class))
 	}
-	return class.Provider, workspaceName(svc.Place().ID, bot, info.UID, first.Name, isolated && !info.Egress), nil
+	return home.Provider, workspaceName(svc.Place().ID, bot, info.UID, first.Name, isolated && !info.Egress), nil
 }
 
 // homeOf is the Bot's workspace, refusing a Bot with no home (MEM-1).

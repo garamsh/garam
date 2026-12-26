@@ -4,11 +4,13 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +19,19 @@ import (
 // fakeEnv makes the test binary act as an ACP agent: the bridge runs it as its harness and speaks
 // ACP v1 to it over stdio, which is the part of an agent the bridge depends on. What a real agent
 // does is the PC's to show (garam#2477).
+//
+//go:embed testdata/codex-updates.jsonl
+var codexShapes string
+
+//go:embed testdata/opencode-updates.jsonl
+var opencodeShapes string
+
+//go:embed testdata/codex-2.17-updates.jsonl
+var codex217Shapes string
+
+//go:embed testdata/opencode-2-updates.jsonl
+var opencode2Shapes string
+
 const fakeEnv = "ACPADAPTER_FAKE_AGENT"
 
 // The switches of the fake agent, set in its environment.
@@ -44,6 +59,10 @@ const (
 const (
 	askEnv        = "ask: environment"
 	askToolCalls  = "ask: tool calls"
+	askShapes     = "shapes of "
+	askEdges      = "the edges"
+	askGrowing    = "output that grows"
+	askLeft       = "a call left running"
 	askPermission = "ask: permission"
 	askNoAllow    = "ask: permission with no allow"
 	askFiles      = "ask: files"
@@ -60,11 +79,19 @@ type agentSeen struct {
 	MCPServers   json.RawMessage `json:"mcpServers"`
 	SystemPrompt json.RawMessage `json:"systemPrompt"`
 	Model        string          `json:"model"`
-	Prompt       []string        `json:"prompt"`
-	Version      int             `json:"version"`
+	// Loaded is the session session/load named, empty for a new one.
+	Loaded  string   `json:"loaded"`
+	Prompt  []string `json:"prompt"`
+	Version int      `json:"version"`
 	// PID is the agent process's, so a test sees whether it was started again.
 	PID int `json:"pid"`
 }
+
+// fakeKept is the file the fake agent keeps the session id in.
+func fakeKept(id string) string { return filepath.Join(os.Getenv("HOME"), id) }
+
+// fakeNoLoad has the fake agent take no session/load.
+const fakeNoLoad = "ACPADAPTER_FAKE_NO_LOAD"
 
 type fakeMessage struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -176,7 +203,7 @@ func (f *fakeAgent) request(m fakeMessage) {
 		if v := os.Getenv(fakeProtocol); v != "" {
 			_, _ = fmt.Sscan(v, &version)
 		}
-		sessionCapabilities := map[string]any{}
+		sessionCapabilities := map[string]any{"delete": map[string]any{}}
 		if os.Getenv(fakeNoSystemPrompt) == "" {
 			sessionCapabilities["systemPrompt"] = map[string]any{}
 		}
@@ -186,6 +213,7 @@ func (f *fakeAgent) request(m fakeMessage) {
 			"agentCapabilities": map[string]any{
 				"mcpCapabilities":     map[string]any{"http": os.Getenv(fakeNoHTTP) == "", "sse": false},
 				"sessionCapabilities": sessionCapabilities,
+				"loadSession":         os.Getenv(fakeNoLoad) == "",
 			},
 			"authMethods": []any{map[string]any{"id": "fake-login", "name": "Log in"}},
 		})
@@ -214,7 +242,33 @@ func (f *fakeAgent) request(m fakeMessage) {
 		}
 		// An update outside a prompt, as an agent's greeting is, which no task reports.
 		f.say("greeting outside a prompt")
+		if strings.Contains(p.Cwd, "conversations") {
+			_ = os.WriteFile(fakeKept("fake-session"), nil, 0o600)
+		}
 		f.result(m.ID, map[string]any{"sessionId": "fake-session", "configOptions": options})
+	case "session/load":
+		var p struct {
+			SessionID string `json:"sessionId"`
+			Cwd       string `json:"cwd"`
+		}
+		_ = json.Unmarshal(m.Params, &p)
+		if _, err := os.Stat(fakeKept(p.SessionID)); err != nil {
+			f.refuse(m.ID, -32002, "session not found")
+			return
+		}
+		f.mu.Lock()
+		f.seen.Cwd, f.seen.Loaded = p.Cwd, p.SessionID
+		f.mu.Unlock()
+		// The conversation is replayed before the answer, which no task reports.
+		f.say("a turn of before")
+		f.result(m.ID, map[string]any{})
+	case "session/delete":
+		var p struct {
+			SessionID string `json:"sessionId"`
+		}
+		_ = json.Unmarshal(m.Params, &p)
+		_ = os.Remove(fakeKept(p.SessionID))
+		f.result(m.ID, map[string]any{})
 	case "session/set_config_option":
 		var p struct {
 			ConfigID string `json:"configId"`
@@ -265,6 +319,50 @@ func (f *fakeAgent) prompt(m fakeMessage) {
 		raw, _ := json.Marshal(seen)
 		f.say(string(raw))
 		end("end_turn")
+	case strings.Contains(last, askShapes):
+		// The updates a real agent sent, one a line.
+		lines := codexShapes
+		switch {
+		case strings.HasSuffix(last, "opencode"):
+			lines = opencodeShapes
+		case strings.HasSuffix(last, "codex 2.17"):
+			lines = codex217Shapes
+		case strings.HasSuffix(last, "opencode 2"):
+			lines = opencode2Shapes
+		}
+		for _, line := range strings.Split(strings.TrimSpace(lines), "\n") {
+			var update map[string]any
+			if err := json.Unmarshal([]byte(line), &update); err != nil {
+				f.refuse(m.ID, -32603, err.Error())
+			}
+			f.update(update)
+		}
+		end("end_turn")
+	case strings.HasSuffix(last, askEdges):
+		piece := strings.Repeat("x", 4095) + "\n"
+		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "long", "name": "exec_command", "status": "in_progress"})
+		for range 100 {
+			f.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "long", "_meta": map[string]any{"terminal_output_delta": map[string]any{"data": piece}}})
+		}
+		f.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "long", "status": "completed"})
+		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "waiting", "title": "read", "status": "pending"})
+		end("end_turn")
+	case strings.HasSuffix(last, askLeft):
+		// Two pieces at once, the second of which waits, and no end of the call.
+		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "left", "title": "bash", "status": "in_progress"})
+		for _, piece := range []string{"pass 1\n", "pass 2\n"} {
+			f.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "left", "_meta": map[string]any{"terminal_output_delta": map[string]any{"data": piece}}})
+		}
+		end("end_turn")
+	case strings.HasSuffix(last, askGrowing):
+		// All the output so far each time, further apart than an adapter joins pieces.
+		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "growing", "title": "bash", "status": "in_progress"})
+		for _, whole := range []string{"pass 1\n", "pass 1\npass 2\n"} {
+			f.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "growing", "content": []any{map[string]any{"type": "content", "content": map[string]any{"type": "text", "text": whole}}}})
+			time.Sleep(time.Second)
+		}
+		f.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "growing", "status": "completed"})
+		end("end_turn")
 	case strings.HasSuffix(last, askToolCalls):
 		f.say("let me ")
 		f.say("look")
@@ -274,6 +372,8 @@ func (f *fakeAgent) prompt(m fakeMessage) {
 		f.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "call-1", "status": "completed"})
 		f.update(map[string]any{"sessionUpdate": "agent_thought_chunk", "content": map[string]any{"type": "text", "text": "a thought"}})
 		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "call-2", "title": "Run ls", "kind": "execute", "status": "failed"})
+		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "call-codex", "title": "stub: echo", "kind": "execute", "status": "completed", "_meta": map[string]any{"is_mcp_tool_call": true}})
+		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "call-opencode", "title": "stub_echo", "kind": "other", "status": "completed"})
 		f.say("do")
 		f.say("ne")
 		end("end_turn")

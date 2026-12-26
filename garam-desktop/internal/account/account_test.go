@@ -198,7 +198,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"notices": []map[string]any{
 				{"kind": "egress-limit", "at": time.Unix(60, 0).UTC(), "bot": "grn:acme/iam/bot/rev"}}})
 	case len(parts) == 3 && parts[2] == "iam-policies":
-		send(w, []map[string]any{{"id": "p1", "name": "admins", "kind": "permit", "status": "active", "defaultVersion": 3}})
+		send(w, []map[string]any{{"id": "p1", "name": "admins", "kind": "permit", "status": "active", "defaultVersion": 3},
+			{"id": "p2", "name": "document listed only", "kind": "guardrail", "status": "active", "defaultVersion": 1,
+				"managedBy": "documents"}})
 	case len(parts) == 3 && parts[2] == "permission-checks" && r.Method == http.MethodPost:
 		var body struct {
 			Checks []struct {
@@ -325,7 +327,7 @@ func TestMe_NamesThePersonAndTheirOrganizations(t *testing.T) {
 	got, err := c.Me(t.Context())
 
 	require.NoError(t, err)
-	assert.Equal(t, account.Person{Name: "sam", Orgs: []account.Org{{ID: "acme", Name: "acme"}, {ID: "zeta", Name: "zeta"}}}, got)
+	assert.Equal(t, account.Person{ID: "grn:user:u-1", Name: "sam", Orgs: []account.Org{{ID: "acme", Name: "acme"}, {ID: "zeta", Name: "zeta"}}}, got)
 }
 
 func TestOrgs_ListsThePersonsOrganizations(t *testing.T) {
@@ -384,6 +386,35 @@ func TestMembers_ListTheOrganizationsPeopleAndMarkThePerson(t *testing.T) {
 		{ID: "grn:user:u-9", Role: "owner", Since: time.Unix(0, 0).UTC()},
 		{ID: "grn:user:u-1", Role: "admin", Since: time.Unix(0, 0).UTC(), You: true},
 	}, got)
+}
+
+func TestOrgChanges_SendTheOneFieldChanged(t *testing.T) {
+	f := newFake()
+	var sent []string
+	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
+		if path != "/v1/orgs/acme" {
+			return false
+		}
+		body, _ := io.ReadAll(r.Body)
+		sent = append(sent, r.Method+" "+strings.TrimSpace(string(body)))
+		send(w, map[string]any{
+			"grn": "grn:garam/iam/org/acme", "name": "Acme",
+			"createdAt": time.Unix(0, 0).UTC(), "errands": false,
+		})
+		return true
+	}
+	c, _ := signedIn(t, f)
+
+	require.NoError(t, c.RenameOrg(t.Context(), "acme", "Acme Two"))
+	require.NoError(t, c.SetOrgErrands(t.Context(), "acme", false))
+	read, err := c.Org(t.Context(), "acme")
+	require.NoError(t, err)
+
+	off := false
+	assert.Equal(t, account.OrgProfile{Name: "Acme", Errands: &off}, read)
+	assert.Equal(t, []string{
+		`PATCH {"name":"Acme Two"}`, `PATCH {"errands":false}`, "GET ",
+	}, sent)
 }
 
 func TestMemberChanges_AreSentToTheOrganizationsMemberRoutes(t *testing.T) {
@@ -677,13 +708,13 @@ func TestFromEnvironment_KeepsTheSessionUnderTheDesktopFolderOfTheConfigHome(t *
 	env := map[string]string{"XDG_CONFIG_HOME": "/cfg", "GARAM_ENDPOINT": "http://127.0.0.1:9"}
 	home := func() (string, error) { return "/home/ada", nil }
 
-	_, err := account.FromEnvironment(func(k string) string { return env[k] }, home)
+	_, err := account.FromEnvironment(func(k string) string { return env[k] }, home, newRing(true))
 	require.NoError(t, err)
 	path, err := account.SessionPath("/cfg")
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join("/cfg", "garam", "desktop", "credentials"), path)
 
-	_, err = account.FromEnvironment(func(k string) string { return map[string]string{"GARAM_ENDPOINT": "http://example.com"}[k] }, home)
+	_, err = account.FromEnvironment(func(k string) string { return map[string]string{"GARAM_ENDPOINT": "http://example.com"}[k] }, home, newRing(true))
 	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err), "http to a host that is not loopback is refused")
 }
 
@@ -697,6 +728,23 @@ func TestRename_KeepsWhatThePlatformKeptAndMeReadsItBack(t *testing.T) {
 	me, err := c.Me(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "Sam L.", me.Name)
+}
+
+// The page words a refused name by its code, whatever it is the name of.
+func TestRename_KeepsWhyANameIsRefusedAsTheCode(t *testing.T) {
+	f := newFake()
+	f.extra = func(w http.ResponseWriter, r *http.Request, _ string) bool {
+		return r.Method == http.MethodPatch && answer(w, 400, map[string]any{
+			"type": "about:blank", "title": "Bad Request", "status": 400,
+			"detail": "a name holds no such character", "reason": "name.unseen",
+		})
+	}
+	c, _ := signedIn(t, f)
+	_, err := c.Rename(t.Context(), "Sam\u202e")
+	code, _, ok := errorx.CodeOf(err)
+	require.True(t, ok)
+	assert.Equal(t, "name.unseen", code)
+	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err))
 }
 
 func TestRename_AnswersARefusalAndChangesNothing(t *testing.T) {
@@ -788,7 +836,10 @@ func TestPolicies_AreTheOrganizationsPermissionRules(t *testing.T) {
 	got, err := c.Policies(t.Context(), "acme")
 
 	require.NoError(t, err)
-	assert.Equal(t, []account.Policy{{ID: "p1", Name: "admins", Kind: "permit", Status: "active", Version: 3}}, got)
+	assert.Equal(t, []account.Policy{
+		{ID: "p1", Name: "admins", Kind: "permit", Status: "active", Version: 3},
+		{ID: "p2", Name: "document listed only", Kind: "guardrail", Status: "active", Version: 1, ManagedBy: "documents"},
+	}, got)
 }
 
 func TestCheckPermissions_AnswersEachDecisionInTheOrderAsked(t *testing.T) {

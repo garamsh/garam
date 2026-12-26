@@ -1,6 +1,9 @@
 package hostworkspace
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -39,6 +42,10 @@ type layout struct {
 	egress  string // the egress proxy's socket folder, empty when the workspace sends nothing out
 	control string // the helper's socket
 	empty   string // the empty file and folder a missing configuration entry is bound from
+	// The workspace's own folders, beside its data and not in it (bot ADR 0109).
+	home     string // at homePath
+	engine   string // at the engine's login folder below homePath
+	settings string // the files of AccountLogin.Settings
 }
 
 func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
@@ -49,6 +56,10 @@ func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
 		run:     filepath.Join(dir, "scratch", "run"),
 		control: p.cfg.controlSocket(name),
 		empty:   filepath.Join(dir, "scratch", "empty"),
+
+		home:     filepath.Join(dir, "home"),
+		engine:   filepath.Join(dir, "engine"),
+		settings: filepath.Join(dir, "scratch", "settings"),
 	}
 	if egress {
 		l.egress = p.cfg.egressDir(name)
@@ -72,21 +83,21 @@ func (p *Provider) gatewayBot(spec v1alpha1.Spec) string {
 		return ""
 	}
 
-	return spec.Labels[labelBotName]
+	return spec.Labels[LabelBotName]
 }
 
-// reachesLogin reports whether a workspace of spec runs on the person's login for its engine, and so
-// reaches the engine's own hosts whatever its rules say.
+// reachesLogin reports whether a workspace of spec runs on the person's login for its engine, or on a model
+// of the engine's own, and so reaches the engine's own hosts whatever its rules say.
 func (p *Provider) reachesLogin(spec v1alpha1.Spec) bool {
 	profile := profileOf(spec)
-	dir, err := p.loginFolder(spec)
+	dir, err := p.namedLogin(spec)
 
-	return err == nil && dir != "" && profile.Login != "" && len(profile.Hosts) > 0
+	return err == nil && (dir != "" || p.cfg.Logins != "" && spec.Labels[LabelEngineHosts] != "") && profile.Login != "" && len(profile.Hosts) > 0
 }
 
 // sandbox is the workspace's sandbox: its folders, its socket directories, the login folder and
 // the read-only paths bound in, and the helper's serve stage running the entrypoint.
-func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) sandboxSpec {
+func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, release release) sandboxSpec {
 	s := sandboxSpec{
 		hostname:  string(name),
 		home:      homePath,
@@ -100,7 +111,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 		workdir:     v1alpha1.DataPath,
 		stage:       []string{"serve"},
 		writable:    []string{v1alpha1.DataPath, "/tmp", "/run"},
-		argv:        p.entrypoint(spec),
+		argv:        release.command(p.entrypoint(spec)),
 		noLandlock:  p.noLandlock || p.cfg.Unsandboxed,
 		unsandboxed: p.cfg.Unsandboxed,
 	}
@@ -116,58 +127,126 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout) san
 	for _, path := range p.cfg.ReadOnly {
 		s.binds = append(s.binds, "--ro-bind", path, path)
 	}
+	p.adapterMount(&s)
 	if err := p.loginMounts(&s, spec, l); err != nil {
+		s.err = err
+	}
+	if err := p.claudeCommand(&s, spec); err != nil {
 		s.err = err
 	}
 
 	return s
 }
 
-// loginMounts binds the engine's login folder read-write at its path below the workspace's HOME,
-// with its configuration read-only over it (bot ADR 0099), and the configuration of the work folder,
-// the Bot's repository, read-only. The engine finds its login where it looks for it when the
-// person runs it, so no variable points it elsewhere, and the HOME's other files, such as Claude
-// Code's global configuration beside the folder, are the Bot's own. The login is the engine's: the
-// provider reads no file in it.
+// adapterPath is where a workspace has its adapter that no other mount shows.
+const adapterPath = "/.garam/adapter"
+
+// adapterMount shows the sandbox the adapter its command runs, read-only, where neither the system's paths
+// nor the place's read-only ones do: the file alone, at a path of its own, so that nothing of the folder it
+// is in, such as a version of garam in the person's home, is there.
+func (p *Provider) adapterMount(s *sandboxSpec) {
+	file := s.argv[0]
+	shown := func(dir string) bool { return within(file, dir) }
+	if p.cfg.Unsandboxed || !filepath.IsAbs(file) || slices.ContainsFunc(systemPaths, shown) || slices.ContainsFunc(p.cfg.ReadOnly, shown) {
+		return
+	}
+	s.binds = append(s.binds, "--ro-bind", file, adapterPath)
+	s.argv = append([]string{adapterPath}, s.argv[1:]...)
+}
+
+// claudeCommandVariable names the claude command to the claude-code adapter (cmd/claude-adapter).
+const claudeCommandVariable = "CLAUDE_COMMAND"
+
+// claudeCommand gives a claude-code workspace the person's own claude command where the system's
+// paths hold none: the file Config.ClaudeCommand names or links to, bound read-only at its own path
+// and named to the adapter beneath what the spec sets. The link is followed at each start, so a
+// workspace started after Claude Code updated itself runs the new file, and one that runs keeps the
+// file it was bound. Nothing is bound where the person has no such command.
+func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
+	if p.cfg.ClaudeCommand == "" || p.engine(spec) != nil || p.onCommandPath("claude") != "" {
+		return nil
+	}
+	file, err := filepath.EvalSymlinks(p.cfg.ClaudeCommand)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("hostworkspace: the claude command: %w", err)
+	}
+	if info, err := os.Stat(file); err != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
+		return fmt.Errorf("hostworkspace: the claude command %s is not an executable file", file)
+	}
+	s.binds = append(s.binds, "--ro-bind", file, file)
+	// Before the spec's own, which a login's may follow.
+	s.env = slices.Insert(s.env, 1, map[string]string{claudeCommandVariable: file})
+
+	return nil
+}
+
+// ClaudeProgram is the file a claude-code workspace runs Claude Code from, its links followed, and
+// ErrNoProgram where it has none.
+func (p *Provider) ClaudeProgram() (string, fs.FileInfo, error) {
+	path := p.onCommandPath("claude")
+	if path == "" {
+		path = p.cfg.ClaudeCommand
+	}
+	if path == "" {
+		return "", nil, ErrNoProgram
+	}
+	file, err := filepath.EvalSymlinks(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil, ErrNoProgram
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	info, err := os.Stat(file)
+
+	return file, info, err
+}
+
+// ErrNoProgram is an engine whose own program this PC does not hold.
+var ErrNoProgram = errors.New("the engine's program is not on this PC")
+
+// onCommandPath is the executable file of that name on the host's paths a workspace looks its commands
+// up on, empty where they hold none.
+func (p *Provider) onCommandPath(name string) string {
+	path := p.commandPath
+	if path == "" {
+		path = workspacePath
+	}
+	for _, dir := range filepath.SplitList(path) {
+		file := filepath.Join(dir, name)
+		if info, err := os.Stat(file); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 {
+			return file
+		}
+	}
+
+	return ""
+}
+
+// loginMounts binds the configuration of the work folder, the Bot's repository, read-only, and where the
+// place has login folders the workspace's own engine folder with the login its label names (ownMounts).
 func (p *Provider) loginMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error {
-	profile := profileOf(spec)
 	repo := filepath.Join(l.data, workFolder)
 	if info, err := os.Lstat(repo); err == nil && info.IsDir() {
+		// A mount point is not renamed, so no other folder takes the place of one that holds the configuration.
+		for _, dir := range []string{"", ".git"} {
+			if info, err := os.Lstat(filepath.Join(repo, dir)); err == nil && info.IsDir() {
+				s.binds = append(s.binds, "--bind", filepath.Join(repo, dir), filepath.Join(v1alpha1.DataPath, workFolder, dir))
+			}
+		}
 		binds, _, err := configMounts(repo, filepath.Join(v1alpha1.DataPath, workFolder), WorkConfig, "", false)
 		if err != nil {
 			return err
 		}
 		s.binds = append(s.binds, binds...)
 	}
-	dir, err := p.loginFolder(spec)
-	if err != nil || dir == "" || profile.Login == "" {
-		return err
-	}
-	target := filepath.Join(homePath, profile.Login)
-	binds, placeholders, err := configMounts(dir, target, profile.Config, l.empty, !p.cfg.Unsandboxed)
-	if err != nil {
-		return err
-	}
-	s.binds = append(s.binds, "--bind", dir, target)
-	s.binds = append(s.binds, binds...)
-	s.placeholders = placeholders
-	s.loginHosts = profile.Hosts
-
-	return nil
-}
-
-// loginFolder is the host folder of the spec's engine login, empty where the place keeps none for
-// its engine: for claude-code the account folder its LabelAccount label names (bot ADR 0077), and
-// for another engine its Engine.LoginDir.
-func (p *Provider) loginFolder(spec v1alpha1.Spec) (string, error) {
-	if e := p.engine(spec); e != nil {
-		return e.LoginDir, nil
-	}
-	if !p.claudeFolders() {
-		return "", nil
+	if p.cfg.Logins == "" {
+		return nil
 	}
 
-	return p.claudeAccountFolder(spec.Labels[LabelAccount])
+	return p.ownMounts(s, spec, l)
 }
 
 // unsandboxedMounts lays developer mode's files out: the host's as they are, devices and all, with
@@ -215,9 +294,12 @@ type Engine struct {
 	// Entrypoint is the command each workspace of the harness starts.
 	Entrypoint []string
 	// LoginDir is the host folder of the person's own login for the engine, the one its Profile
-	// names below their home, bound read-write into each workspace of the harness (bot ADR 0099).
-	// Empty, a workspace has no login of the person's.
+	// names below their home, where the records of earlier runs are. No workspace is shown it. One of an
+	// engine that runs on a key alone (Profile.KeyOnly) is refused, since nothing is done in it.
 	LoginDir string
+	// Command is the engine's own program and the arguments it always takes, for a sign-in
+	// (Provider.RunEngine). Empty, the program of the harness's name on the workspace's PATH.
+	Command []string
 }
 
 // engine is the other harness's adapter the spec names, nil for claude-code's.

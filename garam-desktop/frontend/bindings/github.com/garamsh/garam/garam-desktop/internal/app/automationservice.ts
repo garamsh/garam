@@ -31,6 +31,14 @@ export function AutomationFolder(): $CancellablePromise<string> {
 }
 
 /**
+ * AutomationUnusable is the word for why a request from outside cannot
+ * start an automation of bot, empty where one can.
+ */
+export function AutomationUnusable(bot: string): $CancellablePromise<string> {
+    return $Call.ByID(2152894810, bot);
+}
+
+/**
  * Automations lists the automations.
  */
 export function Automations(): $CancellablePromise<automation$0.Resource[] | null> {
@@ -52,8 +60,24 @@ export function CreateAutomation(draft: automation$0.Draft): $CancellablePromise
 }
 
 /**
+ * HookAutomation makes the webhook of an automation and answers its
+ * address, with the secret of a new one.
+ */
+export function HookAutomation(id: string): $CancellablePromise<automation$0.Hooked> {
+    return $Call.ByID(2622142158, id);
+}
+
+/**
  * RemoveAutomation forgets the automation.
  */
 export function RemoveAutomation(id: string): $CancellablePromise<void> {
     return $Call.ByID(2737466125, id);
+}
+
+/**
+ * ReplaceAutomationSecret answers a new secret for an automation's
+ * webhook.
+ */
+export function ReplaceAutomationSecret(id: string): $CancellablePromise<string> {
+    return $Call.ByID(2982665161, id);
 }

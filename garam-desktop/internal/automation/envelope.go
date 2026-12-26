@@ -10,9 +10,9 @@ import (
 // SpecVersion is the CloudEvents version an Event follows.
 const SpecVersion = "1.0"
 
-// The types of the signals that wake an automation. A webhook's signal
-// would be one more type in the same envelope; the desktop opens no
-// connection from outside, so none is received (ADR-0320).
+// The types of the signals that wake an automation by its condition. A
+// request from outside is not one: it starts the automation that has a
+// webhook, and no condition reads it (ADR-0428).
 const (
 	TypeSchedule = "sh.garam.automation.schedule"
 	TypeMessage  = "sh.garam.message.received"

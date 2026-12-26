@@ -18,6 +18,9 @@ type Policy struct {
 	Status string
 	// Version is the version in force.
 	Version int
+	// ManagedBy names what the platform wrote the policy for, empty on
+	// one a person made.
+	ManagedBy string
 }
 
 // BotRecord is a bot's record in an organization, with the two reports its
@@ -80,9 +83,13 @@ func (c *Client) Policies(ctx context.Context, org string) ([]Policy, error) {
 	}
 	policies := make([]Policy, 0, len(*resp.JSON200))
 	for _, p := range *resp.JSON200 {
-		policies = append(policies, Policy{
+		policy := Policy{
 			ID: p.Id, Name: p.Name, Kind: string(p.Kind), Status: string(p.Status), Version: int(p.DefaultVersion),
-		})
+		}
+		if p.ManagedBy != nil {
+			policy.ManagedBy = *p.ManagedBy
+		}
+		policies = append(policies, policy)
 	}
 	return policies, nil
 }

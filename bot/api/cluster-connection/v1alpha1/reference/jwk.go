@@ -1,6 +1,7 @@
 package reference
 
 import (
+	"cmp"
 	"crypto"
 	"crypto/rsa"
 	"encoding/base64"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
+
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 )
 
 // keyID is a key's RFC 7638 SHA-256 thumbprint, base64url without padding: the kid every JWS here names.
@@ -79,10 +82,15 @@ func thumbprint(key crypto.PublicKey) (keyID, error) {
 	return keyID(base64.RawURLEncoding.EncodeToString(sum)), nil
 }
 
-// signedClaims are the claims of a JWS this server verifies: the registered ones, and ROT-1's jkt.
+// signedClaims are the claims of a JWS this server verifies: the registered ones, ROT-1's jkt and
+// WID-2's workloadIdentity, and the key a delegation's bot assertion binds its token to.
 type signedClaims struct {
 	jwt.Claims
-	JKT string `json:"jkt,omitempty"`
+	Confirmation struct {
+		JWK json.RawMessage `json:"jwk"`
+	} `json:"cnf"`
+	JKT              string                       `json:"jkt,omitempty"`
+	WorkloadIdentity *connection.WorkloadIdentity `json:"workloadIdentity,omitempty"`
 }
 
 // expectedJWS is what a compact JWS must hold to verify.
@@ -90,14 +98,16 @@ type expectedJWS struct {
 	// typ is the header typ required, or empty where any is accepted.
 	typ      string
 	clientID string
+	// subject is the sub required, or empty where it is the client.
+	subject  string
 	audience string
 	now      time.Time
 	// keyOf answers the key a header kid names, where that key may sign.
 	keyOf func(keyID) (*rsa.PublicKey, bool)
 }
 
-// verifyJWS proves compact is an RS256 JWS, signed by the key its kid names, whose iss and sub are the
-// client, whose aud names the audience, which carries a jti, and which is unexpired with exp at most
+// verifyJWS proves compact is an RS256 JWS, signed by the key its kid names, whose iss is the client and
+// sub the client or the subject wanted, whose aud names the audience, which carries a jti, and which is unexpired with exp at most
 // 60 seconds after iat. It answers the kid and the claims.
 func verifyJWS(compact string, want expectedJWS) (keyID, signedClaims, error) {
 	token, err := jwt.ParseSigned(compact, []jose.SignatureAlgorithm{jose.RS256})
@@ -127,7 +137,7 @@ func verifyJWS(compact string, want expectedJWS) (keyID, signedClaims, error) {
 	}
 	err = claims.ValidateWithLeeway(jwt.Expected{
 		Issuer:      want.clientID,
-		Subject:     want.clientID,
+		Subject:     cmp.Or(want.subject, want.clientID),
 		AnyAudience: jwt.Audience{want.audience},
 		Time:        want.now,
 	}, 0)

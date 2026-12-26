@@ -4,10 +4,13 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 
@@ -24,12 +27,19 @@ const liveIdle = 90 * time.Second
 // platform refused: the editor takes the node's state again.
 const CodeLiveUpdate = "cowork.live_update"
 
-// liveRefusal is refusal, where a 400 of the push, the catch-up and the
-// stream is the platform's cowork.live_update: a node that is no page or
-// canvas was refused already by the join, which answers it plainly.
+// rejoinDetail ends the detail of the one refusal that taking the node's
+// state again answers. The platform names it by no reason, so the detail
+// is all that tells it from a body the node may not keep, which would be
+// refused again however often the node were joined.
+const rejoinDetail = "join again from its state"
+
+// liveRefusal is refusal, coded as CodeLiveUpdate where the push, the
+// catch-up or the stream was refused for an update or a state vector
+// that joining the node again answers.
 func liveRefusal(resp *http.Response, body []byte) error {
 	err := refusal(resp, body)
-	if resp.StatusCode == http.StatusBadRequest {
+	var said refused
+	if resp.StatusCode == http.StatusBadRequest && errors.As(err, &said) && strings.Contains(said.detail, rejoinDetail) {
 		return errorx.WrapWithCode(err, CodeLiveUpdate, err.Error(), nil)
 	}
 	return err
@@ -86,13 +96,39 @@ func (c *Client) CatchUpOrgCoworkLive(ctx context.Context, org, id string, state
 	return document.LiveSync{Update: resp.JSON200.Update, Revision: resp.JSON200.Revision}, nil
 }
 
+// CursorOrgCoworkLive tells the node's other readers where the screen
+// connection names is in it, or, with no position, that it is gone.
+func (c *Client) CursorOrgCoworkLive(ctx context.Context, org, id, connection string, at []byte) error {
+	screen, err := uuid.Parse(connection)
+	if err != nil {
+		return errorx.Wrap(err, "read the screen's ID", errorx.KindInvalidArgument)
+	}
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	body := platformsdk.CoworkCursor{Connection: screen}
+	if len(at) > 0 {
+		body.At = &at
+	}
+	resp, err := api.PutCoworkCursorWithResponse(ctx, org, id, body)
+	if err != nil {
+		return errorx.Wrap(err, "send the cursor", errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusNoContent {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
 // FollowOrgCoworkLive reads the updates other editors and bots make to
-// a node, handing each to on, and returns once the stream ends: ctx is
+// a node, handing each to on and each place of another screen to cursor,
+// and returns once the stream ends: ctx is
 // done, the platform closed it, or it said nothing for liveIdle. connected
 // is called when the stream is open, before any update. A stream that
 // replays nothing and drops events for a slow reader is made up for by
 // the revision on each update and by CatchUpOrgCoworkLive.
-func (c *Client) FollowOrgCoworkLive(ctx context.Context, org, id string, connected func(), on func(document.LiveSync)) error {
+func (c *Client) FollowOrgCoworkLive(ctx context.Context, org, id string, connected func(), on func(document.LiveSync), cursor func(document.LiveCursor)) error {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return err
@@ -111,13 +147,13 @@ func (c *Client) FollowOrgCoworkLive(ctx context.Context, org, id string, connec
 	connected()
 	idle := time.AfterFunc(liveIdle, cancel)
 	defer idle.Stop()
-	return readLive(resp.Body, func() { idle.Reset(liveIdle) }, on)
+	return readLive(resp.Body, func() { idle.Reset(liveIdle) }, on, cursor)
 }
 
 // readLive reads server-sent events from r: each `update` event's data
-// is a CoworkLiveEvent. alive is called for every line read, comments
+// is a CoworkLiveEvent, and each `cursor` event's a CoworkLiveCursor. alive is called for every line read, comments
 // included. It returns nil where r ends.
-func readLive(r io.Reader, alive func(), on func(document.LiveSync)) error {
+func readLive(r io.Reader, alive func(), on func(document.LiveSync), cursor func(document.LiveCursor)) error {
 	scan := bufio.NewScanner(r)
 	scan.Buffer(make([]byte, 0, 64<<10), 16<<20)
 	var event, data string
@@ -132,6 +168,18 @@ func readLive(r io.Reader, alive func(), on func(document.LiveSync)) error {
 					return errorx.Wrap(err, "read a live update", errorx.KindUnavailable)
 				}
 				on(document.LiveSync{Update: e.Update, Revision: e.Revision})
+			}
+			if event == "cursor" && data != "" {
+				// A place that cannot be read is no reason to lose the
+				// stream the edits come on.
+				var e platformsdk.CoworkLiveCursor
+				if json.Unmarshal([]byte(data), &e) == nil {
+					said := document.LiveCursor{Connection: e.Connection, Person: e.Person, Name: e.Name, Color: e.Color}
+					if e.At != nil {
+						said.At = *e.At
+					}
+					cursor(said)
+				}
 			}
 			event, data = "", ""
 		case strings.HasPrefix(line, ":"):

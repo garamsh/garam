@@ -3,10 +3,10 @@ package disk
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"mime"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -15,11 +15,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
 )
-
-// versionFile is the name of version v's file in a node's history.
-func versionFile(v int) string { return strconv.Itoa(v) + ext }
 
 // writable refuses a node the caller does not change here: a reserved
 // drawer, what is in the trash and what is in the bots' memory, but for
@@ -35,6 +33,9 @@ func writable(n document.Node, reach string) error {
 func (s *Store) Children(_ context.Context, parent string) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	parent, err := document.CleanPath(parent)
 	if err != nil {
 		return nil, err
@@ -57,6 +58,9 @@ func (s *Store) Children(_ context.Context, parent string) ([]document.Node, err
 func (s *Store) Node(_ context.Context, id string) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	return s.find(id)
 }
 
@@ -64,12 +68,20 @@ func (s *Store) Node(_ context.Context, id string) (document.Node, error) {
 func (s *Store) CreateNode(_ context.Context, author string, d document.NodeDraft) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	return s.create(author, d, "")
 }
 
 // create makes a node, in the bots' memory only in the drawer reach;
 // the caller holds the store.
 func (s *Store) create(author string, d document.NodeDraft, reach string) (document.Node, error) {
+	return s.createAs(uuid.NewString(), author, d, reach)
+}
+
+// createAs is create of the node under the identifier id.
+func (s *Store) createAs(id, author string, d document.NodeDraft, reach string) (document.Node, error) {
 	parent, err := document.CleanPath(d.Parent)
 	if err != nil {
 		return document.Node{}, err
@@ -79,6 +91,10 @@ func (s *Store) create(author string, d document.NodeDraft, reach string) (docum
 	}
 	in, err := s.drawerAt(parent)
 	if err != nil {
+		return document.Node{}, err
+	}
+	under, _ := s.idAt(parent)
+	if err := document.CheckServerProperties(d.Properties, d.Drawer, s.sheetOf(under), nil); err != nil {
 		return document.Node{}, err
 	}
 	at := s.now().UTC()
@@ -100,7 +116,7 @@ func (s *Store) create(author string, d document.NodeDraft, reach string) (docum
 		return document.Node{}, document.ErrTaken
 	}
 	n := document.Node{
-		ID: uuid.NewString(), Path: p, Parent: parent, Name: d.Name, Type: d.Type, Body: *d.Body,
+		ID: id, Path: p, Parent: parent, Name: d.Name, Type: d.Type, Body: *d.Body,
 		Properties: d.Properties, Drawer: d.Drawer, Schedule: d.Schedule, Todo: d.Todo, Author: author, Editor: author, Version: 1, CreatedAt: at, ChangedAt: at,
 	}
 	if err := s.write(n); err != nil {
@@ -109,7 +125,6 @@ func (s *Store) create(author string, d document.NodeDraft, reach string) (docum
 	if err := s.keepVersion(n, document.VersionCreate); err != nil {
 		return document.Node{}, err
 	}
-	s.index[n.ID] = p
 	return n, nil
 }
 
@@ -119,6 +134,9 @@ func (s *Store) create(author string, d document.NodeDraft, reach string) (docum
 func (s *Store) ChangeNode(_ context.Context, editor, id string, c document.NodeChange) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	return s.change(editor, id, c, "")
 }
 
@@ -137,6 +155,10 @@ func (s *Store) changeNode(editor string, cur document.Node, c document.NodeChan
 	if err := writable(cur, reach); err != nil {
 		return document.Node{}, err
 	}
+	under, _ := s.idAt(cur.Parent)
+	if err := document.CheckServerProperties(c.Properties, c.Drawer, s.sheetOf(under), cur.Drawer); err != nil {
+		return document.Node{}, err
+	}
 	in, err := s.drawerAt(cur.Parent)
 	if err != nil {
 		return document.Node{}, err
@@ -144,6 +166,11 @@ func (s *Store) changeNode(editor string, cur document.Node, c document.NodeChan
 	old := func(v int) (string, error) {
 		ver, err := s.version(cur.ID, v)
 		return ver.Body, err
+	}
+	// A to-do's fields are written whole, so ones read before the node
+	// changed would undo what changed it, a task's move among them.
+	if c.Todo != nil && c.Version != 0 && c.Version != cur.Version {
+		return document.Node{}, document.ErrConflict
 	}
 	next, err := document.ApplyNode(cur, in, editor, c, old)
 	if err != nil {
@@ -158,11 +185,16 @@ func (s *Store) changeNode(editor string, cur document.Node, c document.NodeChan
 	if err := s.write(next); err != nil {
 		return document.Node{}, err
 	}
+	// Keeping a write of a task can change what it wrote, so the version
+	// and the answer are of the node as it is held.
+	if next, err = s.find(next.ID); err != nil {
+		return document.Node{}, err
+	}
 	if err := s.keepVersion(next, document.VersionEdit); err != nil {
 		return document.Node{}, err
 	}
 	if c.Drawer != nil && next.Type == document.NodeDrawer {
-		if err := s.refit(next.Path, next.Drawer); err != nil {
+		if err := s.refit(next.Path); err != nil {
 			return document.Node{}, err
 		}
 	}
@@ -189,19 +221,29 @@ func (s *Store) roomAt(sc *document.Schedule) error {
 }
 
 // refit keeps, in each child of the drawer at p, the values the
-// drawer's fields hold.
-func (s *Store) refit(p string, d *document.Drawer) error {
-	children, err := s.children(p)
-	if err != nil {
-		return err
+// drawer's properties and the child's own still hold: a property of that
+// ID and kind, and a select's option that is still there.
+func (s *Store) refit(p string) error {
+	id, ok := s.idAt(p)
+	if !ok {
+		return nil
 	}
-	for _, n := range children {
-		kept := d.Fit(n.Properties)
-		if len(kept) == len(n.Properties) {
+	for _, kid := range s.childIDs(id) {
+		child := s.pages[kid]
+		defs := cowork.PageDefinitions(s.sheetOf(id), child.Sheet)
+		kept := map[cowork.PropertyID]json.RawMessage{}
+		for pid, v := range child.Properties {
+			if def, ok := defs[pid]; ok {
+				if _, ok := def.Parse(v); ok {
+					kept[pid] = v
+				}
+			}
+		}
+		if len(kept) == len(child.Properties) {
 			continue
 		}
-		n.Properties = kept
-		if err := s.write(n); err != nil {
+		child.Properties = kept
+		if err := s.put(child); err != nil {
 			return err
 		}
 	}
@@ -264,12 +306,6 @@ func (s *Store) relocate(editor string, cur document.Node, parent, name string, 
 		} else if taken {
 			return document.Node{}, document.ErrTaken
 		}
-		if err := os.Rename(s.file(cur.Path), s.file(to)); err != nil {
-			return document.Node{}, errorx.Wrap(err, "move a node")
-		}
-		if err := os.Rename(s.place(cur.Path), s.place(to)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return document.Node{}, errorx.Wrap(err, "move a node")
-		}
 	}
 	next.Path, next.Parent, next.Name = to, parent, name
 	next.TrashedFrom = trashedFrom
@@ -282,13 +318,16 @@ func (s *Store) relocate(editor string, cur document.Node, parent, name string, 
 	if err := s.keepVersion(next, kind); err != nil {
 		return document.Node{}, err
 	}
-	return next, s.reindex()
+	return s.nodeOf(s.pages[next.ID]), nil
 }
 
 // MoveNode implements document.NodeStore.
 func (s *Store) MoveNode(_ context.Context, editor, id string, m document.NodeMove) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	cur, err := s.find(id)
 	if err != nil {
 		return document.Node{}, err
@@ -326,6 +365,9 @@ func (s *Store) MoveNode(_ context.Context, editor, id string, m document.NodeMo
 func (s *Store) TrashNode(_ context.Context, editor, id string) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	cur, err := s.find(id)
 	if err != nil {
 		return document.Node{}, err
@@ -345,6 +387,9 @@ func (s *Store) TrashNode(_ context.Context, editor, id string) (document.Node, 
 func (s *Store) RestoreNode(_ context.Context, editor, id string) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	cur, err := s.find(id)
 	if err != nil {
 		return document.Node{}, err
@@ -360,6 +405,10 @@ func (s *Store) RestoreNode(_ context.Context, editor, id string) (document.Node
 		if !errorx.IsKind(err, errorx.KindNotFound) && !errors.Is(err, document.ErrNotDrawer) {
 			return document.Node{}, err
 		}
+		parent, in = "", nil
+	}
+	if document.InTrash(parent) {
+		// The drawer it left is in the trash itself: it waits there.
 		parent, in = "", nil
 	}
 	if parent != "" && cur.Type == document.NodeDrawer {
@@ -380,9 +429,12 @@ func (s *Store) RestoreNode(_ context.Context, editor, id string) (document.Node
 
 // PurgeNode implements document.NodeStore: the node's files, what it
 // holds and the history of each go.
-func (s *Store) PurgeNode(_ context.Context, id string) error {
+func (s *Store) PurgeNode(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	cur, err := s.find(id)
 	if err != nil {
 		return err
@@ -390,34 +442,32 @@ func (s *Store) PurgeNode(_ context.Context, id string) error {
 	if cur.Reserved != "" || !document.InTrash(cur.Path) {
 		return document.ErrNotTrashed
 	}
-	return s.remove(cur)
+	return s.remove(ctx, cur)
 }
 
 // version reads version v of the node id. None is ErrUnknownVersion.
 func (s *Store) version(id string, v int) (document.NodeVersion, error) {
-	data, err := os.ReadFile(filepath.Join(s.root, historyDir, id, versionFile(v)))
+	ver, err := s.vault.Version(id, v)
 	if errors.Is(err, fs.ErrNotExist) {
 		return document.NodeVersion{}, document.ErrUnknownVersion
 	}
 	if err != nil {
-		return document.NodeVersion{}, errorx.Wrap(err, "read a version")
-	}
-	h, body, err := decode(data)
-	if err != nil {
 		return document.NodeVersion{}, err
 	}
 	out := document.NodeVersion{
-		Version: h.Version, Kind: h.Kind, Body: body, Properties: h.Properties, Drawer: h.Drawer,
-		Schedule: h.Schedule, Todo: h.Todo, Editor: h.Editor,
+		Version: ver.Version, Kind: ver.Cause, Path: ver.Path, Body: ver.Body,
+		Properties: valuesOf(ver.Properties, ver.ParentSheet), Editor: ver.Editor, At: ver.ChangedAt,
 	}
-	if h.Path != nil {
-		out.Path = *h.Path
+	if typeOf(ver.Page) == document.NodeDrawer {
+		out.Drawer = drawerOf(ver.Page)
 	}
-	if h.At != nil {
-		out.At = *h.At
-	}
-	if out.Properties == nil {
-		out.Properties = document.Properties{}
+	if sc, td := itemsOf(ver.Page); true {
+		if typeOf(ver.Page) == document.NodeSchedule {
+			out.Schedule = sc
+		}
+		if typeOf(ver.Page) == document.NodeTodo {
+			out.Todo = td
+		}
 	}
 	return out, nil
 }
@@ -427,19 +477,18 @@ func (s *Store) version(id string, v int) (document.NodeVersion, error) {
 func (s *Store) Versions(_ context.Context, id string) ([]document.NodeVersion, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	if _, err := s.find(id); err != nil {
 		return nil, err
 	}
-	entries, err := os.ReadDir(filepath.Join(s.root, historyDir, id))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, errorx.Wrap(err, "read a node's history")
+	numbers, err := s.vault.Versions(id)
+	if err != nil {
+		return nil, err
 	}
 	out := []document.NodeVersion{}
-	for _, e := range entries {
-		v, err := strconv.Atoi(strings.TrimSuffix(e.Name(), ext))
-		if err != nil || !strings.HasSuffix(e.Name(), ext) {
-			continue
-		}
+	for _, v := range numbers {
 		ver, err := s.version(id, v)
 		if err != nil {
 			return nil, err
@@ -455,6 +504,9 @@ func (s *Store) Versions(_ context.Context, id string) ([]document.NodeVersion, 
 func (s *Store) Version(_ context.Context, id string, v int) (document.NodeVersion, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.NodeVersion{}, err
+	}
 	if _, err := s.find(id); err != nil {
 		return document.NodeVersion{}, err
 	}
@@ -467,6 +519,9 @@ func (s *Store) Version(_ context.Context, id string, v int) (document.NodeVersi
 func (s *Store) Search(_ context.Context, under, query string) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	under, err := document.CleanPath(under)
 	if err != nil {
 		return nil, err
@@ -508,6 +563,9 @@ func (s *Store) search(under, query string) ([]document.Node, error) {
 func (s *Store) PutFile(_ context.Context, editor, id string, data []byte) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	cur, err := s.find(id)
 	if err != nil {
 		return document.Node{}, err
@@ -521,8 +579,20 @@ func (s *Store) PutFile(_ context.Context, editor, id string, data []byte) (docu
 	if len(data) > document.MaxFileBytes {
 		return document.Node{}, document.ErrFileSize
 	}
-	if err := atomic(s.place(cur.Path), data); err != nil {
+	if err := s.vault.PutFile(cur.ID, data); err != nil {
 		return document.Node{}, err
+	}
+	// The bytes are whole in "<id>.file.cw" again, so the page no longer
+	// names pieces; versions go on naming theirs.
+	if held := s.pages[cur.ID]; held.File != nil {
+		kept := held
+		held.File = nil
+		s.pages[cur.ID] = held
+		defer func() {
+			if p := s.pages[cur.ID]; p.File == nil {
+				s.pages[cur.ID] = kept
+			}
+		}()
 	}
 	media := mime.TypeByExtension(filepath.Ext(cur.Name))
 	if media == "" {
@@ -546,6 +616,9 @@ func (s *Store) PutFile(_ context.Context, editor, id string, data []byte) (docu
 func (s *Store) File(_ context.Context, id string) (document.Node, []byte, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, nil, err
+	}
 	n, err := s.find(id)
 	if err != nil {
 		return document.Node{}, nil, err
@@ -556,12 +629,12 @@ func (s *Store) File(_ context.Context, id string) (document.Node, []byte, error
 	if n.File == nil {
 		return document.Node{}, nil, document.ErrNoFile
 	}
-	data, err := os.ReadFile(s.place(n.Path))
+	data, err := s.wholeFile(s.pages[n.ID])
 	if errors.Is(err, fs.ErrNotExist) {
 		return document.Node{}, nil, document.ErrNoFile
 	}
 	if err != nil {
-		return document.Node{}, nil, errorx.Wrap(err, "read a file node's file")
+		return document.Node{}, nil, err
 	}
 	return n, data, nil
 }
@@ -571,6 +644,9 @@ func (s *Store) File(_ context.Context, id string) (document.Node, []byte, error
 func (s *Store) Tree(_ context.Context) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	out := []document.Node{}
 	err := s.walk("", func(n document.Node) error {
 		if n.Reserved != "" || document.InTrash(n.Path) || document.InMemory(n.Path) {
@@ -602,6 +678,9 @@ func (s *Store) items(t document.NodeType, keep func(document.Node) bool) ([]doc
 func (s *Store) MySchedule(_ context.Context) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	now := s.now()
 	out, err := s.items(document.NodeSchedule, func(n document.Node) bool {
 		if n.Schedule == nil {
@@ -626,6 +705,9 @@ func (s *Store) MySchedule(_ context.Context) ([]document.Node, error) {
 func (s *Store) MyTodos(_ context.Context) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	out, err := s.items(document.NodeTodo, func(n document.Node) bool {
 		return n.Todo != nil && n.Todo.Status != document.TodoDone
 	})
@@ -651,6 +733,9 @@ func (s *Store) MyTodos(_ context.Context) ([]document.Node, error) {
 func (s *Store) RecordRun(_ context.Context, bot, id string, r document.TodoRun) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	cur, err := s.find(id)
 	if err != nil {
 		return document.Node{}, err

@@ -39,6 +39,19 @@ type PluginReport struct {
 	// RestartObserved is the Bot's workspaceRestart once every workspace restarted for it, and zero
 	// before.
 	RestartObserved time.Time
+	// Services says whether the place reaches each service the Bot declares, and is nil where the Bot
+	// declares none or no workspace of it was read (STA-3).
+	Services *ServicesReport
+}
+
+// ServicesReport is the Bot's ServicesAvailable condition as the place read it: the declared services
+// that some workspace of the Bot may not use, and why (STA-3).
+type ServicesReport struct {
+	// Unavailable are the services a workspace may not use, in the order the Bot declares them. Empty,
+	// every declared service is reached.
+	Unavailable []string
+	// ProviderNamed are those of Unavailable whose name a model provider of the cluster has.
+	ProviderNamed []string
 }
 
 // PluginStatusWriter writes what the place read of a Bot's plugins to its status (PLUG-2). A writer
@@ -98,6 +111,10 @@ type pluginBot struct {
 	report   PluginReport
 	// restarted is whether every workspace read so far acted on the Bot's restart word.
 	restarted bool
+	// missing are the declared services a workspace read so far may not use, true for one whose name a
+	// model provider has.
+	missing map[string]bool
+	read    bool
 }
 
 // syncPlugins gives every served Bot's workspaces their plugin list, then writes what the places
@@ -106,7 +123,7 @@ type pluginBot struct {
 func (s *service) syncPlugins(ctx context.Context) {
 	bots := map[string]*pluginBot{}
 	for _, provider := range slices.Sorted(maps.Keys(s.cfg.Places)) {
-		place := s.cfg.Places[provider]
+		place := s.cfg.Places[provider].forPass()
 		host := place.plugins()
 		if host == nil {
 			continue
@@ -117,7 +134,7 @@ func (s *service) syncPlugins(ctx context.Context) {
 			continue
 		}
 		for _, ws := range all {
-			o, ok := s.ownerOf(ws)
+			o, ok := s.ownerOf(ws.Name, ws.Spec.Labels)
 			if !ok || !s.stillServed(ctx, o.bot) {
 				continue
 			}
@@ -137,6 +154,9 @@ func (s *service) syncPlugins(ctx context.Context) {
 				continue
 			}
 			found.add(o.attachment, read)
+			if err := readServices(ctx, found, t); err != nil {
+				log.Warn("the plugin pass cannot read the services a workspace may use", "error", err)
+			}
 		}
 	}
 	if s.cfg.PluginStatus == nil {
@@ -150,6 +170,7 @@ func (s *service) syncPlugins(ctx context.Context) {
 			}
 			return strings.Compare(a.Name, b.Name)
 		})
+		found.report.Services = found.servicesReport()
 		if found.restarted {
 			found.report.RestartObserved = found.declared.WorkspaceRestart.UTC().Truncate(time.Second)
 		}
@@ -168,7 +189,7 @@ func (s *service) pluginBotOf(ctx context.Context, bots map[string]*pluginBot, o
 		return found
 	}
 	declared, exists, err := s.cfg.Bots.Bot(ctx, o.bot)
-	if err != nil || !exists || declared.UID != o.uid {
+	if err != nil || !exists || declared.UID != o.uid || declared.NotFromGaram {
 		return nil
 	}
 	found := &pluginBot{bot: o.bot, uid: o.uid, declared: declared, restarted: !declared.WorkspaceRestart.IsZero()}
@@ -191,4 +212,51 @@ func (b *pluginBot) add(attachment string, read sandboxworkspace.Plugins) {
 	if read.RestartObserved != restartValue(b.declared.WorkspaceRestart) {
 		b.restarted = false
 	}
+}
+
+// readServices takes into the Bot's report which of its declared services the workspace at t may use, and
+// which of the others a model provider's name keeps from it (STA-3).
+func readServices(ctx context.Context, found *pluginBot, t target) error {
+	if len(found.declared.Services) == 0 {
+		return nil
+	}
+	held, err := connected(ctx, t, found.declared)
+	if err != nil {
+		return err
+	}
+	taken, err := t.place.providersNamed(ctx, found.declared)
+	if err != nil {
+		return err
+	}
+	found.read = true
+	for _, service := range found.declared.Services {
+		if _, ok := held[service.Name]; ok {
+			continue
+		}
+		if found.missing == nil {
+			found.missing = map[string]bool{}
+		}
+		found.missing[service.Name] = found.missing[service.Name] || slices.Contains(taken, service.Name)
+	}
+	return nil
+}
+
+// servicesReport is the Bot's ServicesAvailable condition from what its workspaces may use, or nil where
+// the Bot declares no service or none of its workspaces was read.
+func (b *pluginBot) servicesReport() *ServicesReport {
+	if !b.read {
+		return nil
+	}
+	report := &ServicesReport{}
+	for _, service := range b.declared.Services {
+		providerNamed, missing := b.missing[service.Name]
+		if !missing {
+			continue
+		}
+		report.Unavailable = append(report.Unavailable, service.Name)
+		if providerNamed {
+			report.ProviderNamed = append(report.ProviderNamed, service.Name)
+		}
+	}
+	return report
 }

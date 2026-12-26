@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { type Bot } from "./place";
 import { translate } from "./i18n";
-import { clock, stateOf } from "./state";
+import { clock, dayLimitEnds, stateOf } from "./state";
 
 const english = (
   word: Parameters<typeof translate>[1],
@@ -25,14 +25,40 @@ const available = (reason: string, message?: string) =>
     },
   }) as unknown as Bot;
 
-test("a Bot whose accounts are exhausted shows the daemon's message", () => {
-  expect(
+test("a Bot whose accounts all wait says why in the app's words", () => {
+  const says = (message: string) =>
     stateOf(
-      available("AuthExhausted", "auth exhausted, resumes 15:04"),
+      available("AuthExhausted", message),
       english,
       inEnglish,
-    ).sentence,
-  ).toBe("auth exhausted, resumes 15:04");
+      (at) => `the day of ${at}`,
+    ).sentence;
+  expect(says("auth exhausted, resumes 2030-01-02T06:04:00Z")).toBe(
+    "Usage limit reached. Goes on: the day of 2030-01-02T06:04:00Z",
+  );
+  expect(says("auth exhausted, reset unknown")).toBe("Usage limit reached");
+  expect(says("auth expired, the account needs a new sign-in")).toBe(
+    "Sign in again under AI accounts in Settings",
+  );
+  expect(says("auth not confirmed, the engine has not said")).toBe(
+    "The AI is not answering. Checking again",
+  );
+  expect(says("auth exhausted, resumes soon")).toBe(
+    "auth exhausted, resumes soon",
+  );
+});
+
+test("a Bot whose engine is missing or too old says so in the app's words", () => {
+  const says = (message: string) =>
+    stateOf(available("AuthExhausted", message), english, inEnglish).sentence;
+  expect(says("the engine is not installed on this PC")).toBe(
+    "Claude Code isn’t installed on this PC.",
+  );
+  expect(
+    says(
+      "the engine's version on this PC takes no login from a folder of garam's, and has to be updated",
+    ),
+  ).toBe("Claude Code on this PC is too old. Update it to use this bot.");
 });
 
 test("a Bot with exhausted accounts and no message shows a fixed sentence", () => {
@@ -89,4 +115,32 @@ test("a queued Bot says where it waits in its cluster's queue or at its limit", 
   expect(stateOf(available("Queued"), korean, at).sentence).toBe(
     "대기 중: 클러스터의 작업 공간 수 상한에 닿았습니다",
   );
+});
+
+test("a limit of a day begins anew at the next midnight by UTC", () => {
+  const ends = (at: string) => dayLimitEnds(Date.parse(at));
+  expect(ends("2026-12-27T23:59:59+00:00")).toBe("2026-12-28T00:00:00.000Z");
+  expect(ends("2026-12-28T00:00:00+00:00")).toBe("2026-12-29T00:00:00.000Z");
+  expect(ends("2026-12-28T08:30:00+09:00")).toBe("2026-12-28T00:00:00.000Z");
+});
+
+test("a Bot with no tokens of its key left for the day says so, though it works", () => {
+  const spent = (over: Partial<Bot>) =>
+    stateOf(
+      { ...available("Starting"), keySpent: true, ...over } as Bot,
+      english,
+      inEnglish,
+    );
+  const said = {
+    kind: "notReady",
+    sentence: `Today’s limit is used up. Goes on: ${inEnglish(dayLimitEnds())}`,
+  };
+  expect(spent({})).toEqual(said);
+  expect(
+    spent({
+      activity: { current: { summary: "Fees", startedAt: "" } },
+    } as unknown as Partial<Bot>),
+  ).toEqual(said);
+  expect(spent({ stopped: true }).kind).toBe("paused");
+  expect(spent({ keySpent: false }).kind).toBe("starting");
 });

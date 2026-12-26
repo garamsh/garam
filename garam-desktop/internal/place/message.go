@@ -3,9 +3,12 @@ package place
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -19,6 +22,10 @@ const messagesSince = "0.5.0"
 // filesSince is the release that added a message's files (MSG-10,
 // VER-3).
 const filesSince = "0.12.0"
+
+// suggestSince is the release that added a message's suggestion (MSG-14,
+// VER-3).
+const suggestSince = "0.40.0"
 
 // maxBusyWaits is how many times a message is given again after the
 // daemon answered 503 or 429, and maxBusyWait the longest wait between
@@ -35,6 +42,9 @@ var (
 	// given one under before.
 	ErrMessageHeld = errorx.New(errorx.KindAlreadyExists,
 		"the Bot was given a message under that identifier")
+	// ErrMessageNotDone is a message whose task runs.
+	ErrMessageNotDone = errorx.New(errorx.KindFailedPrecondition,
+		"the message's task has not ended")
 	// ErrInvalid is a request the daemon will never admit.
 	ErrInvalid = errorx.New(errorx.KindInvalidArgument,
 		"the daemon refuses the request")
@@ -58,8 +68,10 @@ func newMessage(content string) ([]byte, error) {
 // as a variable, only as a stand-in the PC's egress gateway or the hub
 // puts the value in for (ADR-0324). A daemon before 0.12.0 would drop
 // files, so one is given a message with files not at all:
-// ErrUnsupported. No error names a file's bytes.
-func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, files []v1alpha1.MessageFile) error {
+// ErrUnsupported. No error names a file's bytes. suggest asks for what
+// the person might say next (MSG-14); a daemon before 0.40.0 is not
+// asked.
+func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, files []v1alpha1.MessageFile, suggest bool) error {
 	if len(files) > 0 {
 		if err := v1alpha1.CheckFiles(files); err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -68,7 +80,15 @@ func (c *Client) GiveMessage(ctx context.Context, bot, id, content string, files
 			return err
 		}
 	}
-	body, err := json.Marshal(v1alpha1.NewMessage{Content: content, Files: files})
+	if suggest {
+		switch err := c.requires(ctx, suggestSince); {
+		case errors.Is(err, ErrUnsupported):
+			suggest = false
+		case err != nil:
+			return err
+		}
+	}
+	body, err := json.Marshal(v1alpha1.NewMessage{Content: content, Files: files, Suggest: suggest})
 	if err != nil {
 		return err
 	}
@@ -129,6 +149,44 @@ func (c *Client) TakeMessage(ctx context.Context, bot, id string) error {
 	return err
 }
 
+// forgetSince is the release that removes a message's records (MSG-13,
+// VER-3).
+const forgetSince = "0.32.0"
+
+// ForgetMessages removes what the daemon and the Bot's workspaces keep
+// of the messages ids and their tasks, and answers the engine that keeps
+// a record the daemon cannot remove, empty where nothing is left. One
+// request takes at most v1alpha1.MaxForgotten of them.
+func (c *Client) ForgetMessages(ctx context.Context, bot string, ids []string) (string, error) {
+	if err := c.requires(ctx, forgetSince); err != nil {
+		return "", err
+	}
+	path := objectPath(v1alpha1.KindBot, bot) + "/forget-messages"
+	kept := ""
+	for batch := range slices.Chunk(ids, v1alpha1.MaxForgotten) {
+		body, err := json.Marshal(v1alpha1.ForgetMessages{IDs: batch})
+		if err != nil {
+			return "", fmt.Errorf("write what to forget: %w", err)
+		}
+		a, err := sendBody(ctx, http.MethodPost, path, nil, nil, body)
+		if err != nil {
+			return "", err
+		}
+		switch a.status {
+		case http.StatusNoContent:
+		case http.StatusOK:
+			var forgotten v1alpha1.MessageForgotten
+			if err := json.Unmarshal(a.body, &forgotten); err != nil {
+				return "", fmt.Errorf("read what was forgotten: %w", err)
+			}
+			kept = forgotten.KeptBy
+		default:
+			return "", a.failure(http.MethodPost, path)
+		}
+	}
+	return kept, nil
+}
+
 func (c *Client) message(ctx context.Context, method, bot, id string, body []byte, expect int) (answer, error) {
 	if err := c.requires(ctx, messagesSince); err != nil {
 		return answer{}, err
@@ -142,4 +200,52 @@ func (c *Client) message(ctx context.Context, method, bot, id string, body []byt
 		return answer{}, a.failure(method, path)
 	}
 	return a, nil
+}
+
+// stepsSince is the release that added a message's steps and its stop
+// (STEPS-1, STEPS-4, VER-3).
+const stepsSince = "0.41.0"
+
+// MessageSteps answers the steps of the Bot bot's message id that
+// changed after the revision after, all of them where after is 0, and
+// holds for none (STEPS-1). The read keeps the message's task watched
+// for a while, so a running step's output is reported (STEPS-3). A
+// daemon before 0.41.0 has none: ErrUnsupported.
+func (c *Client) MessageSteps(ctx context.Context, bot, id string, after int64) (v1alpha1.Steps, error) {
+	var steps v1alpha1.Steps
+	if err := c.requires(ctx, stepsSince); err != nil {
+		return steps, err
+	}
+	path := objectPath(v1alpha1.KindBot, bot) + "/messages/" + url.PathEscape(id) + "/steps"
+	query := url.Values{"after": {strconv.FormatInt(after, 10)}, "wait": {"0"}}
+	a, err := sendBody(ctx, http.MethodGet, path, query, nil, nil)
+	if err != nil {
+		return steps, err
+	}
+	if a.status != http.StatusOK {
+		return steps, a.failure(http.MethodGet, path)
+	}
+	if err := json.Unmarshal(a.body, &steps); err != nil {
+		return steps, fmt.Errorf("read the message's steps: %w", err)
+	}
+	return steps, nil
+}
+
+// StopMessage stops the Bot bot's message id: one that waits never
+// begins, and the task of one that runs is ended (STEPS-4). The Bot and
+// its other messages go on. A daemon before 0.41.0 stops none:
+// ErrUnsupported.
+func (c *Client) StopMessage(ctx context.Context, bot, id string) error {
+	if err := c.requires(ctx, stepsSince); err != nil {
+		return err
+	}
+	path := objectPath(v1alpha1.KindBot, bot) + "/messages/" + url.PathEscape(id) + "/stop"
+	a, err := sendBody(ctx, http.MethodPost, path, nil, nil, nil)
+	if err != nil {
+		return err
+	}
+	if a.status != http.StatusOK {
+		return a.failure(http.MethodPost, path)
+	}
+	return nil
 }

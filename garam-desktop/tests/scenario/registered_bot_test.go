@@ -4,22 +4,36 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
+	"net/http"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/bot/api/tasktool"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
@@ -29,30 +43,52 @@ import (
 // it: what the handshake answered, the mail waiting, and what each call
 // was made with.
 type orgServer struct {
+	registeredbot.Platform
+	// seats is what the member is answered, none unless a story sets it.
+	seats []registeredbot.Seat
+
 	mu      sync.Mutex
 	state   registeredbot.State
 	soul    string
-	issued  int
-	token   string
 	waiting []registeredbot.Mail
 	taken   []string
 	replies map[string]string
 	traced  []botaccess.Entry
 	// present is each status the bot told the organization, in order.
 	present []string
-	// bearers is each call made as the bot, with the credential it
-	// presented.
+	// bearers is each call made as a bot, as the organization and slug
+	// it acted for.
 	bearers []string
 	offers  []registeredbot.Offer
 	ended   bool
 	// isolations is each isolation the organization was told, in order.
 	isolations []string
+	// ais is each AI the organization was told, in order.
+	ais []registeredbot.AI
 }
 
 var _ registeredbot.Platform = (*orgServer)(nil)
 
+func (o *orgServer) Seats(context.Context) ([]registeredbot.Seat, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return slices.Clone(o.seats), nil
+}
+
+func (o *orgServer) Move(_ context.Context, _, _, _, _ string, pc registeredbot.PC) (registeredbot.Seat, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.seats[0].PC = &pc
+	return o.seats[0], nil
+}
+
+// The organization keeps none of the bot's memory.
+func (o *orgServer) MemoryPages(context.Context, string, string, string) ([]registeredbot.MemoryPage, error) {
+	return nil, nil
+}
+
 // Board is the platform's products as the bots act on them: each call
-// notes the credential and the organization the bot presented
+// notes the organization the bot acted for
 // (ADR-0275).
 func (o *orgServer) Board(acting account.Acting) bottool.Board {
 	return orgBoard{org: o, acting: acting}
@@ -71,7 +107,7 @@ func (b orgBoard) Products(ctx context.Context, bot string) ([]bottool.Product, 
 	}
 	b.org.mu.Lock()
 	defer b.org.mu.Unlock()
-	b.org.bearers = append(b.org.bearers, "products:"+a.Organization+":"+a.Token)
+	b.org.bearers = append(b.org.bearers, "products:"+a.Organization+":"+a.Slug)
 	return []bottool.Product{{ID: "launch", Name: "Launch", Manager: "grn:acme/iam/user/ada", Organization: a.Organization}}, nil
 }
 
@@ -115,22 +151,23 @@ func (o *orgServer) SetIsolation(_ context.Context, _, _, isolation string) erro
 	return nil
 }
 
-func (o *orgServer) Issue(context.Context, string, string) (string, error) {
+func (o *orgServer) SetAI(_ context.Context, _, _ string, ai registeredbot.AI) (time.Time, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.issued++
-	o.token = "garam_rbt_" + string(rune('a'+o.issued))
-	return o.token, nil
+	o.ais = append(o.ais, ai)
+	return time.Date(2026, 12, 23, 9, len(o.ais), 0, 0, time.UTC), nil
 }
 
-func (o *orgServer) as(token string) {
-	o.bearers = append(o.bearers, token)
+func (o *orgServer) SetLook(context.Context, string, string, participant.Drawn) error { return nil }
+
+func (o *orgServer) as(org, slug string) {
+	o.bearers = append(o.bearers, org+"/"+slug)
 }
 
-func (o *orgServer) Mail(_ context.Context, _, _, token string) ([]registeredbot.Mail, error) {
+func (o *orgServer) Mail(_ context.Context, org, slug string) ([]registeredbot.Mail, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.as(token)
+	o.as(org, slug)
 	var waiting []registeredbot.Mail
 	for _, m := range o.waiting {
 		if !contains(o.taken, m.ID) {
@@ -140,34 +177,34 @@ func (o *orgServer) Mail(_ context.Context, _, _, token string) ([]registeredbot
 	return waiting, nil
 }
 
-func (o *orgServer) Take(_ context.Context, _, _, token, mail string) error {
+func (o *orgServer) Take(_ context.Context, org, slug, mail string) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.as(token)
+	o.as(org, slug)
 	o.taken = append(o.taken, mail)
 	return nil
 }
 
-func (o *orgServer) Reply(_ context.Context, _, _, token, mail, body string) error {
+func (o *orgServer) Reply(_ context.Context, org, slug, mail, body string) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.as(token)
+	o.as(org, slug)
 	o.replies[mail] = body
 	return nil
 }
 
-func (o *orgServer) Access(_ context.Context, _, _, token string, e botaccess.Entry) error {
+func (o *orgServer) Access(_ context.Context, org, slug string, e botaccess.Entry) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.as(token)
+	o.as(org, slug)
 	o.traced = append(o.traced, e)
 	return nil
 }
 
-func (o *orgServer) Present(_ context.Context, _, _, token, status string) error {
+func (o *orgServer) Present(_ context.Context, org, slug, status string) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.as(token)
+	o.as(org, slug)
 	o.present = append(o.present, status)
 	return nil
 }
@@ -246,6 +283,31 @@ func beginRegisteredEnded(t *testing.T, sets ...func(*app.HubParts)) (*story, *o
 	return s, org, ring, notices, ended
 }
 
+func TestRegisteredBot_KeepsItsMemoryOnThisPC(t *testing.T) {
+	cowork, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	s, org, _, _ := beginRegistered(t, func(p *app.HubParts) { p.Cowork = cowork })
+	ctx := t.Context()
+	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, err := s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	bot := list[0].Bot
+	s.serve(t)
+	s.chat(t, bot, "Remember that Acme ships on Fridays.")
+	s.wake(t, bot)
+
+	remembered := s.call(t, bot, bottool.Remember, map[string]string{"name": "Release", "body": "Fridays."})
+	require.False(t, remembered.IsError, "%s", text(t, remembered))
+
+	held, err := cowork.Memory(ctx, bot, "", "")
+	require.NoError(t, err)
+	require.Len(t, held, 1)
+	assert.Equal(t, "Release", held[0].Name)
+}
+
 func TestRegisteredBot_ASecondLocalBotIsSeededWithTheSOULAndTheOwnersBotIsUntouched(t *testing.T) {
 	s, org, ring, _ := beginRegistered(t)
 	ctx := t.Context()
@@ -264,16 +326,14 @@ func TestRegisteredBot_ASecondLocalBotIsSeededWithTheSOULAndTheOwnersBotIsUntouc
 	assert.Equal(t, []registeredbot.Offer{{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "on_this_pc"}}, org.offers,
 		"the organization is handed a name, the SOUL and where it runs")
 
-	t.Run("while the offer waits there is no second bot and no credential", func(t *testing.T) {
+	t.Run("while the offer waits there is no second bot", func(t *testing.T) {
 		require.NoError(t, s.hub.Registered.Sync(ctx))
 		all, err := s.hub.Participants.List(ctx)
 		require.NoError(t, err)
 		assert.Len(t, bots(all), 1)
-		assert.Empty(t, ring.values)
-		assert.Zero(t, org.issued)
 	})
 
-	t.Run("acceptance makes the bot, tags it, and collects the credential once", func(t *testing.T) {
+	t.Run("acceptance makes the bot and tags it, once", func(t *testing.T) {
 		org.state = registeredbot.StateActive
 		require.NoError(t, s.hub.Registered.Sync(ctx))
 		require.NoError(t, s.hub.Registered.Sync(ctx), "syncing again makes nothing twice")
@@ -304,8 +364,7 @@ func TestRegisteredBot_ASecondLocalBotIsSeededWithTheSOULAndTheOwnersBotIsUntouc
 		require.NoError(t, err)
 		assert.Empty(t, showing, "the owner's bot is not shown to it")
 
-		assert.Equal(t, 1, org.issued)
-		assert.Equal(t, secret.Value(org.token), ring.values["registered-bot/"+list[0].ID])
+		assert.Empty(t, ring.values, "no credential is kept")
 		org2, state, ok, err := s.hub.Registered.Standing(ctx, made)
 		require.NoError(t, err)
 		assert.True(t, ok)
@@ -314,7 +373,7 @@ func TestRegisteredBot_ASecondLocalBotIsSeededWithTheSOULAndTheOwnersBotIsUntouc
 	})
 }
 
-func TestRegisteredBot_TheCarrierDeliversMailToItsInboxWithItsOwnCredentialAndCarriesTheReplyBack(t *testing.T) {
+func TestRegisteredBot_TheCarrierDeliversMailToItsInboxAsTheBotAndCarriesTheReplyBack(t *testing.T) {
 	s, org, _, _ := beginRegistered(t)
 	ctx := t.Context()
 	_, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Scout", SOUL: "You scout."})
@@ -340,7 +399,7 @@ func TestRegisteredBot_TheCarrierDeliversMailToItsInboxWithItsOwnCredentialAndCa
 	assert.Contains(t, inbox[0].Body, "Status of the launch?")
 	assert.Equal(t, []string{"m1"}, org.taken)
 	for _, bearer := range org.bearers {
-		assert.Equal(t, org.token, bearer, "the carrier calls as the bot, with its own credential")
+		assert.Equal(t, "acme/reg-1", bearer, "the carrier calls as the bot")
 	}
 	ownersInbox, err := s.hub.Messages.Inbox(ctx, participant.OwnerID)
 	require.NoError(t, err)
@@ -365,20 +424,74 @@ func TestRegisteredBot_TheCarrierDeliversMailToItsInboxWithItsOwnCredentialAndCa
 	assert.Len(t, org.replies, 1)
 }
 
-func TestRegisteredBot_ARunningBotTellsItsOrganizationItIsHereWithItsOwnCredential(t *testing.T) {
+// An automation starts on its schedule alone (ADR-0320 §Errata): mail a
+// registered bot receives, from inside its organization or outside it,
+// waits in its inbox and starts none.
+func TestRegisteredBot_MailStartsNoAutomationAndWaitsInItsInbox(t *testing.T) {
+	s, org, _, _ := beginRegistered(t)
+	ctx := t.Context()
+	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, err := s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	bot := list[0].Bot
+	// The place keeps no login for codex, so the bot runs on an API key
+	// and its automation is not held.
+	_, err = s.hub.Participants.SetEngine(ctx, bot, "codex")
+	require.NoError(t, err)
+	s.serve(t)
+	made, err := s.hub.Automations.Create(ctx, automation.Draft{
+		Spec: automation.Spec{
+			Bot: bot, Schedule: &automation.Schedule{Every: automation.EveryMinutes, Interval: 15}, On: true,
+			When: automation.Condition{Scope: automation.ScopeAnyone},
+		},
+		Instruction: "Check your inbox.",
+	})
+	require.NoError(t, err)
+
+	org.waiting = []registeredbot.Mail{
+		{ID: "m1", Person: "grn:/iam/user/bea", Body: "Status of the launch?", At: time.Now(), Standing: automation.StandingInOrg},
+		{ID: "m2", Person: "grn:/iam/user/cho", Body: "May I buy one?", At: time.Now(), Standing: automation.StandingOutOfOrg},
+	}
+	require.NoError(t, s.hub.Registered.Deliver(ctx))
+
+	s.idle(t, bot)
+	chats, err := s.hub.Messages.Conversation(ctx, participant.OwnerID, bot)
+	require.NoError(t, err)
+	assert.Empty(t, chats, "no message chats an instruction to the bot")
+	held, err := s.hub.Automations.Get(ctx, made.ID)
+	require.NoError(t, err)
+	assert.False(t, held.Status.Held)
+	assert.Nil(t, held.Status.LastFiredAt)
+	inbox, err := s.hub.Messages.Inbox(ctx, bot)
+	require.NoError(t, err)
+	assert.Len(t, inbox, 2, "both wait in the bot's inbox")
+
+	s.clock.advance(16 * time.Minute)
+	require.NoError(t, s.hub.Automations.Fire(ctx))
+	task := s.wake(t, bot)
+	assert.Contains(t, task.content, "Check your inbox.", "its schedule still starts it")
+	assert.NotContains(t, task.content, "Status of the launch?")
+	s.end(t, bot, task.id, "")
+}
+
+func TestRegisteredBot_ARunningBotTellsItsOrganizationItIsHereAsTheBot(t *testing.T) {
 	s, org, _, _ := beginRegistered(t)
 	ctx := t.Context()
 	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
 	require.NoError(t, err)
 
 	require.NoError(t, s.hub.Registered.Present(ctx))
-	assert.Empty(t, org.present, "a registration not yet accepted has no credential and says nothing")
+	assert.Empty(t, org.present, "a registration not yet accepted says nothing")
 
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	require.NoError(t, s.hub.Registered.Present(ctx))
 	assert.Equal(t, []string{"online"}, org.present)
-	assert.Equal(t, org.token, org.bearers[len(org.bearers)-1], "as the bot, with its own credential")
+	assert.Equal(t, "acme/reg-1", org.bearers[len(org.bearers)-1], "as the bot")
 
 	org.state = registeredbot.StateEnded
 	require.NoError(t, s.hub.Registered.Sync(ctx))
@@ -386,8 +499,8 @@ func TestRegisteredBot_ARunningBotTellsItsOrganizationItIsHereWithItsOwnCredenti
 	assert.Len(t, org.present, 1, "an ended registration says nothing more")
 }
 
-func TestRegisteredBot_EndingRemovesTheBotFromThisPCAndItOpensNothing(t *testing.T) {
-	s, org, ring, _, ended := beginRegisteredEnded(t)
+func TestRegisteredBot_EndingStopsTheBotAndLeavesItWithItsOwnerAndItOpensNothing(t *testing.T) {
+	s, org, _, _, ended := beginRegisteredEnded(t)
 	ctx := t.Context()
 	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
 	require.NoError(t, err)
@@ -398,12 +511,12 @@ func TestRegisteredBot_EndingRemovesTheBotFromThisPCAndItOpensNothing(t *testing
 
 	require.NoError(t, s.hub.Registered.End(ctx, list[0].ID))
 	assert.True(t, org.ended)
-	assert.Empty(t, ring.values, "the credential is forgotten")
 	showing, err := s.hub.Organizations.Showing(ctx, bot)
 	require.NoError(t, err)
 	assert.Empty(t, showing, "untagged")
-	_, err = place.New(nil).Describe(ctx, bot)
-	assert.Error(t, err, "the bot is gone from this PC; it never became a personal bot")
+	described, err := place.New(nil).Describe(ctx, bot)
+	require.NoError(t, err, "the bot stays on this PC")
+	assert.True(t, described.Stopped, "and does not run on")
 	assert.Equal(t, []app.EndedNotice{{Organization: "acme", Name: "Scout"}}, *ended, "the owner is told")
 
 	_, state, ok, err := s.hub.Registered.Standing(ctx, bot)
@@ -417,7 +530,7 @@ func TestRegisteredBot_EndingRemovesTheBotFromThisPCAndItOpensNothing(t *testing
 	assert.Empty(t, inbox, "an ended registration is carried no mail")
 }
 
-func TestRegisteredBot_AnEndThatCouldNotFinishIsFinishedAndTheOwnerIsToldOnce(t *testing.T) {
+func TestRegisteredBot_AnEndSyncedAgainIsFinishedOnceAndTheOwnerIsToldOnce(t *testing.T) {
 	s, org, ring, _, ended := beginRegisteredEnded(t)
 	ctx := t.Context()
 	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
@@ -426,34 +539,24 @@ func TestRegisteredBot_AnEndThatCouldNotFinishIsFinishedAndTheOwnerIsToldOnce(t 
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	list, _ := s.hub.Registered.List(ctx)
 	bot := list[0].Bot
-	require.Len(t, ring.values, 1, "the credential is in the keyring under the registration's reference")
-	_, held := ring.values["registered-bot/"+list[0].ID]
-	require.True(t, held)
+	assert.Empty(t, ring.values, "the keyring holds nothing for the registration")
 
-	ring.failDeletes = 1
-	require.Error(t, s.hub.Registered.End(ctx, list[0].ID), "the keyring could not forget the credential")
-	assert.Empty(t, *ended, "the bot is still here, so nothing is told yet")
-	_, state, _, err := s.hub.Registered.Standing(ctx, bot)
-	require.NoError(t, err)
-	assert.Equal(t, registeredbot.StateEnded, state, "it has no standing meanwhile")
-
+	require.NoError(t, s.hub.Registered.End(ctx, list[0].ID))
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	require.NoError(t, s.hub.Registered.Sync(ctx), "finished once")
-	assert.Empty(t, ring.values, "the credential is deleted from the keyring")
 	_, err = place.New(nil).Describe(ctx, bot)
-	assert.Error(t, err, "the bot is removed")
+	require.NoError(t, err, "the bot stays")
 	assert.Equal(t, []app.EndedNotice{{Organization: "acme", Name: "Scout"}}, *ended, "the owner is told, once")
 }
 
 func TestRegisteredBot_EndingAnOfferNoBotWasMadeFromHasNothingToRemove(t *testing.T) {
-	s, org, ring, _, ended := beginRegisteredEnded(t)
+	s, org, _, _, ended := beginRegisteredEnded(t)
 	ctx := t.Context()
 	reg, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
 	require.NoError(t, err)
 
-	require.NoError(t, s.hub.Registered.End(ctx, reg.ID), "no credential was issued and no bot made, and that is no failure")
+	require.NoError(t, s.hub.Registered.End(ctx, reg.ID), "no bot was made, and that is no failure")
 	assert.True(t, org.ended)
-	assert.Empty(t, ring.values)
 	all, err := s.hub.Participants.List(ctx)
 	require.NoError(t, err)
 	assert.Empty(t, bots(all))
@@ -482,6 +585,36 @@ func TestRegisteredBot_TheOrganizationIsToldWhenTheBotsIsolationChangesAndNotAga
 	assert.Equal(t, []string{"on_this_pc"}, org.isolations, "told once, when it changed")
 }
 
+func TestRegisteredBot_TheOrganizationIsToldWhichAIRunsTheBotAndAgainWhenItChanges(t *testing.T) {
+	s, org, _, _ := beginRegistered(t)
+	ctx := t.Context()
+	s.serve(t)
+	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "on_this_pc"})
+	require.NoError(t, err)
+	assert.Empty(t, org.ais, "an offer no bot was made from runs on nothing")
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	assert.Equal(t, []registeredbot.AI{{Engine: "claude-code", Company: "Anthropic"}}, org.ais,
+		"told once, and the model is the engine's own")
+
+	list, err := s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	_, err = s.hub.Participants.SetModel(ctx, list[0].Bot, "claude-opus-5-5")
+	require.NoError(t, err)
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+
+	now := registeredbot.AI{Engine: "claude-code", Company: "Anthropic", Model: "claude-opus-5-5"}
+	require.Len(t, org.ais, 2, "told once more, when it changed")
+	assert.Equal(t, now, org.ais[1])
+	list, err = s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, now, list[0].AI, "and kept as what the organization knows")
+	assert.True(t, time.Date(2026, 12, 23, 9, 2, 0, 0, time.UTC).Equal(list[0].AIToldAt), "with when garam says it was told")
+}
+
 func TestRegisteredBot_TheOrganizationEndingItIsReadOnTheNextSync(t *testing.T) {
 	s, org, _, _, ended := beginRegisteredEnded(t)
 	ctx := t.Context()
@@ -497,8 +630,9 @@ func TestRegisteredBot_TheOrganizationEndingItIsReadOnTheNextSync(t *testing.T) 
 	assert.Equal(t, registeredbot.StateEnded, list[0].State)
 	showing, _ := s.hub.Organizations.Showing(ctx, bot)
 	assert.Empty(t, showing)
-	_, err = place.New(nil).Describe(ctx, bot)
-	assert.Error(t, err, "removed from this PC")
+	described, err := place.New(nil).Describe(ctx, bot)
+	require.NoError(t, err, "the bot stays on this PC")
+	assert.True(t, described.Stopped)
 	assert.Len(t, *ended, 1)
 }
 
@@ -523,7 +657,7 @@ func TestAccess_EveryOpenOfAnotherBotIsWrittenAndTheOrganizationReadsThoseOfItsB
 		assert.Equal(t, botaccess.SubjectOwner, record[0].Subject)
 		assert.Equal(t, botaccess.TargetChat, record[0].Target)
 		require.Len(t, org.traced, 1)
-		assert.Equal(t, org.token, org.bearers[len(org.bearers)-1], "told with the bot's credential")
+		assert.Equal(t, "acme/reg-1", org.bearers[len(org.bearers)-1], "told as the bot")
 	})
 
 	t.Run("a personal bot's mail to it is a mailbox open, with a notice on the screen", func(t *testing.T) {
@@ -577,7 +711,7 @@ func bots(all []participant.Participant) []participant.Participant {
 }
 
 func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndTheBoardAsItself(t *testing.T) {
-	cowork, err := disk.Open(filepath.Join(t.TempDir(), "cowork"), time.Now)
+	cowork, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	s, org, _, _ := beginRegistered(t, func(p *app.HubParts) { p.Cowork = cowork })
 	ctx := t.Context()
@@ -614,16 +748,21 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndThe
 	task = s.wake(t, bot)
 	assert.ElementsMatch(t, []string{
 		bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail,
+		bottool.ListContacts, bottool.FindContacts,
 		bottool.ListProducts, bottool.ReadProduct, bottool.ListItems, bottool.ReadItem,
 		bottool.CreateItem, bottool.ChangeItem, bottool.HandOnItem, bottool.FinishItem,
 		bottool.PlaceOrder, bottool.ListOrders, bottool.ReadOrder, bottool.ListAppConnections,
 		bottool.FindInCowork, bottool.ReadNode, bottool.CreatePage, bottool.EditNode,
-		bottool.ScheduleMeeting, bottool.AddTodo, bottool.AssignTodo, bottool.FinishTodo,
+		bottool.ScheduleMeeting, tasktool.ListTasks, tasktool.ReadTask, tasktool.GiveTask, tasktool.TakeTask,
+		tasktool.UpdateTask, tasktool.AskAboutTask, tasktool.AnswerTask, tasktool.ReturnTask, tasktool.FinishTask,
 		bottool.WriteMeetingNotes, bottool.PostInRoom, bottool.Recall, bottool.ReadMemory,
 		bottool.Remember, bottool.ReviseMemory, bottool.Forget,
-	}, s.listed(t, bot), "the daemon advertises the registered bot the messaging tools, the board's and the Cowork's")
+		bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation, bottool.MarkNoticesRead,
+		hubtool.NameWork, hubtool.AskInChat, hubtool.ListSkills, hubtool.ReadSkill,
+	}, s.listed(t, bot), "the daemon advertises the registered bot the messaging tools, the board's, the Cowork's "+
+		"the one that names its work and the two that read its organization's skills")
 	assert.Contains(t, s.listed(t, helper.ID), bottool.ListDocuments, "and the personal bot all")
-	assert.NotContains(t, s.listed(t, helper.ID), bottool.ListProducts, "but none of the board's, which it has no credential for")
+	assert.NotContains(t, s.listed(t, helper.ID), bottool.ListProducts, "but none of the board's, which it is not registered for")
 	for name, arguments := range map[string]map[string]string{
 		bottool.ListDocuments:   {},
 		bottool.ReadDocument:    {"id": doc.ID},
@@ -644,11 +783,11 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndThe
 	require.False(t, products.IsError, text(t, products))
 	assert.Contains(t, text(t, products), `"id":"launch"`)
 	org.mu.Lock()
-	assert.Contains(t, org.bearers, "products:acme:"+org.token, "the board was asked as the bot, with its own credential")
+	assert.Contains(t, org.bearers, "products:acme:reg-1", "the board was asked as the bot")
 	org.mu.Unlock()
 	refused, err := s.daemon.CallTool(ctx, helper.ID, bottool.Entry, bottool.ListProducts, []byte(`{}`))
 	require.NoError(t, err)
-	assert.NotNil(t, refused.RPCError, "a personal bot has no credential to reach the board with")
+	assert.NotNil(t, refused.RPCError, "a personal bot is no registered bot to reach the board as")
 	lost := s.call(t, bot, bottool.FindInCowork, map[string]string{"query": "Private page"})
 	assert.True(t, lost.IsError, "the registered bot finds the owner's private page: %s", text(t, lost))
 	assert.NotContains(t, text(t, lost), page.Name)
@@ -664,6 +803,13 @@ type breakable struct {
 	broken bool
 }
 
+func (b *breakable) Unnarrow(ctx context.Context, name string) error {
+	if b.broken {
+		return errors.New("the daemon is busy")
+	}
+	return b.EgressPlace.Unnarrow(ctx, name)
+}
+
 func (b *breakable) NarrowEgress(ctx context.Context, name string, denied []string) error {
 	if b.broken {
 		return errors.New("the daemon is busy")
@@ -671,10 +817,11 @@ func (b *breakable) NarrowEgress(ctx context.Context, name string, denied []stri
 	return b.EgressPlace.NarrowEgress(ctx, name, denied)
 }
 
-// TestRegisteredBot_IsContainedBeforeItsCredentialIsIssued holds bot ADR
-// 0083: where a bot made on acceptance cannot be contained, no credential
-// is issued, so the carrier takes it no mail, until it can.
-func TestRegisteredBot_IsContainedBeforeItsCredentialIsIssued(t *testing.T) {
+// TestRegisteredBot_IsContainedBeforeItIsActive holds bot ADR 0083: a
+// bot made on acceptance that cannot be contained is kept and not
+// active, so the carrier takes it no mail and it opens nothing, until
+// the next sync contains it.
+func TestRegisteredBot_IsContainedBeforeItIsActive(t *testing.T) {
 	egress := &breakable{EgressPlace: place.New(nil), broken: true}
 	org := &orgServer{replies: map[string]string{}}
 	ring := &keyring{values: map[string]secret.Value{}}
@@ -686,10 +833,237 @@ func TestRegisteredBot_IsContainedBeforeItsCredentialIsIssued(t *testing.T) {
 	org.state = registeredbot.StateActive
 
 	require.Error(t, s.hub.Registered.Sync(ctx), "the bot cannot be contained")
-	assert.Zero(t, org.issued, "so no credential is issued")
-	assert.Empty(t, ring.values)
+	list, err := s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	bot := list[0].Bot
+	require.NotEmpty(t, bot, "the bot is kept")
+	assert.NotEqual(t, registeredbot.StateActive, list[0].State)
+	_, state, found, err := s.hub.Registered.Standing(ctx, bot)
+	require.NoError(t, err)
+	assert.True(t, found, "it is already an organization's, and not one of the owner's personal bots")
+	assert.NotEqual(t, registeredbot.StateActive, state)
+	org.waiting = []registeredbot.Mail{{ID: "m1", Person: "grn:/iam/user/bea", Body: "Hello?"}}
+	require.NoError(t, s.hub.Registered.Deliver(ctx))
+	inbox, err := s.hub.Messages.Inbox(ctx, bot)
+	require.NoError(t, err)
+	assert.Empty(t, inbox, "no mail is carried to it")
+	assert.Empty(t, org.taken)
 
 	egress.broken = false
 	require.NoError(t, s.hub.Registered.Sync(ctx))
-	assert.Equal(t, 1, org.issued, "and it is issued once it can")
+	list, err = s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	assert.Equal(t, bot, list[0].Bot, "the same bot, not a second")
+	assert.Equal(t, registeredbot.StateActive, list[0].State)
+	all, err := s.hub.Participants.List(ctx)
+	require.NoError(t, err)
+	assert.Len(t, bots(all), 1)
+}
+
+// placed answers the Bot name as the daemon holds it.
+func placed(t *testing.T, name string) declared.Bot {
+	t.Helper()
+	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", v1alpha1.SocketPath())
+	}}}
+	response, err := client.Get("http://daemon" + v1alpha1.Prefix + "/objects/Bot/" + name)
+	require.NoError(t, err)
+	defer func() { _ = response.Body.Close() }()
+	var entry v1alpha1.Entry
+	require.NoError(t, json.NewDecoder(response.Body).Decode(&entry))
+	var bot declared.Bot
+	require.NoError(t, json.Unmarshal(entry.Object, &bot))
+	return bot
+}
+
+// deciding answers every check as denied, after asked ran.
+type deciding struct {
+	orgpolicy.Service
+	asked func()
+}
+
+func (d deciding) View(_ context.Context, _ string, checks []orgpolicy.Check) (orgpolicy.View, error) {
+	d.asked()
+	o := orgpolicy.Organization{ID: "acme"}
+	for _, c := range checks {
+		o.Decisions = append(o.Decisions, orgpolicy.Verdict{Check: c, Known: true})
+	}
+	return orgpolicy.View{Organizations: []orgpolicy.Organization{o}}, nil
+}
+
+// narrowings is what a Bot holds of an organization's narrowing.
+func narrowings(bot declared.Bot) []string {
+	held := []string{}
+	for _, name := range []string{v1alpha1.ForbidAnnotation, place.AnnotationDeclaredEgress, place.AnnotationDeclaredScreenEgress} {
+		if _, ok := bot.Annotations[name]; ok {
+			held = append(held, name)
+		}
+	}
+	return held
+}
+
+// registeredScout is a story with one active registered bot, the bot
+// and its registration.
+func registeredScout(t *testing.T, sets ...func(*app.HubParts)) (*story, *orgServer, registeredbot.Registration) {
+	t.Helper()
+	s, org, _, _ := beginRegistered(t, sets...)
+	_, err := s.hub.Registered.Request(t.Context(), "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(t.Context()))
+	list, err := s.hub.Registered.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	return s, org, list[0]
+}
+
+func TestRegisteredBot_EndingLiftsWhatTheOrganizationNarrowedAndForbade(t *testing.T) {
+	s, _, reg := registeredScout(t)
+	ctx := t.Context()
+	require.NoError(t, app.NewEgressNarrower(s.hub.Registered, deciding{asked: func() {}}, place.New(nil)).Narrow(ctx))
+	before := placed(t, reg.Bot)
+	require.Contains(t, narrowings(before), v1alpha1.ForbidAnnotation)
+	require.Contains(t, narrowings(before), place.AnnotationDeclaredEgress)
+	require.Empty(t, before.Spec.Permissions.Egress)
+
+	require.NoError(t, s.hub.Registered.End(ctx, reg.ID))
+
+	after := placed(t, reg.Bot)
+	assert.Empty(t, narrowings(after))
+	assert.NotEmpty(t, after.Spec.Permissions.Egress, "the hosts it was made with are declared again")
+	assert.Equal(t, before.Spec.Persona, after.Spec.Persona, "it stays the bot it was")
+}
+
+func TestRegisteredBot_ANarrowingThatFinishesAfterTheEndIsLiftedByTheNextRound(t *testing.T) {
+	s, _, reg := registeredScout(t)
+	ctx := t.Context()
+	var once sync.Once
+	narrower := app.NewEgressNarrower(s.hub.Registered, deciding{asked: func() {
+		once.Do(func() { require.NoError(t, s.hub.Registered.End(ctx, reg.ID)) })
+	}}, place.New(nil))
+
+	require.NoError(t, narrower.Narrow(ctx))
+	require.NotEmpty(t, narrowings(placed(t, reg.Bot)), "the narrowing was written after the end")
+	require.NoError(t, narrower.Narrow(ctx))
+
+	after := placed(t, reg.Bot)
+	assert.Empty(t, narrowings(after))
+	assert.NotEmpty(t, after.Spec.Permissions.Egress)
+	described, err := place.New(nil).Describe(ctx, reg.Bot)
+	require.NoError(t, err)
+	assert.True(t, described.Stopped)
+}
+
+func TestRegisteredBot_ABotItsOwnerStartedAgainRunsOnWhileTheEndIsRepeated(t *testing.T) {
+	egress := &breakable{EgressPlace: place.New(nil)}
+	s, _, reg := registeredScout(t, func(p *app.HubParts) { p.Egress = egress })
+	ctx := t.Context()
+	egress.broken = true
+	require.Error(t, s.hub.Registered.End(ctx, reg.ID))
+	described, err := place.New(nil).Describe(ctx, reg.Bot)
+	require.NoError(t, err)
+	require.True(t, described.Stopped)
+	_, err = place.New(nil).Start(ctx, reg.Bot)
+	require.NoError(t, err)
+
+	require.Error(t, s.hub.Registered.Sync(ctx))
+	described, err = place.New(nil).Describe(ctx, reg.Bot)
+	require.NoError(t, err)
+	assert.False(t, described.Stopped, "the bot is not stopped again")
+
+	egress.broken = false
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	described, err = place.New(nil).Describe(ctx, reg.Bot)
+	require.NoError(t, err)
+	assert.False(t, described.Stopped)
+	assert.Empty(t, narrowings(placed(t, reg.Bot)))
+}
+
+// A bot registered before seats may hold what its owner gave it, which
+// the app takes back and keeps telling them (ADR-0394 decision 7).
+func TestRegisteredBot_TheOwnersConnectorsAndSecretsAreTakenFromItAndTheOwnersBotKeepsThem(t *testing.T) {
+	s, org, _, _ := beginRegistered(t)
+	ctx := t.Context()
+	helper, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Helper", SOUL: "You help."})
+	require.NoError(t, err)
+	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
+	require.NoError(t, err)
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	list, err := s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	bot := list[0].Bot
+	notes, err := s.hub.Connectors.Add(ctx, connectors.NewConnector{Name: "Notes", ServerURL: s.connector.URL})
+	require.NoError(t, err)
+	stored, err := s.hub.Secrets.Add(ctx, secret.NewSecret{Name: "Key", Value: "v4lue", Sites: []string{"example.com"}})
+	require.NoError(t, err)
+	require.NoError(t, s.hub.Connectors.Give(ctx, notes.ID, helper.ID))
+	require.NoError(t, s.hub.Secrets.Give(ctx, stored.ID, helper.ID))
+	// The hub gives a registered bot none, so the grants it held from
+	// before are written where they are kept.
+	for action, resource := range map[permission.Action]string{
+		permission.ActionToolCall: notes.ID, permission.ActionSecretUse: stored.ID,
+	} {
+		require.NoError(t, permissionsqlite.New(s.db).AddGrant(ctx, permission.Grant{Principal: bot, Action: action, Resource: resource}))
+	}
+
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+
+	connected, err := s.hub.Connectors.List(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []string{helper.ID}, connected[0].Bots)
+	secrets, err := s.hub.Secrets.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, secrets[0].Uses, 1)
+	assert.Equal(t, helper.ID, secrets[0].Uses[0].Bot)
+	list, err = s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []registeredbot.Given{
+		{Kind: registeredbot.GivenConnector, ID: notes.ID, Name: "Notes"},
+		{Kind: registeredbot.GivenSecret, ID: stored.ID, Name: "Key"},
+	}, list[0].Withheld)
+
+	require.NoError(t, s.hub.Registered.SeenWithheld(ctx, list[0].ID, list[0].Withheld[:1]))
+	list, err = s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	assert.Len(t, list[0].Withheld, 1, "what was not on the screen is still to be told")
+}
+
+// developing is the daemon run with no sandbox where on says so.
+type developing struct {
+	app.SeatPlace
+	on *bool
+}
+
+func (d developing) Daemon(ctx context.Context) (place.DaemonStatus, error) {
+	status, err := d.SeatPlace.Daemon(ctx)
+	status.DeveloperModeKnown, status.DeveloperMode = true, *d.on
+	return status, err
+}
+
+func TestRegisteredBot_ASeatsBotIsNotStartedInDeveloperMode(t *testing.T) {
+	var daemon *place.Client
+	on := false
+	s, org, _, _ := beginRegistered(t, func(p *app.HubParts) {
+		daemon = p.Daemon
+		p.Seats = developing{SeatPlace: p.Daemon, on: &on}
+	})
+	ctx := t.Context()
+	org.seats = []registeredbot.Seat{{
+		Organization: "acme", ID: "s1", Slug: "bot-s1", State: registeredbot.SeatFilled,
+		Terms: registeredbot.Terms{Version: 1, Name: "Reviewer", Instructions: "You review."},
+	}}
+	require.NoError(t, s.hub.Registered.Bring(ctx, "acme", "s1", registeredbot.Choice{Engine: "claude-code"}))
+	views, err := s.hub.Registered.Seats(ctx)
+	require.NoError(t, err)
+	require.NotEmpty(t, views[0].Bot)
+
+	on = true
+	_, err = daemon.Start(ctx, views[0].Bot)
+	assert.ErrorIs(t, err, registeredbot.ErrDeveloperMode)
+	on = false
+	_, err = daemon.Start(ctx, views[0].Bot)
+	assert.NoError(t, err)
 }

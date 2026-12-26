@@ -6,7 +6,7 @@ This directory is a Go module of its own, so a consumer imports an interface wit
 
 | Interface | Directory | Versions |
 |---|---|---|
-| 1. Declaration spec: Bot, Workspace, WorkspaceClass, BotPool | `declaration/` | `v1alpha1` |
+| 1. Declaration spec: Bot, Workspace | `declaration/` | `v1alpha1` |
 | 2. Agent: the protocol between a bot's process and the adapter running its harness in the workspace | `agent/` | `v1alpha1` |
 | 3. Workspace provider: the driver a program at an execution place makes and reaches workspaces through | `workspace/` | `v1alpha1` |
 | 4. Control connection protocol: between garam's connection service and the connector a user's cluster runs | `cluster-connection/` | `v1alpha1`; `v1alpha2` adds the live channel |
@@ -18,4 +18,6 @@ This directory is a Go module of its own, so a consumer imports an interface wit
 | 12. Daemon local API: how a program on the same computer reads and drives `garam-bot daemon`'s place, over a Unix socket (ADR 0053) | `daemon/` | `v1alpha1` |
 
 `publicaddr/` is no interface and states no requirement: it is the function that decides whether an address is a public destination, which implementations of interface 3's NET-1 and interface 8's SEC-4 in garam-bot decide it with.
+
+`tasktool/` is no interface and states no requirement either: it is the task tools a bot is served (garam ADR-0377 decision 13), their names, schemas, calls and the form of their answers, which each program that serves a bot its tools calls with the tasks of its own Cowork. `hubtool/` is the same for the tools beside them, for messages, the Cowork, comments and a bot's memory, with the words a refusal is told in (garam ADR-0389).
 

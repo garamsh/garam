@@ -119,6 +119,8 @@ type garam struct {
 	// tamper, where set, changes the key set garam publishes before it is served.
 	tamper  func(*jose.JSONWebKeySet)
 	arrived chan struct{}
+	// chat is the bot's chat, as pollBotChat and replyBotChat serve it.
+	chat chatFake
 }
 
 // hangUp is a scripted answer that closes the connection with none.
@@ -132,6 +134,10 @@ func startGaram(t *testing.T, now func() time.Time) *garam {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /message-signing-keys", g.keys)
 	mux.HandleFunc("POST /bots/{bot}/mailbox", g.poll)
+	mux.HandleFunc("POST /bots/{bot}/chat", g.chatPoll)
+	mux.HandleFunc("POST /bots/{bot}/chat/turns/{turn}/reply", g.chatReply)
+	mux.HandleFunc("GET /bots/{bot}/chat/forgets", g.chatForgets)
+	mux.HandleFunc("DELETE /bots/{bot}/chat/forgets/{conversation}", g.chatForgotten)
 	mux.HandleFunc("/elsewhere", func(w http.ResponseWriter, r *http.Request) {
 		g.mu.Lock()
 		g.redirected = append(g.redirected, r.Header.Get("Authorization"))
@@ -308,7 +314,7 @@ func (g *garam) authorized(r *http.Request) bool {
 		return false
 	}
 	digest := sha256.Sum256([]byte(botToken))
-	return claims.HTM == http.MethodPost && claims.HTU == garamOrigin+r.URL.EscapedPath() && claims.JTI != "" &&
+	return claims.HTM == r.Method && claims.HTU == garamOrigin+r.URL.EscapedPath() && claims.JTI != "" &&
 		claims.ATH == base64.RawURLEncoding.EncodeToString(digest[:]) && claims.IAT > 0
 }
 

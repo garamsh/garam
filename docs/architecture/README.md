@@ -263,32 +263,52 @@ workflows that build and test them (ADR-0334).
 
 - `.github/workflows/ci.yml` and `.github/workflows/bot-ci.yml`
   trigger on `pull_request` into `main`, `dev` or a `goal/**` branch
-  and on nothing else. `.github/workflows/release.yml` triggers on a
+  and on nothing else. `.github/workflows/cache.yml` triggers on a
+  push to `dev`, and on a pull request into `dev` that changes the
+  caching itself, and `.github/workflows/dev-packages.yml` on a push to
+  `dev`. `.github/workflows/release.yml` triggers on a
   `v*` tag (ADR-0039); `bot-release.yml` on a `bot/v*` tag and
   `operator-release.yml` on a `bot/operator/v*` tag.
-  `operator-checks.yml` and `operator-test-e2e.yml` run only when
-  another workflow calls them. `dev` is the default branch, and every
+  `operator-checks.yml` runs only when
+  another workflow calls it. `operator-connector-e2e.yml`, the
+  connector chart's end-to-end run, triggers by hand and on a pull
+  request into the same branches that changes what it covers, a draft
+  included; no required check needs it, and a connector release does
+  (`bot/operator/docs/architecture/integration.md`). `dev` is the default branch, and every
   pull request but the promotion pull request targets it
   (`docs/convention/git.md` §Promotion).
 - **A pull request runs the modules it can affect, and one check
   reports them (#1661).** `ci.yml`'s `changes` job runs
   `make affected` against the pull request's base, which prints each
   module it selects with its reason: changed, depending on a changed
-  one, or a root file changed (`tooling/ci/affected.sh`, over the
-  table `tooling/ci/modules`). One `ci (<module>)` job runs
-  `make -C <module> ci` for each selected module, and
-  `desktop-package` and `bundle-package` build and install-test the
-  packages when `garam-desktop` is selected. `ci-ok` needs all of them
-  and fails when one failed, was cancelled, or was skipped while
-  modules were selected for it. A promotion into `main` selects every
-  module. Requiring `ci-ok` is a repository setting and so the
-  account owner's.
+  one, a root file changed, or a file it does not know changed
+  (`tooling/ci/affected.sh`, over the table `tooling/ci/modules`). One
+  `ci (…)` job runs garam-desktop's gate and one the other selected
+  modules', which are shorter than a job's setup, and `packages` builds
+  and install-tests the packages (`make packages-check`) unless the change holds only documents, tests and test
+  data, which the same script judges. `ci-ok` needs all of them and
+  fails when one failed, was cancelled, or was skipped while selected. A promotion into `main`
+  selects every module and packages, and
+  `.github/workflows/dev-packages.yml` packages after every push to
+  `dev`. `bot-ci.yml` selects by path and ends in `bot-ok` the same
+  way; its two suites too short for a runner each, the ACP engines and
+  the privileged Exec cases, share `engines-privileged`
+  (`make -k test-acp-engines test-privileged-container`). A draft runs
+  none of these jobs, or `cache.yml`'s: `ci-ok` and `bot-ok` alone run
+  on it and fail, and marking it ready for review runs the checks on
+  the same head. Requiring `ci-ok` is a repository
+  setting and so the account owner's
+  ([ADR-0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)).
+- **Caches are saved on `dev` and restored elsewhere (ADR-0392).**
+  `.github/workflows/cache.yml` runs on a push to `dev` and saves the
+  Go caches and the pnpm store that `ci.yml` and `bot-ci.yml` restore.
+  `tooling/ci/cache-key.sh` names their folders and keys.
 - **A superseded run is cancelled; a release run is not.** `ci.yml` and
   `bot-ci.yml` each declare a concurrency group keyed on
-  `github.workflow` and `github.ref` — under their one trigger that ref
-  is the pull request's merge ref, one value per pull request — with
+  `github.workflow` and the pull request's number, with
   `cancel-in-progress`, so a push that replaces a head stops the run
-  reading the old one. `release.yml` declares none, and the absence is
+  reading the old one, and so does closing or merging the pull request
+  (`ci-closed.yml`, `bot-ci-closed.yml`), whose run takes no runner. `release.yml` declares none, and the absence is
   what enforces it: a group cancels a pending run of that group when a
   newer one queues behind it, whichever way `cancel-in-progress` is
   set, so a group there could leave a release tag publishing nothing
@@ -296,7 +316,7 @@ workflows that build and test them (ADR-0334).
   half-published with the next version as the only repair (ADR-0039
   §Consequences).
 - **The package-install tests pull their base images from
-  `mirror.gcr.io`.** `desktop-package` and `bundle-package` run
+  `mirror.gcr.io`.** `packages` runs
   `test-package-arch` and `test-packages` (ADR-0217), installing the
   built packages in unprivileged Arch, Debian and Fedora containers
   whose images — Docker's official `archlinux:base`,
@@ -362,7 +382,7 @@ Responsibility documents:
   through the egress gateway's LLM listener, with no model gateway of
   garam's own, `ai.garam.sh` retired, and what garam does about models
 - [workspace.md](./workspace.md) — the workspace a bot runs in,
-  its WorkspaceClass and BotPool resources, the declaration paths,
+  its size, the declaration paths,
   and how a workspace reaches models; not yet built
 - [ui-words.md](./ui-words.md) — the words the desktop and the console
   show for what the code calls by other names; built in part
@@ -373,7 +393,18 @@ Responsibility documents:
 - [desktop-hub.md](./desktop-hub.md) — the desktop app's local hub:
   participants, a bot's creation, chat, mail and the permission check,
   products, connectors, automations, documents and the organizations
-  a PC joined; not yet built
+  of the signed-in account; not yet built
+- [desktop-update.md](./desktop-update.md) — how an installed garam
+  moves to a newer version while its bots go on working: each bot's
+  runner, the versions on disk and their launcher, what is checked, and
+  how a version that does not start is undone
+- [screen-targets.md](./screen-targets.md) — how a bot works a
+  browser, a phone or a desktop through the `screen` tools, who
+  watches, takes over and stops it, and what each placement needs;
+  not yet built
+- [shared-screens.md](./shared-screens.md) — the screens the desktop
+  and the web console both draw: one drawing in `lib/design`, a port and
+  words from each app, and which screens are shared; built in part
 
 ADRs:
 
@@ -489,7 +520,7 @@ ADRs:
   superseded by 0100
 - [0041](./adr/0041-a-password-is-garams-own-credential-verified-by-argon2id.md)
   — a password is garam's own credential, verified by Argon2id and
-  minted by an invitation; server-side
+  minted by an invitation; superseded in part by 0421; server-side
 - [0042](./adr/0042-a-chart-is-the-description-of-a-garam-deployment.md)
   — a chart at garam-server's `deploy/charts/garam/` describes the
   deployment, superseding ADR-0020; its "nothing publishes the chart"
@@ -847,7 +878,7 @@ ADRs:
   is denied, while the server still enforces every write. The
   permission check is built; the rest is unbuilt; its navigation, page
   model and hiding of a denied action are superseded in part by 0113;
-  server-side
+  server-side; superseded in part by 0425
 - [0104](./adr/0104-message-signing-keys-may-be-held-by-an-openbao-transit-provider-and-the-file-key-encryption-key-stays-the-default.md)
   — a deployment may hold its message signing keys in an OpenBao or
   Vault Transit key that signs each hand-out inside the claim's
@@ -1311,7 +1342,8 @@ ADRs:
   so `tooling/image-build.sh` refuses them for a development build;
   from `v0.1.0` the form is `vX.Y.Z` again; accepted, built in
   `release.yml`; supersedes in part 0039's `vX.Y.Z`, 0071's bare
-  `X.Y.Z` and 0134's §Decision 3
+  `X.Y.Z` and 0134's §Decision 3; superseded in part by 0399, and
+  that one superseded by 0443
 - [0158](./adr/0158-garam-carries-no-gaon-operator-and-a-release-publishes-six-images.md)
   — garam carries no gaon operator and publishes none: a release
   publishes six images, all or none, and `images.yml` builds the six;
@@ -1838,7 +1870,8 @@ ADRs:
   "registered" since 0249), and the current organization the core
   keeps; leaving forgets the row and keeps the PC's bots and documents;
   amends ADR-0219 decision 3 in part; accepted, built in part (#2481;
-  the organization's mail to the representative is #2501)
+  the organization's mail to the representative is #2501); joining and
+  leaving are superseded in part by 0434
 - [0226](./adr/0226-a-bot-runs-on-the-engine-its-owner-picks-from-the-desktop-cores-catalog-and-a-change-of-engine-carries-the-conversation-by-a-hand-off-file.md)
   — the desktop core holds the catalog of engines a bot runs on (Claude
   Code, Codex, opencode, Google Antigravity, pi), each with its program,
@@ -2007,7 +2040,8 @@ ADRs:
   `bot.secret-use` with the bot as principal and resource and the tool,
   site or secret as context, a system permit as the default an
   organization's forbid narrows, and `checkBotPermissions` asks them in
-  one batch for a person who may read bots; accepted, built (#2760)
+  one batch for a person who may read bots; accepted, built (#2760);
+  decision 3 amended by 0366 for `screen-this-desktop`
 - [0249](./adr/0249-a-personal-bot-is-registered-with-an-organization-the-way-a-person-joins-it-and-its-owner-can-end-the-registration.md)
   — a personal bot is registered with an organization, not published to
   it; its owner ends the registration from the bot's screen and keeps
@@ -2119,12 +2153,13 @@ ADRs:
   — the You space's Chat is one chat for each bot or person with files
   on a message, Inbox is a column of mailboxes and filters with what
   needs the owner, Documents is a searched tree, their lists in the column; Ctrl+T,
-  Ctrl+W and Ctrl+K; amends 0261; accepted (#2806, #2821)
+  Ctrl+W and Ctrl+K; amends 0261; accepted (#2806, #2821); decisions 5
+  and 6 superseded in part by 0404
 - [0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
   — a bot has one chat, and its screen shows the chat beside its work
   and settings; topic conversations are removed and migration 0039 folds
-  them into the one chat; supersedes 0230; amended by 0302; accepted,
-  built (#2807)
+  them into the one chat; supersedes 0230; amended by 0302; decisions 3
+  and 6, and 4 in part, superseded by 0365; accepted, built (#2807)
 - [0266](./adr/0266-an-organization-keeps-products-with-processes-and-a-board-of-items-and-shows-a-promotion-in-the-store.md)
   — an organization keeps products with processes, items that move
   along them and a promotion; `iam:product.read`, `.work` and `.manage`
@@ -2145,13 +2180,15 @@ ADRs:
   waiting offers, invitations and requests to create a bot; People is
   who is in it; Admin holds an overview, members, groups, bots and
   settings; Settings keeps the person's and this PC's; amends 0261 and
-  0241; accepted (#2808, #2798, #2794)
+  0241; accepted (#2808, #2798, #2794); decision 3's groups under
+  Admin superseded by 0397
 - [0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)
   — an organization's space has a chat with its registered bots and a
   table of the documents they made; the lists show the organization of a
   mail or document, the scope of a folder and who is editing; an open of a registered bot's
   document is traced and leaving an organization ends its registrations;
-  amends 0264; accepted (#2808, #2831, #2481)
+  amends 0264; accepted (#2808, #2831, #2481); leaving on this PC only
+  is superseded by 0434
 - [0271](./adr/0271-admin-holds-an-overview-members-bots-and-requests-and-people-is-a-directory-of-the-organizations-people-and-bots.md)
   — Admin lists Overview, Members, Bots and Requests, each a section of
   its own, and People is a directory of the organization's people and
@@ -2166,7 +2203,7 @@ ADRs:
   the organization, read and decided through `AdministrationService`
   with the organization's own refusal standing, and an active
   registration's Bots detail embeds the registered bot's screen; amends
-  0269; accepted (#2838, #2842)
+  0269; decision 7 superseded by 0365; accepted (#2838, #2842)
 - [0274](./adr/0274-an-organization-has-a-chat-between-its-members-and-bots-that-the-console-shows-first-in-its-menu.md)
   — an organization has a chat between its members and bots, kept per
   organization and read with `iam:chat.read`; a direct message is seen
@@ -2239,7 +2276,8 @@ ADRs:
   — an organization keeps its Cowork as a tree of typed nodes in
   drawers three deep, each drawer a schema for what it holds, with a
   trash, the bots' memory, a version per change, scoped search and a
-  size limit; extends 0277; accepted (#2881); server-side
+  size limit; extends 0277; accepted (#2881); server-side; superseded in
+  part by 0387
 - [0288](./adr/0288-an-organization-pins-cowork-nodes-reads-its-whole-tree-at-once-and-the-web-console-draws-its-cowork.md)
   — an organization pins Cowork nodes, reads its whole tree at once, and
   the web console draws its Cowork as mockup 14 does: the tree, pins,
@@ -2280,7 +2318,8 @@ ADRs:
   the person's own schedule and to-dos, and the views read the fixed
   fields first; extends 0287 and 0290, amends 0291; accepted (#2886);
   superseded in part by 0336, on decision 2: the accountable may be a
-  bot and the default is the assignee
+  bot and the default is the assignee, and by 0415, on the Cowork home
+  listing the person's own
 - [0295](./adr/0295-a-bot-finds-acts-wakes-and-remembers-in-cowork-through-typed-tools.md)
   — a bot finds, acts, wakes and remembers in Cowork through fifteen
   hub tools, in the personal Cowork as a participant and in its
@@ -2288,7 +2327,8 @@ ADRs:
   links, each bot keeps its own memory drawer that its owner reads, and
   a mention, an assignment or a meeting's start wakes it; extends 0287
   and 0290, amends 0294; accepted (#2889); decision 6 (the owner
-  answers for a to-do it writes) superseded by 0336
+  answers for a to-do it writes) superseded by 0336, and decision 5's
+  wakes on a mention and an assignment by 0377
 - [0296](./adr/0296-the-desktop-keeps-a-gateway-copy-of-each-http-secret-for-each-bot-given-it-and-hands-the-daemon-mvmds-caller-and-each-bots-bindings.md)
   — the gateway keeps a copy of an HTTP secret for each bot given and
   allowed it, taken back by deleting that copy; a bot on mvmd sends a
@@ -2346,8 +2386,8 @@ ADRs:
   Machine API's event log as the caller it is, sums each binding's
   usage by model in memory, rebuilt from the log at every start, and
   the Secrets screen shows each bot's usage of a model key as
-  information, never in a plan limit; extends 0247 and 0296; accepted
-  (#2740)
+  information, never in a plan limit; extends 0247 and 0296;
+  superseded in part by 0444; accepted (#2740)
 - [0306](./adr/0306-the-desktop-reads-the-persons-own-codex-or-opencode-login-and-hands-it-to-garam-bots-engine-login-import-through-pkexec.md)
   — the first-run card gives the daemon the person's own Codex or
   opencode login: the core reads it as the person and hands it on
@@ -2364,10 +2404,10 @@ ADRs:
   placeholder (interface 12 LINK-6); the daemon draws one for each
   Machine and hands the bot's engine the LLM gateway's URL and that
   placeholder (garam-bot ADR 0092); builds 0263's model-key route,
-  amends 0247 path 1; accepted (#2796)
+  amends 0247 path 1; superseded in part by 0444; accepted (#2796)
 - [0281](./adr/0281-a-bot-asks-the-owner-a-choice-and-the-inbox-shows-it-with-the-answers-retry-leave-it-and-reply-in-chat.md)
   — a bot asks the owner a choice (retry, leave it, reply in chat) that
-  the Inbox shows and the core answers; completes 0264; accepted (#2826)
+  the Inbox shows and the core answers; completes 0264; superseded by 0377 (#2826)
 - [0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)
   — a member reads the mail an administrator sent to every member in the
   desktop Inbox, as a notification that only informs, and in a console
@@ -2403,8 +2443,9 @@ ADRs:
   senders, words) says which messages wake it and an empty allow list
   allows its task nothing; the table's automations move into files
   once, allowing every tool as before; supersedes 0219 decision 17;
-  accepted, built in part: messages wake none until #2949 marks them
-  (#2950)
+  accepted; an automation starts on its schedule alone in the first
+  release, and no message wakes one (§Errata) (#2950); amended by 0428,
+  a request in place of a schedule, not built
 - [0321](./adr/0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)
   — chat is between a person and a bot and is all that wakes one; bots
   send each other Inbox messages and members send each other member
@@ -2550,7 +2591,7 @@ ADRs:
   part; accepted (#2954)
 - [0341](./adr/0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md)
   — an organization registers its model routes and their keys on its
-  own cluster as mvmd `EgressRoute`s, and garam never receives a key:
+  own cluster as `ModelProvider`s, and garam never receives a key:
   the model-key API, CLI, console input, sealing and stored values go;
   the connector reports each route by name, hosts, model API and state
   (cluster-connection REP-15), `listModelRoutes` lists them, a bot
@@ -2660,3 +2701,504 @@ ADRs:
   — the connector enables its live channel, plugins and egress path only
   where the cluster announces `node-api`, `plugins` and `egress`, and logs
   why it does not; supersedes the last Consequence of 0356; accepted (#3174)
+- [0359](./adr/0359-the-garam-package-enables-the-daemons-user-service-for-every-account-on-install-and-disables-it-on-removal.md)
+  — the `garam` package enables the daemon's user service for every
+  account on a first install (`systemctl --global enable`) and disables
+  it on removal; supersedes garam-bot ADR 0100's app-enables sentence and
+  part of 0217 decision 5; accepted (garam#3189)
+- [0360](./adr/0360-the-daemons-user-unit-does-not-restrict-set-user-id-and-set-group-id-files-because-that-filter-stops-openat2.md)
+  — the daemon's user unit drops `RestrictSUIDSGID=yes`, whose filter
+  makes `openat2` fail with `ENOSYS` and so stops the host sandbox, and
+  keeps the rest of its hardening; supersedes the `RestrictSUIDSGID`
+  item of garam-bot ADR 0100's Built section; accepted (garam#3197)
+- [0361](./adr/0361-the-deb-attaches-an-apparmor-profile-to-its-own-copy-of-bubblewrap-so-the-daemons-sandbox-can-make-a-user-namespace-without-changing-any-other-programs-profile.md)
+  — the `.deb` attaches an AppArmor profile to `/usr/lib/garam/bwrap`, its
+  own hard link or copy of bubblewrap that the daemon runs, so no profile of
+  `/usr/bin/bwrap` is replaced or edited; accepted (garam#3198)
+- [0362](./adr/0362-the-desktop-shell-is-one-column-holding-the-space-a-search-and-a-tree-menu-whose-shown-menu-folds-its-list-out-and-an-organization-opens-on-its-home.md)
+  — the desktop shell is one column: the space with its switch and +, a
+  search, the space's menu as a tree whose shown menu folds its list
+  out under its row, and the account, the Store and Settings at its
+  foot; the desktop's four menus top every space; an organization opens
+  on its home, which leaves out what is empty; Ctrl+K finds pages, bots,
+  people and settings by name; supersedes decisions 1, 3 and 5 of 0261
+  and 2 and 4 of 0292; accepted (garam#3189)
+- [0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)
+  — Cowork's pages are a family of operations of their own beside the
+  node family, which stays deprecated until its sunset, with a list of
+  what removes it and who; values travel in their kind's form, and
+  `queryCoworkView` and the agenda lists filter and order on the
+  server without naming an index; `lib/cowork` holds the kinds, their
+  checks, the view rules and the share roles the platform and the
+  desktop share; a page is written where it is read and shared by
+  four roles over IAM, and every edit lands at once with versions to
+  take it back; accepted (garam-server ADR 0356, bundle 1); superseded
+  in part by 0379 and 0388
+- [0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
+  — the desktop's empty panes say one line under one icon; an
+  organization's home lists the person's to-do, next meeting and the
+  page a bot changed last, or gives way to Chat; screens change at once
+  and dialogs grow in over 120 ms; titles are 28 px and a page's
+  headings 23 and 18 px; the first bot is made from its name alone; a
+  row with a list keeps its mark folded in or out; supersedes decision
+  4 and the marking of decision 3 of 0362; the web's side is
+  garam-server ADR-0358; accepted (garam#3214); superseded in
+  part by 0430
+- [0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)
+  — a bot is talked to in Chat alone, and its name in the Chat header
+  opens its profile; Bots lists every bot of the space in one table
+  with where each runs as a tag, starts and pauses the chosen bots of
+  this PC together, and opens on a row the same profile, which holds
+  Chat, Pause, the registration, Work and the settings; People lists
+  people and every bot of the organization together; supersedes
+  decisions 3 and 6 and part of 4 of 0265 and decision 7 of 0273;
+  accepted, superseded in part by 0435
+- [0366](./adr/0366-a-bot-works-a-browser-a-phone-or-a-desktop-through-one-versioned-set-of-screen-tools-and-this-desktop-is-a-target-its-owner-turns-on-with-a-visible-stop.md)
+  — a bot works a browser, an Android or iOS phone, or a desktop
+  through one MCP server, `screen`, of six versioned base tools and an
+  extension per target, with raw CDP, BiDi and adb in the adapter
+  alone; each target is a tool-call connector name an organization can
+  forbid; "this desktop" is an environment its owner confirms once,
+  driving the Wayland session through the portals, always shown and
+  stopped by one key, and takes no grant while it drives; a cloud
+  target that reads untrusted content is a Sandbox of its own; browser
+  and android capabilities are drafted for sandbox-capabilities v1;
+  the first edition is the PC's browser and the Screen tab; bot ADR
+  0106 is its bot-domain half; amends decision 3 of 0248, taking
+  `screen-this-desktop` out of the system permit; accepted
+- [0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
+  — a bot's token is obtained by its device, the connector on a
+  cluster and the desktop's core on a PC, by the exchange of
+  garam-server ADR-0362, and held by its egress gateway under a key
+  the gateway keeps in memory for each bot; nothing of garam's is
+  written into a workspace; a PC's device is the person's session
+  bound to a key in the keyring, lapsing after 90 days unused; each
+  bot has its own gateway sockets; the desktop declares a bot when it
+  makes one; three switches; a registered bot's credential goes;
+  supersedes 0340 and 0346 in part; accepted
+- [0368](./adr/0368-the-browser-targets-pin-is-made-from-a-version-file-in-the-repository-signed-by-each-release-tag-and-is-the-one-path-the-release-storage-overwrites.md)
+  — the browser target's pin is made by each release tag from a version
+  file in the repository, `bot/browser/chrome-for-testing.json`, signed
+  with the packages key and written to `garam/browser/` of the release
+  storage, the one path it overwrites, with a one-minute lifetime and a
+  purge; the package ships the public key at
+  `/usr/share/garam/packages-key.asc`, which the daemon's flags default
+  to; supersedes 0231 decision 2 in part; accepted; the one overwritten
+  path is superseded in part by 0376
+- [0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)
+  — the Cowork screens live in `lib/design/src/cowork/` and reach their
+  data through one `CoworkPort` (pages, blocks, live, views, shares,
+  versions) that the console implements over `lib/platform-sdk-ts` and
+  the desktop over its Wails bindings; words and identity come in as
+  arguments; pairs with 0363 decision 8; accepted
+- [0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md)
+  — a personal space keeps its Cowork on this PC as `lib/cowork` pages
+  sealed under a key in the keychain, in files named by ID; the old
+  tree is reshaped at the first start and nothing is written without a
+  keychain; supersedes 0290; accepted; decision 4 superseded by 0385
+
+- [0372](./adr/0372-the-desktops-token-broker-exchanges-the-sessions-key-signed-bot-assertion-for-the-services-it-is-given-and-binds-them-to-every-bot-of-the-pc-the-personal-ones-included.md)
+  — the desktop's broker exchanges a bot assertion the session's key
+  signs for the services `GARAM_TOKEN_SERVICES` names, binds them to
+  every bot of the PC, personal ones included, takes a new key of the
+  same bot at any time and refuses an answer over 600 seconds, not
+  DPoP, or bound to another key or bot; a personal bot is held by its
+  name in garam's list; implements 0367; accepted
+
+- [0373](./adr/0373-a-personal-bot-is-declared-to-garam-as-it-is-made-and-deleted-with-it-its-switch-is-garams-alone-and-disconnecting-a-device-empties-its-keychain.md)
+  — a personal bot is declared to garam as it is made, taking the GRN
+  garam holds for its name, and its record is deleted with it; two
+  records of a name are touched by neither; the on/off switch is
+  garam's alone; disconnecting a device revokes its session and empties
+  its keychain whether or not garam was reached; implements 0372;
+  accepted
+
+- [0374](./adr/0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
+  — the desktop calls garam as a registered bot with a DPoP token
+  `lib/session` exchanges for the one action each path needs, held in
+  memory per bot and scope and fetched again before it lapses; it keeps
+  and reads no `garam_rbt_` credential, deletes the keyring entries an
+  earlier release wrote, and contains a bot before its registration
+  is active; asks for `iam:product.manage` only where garam says the
+  work needs it; supersedes
+  0255, 0276, 0279 and 0346 in part; accepted
+
+- [0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
+  — a task is a Cowork page with an `assignee`, in their Inbox as a
+  reference and never a copy; five stages read from five stored
+  statuses, whose turn it is by `next`; one table of moves in
+  `lib/cowork`; a question with the buttons its asker chose is a record
+  that does not change once sent and is answered once; in a body a task
+  is one line that opens in a small window; a task shares its page
+  alone; every organization's tasks and notices in one call, found by an
+  index of GRNs and times; a bot looks in its Inbox when its owner says
+  so, no task or mention wakes it, and a subscription bot runs nothing
+  by itself; supersedes 0281 and 0295 decision 5 in part, amends 0320
+  and 0335; added to by 0380; superseded in part by 0383 and 0385;
+  accepted, not built
+
+- [0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)
+  — a desktop Inbox row is the title and time over the sender, their
+  organization and the reason; no standing chip or "Checks later"; a
+  sender the server did not find in the organization shows a mark and no
+  organization; amends 0289 and 0308; accepted
+
+- [0376](./adr/0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)
+  — each release tag publishes apt, dnf and pacman repositories under
+  `garam/apt/`, `garam/rpm/` and `garam/arch/` of the release storage,
+  signed with the packages key; a listing is reused only where it
+  verifies, packages are checked before they are listed, the file a
+  reader starts from goes last, and pacman's database lists the newest
+  alone; the app's update notice names the system update on a PC
+  registered to one; supersedes 0368 decision 3 in part; decision 10
+  superseded in part by 0395 and
+  decision 2 by 0399, itself superseded
+  by 0443; accepted
+- [0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
+  — everything said about a Cowork page is a comment, in a conversation
+  on some of its words or on the page; no page has a room beside it; the
+  place is kept sealed beside the body, by Yjs positions or carried
+  offsets, and one rule in `lib/cowork` finds it again or gives it up;
+  a mention and a reply tell by a notice that holds no word, and wake no
+  bot; a shared personal page's conversations come home before its copy
+  is deleted; supersedes 0299, 0363 and 0377 in part; superseded in part
+  by 0382 and 0385; accepted, not built
+- [0380](./adr/0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)
+  — a task whose assignee changes takes back every open question, by one
+  function of `lib/cowork`; adds to 0377; accepted
+- [0381](./adr/0381-the-two-paths-of-the-desktop-and-its-hub-may-import-one-package-of-bot-api-the-task-tools-which-uses-the-standard-library-alone.md)
+  — the desktop's account path and its hub may import
+  `bot/api/tasktool`, that package alone, which imports the standard
+  library alone, so that what quotes others' words to a bot is one code;
+  adds an exception to 0202 and 0219; added to by 0389; accepted
+- [0382](./adr/0382-a-bot-of-a-pc-reads-what-is-said-on-a-shared-personal-pages-copy-and-writes-on-its-pc-alone.md)
+  — a bot reads what is said on a shared personal page's copy and on the
+  PC, and writes on the PC alone, since the copy has no field for a bot
+  and its words would read as the owner's; supersedes 0379 decision 12
+  in part; accepted
+- [0383](./adr/0383-a-bot-declared-on-a-cluster-works-tasks-through-its-places-connector-which-holds-its-garam-token-and-gives-the-workspace-a-tool-token.md)
+  — a bot declared on a cluster is an assignee and works tasks by the
+  nine tools, which its connector serves with a delegated token bound to
+  its own key, the workspace holding a ten-minute tool token relayed by
+  the tool proxy; supersedes 0377 decision 11 in part; added to by
+  0389; accepted, the server's rule not built; superseded in part by
+  0386
+- [0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
+  — the `.deb` attaches an AppArmor profile to `/usr/bin/garam-desktop`
+  that allows user namespaces and confines nothing, so the app's
+  WebKitGTK sandbox starts on Ubuntu 24.04; extends 0361; accepted
+  (garam#3312)
+- [0385](./adr/0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)
+  — the personal Cowork takes no reading or writing while the keychain
+  gives no key, says so with a button that asks again, and holds nothing
+  in memory as if kept; supersedes 0371 decision 4, and what 0377 and
+  0379 say of holding it in memory, in part; accepted
+- [0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)
+  — every bot of a connected cluster is served `hub`, declared or not, no
+  Pod replaced for it, and garam tells every bot who
+  it is as that server's instructions; supersedes 0383 decision 2 in
+  part; accepted
+- [0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)
+  — a Cowork page of kind `file` keeps a file of any kind, sent in parts
+  of 4 MiB and read by range, and a body only links it; one registry in
+  `lib/design` holds the renderers, each loaded when needed; HTML and
+  SVG are framed from another origin that reaches nothing; a bot moves
+  files between Cowork and its workspace; the desktop serves both spaces
+  on a loopback address; pairs with garam-server's 0385; supersedes 0287
+  in part;
+  superseded in part by 0388; accepted, not built
+- [0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)
+  — a Cowork drawer is a top page whose sealed sheet says so, in both
+  spaces, with no column or kind; it opens on the list of what it holds
+  and takes files dropped on it; files under a page leave the tree; a
+  drawer starts with no access of its own, and a move offers Undo to
+  whoever may take it back; supersedes 0363 in part and extends 0387;
+  superseded in part by 0439 and 0440; accepted, not built
+- [0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)
+  — a bot on a cluster gets a registered bot's hub tools for messages,
+  the Cowork, comments and its memory, from `bot/api/hubtool`, which the
+  desktop and the connector share; mail to a bot goes by the registered
+  bots' mail and wakes none, nothing waits for approval, and one limit
+  of thirty an hour counts all that reaches someone; adds to 0381 and
+  0383; accepted; needs garam-server ADR-0388
+- [0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
+  — the Cowork's column holds its pins and pages alone; the trash, the
+  home and new nodes are reached from its row, the palette and a page's
+  command menu; supersedes 0291 in part; accepted, superseded in part
+  by 0415
+- [0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)
+  — the desktop's Chat rows and menu row are marked unread with a dot
+  from read state the core keeps and a chat starts in a dialog; amends
+  0264, 0292, 0362 and 0365; accepted
+- [0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)
+  — a pull request skips packaging only where it changes nothing but
+  documents, tests and test data; every push to `dev` and every
+  promotion packages; the pipeline's caches are saved on `dev` alone
+  and restored elsewhere; a package download on a runner is bounded;
+  accepted
+- [0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
+  — a bot makes, changes, starts and stops, gives to, permits and
+  deletes other bots by switches on its profile, off at first and done
+  without asking where on, with one more for bots that hold more; never
+  itself, never past what it and its owner hold, recorded each time,
+  thirty an hour for a line of bots; only who could do the same chats
+  with one, gives it a task or changes that task's page; a deleted bot
+  is kept seven days; a PC keeps its bots' switches and garam an
+  organization's; the desktop's allows of connectors and secrets move
+  beside them, and messages between a PC's bots need none; amends 0227,
+  0321 and 0365 in part; accepted, not built
+- [0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
+  — an organization keeps a seat with a job, an address, teams and
+  instructions, that it asks a member to fill or a member applies for;
+  the member's acceptance on one PC fills it; the bot leaves with its
+  owner, and the seat, its tasks and what waits for it stay; rights pass
+  only as an administrator confirms them; the bot works apart from its
+  owner's own; a PC signs in to an engine once, in a login folder its
+  bots share while each has its own engine folder; no server's answer
+  deletes a bot; every bot shows its AI and where it runs; supersedes
+  0335 and 0251 in part, amends 0295; accepted, the seats in the
+  contract and not served
+- [0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
+  — garam updates inside the app: each bot's workspace is run by a
+  runner in a unit of its own that a new daemon takes over, versions lie
+  side by side under a launcher that runs what was turned on, checks it,
+  puts data back and falls back, and a password is asked for only when
+  the system part changes; a PC registered to a repository has the
+  button too; supersedes 0376 decision 10 in part; accepted, not built
+- [0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)
+  — a bot's contacts are the server's one directory seen from where it
+  stands: its teams' members and the addresses of the teams above,
+  beneath and beside its own, thirty of each, the rest by search; a team
+  may stand under one other, five levels at most, which gives no role
+  and changes no address; two hub tools, `list_contacts` and
+  `find_contacts`, in place of `list_participants`; an address is the
+  GRN, a team's included, whose mail its named contact receives, or the
+  nearest team's above, or the administrators, which the writer is told;
+  an introduction and a name are material, and a name alone is no close
+  match; what a policy forbids is not shown or counted; bounds on what a
+  bot sends; supersedes 0258 in part; accepted, built for contacts and a
+  team's mail but its screens, and not for what a bot keeps and the
+  bounds
+- [0397](./adr/0397-the-desktop-keeps-this-pcs-groups-in-settings-and-its-manage-invites-and-confirms-in-dialogs.md)
+  — Settings holds this PC's groups and Manage holds none; members are
+  a table with one menu for each row; an invitation and a removal or
+  handover are dialogs; no column of check boxes; supersedes 0269 in
+  part; accepted
+- [0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
+  — the menu's upper group is the person's own and the same whichever
+  organization is chosen (Chat, Inbox, My bots, My documents) and its
+  lower the chosen organization's (Teams, Cowork, Manage); one mark in
+  `lib/design` shows online, working and offline, which a PC tells when
+  it changes and which ends 90 seconds after the PC's last word; every
+  organization is read apart and fails alone; a task's assignee picks a
+  personal bot of theirs, which starts, works in a workspace of that
+  task and that bot with its role and skills and no memory and no shell,
+  on the engines a table lists, reads what every reader of the task may
+  read and more only by its owner's press, and stops when it is let go;
+  one press is one run; a personal bot belongs to one PC; supersedes
+  0362, 0365, 0373 and 0377 in part; accepted, not built, superseded in
+  part by 0417
+- [0399](./adr/0399-after-launch-a-release-is-v0-1-n-only-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)
+  — a release is `v0.1.N`, before it `v0.1.N-dev.M` or `v0.1.N-rc.M`,
+  and every other tag is refused; only the highest `v0.1.N` is latest;
+  the package repositories take no pre-release above the highest
+  release; supersedes 0157 and 0376 decision 2 in part; superseded by 0443
+- [0400](./adr/0400-a-personal-bots-record-answers-the-name-its-pc-signed-in-with-which-is-shown-and-decides-nothing.md)
+  — a personal bot's record answers the `device_name` of the session
+  that last declared it with its PC, to its owner alone, as a label that
+  decides nothing; adds to 0398; accepted
+- [0401](./adr/0401-a-personal-bots-record-holds-a-display-name-which-is-what-people-read-as-the-bots-name-and-decides-nothing.md)
+  — a declaration may carry a `displayName`, shown to people in place of
+  the bot's `name` wherever garam shows it, by which nothing is found or
+  decided; adds to 0398; accepted
+- [0402](./adr/0402-a-screen-the-desktop-and-the-web-both-have-is-drawn-once-in-lib-design-and-each-app-gives-it-a-port-and-its-words.md)
+  — a screen both the desktop and the web have is drawn once in
+  `lib/design`, and each app gives it a port and its words; accepted
+- [0403](./adr/0403-a-personal-bots-record-holds-the-look-it-is-drawn-with-as-names-of-parts-and-an-errand-keeps-it-as-picked.md)
+  — a declaration may carry the bot's `look`, the names of its colour and
+  parts, which an errand keeps as it was picked and by which nothing is
+  found or decided; adds to 0398 and 0401; accepted
+- [0404](./adr/0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)
+  — the desktop shows one screen at a time, with no tab bar, no Ctrl+T
+  and no Ctrl+W; a screen left holds what was chosen, typed and
+  scrolled, in memory alone; supersedes in part 0261, 0264, 0362 and
+  0398; accepted
+- [0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)
+  — a page's sealed sheet holds `ownProperties`, definitions of the page
+  alone which its children do not take, kept where the page goes and
+  through a version put back and a copy; adds to 0363; accepted,
+  superseded in part by 0410
+- [0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)
+  — a sheet's views do not change what its page is, a drawer turned
+  back is a page again, and a to-do, a schedule or a page in the trash
+  is not turned; supersedes in part 0409; accepted
+- [0411](./adr/0411-mail-to-a-team-with-no-contact-stays-with-who-received-it-when-it-came-and-moving-such-a-team-asks-the-right-to-add-its-members.md)
+  — mail to a team with no contact is for who receives it when it is
+  stored, whoever is above it later; a contact of the team's own reads
+  what waits and its writer may send it; a change of parent, and every
+  change of contact, asks `iam:group.member-add` too; `receivedBy` names
+  a team the reader may read or nothing; supersedes 0396 in part;
+  accepted, built but for a person's screens
+- [0412](./adr/0412-a-screen-says-the-model-a-bot-runs-on-alone-and-not-that-its-pc-reported-it.md)
+  — a screen says a bot's AI as its model alone, with no company and
+  nothing of who reported it; the API and the record are unchanged;
+  supersedes in part 0394; accepted
+- [0413](./adr/0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)
+  — a chat's name, archiving and deletion are kept where the chat is,
+  and deleting it removes its words, files and the engine's records
+  while the bot, its memory and Cowork stay; adds to 0264 and 0274;
+  accepted, superseded in part by 0417
+- [0415](./adr/0415-cowork-opens-on-what-changed-last-drawn-once-and-the-server-lists-it-with-a-bounded-question.md)
+  — the Cowork and a person's own documents open on the pages that
+  changed last under their day, drawn once; the palette lists the
+  person's schedules and to-dos; supersedes 0390 and 0294 in part;
+  accepted
+- [0416](./adr/0416-a-personal-bots-record-holds-the-engine-and-model-its-pc-says-it-runs-on-shown-to-its-owner-and-deciding-nothing.md)
+  — a declaration may carry `ai`, the engine and the model, which the
+  record answers its owner alone and by which nothing is decided; adds
+  to 0398 and 0403; accepted
+- [0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
+  — a bot names its work with a tool of garam's, its steps and capped
+  output are shown to the person of the conversation alone, a stop ends
+  one conversation's work, an ended work stays with its chat, and only a
+  work's name leaves a PC, for the bot's owner alone;
+  supersedes in part 0398 (decision 6: never in words) and 0413
+  (decision 7); accepted, not built
+- [0418](./adr/0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md)
+  — a person's reply quotes the message it names unless it says the
+  same words again; the browser API and a cluster bot's turn carry the
+  quote; adds to 0274 and 0413; accepted
+- [0419](./adr/0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)
+  — an errand is done by a confined Bot of its own that no list shows,
+  with its bot's role, skills and engine, and that bot's model keys and
+  limits by a link to its LLM socket; a paused bot does none; it
+  runs on a `max` or `pro` login or a key behind the gateway, as the
+  daemon judges before each run, and a bot that cannot says why in a
+  line; its run's token opens the errand alone, and what it asked to
+  copy stays on the PC; supersedes in part 0398 (decisions 12 and 14); accepted
+- [0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)
+  — a person deletes their account by one resource after signing in
+  again; it is cut off at once, can be kept for seven days by signing
+  in, and is then erased, what they wrote for an organization staying
+  under an identifier with no name; who is the one active owner of an
+  organization hands it over or deletes it first; accepted, not built
+- [0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)
+  — an email account is made, and a forgotten password replaced, by one
+  path of a mailed code and a new password that says to nobody but the
+  mailbox whether an account exists; codes and wrong passwords are
+  counted so that a stranger's do not shut out a browser its person
+  signed in on; an account's identifier is drawn,
+  and a way to sign in is a row that leads to it; accounts of one
+  address are not joined; supersedes 0041 in part; accepted, not built
+- [0422](./adr/0422-the-panel-beside-a-chat-says-what-the-bot-made-in-it-opens-its-pages-and-settings-in-the-same-place-and-keeps-the-width-it-was-dragged-to.md)
+  — the panel beside a chat says what the bot made in it, opens pages
+  and settings in the same place and keeps its dragged width; adds to
+  0365; accepted
+- [0423](./adr/0423-the-menu-column-is-as-wide-as-a-person-drags-it-and-a-screen-with-a-menu-of-its-own-takes-its-place.md)
+  — the column is dragged from 240 to 480 pixels, 300 at first, and kept
+  on the device; the organization's name opens the organizations and a
+  new one alone; the settings are a row above the person's name; a
+  screen with a menu of its own puts it in the column's place, with a way
+  back; supersedes in part 0362 and 0398; accepted
+- [0424](./adr/0424-a-chats-next-message-suggestion-is-the-engines-own-shown-to-the-person-of-the-conversation-and-stored-nowhere.md)
+  — what a bot's engine suggests the person says next is shown faintly in
+  the empty composer and taken with Tab, asked turn by turn, held in
+  memory at most and read by the person of the conversation alone;
+  accepted
+- [0425](./adr/0425-a-failure-of-the-whole-app-is-said-in-a-notice-and-one-of-a-field-or-a-screen-beside-it.md)
+  — a failure of the whole app is said in a notice at the bottom right,
+  which stays until closed where there is something to do; a failure of
+  a field or inside one screen is said beside it; no failure in both;
+  supersedes in part 0103; accepted
+- [0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)
+  — a web page opens a seat request in the desktop app by a garam address
+  that only moves the screen, and the app is one to a session bus;
+  accepted
+- [0427](./adr/0427-the-settings-are-one-menu-of-the-persons-and-the-organizations-screens-and-the-administration-has-no-menu-of-its-own.md)
+  — Settings is the menu entered, holding the person's screens and the
+  chosen organization's; a member sees its products alone; no overview;
+  supersedes in part 0269 and 0397; accepted
+- [0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)
+  — an automation of a personal bot on an API key starts on a schedule
+  or on a request signed as GitHub signs; garam-server takes the
+  request, keeps it sealed for its owner until the PC has it, 7 days at
+  most, and takes the same one once; a confined Bot reads it as material
+  with the outputs the automation allows; amends 0320; accepted, not
+  built
+- [0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)
+  — an organization's skill is one Cowork page; an administrator applies
+  a version of its text to every bot or to teams, and a later edit
+  reaches none until it is applied; bots read it through `hub` at each
+  call, a seat's bot only the version its owner accepted; text alone, no
+  files yet; adds to 0386 and 0394; accepted, not built
+- [0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)
+  — the desktop opens on Chat, and an organization's home is reached by
+  picking the chosen organization; an empty pane is one line and an
+  outlined button without an icon; supersedes part of 0362 and 0364;
+  accepted
+- [0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)
+  — every skill garam manages is read through `hub`; a person's own are
+  kept on their PC and given to personal bots; a public one is garam's
+  copy of a licensed text, unchecked and said to be, pinned to the
+  version a person added; a member may turn an organization's skill on
+  for a bot of theirs; adds to 0429; accepted, not built
+- [0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)
+  — a bot asks with one tool and one card of five kinds, in the terms of
+  MCP's elicitation; garam looks up what a press does; the press is the
+  answer and the bot goes on at once; the chat and the Inbox draw one
+  record; supersedes in part 0377; accepted, not built
+- [0433](./adr/0433-garams-own-skill-is-one-text-hub-serves-and-says-only-when-to-use-what.md)
+  — garam's own skill is one text with the release, one line of it
+  always read and the body on demand; it says only when to use what, and is
+  kept only where a trial with and without it comes out better; adds to
+  0386 and 0429; accepted, not built
+- [0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md)
+  — the desktop lists every organization of the signed-in account; a
+  person neither joins one on a PC nor takes one off it; a bot its owner
+  cut off that way stays cut off until they start it; supersedes in part
+  0225 and 0270; accepted, built
+- [0435](./adr/0435-my-bots-opens-a-bot-on-its-own-page-and-the-chat-keeps-the-panel.md)
+  — a row of the person's own Bots opens the bot on a page of its own
+  with the tabs Doing, Skills and Settings, and the panel beside a chat
+  stays, with a line of the bot's skills; supersedes in part 0365;
+  accepted, built
+- [0436](./adr/0436-a-cowork-template-is-a-page-whose-sealed-sheet-says-so-saved-from-any-page-a-person-reads-and-listed-only-where-a-page-is-started.md)
+  — a Cowork template is a page whose sealed sheet says so, saved by a
+  person from any page they read, narrowed to its maker, and left out of
+  the tree, lists, search and live notices by the server; accepted, not
+  built
+- [0437](./adr/0437-a-cowork-pages-columns-notes-and-collection-place-are-lines-of-its-markdown-and-a-broken-mark-loses-no-words.md)
+  — a Cowork page's columns, note and collection place are marked lines
+  of its one Markdown body; a mark that is part of no group is an
+  ordinary line, and a change of layout moves the line taken alone;
+  accepted, built in part
+- [0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)
+  — a Cowork drawer is called a folder, with the old names still taken,
+  answered and kept in the sealed sheet; a folder is one at any depth,
+  the top folders are sections of the left menu in an order of each
+  person's own, and a move that changes who can see is confirmed first;
+  supersedes 0388 in part; accepted, the names built
+- [0440](./adr/0440-a-folder-opens-as-cards-that-draw-what-is-in-them-on-the-screen-that-shows-them.md)
+  — a folder opens as cards, or the list each person picks, narrowed by
+  kind; a card reads what it draws when it comes on the screen, six at
+  once at most, and the server makes no preview; supersedes 0388 in
+  part; accepted
+- [0442](./adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)
+  — a cluster carries six kinds, each with one writer: its administrator
+  writes `ModelProvider` and `TrustPolicy`, garam `Bot` and `Workspace`,
+  and `EgressPolicy` and `SandboxSnapshot` are internal; a cluster's bot
+  reaches any public address and never the cluster's own network, but by
+  the two ways its administrator opens; an organization may turn on only
+  named hosts; supersedes 0341 in part, bot 0047 and 0108 and operator
+  0099 and 0120 in part; accepted, superseded in part by operator 0135
+- [0443](./adr/0443-a-release-is-vh-m-l-most-releases-raise-l-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)
+  — a release is `vH.M.L`, before it `vH.M.L-dev.N` or `vH.M.L-rc.N`;
+  most releases raise L; only the highest is latest; the package
+  repositories take no pre-release above it; the download index lists
+  the highest first; supersedes 0399; accepted
+- [0444](./adr/0444-the-desktop-holds-a-model-keys-limit-of-a-day-itself-from-the-use-it-keeps-and-the-limit-of-requests-a-minute-goes.md)
+  — the desktop counts the tokens a bot used of a model key on a day,
+  keeps the count in `hub.db`, and leaves the key out of the egress
+  gateway once the owner's limit is reached, a little over two minutes
+  later at the latest; the limit of requests a minute goes; supersedes
+  0304 and 0314 in part; accepted

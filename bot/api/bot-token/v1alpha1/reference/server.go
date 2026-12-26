@@ -51,11 +51,9 @@ const (
 	Audience = "bot-token-reference"
 	// issuer is the iss of the place's credentials.
 	issuer = "bot-token-reference"
-	// TokenEndpoint is the path, below the base URL, of the token endpoint the reference stands in for
-	// garam with. A proof names it as its htu.
-	TokenEndpoint = "/oauth/token"
-	// lifetime is how long a token answered is accepted for.
-	lifetime = time.Hour
+	// lifetime is how long a token answered is accepted for: the 10 minutes garam's delegation allows
+	// (TOK-1).
+	lifetime = 10 * time.Minute
 	// proofWindow is how far a proof's iat may be from the server's clock.
 	proofWindow = time.Minute
 	// maxCredentialLife bounds a credential's exp - iat (CRED-2).
@@ -95,12 +93,12 @@ type server struct {
 	baseURL string
 	keys    jose.JSONWebKeySet
 	nonce   string
-	// started is when the server started: a credential issued before it is refused, as the spent set
-	// does not outlive the process (CRED-3).
+	// started is when the server started: a credential issued before it is refused, as the pins
+	// do not outlive the process (CRED-3).
 	started time.Time
 
 	mu     sync.Mutex
-	spent  map[string]bool
+	pins   map[string]string
 	proofs map[string]time.Time
 	limits map[string]*rate.Limiter
 }
@@ -108,8 +106,8 @@ type server struct {
 func newServer(dir, baseURL string, credentialKey *ecdsa.PublicKey, started time.Time) *server {
 	return &server{
 		dir: dir, baseURL: baseURL, nonce: rand.Text(), started: started,
-		keys:  jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: credentialKey, KeyID: "reference", Algorithm: string(jose.ES256)}}},
-		spent: map[string]bool{}, proofs: map[string]time.Time{}, limits: map[string]*rate.Limiter{},
+		keys: jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: credentialKey, KeyID: "reference", Algorithm: string(jose.ES256)}}},
+		pins: map[string]string{}, proofs: map[string]time.Time{}, limits: map[string]*rate.Limiter{},
 	}
 }
 
@@ -140,10 +138,9 @@ func (s *server) token(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusServiceUnavailable, v1alpha1.ErrorBody{Error: v1alpha1.CodeTemporarilyUnavailable})
 		return
 	}
-	// A credential is spent for the bot it obtained a token for: a host's serves each of its bots once
-	// (CRED-3, BOT-3).
+	// A credential is pinned, for the bot it obtained a token for, to the key of that token (CRED-3, BOT-3).
 	digest := sha256.Sum256([]byte(credential))
-	spentKey := hex.EncodeToString(digest[:]) + "/" + bot
+	pinKey := hex.EncodeToString(digest[:]) + "/" + bot
 	w.Header().Set(v1alpha1.HeaderNonce, s.nonce)
 	proofs := r.Header.Values(v1alpha1.HeaderProof)
 	if len(proofs) == 0 {
@@ -161,7 +158,7 @@ func (s *server) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	if s.spent[spentKey] {
+	if pinned, ok := s.pins[pinKey]; ok && pinned != key {
 		s.mu.Unlock()
 		refuse(w, http.StatusUnauthorized, v1alpha1.ErrorBody{Error: v1alpha1.CodeInvalidCredential})
 		return
@@ -177,7 +174,7 @@ func (s *server) token(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusTooManyRequests, v1alpha1.ErrorBody{Error: v1alpha1.CodeTemporarilyUnavailable})
 		return
 	}
-	s.spent[spentKey] = true
+	s.pins[pinKey] = key
 	s.mu.Unlock()
 	token := "reference_bt_" + rand.Text()
 	if err := s.bind(token, key); err != nil {
@@ -227,7 +224,7 @@ func (s *server) botOf(subject string, named []string) (string, error) {
 }
 
 func (s *server) askNonce(w http.ResponseWriter) {
-	refuse(w, http.StatusBadRequest, v1alpha1.ErrorBody{Error: v1alpha1.CodeUseDPoPNonce, HTU: s.baseURL + TokenEndpoint})
+	refuse(w, http.StatusBadRequest, v1alpha1.ErrorBody{Error: v1alpha1.CodeUseDPoPNonce, HTU: s.baseURL + v1alpha1.TokenPath})
 }
 
 // verify answers the bot a credential names, "<namespace>/<name>", or the host, "host:<id>", where it is one the server signed
@@ -262,7 +259,7 @@ type nonceError struct{}
 
 func (nonceError) Error() string { return "the proof carries no current nonce" }
 
-// proofKey verifies the one proof as garam's token endpoint does, and answers its key's thumbprint.
+// proofKey verifies the one proof for this server's own URL (PROOF-2), and answers its key's thumbprint.
 func (s *server) proofKey(proofs []string) (string, error) {
 	if len(proofs) != 1 || len(proofs[0]) > 4096 {
 		return "", errors.New("not one proof")
@@ -290,7 +287,7 @@ func (s *server) proofKey(proofs []string) (string, error) {
 		return "", err
 	}
 	iat := time.Unix(claims.IAT, 0)
-	if claims.HTM != http.MethodPost || claims.HTU != s.baseURL+TokenEndpoint || claims.JTI == "" ||
+	if claims.HTM != http.MethodPost || claims.HTU != s.baseURL+v1alpha1.TokenPath || claims.JTI == "" ||
 		time.Since(iat).Abs() > proofWindow {
 		return "", errors.New("the proof names another method or URL, or is outside its minute")
 	}

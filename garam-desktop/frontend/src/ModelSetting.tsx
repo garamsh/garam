@@ -1,7 +1,11 @@
+import { ModelPicker } from "@garam/design/components/model-picker";
+import { modelLabel } from "@garam/design/lib/models";
 import { useEffect, useId, useState } from "react";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { AskDialog } from "./AskDialog";
+import { botModels, useModelWords } from "./botModels";
+import type { Secret } from "./hub";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Bot, BotSettings, Core, Engine } from "./place";
@@ -9,33 +13,38 @@ import type { Bot, BotSettings, Core, Engine } from "./place";
 // The owner of the place's own Bot, the one the app may write.
 const OWN = "cluster";
 
-// The model a bot runs, and the choice of another among those its
-// engine offers. An engine that offers none is left out, so is a bot
-// the app may not write when it names no model. A change restarts the
-// bot, so it is asked about first.
+// The model a bot runs, as its message box names it, and the choice of
+// another among those its engine and model key let it use. Where there
+// is no choice its name is said alone. A change restarts the bot, so it
+// is asked about first.
 export function ModelSetting({
   core,
   bot,
   now,
   changed,
+  said,
 }: {
-  core: Core;
+  core: Pick<Core, "readBot" | "engines" | "secrets" | "setModel">;
   bot: Bot;
   now: number;
   // The Bot was changed: the list is read again.
   changed: () => void;
+  // What the bot runs on in words, shown until its settings are read and
+  // where it names no model and offers none.
+  said?: string;
 }) {
   const t = useT();
   const { name } = bot;
   const [declared, setDeclared] = useState<BotSettings>();
   const [catalog, setCatalog] = useState<Engine[]>([]);
+  const [secrets, setSecrets] = useState<Secret[]>([]);
+  const words = useModelWords();
   const [unread, setUnread] = useState<string>();
   // The model chosen and not yet confirmed or saved; "" is the
   // engine's own, so unset is undefined.
   const [picked, setPicked] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const id = useId();
   const hint = useId();
 
   useEffect(() => {
@@ -43,6 +52,9 @@ export function ModelSetting({
       setUnread(message(error));
     });
     core.engines().then(setCatalog, () => setCatalog([]));
+    // Unread, the engine's models are offered: the gateway still holds
+    // the key to its own.
+    core.secrets().then(setSecrets, () => setSecrets([]));
   }, [core, name]);
 
   const save = async (model: string) => {
@@ -72,64 +84,45 @@ export function ModelSetting({
     (each) => each.id === declared?.settings.definition.harness,
   );
   const current = declared?.settings.definition.model ?? "";
-  const models = engine?.models ?? [];
+  const models = botModels(engine, secrets, name);
   const writable =
     declared?.owner === OWN && declared.origin !== Origin.OriginFile;
+  const own = t("model.engineOwn", {
+    engine: engine?.name ?? t("model.theEngine"),
+  });
   const nameOf = (model: string) =>
-    model === ""
-      ? t("model.engineOwn", { engine: engine?.name ?? t("model.theEngine") })
-      : (models.find((each) => each.id === model)?.name ?? model);
-  // A model the bot names that the catalog lacks still shows.
-  const offered = models.some((each) => each.id === current)
-    ? models
-    : current
-      ? [{ id: current, name: current }, ...models]
-      : models;
-  const hasChoice = writable && models.length > 0;
+    model === "" ? own : modelLabel(model).name;
+  const hasChoice = writable && models.ids.length > 0;
   return (
     <>
-      {declared && (hasChoice || current !== "") && (
-        <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
-          {hasChoice ? (
-            <div className="flex flex-1 items-center justify-between gap-3">
-              <div className="flex flex-col">
-                <label htmlFor={id} className="font-semibold">
-                  {t("model.label")}
-                </label>
-                <span id={hint} className="text-xs text-muted-foreground">
-                  {t("model.restarts")}
-                </span>
-              </div>
-              <select
-                id={id}
-                aria-describedby={hint}
-                value={current}
-                onChange={(event) => {
-                  setFailure(undefined);
-                  setPicked(event.target.value);
-                }}
-                className="h-8 rounded-md border bg-background px-2 text-sm"
-              >
-                <option value="">{nameOf("")}</option>
-                {offered.map((each) => (
-                  <option key={each.id} value={each.id}>
-                    {each.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <dl className="flex flex-1 justify-between gap-3">
-              <dt className="font-semibold">{t("model.label")}</dt>
-              <dd>{nameOf(current)}</dd>
-            </dl>
-          )}
-        </div>
-      )}
-      {unread && (
-        <p role="alert" className="text-xs text-danger">
-          {t("model.unreadable", { reason: unread })}
-        </p>
+      {hasChoice ? (
+        <>
+          <span id={hint} className="sr-only">
+            {t("model.restarts")}
+          </span>
+          <ModelPicker
+            quiet
+            aria-label={t("model.label")}
+            aria-describedby={hint}
+            models={models.ids}
+            value={current}
+            was={current}
+            unset={models.named ? undefined : own}
+            words={words}
+            onChange={(model) => {
+              if (model === current) return;
+              setFailure(undefined);
+              setPicked(model);
+            }}
+          />
+        </>
+      ) : (
+        <span
+          className="truncate"
+          title={unread && t("model.unreadable", { reason: unread })}
+        >
+          {current ? nameOf(current) : said}
+        </span>
       )}
       {picked !== undefined && (
         <AskDialog

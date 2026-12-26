@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +23,9 @@ import (
 // ErrUnknownTool is a call of an MCP tool absent from the list a Sink holds, answered as MCP answers an
 // unknown tool (interface 12's CALL-10).
 var ErrUnknownTool = errors.New("unknown tool")
+
+// ErrBusy is a bot of which as many requests wait as the place lets (Awaiting).
+var ErrBusy = errors.New("too many of the bot's requests wait")
 
 // UnknownToolCode is the JSON-RPC code MCP answers a call of an unknown tool with (CALL-10).
 const UnknownToolCode = jsonrpc.CodeInvalidParams
@@ -39,10 +43,28 @@ type Sink interface {
 	CallControllerTool(ctx context.Context, bot Bot, tool, name string, arguments json.RawMessage) (daemon.ToolAnswer, error)
 }
 
+// Instructed is a Sink that also has words for the harness about an entry: the server's instructions
+// MCP's initialize answers (DMN-9).
+type Instructed interface {
+	// ControllerInstructions answers the instructions of bot's controller-mode entry tool, empty for none.
+	// It answers ErrUnknown as ControllerTools does.
+	ControllerInstructions(ctx context.Context, bot Bot, tool string) (string, error)
+}
+
+// Awaiting is a Sink that may learn of a bot's task later than the bot's first request.
+type Awaiting interface {
+	// AwaitTask returns once the sink knows of the task bot has in hand, or that it has none. It answers
+	// ErrBusy where too many of the bot's requests wait already, and ctx's error where that ends first.
+	AwaitTask(ctx context.Context, bot Bot) error
+}
+
 // ControllerConfig is what a Controller serves under.
 type ControllerConfig struct {
 	// Sink takes the calls.
 	Sink Sink
+	// AlwaysLoaded names the tools a harness that defers its tools is asked to send with every request
+	// all the same, by the _meta Claude Code reads (anthropic/alwaysLoad).
+	AlwaysLoaded []string
 	// SigningKey signs the tool tokens Controller issues, a P-256 key. A key made at each start voids the
 	// tokens of the start before, which the place issues again (interface 7's TOK-1).
 	SigningKey *ecdsa.PrivateKey
@@ -50,6 +72,10 @@ type ControllerConfig struct {
 	Now func() time.Time
 	// TokenLife is a tool token's life, at least a second. Zero, or above an hour, is an hour.
 	TokenLife time.Duration
+	// Warming is how long after NewController a token that does not verify is answered to try again later,
+	// rather than as invalid: a place that signs with a new key at each start needs that long to issue
+	// its bots new tokens. Zero answers it as invalid from the start.
+	Warming time.Duration
 	// BotBurst and BotEvery are each bot's limit on the surface. Zero is 120 calls, one back every half
 	// second, as Proxy's.
 	BotBurst int
@@ -67,6 +93,8 @@ type Controller struct {
 	cfg    ControllerConfig
 	tokens *tokens
 	bots   *limits
+	// started is when the Controller was made, which Warming counts from.
+	started time.Time
 }
 
 // NewController returns the Controller under cfg.
@@ -93,9 +121,12 @@ func NewController(cfg ControllerConfig) (*Controller, error) {
 	}
 	return &Controller{
 		cfg: cfg, tokens: &tokens{signing: cfg.SigningKey},
-		bots: &limits{burst: cfg.BotBurst, every: cfg.BotEvery},
+		bots: &limits{burst: cfg.BotBurst, every: cfg.BotEvery}, started: cfg.Now(),
 	}, nil
 }
+
+// warmingRetry is the longest wait, in seconds, a warming Controller asks of a caller.
+const warmingRetry = 30
 
 // Issue signs a tool token of bot's controller-mode entry tool, and answers it with its life. It answers
 // ErrUnknown where the sink holds no such bot or entry.
@@ -151,8 +182,15 @@ func (g *Controller) recovering(serve http.HandlerFunc) http.Handler {
 // serve answers one MCP request of the tool name, as the bot its token names (CALL-2).
 func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) {
 	now := g.cfg.Now()
-	bot, named, err := g.tokens.verify(toolproxy.BearerToken(r.Header.Get(toolproxy.HeaderAuthorization)), now)
+	bearer := toolproxy.BearerToken(r.Header.Get(toolproxy.HeaderAuthorization))
+	bot, named, err := g.tokens.verify(bearer, now)
 	if err != nil {
+		if left := g.cfg.Warming - now.Sub(g.started); bearer != "" && left > 0 {
+			w.Header().Set(toolproxy.HeaderRetryAfter, strconv.Itoa(min(warmingRetry, int(left/time.Second)+1)))
+			writeError(w, http.StatusServiceUnavailable, toolproxy.CodeTemporarilyUnavailable,
+				"the tool is starting again and this token is from before: try again shortly")
+			return
+		}
 		w.Header().Set(toolproxy.HeaderAuthenticate, `Bearer error="invalid_token"`)
 		writeError(w, http.StatusUnauthorized, toolproxy.CodeInvalidToken, "the tool token is missing, invalid or expired")
 		return
@@ -176,17 +214,46 @@ func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) 
 		writeError(w, http.StatusTooManyRequests, toolproxy.CodeTemporarilyUnavailable, "the bot's limit is reached")
 		return
 	}
+	if sink, ok := g.cfg.Sink.(Awaiting); ok {
+		// Its body is not read yet, so a caller that offered it alone has made no call.
+		if err := sink.AwaitTask(r.Context(), bot); errors.Is(err, ErrBusy) {
+			w.Header().Set(toolproxy.HeaderRetryAfter, "1")
+			writeError(w, http.StatusTooManyRequests, toolproxy.CodeTemporarilyUnavailable, "too many of the bot's requests wait")
+			return
+		} else if err != nil {
+			return // the caller is gone
+		}
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, toolproxy.MaxRequestBody)
-	server := g.server(bot, name, list)
+	server := g.server(bot, name, list, g.instructions(r.Context(), bot, name))
 	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}).ServeHTTP(w, r)
 }
 
+// instructions is what an Instructed sink says of bot's entry tool, read for each request, so a change is
+// told from the harness's next initialize. A failure answers none: the tools are served without them.
+func (g *Controller) instructions(ctx context.Context, bot Bot, tool string) string {
+	sink, ok := g.cfg.Sink.(Instructed)
+	if !ok {
+		return ""
+	}
+	said, err := sink.ControllerInstructions(ctx, bot, tool)
+	if err != nil {
+		g.cfg.Log.Warn("the controller-mode entry's instructions could not be read", "bot", bot.Name, "tool", tool, "error", err)
+		return ""
+	}
+	return said
+}
+
 // server is the MCP server of one request: list's tools, each call handed to the sink as bot's.
-func (g *Controller) server(bot Bot, tool string, list []daemon.Tool) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "garam-tools", Version: "1"}, nil)
+func (g *Controller) server(bot Bot, tool string, list []daemon.Tool, instructions string) *mcp.Server {
+	server := mcp.NewServer(&mcp.Implementation{Name: "garam-tools", Version: "1"},
+		&mcp.ServerOptions{Instructions: instructions})
 	for _, t := range list {
 		offered := &mcp.Tool{Name: t.Name, Title: t.Title, Description: t.Description, InputSchema: t.InputSchema}
+		if slices.Contains(g.cfg.AlwaysLoaded, t.Name) {
+			offered.Meta = mcp.Meta{"anthropic/alwaysLoad": true}
+		}
 		if len(t.Annotations) > 0 {
 			var annotations mcp.ToolAnnotations
 			if json.Unmarshal(t.Annotations, &annotations) == nil {

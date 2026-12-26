@@ -3,19 +3,23 @@ package kube
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/go-jose/go-jose/v4"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
+	"github.com/garamsh/garam/bot/operator/internal/certificate"
 )
 
 // The API server's ServiceAccount issuer discovery, which every ServiceAccount may read through the
@@ -61,6 +65,9 @@ type Pods struct {
 	Kube kubernetes.Interface
 }
 
+// RuntimeContainer is the name of the container of a Bot's Pod that runs the bot's process.
+const RuntimeContainer = "runtime"
+
 var _ bottoken.Pods = Pods{}
 
 func (p Pods) Pod(ctx context.Context, namespace, name string) (bottoken.Pod, bool, error) {
@@ -71,7 +78,10 @@ func (p Pods) Pod(ctx context.Context, namespace, name string) (bottoken.Pod, bo
 	case err != nil:
 		return bottoken.Pod{}, false, fmt.Errorf("read the Pod %s/%s: %w", namespace, name, err)
 	}
-	read := bottoken.Pod{UID: string(pod.UID), ServiceAccount: pod.Spec.ServiceAccountName}
+	read := bottoken.Pod{
+		UID: string(pod.UID), ServiceAccount: pod.Spec.ServiceAccountName, Deleting: pod.DeletionTimestamp != nil,
+	}
+	read.Container, read.Started, read.Restarts = runtimeContainer(pod)
 	owner := metav1.GetControllerOf(pod)
 	if owner == nil || owner.APIVersion != "apps/v1" || owner.Kind != "StatefulSet" {
 		return read, true, nil
@@ -91,6 +101,20 @@ func (p Pods) Pod(ctx context.Context, namespace, name string) (bottoken.Pod, bo
 		read.BotUID = string(bot.UID)
 	}
 	return read, true, nil
+}
+
+// runtimeContainer is the containerID of pod's runtime container while it runs, when it started and how
+// often it restarted, and empty while it does not run or the Pod is being deleted.
+func runtimeContainer(pod *corev1.Pod) (id string, started time.Time, restarts int32) {
+	if pod.DeletionTimestamp != nil {
+		return "", time.Time{}, 0
+	}
+	for _, status := range pod.Status.ContainerStatuses {
+		if status.Name == RuntimeContainer && status.State.Running != nil {
+			return status.ContainerID, status.State.Running.StartedAt.Time, status.RestartCount
+		}
+	}
+	return "", time.Time{}, 0
 }
 
 // TrustStore is the ConfigMap Name in Namespace, under Key. The chart creates it empty, and the
@@ -124,6 +148,59 @@ func (t TrustStore) Publish(ctx context.Context, bundle []byte) error {
 	}
 	if err != nil {
 		return fmt.Errorf("write the ConfigMap %s/%s: %w", t.Namespace, t.Name, err)
+	}
+	return nil
+}
+
+// Certificates is the Secret Name in Namespace, which holds the serving certificate under tls.crt and its key
+// under tls.key (ADR 0124). The chart creates it empty, and the connector may only get and update it, so it
+// never creates one.
+type Certificates struct {
+	Kube      kubernetes.Interface
+	Namespace string
+	Name      string
+}
+
+var _ bottoken.Certificates = Certificates{}
+
+// The Secret's keys, those of a kubernetes.io/tls Secret.
+const (
+	certificateKey = "tls.crt"
+	privateKeyKey  = "tls.key"
+)
+
+func (c Certificates) Load(ctx context.Context) (*tls.Certificate, error) {
+	held, err := c.Kube.CoreV1().Secrets(c.Namespace).Get(ctx, c.Name, metav1.GetOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("read the Secret %s/%s: %w", c.Namespace, c.Name, err)
+	}
+	if len(held.Data[certificateKey]) == 0 && len(held.Data[privateKeyKey]) == 0 {
+		return nil, nil
+	}
+	kept, err := certificate.Decode(held.Data[certificateKey], held.Data[privateKeyKey])
+	if err != nil {
+		return nil, fmt.Errorf("the Secret %s/%s: %w", c.Namespace, c.Name, err)
+	}
+	return kept, nil
+}
+
+func (c Certificates) Save(ctx context.Context, kept *tls.Certificate) error {
+	pemCertificate, pemKey, err := certificate.Encode(kept)
+	if err != nil {
+		return err
+	}
+	secrets := c.Kube.CoreV1().Secrets(c.Namespace)
+	held, err := secrets.Get(ctx, c.Name, metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("read the Secret %s/%s: %w", c.Namespace, c.Name, err)
+	}
+	if held.Data == nil {
+		held.Data = map[string][]byte{}
+	}
+	held.Data[certificateKey], held.Data[privateKeyKey] = pemCertificate, pemKey
+	// The update carries the resourceVersion read, so it never writes over another process.
+	if _, err := secrets.Update(ctx, held, metav1.UpdateOptions{}); err != nil {
+		return fmt.Errorf("write the Secret %s/%s: %w", c.Namespace, c.Name, err)
 	}
 	return nil
 }

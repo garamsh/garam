@@ -35,6 +35,7 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 
+	"github.com/garamsh/garam/bot/operator/internal/bottasks"
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 	botkube "github.com/garamsh/garam/bot/operator/internal/bottoken/kube"
 	"github.com/garamsh/garam/bot/operator/internal/capgate"
@@ -43,7 +44,9 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	kubeobjects "github.com/garamsh/garam/bot/operator/internal/declaration/kube"
 	credentialkube "github.com/garamsh/garam/bot/operator/internal/issuercredential/kube"
+	pinskube "github.com/garamsh/garam/bot/operator/internal/keypins/kube"
 	"github.com/garamsh/garam/bot/operator/internal/livechannel"
+	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
 	"github.com/garamsh/garam/bot/operator/internal/usage"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
@@ -74,7 +77,15 @@ type options struct {
 	botTokenAddress  string
 	botTokenService  string
 	botTokenAudience string
-	trustConfigMap   string
+	// garamAudience is garam's issuer identifier, the audience of the token a bot's process presents to
+	// garam's own routes (bot ADR 0108).
+	garamAudience     string
+	trustConfigMap    string
+	certificateSecret string
+	// keyPinsSecrets are the Secrets the key pins are kept in, separated by commas.
+	keyPinsSecrets string
+	// toolRelayAddress is where the task tools are served to the tool proxy, empty where they are not.
+	toolRelayAddress string
 	usageSenders     string
 	usageAudience    string
 	// tokenBrokerSenders and tokenBrokerAudience admit the egress gateways to the token broker (garam
@@ -85,8 +96,36 @@ type options struct {
 	// namespaces (garam#3131).
 	tokenBrokerCANamespaces string
 	tokenBrokerCAConfigMap  string
-	workspaces              workspaceOptions
+	// workloadProof and workloadProofFile are how the connector proves its workload to garam at the
+	// delegation exchange (bot ADR 0107).
+	workloadProof     string
+	workloadProofFile string
+	// workloadJWKSFile holds a spiffe trust domain's JWK Set, which cluster-connection WID-1 asks of the
+	// registration; a kubernetes identity reads the API server's keys itself.
+	workloadJWKSFile string
+	workspaces       workspaceOptions
 }
+
+// registerDelegation registers the flags of garam's delegation exchange on fs.
+func (o *options) registerDelegation(fs *flag.FlagSet) {
+	fs.StringVar(&o.workloadProof, "workload-proof", workloadProofKubernetes,
+		"How the connector proves its workload to garam at the delegation exchange: "+workloadProofKubernetes+
+			" (a projected ServiceAccount token) or "+workloadProofSPIFFE+" (a JWT-SVID).")
+	fs.StringVar(&o.workloadJWKSFile, "workload-jwks-file", "",
+		"The JWK Set of the SPIFFE trust domain's public keys, which the connector registers as its workload's "+
+			"keys. Required with --workload-proof "+workloadProofSPIFFE+"; a "+workloadProofKubernetes+
+			" proof's keys are the API server's.")
+	fs.StringVar(&o.workloadProofFile, "workload-proof-file", defaultWorkloadProofFile,
+		"The file holding the workload proof the cluster keeps fresh: the projected ServiceAccount token volume "+
+			"with the garam token URL as its audience, or the JWT-SVID a SPIFFE helper writes.")
+}
+
+// tokenPinsKey and workspacePinsKey are the keys of the key pins' Secrets that interface 6's and interface
+// 7's are kept under.
+const (
+	tokenPinsKey     = "bot-token"
+	workspacePinsKey = "workspace-access"
+)
 
 // trustKey is the key of the trust ConfigMap the serving certificates are published under.
 const trustKey = "ca.crt"
@@ -119,8 +158,21 @@ func main() {
 	flag.StringVar(&o.botTokenService, "bot-token-service", "garam-connector",
 		"The Service in the release namespace the bots' processes reach the bot token server by. "+
 			"The serving certificate names it.")
+	flag.StringVar(&o.garamAudience, "garam-audience", "",
+		"Garam's issuer identifier (GARAM_IDENTITY_ISSUER), the audience of the token a bot's process presents to "+
+			"garam's mailbox. Required where garam is on.")
 	flag.StringVar(&o.botTokenAudience, "bot-token-audience", bottoken.DefaultAudience,
 		"The audience a Bot's projected ServiceAccount token names for the bot token server.")
+	flag.StringVar(&o.toolRelayAddress, "tool-relay-address", "",
+		"The address the declared bots' task tools are served on to the tool proxy, which relays them (interface 8's "+
+			"CTRL-4), under the serving certificate of --bot-token-address. Empty, or with garam off, they are not served.")
+	flag.StringVar(&o.keyPinsSecrets, "key-pins-secrets", "",
+		"Comma-separated Secrets in the release namespace the keys that credentials and workload instances are "+
+			"pinned to are kept in, divided by Bot, so a restart takes the credentials issued before it. Each must "+
+			"exist, and the connector never creates one. Required.")
+	flag.StringVar(&o.certificateSecret, "bot-token-certificate-secret", "",
+		"The Secret in the release namespace the serving certificate and its key are kept in, so a restart serves "+
+			"the certificate it had (ADR 0124). Empty, a restart makes a new certificate.")
 	flag.StringVar(&o.trustConfigMap, "trust-configmap", "garam-connector-trust",
 		"The ConfigMap in the release namespace the serving certificates are published to, under "+trustKey+
 			". The chart creates it empty.")
@@ -141,6 +193,7 @@ func main() {
 	flag.StringVar(&o.tokenBrokerCAConfigMap, "token-broker-ca-configmap", "",
 		"The ConfigMap in each --token-broker-ca-namespaces namespace the serving certificates are published "+
 			"to. The chart creates it.")
+	o.registerDelegation(flag.CommandLine)
 	o.workspaces.register(flag.CommandLine)
 	flag.Parse()
 	o.workspaces.visit(flag.CommandLine)
@@ -164,25 +217,17 @@ func main() {
 }
 
 func run(ctx context.Context, o options, log *slog.Logger) error {
-	namespaces := watchedNamespaces(o.watchNamespaces)
-	if o.releaseNamespace == "" || o.releaseName == "" || len(namespaces) == 0 {
-		return errors.New("--release-namespace, --release-name and --watch-namespaces are all required")
-	}
-	if slices.Contains(namespaces, o.releaseNamespace) {
-		return fmt.Errorf("--watch-namespaces holds the release namespace %s: the manager's rights there would "+
-			"let it run a Pod as the connector and take its credential (operator ADR 0114)", o.releaseNamespace)
+	namespaces, err := watchedNamespaces(o)
+	if err != nil {
+		return err
 	}
 	garamOn, err := garamGiven(o)
 	if err != nil {
 		return err
 	}
 	dnsNames := serviceNames(o.botTokenService, o.releaseNamespace)
-	switch o.trustPolicy {
-	case "":
-		o.trustPolicy = connection.TrustPolicyAccessNone
-	case connection.TrustPolicyAccessNone, connection.TrustPolicyAccessRead, connection.TrustPolicyAccessWrite:
-	default:
-		return fmt.Errorf("--trust-policy-access is %q, and must be none, read or write", o.trustPolicy)
+	if o.trustPolicy, err = trustPolicyAccess(o.trustPolicy); err != nil {
+		return err
 	}
 	if _, err := serviceAccounts("usage-senders", o.usageSenders); err != nil {
 		return err
@@ -191,8 +236,15 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	if _, err := workloadProof(o); err != nil {
+		return err
+	}
 	if o.rotationPeriod <= 0 {
 		return fmt.Errorf("--rotation-period is %v, and must be more than 0", o.rotationPeriod)
+	}
+	pinSecrets := commaList(o.keyPinsSecrets)
+	if len(pinSecrets) == 0 {
+		return errors.New("--key-pins-secrets is required")
 	}
 	var garam *garamLink
 	if garamOn {
@@ -218,6 +270,10 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	tokenKube, err := tokenClient(restConfig)
+	if err != nil {
+		return err
+	}
 	liveBots, err := workspacekube.NewLiveBots(workspaceReads)
 	if err != nil {
 		return err
@@ -230,16 +286,23 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	principals := &botPrincipals{}
 	announced := &announcedCapabilities{}
 	gate := capgate.New(announced.read, log)
+	bots := workspacekube.Bots{
+		Reader: objects.Reader(), Claims: objects, Release: o.releaseNamespace + "/" + o.releaseName,
+	}
+	if garamOn {
+		bots.Record = func() string { return principals.record }
+	}
 	env := workspaceEnv{
 		rest: workspaceRest, kube: workspaceKube, release: release, namespaces: namespaces,
 		keys: workspaceKeys{credentialkube.Keys{Kube: kube}}, pods: workspacekube.Pods{Kube: workspaceKube},
-		bots: workspacekube.Bots{
-			Reader: objects.Reader(), Claims: objects, Release: o.releaseNamespace + "/" + o.releaseName,
-		},
-		liveBots: liveBots, pluginStatus: pluginStatus, routes: objects,
+		bots:     bots,
+		pins:     pinskube.NewStores(workspaceKube, o.releaseNamespace, pinSecrets, workspacePinsKey),
+		liveBots: liveBots, pluginStatus: pluginStatus, providers: objects,
 		service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
-		principal: principals.of, announced: gate.On, log: log,
+		serviceAudiences: serviceAudiences(o), principal: principals.of, announced: gate.On, log: log,
+		announcedInternet: func() (bool, bool) { return gate.Announced(workspaceaccess.CapabilityInternetEgress) },
 	}
+	tasks := newTaskTools(o.toolRelayAddress, &env)
 	workspaces, err := workspaceAccess(ctx, o.workspaces, env)
 	if err != nil {
 		return err
@@ -252,25 +315,35 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	// The serving certificates are published to the trust ConfigMap and its copy in each gateway's namespace.
 	trust := gatewayTrust.Stores(
 		botkube.TrustStore{Kube: kube, Namespace: o.releaseNamespace, Name: o.trustConfigMap, Key: trustKey})
+	var certificates bottoken.Certificates
+	if o.certificateSecret != "" {
+		certificates = botkube.Certificates{Kube: kube, Namespace: o.releaseNamespace, Name: o.certificateSecret}
+	}
 	tokenConfig := bottoken.Config{
-		Namespaces: namespaces,
-		Audience:   o.botTokenAudience,
-		Keys:       botkube.Keys{Kube: kube},
-		Pods:       botkube.Pods{Kube: kube},
-		Trust:      trust,
-		DNSNames:   dnsNames,
-		Beside:     beside,
-		Log:        log,
+		Namespaces:   namespaces,
+		Audience:     o.botTokenAudience,
+		Keys:         botkube.Keys{Kube: kube},
+		Pods:         botkube.Pods{Kube: tokenKube},
+		Pins:         pinskube.NewStores(tokenKube, o.releaseNamespace, pinSecrets, tokenPinsKey),
+		Trust:        trust,
+		DNSNames:     dnsNames,
+		Certificates: certificates,
+		Beside:       beside,
+		Log:          log,
 	}
 	group, ctx := errgroup.WithContext(ctx)
 	if garam != nil {
 		env := garamEnv{link: garam, kube: kube, objects: objects, namespaces: namespaces, rest: restConfig,
-			release: release, log: log, keys: botkube.Keys{Kube: kube}, principals: principals, announced: announced, gate: gate}
+			release: release, log: log, keys: botkube.Keys{Kube: kube}, principals: principals, announced: announced, gate: gate,
+			serviceAudiences: env.serviceAudiences, bots: env.bots, tasks: tasks}
 		if err := connectGaram(ctx, o, env, &tokenConfig, group); err != nil {
 			return err
 		}
 	} else {
 		log.Info("garam is off: nothing is registered, declared or reported")
+	}
+	if err := tasks.relayOn(o.toolRelayAddress, &tokenConfig); err != nil {
+		return err
 	}
 	tokens := bottoken.NewService(tokenConfig)
 	listener, err := net.Listen("tcp", o.botTokenAddress)
@@ -294,6 +367,49 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		})
 	}
 	return group.Wait()
+}
+
+// watchedNamespaces are --watch-namespaces, given with the release and never holding its namespace.
+func watchedNamespaces(o options) ([]string, error) {
+	namespaces := commaList(o.watchNamespaces)
+	if o.releaseNamespace == "" || o.releaseName == "" || len(namespaces) == 0 {
+		return nil, errors.New("--release-namespace, --release-name and --watch-namespaces are all required")
+	}
+	if slices.Contains(namespaces, o.releaseNamespace) {
+		return nil, fmt.Errorf("--watch-namespaces holds the release namespace %s: the manager's rights there would "+
+			"let it run a Pod as the connector and take its credential (operator ADR 0114)", o.releaseNamespace)
+	}
+	return namespaces, nil
+}
+
+// trustPolicyAccess reads --trust-policy-access, none where it is empty.
+func trustPolicyAccess(value string) (string, error) {
+	switch value {
+	case "":
+		return connection.TrustPolicyAccessNone, nil
+	case connection.TrustPolicyAccessNone, connection.TrustPolicyAccessRead, connection.TrustPolicyAccessWrite:
+		return value, nil
+	default:
+		return "", fmt.Errorf("--trust-policy-access is %q, and must be none, read or write", value)
+	}
+}
+
+// The budget of interface 6's client. Each call reads the Bot's Pod, its StatefulSet and its pins, and after
+// a restart the bots call at once, which client-go's default of 5 a second would queue for minutes.
+const (
+	tokenQPS   = 100
+	tokenBurst = 200
+)
+
+// tokenClient is interface 6's client for the Pods and the key pins, whose every request ends at readTimeout.
+func tokenClient(base *rest.Config) (kubernetes.Interface, error) {
+	budgeted := rest.CopyConfig(base)
+	budgeted.QPS, budgeted.Burst, budgeted.Timeout = tokenQPS, tokenBurst, readTimeout
+	client, err := kubernetes.NewForConfig(budgeted)
+	if err != nil {
+		return nil, fmt.Errorf("build interface 6's Kubernetes client: %w", err)
+	}
+	return client, nil
 }
 
 // garamGiven answers whether garam is on: --garam-url, --garam-root-file and --registration-token-file
@@ -335,12 +451,22 @@ type garamEnv struct {
 	// connector's functions the cluster's announced capabilities turn on (REP-16, ADR 0356).
 	announced *announcedCapabilities
 	gate      *capgate.Gate
+	// serviceAudiences are the audiences no Bot's service may name.
+	serviceAudiences []string
+	// bots reads the cluster's Bots, and tasks is bound to them and garam where the tools are served.
+	bots  workspaceaccess.Bots
+	tasks *taskTools
 }
 
 // connectGaram establishes the cluster's identity, builds the declarations domain, points interface 6
 // at garam through tokens, and starts both in group.
 func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken.Config, group *errgroup.Group) error {
+	workload, err := workloadIdentity(o, env.kube)
+	if err != nil {
+		return err
+	}
 	identity := clusteridentity.NewService(clusteridentity.Config{
+		Workload:       workload,
 		BaseURL:        o.garamURL,
 		HTTP:           env.link.Client,
 		TokenFile:      o.tokenFile,
@@ -355,6 +481,13 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		return err
 	}
 	env.log.Info("connected", "cluster", link.Cluster())
+	// The manager runs the Bots of this record alone (garam ADR 0442 decision 14).
+	published := botkube.TrustStore{
+		Kube: env.kube, Namespace: o.releaseNamespace, Name: o.trustConfigMap, Key: declaration.RecordKey,
+	}
+	if err := published.Publish(ctx, []byte(link.Cluster())); err != nil {
+		return fmt.Errorf("publish the cluster's record: %w", err)
+	}
 	senders, err := serviceAccounts("usage-senders", o.usageSenders)
 	if err != nil {
 		return err
@@ -373,6 +506,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		Namespaces:        env.namespaces,
 		ReportOnly:        o.reportOnly,
 		TrustPolicyAccess: o.trustPolicy,
+		ServesHub:         o.toolRelayAddress != "",
 		RuntimeClass:      o.workspaces.announcedRuntimeClass(),
 		Version:           version,
 		Objects:           env.objects,
@@ -383,10 +517,32 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	tokens.Bots = appliedBots{declarations}
 	env.principals.record, env.principals.declarations = string(link.Cluster()), declarations
 	env.announced.declarations = declarations
-	tokens.HTTP = env.link.Client
-	tokens.TokenURL = link.TokenURL
-	tokens.Actor = link.Token
-	tokens.Invalidate = link.Invalidate
+	if o.garamAudience == "" {
+		return errors.New("--garam-audience is empty while garam is on: a bot's token names garam's issuer identifier")
+	}
+	// The process's token is garam's delegation for the bot, bound to the key of its proof (bot ADR 0108).
+	processWorkload, err := workloadProof(o)
+	if err != nil {
+		return err
+	}
+	delegation := machinetoken.NewDelegation(machinetoken.DelegationConfig{
+		Endpoint: link.TokenURL(), Identity: link, Token: link.Token, Invalidate: link.Invalidate,
+		Workload: processWorkload, HTTP: env.link.Client,
+	})
+	tokens.Delegation, tokens.GaramAudience = delegation, o.garamAudience
+	if o.toolRelayAddress != "" {
+		client, err := taskClient(o.rootFile)
+		if err != nil {
+			return err
+		}
+		err = env.tasks.bind(bottasks.Config{
+			Bots:       hubBots{record: string(link.Cluster()), declarations: declarations, bots: env.bots},
+			Delegation: delegation, Garam: o.garamAudience, HTTP: client, Log: env.log,
+		}, env.log)
+		if err != nil {
+			return fmt.Errorf("build the task tools: %w", err)
+		}
+	}
 	brokerSenders, err := tokenBrokerSenders(o, true)
 	if err != nil {
 		return err
@@ -398,17 +554,20 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		}
 	}
 	if buffer != nil {
-		receiver := usageReceiver(o, o.workspaces, usageEnv{
+		receiver, pods := usageReceiver(o, o.workspaces, usageEnv{
 			kube: env.kube, dynamic: dynamicClient, keys: env.keys, release: env.release,
 			declarations: declarations, buffer: buffer, log: env.log,
 		}, senders)
 		tokens.Beside = besideWith(tokens.Beside, usage.Path, receiver)
+		group.Go(func() error { return pods.Run(ctx) })
 		env.log.Info("the egress gateways' usage is taken", "senders", senders)
 	}
 	if len(brokerSenders) > 0 {
 		broker := tokenBroker(o, o.workspaces, brokerEnv{
 			kube: env.kube, dynamic: dynamicClient, release: env.release, declarations: declarations,
-			garamURL: o.garamURL, garam: link.Client(), log: env.log,
+			garamURL: o.garamURL, garam: link.Client(), log: env.log, record: string(link.Cluster()),
+			delegation:  delegation,
+			ownAudience: ownAudiences(env.serviceAudiences, env.keys),
 		}, brokerSenders)
 		tokens.Beside = besideWith(tokens.Beside, tokenbroker.PathPrefix, broker)
 		env.log.Info("the app connection token broker is served", "senders", brokerSenders)
@@ -421,6 +580,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		return err
 	}
 	group.Go(func() error { return link.Run(ctx) })
+	group.Go(func() error { return link.SyncWorkload(ctx) })
 	group.Go(func() error {
 		if !env.objects.WaitForCacheSync(ctx) {
 			return ctx.Err()
@@ -449,7 +609,7 @@ type appliedBots struct {
 
 func (a appliedBots) Applied(bot bottoken.Bot) (bottoken.Applied, bool) {
 	applied, ok := a.declarations.Bot(bot.Namespace, bot.Name)
-	return bottoken.Applied{DeclarationID: applied.DeclarationID, UID: applied.UID}, ok
+	return bottoken.Applied{DeclarationID: applied.DeclarationID, UID: applied.UID, GRN: applied.GRN}, ok
 }
 
 // botPrincipals answers whom a Bot's workspaces act for: the bot's GRN, where this record applied the Bot
@@ -467,6 +627,9 @@ func (p *botPrincipals) of(bot workspaceaccess.Bot) string {
 	applied, ok := p.declarations.Bot(bot.Namespace, bot.Name)
 	if !ok {
 		return ""
+	}
+	if applied.GRN != "" {
+		return applied.GRN
 	}
 	grn, err := bottoken.BotGRN(p.record, applied.DeclarationID)
 	if err != nil {
@@ -507,8 +670,8 @@ func serviceNames(service, namespace string) []string {
 	return []string{service + "." + namespace + ".svc", service + "." + namespace + ".svc.cluster.local"}
 }
 
-// watchedNamespaces reads --watch-namespaces: each name once, without blanks.
-func watchedNamespaces(flagValue string) []string {
+// commaList reads a comma-separated flag: each name once, without blanks.
+func commaList(flagValue string) []string {
 	var out []string
 	for name := range strings.SplitSeq(flagValue, ",") {
 		if name = strings.TrimSpace(name); name != "" && !slices.Contains(out, name) {

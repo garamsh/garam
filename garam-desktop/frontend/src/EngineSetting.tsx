@@ -12,6 +12,7 @@ import {
   type Engine,
   SignInKind,
 } from "./place";
+import { SIGNS_IN } from "./accounts";
 
 // The owner of the place's own Bot, the one the app may write.
 const OWN = "cluster";
@@ -101,6 +102,7 @@ export function EngineSetting({
           {
             id: current,
             name: current,
+            company: "",
             command: "",
             installed: false,
             signIn: { kind: SignInKind.$zero, command: "" },
@@ -120,8 +122,8 @@ export function EngineSetting({
       {current && (
         <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
           {choosable ? (
-            <div className="flex flex-1 items-center justify-between gap-3">
-              <div className="flex flex-col">
+            <div className="flex flex-1 flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-40 flex-1 flex-col">
                 <label htmlFor={id} className="font-semibold">
                   {t("engine.label")}
                 </label>
@@ -138,7 +140,7 @@ export function EngineSetting({
                   setFailure(undefined);
                   setPicked(event.target.value);
                 }}
-                className="h-8 rounded-md border bg-background px-2 text-sm"
+                className="h-8 max-w-full rounded-md border bg-background px-2 text-sm"
               >
                 {engines.map((engine) => {
                   const missing = lack(engine, loginEngine === engine.id);
@@ -194,10 +196,21 @@ export function EngineSetting({
                 {t("engine.signInFirst", { engine: target?.name ?? "" })}
               </p>
             )}
+          {signIn?.kind === SignInKind.SignInKey && (
+            <p className="text-xs text-muted-foreground">
+              {t("engine.runsOnKey", { engine: target?.name ?? "" })}
+            </p>
+          )}
           {signIn?.kind === SignInKind.SignInCommand && (
             <p className="text-xs text-muted-foreground">
-              {t("engine.signInWith")} <code>{signIn.command}</code>
-              {t("engine.onThisPc")}
+              {SIGNS_IN.includes(picked) ? (
+                t("engine.signInSettings", { engine: target?.name ?? "" })
+              ) : (
+                <>
+                  {t("engine.signInWith")} <code>{signIn.command}</code>
+                  {t("engine.onThisPc")}
+                </>
+              )}
             </p>
           )}
         </AskDialog>

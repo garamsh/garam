@@ -1,0 +1,107 @@
+#!/bin/sh
+# The stand-in of Claude Code: it signs in without an account, and works
+# as the message says, a numbered line each second.
+#   work <n>                 says n words
+#   use a tool, work <n>     has a tool write n lines
+#   ask the model, work <n>  asks the model for n words
+#   call the hub, work <n>   has the app make n documents
+#   look back                says how many lines its tasks wrote, each in
+#                            a folder of its own beside this one's
+#   look around <home> <run> says what of garam's it reaches
+[ "$1" = --debug-file ] && {
+	: >>"$2"
+	shift 2
+}
+login=${CLAUDE_SECURESTORAGE_CONFIG_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}
+case "$1 $2" in
+'--version ')
+	echo '2.1.200 (Claude Code)'
+	exit
+	;;
+'auth status')
+	if [ -s "$login/.credentials.json" ]; then
+		echo '{"loggedIn":true,"authMethod":"claude.ai","email":"nobody@test.invalid","orgId":"00000000-0000-4000-8000-0000000000aa","subscriptionType":"max"}'
+		exit
+	fi
+	echo '{"loggedIn":false}'
+	exit 1
+	;;
+'auth login')
+	echo 'If the browser did not open, visit: https://claude.ai/oauth/authorize?code=true&state=standin'
+	read -r _
+	mkdir -p "$login"
+	umask 077
+	echo '{"claudeAiOauth":{"accessToken":"made-up","refreshToken":"made-up","expiresAt":4102444800000,"scopes":["user:inference","user:profile"],"subscriptionType":"max"}}' >"$login/.credentials.json"
+	echo 'Login successful.'
+	exit
+	;;
+'project purge') exit ;;
+esac
+case " $* " in
+*' --input-format stream-json '*)
+	while read -r line; do
+		id=$(printf '%s' "$line" | sed -n 's/.*"request_id": *"\([^"]*\)".*/\1/p')
+		printf '{"type":"control_response","response":{"subtype":"success","request_id":"%s","response":{}}}\n' "$id"
+	done
+	exit
+	;;
+*' -p '*) ;;
+*) exit ;;
+esac
+
+prompt=$(cat)
+n=$(printf '%s' "$prompt" | grep -o 'work [0-9]*' | tail -n 1 | tr -dc 0-9)
+n=${n:-1}
+said() { printf '{"type":"%s","message":{"content":[%s]}}\n' "$1" "$2"; }
+result() { printf '{"type":"result","subtype":"success","is_error":false,"result":"%s"}\n' "$1"; }
+ends() {
+	said assistant "{\"type\":\"text\",\"text\":\"$1\"}"
+	result "$1"
+}
+echo '{"type":"system","subtype":"init","session_id":"00000000-0000-4000-8000-000000000001","tools":["Bash"],"model":"claude-haiku-5-5"}'
+i=0
+case $prompt in
+*'ask the model'*) exec python3 /usr/lib/garam-test/model.py "$n" 2>>short.txt ;;
+*'visit the site'*) exec python3 /usr/lib/garam-test/visit.py "$n" ;;
+*'call the hub'*)
+	config=
+	for given in "$@"; do
+		[ "$config" = next ] && {
+			config=$given
+			break
+		}
+		[ "$given" = --mcp-config ] && config=next
+	done
+	python3 /usr/lib/garam-test/calls.py "$config" "$n" 2>>calls.txt
+	ends 'hub called'
+	;;
+*'look back'*) ends "lines: $(cat ../*/lines.txt | wc -l)" ;;
+*'look around'*)
+	where=$(printf '%s' "$prompt" | grep -o 'look around [^ ]* [^ ]*' | tail -n 1)
+	# shellcheck disable=SC2086 # two folders
+	found=$(python3 /usr/lib/garam-test/reach.py ${where#look around } 2>&1)
+	echo looked >>lines.txt
+	ends "reached: $(printf '%s' "${found:-nothing}" | tr '\n"' ';_')"
+	;;
+*'use a tool'*)
+	said assistant '{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"count"}}'
+	while [ "$i" -lt "$n" ]; do
+		i=$((i + 1))
+		echo "tool-$i" >>lines.txt
+		sleep 1
+	done
+	said user '{"type":"tool_result","tool_use_id":"toolu_1","content":"counted"}'
+	ends 'tool done'
+	;;
+*)
+	all=
+	while [ "$i" -lt "$n" ]; do
+		i=$((i + 1))
+		all="$all word-$i"
+		echo "word-$i" >>lines.txt
+		said assistant "{\"type\":\"text\",\"text\":\"word-$i\"}"
+		sleep 1
+	done
+	result "${all# }"
+	;;
+esac

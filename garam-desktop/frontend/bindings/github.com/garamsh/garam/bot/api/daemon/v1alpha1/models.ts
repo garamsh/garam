@@ -23,6 +23,70 @@ export interface Account {
      * RestUntil is when a resting account is usable again.
      */
     "restUntil"?: string | null;
+
+    /**
+     * RestGuessed is true where no engine named RestUntil, so it is only when the account is tried again.
+     * Since 0.42.0.
+     */
+    "restGuessed"?: boolean;
+
+    /**
+     * SignIn is SignInNeeded or SignInMayBeNeeded, and absent where the person is asked for nothing
+     * (ACCT-6). Since 0.28.0.
+     */
+    "signIn"?: string;
+
+    /**
+     * WaitingBots are the Bots that wait for that sign-in, sorted (ACCT-6). Since 0.28.0.
+     */
+    "waitingBots"?: string[] | null;
+
+    /**
+     * Usage is what the engine last said of the account's usage limits, each window once, and absent where
+     * it said nothing that still holds (ACCT-9). Since 0.31.0.
+     */
+    "usage"?: AccountUsage[] | null;
+
+    /**
+     * InUse is true of the one account the harness's Bots run on, but for a Bot whose own list has it not
+     * (ACCT-10). Since 0.34.0.
+     */
+    "inUse"?: boolean;
+
+    /**
+     * Bots are the ones whose next task runs on the account, or waits for it, sorted (ACCT-10). Since 0.34.0.
+     */
+    "bots"?: string[] | null;
+}
+
+/**
+ * AccountUsage is one of an account's usage limits (ACCT-9). Since 0.31.0.
+ */
+export interface AccountUsage {
+    /**
+     * Window is UsageFiveHour or UsageWeek.
+     */
+    "window": string;
+
+    /**
+     * Percent is how much of it was used, 0 to 100, absent where the engine named none.
+     */
+    "percent"?: number | null;
+
+    /**
+     * Limited is true where the limit was reached.
+     */
+    "limited"?: boolean;
+
+    /**
+     * ResetsAt is when the window begins anew, absent where the engine named none.
+     */
+    "resetsAt"?: string | null;
+
+    /**
+     * AsOf is when the engine said so.
+     */
+    "asOf": string;
 }
 
 /**
@@ -55,6 +119,32 @@ export interface FinishedTask {
     "finishedAt": string;
     "outcome": string;
     "links"?: Link[] | null;
+}
+
+/**
+ * LeftRecords is a folder that an engine's records of runs before the login folders stayed in (ACCT-8).
+ * Since 0.28.0.
+ */
+export interface LeftRecords {
+    "folder": string;
+
+    /**
+     * Account is the account whose folder it was, absent for the person's own.
+     */
+    "account"?: string;
+
+    /**
+     * Unknown counts the records of no one Bot, and Unread what could not be read.
+     */
+    "unknown"?: number;
+    "unread"?: number;
+
+    /**
+     * LeftBehind, EngineNotes and NotCopied say what else stayed there.
+     */
+    "leftBehind"?: boolean;
+    "engineNotes"?: boolean;
+    "notCopied"?: string[] | null;
 }
 
 /**
@@ -109,6 +199,12 @@ export interface LoginSession {
      */
     "takesCode"?: boolean;
     "message"?: string;
+
+    /**
+     * Reason is why a failed session failed, where a client acts on it: SessionCodeRefused or
+     * SessionTimedOut, and absent otherwise. Since 0.30.0.
+     */
+    "reason"?: string;
     "createdAt": string;
     "updatedAt": string;
     "expiresAt"?: string | null;
@@ -154,6 +250,31 @@ export interface Provider {
     "name": string;
     "ready": boolean;
     "message"?: string;
+}
+
+/**
+ * ScreenInput is what the owner does at a target they hold (SCREEN-5).
+ */
+export interface ScreenInput {
+    "type": string;
+    "x"?: number;
+    "y"?: number;
+    "text"?: string;
+    "dx"?: number;
+    "dy"?: number;
+}
+
+/**
+ * ScreenTarget is one screen target of a Bot as the owner is shown it (SCREEN-1). Since 0.25.0.
+ */
+export interface ScreenTarget {
+    "target": string;
+    "state": string;
+
+    /**
+     * Held is true while the owner has taken the target over (SCREEN-4).
+     */
+    "held": boolean;
 }
 
 /**

@@ -37,16 +37,14 @@ func (r *switchRecorder) seen() []string {
 	return append([]string(nil), r.moved...)
 }
 
-// accountPlace is a place whose Claude accounts are the PC's folder, the default, and one more,
+// accountPlace is a place whose Claude accounts are the default and one more,
 // "second", with a Bot "mira" on claude-code and its running host.
 func accountPlace(t *testing.T) (*service, *accounts.Store, *switchRecorder, *time.Time, string) {
 	t.Helper()
 	dir := t.TempDir()
 	now := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	login := filepath.Join(dir, "login")
-	require.NoError(t, os.MkdirAll(login, 0o700))
-	store := accounts.Open(clock).WithClaude(login, filepath.Join(dir, "claude"))
+	store := accounts.Open(clock).WithLogins(filepath.Join(dir, "accounts"), filepath.Join(dir, "logins"))
 	second, err := store.Create("Second")
 	require.NoError(t, err)
 
@@ -135,6 +133,7 @@ func TestEngineAccount_ChoosesTheFirstUsableAccountAndNoneForAnEngineThatIsNotKe
 
 func TestAccountFailed_AUsageLimitRestsTheAccountAndTheBotMovesToTheNext(t *testing.T) {
 	s, store, recorder, now, second := accountPlace(t)
+	require.NoError(t, s.SetAccountAuto(true))
 	_, err := s.EngineAccount("mira")
 	require.NoError(t, err)
 
@@ -167,8 +166,9 @@ func TestAccountFailed_AFailureThatIsNoLimitLeavesTheAccountsAlone(t *testing.T)
 	assert.Empty(t, recorder.seen())
 }
 
-func TestAccountFailed_ARefusedLoginExpiresTheAccountAndTheBotMovesOn(t *testing.T) {
+func TestAccountFailed_ARefusedLoginExpiresTheAccountAndTheBotStaysUntilThePersonChoosesAnother(t *testing.T) {
 	s, store, recorder, _, second := accountPlace(t)
+	require.NoError(t, s.SetAccountAuto(true))
 	_, err := s.EngineAccount("mira")
 	require.NoError(t, err)
 
@@ -177,7 +177,13 @@ func TestAccountFailed_ARefusedLoginExpiresTheAccountAndTheBotMovesOn(t *testing
 	list, err := store.List("claude-code")
 	require.NoError(t, err)
 	assert.Equal(t, accounts.StateExpired, list[0].State)
-	assert.Equal(t, []string{"mira=" + second}, recorder.seen())
+	assert.Empty(t, recorder.seen(), "a limit alone has a Bot go on with another account")
+	_, err = s.EngineAccount("mira")
+	require.ErrorIs(t, err, ErrAuthExhausted)
+	require.NoError(t, s.UseAccount("claude-code", second))
+	got, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+	assert.Equal(t, second, got.ID)
 }
 
 func TestAccountFailed_ATaskIsChargedToTheAccountItStartedOnAndNotTheOneTheBotUsesNow(t *testing.T) {
@@ -236,10 +242,10 @@ func TestAvailable_AllAccountsRestingSaysWhenTheFirstResumesAndAcquireWaits(t *t
 
 	reason, message := conditionOf(t, s, "mira")
 	assert.Equal(t, reasonAuthExhausted, reason)
-	assert.Equal(t, "auth exhausted, resumes 14:00", message)
+	assert.Equal(t, "auth exhausted, resumes 2026-12-12T14:00:00Z", message)
 	got, err := s.EngineAccount("mira")
 	assert.ErrorIs(t, err, ErrAuthExhausted)
-	assert.Equal(t, "auth exhausted, resumes 14:00", got.Message)
+	assert.Equal(t, "auth exhausted, resumes 2026-12-12T14:00:00Z", got.Message)
 
 	*now = now.Add(2 * time.Hour)
 	s.mu.Lock()
@@ -296,6 +302,7 @@ func askTask(t *testing.T, s *service, name, id, said string) *bot.MessageRecord
 
 func TestAccountFailed_AHostAskingAboutAUsageLimitIsToldToRunTheMessageAgainOnTheNextAccountOnce(t *testing.T) {
 	s, _, _, _, second := accountPlace(t)
+	require.NoError(t, s.SetAccountAuto(true))
 	_, err := s.EngineAccount("mira")
 	require.NoError(t, err)
 	limit := "You've hit your usage limit. Try again in 2 hours."
@@ -334,15 +341,12 @@ func TestAccountFailed_AHostAskingAboutAFailureThatIsNoAccountsIsToldNotToRun(t 
 	assert.Empty(t, recorder.seen())
 }
 
-// claudePlace is a place that keeps Claude accounts: the PC's own folder as the default and one more
-// folder, with a Bot "kai" on claude-code and its running host.
+// claudePlace is a place that keeps Claude accounts, the default and one more, with a Bot "kai" on claude-code and its running host.
 func claudePlace(t *testing.T) (*service, *accounts.Store, *switchRecorder, string) {
 	t.Helper()
 	dir := t.TempDir()
 	now := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
-	login := filepath.Join(dir, "login")
-	require.NoError(t, os.MkdirAll(login, 0o700))
-	store := accounts.Open(func() time.Time { return now }).WithClaude(login, filepath.Join(dir, "claude"))
+	store := accounts.Open(func() time.Time { return now }).WithLogins(filepath.Join(dir, "accounts"), filepath.Join(dir, "logins"))
 	second, err := store.Create("Second")
 	require.NoError(t, err)
 
@@ -371,6 +375,7 @@ func claudePlace(t *testing.T) (*service, *accounts.Store, *switchRecorder, stri
 
 func TestAccountFailed_AnExhaustedClaudeFolderEndsTheRunAndTheRetryStartsOnTheNextEnabledFolder(t *testing.T) {
 	s, store, recorder, second := claudePlace(t)
+	require.NoError(t, s.SetAccountAuto(true))
 	first, err := s.EngineAccount("kai")
 	require.NoError(t, err)
 	assert.Equal(t, accounts.DefaultID, first.ID, "the PC's own folder is first")
@@ -385,4 +390,63 @@ func TestAccountFailed_AnExhaustedClaudeFolderEndsTheRunAndTheRetryStartsOnTheNe
 	got, err := s.EngineAccount("kai")
 	require.NoError(t, err)
 	assert.Equal(t, second, got.ID, "the next start runs on the next enabled folder")
+}
+
+func TestWorkspaceGoesOn_NoAccountChosenMeanwhileCutsItsTaskShort(t *testing.T) {
+	const harness = "claude-code"
+	for name, c := range map[string]struct {
+		works, reported bool
+		after           time.Duration
+		moves           bool
+	}{
+		"before its host reports the task":     {works: true},
+		"once its host reported it":            {works: true, reported: true},
+		"where it runs none":                   {moves: true},
+		"where its message came to no host":    {works: true, after: awaitedMost, moves: true},
+		"where a task that waits was reported": {reported: true, moves: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, store, recorder, now, second := accountPlace(t)
+			s.guard = &LoginGuard{}
+			require.NoError(t, store.Use(harness, second))
+			account, err := s.engineAccount("mira")
+			require.NoError(t, err)
+			require.Equal(t, second, account.ID)
+			// The workspace that runs is of the account of before.
+			s.WorkspaceGoesOn("mira", accounts.DefaultID, c.works)
+			if c.reported {
+				startTask(t, s, "mira", "m1")
+				assert.Equal(t, accounts.DefaultID, s.ranOn["mira"].account, "a limit it meets is that account's")
+			}
+			*now = now.Add(c.after)
+			move := func() []string {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				s.moveBotsLocked(harness)
+				return recorder.seen()
+			}
+			if c.moves {
+				assert.NotEmpty(t, move())
+				return
+			}
+			assert.Empty(t, move())
+			if !c.reported {
+				startTask(t, s, "mira", "m1")
+			}
+			require.NoError(t, s.ReportTask("instance-1", "mira", "t-m1", hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: "m1"}))
+			assert.NotEmpty(t, move(), "it moves once the task has ended")
+		})
+	}
+	t.Run("where its next workspace was refused as it runs", func(t *testing.T) {
+		s, _, _, _, _ := accountPlace(t)
+		s.guard = &LoginGuard{}
+		s.WorkspaceGoesOn("mira", accounts.DefaultID, true)
+		startTask(t, s, "mira", "m1")
+		s.mu.Lock()
+		s.heldLocked("mira", true)
+		s.mu.Unlock()
+		require.False(t, s.worksLocked("mira"))
+		s.WorkspaceGoesOn("mira", accounts.DefaultID, true)
+		assert.True(t, s.worksLocked("mira"))
+	})
 }

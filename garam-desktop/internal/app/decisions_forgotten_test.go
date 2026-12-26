@@ -64,3 +64,15 @@ func TestSigningOutDropsEveryDecision(t *testing.T) {
 
 	assert.Equal(t, []string{""}, decisions.forgot)
 }
+
+func TestLeavingAnOrganizationDropsWhatWasKeptOfIt(t *testing.T) {
+	var dropped []string
+	drop := func(_ context.Context, org string) error {
+		dropped = append(dropped, org)
+		return nil
+	}
+
+	require.NoError(t, app.NewOrganizationService(leaving{}, &forgetting{}, nil, drop).Leave(t.Context(), "acme"))
+
+	assert.Equal(t, []string{"acme"}, dropped)
+}

@@ -6,6 +6,8 @@ import (
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/garamsh/garam/bot/operator/internal/keypins"
 )
 
 const (
@@ -31,21 +33,28 @@ type Config struct {
 	Bots     Bots
 	Pods     Pods
 	Trust    TrustStore
-	// HTTP reaches garam's token endpoint, TokenURL, trusting the configured root alone and presenting
-	// nothing. TokenURL is read for each exchange, as a rotation may change it. Actor answers the
-	// cluster's own token, the exchange's actor_token, and Invalidate drops one garam answered 401 to.
-	// All four nil, garam is off: no Bot holds a garam identity, so every call is answered 403
-	// unknown_bot before its credential is read (ADR 0099 decision 3).
-	HTTP       *http.Client
-	TokenURL   func() string
-	Actor      func(ctx context.Context) (string, error)
-	Invalidate func(token string)
+	// Pins keeps the key each credential that obtained a token is pinned to, across a restart (ADR 0131).
+	// None keeps them in memory, and refuses every credential issued before the Service was made.
+	Pins keypins.Stores
+	// Certificates keeps the serving certificate across a restart. Nil keeps none: a restart makes a new
+	// certificate and publishes it alone.
+	Certificates Certificates
+	// Delegation makes the delegation exchange with garam for a bot's process, bound to the key of its
+	// proof, and GaramAudience is the audience of the token it asks for: garam's issuer identifier, which
+	// its mailbox route takes. Delegation nil, garam is off: no Bot holds a garam identity, so every call is
+	// answered 403 unknown_bot before its credential is read (ADR 0099 decision 3).
+	Delegation    Delegator
+	GaramAudience string
 	// DNSNames are the names the serving certificate is issued for.
 	DNSNames []string
 	// Beside answers every request that is not interface 6's, on the same listener and certificate:
 	// interface 7's calls (ADR 0099 decision 1). Nil, such a request is answered 404.
 	Beside http.Handler
-	Log    *slog.Logger
+	// Relayed is served on RelayListener, under the same certificate: what the tool proxy relays, apart,
+	// so the network admits the proxy to it alone. Both nil, neither is served.
+	Relayed       http.Handler
+	RelayListener net.Listener
+	Log           *slog.Logger
 	// Now, Validity and Propagation default to the clock, 90 days and 10 minutes.
 	Now         func() time.Time
 	Validity    time.Duration
@@ -63,7 +72,7 @@ type service struct {
 	cfg         Config
 	namespaces  map[string]bool
 	credentials *credentials
-	exchanger   *exchanger
+	proofs      *proofs
 	limits      *limits
 }
 
@@ -84,6 +93,9 @@ func NewService(cfg Config) Service {
 	if cfg.Propagation <= 0 {
 		cfg.Propagation = defaultPropagation
 	}
+	if len(cfg.Pins) == 0 {
+		cfg.Pins = keypins.Stores{keypins.NewMemory(cfg.Now())}
+	}
 	namespaces := make(map[string]bool, len(cfg.Namespaces))
 	for _, namespace := range cfg.Namespaces {
 		namespaces[namespace] = true
@@ -91,9 +103,8 @@ func NewService(cfg Config) Service {
 	return &service{
 		cfg:         cfg,
 		namespaces:  namespaces,
-		credentials: newCredentials(cfg.Keys, cfg.Audience, cfg.Now),
-		exchanger: &exchanger{http: cfg.HTTP, tokenURL: cfg.TokenURL, actor: cfg.Actor,
-			invalidate: cfg.Invalidate},
-		limits: newLimits(cfg.Now),
+		credentials: newCredentials(cfg.Keys, cfg.Audience, cfg.Now, cfg.Pins),
+		proofs:      newProofs(cfg.Now),
+		limits:      newLimits(cfg.Now),
 	}
 }

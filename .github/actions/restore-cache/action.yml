@@ -1,0 +1,33 @@
+# Restores one of the caches tooling/ci/cache-key.sh names, and saves
+# nothing: only cache.yml saves, on dev (ADR-0392).
+name: restore cache
+description: Restore one of the pipeline's caches.
+inputs:
+  name:
+    description: go-root, go-bot or pnpm.
+    required: true
+outputs:
+  cache-hit:
+    description: "'true' when the cache under the exact key was restored."
+    value: ${{ steps.restore.outputs.cache-hit }}
+  key:
+    description: The key a save of this cache takes.
+    value: ${{ steps.name.outputs.key }}
+  path:
+    description: The folders a save of this cache takes.
+    value: ${{ steps.name.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: name
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+      run: '"$GITHUB_WORKSPACE/tooling/ci/cache-key.sh" "$NAME"'
+      working-directory: ${{ github.workspace }}
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.name.outputs.path }}
+        key: ${{ steps.name.outputs.key }}
+        restore-keys: ${{ steps.name.outputs.restore-keys }}

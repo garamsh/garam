@@ -15,6 +15,9 @@ type Options struct {
 	Namespace string
 	// Kind is the place's kind, v1alpha1.PlacePC, which is also the default where empty.
 	Kind string
+	// EngineManaged reports whether the PC holds settings of a harness from its administrator,
+	// hostworkspace.EngineManaged where nil.
+	EngineManaged func(harness string) bool
 	// StateDir is the directory the place is kept in across restarts (DMN-4). Only the daemon's
 	// account may read it.
 	StateDir string
@@ -35,9 +38,10 @@ type Options struct {
 	// daemon resolves them and writes the addresses the place's rule allows into the spec (NET-1). A
 	// Bot that declares none has its workspace from a provider with no network.
 	WorkspaceNetwork bool
-	// DeveloperMode is whether the host sandbox's workspaces run with no sandbox, which the place
-	// answers (PLACE-2) and nothing in a declaration changes.
-	DeveloperMode bool
+	// UnsandboxedProvider is the workspace provider that runs in developer mode, its workspaces with no
+	// sandbox, and empty where none does. The place answers whether one does (PLACE-2), nothing in a
+	// declaration changes it, and a Bot that requires a sandbox does not run from it (OBJ-10).
+	UnsandboxedProvider string
 	// EgressResolver resolves a declared egress host to its addresses; the host's own resolver where
 	// nil. The conformance fixture names a stand-in, so no test reaches DNS.
 	EgressResolver func(host string) ([]netip.Addr, error)
@@ -46,10 +50,9 @@ type Options struct {
 	// where its class's provider is among them and names an image, empty for the host's own tools,
 	// for its harness. Empty, the daemon links none and no Bot has a workspace.
 	WorkspaceProviders map[string]map[string]string
-	// ClaudeSigner runs Claude Code's own `claude auth login` in a Claude account's folder, which is
-	// how a session of the claude-code harness signs an account in (bot ADR 0077). Nil, a session of
-	// Claude answers an error: the place runs no Claude sign-in.
-	ClaudeSigner ClaudeSigner
+	// DefaultProvider is the provider of a new Bot's workspace where nothing names one; host-sandbox
+	// where empty.
+	DefaultProvider string
 	// LoginOwners are the uids the place names as its login's (T-5). Empty, no peer reaches a login.
 	LoginOwners []int
 	// Accounts holds the accounts of the engines whose login the place keeps, in the engines' login
@@ -73,6 +76,7 @@ var (
 	ErrReadOnly           = errors.New("read only")
 	ErrOwnerConflict      = errors.New("owner conflict")
 	ErrAlreadyClaimed     = errors.New("already claimed")
+	ErrTooManyCalls       = errors.New("as many calls of the Bot wait as it may hold open")
 	ErrUnknownBinding     = errors.New("unknown binding")
 	ErrNamespaceMismatch  = errors.New("namespace mismatch")
 	ErrCursorExpired      = errors.New("cursor expired")
@@ -82,6 +86,7 @@ var (
 	ErrLoginNotWaiting    = errors.New("login not waiting")
 	ErrMessageHeld        = errors.New("message held")
 	ErrMessageNotDone     = errors.New("message not done")
+	ErrMessageDone        = errors.New("message done")
 	// ErrNotKept is a write the state directory did not take; the place is as it was before it.
 	ErrNotKept = errors.New("not kept")
 	// ErrNoHost is a credential asked for while no host child runs to name as its subject.

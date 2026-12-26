@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "채용 진행 관리"
+  en: "Recruiting pipeline"
+summary:
+  ko: "지원자의 단계와 다음 할 일을 정리해 보여 줍니다"
+  en: "Shows where each candidate stands and what comes next"
+categories: [docs, mail]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: human-resources/skills/recruiting-pipeline
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

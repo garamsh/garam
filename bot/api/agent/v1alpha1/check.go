@@ -13,8 +13,10 @@ import (
 var (
 	sessionPattern = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 	taskPattern    = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
-	modelPattern   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,127}$`)
-	envPattern     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
+	// conversationPattern is a conversation's name (CONV-1).
+	conversationPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
+	modelPattern        = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,127}$`)
+	envPattern          = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 )
 
 // CheckSession returns the first rule of SES-1 that the session identifier id or spec breaks, nil
@@ -47,6 +49,10 @@ func CheckSession(id string, spec SessionSpec) error {
 	}
 	if spec.WorkingDir != "" && !absolute(spec.WorkingDir) {
 		return fmt.Errorf("workingDir %q is not an absolute, clean path", spec.WorkingDir)
+	}
+
+	if spec.Confined && spec.Home == nil {
+		return errors.New("confined is named without home")
 	}
 
 	return checkHome(spec)
@@ -165,7 +171,7 @@ func CheckPresented(spec SessionSpec, presented []string) error {
 }
 
 // checkServices holds each service to a name of the release, named once, an https URL and an
-// absolute token file (SES-1).
+// (SES-1).
 func checkServices(services []Service) error {
 	names := map[string]bool{}
 	for _, s := range services {
@@ -176,8 +182,23 @@ func checkServices(services []Service) error {
 		if u, err := url.Parse(s.URL); err != nil || u.Scheme != "https" || u.Host == "" {
 			return fmt.Errorf("service %s URL %q is not an absolute https URL", s.Name, s.URL)
 		}
-		if !absolute(s.TokenFile) {
-			return fmt.Errorf("service %s tokenFile %q is not an absolute, clean path", s.Name, s.TokenFile)
+		if err := checkPlaceholder(s.Placeholder); err != nil {
+			return fmt.Errorf("service %s placeholder: %w", s.Name, err)
+		}
+	}
+
+	return nil
+}
+
+// checkPlaceholder holds a service's placeholder to 1 to MaxPlaceholderBytes visible ASCII characters,
+// which a header's value carries as it is (SVC-1).
+func checkPlaceholder(p string) error {
+	if p == "" || len(p) > MaxPlaceholderBytes {
+		return fmt.Errorf("is empty or over %d bytes", MaxPlaceholderBytes)
+	}
+	for _, r := range p {
+		if r < 0x21 || r > 0x7e {
+			return errors.New("holds a character that is not visible ASCII")
 		}
 	}
 
@@ -197,13 +218,29 @@ func (t TaskRequest) Check() error {
 		return errors.New("task model is not 1 to 128 of a letter or digit, then letters, digits and . _ : / [ ] -")
 	}
 
+	if t.Conversation != "" {
+		if err := CheckConversation(t.Conversation); err != nil {
+			return err
+		}
+	}
+
 	return CheckEnvironment(t.Environment)
 }
 
-// Same says whether t and other are one task's body as TASK-1 compares them: its identifier and its
-// inputs, and not its environment (ENV-1) or its model (WMODEL-1).
+// CheckConversation returns an error where name is no conversation's name (CONV-1). It does not repeat
+// the name, which the bot is not told.
+func CheckConversation(name string) error {
+	if !conversationPattern.MatchString(name) {
+		return errors.New("conversation is not 16 to 128 of [A-Za-z0-9_-]")
+	}
+
+	return nil
+}
+
+// Same says whether t and other are one task's body as TASK-1 compares them: its identifier, its
+// inputs and its conversation, and not its environment (ENV-1) or its model (WMODEL-1).
 func (t TaskRequest) Same(other TaskRequest) bool {
-	return t.ID == other.ID && slices.Equal(t.Input, other.Input)
+	return t.ID == other.ID && t.Conversation == other.Conversation && slices.Equal(t.Input, other.Input)
 }
 
 // reservedEnvironmentNames are the variables a task's environment never names (ENV-1): they

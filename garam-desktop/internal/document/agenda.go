@@ -31,12 +31,14 @@ const (
 	TodoPlanned TodoStatus = "planned"
 	TodoDoing   TodoStatus = "doing"
 	TodoWaiting TodoStatus = "waiting"
-	TodoDone    TodoStatus = "done"
+	// TodoReview is a task waiting on someone (ADR-0377).
+	TodoReview TodoStatus = "review"
+	TodoDone   TodoStatus = "done"
 )
 
 // TodoStatuses are the statuses a to-do may have, in the order a board
 // shows them.
-var TodoStatuses = []TodoStatus{TodoPlanned, TodoDoing, TodoWaiting, TodoDone}
+var TodoStatuses = []TodoStatus{TodoPlanned, TodoDoing, TodoWaiting, TodoReview, TodoDone}
 
 // RunOutcome is how a bot's run on a to-do ended.
 type RunOutcome string
@@ -295,4 +297,15 @@ type Person struct {
 	Bot bool `json:"bot"`
 	// You says the one is the person reading.
 	You bool `json:"you"`
+	// Look is how garam answers a bot is drawn, nil for none.
+	Look *Look `json:"look,omitempty"`
+}
+
+// Look is how a bot is drawn, as garam answers it; a part it wears none
+// of is left out.
+type Look struct {
+	Color string `json:"color"`
+	Head  string `json:"head,omitempty"`
+	Face  string `json:"face,omitempty"`
+	Tool  string `json:"tool,omitempty"`
 }

@@ -207,12 +207,15 @@ func loginsAnswerEach(t *testing.T, _ string) {
 	assert.Equal(t, v1alpha1.ErrNotFound, noSession.code, "LOGIN-1")
 }
 
-// loginsReadNone holds LOGIN-2 since 0.23.0: the daemon reads no login, so each is `unknown` with no
-// account and no checkedAt, and a session that succeeds or fails changes none of that, though its
-// session's changes are changes of type login in the watch.
+// statusStates are the states a daemon that reads no login may answer (LOGIN-2).
+var statusStates = []string{v1alpha1.LoginLoggedIn, v1alpha1.LoginExpired, v1alpha1.LoginMissing, v1alpha1.LoginNotInstalled, v1alpha1.LoginUnsupported, v1alpha1.LoginUnknown}
+
+// loginsReadNone holds LOGIN-2: the daemon reads no login, so none carries an account or a
+// checkedAt, its state is one the engine's own status command can tell, and a session's changes are
+// changes of type login in the watch.
 func loginsReadNone(t *testing.T, harness string) {
 	for _, l := range loginList(t) {
-		assert.Equal(t, v1alpha1.LoginUnknown, l.State, "%s: the daemon reads no login (LOGIN-2)", l.Harness)
+		assert.Contains(t, statusStates, l.State, "%s: LOGIN-2", l.Harness)
 		assert.Empty(t, l.Account, "%s: LOGIN-2", l.Harness)
 		assert.Nil(t, l.CheckedAt, "%s: LOGIN-2", l.Harness)
 	}
@@ -225,7 +228,7 @@ func loginsReadNone(t *testing.T, harness string) {
 		}
 		assert.Equal(t, want, ended.State, "LOGIN-4")
 		l := loginOf(t, harness)
-		assert.Equal(t, v1alpha1.LoginUnknown, l.State, "a session that ended %s reads no login (LOGIN-2, LOGIN-4)", ended.State)
+		assert.Contains(t, statusStates, l.State, "after a session that ended %s (LOGIN-2)", ended.State)
 		assert.Empty(t, l.Account, "LOGIN-2")
 		assert.Nil(t, l.CheckedAt, "LOGIN-2")
 		c, got := changes(t, cursor, 0)
@@ -324,6 +327,9 @@ func loginsRefusedSignInFails(t *testing.T, harness string) {
 	ended := finishSession(t, harness, session, true)
 	assert.Equal(t, v1alpha1.SessionFailed, ended.State, "a sign-in the engine refuses fails the session (LOGIN-4, LOGIN-6, LOGIN-10)")
 	assert.NotEmpty(t, ended.Message, "a failed session says why (LOGIN-3)")
+	if session.TakesCode {
+		assert.Equal(t, v1alpha1.SessionCodeRefused, ended.Reason, "a code the engine refused is told from every other failure (LOGIN-3)")
+	}
 	assert.Equal(t, before.State, loginOf(t, harness).State, "a session that fails leaves the login as it was (LOGIN-4)")
 	retry := sendCode(t, harness, session.ID, "a-code")
 	assert.Equal(t, v1alpha1.ErrLoginNotWaiting, retry.code, "a failed session takes no second code (LOGIN-6)")
@@ -419,7 +425,7 @@ func objectsReportTheAuthKind(t *testing.T, _ string) {
 	assert.Equal(t, v1alpha1.AuthKindSubscription, putBot(t, name, "").AuthKind,
 		"a Bot of a harness the place keeps a login for uses the login (OBJ-9)")
 	other := unique("mira")
-	got := api(t, http.MethodPut, "/objects/Bot/"+other, botHarness(other, "", "Game Lead", "codex"))
+	got := api(t, http.MethodPut, "/objects/Bot/"+other, botHarness(other, "", "Game Lead", "opencode"))
 	require.Equal(t, http.StatusCreated, got.status, got.raw)
 	var entry v1alpha1.Entry
 	got.unmarshal(t, &entry)
@@ -446,19 +452,19 @@ func objectsReportADeclaredSubscription(t *testing.T, harness string) {
 	}
 	// Control: a Bot of a harness the place keeps no login for, declaring nothing, is the gateway's.
 	assert.Equal(t, v1alpha1.AuthKindAPIKey, putOther(t).AuthKind, "OBJ-9 as before")
-	assert.Equal(t, v1alpha1.AuthKindSubscription, put("codex", "subscription").AuthKind,
+	assert.Equal(t, v1alpha1.AuthKindSubscription, put("opencode", "subscription").AuthKind,
 		"a declared subscription holds where the place keeps no login for the harness (OBJ-9)")
-	assert.Equal(t, v1alpha1.AuthKindAPIKey, put("codex", "apiKey").AuthKind,
+	assert.Equal(t, v1alpha1.AuthKindAPIKey, put("opencode", "apiKey").AuthKind,
 		"a declared apiKey where the place keeps no login for the harness is the gateway's (OBJ-9)")
 	assert.Equal(t, v1alpha1.AuthKindSubscription, put(harness, "apiKey").AuthKind,
 		"a declared apiKey lowers nothing where the place keeps the harness's login (OBJ-9)")
 }
 
-// putOther is a Bot of the harness `codex`, which the place keeps no login for, declaring no auth.
+// putOther is a Bot of the harness `opencode`, which the place keeps no login for, declaring no auth.
 func putOther(t *testing.T) v1alpha1.Entry {
 	t.Helper()
 	name := unique("mira")
-	got := api(t, http.MethodPut, "/objects/Bot/"+name, botHarness(name, "", "Game Lead", "codex"))
+	got := api(t, http.MethodPut, "/objects/Bot/"+name, botHarness(name, "", "Game Lead", "opencode"))
 	require.Equal(t, http.StatusCreated, got.status, got.raw)
 	var entry v1alpha1.Entry
 	got.unmarshal(t, &entry)

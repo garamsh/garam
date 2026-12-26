@@ -3,7 +3,9 @@
 > Status: accepted; superseded in part by
 > [ADR-0336](./0336-a-to-do-s-accountable-is-a-participant-a-person-or-a-bot-the-assignee-by-default.md)
 > (decision 2's "accountable is never a bot" and its default; the
-> fields, the runs, mine and the views stand)
+> fields, the runs, mine and the views stand) and by
+> [ADR-0415](./0415-cowork-opens-on-what-changed-last-drawn-once-and-the-server-lists-it-with-a-bounded-question.md)
+> (the Cowork home listing the person's own)
 > Date: 2026-12-13
 
 Drafted for #2886, under #2460 and the owner's mockup 14 (screens `03`,

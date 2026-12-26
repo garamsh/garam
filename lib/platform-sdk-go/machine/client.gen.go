@@ -82,6 +82,30 @@ func (e BotAvailabilityStatus) Valid() bool {
 	}
 }
 
+// Defines values for BotChatStepState.
+const (
+	BotChatStepCancelled BotChatStepState = "cancelled"
+	BotChatStepDone      BotChatStepState = "done"
+	BotChatStepFailed    BotChatStepState = "failed"
+	BotChatStepRunning   BotChatStepState = "running"
+)
+
+// Valid indicates whether the value is a known member of the BotChatStepState enum.
+func (e BotChatStepState) Valid() bool {
+	switch e {
+	case BotChatStepCancelled:
+		return true
+	case BotChatStepDone:
+		return true
+	case BotChatStepFailed:
+		return true
+	case BotChatStepRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotEnrollmentApprovalPlacement.
 const (
 	BotEnrollmentApprovalPlacementManaged BotEnrollmentApprovalPlacement = "managed"
@@ -117,15 +141,18 @@ func (e BotEnrollmentBindingPlacement) Valid() bool {
 
 // Defines values for BotPresenceReportStatus.
 const (
-	Away    BotPresenceReportStatus = "away"
-	Offline BotPresenceReportStatus = "offline"
-	Online  BotPresenceReportStatus = "online"
+	Away               BotPresenceReportStatus = "away"
+	BotPresenceWorking BotPresenceReportStatus = "working"
+	Offline            BotPresenceReportStatus = "offline"
+	Online             BotPresenceReportStatus = "online"
 )
 
 // Valid indicates whether the value is a known member of the BotPresenceReportStatus enum.
 func (e BotPresenceReportStatus) Valid() bool {
 	switch e {
 	case Away:
+		return true
+	case BotPresenceWorking:
 		return true
 	case Offline:
 		return true
@@ -680,6 +707,193 @@ type BotAvailability struct {
 // BotAvailabilityStatus `True` where the bot can take a message, `False` where its place says it cannot, `Unknown` where garam cannot tell.
 type BotAvailabilityStatus string
 
+// BotChatDelivery One chat turn handed to a bot's process, and the cursor that acknowledges it.
+type BotChatDelivery struct {
+	// Attempt Which hand-out of this turn this is: delivery is at-least-once, so this tells a first delivery from a repeat.
+	Attempt int `json:"attempt"`
+
+	// ClaimId Names this hand-out, which the reports of the turn's work, the held request and the reply name. Absent from a garam of before.
+	ClaimId *string `json:"claim_id,omitempty"`
+
+	// Cursor What the next chat poll names to acknowledge this turn.
+	Cursor string `json:"cursor"`
+
+	// Turn A message a person posted to the bot in the organization's chat, which the bot takes as that person's instruction.
+	Turn BotChatTurn `json:"turn"`
+}
+
+// BotChatForgetList defines model for BotChatForgetList.
+type BotChatForgetList struct {
+	Conversations []string `json:"conversations"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
+// BotChatOutputCut The middle of an output was left out.
+type BotChatOutputCut struct {
+	// At Where in the output the part left out was, in bytes.
+	At int `json:"at"`
+
+	// Bytes The size the output had, in bytes.
+	Bytes int64 `json:"bytes"`
+}
+
+// BotChatQuote The earlier message of the chat the person's message quotes, so that the bot knows what they mean. It is something to read, not part of the instruction. Absent where there is none. A message that says an earlier one's words again quotes what that one quoted (garam ADR-0418).
+type BotChatQuote struct {
+	// Body What it said.
+	Body string `json:"body"`
+
+	// Sender The GRN of the person or the bot who wrote it.
+	Sender string `json:"sender"`
+}
+
+// BotChatReply The chat message a bot's answer to a turn is.
+type BotChatReply struct {
+	// Id The chat message's identifier.
+	Id     string    `json:"id"`
+	SentAt time.Time `json:"sentAt"`
+}
+
+// BotChatReplySubmission defines model for BotChatReplySubmission.
+type BotChatReplySubmission struct {
+	// Body The bot's answer, UTF-8 of at most 32 KiB.
+	Body string `json:"body"`
+
+	// ClaimId The `claim_id` the turn was handed out with.
+	ClaimId *string `json:"claim_id,omitempty"`
+
+	// Suggestion What the bot's harness suggests the person says next, one line of at most 500 bytes, of a turn that asked with `suggest`. It is what was said in a conversation: garam stores it nowhere, logs it nowhere and shows it to that person alone. A reply that names one no turn asked for is taken and the suggestion dropped.
+	Suggestion *string `json:"suggestion,omitempty"`
+}
+
+// BotChatStep One tool call, whole but for its output: where a report names no output, the output garam holds stands.
+type BotChatStep struct {
+	// Command A command's own words, in `subject`'s place.
+	Command  *string    `json:"command,omitempty"`
+	EndedAt  *time.Time `json:"endedAt,omitempty"`
+	ExitCode *int       `json:"exitCode,omitempty"`
+
+	// Id Names the step among its work's steps.
+	Id string `json:"id"`
+
+	// Kind What the call does, an open enumeration: read, edit, create, search, command, fetch, webSearch, subagent, skill or other.
+	Kind *string `json:"kind,omitempty"`
+
+	// Label The phrase the model wrote for the call.
+	Label *string `json:"label,omitempty"`
+
+	// Name The tool's name.
+	Name *string `json:"name,omitempty"`
+
+	// Output The step's output as it stands. Sent for the kinds command, read, edit, create and search alone.
+	Output *string `json:"output,omitempty"`
+
+	// OutputCut The middle of an output was left out.
+	OutputCut *BotChatOutputCut `json:"outputCut,omitempty"`
+
+	// OutputWithheld True where the process does not send the output, which the step says.
+	OutputWithheld *bool `json:"outputWithheld,omitempty"`
+
+	// Parent The step of the subagent this one is of.
+	Parent *string `json:"parent,omitempty"`
+
+	// Server True for a tool of a tool server.
+	Server *bool `json:"server,omitempty"`
+
+	// StartedAt By the process's clock, as `endedAt` is.
+	StartedAt time.Time        `json:"startedAt"`
+	State     BotChatStepState `json:"state"`
+
+	// Subject What the call acts on.
+	Subject *string `json:"subject,omitempty"`
+
+	// Title The title the tool gives itself.
+	Title *string `json:"title,omitempty"`
+
+	// Tool The tool server's name.
+	Tool *string `json:"tool,omitempty"`
+}
+
+// BotChatStepState defines model for BotChatStep.State.
+type BotChatStepState string
+
+// BotChatTurn A message a person posted to the bot in the organization's chat, which the bot takes as that person's instruction.
+type BotChatTurn struct {
+	// Body What the person wrote.
+	Body string `json:"body"`
+
+	// ContextId garam's name of the conversation the turn is of, which the bot's process continues: one for a person and a bot, drawn at random, and another after the chat is deleted. It is neither derived from nor shown to the person or the bot, and is no credential. Absent where garam names none, and each turn is then a conversation of its own.
+	ContextId *string `json:"contextId,omitempty"`
+
+	// Continued Whether the bot answered an earlier turn of the conversation, so a process that holds nothing of it tells the person. Absent, false.
+	Continued *bool `json:"continued,omitempty"`
+
+	// Conversation The GRN of the person the conversation is with, which is where the bot's answer goes.
+	Conversation string `json:"conversation"`
+
+	// Id The turn's identifier, which `replyBotChat` names and which stays the same across its hand-outs.
+	Id string `json:"id"`
+
+	// Message The identifier of the chat message the turn is, which the answer replies to.
+	Message string `json:"message"`
+
+	// Quoted The earlier message of the chat the person's message quotes, so that the bot knows what they mean. It is something to read, not part of the instruction. Absent where there is none. A message that says an earlier one's words again quotes what that one quoted (garam ADR-0418).
+	Quoted *BotChatQuote `json:"quoted,omitempty"`
+
+	// Sender The GRN of the person who posted the message.
+	Sender string    `json:"sender"`
+	SentAt time.Time `json:"sentAt"`
+
+	// Suggest Whether the person is to be shown what they might say next, so the bot's process asks its harness for a suggestion and posts it with the answer where one is given. Absent, false.
+	Suggest *bool `json:"suggest,omitempty"`
+
+	// Traceparent The W3C traceparent of the request the message was posted in, where that request was traced.
+	Traceparent *string `json:"traceparent,omitempty"`
+}
+
+// BotChatTurnState defines model for BotChatTurnState.
+type BotChatTurnState struct {
+	// Gone True where the turn went with its chat's deletion.
+	Gone bool `json:"gone"`
+
+	// Stop True where the person stopped the turn.
+	Stop bool `json:"stop"`
+
+	// Watched True while the person of the conversation has the work open.
+	Watched bool `json:"watched"`
+}
+
+// BotChatWorkProgress How many are done of how many, where the bot said.
+type BotChatWorkProgress struct {
+	Count int `json:"count"`
+	Done  int `json:"done"`
+}
+
+// BotChatWorkReport What changed of a turn's work since the last report. A member left out stands as garam holds it. A report with no step and no other member but `claim_id` and `sentAt` changes nothing.
+type BotChatWorkReport struct {
+	// ClaimId The `claim_id` the turn was handed out with.
+	ClaimId string `json:"claim_id"`
+
+	// Failed True where the task failed. Absent, a turn that takes its answer is done.
+	Failed *bool `json:"failed,omitempty"`
+
+	// Name The short name the bot gave the work. garam makes it one line, leaves out every character that draws nothing (a control or format character, a line or paragraph separator, a private or unassigned code point, a variation selector, a filler drawn as a blank, U+2800) and cuts it to 60 characters. It refuses no report for a name; one with nothing left is no name.
+	Name *string `json:"name,omitempty"`
+
+	// NewsAt When the engine last sent anything, by the process's clock.
+	NewsAt *time.Time `json:"newsAt,omitempty"`
+
+	// Progress How many are done of how many, where the bot said.
+	Progress *BotChatWorkProgress `json:"progress,omitempty"`
+
+	// SentAt The process's present time as it sends. garam moves every time of the report onto its own clock by the difference, so the times it answers a person are its own.
+	SentAt time.Time `json:"sentAt"`
+
+	// Steps The steps that changed since the last report.
+	Steps *[]BotChatStep `json:"steps,omitempty"`
+}
+
 // BotDelivery One message handed to a bot's process, the cursor that acknowledges it, and garam's signature over it (ADR-0101).
 type BotDelivery struct {
 	// Attempt Which hand-out of this message this is. Delivery is at-least-once (ADR-0018), so this tells a first delivery from a repeat.
@@ -749,12 +963,17 @@ type BotEnrollmentReplacement struct {
 
 // BotPresenceReport One bot's account of whether it is here, at the epoch its assignment is on.
 type BotPresenceReport struct {
-	// Epoch The epoch the reporter believes the assignment is on, as in `RuntimeStateReport`.
-	Epoch  int                     `json:"epoch"`
+	// Epoch The epoch the reporter believes the assignment is on, as in `RuntimeStateReport`. Required of a report under `machineToken` or `machineBearer`, and not read under `botDPoP`.
+	Epoch *int `json:"epoch,omitempty"`
+
+	// Page The ID of the Cowork page it is working on, with `working` alone. It is kept only where it is a page of the bot's organization, and told only to who may read it.
+	Page *string `json:"page,omitempty"`
+
+	// Status `working` is a bot that has a turn or a run in hand and waits for no person; one that waits is `online`.
 	Status BotPresenceReportStatus `json:"status"`
 }
 
-// BotPresenceReportStatus defines model for BotPresenceReport.Status.
+// BotPresenceReportStatus `working` is a bot that has a turn or a run in hand and waits for no person; one that waits is `online`.
 type BotPresenceReportStatus string
 
 // BoundAssignment Where the bot ran when an operation on it was authorized. Present for `iam:bot.configure`, `iam:bot.recover`, `iam:bot.execution-read` and `iam:bot.replace` only.
@@ -867,12 +1086,23 @@ type Identity struct {
 
 // Introspection RFC 7662's introspection response. `active` false carries no other member.
 type Introspection struct {
+	// Act RFC 8693's actor, on a bot's delegated token: the bot that acts for the owner the token's `sub` names.
+	Act *struct {
+		// Sub The bot's GRN.
+		Sub string `json:"sub"`
+	} `json:"act,omitempty"`
 	Active bool    `json:"active"`
 	Aud    *string `json:"aud,omitempty"`
-	Exp    *int    `json:"exp,omitempty"`
-	Iat    *int    `json:"iat,omitempty"`
-	Iss    *string `json:"iss,omitempty"`
-	Jti    *string `json:"jti,omitempty"`
+
+	// ClientId The device the token was asked for, the GRN of a session's client or of an instance, on a bot's delegated token.
+	ClientId *string `json:"client_id,omitempty"`
+	Exp      *int    `json:"exp,omitempty"`
+	Iat      *int    `json:"iat,omitempty"`
+	Iss      *string `json:"iss,omitempty"`
+	Jti      *string `json:"jti,omitempty"`
+
+	// Scope The actions the token was asked for, space-separated.
+	Scope *string `json:"scope,omitempty"`
 
 	// Sid The id of the session row the token was exchanged from.
 	Sid *string `json:"sid,omitempty"`
@@ -888,6 +1118,9 @@ type IntrospectionRequest struct {
 
 	// ClientId The calling installation's GRN, `grn:<org>/iam/installation/<audience>`.
 	ClientId string `json:"client_id"`
+
+	// DpopJkt The JWK thumbprint of the key a bot's delegated token is bound to, which the installation names so that the token is answered active only with the key it was bound to (RFC 9449 §10, ADR-0374 in garam-server).
+	DpopJkt *string `json:"dpop_jkt,omitempty"`
 
 	// Token The compact JWT garam issued.
 	Token string `json:"token"`
@@ -1294,6 +1527,27 @@ type GetBotAvailabilityParams struct {
 	Wait *int `form:"wait,omitempty" json:"wait,omitempty"`
 }
 
+// PollBotChatParams defines parameters for PollBotChat.
+type PollBotChatParams struct {
+	// Cursor The `cursor` the previous poll for this bot answered, which acknowledges its turn. Absent acknowledges nothing.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListBotChatForgetsParams defines parameters for ListBotChatForgets.
+type ListBotChatForgetsParams struct {
+	// PageToken Reads the page after the one that answered it.
+	PageToken *string `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// WatchBotChatTurnParams defines parameters for WatchBotChatTurn.
+type WatchBotChatTurnParams struct {
+	// ClaimId The `claim_id` the turn was handed out with.
+	ClaimId string `form:"claim_id" json:"claim_id"`
+
+	// Watched What the process last heard; absent is false.
+	Watched *bool `form:"watched,omitempty" json:"watched,omitempty"`
+}
+
 // RecoverBotCredentialParams defines parameters for RecoverBotCredential.
 type RecoverBotCredentialParams struct {
 	// ExecutionContractVersion `execution-fence.v2` (ADR-0100, ADR-0118); any other value is refused with 400 naming it.
@@ -1362,6 +1616,12 @@ type AdmitBotEnrollmentJSONRequestBody = BotEnrollmentBinding
 
 // ActivateBotJSONRequestBody defines body for ActivateBot for application/json ContentType.
 type ActivateBotJSONRequestBody = ActivationRequest
+
+// ReplyBotChatJSONRequestBody defines body for ReplyBotChat for application/json ContentType.
+type ReplyBotChatJSONRequestBody = BotChatReplySubmission
+
+// ReportBotChatWorkJSONRequestBody defines body for ReportBotChatWork for application/json ContentType.
+type ReportBotChatWorkJSONRequestBody = BotChatWorkReport
 
 // RecoverBotCredentialJSONRequestBody defines body for RecoverBotCredential for application/json ContentType.
 type RecoverBotCredentialJSONRequestBody = CredentialRecoveryRequest
@@ -1589,6 +1849,87 @@ type ClientInterface interface {
 	// Corresponds with GET /bots/{bot}/availability (the `GetBotAvailability` operationId).
 	GetBotAvailability(ctx context.Context, botGrn BotGrn, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PollBotChat Long-poll the next chat turn a person gave a bot, acknowledging the last.
+	//
+	// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
+	// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
+	// A bot answers a turn into its conversation with `replyBotChat`.
+	// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+	// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
+	//
+	// Corresponds with POST /bots/{bot}/chat (the `PollBotChat` operationId).
+	PollBotChat(ctx context.Context, botGrn BotGrn, params *PollBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotChatForgets List the conversations a bot's process has yet to forget.
+	//
+	// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, 100 to a page, so one that cannot be forgotten holds none behind it. The process has each forgotten and, once its workspace answered so, calls `ackBotChatForget`; one it could not is named again. It asks at its start and between tasks, while idle too, each time it polls. It runs no turn of a name it was told to forget, one it already holds included. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Corresponds with GET /bots/{bot}/chat/forgets (the `ListBotChatForgets` operationId).
+	ListBotChatForgets(ctx context.Context, botGrn BotGrn, params *ListBotChatForgetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AckBotChatForget Say that a deleted chat's conversation is forgotten.
+	//
+	// Called once the workspace holds nothing of the conversation. It acknowledges only a name of the bot its token names. One already acknowledged, or never listed, is answered 204 too.
+	//
+	// Corresponds with DELETE /bots/{bot}/chat/forgets/{conversation} (the `AckBotChatForget` operationId).
+	AckBotChatForget(ctx context.Context, botGrn BotGrn, conversation string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplyBotChatWithBody Answer a chat turn in the conversation it came from.
+	//
+	// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+	ReplyBotChatWithBody(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplyBotChat Answer a chat turn in the conversation it came from.
+	//
+	// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+	ReplyBotChat(ctx context.Context, botGrn BotGrn, turn string, body ReplyBotChatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WatchBotChatTurn Wait until a running chat turn is watched, unwatched or to be stopped.
+	//
+	// The process holds one of these for the turn it runs, and none while it has no turn in hand (garam-server ADR-0418). It names the `claim_id` the turn was handed out under and what it last heard of `watched`. garam answers as soon as `watched` is other than that, the turn is to be stopped, or it went with its chat's deletion, and after 25 seconds otherwise. A client reads it for at least 35 seconds and then asks again.
+	// A turn is watched while the person of its conversation has its work open. A process told `stop` stops the task, sends its last report and replies with what the bot had said, if anything, within 30 seconds of the stop. One told `gone` stops the task and sends nothing. A process told either asks no more for that turn.
+	// A turn that went with its chat's deletion is answered 200 with `gone`, never 404. A replica holds at most two of these requests of one bot at once, one more being 429 with `Retry-After`.
+	// A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn the bot was never handed, or one of another bot, is 404, as is a garam of before. These requests are counted apart from the polls and the reports. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Corresponds with GET /bots/{bot}/chat/turns/{turn}/watch (the `WatchBotChatTurn` operationId).
+	WatchBotChatTurn(ctx context.Context, botGrn BotGrn, turn string, params *WatchBotChatTurnParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportBotChatWorkWithBody Tell what the bot is doing for a chat turn.
+	//
+	// What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
+	// A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
+	// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+	// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+	// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /bots/{bot}/chat/turns/{turn}/work (the `ReportBotChatWork` operationId).
+	ReportBotChatWorkWithBody(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportBotChatWork Tell what the bot is doing for a chat turn.
+	//
+	// What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
+	// A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
+	// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+	// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+	// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /bots/{bot}/chat/turns/{turn}/work (the `ReportBotChatWork` operationId).
+	ReportBotChatWork(ctx context.Context, botGrn BotGrn, turn string, body ReportBotChatWorkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ClaimMessage Claim the next message addressed to a bot.
 	//
 	// A long poll: the call waits for a message rather than answering an empty queue at once, and answers 204 when none arrives in that time. The caller claims for the bot it authenticates as and is refused every other one. Exactly one caller holds a given message, under a lease that garam measures; a claim nobody completes lapses and the message is handed on, up to a bounded number of attempts (ADR-0018).
@@ -1676,20 +2017,26 @@ type ClientInterface interface {
 	// Corresponds with POST /bots/{bot}/mailbox/ack (the `AckBotMailbox` operationId).
 	AckBotMailbox(ctx context.Context, botGrn BotGrn, params *AckBotMailboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReportBotPresenceWithBody Report whether a bot is online, away or offline.
+	// ReportBotPresenceWithBody Report whether a bot is online, at work, away or offline.
 	//
-	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// A bot reports every 30 seconds, and between them when it takes up work and when it lays it down (garam-server ADR-0395 decision 3). garam does not serve that part yet: it answers `working` with 400, reads no `page`, and answers 204 to a change that comes within 2 seconds of the last report without keeping it. A bot whose `working` is answered 400 reports `online` in its place, at once and until its process starts again.
+	// One report is of one bot. A process that hosts several sends one for each, by that bot's own credential and at its own epoch, since no credential speaks for two.
 	// The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
+	// A bot garam declared and placed holds neither of those, and reports with its bot token under `botDPoP`, delegated or not, as it sends a message (garam-server ADR-0374): the token names the bot, the report carries no epoch, and none is read. It asks no permission of its own, so a bot that is live says it is here whatever it may send. Another bot's presence is 404, as a bot that is not there is, a deleted one among them; a token that is expired or comes without its proof is 401. garam does not serve this yet, and a garam of before answers such a report 401.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /bots/{bot}/presence (the `ReportBotPresence` operationId).
 	ReportBotPresenceWithBody(ctx context.Context, botGrn BotGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReportBotPresence Report whether a bot is online, away or offline.
+	// ReportBotPresence Report whether a bot is online, at work, away or offline.
 	//
-	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// A bot reports every 30 seconds, and between them when it takes up work and when it lays it down (garam-server ADR-0395 decision 3). garam does not serve that part yet: it answers `working` with 400, reads no `page`, and answers 204 to a change that comes within 2 seconds of the last report without keeping it. A bot whose `working` is answered 400 reports `online` in its place, at once and until its process starts again.
+	// One report is of one bot. A process that hosts several sends one for each, by that bot's own credential and at its own epoch, since no credential speaks for two.
 	// The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
+	// A bot garam declared and placed holds neither of those, and reports with its bot token under `botDPoP`, delegated or not, as it sends a message (garam-server ADR-0374): the token names the bot, the report carries no epoch, and none is read. It asks no permission of its own, so a bot that is live says it is here whatever it may send. Another bot's presence is 404, as a bot that is not there is, a deleted one among them; a token that is expired or comes without its proof is 401. garam does not serve this yet, and a garam of before answers such a report 401.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2187,6 +2534,167 @@ func (c *Client) GetBotAvailability(ctx context.Context, botGrn BotGrn, params *
 	return c.Client.Do(req)
 }
 
+// PollBotChat Long-poll the next chat turn a person gave a bot, acknowledging the last.
+//
+// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
+// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
+// A bot answers a turn into its conversation with `replyBotChat`.
+// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
+//
+// Corresponds with POST /bots/{bot}/chat (the `PollBotChat` operationId).
+func (c *Client) PollBotChat(ctx context.Context, botGrn BotGrn, params *PollBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPollBotChatRequest(c.Server, botGrn, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotChatForgets List the conversations a bot's process has yet to forget.
+//
+// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, 100 to a page, so one that cannot be forgotten holds none behind it. The process has each forgotten and, once its workspace answered so, calls `ackBotChatForget`; one it could not is named again. It asks at its start and between tasks, while idle too, each time it polls. It runs no turn of a name it was told to forget, one it already holds included. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Corresponds with GET /bots/{bot}/chat/forgets (the `ListBotChatForgets` operationId).
+func (c *Client) ListBotChatForgets(ctx context.Context, botGrn BotGrn, params *ListBotChatForgetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotChatForgetsRequest(c.Server, botGrn, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AckBotChatForget Say that a deleted chat's conversation is forgotten.
+//
+// Called once the workspace holds nothing of the conversation. It acknowledges only a name of the bot its token names. One already acknowledged, or never listed, is answered 204 too.
+//
+// Corresponds with DELETE /bots/{bot}/chat/forgets/{conversation} (the `AckBotChatForget` operationId).
+func (c *Client) AckBotChatForget(ctx context.Context, botGrn BotGrn, conversation string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAckBotChatForgetRequest(c.Server, botGrn, conversation)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplyBotChatWithBody Answer a chat turn in the conversation it came from.
+//
+// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+func (c *Client) ReplyBotChatWithBody(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplyBotChatRequestWithBody(c.Server, botGrn, turn, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplyBotChat Answer a chat turn in the conversation it came from.
+//
+// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+func (c *Client) ReplyBotChat(ctx context.Context, botGrn BotGrn, turn string, body ReplyBotChatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplyBotChatRequest(c.Server, botGrn, turn, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WatchBotChatTurn Wait until a running chat turn is watched, unwatched or to be stopped.
+//
+// The process holds one of these for the turn it runs, and none while it has no turn in hand (garam-server ADR-0418). It names the `claim_id` the turn was handed out under and what it last heard of `watched`. garam answers as soon as `watched` is other than that, the turn is to be stopped, or it went with its chat's deletion, and after 25 seconds otherwise. A client reads it for at least 35 seconds and then asks again.
+// A turn is watched while the person of its conversation has its work open. A process told `stop` stops the task, sends its last report and replies with what the bot had said, if anything, within 30 seconds of the stop. One told `gone` stops the task and sends nothing. A process told either asks no more for that turn.
+// A turn that went with its chat's deletion is answered 200 with `gone`, never 404. A replica holds at most two of these requests of one bot at once, one more being 429 with `Retry-After`.
+// A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn the bot was never handed, or one of another bot, is 404, as is a garam of before. These requests are counted apart from the polls and the reports. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Corresponds with GET /bots/{bot}/chat/turns/{turn}/watch (the `WatchBotChatTurn` operationId).
+func (c *Client) WatchBotChatTurn(ctx context.Context, botGrn BotGrn, turn string, params *WatchBotChatTurnParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWatchBotChatTurnRequest(c.Server, botGrn, turn, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportBotChatWorkWithBody Tell what the bot is doing for a chat turn.
+//
+// What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
+// A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
+// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /bots/{bot}/chat/turns/{turn}/work (the `ReportBotChatWork` operationId).
+func (c *Client) ReportBotChatWorkWithBody(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportBotChatWorkRequestWithBody(c.Server, botGrn, turn, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportBotChatWork Tell what the bot is doing for a chat turn.
+//
+// What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
+// A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
+// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /bots/{bot}/chat/turns/{turn}/work (the `ReportBotChatWork` operationId).
+func (c *Client) ReportBotChatWork(ctx context.Context, botGrn BotGrn, turn string, body ReportBotChatWorkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportBotChatWorkRequest(c.Server, botGrn, turn, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ClaimMessage Claim the next message addressed to a bot.
 //
 // A long poll: the call waits for a message rather than answering an empty queue at once, and answers 204 when none arrives in that time. The caller claims for the bot it authenticates as and is refused every other one. Exactly one caller holds a given message, under a lease that garam measures; a claim nobody completes lapses and the message is handed on, up to a bounded number of attempts (ADR-0018).
@@ -2364,10 +2872,13 @@ func (c *Client) AckBotMailbox(ctx context.Context, botGrn BotGrn, params *AckBo
 	return c.Client.Do(req)
 }
 
-// ReportBotPresenceWithBody Report whether a bot is online, away or offline.
+// ReportBotPresenceWithBody Report whether a bot is online, at work, away or offline.
 //
-// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// A bot reports every 30 seconds, and between them when it takes up work and when it lays it down (garam-server ADR-0395 decision 3). garam does not serve that part yet: it answers `working` with 400, reads no `page`, and answers 204 to a change that comes within 2 seconds of the last report without keeping it. A bot whose `working` is answered 400 reports `online` in its place, at once and until its process starts again.
+// One report is of one bot. A process that hosts several sends one for each, by that bot's own credential and at its own epoch, since no credential speaks for two.
 // The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
+// A bot garam declared and placed holds neither of those, and reports with its bot token under `botDPoP`, delegated or not, as it sends a message (garam-server ADR-0374): the token names the bot, the report carries no epoch, and none is read. It asks no permission of its own, so a bot that is live says it is here whatever it may send. Another bot's presence is 404, as a bot that is not there is, a deleted one among them; a token that is expired or comes without its proof is 401. garam does not serve this yet, and a garam of before answers such a report 401.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2384,10 +2895,13 @@ func (c *Client) ReportBotPresenceWithBody(ctx context.Context, botGrn BotGrn, c
 	return c.Client.Do(req)
 }
 
-// ReportBotPresence Report whether a bot is online, away or offline.
+// ReportBotPresence Report whether a bot is online, at work, away or offline.
 //
-// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// A bot reports every 30 seconds, and between them when it takes up work and when it lays it down (garam-server ADR-0395 decision 3). garam does not serve that part yet: it answers `working` with 400, reads no `page`, and answers 204 to a change that comes within 2 seconds of the last report without keeping it. A bot whose `working` is answered 400 reports `online` in its place, at once and until its process starts again.
+// One report is of one bot. A process that hosts several sends one for each, by that bot's own credential and at its own epoch, since no credential speaks for two.
 // The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
+// A bot garam declared and placed holds neither of those, and reports with its bot token under `botDPoP`, delegated or not, as it sends a message (garam-server ADR-0374): the token names the bot, the report carries no epoch, and none is read. It asks no permission of its own, so a bot that is live says it is here whatever it may send. Another bot's presence is 404, as a bot that is not there is, a deleted one among them; a token that is expired or comes without its proof is 401. garam does not serve this yet, and a garam of before answers such a report 401.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3260,6 +3774,353 @@ func NewGetBotAvailabilityRequest(server string, botGrn BotGrn, params *GetBotAv
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewPollBotChatRequest constructs an http.Request for the PollBotChat method
+func NewPollBotChatRequest(server string, botGrn BotGrn, params *PollBotChatParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bots/" + pathParam0 + "/chat"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBotChatForgetsRequest constructs an http.Request for the ListBotChatForgets method
+func NewListBotChatForgetsRequest(server string, botGrn BotGrn, params *ListBotChatForgetsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bots/" + pathParam0 + "/chat/forgets"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAckBotChatForgetRequest constructs an http.Request for the AckBotChatForget method
+func NewAckBotChatForgetRequest(server string, botGrn BotGrn, conversation string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "conversation", conversation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bots/" + pathParam0 + "/chat/forgets/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplyBotChatRequest calls the generic ReplyBotChat builder with application/json body
+func NewReplyBotChatRequest(server string, botGrn BotGrn, turn string, body ReplyBotChatJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplyBotChatRequestWithBody(server, botGrn, turn, "application/json", bodyReader)
+}
+
+// NewReplyBotChatRequestWithBody constructs an http.Request for the ReplyBotChat method, with any body, and a specified content type
+func NewReplyBotChatRequestWithBody(server string, botGrn BotGrn, turn string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "turn", turn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bots/" + pathParam0 + "/chat/turns/" + pathParam1 + "/reply"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewWatchBotChatTurnRequest constructs an http.Request for the WatchBotChatTurn method
+func NewWatchBotChatTurnRequest(server string, botGrn BotGrn, turn string, params *WatchBotChatTurnParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "turn", turn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bots/" + pathParam0 + "/chat/turns/" + pathParam1 + "/watch"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "claim_id", params.ClaimId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Watched != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "watched", *params.Watched, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReportBotChatWorkRequest calls the generic ReportBotChatWork builder with application/json body
+func NewReportBotChatWorkRequest(server string, botGrn BotGrn, turn string, body ReportBotChatWorkJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportBotChatWorkRequestWithBody(server, botGrn, turn, "application/json", bodyReader)
+}
+
+// NewReportBotChatWorkRequestWithBody constructs an http.Request for the ReportBotChatWork method, with any body, and a specified content type
+func NewReportBotChatWorkRequestWithBody(server string, botGrn BotGrn, turn string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "turn", turn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bots/" + pathParam0 + "/chat/turns/" + pathParam1 + "/work"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -4505,6 +5366,95 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /bots/{bot}/availability (the `GetBotAvailability` operationId).
 	GetBotAvailabilityWithResponse(ctx context.Context, botGrn BotGrn, params *GetBotAvailabilityParams, reqEditors ...RequestEditorFn) (*GetBotAvailabilityResponse, error)
 
+	// PollBotChatWithResponse Long-poll the next chat turn a person gave a bot, acknowledging the last.
+	//
+	// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
+	// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
+	// A bot answers a turn into its conversation with `replyBotChat`.
+	// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+	// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bots/{bot}/chat (the `PollBotChat` operationId).
+	PollBotChatWithResponse(ctx context.Context, botGrn BotGrn, params *PollBotChatParams, reqEditors ...RequestEditorFn) (*PollBotChatResponse, error)
+
+	// ListBotChatForgetsWithResponse List the conversations a bot's process has yet to forget.
+	//
+	// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, 100 to a page, so one that cannot be forgotten holds none behind it. The process has each forgotten and, once its workspace answered so, calls `ackBotChatForget`; one it could not is named again. It asks at its start and between tasks, while idle too, each time it polls. It runs no turn of a name it was told to forget, one it already holds included. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /bots/{bot}/chat/forgets (the `ListBotChatForgets` operationId).
+	ListBotChatForgetsWithResponse(ctx context.Context, botGrn BotGrn, params *ListBotChatForgetsParams, reqEditors ...RequestEditorFn) (*ListBotChatForgetsResponse, error)
+
+	// AckBotChatForgetWithResponse Say that a deleted chat's conversation is forgotten.
+	//
+	// Called once the workspace holds nothing of the conversation. It acknowledges only a name of the bot its token names. One already acknowledged, or never listed, is answered 204 too.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /bots/{bot}/chat/forgets/{conversation} (the `AckBotChatForget` operationId).
+	AckBotChatForgetWithResponse(ctx context.Context, botGrn BotGrn, conversation string, reqEditors ...RequestEditorFn) (*AckBotChatForgetResponse, error)
+
+	// ReplyBotChatWithBodyWithResponse Answer a chat turn in the conversation it came from.
+	//
+	// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+	ReplyBotChatWithBodyWithResponse(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyBotChatResponse, error)
+
+	// ReplyBotChatWithResponse Answer a chat turn in the conversation it came from.
+	//
+	// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+	ReplyBotChatWithResponse(ctx context.Context, botGrn BotGrn, turn string, body ReplyBotChatJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyBotChatResponse, error)
+
+	// WatchBotChatTurnWithResponse Wait until a running chat turn is watched, unwatched or to be stopped.
+	//
+	// The process holds one of these for the turn it runs, and none while it has no turn in hand (garam-server ADR-0418). It names the `claim_id` the turn was handed out under and what it last heard of `watched`. garam answers as soon as `watched` is other than that, the turn is to be stopped, or it went with its chat's deletion, and after 25 seconds otherwise. A client reads it for at least 35 seconds and then asks again.
+	// A turn is watched while the person of its conversation has its work open. A process told `stop` stops the task, sends its last report and replies with what the bot had said, if anything, within 30 seconds of the stop. One told `gone` stops the task and sends nothing. A process told either asks no more for that turn.
+	// A turn that went with its chat's deletion is answered 200 with `gone`, never 404. A replica holds at most two of these requests of one bot at once, one more being 429 with `Retry-After`.
+	// A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn the bot was never handed, or one of another bot, is 404, as is a garam of before. These requests are counted apart from the polls and the reports. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /bots/{bot}/chat/turns/{turn}/watch (the `WatchBotChatTurn` operationId).
+	WatchBotChatTurnWithResponse(ctx context.Context, botGrn BotGrn, turn string, params *WatchBotChatTurnParams, reqEditors ...RequestEditorFn) (*WatchBotChatTurnResponse, error)
+
+	// ReportBotChatWorkWithBodyWithResponse Tell what the bot is doing for a chat turn.
+	//
+	// What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
+	// A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
+	// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+	// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+	// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /bots/{bot}/chat/turns/{turn}/work (the `ReportBotChatWork` operationId).
+	ReportBotChatWorkWithBodyWithResponse(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportBotChatWorkResponse, error)
+
+	// ReportBotChatWorkWithResponse Tell what the bot is doing for a chat turn.
+	//
+	// What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
+	// A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
+	// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+	// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+	// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /bots/{bot}/chat/turns/{turn}/work (the `ReportBotChatWork` operationId).
+	ReportBotChatWorkWithResponse(ctx context.Context, botGrn BotGrn, turn string, body ReportBotChatWorkJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportBotChatWorkResponse, error)
+
 	// ClaimMessageWithResponse Claim the next message addressed to a bot.
 	//
 	// A long poll: the call waits for a message rather than answering an empty queue at once, and answers 204 when none arrives in that time. The caller claims for the bot it authenticates as and is refused every other one. Exactly one caller holds a given message, under a lease that garam measures; a claim nobody completes lapses and the message is handed on, up to a bounded number of attempts (ADR-0018).
@@ -4602,20 +5552,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /bots/{bot}/mailbox/ack (the `AckBotMailbox` operationId).
 	AckBotMailboxWithResponse(ctx context.Context, botGrn BotGrn, params *AckBotMailboxParams, reqEditors ...RequestEditorFn) (*AckBotMailboxResponse, error)
 
-	// ReportBotPresenceWithBodyWithResponse Report whether a bot is online, away or offline.
+	// ReportBotPresenceWithBodyWithResponse Report whether a bot is online, at work, away or offline.
 	//
-	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// A bot reports every 30 seconds, and between them when it takes up work and when it lays it down (garam-server ADR-0395 decision 3). garam does not serve that part yet: it answers `working` with 400, reads no `page`, and answers 204 to a change that comes within 2 seconds of the last report without keeping it. A bot whose `working` is answered 400 reports `online` in its place, at once and until its process starts again.
+	// One report is of one bot. A process that hosts several sends one for each, by that bot's own credential and at its own epoch, since no credential speaks for two.
 	// The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
+	// A bot garam declared and placed holds neither of those, and reports with its bot token under `botDPoP`, delegated or not, as it sends a message (garam-server ADR-0374): the token names the bot, the report carries no epoch, and none is read. It asks no permission of its own, so a bot that is live says it is here whatever it may send. Another bot's presence is 404, as a bot that is not there is, a deleted one among them; a token that is expired or comes without its proof is 401. garam does not serve this yet, and a garam of before answers such a report 401.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /bots/{bot}/presence (the `ReportBotPresence` operationId).
 	ReportBotPresenceWithBodyWithResponse(ctx context.Context, botGrn BotGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportBotPresenceResponse, error)
 
-	// ReportBotPresenceWithResponse Report whether a bot is online, away or offline.
+	// ReportBotPresenceWithResponse Report whether a bot is online, at work, away or offline.
 	//
-	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// A bot reports every 30 seconds, and between them when it takes up work and when it lays it down (garam-server ADR-0395 decision 3). garam does not serve that part yet: it answers `working` with 400, reads no `page`, and answers 204 to a change that comes within 2 seconds of the last report without keeping it. A bot whose `working` is answered 400 reports `online` in its place, at once and until its process starts again.
+	// One report is of one bot. A process that hosts several sends one for each, by that bot's own credential and at its own epoch, since no credential speaks for two.
 	// The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
+	// A bot garam declared and placed holds neither of those, and reports with its bot token under `botDPoP`, delegated or not, as it sends a message (garam-server ADR-0374): the token names the bot, the report carries no epoch, and none is read. It asks no permission of its own, so a bot that is live says it is here whatever it may send. Another bot's presence is 404, as a bot that is not there is, a deleted one among them; a token that is expired or comes without its proof is 401. garam does not serve this yet, and a garam of before answers such a report 401.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -5536,6 +6492,595 @@ func (r GetBotAvailabilityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetBotAvailabilityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PollBotChatResponse401Headers the declared response headers of an HTTP 401 response for PollBotChat
+type PollBotChatResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// PollBotChatResponse429Headers the declared response headers of an HTTP 429 response for PollBotChat
+type PollBotChatResponse429Headers struct {
+	RetryAfter *int
+}
+
+type PollBotChatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotChatDelivery
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *BotTokenRefused
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *PollBotChatResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *PollBotChatResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PollBotChatResponse) GetJSON200() *BotChatDelivery {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PollBotChatResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PollBotChatResponse) GetJSON401() *BotTokenRefused {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PollBotChatResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PollBotChatResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PollBotChatResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PollBotChatResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PollBotChatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PollBotChatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PollBotChatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PollBotChatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListBotChatForgetsResponse401Headers the declared response headers of an HTTP 401 response for ListBotChatForgets
+type ListBotChatForgetsResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// ListBotChatForgetsResponse429Headers the declared response headers of an HTTP 429 response for ListBotChatForgets
+type ListBotChatForgetsResponse429Headers struct {
+	RetryAfter *int
+}
+
+type ListBotChatForgetsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotChatForgetList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *BotTokenRefused
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ListBotChatForgetsResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListBotChatForgetsResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotChatForgetsResponse) GetJSON200() *BotChatForgetList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListBotChatForgetsResponse) GetJSON401() *BotTokenRefused {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListBotChatForgetsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListBotChatForgetsResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListBotChatForgetsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotChatForgetsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotChatForgetsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotChatForgetsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotChatForgetsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// AckBotChatForgetResponse401Headers the declared response headers of an HTTP 401 response for AckBotChatForget
+type AckBotChatForgetResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// AckBotChatForgetResponse429Headers the declared response headers of an HTTP 429 response for AckBotChatForget
+type AckBotChatForgetResponse429Headers struct {
+	RetryAfter *int
+}
+
+type AckBotChatForgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *BotTokenRefused
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *AckBotChatForgetResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *AckBotChatForgetResponse429Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AckBotChatForgetResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AckBotChatForgetResponse) GetJSON401() *BotTokenRefused {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AckBotChatForgetResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r AckBotChatForgetResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AckBotChatForgetResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AckBotChatForgetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AckBotChatForgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AckBotChatForgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AckBotChatForgetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ReplyBotChatResponse401Headers the declared response headers of an HTTP 401 response for ReplyBotChat
+type ReplyBotChatResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// ReplyBotChatResponse429Headers the declared response headers of an HTTP 429 response for ReplyBotChat
+type ReplyBotChatResponse429Headers struct {
+	RetryAfter *int
+}
+
+type ReplyBotChatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotChatReply
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BotChatReply
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *BotTokenRefused
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ReplyBotChatResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ReplyBotChatResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReplyBotChatResponse) GetJSON200() *BotChatReply {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ReplyBotChatResponse) GetJSON201() *BotChatReply {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReplyBotChatResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReplyBotChatResponse) GetJSON401() *BotTokenRefused {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReplyBotChatResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReplyBotChatResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ReplyBotChatResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ReplyBotChatResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReplyBotChatResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplyBotChatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplyBotChatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplyBotChatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplyBotChatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// WatchBotChatTurnResponse401Headers the declared response headers of an HTTP 401 response for WatchBotChatTurn
+type WatchBotChatTurnResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// WatchBotChatTurnResponse429Headers the declared response headers of an HTTP 429 response for WatchBotChatTurn
+type WatchBotChatTurnResponse429Headers struct {
+	RetryAfter *int
+}
+
+type WatchBotChatTurnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotChatTurnState
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *BotTokenRefused
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *WatchBotChatTurnResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *WatchBotChatTurnResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WatchBotChatTurnResponse) GetJSON200() *BotChatTurnState {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r WatchBotChatTurnResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r WatchBotChatTurnResponse) GetJSON401() *BotTokenRefused {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r WatchBotChatTurnResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r WatchBotChatTurnResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r WatchBotChatTurnResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r WatchBotChatTurnResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r WatchBotChatTurnResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r WatchBotChatTurnResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WatchBotChatTurnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WatchBotChatTurnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WatchBotChatTurnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ReportBotChatWorkResponse401Headers the declared response headers of an HTTP 401 response for ReportBotChatWork
+type ReportBotChatWorkResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// ReportBotChatWorkResponse429Headers the declared response headers of an HTTP 429 response for ReportBotChatWork
+type ReportBotChatWorkResponse429Headers struct {
+	RetryAfter *int
+}
+
+type ReportBotChatWorkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotChatTurnState
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *BotTokenRefused
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ReportBotChatWorkResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ReportBotChatWorkResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReportBotChatWorkResponse) GetJSON200() *BotChatTurnState {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReportBotChatWorkResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReportBotChatWorkResponse) GetJSON401() *BotTokenRefused {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReportBotChatWorkResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReportBotChatWorkResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ReportBotChatWorkResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r ReportBotChatWorkResponse) GetJSON413() *Error {
+	return r.JSON413
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ReportBotChatWorkResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReportBotChatWorkResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportBotChatWorkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportBotChatWorkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportBotChatWorkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportBotChatWorkResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -7687,6 +9232,143 @@ func (c *ClientWithResponses) GetBotAvailabilityWithResponse(ctx context.Context
 	return ParseGetBotAvailabilityResponse(rsp)
 }
 
+// PollBotChatWithResponse Long-poll the next chat turn a person gave a bot, acknowledging the last.
+//
+// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
+// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
+// A bot answers a turn into its conversation with `replyBotChat`.
+// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bots/{bot}/chat (the `PollBotChat` operationId).
+func (c *ClientWithResponses) PollBotChatWithResponse(ctx context.Context, botGrn BotGrn, params *PollBotChatParams, reqEditors ...RequestEditorFn) (*PollBotChatResponse, error) {
+	rsp, err := c.PollBotChat(ctx, botGrn, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePollBotChatResponse(rsp)
+}
+
+// ListBotChatForgetsWithResponse List the conversations a bot's process has yet to forget.
+//
+// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, 100 to a page, so one that cannot be forgotten holds none behind it. The process has each forgotten and, once its workspace answered so, calls `ackBotChatForget`; one it could not is named again. It asks at its start and between tasks, while idle too, each time it polls. It runs no turn of a name it was told to forget, one it already holds included. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /bots/{bot}/chat/forgets (the `ListBotChatForgets` operationId).
+func (c *ClientWithResponses) ListBotChatForgetsWithResponse(ctx context.Context, botGrn BotGrn, params *ListBotChatForgetsParams, reqEditors ...RequestEditorFn) (*ListBotChatForgetsResponse, error) {
+	rsp, err := c.ListBotChatForgets(ctx, botGrn, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotChatForgetsResponse(rsp)
+}
+
+// AckBotChatForgetWithResponse Say that a deleted chat's conversation is forgotten.
+//
+// Called once the workspace holds nothing of the conversation. It acknowledges only a name of the bot its token names. One already acknowledged, or never listed, is answered 204 too.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /bots/{bot}/chat/forgets/{conversation} (the `AckBotChatForget` operationId).
+func (c *ClientWithResponses) AckBotChatForgetWithResponse(ctx context.Context, botGrn BotGrn, conversation string, reqEditors ...RequestEditorFn) (*AckBotChatForgetResponse, error) {
+	rsp, err := c.AckBotChatForget(ctx, botGrn, conversation, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAckBotChatForgetResponse(rsp)
+}
+
+// ReplyBotChatWithBodyWithResponse Answer a chat turn in the conversation it came from.
+//
+// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+func (c *ClientWithResponses) ReplyBotChatWithBodyWithResponse(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyBotChatResponse, error) {
+	rsp, err := c.ReplyBotChatWithBody(ctx, botGrn, turn, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyBotChatResponse(rsp)
+}
+
+// ReplyBotChatWithResponse Answer a chat turn in the conversation it came from.
+//
+// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
+// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bots/{bot}/chat/turns/{turn}/reply (the `ReplyBotChat` operationId).
+func (c *ClientWithResponses) ReplyBotChatWithResponse(ctx context.Context, botGrn BotGrn, turn string, body ReplyBotChatJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyBotChatResponse, error) {
+	rsp, err := c.ReplyBotChat(ctx, botGrn, turn, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyBotChatResponse(rsp)
+}
+
+// WatchBotChatTurnWithResponse Wait until a running chat turn is watched, unwatched or to be stopped.
+//
+// The process holds one of these for the turn it runs, and none while it has no turn in hand (garam-server ADR-0418). It names the `claim_id` the turn was handed out under and what it last heard of `watched`. garam answers as soon as `watched` is other than that, the turn is to be stopped, or it went with its chat's deletion, and after 25 seconds otherwise. A client reads it for at least 35 seconds and then asks again.
+// A turn is watched while the person of its conversation has its work open. A process told `stop` stops the task, sends its last report and replies with what the bot had said, if anything, within 30 seconds of the stop. One told `gone` stops the task and sends nothing. A process told either asks no more for that turn.
+// A turn that went with its chat's deletion is answered 200 with `gone`, never 404. A replica holds at most two of these requests of one bot at once, one more being 429 with `Retry-After`.
+// A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn the bot was never handed, or one of another bot, is 404, as is a garam of before. These requests are counted apart from the polls and the reports. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /bots/{bot}/chat/turns/{turn}/watch (the `WatchBotChatTurn` operationId).
+func (c *ClientWithResponses) WatchBotChatTurnWithResponse(ctx context.Context, botGrn BotGrn, turn string, params *WatchBotChatTurnParams, reqEditors ...RequestEditorFn) (*WatchBotChatTurnResponse, error) {
+	rsp, err := c.WatchBotChatTurn(ctx, botGrn, turn, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWatchBotChatTurnResponse(rsp)
+}
+
+// ReportBotChatWorkWithBodyWithResponse Tell what the bot is doing for a chat turn.
+//
+// What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
+// A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
+// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /bots/{bot}/chat/turns/{turn}/work (the `ReportBotChatWork` operationId).
+func (c *ClientWithResponses) ReportBotChatWorkWithBodyWithResponse(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportBotChatWorkResponse, error) {
+	rsp, err := c.ReportBotChatWorkWithBody(ctx, botGrn, turn, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportBotChatWorkResponse(rsp)
+}
+
+// ReportBotChatWorkWithResponse Tell what the bot is doing for a chat turn.
+//
+// What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
+// A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
+// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /bots/{bot}/chat/turns/{turn}/work (the `ReportBotChatWork` operationId).
+func (c *ClientWithResponses) ReportBotChatWorkWithResponse(ctx context.Context, botGrn BotGrn, turn string, body ReportBotChatWorkJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportBotChatWorkResponse, error) {
+	rsp, err := c.ReportBotChatWork(ctx, botGrn, turn, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportBotChatWorkResponse(rsp)
+}
+
 // ClaimMessageWithResponse Claim the next message addressed to a bot.
 //
 // A long poll: the call waits for a message rather than answering an empty queue at once, and answers 204 when none arrives in that time. The caller claims for the bot it authenticates as and is refused every other one. Exactly one caller holds a given message, under a lease that garam measures; a claim nobody completes lapses and the message is handed on, up to a bounded number of attempts (ADR-0018).
@@ -7838,10 +9520,13 @@ func (c *ClientWithResponses) AckBotMailboxWithResponse(ctx context.Context, bot
 	return ParseAckBotMailboxResponse(rsp)
 }
 
-// ReportBotPresenceWithBodyWithResponse Report whether a bot is online, away or offline.
+// ReportBotPresenceWithBodyWithResponse Report whether a bot is online, at work, away or offline.
 //
-// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// A bot reports every 30 seconds, and between them when it takes up work and when it lays it down (garam-server ADR-0395 decision 3). garam does not serve that part yet: it answers `working` with 400, reads no `page`, and answers 204 to a change that comes within 2 seconds of the last report without keeping it. A bot whose `working` is answered 400 reports `online` in its place, at once and until its process starts again.
+// One report is of one bot. A process that hosts several sends one for each, by that bot's own credential and at its own epoch, since no credential speaks for two.
 // The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
+// A bot garam declared and placed holds neither of those, and reports with its bot token under `botDPoP`, delegated or not, as it sends a message (garam-server ADR-0374): the token names the bot, the report carries no epoch, and none is read. It asks no permission of its own, so a bot that is live says it is here whatever it may send. Another bot's presence is 404, as a bot that is not there is, a deleted one among them; a token that is expired or comes without its proof is 401. garam does not serve this yet, and a garam of before answers such a report 401.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -7854,10 +9539,13 @@ func (c *ClientWithResponses) ReportBotPresenceWithBodyWithResponse(ctx context.
 	return ParseReportBotPresenceResponse(rsp)
 }
 
-// ReportBotPresenceWithResponse Report whether a bot is online, away or offline.
+// ReportBotPresenceWithResponse Report whether a bot is online, at work, away or offline.
 //
-// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// A bot reports every 30 seconds, and between them when it takes up work and when it lays it down (garam-server ADR-0395 decision 3). garam does not serve that part yet: it answers `working` with 400, reads no `page`, and answers 204 to a change that comes within 2 seconds of the last report without keeping it. A bot whose `working` is answered 400 reports `online` in its place, at once and until its process starts again.
+// One report is of one bot. A process that hosts several sends one for each, by that bot's own credential and at its own epoch, since no credential speaks for two.
 // The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
+// A bot garam declared and placed holds neither of those, and reports with its bot token under `botDPoP`, delegated or not, as it sends a message (garam-server ADR-0374): the token names the bot, the report carries no epoch, and none is read. It asks no permission of its own, so a bot that is live says it is here whatever it may send. Another bot's presence is 404, as a bot that is not there is, a deleted one among them; a token that is expired or comes without its proof is 401. garam does not serve this yet, and a garam of before answers such a report 401.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -8962,6 +10650,565 @@ func ParseGetBotAvailabilityResponse(rsp *http.Response) (*GetBotAvailabilityRes
 	switch {
 	case rsp.StatusCode == 429:
 		var headers GetBotAvailabilityResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePollBotChatResponse parses an HTTP response from a PollBotChatWithResponse call
+func ParsePollBotChatResponse(rsp *http.Response) (*PollBotChatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PollBotChatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotChatDelivery
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest BotTokenRefused
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers PollBotChatResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers PollBotChatResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListBotChatForgetsResponse parses an HTTP response from a ListBotChatForgetsWithResponse call
+func ParseListBotChatForgetsResponse(rsp *http.Response) (*ListBotChatForgetsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotChatForgetsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotChatForgetList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest BotTokenRefused
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ListBotChatForgetsResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers ListBotChatForgetsResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseAckBotChatForgetResponse parses an HTTP response from a AckBotChatForgetWithResponse call
+func ParseAckBotChatForgetResponse(rsp *http.Response) (*AckBotChatForgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AckBotChatForgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest BotTokenRefused
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers AckBotChatForgetResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers AckBotChatForgetResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseReplyBotChatResponse parses an HTTP response from a ReplyBotChatWithResponse call
+func ParseReplyBotChatResponse(rsp *http.Response) (*ReplyBotChatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplyBotChatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotChatReply
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BotChatReply
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest BotTokenRefused
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ReplyBotChatResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers ReplyBotChatResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseWatchBotChatTurnResponse parses an HTTP response from a WatchBotChatTurnWithResponse call
+func ParseWatchBotChatTurnResponse(rsp *http.Response) (*WatchBotChatTurnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WatchBotChatTurnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotChatTurnState
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest BotTokenRefused
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers WatchBotChatTurnResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers WatchBotChatTurnResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseReportBotChatWorkResponse parses an HTTP response from a ReportBotChatWorkWithResponse call
+func ParseReportBotChatWorkResponse(rsp *http.Response) (*ReportBotChatWorkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportBotChatWorkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotChatTurnState
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest BotTokenRefused
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ReportBotChatWorkResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers ReportBotChatWorkResponse429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {

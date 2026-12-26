@@ -1,6 +1,8 @@
 package controller
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"path"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -57,6 +59,10 @@ const (
 	controllerTrustName = "controller-trust.crt"
 	bindingFileName     = "binding.json"
 
+	// annotationBotDigest, on the Pod template, is botDigest, so a change of it replaces the Pod: the
+	// runtime reads its files once, at start.
+	annotationBotDigest = "bot.garam.sh/bot-digest"
+
 	// botFileMode lets the Pod's group read a mounted file and nobody write it.
 	botFileMode = 0o440
 )
@@ -97,6 +103,23 @@ func botFile(bot *botv1.Bot) ([]byte, error) {
 	})
 }
 
+// botDigest is the digest of what the runtime reads of its Bot file and of binding, its controller
+// binding file, nil for none. It leaves out what the connector alone reads from the Bot object, the
+// workspaces' start and restart and their plugins, and the generations, which grow with those.
+func botDigest(bot *botv1.Bot, binding []byte) (string, error) {
+	read := bot.DeepCopy()
+	read.Generation = 0
+	delete(read.Annotations, botv1.AnnotationSourceGeneration)
+	read.Spec.WorkspaceStart, read.Spec.WorkspaceRestart, read.Spec.Plugins = nil, nil, nil
+	file, err := botFile(read)
+	if err != nil {
+		return "", err
+	}
+	// A NUL, which the YAML holds none of, keeps the two files apart.
+	sum := sha256.Sum256(append(append(file, 0), binding...))
+	return hex.EncodeToString(sum[:]), nil
+}
+
 // applyServiceAccount makes account the Bot's ServiceAccount: it holds no rights, and no token of it
 // is mounted but the one projected for the connector.
 func applyServiceAccount(bot *botv1.Bot, account *corev1.ServiceAccount) {
@@ -111,9 +134,9 @@ func applyServiceAccount(bot *botv1.Bot, account *corev1.ServiceAccount) {
 // controller binding, whose message source the runtime long-polls for its tasks, through the binding's
 // proxy where it names one (garam-bot ADR 0043 decision 7, operator ADR 0113). Where connector is set
 // and subjects are given, the runtime is also given each subject, which it sends the connector
-// (operator ADR 0106).
+// (operator ADR 0106). digest is botDigest of those files, which the template carries.
 func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet, connector bool,
-	controller *botController, subjects []toolSubject,
+	controller *botController, subjects []toolSubject, digest string,
 ) {
 	labels := botLabels(bot)
 	set.Labels = labels
@@ -123,6 +146,7 @@ func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet
 	set.Spec.Replicas = ptr.To[int32](1)
 	template := &set.Spec.Template
 	template.Labels = labels
+	metav1.SetMetaDataAnnotation(&template.ObjectMeta, annotationBotDigest, digest)
 	spec := &template.Spec
 	spec.ServiceAccountName = bot.Name
 	spec.AutomountServiceAccountToken = ptr.To(false)

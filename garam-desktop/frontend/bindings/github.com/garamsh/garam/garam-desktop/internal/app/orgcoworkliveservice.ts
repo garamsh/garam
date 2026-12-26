@@ -24,9 +24,18 @@ export function CatchUp(org: string, id: string, stateVector: string | null): $C
 }
 
 /**
+ * Cursor tells the node's other readers where this screen is in it, or,
+ * with no position, that it is gone.
+ */
+export function Cursor(org: string, id: string, connection: string, at: string | null): $CancellablePromise<void> {
+    return $Call.ByID(3435259228, org, id, connection, at);
+}
+
+/**
  * Follow opens the node's stream as the follow the page names, and
  * answers once it is open. Each update the stream reads reaches the page
- * as a CoworkLiveUpdate; the stream's end, whatever ended it but an
+ * as a CoworkLiveUpdate, each place of another person as a
+ * CoworkLiveCursor; the stream's end, whatever ended it but an
  * Unfollow, as a CoworkLiveEnded. The stream replays nothing, so the page
  * joins or catches up after it is open and reads the revisions.
  */

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
@@ -17,31 +19,78 @@ type target struct {
 	name     workspace.Name
 	provider string
 	place    Place
-	class    Class
+	// asked are the resources the Bot asks, each 0 where it asks none.
+	asked workspace.Resources
 }
 
-// targetOf resolves the caller's attachment to its workspace: its class, the provider the class names,
-// and the name the Bot's identity gives it, or errUnsupported where the server cannot serve it (WS-1).
+// targetOf resolves the caller's attachment to its workspace, by the name the Bot's identity gives it, and
+// the place it is at, or errUnsupported where the server cannot serve it (WS-1).
 func (s *service) targetOf(ctx context.Context, c caller) (target, error) {
+	if c.declared.NotFromGaram {
+		return target{}, fmt.Errorf("%w: garam did not declare this Bot, and a cluster connected to garam serves "+
+			"garam's Bots alone", errUnsupported)
+	}
 	attachment := c.declared.Attachments[c.attachment]
 	if attachment.Unsupported != "" {
 		return target{}, fmt.Errorf("%w: %s", errUnsupported, attachment.Unsupported)
 	}
-	class, ok, err := s.cfg.Bots.Class(ctx, c.bot.Namespace, attachment.Class)
-	switch {
-	case err != nil:
+	name := workspaceName(s.cfg.Release, c.bot, c.declared.UID, c.attachment)
+	provider, err := s.providerOf(ctx, name)
+	if err != nil {
 		return target{}, err
-	case !ok:
-		return target{}, fmt.Errorf("%w: the namespace declares no WorkspaceClass %q", errUnsupported, attachment.Class)
 	}
-	place, ok := s.cfg.Places[class.Provider]
-	if !ok {
-		return target{}, fmt.Errorf("%w: the connector runs no %q provider", errUnsupported, class.Provider)
+	return target{name: name, provider: provider, place: s.cfg.Places[provider], asked: attachment.Resources}, nil
+}
+
+// providerOf is the provider the workspace name is at: the installation's, and where that holds none,
+// another that does, so a changed --workspace-provider reaches new workspaces alone and leaves no bot
+// without its files (garam ADR 0442 decision 13).
+func (s *service) providerOf(ctx context.Context, name workspace.Name) (string, error) {
+	if len(s.cfg.Places) == 1 {
+		return s.cfg.Provider, nil
 	}
-	return target{
-		name:     workspaceName(s.cfg.Release, c.bot, c.declared.UID, c.attachment),
-		provider: class.Provider, place: place, class: class,
-	}, nil
+	providers := []string{s.cfg.Provider}
+	for _, provider := range slices.Sorted(maps.Keys(s.cfg.Places)) {
+		if provider != s.cfg.Provider {
+			providers = append(providers, provider)
+		}
+	}
+	for _, provider := range providers {
+		_, err := s.cfg.Places[provider].Provider.Get(ctx, name)
+		switch {
+		case err == nil:
+			return provider, nil
+		case !errors.Is(err, workspace.ErrNotFound):
+			return "", providerError(err)
+		}
+	}
+	return s.cfg.Provider, nil
+}
+
+// resourcesOf are the resources the workspace at t is acquired with: what the Bot asks, and the
+// installation's default for each it asks none of. A disk the Bot asks none of is the one the workspace
+// has, so a changed default reaches new workspaces alone (garam ADR 0442 decision 13).
+func (s *service) resourcesOf(ctx context.Context, t target) (workspace.Resources, error) {
+	resources, defaults := t.asked, s.cfg.DefaultResources
+	if resources.CPU == 0 {
+		resources.CPU = defaults.CPU
+	}
+	if resources.MemoryBytes == 0 {
+		resources.MemoryBytes = defaults.MemoryBytes
+	}
+	if resources.DiskBytes != 0 {
+		return resources, nil
+	}
+	held, err := t.place.Provider.Get(ctx, t.name)
+	switch {
+	case errors.Is(err, workspace.ErrNotFound):
+		resources.DiskBytes = defaults.DiskBytes
+	case err != nil:
+		return workspace.Resources{}, providerError(err)
+	default:
+		resources.DiskBytes = held.Spec.Resources.DiskBytes
+	}
+	return resources, nil
 }
 
 // acquire creates, starts or recovers the workspace, and answers its state (WS-1). A workspace its place
@@ -63,11 +112,19 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	if err := s.botLimits.take(c.declared.UID); err != nil {
 		return err
 	}
+	// A workspace to be kept from the internet is closed before anything is read or written that may fail.
+	if err := closeInternet(ctx, t, c.declared); err != nil {
+		return providerError(err)
+	}
 	caps, err := t.place.Provider.Capabilities(ctx)
 	if err != nil {
 		return fmt.Errorf("read the %s provider's capabilities: %w", t.provider, err)
 	}
-	spec := specOf(image, t.class, t.place, caps)
+	resources, err := s.resourcesOf(ctx, t)
+	if err != nil {
+		return err
+	}
+	spec := specOf(image, c.declared.Harness, resources, t.place, caps)
 	if issuer := t.place.model(); caps.SecretBindings && issuer != nil {
 		if spec.SecretBindings, _, err = modelRoutes(ctx, issuer, c.declared); err != nil {
 			return fmt.Errorf("read the %s place's model routes: %w", t.provider, err)
@@ -83,6 +140,10 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	// Whom it acts for is written at once, as the node agent binds the gateway's broker secrets only for
 	// a Sandbox that names one, and reads the Sandbox again on its next pass (garam root ADR-0344).
 	if err := s.givePrincipal(ctx, t, c.bot); err != nil {
+		return providerError(err)
+	}
+	// What it may reach is no part of its spec, so a change of it never makes its workload again.
+	if err := s.giveEgress(ctx, t, c.bot, c.declared); err != nil {
 		return providerError(err)
 	}
 	// Its plugins are given before it starts, so a workspace started again comes up with its list; one
@@ -151,23 +212,37 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 			model.BaseURL = routeURL(t.place.ModelURL, route)
 		}
 	}
+	// The services are the ones the workspace may use now, so the answer names what its gateway really
+	// substitutes (bot ADR 0108).
+	services, err := connected(r.Context(), t, c.declared)
+	if err != nil {
+		return err
+	}
 	held, err := s.toolsOf(r.Context(), c, t)
 	if err != nil {
 		return err // with ErrToolsNotKnown, 503 waiting_for_gateway with Retry-After, as TOK-1 answers it
 	}
 	trust := ""
 	if t.place.Tools != nil && len(held) > 0 {
-		if trust, err = t.place.Tools.ToolTrust(r.Context()); err != nil {
-			return fmt.Errorf("read the tool proxy's trust: %w", err)
-		}
-		if err := access.CheckTrust(trust); err != nil {
-			return fmt.Errorf("the tool proxy's trust is not one TRUST-1 takes: %w", err)
+		if trust, err = toolTrust(r.Context(), t.place.Tools); err != nil {
+			// A Bot that declares no tool is answered the place's own alone, which it goes without rather
+			// than without its workspace.
+			if len(c.declared.Tools) > 0 {
+				return err
+			}
+			s.cfg.Log.Warn("the Bot goes without the place's tools for now", "namespace", c.bot.Namespace,
+				"bot", c.bot.Name, "error", err)
+			held = nil
 		}
 	}
 	tools := make([]access.Tool, 0, len(held))
 	for _, tool := range held {
+		path := interface8.ToolsPath
+		if tool.Controller {
+			path = interface8.ControllerPath
+		}
 		answered := access.Tool{
-			Name: tool.Name, URL: strings.TrimRight(t.place.ToolProxyURL, "/") + interface8.ToolsPath + tool.Name,
+			Name: tool.Name, URL: strings.TrimRight(t.place.ToolProxyURL, "/") + path + tool.Name,
 			Trust: trust,
 		}
 		if tool.Audience != "" {
@@ -179,9 +254,21 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 		retry(w, 0)
 	}
 	writeJSON(w, http.StatusOK, access.Workspace{
-		Attachment: c.attachment, Phase: knownPhase(ws.Status.Phase), Reason: ws.Status.Reason, Model: model, Tools: tools,
+		Attachment: c.attachment, Phase: knownPhase(ws.Status.Phase), Reason: ws.Status.Reason, Model: model, Tools: tools, Services: services,
 	})
 	return nil
+}
+
+// toolTrust is the tool proxy's trust, where TRUST-1 takes it.
+func toolTrust(ctx context.Context, issuer ToolIssuer) (string, error) {
+	trust, err := issuer.ToolTrust(ctx)
+	if err != nil {
+		return "", fmt.Errorf("read the tool proxy's trust: %w", err)
+	}
+	if err := access.CheckTrust(trust); err != nil {
+		return "", fmt.Errorf("the tool proxy's trust is not one TRUST-1 takes: %w", err)
+	}
+	return trust, nil
 }
 
 // routeURL is the egress gateway's LLM listener's path for route, below listener: the one path at which
@@ -202,9 +289,9 @@ func knownPhase(phase workspace.Phase) workspace.Phase {
 }
 
 // conflictError answers a Create the provider refused with ErrConflict because the workspace holds
-// another data volume than the class now asks, as unsupported, naming the difference: the provider
+// another data volume than the Bot now asks, as unsupported, naming the difference: the provider
 // replaces any other difference keeping the data (interface 3 LIFE-7), and keeping the data is not
-// the connector's to give up, so the Bot shows why until its class asks the volume again or the
+// the connector's to give up, so the Bot shows why until it asks the volume again or the
 // workspace is deleted. err is any other error, answered as it is.
 func conflictError(ctx context.Context, t target, spec workspace.Spec, err error) error {
 	if !errors.Is(err, workspace.ErrConflict) {

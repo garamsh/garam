@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"time"
 
@@ -16,8 +17,7 @@ import (
 	"github.com/garamsh/garam/bot/pkg/podguest"
 )
 
-// Name is the provider's name, which a WorkspaceClass's spec.provider gives to choose it (bot ADR
-// 0095).
+// Name is the provider's name, by which a place's configuration chooses it (bot ADR 0095).
 const Name = "agent-sandbox"
 
 // sandboxes is the resource a workspace is.
@@ -53,12 +53,18 @@ type Config struct {
 	Nodes []string
 	// DataVolume is DataVolumeClaim or DataVolumeNone; empty is DataVolumeClaim.
 	DataVolume DataVolume
+	// StorageClass is the StorageClass of a data volume's claim; empty is the cluster's default. Set
+	// only where DataVolume is DataVolumeClaim. A Sandbox keeps the class it was created with, since
+	// its claim template is immutable.
+	StorageClass string
 	// StopGrace is the termination grace of a workspace's Pod, which agent-sandbox's suspend ends with;
 	// zero is 30 seconds. A Stop's own grace is not carried (bot ADR 0095 item 4).
 	StopGrace time.Duration
 	// SettleTimeout bounds how long a Create that replaces a workload waits for the Sandbox's Pod to
 	// end; zero is two minutes.
 	SettleTimeout time.Duration
+	// Log takes what a read leaves out. Nil, nothing is logged.
+	Log *slog.Logger
 }
 
 var helperImagePattern = regexp.MustCompile(`^[^@\s]+@sha256:[0-9a-f]{64}$`)
@@ -93,6 +99,10 @@ func New(cfg Config) (*Provider, error) {
 	default:
 		return nil, fmt.Errorf("sandboxworkspace: data volume %q is neither %q nor %q", cfg.DataVolume, DataVolumeClaim, DataVolumeNone)
 	}
+	if cfg.DataVolume == DataVolumeNone && cfg.StorageClass != "" {
+		return nil, fmt.Errorf("sandboxworkspace: StorageClass %q is set, but data volume %q creates no claim for it to hold: "+
+			"unset the StorageClass or set data volume %q", cfg.StorageClass, DataVolumeNone, DataVolumeClaim)
+	}
 	kube, err := kubernetes.NewForConfig(cfg.Rest)
 	if err != nil {
 		return nil, fmt.Errorf("sandboxworkspace: kubernetes client: %w", err)
@@ -109,6 +119,9 @@ func New(cfg Config) (*Provider, error) {
 func newProvider(cfg Config, dyn dynamic.Interface, guest podguest.Guest) *Provider {
 	if cfg.DataVolume == "" {
 		cfg.DataVolume = DataVolumeClaim
+	}
+	if cfg.Log == nil {
+		cfg.Log = slog.New(slog.DiscardHandler)
 	}
 	if cfg.StopGrace <= 0 {
 		cfg.StopGrace = 30 * time.Second

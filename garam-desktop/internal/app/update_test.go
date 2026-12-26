@@ -36,7 +36,7 @@ func TestCheckUpdateReadsTheIndexUnderTheConfiguredAddress(t *testing.T) {
 		_, _ = w.Write([]byte(list))
 	}))
 	t.Cleanup(server.Close)
-	if _, err := NewUpdateService("0.1.0", sources(server.URL+"/garam"), nil).CheckUpdate(context.Background()); err != nil {
+	if _, err := NewUpdateService("0.1.0", sources(server.URL+"/garam"), nil, nil).CheckUpdate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if path != "/garam/index.json" {
@@ -78,7 +78,7 @@ func TestCheckUpdate(t *testing.T) {
 		{"a candidate is told of its release", "0.1.0-rc.1", "0.2.0-rc.1", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := NewUpdateService(tc.current, sources(url), nil).CheckUpdate(context.Background())
+			got, err := NewUpdateService(tc.current, sources(url), nil, nil).CheckUpdate(context.Background())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -92,9 +92,45 @@ func TestCheckUpdate(t *testing.T) {
 	}
 }
 
+// 0.2.0 is above 0.1.6 (ADR-0443). Only a PC on a pre-release is told of
+// a pre-release.
+func TestCheckUpdateTakesTheNextMinorLine(t *testing.T) {
+	development := `{"releases":[
+ {"version":"0.2.0-dev.1","prerelease":true,"files":[{"product":"garam"}]},
+ {"version":"0.1.6","prerelease":false,"files":[{"product":"garam"}]}
+]}`
+	released := `{"releases":[
+ {"version":"0.1.6","prerelease":false,"files":[{"product":"garam"}]},
+ {"version":"0.2.0","prerelease":false,"files":[{"product":"garam"}]},
+ {"version":"0.2.0-dev.1","prerelease":true,"files":[{"product":"garam"}]}
+]}`
+	for _, tc := range []struct{ list, current, latest string }{
+		{development, "0.1.5-dev.7", "0.2.0-dev.1"},
+		{development, "0.1.5", "0.1.6"},
+		{released, "0.1.5", "0.2.0"},
+		{released, "0.1.6", "0.2.0"},
+		{released, "0.2.0-dev.1", "0.2.0"},
+	} {
+		got, err := NewUpdateService(tc.current, sources(serve(t, http.StatusOK, tc.list)), nil, nil).CheckUpdate(context.Background())
+		if err != nil || !got.Available || got.Latest != tc.latest {
+			t.Fatalf("from %s: got %+v, %v, want %s", tc.current, got, err, tc.latest)
+		}
+	}
+}
+
+func TestCheckUpdateSaysTheSystemUpdateBringsIt(t *testing.T) {
+	url := serve(t, http.StatusOK, list)
+	for _, via := range []bool{true, false} {
+		got, err := NewUpdateService("0.1.0", sources(url), nil, func() bool { return via }).CheckUpdate(context.Background())
+		if err != nil || got.ViaSystem != via {
+			t.Fatalf("got %+v, %v, want via system %v", got, err, via)
+		}
+	}
+}
+
 func TestCheckUpdateIgnoresOtherProducts(t *testing.T) {
 	url := serve(t, http.StatusOK, `{"releases":[{"version":"9.0.0","files":[{"product":"mvmd"}]}]}`)
-	got, err := NewUpdateService("0.1.0", sources(url), nil).CheckUpdate(context.Background())
+	got, err := NewUpdateService("0.1.0", sources(url), nil, nil).CheckUpdate(context.Background())
 	if err != nil || got.Available || got.Latest != "" {
 		t.Fatalf("got %+v, %v", got, err)
 	}
@@ -105,7 +141,7 @@ func TestCheckUpdateAsksNothingOfADevelopmentBuild(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
 	defer server.Close()
 	for _, current := range []string{"", "0.0.0-dev", "garbage"} {
-		got, err := NewUpdateService(current, sources(server.URL), nil).CheckUpdate(context.Background())
+		got, err := NewUpdateService(current, sources(server.URL), nil, nil).CheckUpdate(context.Background())
 		if err != nil || got.Available || got.Current != "" {
 			t.Fatalf("%q: got %+v, %v", current, got, err)
 		}
@@ -126,7 +162,7 @@ func TestCheckUpdateRefusesWhatItCannotRead(t *testing.T) {
 		"too big":     {http.StatusOK, `{"releases":[` + strings.Repeat(" ", maxReleases), "release list"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := NewUpdateService("0.1.0", sources(serve(t, tc.status, tc.body)), nil).CheckUpdate(context.Background())
+			_, err := NewUpdateService("0.1.0", sources(serve(t, tc.status, tc.body)), nil, nil).CheckUpdate(context.Background())
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("err = %v, want %q", err, tc.want)
 			}

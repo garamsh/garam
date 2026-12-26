@@ -2,13 +2,16 @@ package hostworkspace
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -274,6 +277,27 @@ func TestNew_StartsAgainTheWorkspacesThatWereRunning(t *testing.T) {
 	waitPhase(t, second, "stopped", v1alpha1.PhaseStopped)
 }
 
+// TestNew_StartsNoUnsandboxedWorkspaceByItself holds that a restart in developer mode leaves a
+// workspace of before stopped until its caller, which knows whether the Bot requires a sandbox, asks.
+func TestNew_StartsNoUnsandboxedWorkspaceByItself(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	first := newTestProvider(t, cfg)
+	running(t, first, "kept", v1alpha1.Spec{})
+	_ = first.Close()
+
+	cfg.Unsandboxed = true
+	second := newTestProvider(t, cfg)
+	ws, err := second.Get(t.Context(), "kept")
+	if err != nil || ws.Status.Phase != v1alpha1.PhaseStopped {
+		t.Fatalf("after the restart in developer mode: %+v, %v, want it stopped", ws.Status, err)
+	}
+	if _, err := second.Start(t.Context(), "kept"); err != nil {
+		t.Fatal(err)
+	}
+	waitPhase(t, second, "kept", v1alpha1.PhaseRunning)
+}
+
 // TestUnsandboxed_RunsOnTheHostAsItIs holds developer mode: the workspace sees the host's files, its
 // own folder is still at DataPath, it reaches any destination through its proxy, and it takes no
 // egress rule, which it does not enforce.
@@ -452,49 +476,151 @@ func TestSandbox_ReachesNoOtherWorkspacesFolderByPath(t *testing.T) {
 	}
 }
 
-// TestSandbox_ReachesNeitherTheGatewaysControlNorItsTokenBroker holds that a workspace whose Bot
-// goes through the PC's egress gateway can connect to neither the gateway's control socket nor the
-// desktop's token broker by their paths: either would let the bot set its own table or ask for any
-// registered bot's app connection token (garam ADR-0346 decision 1).
-func TestSandbox_ReachesNeitherTheGatewaysControlNorItsTokenBroker(t *testing.T) {
+// TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone holds that a workspace whose Bot goes
+// through the PC's egress gateway connects by path to none of the gateway's sockets: not another
+// Bot's proxy or LLM socket, which would let it send as that Bot and be bound to its key, not the
+// gateway's control socket, which would let it set its own table, not the desktop's token broker,
+// which would let it ask for any bot's app connection token (garam ADR-0346 decision 1), and not its
+// own Bot's either, which it reaches through its proxy alone. Through its proxy it reaches its own
+// Bot's destinations and not another's (bot ADR 0096 decision 5). The same holds for the sockets of
+// the gateway's release before the one in use, which the desktop runs beside it for a while.
+func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 	requireSandbox(t)
 	cfg := testConfig(t)
 	gateway := outsideTmp(t)
-	if err := os.MkdirAll(egresssocket.Sockets(gateway), 0o700); err != nil {
+	inUse, before := filepath.Join(gateway, "a1b2c3"), filepath.Join(gateway, "0a0b0c")
+	for _, dir := range []string{inUse, before} {
+		if err := os.MkdirAll(egresssocket.Sockets(dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join("a1b2c3", "sock"), egresssocket.Sockets(gateway)); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{egresssocket.Control(gateway), egresssocket.TokenBroker(gateway)} {
+	fakeGateway(t, before, "alpha", "")
+	fakeGateway(t, before, "beta", "")
+	alpha := fakeGateway(t, gateway, "alpha", "")
+	beta := fakeGateway(t, gateway, "beta", "")
+	if err := egresssocket.WriteHosts(gateway, "alpha", []string{"alpha.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	// beta's destination is an address, so that alpha's refusal of it reads no resolver.
+	if err := egresssocket.WriteHosts(gateway, "beta", []string{"203.0.113.7"}); err != nil {
+		t.Fatal(err)
+	}
+	keeper, asked := filepath.Join(before, "keeper"), filepath.Join(gateway, "app-broker")
+	for _, path := range []string{
+		egresssocket.Control(gateway), egresssocket.TokenBroker(gateway), egresssocket.Control(before), egresssocket.TokenBroker(before), keeper, asked,
+	} {
 		l, err := net.Listen("unix", path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = l.Close() })
 	}
+	link := egresssocket.LLM(gateway, "gamma")
+	if err := os.Symlink(filepath.Base(egresssocket.LLM(gateway, "beta")), link); err != nil {
+		t.Fatal(err)
+	}
 	cfg.EgressGateway = gateway
 	p := newTestProvider(t, cfg)
-	running(t, p, "alpha", v1alpha1.Spec{Labels: map[string]string{labelBotName: "alpha"}})
+	running(t, p, "gamma", v1alpha1.Spec{Labels: map[string]string{LabelBotName: "gamma"}})
+	for _, argv := range [][]string{
+		{guestHelperPath, "unix-connect", link}, {guestHelperPath, "unix-connect", egresssocket.LLM(gateway, "beta")},
+		{"ls", egresssocket.Sockets(gateway)}, {"rm", link},
+		{"ln", "-sfn", filepath.Base(egresssocket.LLM(gateway, "alpha")), link}, {"ln", "-s", egresssocket.LLM(gateway, "alpha"), egresssocket.LLM(gateway, "delta")},
+	} {
+		if code, out := run(t, p, "gamma", argv...); code == 0 {
+			t.Errorf("gamma, whose LLM socket is a link to beta's, runs %q: exit 0, want a refusal; it printed %q", argv, out)
+		}
+	}
+	if code, out := run(t, p, "gamma", guestHelperPath, "egress-connect", "203.0.113.7:443"); code != exitRefused {
+		t.Errorf("gamma reaches beta's destination: exit %d, want %d: %s", code, exitRefused, out)
+	}
+	if made, err := os.Lstat(egresssocket.LLM(gateway, "delta")); err == nil {
+		t.Errorf("gamma made %v in the gateway's folder", made)
+	}
+	if at, err := os.Readlink(link); err != nil || at != filepath.Base(egresssocket.LLM(gateway, "beta")) {
+		t.Errorf("gamma's link is %q, %v; want it untouched", at, err)
+	}
+	running(t, p, "alpha", v1alpha1.Spec{Labels: map[string]string{LabelBotName: "alpha"}})
+	running(t, p, "beta", v1alpha1.Spec{Labels: map[string]string{LabelBotName: "beta"}})
+
 	for name, path := range map[string]string{
-		"the control socket": egresssocket.Control(gateway),
-		"the token broker":   egresssocket.TokenBroker(gateway),
+		"beta's proxy socket":   egresssocket.Proxy(gateway, "beta"),
+		"beta's LLM socket":     egresssocket.LLM(gateway, "beta"),
+		"the control socket":    egresssocket.Control(gateway),
+		"the token broker":      egresssocket.TokenBroker(gateway),
+		"its own proxy socket":  egresssocket.Proxy(gateway, "alpha"),
+		"its own LLM socket":    egresssocket.LLM(gateway, "alpha"),
+		"the gateway's folder":  egresssocket.Sockets(gateway),
+		"beta's egress folder":  filepath.Join(cfg.egressDir("beta"), egressSocketName),
+		"beta's control socket": cfg.controlSocket("beta"),
+
+		"the control socket in use, by its own path": egresssocket.Control(inUse),
+		"beta's LLM socket, by its own path":         egresssocket.LLM(inUse, "beta"),
+		"beta's proxy socket of before":              egresssocket.Proxy(before, "beta"),
+		"its own proxy socket of before":             egresssocket.Proxy(before, "alpha"),
+		"its own LLM socket of before":               egresssocket.LLM(before, "alpha"),
+		"the control socket of before":               egresssocket.Control(before),
+		"the token broker of before":                 egresssocket.TokenBroker(before),
+		"the gateway's keeper":                       keeper,
+		"the desktop's token broker":                 asked,
 	} {
 		if code, out := run(t, p, "alpha", guestHelperPath, "unix-connect", path); code == 0 {
 			t.Errorf("alpha connects to %s at %s: exit 0, want a refusal; it printed %q", name, path, out)
 		}
 	}
+	// The control: a connection by path is refused for the gateway's sockets alone, since alpha
+	// connects to its own proxy's socket.
+	if code, out := run(t, p, "alpha", guestHelperPath, "unix-connect", egressMount+"/"+egressSocketName); code != 0 {
+		t.Fatalf("alpha connects to its own proxy's socket: exit %d: %s", code, out)
+	}
+	for _, dir := range []string{egresssocket.Sockets(gateway), gateway, inUse, before, egresssocket.Sockets(before)} {
+		if code, out := run(t, p, "alpha", "ls", dir); code == 0 {
+			t.Errorf("alpha lists %s of the gateway's: exit 0, want a refusal; it printed %q", dir, out)
+		}
+	}
+	if code, out := run(t, p, "alpha", guestHelperPath, "egress-connect", "alpha.example.com:443"); code != 0 {
+		t.Fatalf("alpha reaches its own Bot's destination through its proxy: exit %d: %s", code, out)
+	}
+	if got := <-alpha; got != "CONNECT alpha.example.com:443" {
+		t.Errorf("alpha's proxy socket was sent %q", got)
+	}
+	if code, out := run(t, p, "alpha", guestHelperPath, "egress-connect", "203.0.113.7:443"); code != exitRefused {
+		t.Errorf("alpha reaches beta's destination: exit %d, want %d: %s", code, exitRefused, out)
+	}
+	if len(beta) != 0 {
+		t.Errorf("alpha's proxy connected to beta's proxy socket: %q", <-beta)
+	}
 }
 
-// TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders holds that an operator cannot bind the state,
-// the runtime or the accounts folder, or a folder holding or inside one, or a link that leads to one,
-// into every workspace.
+// TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders holds that an operator cannot bind a folder of
+// the place's own, or a folder holding or inside one, or a link that leads to one, into every workspace,
+// and that a path of which that is true of an engine folder of the person's is left out and logged, while
+// the place and its other read-only paths go on.
 func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 	requireSandbox(t)
 	base := testConfig(t)
 	base.ClaudeAccounts = filepath.Join(filepath.Dir(base.StateDir), "accounts")
-	for _, dir := range []string{base.StateDir, base.RuntimeDir, base.ClaudeAccounts} {
+	base.EgressGateway = filepath.Join(shortDir(t), "state", "garam", "egress")
+	home := shortDir(t)
+	codex, dotfiles := filepath.Join(home, ".codex"), filepath.Join(shortDir(t), "dotfiles")
+	base.LoginDir = filepath.Join(home, ".claude")
+	base.Engines = map[string]Engine{
+		"codex": {Entrypoint: base.Entrypoint, LoginDir: codex}, "opencode": {Entrypoint: base.Entrypoint},
+	}
+	opencode := filepath.Join(home, ".local", "share", "opencode")
+	for _, dir := range []string{base.StateDir, base.RuntimeDir, base.ClaudeAccounts, base.EgressGateway, codex, filepath.Join(dotfiles, "claude")} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
+	if err := os.Symlink(filepath.Join(dotfiles, "claude"), base.LoginDir); err != nil {
+		t.Fatal(err)
+	}
+	later := filepath.Join(shortDir(t), "later", ".codex")
+	base.Hidden = []string{later, opencode}
 	links := shortDir(t)
 	link := func(name, target string) string {
 		path := filepath.Join(links, name)
@@ -504,14 +630,16 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 		return path
 	}
 	for name, path := range map[string]string{
-		"the state folder":              base.StateDir,
-		"inside the state folder":       filepath.Join(base.StateDir, base.Place, "alpha"),
-		"holding the state":             filepath.Dir(base.StateDir),
-		"the runtime folder":            base.RuntimeDir,
-		"the accounts folder":           base.ClaudeAccounts,
-		"a link to the state folder":    link("state", base.StateDir),
-		"a link to the accounts folder": link("accounts", base.ClaudeAccounts),
-		"below a link to the state":     filepath.Join(link("up", base.StateDir), "later"),
+		"the state folder":             base.StateDir,
+		"inside the state folder":      filepath.Join(base.StateDir, base.Place, "alpha"),
+		"holding the state":            filepath.Dir(base.StateDir),
+		"the runtime folder":           base.RuntimeDir,
+		"a link to the state folder":   link("state", base.StateDir),
+		"below a link to the state":    filepath.Join(link("up", base.StateDir), "later"),
+		"the egress gateway's folder":  base.EgressGateway,
+		"its sockets":                  egresssocket.Sockets(base.EgressGateway),
+		"holding the egress gateway":   filepath.Dir(filepath.Dir(base.EgressGateway)),
+		"a link to the egress gateway": link("egress", base.EgressGateway),
 	} {
 		cfg := base
 		cfg.ReadOnly = []string{path}
@@ -520,13 +648,112 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 			t.Errorf("%s as a read-only path: no refusal", name)
 		}
 	}
+	beside := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(beside, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, path := range map[string]string{
+		"a hidden folder not yet there": later,
+		"holding it before it is there": filepath.Dir(later),
+		"the accounts folder":           base.ClaudeAccounts,
+		"a link to the accounts folder": link("accounts", base.ClaudeAccounts),
+		"the person's Claude folder":    base.LoginDir,
+		"where a link has it":           filepath.Join(dotfiles, "claude"),
+		"holding where a link has it":   dotfiles,
+		"inside it":                     filepath.Join(base.LoginDir, "projects"),
+		"the person's Codex folder":     codex,
+		"a file in it":                  filepath.Join(codex, "auth.json"),
+		"a link to it":                  link("codex", codex),
+		"the person's opencode folder":  opencode,
+		"holding it, not yet there":     filepath.Join(home, ".local", "share"),
+		"the person's home":             home,
+		"a link to the person's home":   link("home", home),
+	} {
+		cfg, log := base, &bytes.Buffer{}
+		cfg.ReadOnly = []string{path, beside}
+		cfg.Logger = slog.New(slog.NewTextHandler(log, nil))
+		p, err := New(cfg)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !slices.Equal(p.cfg.ReadOnly, []string{beside}) {
+			t.Errorf("%s: the workspaces are shown %v", name, p.cfg.ReadOnly)
+		}
+		if !strings.Contains(log.String(), "level=ERROR") || !strings.Contains(log.String(), path) {
+			t.Errorf("%s: logged %q", name, log)
+		}
+		_ = p.Close()
+	}
+
+	// Developer mode shows the folder whether or not it is named, and writable where it is not.
+	cfg, log := base, &bytes.Buffer{}
+	cfg.ReadOnly, cfg.Unsandboxed = []string{codex}, true
+	cfg.Logger = slog.New(slog.NewTextHandler(log, nil))
+	p, err := New(cfg)
+	if err != nil {
+		t.Fatalf("developer mode: %v", err)
+	}
+	defer p.Close()
+	if !slices.Equal(p.cfg.ReadOnly, []string{codex}) {
+		t.Errorf("developer mode leaves %s writable: %v", codex, p.cfg.ReadOnly)
+	}
+	if strings.Contains(log.String(), "no workspace is shown") || !strings.Contains(log.String(), codex) {
+		t.Errorf("developer mode: logged %q", log)
+	}
+}
+
+// TestNew_RefusesAnEgressGatewayEveryWorkspaceSees holds that the egress gateway's folder cannot lie
+// in a folder every workspace sees, a system path or a login folder, by its path or by a link, where
+// each workspace would connect to every Bot's sockets and the token broker by their paths. Developer
+// mode, which isolates no Bot, is refused none.
+func TestNew_RefusesAnEgressGatewayEveryWorkspaceSees(t *testing.T) {
+	requireSandbox(t)
+	base := testConfig(t)
+	base.LoginDir = filepath.Join(shortDir(t), "claude")
+	links := shortDir(t)
+	toOpt := filepath.Join(links, "opt")
+	if err := os.Symlink("/opt", toOpt); err != nil {
+		t.Fatal(err)
+	}
+	for name, gateway := range map[string]string{
+		"in /opt":              "/opt/garam/egress",
+		"in /etc":              "/etc/garam/egress",
+		"in /usr":              "/usr/share/garam/egress",
+		"in the login folder":  filepath.Join(base.LoginDir, "egress"),
+		"below a link to /opt": filepath.Join(toOpt, "garam", "egress"),
+		"not absolute":         "state/garam/egress",
+		"not clean":            filepath.Join(links, "a") + "/../egress",
+		"the root":             "/",
+	} {
+		cfg := base
+		cfg.EgressGateway = gateway
+		if p, err := New(cfg); err == nil {
+			_ = p.Close()
+			t.Errorf("the egress gateway %s (%s): no refusal", name, gateway)
+		}
+	}
+	cfg := base
+	cfg.EgressGateway = filepath.Join(links, "egress")
+	p, err := New(cfg)
+	if err != nil {
+		t.Fatalf("an egress gateway apart from every bound folder: %v", err)
+	}
+	_ = p.Close()
+	cfg.EgressGateway = "/opt/garam/egress"
+	cfg.Unsandboxed = true
+	if p, err = New(cfg); err != nil {
+		t.Fatalf("developer mode's egress gateway in /opt: %v", err)
+	}
+	_ = p.Close()
 }
 
 // TestCreate_RefusesASocketDirectoryOfOtherBotsFolders holds that a spec cannot bind another bot's
-// folders, by path, by a link or by a path that is not clean and absolute, as a socket directory.
+// folders, the egress gateway's among them, by path, by a link or by a path that is not clean and
+// absolute, as a socket directory.
 func TestCreate_RefusesASocketDirectoryOfOtherBotsFolders(t *testing.T) {
 	requireSandbox(t)
 	cfg := testConfig(t)
+	cfg.EgressGateway = filepath.Join(shortDir(t), "egress")
 	p := newTestProvider(t, cfg)
 	link := filepath.Join(shortDir(t), "state")
 	if err := os.Symlink(cfg.StateDir, link); err != nil {
@@ -535,10 +762,16 @@ func TestCreate_RefusesASocketDirectoryOfOtherBotsFolders(t *testing.T) {
 	for _, host := range []string{
 		cfg.StateDir, cfg.dir("beta"), cfg.RuntimeDir, link, filepath.Join(link, "x"),
 		"relative/dir", cfg.StateDir + "/../state", "/",
+		cfg.EgressGateway, egresssocket.Sockets(cfg.EgressGateway),
 	} {
 		spec := v1alpha1.Spec{Resources: resources, SocketDirs: []v1alpha1.SocketDir{{Host: host, Path: "/run/garam-tools"}}}
 		if _, _, err := p.Create(t.Context(), "alpha", spec); !errors.Is(err, v1alpha1.ErrInvalid) {
 			t.Errorf("Create with socket directory %s: %v, want ErrInvalid", host, err)
 		}
+	}
+	// The control: a socket directory apart from every bot's folders is taken.
+	spec := v1alpha1.Spec{Resources: resources, SocketDirs: []v1alpha1.SocketDir{{Host: shortDir(t), Path: "/run/garam-tools"}}}
+	if _, _, err := p.Create(t.Context(), "alpha", spec); err != nil {
+		t.Fatalf("Create with a socket directory of its own: %v", err)
 	}
 }

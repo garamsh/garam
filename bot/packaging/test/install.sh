@@ -32,7 +32,8 @@ esac
 
 # The daemon is each person's own systemd --user service (ADR 0100): no account and no system unit.
 # A user manager reads the runtime directory of a logged-in account, which a container has none of.
-XDG_RUNTIME_DIR=$(mktemp -d) systemd-analyze --user verify "/usr/lib/systemd/user/$unit"
+XDG_RUNTIME_DIR=$(mktemp -d) systemd-analyze --user verify "/usr/lib/systemd/user/$unit" \
+	/usr/lib/systemd/user/garam-bot-runner@.service /usr/lib/systemd/user/garam-bots.slice
 ! getent passwd garam-bot >/dev/null || fail "the package made an account garam-bot"
 [ ! -e "/usr/lib/systemd/system/$unit" ] || fail "the package installs a system unit"
 
@@ -65,6 +66,7 @@ code=$(versions person) || fail "the person cannot reach their own socket"
 ! versions outsider >/dev/null 2>&1 || fail "another account reached the person's socket"
 pid() { user person show -p MainPID --value "$unit"; }
 daemon_args() { tr '\0' ' ' <"/proc/$(pid)/cmdline"; }
+daemon_args | grep -q -- --sandbox-runner-unit=garam-bot-runner@.service || fail "the daemon runs its Bots' workspaces itself"
 daemon_args | grep -q -- --developer-mode-file=/etc/garam-bot/developer-mode || fail "the daemon does not read the developer mode file"
 ! daemon_args | grep -Eq -- '--socket-group|--admit-dir' || fail "the daemon shares its socket"
 

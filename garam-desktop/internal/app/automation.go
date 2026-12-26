@@ -56,6 +56,24 @@ func (s *AutomationService) RemoveAutomation(ctx context.Context, id string) err
 	return s.automations.Remove(ctx, id)
 }
 
+// HookAutomation makes the webhook of an automation and answers its
+// address, with the secret of a new one.
+func (s *AutomationService) HookAutomation(ctx context.Context, id string) (automation.Hooked, error) {
+	return s.automations.Hook(ctx, id)
+}
+
+// ReplaceAutomationSecret answers a new secret for an automation's
+// webhook.
+func (s *AutomationService) ReplaceAutomationSecret(ctx context.Context, id string) (string, error) {
+	return s.automations.ReplaceSecret(ctx, id)
+}
+
+// AutomationUnusable is the word for why a request from outside cannot
+// start an automation of bot, empty where one can.
+func (s *AutomationService) AutomationUnusable(ctx context.Context, bot string) (string, error) {
+	return s.automations.Unusable(ctx, bot)
+}
+
 // fireEvery is how often the due automations are looked for, and
 // fireWait how long one pass may take.
 const (

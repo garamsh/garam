@@ -1,313 +1,252 @@
+import { useBusyHands } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
-import { ListChecksIcon, SettingsIcon } from "lucide-react";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { Input } from "@garam/design/ui/input";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { BotChat } from "./BotChat";
-import { BotSettings } from "./BotSettings";
-import { BotWork } from "./BotWork";
-import { DeleteDialog } from "./DeleteDialog";
-import { Dot } from "./Dot";
-import { HubAvatar } from "./HubAvatar";
-import { useFormat, useT } from "./i18n";
+import { useT } from "./i18n";
 import { message } from "./message";
-import { administers } from "./organization";
-import { PauseDialog } from "./PauseDialog";
-import { type Bot, type Core, StopMode } from "./place";
-import { RestartDialog } from "./RestartDialog";
-import { clock, stateOf } from "./state";
-import type { Undoable } from "./Toast";
+import type { Core, ScreenTarget } from "./place";
+import { usePolled } from "./usePolled";
 
-// The reasons a stopped workspace is started again on the word of one
-// who administers the bot's organization (bot ADR 0093): its place's
-// stop for its network use, and a Machine of the organization's default
-// cluster stopped for a full disk, which is stopped again while the
-// disk is still full (garam#2941).
-const STARTED_ON_A_WORD = ["EgressLimit", "DiskFull"];
+type ScreenCore = Pick<
+  Core,
+  | "screenTargets"
+  | "takeOver"
+  | "handBack"
+  | "screenInput"
+  | "clearProfile"
+  | "watchScreen"
+>;
 
-// Whether bot is a garam Bot whose place stopped its workspace for a
-// reason a word starts it again from.
-const startable = (bot: Bot) =>
-  !!bot.garam &&
-  !bot.stopped &&
-  bot.available?.status !== "True" &&
-  STARTED_ON_A_WORD.includes(bot.available?.reason ?? "");
+// The screen of a bot's targets on this PC: watch it, take it over and
+// hand it back, and clear the profile the bot signs in with. The frames
+// come from the daemon at this PC and go nowhere else.
+export function BotScreen({ core, bot }: { core: ScreenCore; bot: string }) {
+  const t = useT();
+  const read = useCallback(() => core.screenTargets(bot), [core, bot]);
+  const { data, failure, refresh } = usePolled(read);
+  // A bot with no screen has no part for one.
+  if (!failure && !data?.length) return null;
+  return (
+    <section aria-label={t("screen.tab")} className="border-b pb-2">
+      <h3 className="px-4 pt-3 text-sm font-semibold">{t("screen.tab")}</h3>
+      <div className="flex flex-col gap-3 px-4 pt-2 pb-2">
+        {failure && (
+          <p role="alert" className="text-xs text-danger">
+            {t("screen.readFailed", { reason: failure })}
+          </p>
+        )}
+        {data?.map((target) => (
+          <Target
+            key={target.target}
+            core={core}
+            bot={bot}
+            target={target}
+            changed={refresh}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
 
-// One Bot of this PC: the chat with it in the middle, and at the right,
-// always open, what it works on and its settings. Pause or Resume is
-// in the header.
-export function BotScreen({
-  name,
-  bot,
-  now,
+function Target({
   core,
+  bot,
+  target,
   changed,
-  paused,
 }: {
-  name: string;
-  // Absent where the latest list no longer holds the Bot.
-  bot?: Bot;
-  now: number;
-  core: Core;
-  // The Bot was changed: the list is read again.
+  core: ScreenCore;
+  bot: string;
+  target: ScreenTarget;
   changed: () => void;
-  paused: (done: Undoable) => void;
 }) {
   const t = useT();
-  const format = useFormat();
-  const [asking, setAsking] = useState<
-    "pause" | "stop-now" | "restart" | "delete"
-  >();
-  const [tab, setTab] = useState<"work" | "settings">("work");
-  const [draft, setDraft] = useState("");
-  const box = useRef<HTMLTextAreaElement>(null);
+  const name = target.target;
+  const [frame, setFrame] = useState<string>();
+  const [watching, setWatching] = useState(false);
   const [failure, setFailure] = useState<string>();
-  // A change of the bot waits for its task, as the core holds it.
-  const [pending, setPending] = useState(false);
-  useEffect(() => {
-    core.changePending(name).then(setPending, () => setPending(false));
-  }, [core, name, bot]);
-  const cancelChange = () => {
+  const [cleared, setCleared] = useState(false);
+  // Asked before the profile is emptied: it signs the bot out everywhere.
+  const [confirming, setConfirming] = useState(false);
+  // What is typed is a password: the field shows none of it.
+  const [hidden, setHidden] = useState(false);
+  const [text, setText] = useState("");
+  useBusyHands(text !== "");
+  const stop = useRef<() => void>(undefined);
+
+  const unwatch = useCallback(() => {
+    stop.current?.();
+    stop.current = undefined;
+    setWatching(false);
+  }, []);
+  // A watch ends with the page that opened it.
+  useEffect(() => unwatch, [unwatch]);
+
+  const fail = (error: unknown) => setFailure(message(error, t));
+  const act = (call: Promise<void>, then?: () => void) => {
     setFailure(undefined);
-    core.cancelChange(name).then(
-      () => {
-        setPending(false);
-        changed();
-      },
-      (error: unknown) => setFailure(message(error, t)),
-    );
+    setCleared(false);
+    call.then(() => {
+      then?.();
+      changed();
+    }, fail);
   };
-  // Whether the person administers the organization the Bot is
-  // declared in, which a start of its workspace needs.
-  const [admin, setAdmin] = useState(false);
-  const org = bot && startable(bot) ? bot.garam!.org : undefined;
-  useEffect(() => {
-    setAdmin(false);
-    if (!org) return;
-    let live = true;
-    core.organizationRole(org).then(
-      (role) => live && setAdmin(administers(role)),
-      () => live && setAdmin(false),
-    );
-    return () => {
-      live = false;
-    };
-  }, [core, org]);
-  // The stop a start was asked for, by when the place reported it: a
-  // later stop is asked about anew.
-  const [askedFor, setAskedFor] = useState<string>();
-  const asked = !!bot?.available && askedFor === bot.available.since;
-  const startWorkspace = (
-    garam: { org: string; id: string },
-    since: string,
-  ) => {
+  const watch = () => {
     setFailure(undefined);
-    core.startWorkspace(garam.org, garam.id).then(
-      () => {
-        setAskedFor(since);
-        changed();
-      },
-      (error: unknown) => setFailure(message(error, t)),
+    core
+      .watchScreen(
+        bot,
+        name,
+        setFrame,
+        // The stream ended on its own: the bot's browser stopped, or the
+        // daemon did.
+        (detail) => {
+          stop.current = undefined;
+          setWatching(false);
+          if (detail) setFailure(t("screen.watchEnded", { reason: detail }));
+        },
+      )
+      .then((off) => {
+        stop.current = off;
+        setWatching(true);
+      }, fail);
+  };
+  const click = (event: React.MouseEvent<HTMLImageElement>) => {
+    if (!target.held) return;
+    const image = event.currentTarget;
+    const box = image.getBoundingClientRect();
+    // The frame is the page's pixels; the image is drawn at its own size.
+    const x = Math.round(
+      ((event.clientX - box.left) * image.naturalWidth) / box.width,
     );
-  };
-  const close = () => setAsking(undefined);
-  const start = () => {
-    setFailure(undefined);
-    core.start(name).then(changed, (error: unknown) => {
-      setFailure(message(error, t));
-    });
-  };
-  if (!bot) {
-    return (
-      <p className="p-6 text-sm text-muted-foreground">{t("botScreen.gone")}</p>
+    const y = Math.round(
+      ((event.clientY - box.top) * image.naturalHeight) / box.height,
     );
-  }
-  const state = stateOf(bot, t, (at) => clock(at, format.time));
-  const tabs = [
-    ["work", t("work.tab"), ListChecksIcon],
-    ["settings", t("settings.tab"), SettingsIcon],
-  ] as const;
-  // Arrow keys, Home and End move between the tabs, as a tablist does.
-  const moveTab = (event: KeyboardEvent, from: "work" | "settings") => {
-    const at = tabs.findIndex(([key]) => key === from);
-    const to =
-      event.key === "ArrowRight"
-        ? (at + 1) % tabs.length
-        : event.key === "ArrowLeft"
-          ? (at + tabs.length - 1) % tabs.length
-          : event.key === "Home"
-            ? 0
-            : event.key === "End"
-              ? tabs.length - 1
-              : undefined;
-    if (to === undefined) return;
-    event.preventDefault();
-    setTab(tabs[to][0]);
-    document.getElementById(`${name}-tab-${tabs[to][0]}`)?.focus();
+    act(core.screenInput(bot, name, { type: "click", x, y }));
   };
+  const send = () => {
+    if (!text) return;
+    act(core.screenInput(bot, name, { type: "text", text }), () => setText(""));
+  };
+
   return (
-    <div className="flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center gap-3 border-b px-6">
-          <HubAvatar id={name} size={40} />
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-bold tracking-tight">
-              {name}
-            </h1>
-            <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-              <Dot kind={state.kind} />
-              {t(`state.${state.kind}`)}
-            </p>
-          </div>
-          {admin && startable(bot) && !asked && (
-            <Button
-              variant="outline"
-              onClick={() => startWorkspace(bot.garam!, bot.available!.since)}
-            >
-              {t("botScreen.startWorkspace")}
-            </Button>
-          )}
-          {bot.stopped ? (
-            <Button variant="outline" onClick={start}>
-              {t("botScreen.resume")}
-            </Button>
-          ) : bot.stopping ? (
-            <Button variant="outline" onClick={start}>
-              {t("botScreen.dontPause")}
-            </Button>
-          ) : (
-            <Button variant="outline" onClick={() => setAsking("pause")}>
-              {t("botScreen.pauseButton")}
-            </Button>
-          )}
-        </header>
-        {failure && (
-          <p role="alert" className="px-6 pt-3 text-xs text-danger">
-            {failure}
-          </p>
-        )}
-        {asked && startable(bot) && (
-          <p role="status" className="px-6 pt-3 text-xs text-muted-foreground">
-            {t("botScreen.workspaceAsked")}
-          </p>
-        )}
-        {state.kind === "pausing" && bot.activity.current && (
-          <div className="flex items-center gap-2 border-b px-6 py-2">
-            {pending && (
-              <p className="text-xs text-muted-foreground">
-                {t("botScreen.changeWaits")}
-              </p>
-            )}
-            <div className="ml-auto flex gap-2">
-              {pending && (
-                <Button size="sm" variant="outline" onClick={cancelChange}>
-                  {t("botScreen.cancelChange")}
-                </Button>
-              )}
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setAsking("stop-now")}
-              >
-                {t("botScreen.stopTask")}
-              </Button>
-            </div>
-          </div>
-        )}
-        <BotChat
-          core={core}
-          bot={name}
-          draft={draft}
-          setDraft={setDraft}
-          boxRef={box}
-        />
+    <section
+      aria-label={t("screen.target", { target: name })}
+      className="flex flex-col gap-2 rounded-xl border bg-card p-3 text-sm"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-semibold">{name}</span>
+        <span className="text-xs text-muted-foreground">
+          {target.held
+            ? t("screen.held")
+            : t(`screen.state.${target.state}` as "screen.state.ready")}
+        </span>
       </div>
-      <aside
-        aria-label={t("work.panel", { name })}
-        className="flex w-[300px] shrink-0 flex-col border-l bg-muted/30"
-      >
-        <div
-          role="tablist"
-          className="flex h-16 shrink-0 items-center gap-1 border-b px-3"
+      {frame && (
+        <img
+          src={frame}
+          alt={t("screen.frame", { target: name })}
+          onClick={click}
+          className={`w-full rounded-md border ${target.held ? "cursor-pointer" : ""}`}
+        />
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={watching ? unwatch : watch}
         >
-          {tabs.map(([key, label, Icon]) => (
-            <button
-              key={key}
-              id={`${name}-tab-${key}`}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              aria-controls={`${name}-panel`}
-              tabIndex={tab === key ? 0 : -1}
-              onClick={() => setTab(key)}
-              onKeyDown={(event) => moveTab(event, key)}
-              className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-muted-foreground hover:bg-muted aria-selected:bg-primary/10 aria-selected:text-primary"
-            >
-              <Icon aria-hidden className="size-3.5" />
-              {label}
-            </button>
-          ))}
-        </div>
+          {watching ? t("screen.stopWatching") : t("screen.watch")}
+        </Button>
+        {target.held ? (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => act(core.handBack(bot, name))}
+          >
+            {t("screen.handBack")}
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => act(core.takeOver(bot, name))}
+          >
+            {t("screen.takeOver")}
+          </Button>
+        )}
+        <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
+          {t("screen.clearProfile")}
+        </Button>
+      </div>
+      {confirming && (
         <div
-          role="tabpanel"
-          id={`${name}-panel`}
-          aria-labelledby={`${name}-tab-${tab}`}
-          className="min-h-0 flex-1 overflow-y-auto"
+          role="alertdialog"
+          aria-label={t("screen.clearProfile")}
+          className="flex flex-wrap items-center gap-2 text-xs"
         >
-          {tab === "work" ? (
-            <BotWork
-              core={core}
-              bot={bot}
-              openLink={core.openLink}
-              quote={(words) => {
-                setDraft((now) => `${now ? `${now}\n` : ""}> ${words}\n\n`);
-                box.current?.focus();
-              }}
-            />
-          ) : (
-            <BotSettings
-              core={core}
-              bot={bot}
-              now={now}
-              changed={changed}
-              restart={() => setAsking("restart")}
-              remove={() => setAsking("delete")}
-            />
-          )}
+          <span>{t("screen.confirmClear", { target: name })}</span>
+          <Button
+            size="sm"
+            variant="destructive"
+            onClick={() => {
+              setConfirming(false);
+              act(core.clearProfile(bot, name), () => setCleared(true));
+            }}
+          >
+            {t("screen.confirmClearYes")}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setConfirming(false)}
+          >
+            {t("screen.confirmClearNo")}
+          </Button>
         </div>
-      </aside>
-      {(asking === "pause" || asking === "stop-now") && (
-        <PauseDialog
-          bot={bot}
-          now={now}
-          stop={(mode) => core.stop(name, mode)}
-          close={close}
-          paused={paused}
-          initial={asking === "stop-now" ? StopMode.StopNow : undefined}
-        />
       )}
-      {asking === "restart" && (
-        <RestartDialog
-          bot={bot}
-          now={now}
-          restart={() => core.restart(name)}
-          close={() => {
-            close();
-            changed();
+      {target.held && (
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            send();
           }}
-        />
+        >
+          <Input
+            aria-label={t("screen.text")}
+            type={hidden ? "password" : "text"}
+            autoComplete="off"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <Button size="sm" type="submit" disabled={!text}>
+            {t("screen.send")}
+          </Button>
+          <label className="flex items-center gap-1 text-xs">
+            <input
+              type="checkbox"
+              checked={hidden}
+              onChange={(event) => setHidden(event.target.checked)}
+            />
+            {t("screen.hideInput")}
+          </label>
+        </form>
       )}
-      {asking === "delete" && (
-        <DeleteDialog
-          bot={bot}
-          now={now}
-          remove={async () => {
-            const answer = await core.deleteBot(name);
-            if (answer.deleted) changed();
-            return !answer.afterCurrentUnsupported;
-          }}
-          close={close}
-        />
+      <p className="text-xs text-muted-foreground">
+        {target.held ? t("screen.signInHint") : t("screen.takeOverHint")}
+      </p>
+      {cleared && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("screen.cleared")}
+        </p>
       )}
-    </div>
+      {failure && (
+        <p role="alert" className="text-xs text-danger">
+          {failure}
+        </p>
+      )}
+    </section>
   );
 }

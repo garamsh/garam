@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "시험 계획 세우기"
+  en: "Testing strategy"
+summary:
+  ko: "무엇을 어느 층에서 시험할지 정해 시험 계획을 만듭니다"
+  en: "Decides what to test at which layer and writes the test plan"
+categories: [development]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: engineering/skills/testing-strategy
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

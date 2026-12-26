@@ -2,10 +2,16 @@ package app
 
 import (
 	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"sync"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
 // OrganizationService is the organizations this PC joined, the one the
@@ -14,6 +20,11 @@ type OrganizationService struct {
 	organizations organization.Service
 	decisions     orgpolicy.Service
 	registered    Registrations
+	// left drop what else was kept of an organization.
+	left []func(ctx context.Context, organization string) error
+	// following holds one read of the account's list at a time, so that
+	// an organization is taken out once.
+	following sync.Mutex
 }
 
 // Registrations ends the registrations of the bots registered with an
@@ -25,24 +36,65 @@ type Registrations interface {
 // NewOrganizationService returns the service over organizations, which
 // drops what an organization decided about this PC's bots, and ends the
 // registrations of its registered bots, when this PC leaves it. A nil
-// registered has none to end.
+// registered has none to end. Each of left drops what else is kept of
+// it.
 func NewOrganizationService(
 	organizations organization.Service, decisions orgpolicy.Service, registered Registrations,
+	left ...func(ctx context.Context, organization string) error,
 ) *OrganizationService {
-	return &OrganizationService{organizations: organizations, decisions: decisions, registered: registered}
+	return &OrganizationService{
+		organizations: organizations, decisions: decisions, registered: registered, left: left,
+	}
 }
 
-// Overview answers the current organization, empty for this PC only,
-// the joined ones and, while an account is signed in, those it could
-// join.
+// Overview reads the signed-in account's organizations, keeps this PC's
+// list as it says (ADR-0434) and answers it. Signed out, and after an
+// account change until the list is read again, it lists none.
 func (s *OrganizationService) Overview(ctx context.Context) (organization.Overview, error) {
-	return s.organizations.Overview(ctx)
+	gone, unread := s.follow(ctx)
+	o, err := s.organizations.Overview(ctx)
+	if err != nil {
+		return organization.Overview{}, err
+	}
+	o.Unread = unread != nil
+	confirmed, err := s.organizations.Confirmed(ctx)
+	if err != nil {
+		return organization.Overview{}, err
+	}
+	if (!o.SignedIn && !o.KeyringLocked) || !confirmed {
+		o.Current, o.Joined = "", []organization.Joined{}
+	}
+	// One whose bots could not be cut off yet is kept for the next read,
+	// and not shown meanwhile.
+	o.Joined = slices.DeleteFunc(o.Joined, func(j organization.Joined) bool { return slices.Contains(gone, j.ID) })
+	if slices.Contains(gone, o.Current) {
+		o.Current = ""
+	}
+	return o, nil
 }
 
-// Join joins one of the signed-in account's organizations and makes it
-// current.
-func (s *OrganizationService) Join(ctx context.Context, id string) (organization.Joined, error) {
-	return s.organizations.Join(ctx, id)
+// listWithin bounds a read of the account's organizations.
+const listWithin = 15 * time.Second
+
+// follow takes what the account's list says, and answers the
+// organizations it no longer holds.
+func (s *OrganizationService) follow(ctx context.Context) ([]string, error) {
+	s.following.Lock()
+	defer s.following.Unlock()
+	// The page waits for this read, and so does the next one.
+	reading, cancel := context.WithTimeout(ctx, listWithin)
+	defer cancel()
+	gone, err := s.organizations.Follow(reading)
+	if err != nil {
+		slog.WarnContext(ctx, "the account's organizations could not be read", "error", err)
+		return nil, err
+	}
+	for _, id := range gone {
+		if err := s.Leave(ctx, id); err != nil {
+			slog.WarnContext(ctx, "an organization the account is no longer in could not be taken out", "error", err)
+		}
+	}
+	return gone, nil
 }
 
 // Choose makes a joined organization current, or this PC only for an
@@ -55,16 +107,22 @@ func (s *OrganizationService) Choose(ctx context.Context, id string) error {
 // of its registered bots, which are unlinked as if the organization had
 // ended them (ADR-0251). Its other bots and documents stay.
 func (s *OrganizationService) Leave(ctx context.Context, id string) error {
-	if err := s.organizations.Leave(ctx, id); err != nil {
-		return err
+	// The bots are cut off first and the organization forgotten last, so
+	// that a step that fails is taken again by the next read.
+	if s.registered != nil {
+		if err := s.registered.Leave(ctx, id); err != nil {
+			return err
+		}
 	}
 	if err := s.decisions.Forget(ctx, id); err != nil {
 		return err
 	}
-	if s.registered == nil {
-		return nil
+	for _, drop := range s.left {
+		if err := drop(ctx, id); err != nil {
+			return err
+		}
 	}
-	return s.registered.Leave(ctx, id)
+	return s.organizations.Leave(ctx, id)
 }
 
 // Role answers the role the signed-in account holds in the
@@ -109,6 +167,22 @@ func (s *OrganizationService) LeaveMembership(ctx context.Context, id string) er
 	return s.organizations.LeaveMembership(ctx, id)
 }
 
+// Profile answers what garam says of the organization.
+func (s *OrganizationService) Profile(ctx context.Context, id string) (organization.Profile, error) {
+	return s.organizations.Profile(ctx, id)
+}
+
+// Rename gives the organization another name.
+func (s *OrganizationService) Rename(ctx context.Context, id, name string) error {
+	return s.organizations.Rename(ctx, id, name)
+}
+
+// SetErrands turns on or off whether members may give their own bots
+// the organization's tasks.
+func (s *OrganizationService) SetErrands(ctx context.Context, id string, on bool) error {
+	return s.organizations.SetErrands(ctx, id, on)
+}
+
 // AccountOrganizations is the signed-in account's organizations as
 // joining reads them. A nil client is an account never signed in.
 type AccountOrganizations struct {
@@ -117,9 +191,20 @@ type AccountOrganizations struct {
 
 var _ organization.Account = AccountOrganizations{}
 
-// SignedIn implements organization.Account.
+// SignedIn implements organization.Account. An account garam is out of
+// reach to renew is signed in: what it asks for fails, and the list kept
+// stays.
 func (a AccountOrganizations) SignedIn(ctx context.Context) bool {
-	return a.Client != nil && a.Client.SignedIn(ctx)
+	return a.Client != nil && a.Client.HasSession(ctx)
+}
+
+// KeyringLocked implements organization.Account.
+func (a AccountOrganizations) KeyringLocked(ctx context.Context) bool {
+	if a.Client == nil {
+		return false
+	}
+	_, err := a.Client.ReadSignedIn(ctx)
+	return errors.Is(err, secret.ErrKeyringLocked)
 }
 
 // Owner implements organization.Account.
@@ -222,6 +307,34 @@ func (a AccountOrganizations) LeaveOrg(ctx context.Context, id string) error {
 		return organization.ErrSignedOut
 	}
 	return a.Client.LeaveOrg(ctx, id)
+}
+
+// Profile implements organization.Account.
+func (a AccountOrganizations) Profile(ctx context.Context, id string) (organization.Profile, error) {
+	if a.Client == nil {
+		return organization.Profile{}, organization.ErrSignedOut
+	}
+	read, err := a.Client.Org(ctx, id)
+	if err != nil {
+		return organization.Profile{}, err
+	}
+	return organization.Profile{Name: read.Name, Errands: read.Errands}, nil
+}
+
+// RenameOrg implements organization.Account.
+func (a AccountOrganizations) RenameOrg(ctx context.Context, id, name string) error {
+	if a.Client == nil {
+		return organization.ErrSignedOut
+	}
+	return a.Client.RenameOrg(ctx, id, name)
+}
+
+// SetErrands implements organization.Account.
+func (a AccountOrganizations) SetErrands(ctx context.Context, id string, on bool) error {
+	if a.Client == nil {
+		return organization.ErrSignedOut
+	}
+	return a.Client.SetOrgErrands(ctx, id, on)
 }
 
 var _ orgpolicy.Platform = AccountOrganizations{}

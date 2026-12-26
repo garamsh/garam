@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { Command as CommandPrimitive } from "cmdk"
-import { cn } from "cn"
+import { cn } from "../lib/utils"
 
 import {
   Dialog,
@@ -39,8 +39,10 @@ function CommandDialog({
   children,
   className,
   showCloseButton = false,
+  overlayClassName,
   ...props
 }: React.ComponentProps<typeof Dialog> & {
+  overlayClassName?: string
   title?: string
   description?: string
   className?: string
@@ -58,6 +60,7 @@ function CommandDialog({
           className
         )}
         showCloseButton={showCloseButton}
+        overlayClassName={overlayClassName}
       >
         {children}
       </DialogContent>
@@ -75,7 +78,7 @@ function CommandInput({
         <CommandPrimitive.Input
           data-slot="command-input"
           className={cn(
-            "w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
+            "w-full text-sm outline-hidden focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50",
             className
           )}
           {...props}
@@ -84,6 +87,32 @@ function CommandInput({
           <SearchIcon className="size-4 shrink-0 opacity-50" />
         </InputGroupAddon>
       </InputGroup>
+    </div>
+  )
+}
+
+// The field of a window that finds: one line with a rule under it.
+function CommandLineInput({
+  className,
+  ...props
+}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+  return (
+    <div
+      data-slot="command-input-wrapper"
+      className="flex items-center gap-3 border-b px-3"
+    >
+      <SearchIcon
+        aria-hidden
+        className="size-4.5 shrink-0 text-muted-foreground"
+      />
+      <CommandPrimitive.Input
+        data-slot="command-input"
+        className={cn(
+          "h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-0",
+          className
+        )}
+        {...props}
+      />
     </div>
   )
 }
@@ -186,6 +215,7 @@ export {
   Command,
   CommandDialog,
   CommandInput,
+  CommandLineInput,
   CommandList,
   CommandEmpty,
   CommandGroup,

@@ -356,16 +356,21 @@ func (p *accessFixturePlaces) addBot(args []string) (any, error) {
 	}
 	flags := flag.NewFlagSet("bot", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	var attachments, unsupported, tools, federated, unavailable, sockets stringFlags
+	var attachments, unsupported, tools, federated, unavailable, sockets, services, unreachable stringFlags
 	flags.Var(&attachments, "attachment", "")
 	flags.Var(&unsupported, "unsupported", "")
 	flags.Var(&tools, "tool", "")
 	flags.Var(&federated, "federated-tool", "")
 	flags.Var(&unavailable, "unavailable-tool", "")
 	flags.Var(&sockets, "socket-tool", "")
+	flags.Var(&services, "service", "")
+	flags.Var(&unreachable, "unreachable-service", "")
 	flags.Bool("user-login", false, "")
 	if err := flags.Parse(args[2:]); err != nil {
 		return nil, err
+	}
+	if len(services)+len(unreachable) > 0 {
+		return cannotModel("the daemon answers every declared service the connection of its name, and holds none unreachable"), nil
 	}
 	if len(tools)+len(federated)+len(unavailable) > 0 {
 		return cannotModel("the daemon holds no view of a Bot's tools with a server"), nil

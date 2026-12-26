@@ -7,8 +7,9 @@ import { message } from "./message";
 const REFRESH_MS = 2_000;
 
 // Reads from the core again and again, keeping the last answer where one
-// read fails. read must keep its identity between renders.
-export function usePolled<T>(read: () => Promise<T>) {
+// read fails. read must keep its identity between renders; every is how
+// long after one answer it is asked again.
+export function usePolled<T>(read: () => Promise<T>, every = REFRESH_MS) {
   // Absent until the core answers.
   const [data, setData] = useState<T>();
   const [failure, setFailure] = useState<string>();
@@ -29,7 +30,7 @@ export function usePolled<T>(read: () => Promise<T>) {
           (error) => current && setFailure(message(error)),
         )
         .finally(() => {
-          if (current) next = setTimeout(again, REFRESH_MS);
+          if (current) next = setTimeout(again, every);
         });
     };
     again();
@@ -37,7 +38,7 @@ export function usePolled<T>(read: () => Promise<T>) {
       current = false;
       clearTimeout(next);
     };
-  }, [read, asked]);
+  }, [read, every, asked]);
 
   const refresh = useCallback(() => setAsked((n) => n + 1), []);
   return { data, failure, refresh };

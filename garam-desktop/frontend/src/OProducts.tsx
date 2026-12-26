@@ -1,9 +1,15 @@
 import { Badge } from "@garam/design/ui/badge";
+import {
+  type HeldActing,
+  useHeld,
+  useHeldAct,
+} from "@garam/design/hooks/use-held";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
 import { useCallback, useEffect, useState } from "react";
 
+import { EmptyPane } from "@garam/design/components/empty-pane";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Word } from "./messages.en";
@@ -39,6 +45,19 @@ const last = (grn: string) => grn.slice(grn.lastIndexOf("/") + 1);
 
 type Tab = "work" | "orders" | "about";
 
+// What was changed of the Store's words and not saved.
+interface Edits {
+  title?: string;
+  summary?: string;
+  introduction?: string;
+  kind?: string;
+  hours?: string;
+}
+const NO_EDITS: Edits = {};
+
+// No files chosen, before any are.
+const NO_FILES: File[] = [];
+
 // An organization's products (ADR-0266, mockup 9): each product's work
 // board with the process every item sits at, the orders it received
 // with the conversation with the orderer, and what the Store shows of
@@ -47,9 +66,20 @@ type Tab = "work" | "orders" | "about";
 export function OProducts({ core, org }: { core: OProductsCore; org: string }) {
   const t = useT();
   const [products, setProducts] = useState<MakerProduct[]>();
-  const [chosen, setChosen] = useState<string>();
-  const [tab, setTab] = useState<Tab>("work");
+  const [chosen, setChosen] = useHeld<string | undefined>(
+    { org, screen: "products", id: "open" },
+    undefined,
+  );
+  const [tab, setTab] = useHeld<Tab>(
+    { org, screen: "products", id: "part" },
+    "work",
+  );
   const [failure, setFailure] = useState<string>();
+  const [saving, save] = useHeldAct({
+    org,
+    screen: "productSave",
+    id: chosen,
+  });
   useEffect(() => {
     let current = true;
     core.orgProducts(org).then(
@@ -57,7 +87,10 @@ export function OProducts({ core, org }: { core: OProductsCore; org: string }) {
         if (!current) return;
         setProducts(read);
         setChosen((was) =>
-          read.some((one) => one.id === was) ? was : read[0]?.id,
+          // The first with something waiting, where one has.
+          read.some((one) => one.id === was)
+            ? was
+            : (read.find((one) => one.openItems > 0) ?? read[0])?.id,
         );
       },
       (error) =>
@@ -67,7 +100,8 @@ export function OProducts({ core, org }: { core: OProductsCore; org: string }) {
     return () => {
       current = false;
     };
-  }, [core, org, t]);
+    // A save that ended on a screen since left is read back.
+  }, [core, org, t, saving.busy]);
   const product = products?.find((one) => one.id === chosen);
   // What a change of the product (the Store's switch, its words)
   // answers replaces what the list held.
@@ -75,16 +109,14 @@ export function OProducts({ core, org }: { core: OProductsCore; org: string }) {
     setProducts((all) => all?.map((one) => (one.id === next.id ? next : one)));
   return (
     <section aria-label={t("maker.title")} className="flex flex-col gap-4">
-      <h1 className="pt-2 text-2xl font-bold tracking-tight">
-        {t("maker.title")}
-      </h1>
+      <h1 className="pt-2 screen-title">{t("maker.title")}</h1>
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {failure}
         </p>
       )}
       {products && products.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("maker.empty")}</p>
+        <EmptyPane line={t("maker.empty")} />
       )}
       {products && products.length > 0 && (
         <ul aria-label={t("maker.title")} className="flex flex-wrap gap-2">
@@ -140,6 +172,8 @@ export function OProducts({ core, org }: { core: OProductsCore; org: string }) {
               org={org}
               product={product}
               changed={changed}
+              saving={saving}
+              save={save}
             />
           )}
         </>
@@ -294,7 +328,13 @@ function Orders({
   const t = useT();
   const stateWord = useStateWord();
   const [orders, setOrders] = useState<Order[]>();
-  const [opened, setOpened] = useState<string>();
+  const [held, setOpened] = useHeld<string | undefined>(
+    { org, screen: "orders", id },
+    undefined,
+  );
+  // One no longer listed is not open.
+  const opened =
+    orders && !orders.some((one) => one.id === held) ? undefined : held;
   const [failure, setFailure] = useState<string>();
   useEffect(() => {
     let current = true;
@@ -344,7 +384,7 @@ function Orders({
                     {order.title}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {t("maker.from", { name: last(order.placedBy) })} ·{" "}
+                    {t("maker.from", { name: last(order.placedBy) })},{" "}
                     {new Date(order.placedAt).toLocaleDateString()}
                   </span>
                 </span>
@@ -385,9 +425,18 @@ function ReceivedOrder({
   const stateWord = useStateWord();
   const [detail, setDetail] = useState<OrderDetail>();
   const [failure, setFailure] = useState<string>();
-  const [body, setBody] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [chosen, setChosen] = useState<File[]>([]);
+  const [body, setBody, dropBody] = useHeld(
+    { org, screen: "orderReply", id },
+    "",
+  );
+  const [{ busy = false, failure: actFailure }, act] = useHeldAct({
+    org,
+    screen: "orderAct",
+    id,
+  });
+  // Files are not held: the box that names them comes back empty, and
+  // what it does not show is not sent.
+  const [chosen, setChosen] = useState<File[]>(NO_FILES);
   const [picker, setPicker] = useState(0);
   const read = useCallback(
     () =>
@@ -409,40 +458,25 @@ function ReceivedOrder({
     return () => {
       current = false;
     };
-  }, [core, org, id, t]);
-  const send = () => {
-    setBusy(true);
-    setFailure(undefined);
-    core.sayToOrderer(org, id, body.trim()).then(
-      async () => {
-        setBody("");
-        await read();
-        setBusy(false);
-      },
-      (error) => {
-        setFailure(t("maker.actFailed", { reason: message(error) }));
-        setBusy(false);
-      },
-    );
-  };
+    // An act that ended, here or on a screen since left, is read back.
+  }, [core, org, id, t, busy]);
+  const failed = (error: unknown) =>
+    t("maker.actFailed", { reason: message(error) });
+  const send = () =>
+    act(async () => {
+      await core.sayToOrderer(org, id, body.trim());
+      dropBody();
+      await read();
+    }, failed);
   // Hands each file chosen over, one by one, and reads the order again.
-  const handOver = () => {
-    setBusy(true);
-    setFailure(undefined);
-    (async () => {
+  const handOver = () =>
+    act(async () => {
       for (const file of chosen)
         await core.addOrderResult(org, id, await readUpload(file));
-      setChosen([]);
+      setChosen(NO_FILES);
       setPicker((was) => was + 1);
       await read();
-    })().then(
-      () => setBusy(false),
-      (error) => {
-        setFailure(t("maker.actFailed", { reason: message(error) }));
-        setBusy(false);
-      },
-    );
-  };
+    }, failed);
   const takeBack = async (file: string) => {
     await core.removeOrderResult(org, id, file);
     await read();
@@ -476,9 +510,9 @@ function ReceivedOrder({
           <span>{when(order.placedAt)}</span>
         </div>
       </header>
-      {failure && (
+      {(actFailure ?? failure) && (
         <p role="alert" className="text-xs text-danger">
-          {failure}
+          {actFailure ?? failure}
         </p>
       )}
       {order.request && (
@@ -540,7 +574,7 @@ function ReceivedOrder({
         {messages.map((one) => (
           <li key={one.id} className="rounded-md border p-3 text-sm">
             <div className="text-xs text-muted-foreground">
-              {last(one.author)} · {when(one.at)}
+              {last(one.author)}, {when(one.at)}
             </div>
             <p className="whitespace-pre-wrap">{one.body}</p>
           </li>
@@ -552,6 +586,7 @@ function ReceivedOrder({
             <span>{t("maker.reply")}</span>
             <Textarea
               rows={3}
+              readOnly={busy}
               value={body}
               onChange={(event) => setBody(event.target.value)}
             />
@@ -578,37 +613,51 @@ function About({
   org,
   product,
   changed,
+  saving: { busy, failure },
+  save,
 }: {
   core: Pick<OProductsCore, "promoteProduct" | "publishProduct">;
   org: string;
   product: MakerProduct;
   changed: (next: MakerProduct) => void;
+  // The save on its way, held by the screen that lists the products.
+  saving: HeldActing;
+  save: ReturnType<typeof useHeldAct>[1];
 }) {
   const t = useT();
-  const [title, setTitle] = useState(product.promotion.title);
-  const [summary, setSummary] = useState(product.promotion.summary);
-  const [introduction, setIntroduction] = useState(
-    product.promotion.introduction,
+  const [edits, setEdits, dropEdits] = useHeld<Edits>(
+    { org, screen: "productAbout", id: product.id },
+    NO_EDITS,
   );
-  const [kind, setKind] = useState(product.promotion.kind);
-  const [hours, setHours] = useState(String(product.promotion.durationHours));
+  const kept = {
+    title: product.promotion.title,
+    summary: product.promotion.summary,
+    introduction: product.promotion.introduction,
+    kind: product.promotion.kind,
+    hours: String(product.promotion.durationHours),
+  };
+  const { title, summary, introduction, kind, hours } = { ...kept, ...edits };
+  // A field put back as the product has it is no longer changed.
+  const change = (next: Edits) =>
+    setEdits((was) =>
+      Object.fromEntries(
+        Object.entries({ ...was, ...next }).filter(
+          ([field, value]) => value !== kept[field as keyof Edits],
+        ),
+      ),
+    );
   const [saved, setSaved] = useState(false);
-  const [failure, setFailure] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const run = (send: () => Promise<MakerProduct>, saved: boolean) => {
-    setBusy(true);
-    setFailure(undefined);
+  const run = (send: () => Promise<MakerProduct>, words: boolean) => {
     setSaved(false);
-    send().then(
-      (next) => {
-        changed(next);
-        setSaved(saved);
-        setBusy(false);
-      },
-      (error) => {
-        setFailure(t("maker.actFailed", { reason: message(error) }));
-        setBusy(false);
-      },
+    save(
+      () =>
+        send().then((next) => {
+          changed(next);
+          if (!words) return;
+          dropEdits();
+          setSaved(true);
+        }),
+      (error) => t("maker.actFailed", { reason: message(error) }),
     );
   };
   return (
@@ -635,23 +684,25 @@ function About({
           <span>{t("maker.about.title")}</span>
           <Input
             maxLength={200}
+            readOnly={busy}
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => change({ title: event.target.value })}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span>{t("maker.about.summary")}</span>
           <Input
             maxLength={300}
+            readOnly={busy}
             value={summary}
-            onChange={(event) => setSummary(event.target.value)}
+            onChange={(event) => change({ summary: event.target.value })}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span>{t("maker.about.kind")}</span>
           <select
             value={kind}
-            onChange={(event) => setKind(event.target.value)}
+            onChange={(event) => change({ kind: event.target.value })}
             className="h-8 rounded-lg border bg-background px-2 text-sm"
           >
             {STORE_KINDS.map((one) => (
@@ -667,16 +718,18 @@ function About({
             type="number"
             min={0}
             max={8760}
+            readOnly={busy}
             value={hours}
-            onChange={(event) => setHours(event.target.value)}
+            onChange={(event) => change({ hours: event.target.value })}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span>{t("maker.about.introduction")}</span>
           <Textarea
             rows={8}
+            readOnly={busy}
             value={introduction}
-            onChange={(event) => setIntroduction(event.target.value)}
+            onChange={(event) => change({ introduction: event.target.value })}
           />
         </label>
         <div className="flex items-center gap-3">

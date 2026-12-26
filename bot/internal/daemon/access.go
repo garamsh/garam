@@ -104,11 +104,31 @@ type WorkspaceProvider struct {
 	// its workspace from it, so that the place's network reaches a Bot only where the Bot declares
 	// egress. Nil, every Bot's workspace is Provider's.
 	Isolated workspace.Provider
+	// Unsandboxed is set where the provider's workspaces run with no sandbox, which a Bot that requires
+	// one has none of (OBJ-10).
+	Unsandboxed bool
 	// EgressGateway is the folder of the PC's egress gateway the provider's workspaces reach (package
 	// egresssocket, bot ADR 0096), empty where they reach none. A Bot the gateway puts a model key in
 	// for, of its harness's model API, reaches its model at the gateway's LLM listener with the key's
 	// placeholder, rather than by the owner's login (WS-1, TOK-1).
 	EgressGateway string
+	// Loginless is set where the provider's workspaces have no login and the person can sign in to none:
+	// a Bot that was given no model key, and whose model needs one (needsLogin), waits, and goes on where
+	// the place has one or the other.
+	Loginless bool
+	// Logins is set where the provider's workspaces run on login folders (bot ADR 0109): each is then
+	// made with the name of the account it runs on, or with none, and does not run before Logins says it
+	// may.
+	Logins *LoginMoves
+	// Guard is set with Logins, and says which login a Bot may run on now.
+	Guard *LoginGuard
+}
+
+// forget is called once the provider deleted the workspace name.
+func (p *WorkspaceProvider) forget(name workspace.Name) {
+	if p.Logins != nil {
+		p.Logins.Forget(name)
+	}
 }
 
 // AccessOptions configure interface 7's server.
@@ -121,6 +141,12 @@ type AccessOptions struct {
 	// directory per workspace that its provider binds into it (ADR 0063). Empty, or with a provider
 	// that binds none (interface 3's SOCK-1), a Bot's controller-mode tools are unavailable to it.
 	ToolSockets string
+	// Screens holds the Bots' screen targets, which start their browsers and are checked against the
+	// Bots' declarations every round. The daemon serves no screen tools where Screens is nil.
+	Screens *ScreenHub
+	// ScreenPeers are the uids besides the daemon's own that may use a Bot's screen socket, which is
+	// the daemon's alone where none is named.
+	ScreenPeers []int
 	// Origin is the URL the server is reached at, which a proof's htu names (PROOF-1).
 	Origin string
 	// MaxDials answers the most dials held open at once; DefaultMaxDials where nil.
@@ -139,6 +165,18 @@ type AccessServer interface {
 	// socket. It also drops the pins and limits of instances and Bots that are gone (PIN-1), and the
 	// tool sockets of Bots gone or of entries no longer declared.
 	Run(ctx context.Context)
+	// FinishToolCalls is HostRunner's.
+	FinishToolCalls(ctx context.Context)
+	// ConfirmScreenTask is the owner's confirmation of the screen's use for the Bot's task in hand,
+	// or for its next where it has none, and reports whether the daemon serves the Bot's screen
+	// tools (garam ADR 0366).
+	ConfirmScreenTask(bot string) (bool, error)
+}
+
+func (s *accessServer) FinishToolCalls(ctx context.Context) {
+	if s.tools != nil {
+		s.tools.finish(ctx)
+	}
 }
 
 type accessServer struct {
@@ -151,13 +189,19 @@ type accessServer struct {
 	dials     *dials
 	handler   http.Handler
 	// place is the daemon's own, where Run reports the provider.
-	place           func(v1alpha1.Provider)
+	place func(v1alpha1.Provider)
+	// keeps is Service.KeepsWorkspace of the daemon's own place, nil where Run stops no other's workspace.
+	keeps func(name, uid string) bool
+	// own is the daemon's own place, nil where Run looks after no other's workspaces.
+	own             Service
 	providerTimeout time.Duration
 	// tools serves the Bots' controller-mode tools at sockets, and is nil where the daemon serves none.
 	tools *toolSockets
 
 	mu        sync.Mutex
 	botLimits map[string]*rate.Limiter
+	// moves are the workspaces to be made anew once the task in hand has ended (keepWorking).
+	moves map[workspace.Name]*move
 	// seen is each instance and Bot a pin or a limit is held for, until it is gone.
 	seen map[seenCaller]bool
 }
@@ -232,7 +276,7 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 	s := &accessServer{
 		places: opts.Places, providers: map[string]*WorkspaceProvider{}, log: opts.Logger, now: opts.Now, auth: auth,
 		dials: newDials(opts.MaxDials, opts.Now), botLimits: map[string]*rate.Limiter{},
-		seen: map[seenCaller]bool{}, providerTimeout: providerTimeout,
+		seen: map[seenCaller]bool{}, providerTimeout: providerTimeout, moves: map[workspace.Name]*move{},
 	}
 	for _, p := range opts.Workspaces {
 		if p.Name == "" || s.providers[p.Name] != nil {
@@ -245,6 +289,10 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 	}
 	if opts.ToolSockets != "" {
 		s.tools = newToolSockets(opts.ToolSockets, s.log)
+		s.tools.screens, s.tools.screenPeers = opts.Screens, opts.ScreenPeers
+		if opts.Screens != nil {
+			opts.Screens.log = s.log
+		}
 	}
 	mux := http.NewServeMux()
 	ws := access.WorkspacesPath + "{attachment}"
@@ -257,7 +305,7 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 		answerRefusal(w, refuse(http.StatusNotFound, access.CodeNotFound, "no such call"))
 	})
 	if own, ok := opts.Places.(hostWorkspaces); ok {
-		s.place = own.svc.SetProvider
+		s.place, s.keeps, s.own = own.svc.SetProvider, own.svc.KeepsWorkspace, own.svc
 	}
 	s.handler = s.recovering(mux)
 	return s, nil

@@ -168,10 +168,11 @@ func goesOnAfter413(t *testing.T) {
 	h := newHarness(t)
 	ns := h.watched[0]
 	h.setIntercept(answeringReports(http.StatusRequestEntityTooLarge, "report_too_large", ""))
-	h.declare("", bot(ns, "a", "reviewer"))
+	id := h.declare("", bot(ns, "a", "reviewer"))
 	h.start()
-	h.applied(ns, "a")
-	require.Eventually(t, func() bool { return len(h.sent(reportsPath)) > 0 }, eventually, tick)
+	// A client may report before it applies, and that view then changes.
+	h.report(func(r map[string]any) bool { return carries("a")(r) && hasOutcome(id, "applied")(r) },
+		"the view with the declaration applied is reported")
 	sent := len(h.sent(reportsPath))
 
 	require.Never(t, func() bool { return len(h.sent(reportsPath)) > sent }, 5*time.Second, tick,
@@ -268,8 +269,7 @@ func reportsAfterRestart(t *testing.T) {
 }
 
 // definitionNames are the CustomResourceDefinitions of the declared kinds, whose release REP-12 reports.
-var definitionNames = []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh", "workspaceclasses.bot.garam.sh",
-	"botpools.bot.garam.sh"}
+var definitionNames = []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh"}
 
 func carriesDefinitionsRelease(t *testing.T) {
 	h := newHarness(t)

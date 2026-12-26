@@ -1,5 +1,5 @@
 import { Button } from "@garam/design/ui/button";
-import { type ReactNode, useEffect, useState } from "react";
+import { createContext, type ReactNode, useEffect, useState } from "react";
 
 import { Disclosure } from "./Disclosure";
 import { useT } from "./i18n";
@@ -10,11 +10,20 @@ import {
   type Core,
   type DaemonAdmit,
   type DaemonStart,
+  type ListingState,
   StartOutcome,
 } from "./place";
 import type { Say } from "./state";
 
 const START = "systemctl --user enable --now garam-bot-daemon.service";
+
+// How the window last found the PC's daemon, absent before its first
+// answer. A screen that reads the daemon reads it again when this
+// changes, so one that failed while the service was off recovers when
+// it runs.
+export const PlaceStateContext = createContext<ListingState | undefined>(
+  undefined,
+);
 
 // What every screen of a daemon that answers no list takes.
 interface Again {
@@ -23,12 +32,23 @@ interface Again {
   busy: boolean;
 }
 
-// The daemon's socket does not answer. Starting it needs no password:
-// it is the person's own service. Where an earlier install's system
-// service left its state, the core starts nothing and the person
-// chooses first whether to move that state, which asks for an
-// administrator's password, or to start without it.
-export function ServiceDown({ core, detail, retry }: Again & { core: Core }) {
+// The daemon's socket does not answer: the service the install turned
+// on is off, and the screen offers turning it back on, in plain words
+// alone. Starting it needs no password: it is the person's own
+// service. Where an earlier install's system service left its state,
+// the core starts nothing and the person chooses first whether to move
+// that state, which asks for an administrator's password, or to start
+// without it.
+export function ServiceDown({
+  core,
+  retry,
+  first,
+}: Again & {
+  core: Core;
+  // The service has not run on this PC yet, so it is turned on, not
+  // back on (the UI review's D2).
+  first?: boolean;
+}) {
   const t = useT();
   const [starting, setStarting] = useState(false);
   const [start, setStart] = useState<DaemonStart>();
@@ -79,13 +99,17 @@ export function ServiceDown({ core, detail, retry }: Again & { core: Core }) {
       </Screen>
     );
   return (
-    <Screen title={t("place.downTitle")} body={t("place.downBody")}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={ask(core.startService)} disabled={starting}>
-          {starting ? t("place.starting") : t("place.start")}
-        </Button>
-        <Disclosure label={t("place.whatHappened")}>{detail}</Disclosure>
-      </div>
+    <Screen
+      title={first ? t("place.firstTitle") : t("place.downTitle")}
+      body={first ? t("place.firstBody") : t("place.downBody")}
+    >
+      <Button onClick={ask(core.startService)} disabled={starting}>
+        {starting
+          ? t("place.starting")
+          : first
+            ? t("place.turnOn")
+            : t("place.start")}
+      </Button>
       {reason && (
         <div className="flex flex-col gap-2">
           <p role="alert" className="text-sm text-danger">
@@ -246,7 +270,7 @@ function Screen({
   return (
     <div className="flex flex-col items-start gap-4 pt-8">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        <h1 className="screen-title">{title}</h1>
         <p className="text-sm text-muted-foreground">{body}</p>
       </div>
       {children}

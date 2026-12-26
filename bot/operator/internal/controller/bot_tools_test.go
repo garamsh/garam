@@ -28,6 +28,7 @@ const (
 	toolCredential    = "tracker-credential-0123456789"
 	toolBotName       = "mira"
 	toolBotRole       = "Game Lead"
+	toolBotHarness    = "claude-code"
 	trackerRef        = "tracker/token"
 	docsTool          = "docs"
 	wikiTool          = "wiki"
@@ -167,7 +168,7 @@ func createToolBot(namespace, name string, secrets []botv1.SecretKeyRef, tools .
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
 		Spec: botv1.BotSpec{
 			Persona:     botv1.Persona{Role: toolBotRole},
-			Agent:       botv1.Agent{Harness: "claude-code"},
+			Agent:       botv1.Agent{Harness: toolBotHarness},
 			Permissions: botv1.Permissions{Tools: tools, Secrets: secrets},
 		},
 	}

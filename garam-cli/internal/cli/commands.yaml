@@ -15,14 +15,47 @@ exclude:
   completeConnection: an app provider's redirect back to the browser that started connecting it (ADR-0342)
   loginPassword: the CLI never sees a password (ADR-0120)
   registerPassword: the CLI never sees a password (ADR-0120)
+  changeMyPassword: the CLI never sees a password, and only a browser session may call it
+  requestEmailCode: the first step of a browser's sign-in; the CLI signs in by the device grant (ADR-0120, ADR-0421)
+  verifyEmailCode: the CLI never sees a password (ADR-0120)
+  getMyDeletion: only a browser session may call it (ADR-0420)
+  requestMyDeletion: only a browser session may call it (ADR-0420)
+  cancelMyDeletion: only a browser session may call it (ADR-0420)
+  checkIamPolicy: an editor asks it as a person types a policy, and a save answers the same refusals (ADR-0438)
+  tryIamPolicy: an editor asks it about a policy being typed, which no command holds (ADR-0441)
   watchBot: a server-sent event stream the console renders, not an answer a command prints
   streamCoworkLive: a server-sent event stream the editor renders, not an answer a command prints
+  putCoworkCursor: where an editor on a screen has the person's cursor, which no command holds (garam-server ADR-0428)
+  streamPresence: a server-sent event stream the apps draw, not an answer a command prints
+  followChatWork: a server-sent event stream the apps draw, not an answer a command prints
+  reportMyWorkNames: a PC's word for the works its bots named, which only the app that runs them knows
+  reportMyRunner: a PC's word for the bots it runs, which only the app that runs them knows
+  listMyWebhooks: the webhooks of a PC's automations, by the ID the app drew for it (ADR-0428)
+  putMyWebhook: an automation is a file of the app, which names it by the ID it drew (ADR-0428)
+  deleteMyWebhook: the app deletes a webhook with the automation it is of (ADR-0428)
+  replaceMyWebhookSecret: the app shows a new secret beside the automation it is of (ADR-0428)
+  listMyWebhookRequests: the requests a PC is to give its bots, which only the app does (ADR-0428)
+  takeMyWebhookRequest: a PC's word for a request it has, which only the app that fetched it knows (ADR-0428)
+  receiveWebhook: a service outside sends it, signed with a webhook's secret (ADR-0428)
+  listMyErrands: the errands a PC is to run, by the ID the app drew for it (ADR-0398)
+  getMyErrand: what a PC deletes an errand's workspace by (ADR-0398)
+  takeMyErrand: the app begins a run with a key it holds in memory (ADR-0398)
+  keepMyErrandRun: a run's own word with its token, which only the app that runs it holds (ADR-0398)
+  endMyErrandRun: a PC's word for a run it had, which only the app that ran it knows (ADR-0398)
+  askMyOwner: a bot's call with its errand's token, which the CLI never holds (ADR-0398)
+  handBackToMyOwner: a bot's call with its errand's token, which the CLI never holds (ADR-0398)
   getIssuerConfiguration: the OIDC discovery document a service reads, which the CLI never calls (ADR-0141)
   getIssuerKeys: the key set a service verifies tokens against, which the CLI never calls (ADR-0141)
   requestIssuerToken: a registered client's or a service's call at the issuer; the CLI signs in by the device grant and exchanges no token (ADR-0141, ADR-0340)
   authorize: a browser redirect that signs a registered client in; the CLI signs in by the device grant (ADR-0120, ADR-0340)
   getUserInfo: a registered client reads the person its token signs in; the CLI has garam whoami (ADR-0340)
   postUserInfo: the same read by POST (ADR-0340)
+  acceptBotSeat: a bot starts on one PC by the app's own identifier of it, which only the app knows (ADR-0394)
+  moveBotSeat: a PC's word that the bot of a seat runs on it, which only its app gives (ADR-0394)
+  forgetMovedMemory: a bot's call with its own credential, once its PC has written the pages (ADR-0394)
+  listBotSkills: a bot's call for the skills it is given, which the CLI never is (ADR-0429)
+  getBotSkill: a bot's call for a skill it is given, which the CLI never is (ADR-0429)
+  askInBotChat: a bot's call with its token during a chat turn, which the CLI never has (ADR-0432)
 
 # Operations a hand-written command already serves.
 hand:
@@ -53,6 +86,42 @@ names:
   listProviders: providers list
   getRegistry: registry list
   describeGrn: registry describe
+  switchOffPersonalBot: me bots switch-off
+  switchOnPersonalBot: me bots switch-on
+  switchOffBot: bots switch-off
+  switchOnBot: bots switch-on
+  getBotSwitch: bots switch
+  acceptBotSeatTerms: seats terms accept
+  declineBotSeatTerms: seats terms decline
+  takeBackBotSeat: seat-requests take-back
+  declineBotSeat: seat-requests decline
+  approveBotSeat: seat-applications approve
+  declineBotSeatApplication: seat-applications decline
+  takeBackSeatMail: seats mail take-back
+
+# The array of an answer that is the table's rows, where it holds more
+# than one. The others are in `-o json`. An empty one is an answer that
+# is one row, and whose array is a part of it.
+rows:
+  acceptBotSeatTerms: ""
+  applyForBotSeat: ""
+  addPublicSkill: ""
+  createOrgSkill: ""
+  getOrgSkill: ""
+  changeOrgSkill: ""
+  applyOrgSkill: ""
+  declineBotSeatTerms: ""
+  getChatWork: steps
+  listMyChatCards: cards
+  listBotCoworkNotices: notices
+  listBotCoworkTasks: tasks
+  listContacts: own
+  listMyChats: conversations
+  listMyCoworkNotices: notices
+  listMyCoworkTasks: tasks
+  listMyDoneCoworkTasks: tasks
+  listMyOrgMail: mail
+  listMyTeamMail: mail
 
 # Header parameters the CLI sends with a fixed value.
 headers:

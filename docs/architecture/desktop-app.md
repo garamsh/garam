@@ -5,7 +5,7 @@ two paths it reaches the PC and the account by, what it holds, the
 releases it requires, and how it is packaged.
 
 Built so far: the folder, its gate, its page with the dashboard, a
-Bot's screen, the hub's screens (chat, inbox, settings, automations,
+Bot's profile, the hub's screens (chat, inbox, settings, automations,
 documents, connectors and products, [desktop-hub.md](./desktop-hub.md)
 §What is built) and the states of a PC whose daemon cannot be read, the
 prompt that admits the person to the daemon, the screen that signs in,
@@ -16,6 +16,7 @@ to an organization as a place
 Each section below says which of its parts exist.
 
 ## Contents
+
 - What it is
 - The two paths
 - Signing the bots in to Claude
@@ -54,27 +55,69 @@ pins, and its `check-gen`, part of its `ci`, fails where they are not
 what the generator writes. The page holds no token, socket path or
 daemon address; the one address it reads is garam's own in a browser,
 to open it there. It is a shell
-([ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md), #2460, #2805): a 64-pixel rail, a
-column of 260 pixels, a tab bar above one content column, and a floating
-chat dock.
+([ADR-0362](./adr/0362-the-desktop-shell-is-one-column-holding-the-space-a-search-and-a-tree-menu-whose-shown-menu-folds-its-list-out-and-an-organization-opens-on-its-home.md),
+superseding the rail of
+[ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)):
+one column, 300 pixels until a person drags it
+([ADR-0423](./adr/0423-the-menu-column-is-as-wide-as-a-person-drags-it-and-a-screen-with-a-menu-of-its-own-takes-its-place.md)),
+beside one content column, which shows one screen at a time
+([ADR-0404](./adr/0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)).
 
-The rail holds the garam mark; a badge for the person's own space (You)
-and one for each organization, the one shown marked; a + that offers
-joining or creating an organization; the Store, only with an organization
-joined; and, at the bottom, the gear for Settings and the account menu.
-A space has a menu the column shows
-([ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)):
-You has Chat, Inbox, Cowork and Bots; an organization has Cowork,
-Products, Bots and People for every member, and an owner or admin also
-sees Admin, apart at the bottom (`menuOf` in `shellMenu.ts`). The rail
-opens You on Chat and an organization on Cowork. Documents is no menu
-and no screen: the hub's documents moved into the personal Cowork
-([ADR-0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md));
-an organization's Chat, the bots the person runs
-that it registered, is opened from the dock. Every icon is Lucide's, as
-mockup 14's icon board names it (ADR-0292 decision 5). People
-lists who is in the organization with the person's own membership, and
-Admin holds the members' management. What is hidden from a member is a courtesy of the page:
+The column is the menu the web console draws too
+([Shared screens](./shared-screens.md)); `SpaceMenu.tsx` gives it the
+rows, the words and the screens' lists.
+
+The column holds, at its top, the chosen organization's mark and name,
+which open the organizations, the one chosen checked, and a new one;
+picking the chosen one opens its home. A person in no organization has
+the way to join or create one there. An organization's mark is tinted by
+its ID (`orgColor` in `lib/design`), the same wherever it is marked.
+Under them a search field opens the palette Ctrl+K opens; at the foot
+are the row of the settings and the account menu. Between
+them is the menu in two groups
+([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md), `menuOf`
+in `shellMenu.ts`): the person's own, Chat, Inbox, My bots and My
+documents, the same whichever organization is chosen, and under a rule
+the chosen one's Teams and Cowork. Teams draws the
+organization's teams (`Teams.tsx`): as cards of those at the top of the
+tree, or as a list of the teams, the people or the bots. A team opens
+as one screen of the teams under it and everyone in it or in them, and
+the people and bots no team holds are listed under the teams. Each
+team's members are read on their own, eight at a time; while one has not
+answered, or did not, no count of it or of who is in no team is given.
+Bots that could not be read are said, and the teams are drawn without
+their names. Teams whose parents lead back to them are drawn at the top,
+where they can be moved. Whether the dashboard or the list was chosen is
+kept on the PC. What a person is on is read from the tasks of the Inbox,
+which are those that name the viewer: no route reads an organization's
+tasks, so a person shown with none may still be doing some.
+Who may change a team is the platform's answer, which the screen says
+where it refuses. The administration has no menu: its screens are Settings',
+and the requests of bots to register are answered in the Inbox's
+notifications
+([ADR-0427](./adr/0427-the-settings-are-one-menu-of-the-persons-and-the-organizations-screens-and-the-administration-has-no-menu-of-its-own.md)).
+A screen of an
+organization stays that organization's: choosing another changes the
+lower group and leaves the screen shown as it was, and a screen of
+another organization than the chosen one marks no row and keeps its list beside
+itself. Opening something from the person's own group chooses nothing.
+The app opens on Chat
+([ADR-0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)).
+The chosen organization's home (`OrgHome.tsx`,
+[ADR-0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
+decision 2) shows its name and size, the
+person's first to-do, next meeting and the page a bot changed last, a
+line each, and the bots members asked to register for an administrator.
+Where none of these holds
+anything once all is read, the space opens on Chat in its place.
+Documents is no menu and no screen: the hub's documents moved into the
+personal Cowork
+([ADR-0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)).
+Every icon is Lucide's (ADR-0292 decision 5), the robot on My bots
+alone. Teams' people lists who is in the organization with the person's
+own membership, and Settings holds the members' management. What is
+hidden from a member is
+a courtesy of the page:
 the platform refuses a member the administrator's routes whatever the
 page shows (`TestGroupFlow_RoleEnforcement` and
 `TestUpdateOrgMember_Refusals` in garam-server's
@@ -82,105 +125,386 @@ page shows (`TestGroupFlow_RoleEnforcement` and
 `permission denied`, not as a role,
 `TestRole_AnswersARefusalOfTheMembersAndNeverARole` and
 `TestAdministrationReads_AnswerARefusalAndNeverARecord` in
-`garam-desktop/internal/account`). A menu picked drills down: the column
-shows that screen's list under a top row, as tall as the tab bar, with a
-back arrow to the menu. The screens whose list lives in the column
-(Chat, Cowork, Bots and Inbox, ADR-0264 amending ADR-0261) place it
-there through a slot of the shell; the others keep their list in the
-screen. Each screen opened keeps a tab in the tab bar, named by its
-space and menu, and closing the one shown opens its neighbour. The dock,
-at the bottom right, starts collapsed, lists the bots the Chat screen
-lists, and opens one as a chat room, or as the full Chat screen; it is
-not shown on an organization's Chat, and keeps its room and whether it
-is open for when it is shown again. It takes the focus as it opens,
-gives it back to its button as it is minimized, and Escape minimizes it.
-The tabs are a tab list: the arrows, Home and End move between them and
-open the one reached, Delete closes the one focused, and the screen is
-their tab panel. The tabs are kept in the page; none of the shell is
-kept in local storage. The core keeps the organizations this PC joined
-and the current one, and binds them through `OrganizationService`
-([desktop-hub.md](./desktop-hub.md) §Organizations, ADR-0225); the rail
-reads and changes the current one through it. An organization's space is
-the current organization of the core, so choosing a space chooses it.
+`garam-desktop/internal/account`). The menu is a tree: the menu shown
+folds its screen's list out under its own row (every one but Inbox,
+`NESTS`), placed there through a
+slot of the shell,
+and a click on that row folds it in or out; Inbox and the Store draw
+their list as a pane of the screen. A row's chevron shows on hover and
+on the row folded out; the row shown keeps a mark whether its list is
+folded in or out (ADR-0364 decision 6). Chat carries a
+dot while something is unread and its list is not out
+([ADR-0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)).
+Up and Down walk the rows, Right folds out and Left folds in. The
+palette finds the pages of the screen's organization's Cowork, or on a
+screen of the person's own their documents, the person's bots, the chosen organization's people and
+the settings by name, and lists the menus and
+the Cowork's commands; the keys alone choose and open one.
+Opened while the Cowork is shown it lists pages before a word is typed,
+each with the pages it is under
+([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)). A screen changes at once, and a dialog grows in over 120 ms unless the
+person asks for less motion; a screen's title is `lib/design`'s
+`screen-title`, and a pane with nothing in it says one line, with an
+outlined button where one action fills it (`lib/design`'s
+`empty-pane`), or nothing where there is nothing to choose
+(ADR-0364 decisions 1, 3 and 4,
+[ADR-0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)).
+A screen
+left holds what was chosen, typed and scrolled on it
+([Shared screens](./shared-screens.md)); none of the shell is kept in
+local storage. The core keeps every organization of the signed-in
+account and the current one, and binds them through
+`OrganizationService`
+([desktop-hub.md](./desktop-hub.md) §Organizations,
+[ADR-0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md));
+the list is read again after a sign-in and when the window gets the
+focus. The
+column's switch reads and changes the current one through it, and
+nothing else does.
 
-The You space's screens
+The person's own screens
 ([ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md), #2806)
-fill the content column to its edges. In an organization's space Chat lists its registered bots alone
-([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md), #2808). Chat lists, in the column, those
-the owner has a conversation with, as a row of the name, when the last
-message went and what it said, with a green dot on a bot at work; the +
-of the column's header finds anyone, bot or person, to start a chat
-with. There is one chat for each bot or person (the default thread), and
-the page offers no topics to open, rename or close. A conversation has a
-header with the status and where the bot runs, a button to what the bot
-is doing, and a menu to its chats with other bots; its composer takes
-files, sent with the message through `sendWithFiles`, and a Chat or Mail
-choice. Inbox is a column of a mailbox choice (the owner's own, or one
-bot's, read only: opening it marks nothing read and offers no reply),
-the filters All, Needs you and Mail, and the rows of the choices a bot
-asks (Retry, Leave it, Reply in chat; ADR-0281), grant requests,
-held mails and mails; the screen shows the one opened. A held mail is
-allowed once, allowed for good between its two, denied, or left.
+fill the content column to its edges. Chat lists every chat of the
+person's: the bots this PC runs, and the bots each organization placed
+on its clusters that the person may
+chat with, named by the place each runs on as the console names them
+([ADR-0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)); an
+organization's bots are listed as it answers, and one that fails or does
+not answer in time is named above the chat with a way to ask it again. A
+task made from a chat's message is in the chat's space, the person's own
+for a bot of this PC and the organization's for a cluster's, whichever
+organization is chosen. A chat with
+one shows no working dot, settings or notice of this PC and its composer
+takes no files. Chat lists, under its row of the menu, those
+the owner has a conversation with, this PC's and every organization's
+in one order, the latest first
+([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+A row is the face with its status mark, the name, when something was
+last said and whose chat it is: the owner's own bot, or the
+organization with one of the bot's teams and how many more, with a dot
+where a message is unread. The organizations' chats are read in one
+call, and each organization in turn where the platform has no list of
+them all; one that could not be read is named above the chat with a way
+to read it alone. An organization's chat with a person or a group is not
+listed, as the desktop opens none. A chat is named, archived and
+deleted where it is kept
+([ADR-0413](./adr/0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)):
+this PC's store holds the name and archiving of a chat with its own
+bot, and an organization's chat is named, archived and deleted through
+the platform. A row's menu, opened by its button, a right click or a
+long press, names, archives and deletes the chat, and several chosen
+rows are archived or deleted at once. An archived chat is not listed,
+counted as unread or opened by itself, and the list's filter shows the
+archived ones. Deleting a chat with a bot of this PC ends the chat's
+tasks and has the daemon forget each message the bot was given
+(MSG-13) before the words and files are removed, so deleting again
+finishes a deletion that failed; where an engine keeps a record the
+daemon cannot remove, the dialog says so. The chat of a deleted bot is
+read and takes nothing, and deleting a bot offers, chosen at first, to
+delete its chat before it, or else archives it.
+A cluster bot's chat is marked read
+on the platform, up to its latest message. The mark is what a cluster
+bot last reported to its organization, and for this PC's bots what the
+place says of them; nothing is drawn where neither is known. The + on
+the row opens a dialog that finds a bot by name or place to start a
+chat with. There is
+one chat for each bot (the default thread), and the page offers no
+topics to open, rename or close. A conversation has a header with the
+status and where the bot runs, and the bot's name as a button that opens
+its profile beside the chat (ADR-0365). A button there opens the chat's
+panel: the pages and files the bot made in the chat, read from its
+messages, and the way to that profile, each opening in the panel's place
+at the width its edge was dragged to (ADR-0422).
+A bot's message carries its
+face, name and time, the owner's its time under the bubble, and each day
+opens with its date. What the bot did for a message is drawn with it: a
+line under it while it is in hand, and a folded line above the answer
+with how long it took and its steps. A work the daemon tells of is drawn
+by `lib/design`'s work parts instead: a card of its steps at the chat's
+foot while it runs, a line above its answer once it ended, the chat's
+record and one step's output in the panel, and the send button stops
+that work while nothing is written
+([ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)).
+The chat list and the Bots list and table open a bot's works as rows,
+which carry names and no steps. A work the bot did not name is called by
+its message's first line in its own chat and "Working" in the lists.
+The starred chats are listed first,
+and the Bots list and table group the starred bots above the others
+(ADR-0391). Its composer takes files, sent with the message through
+`sendWithFiles`. Each message of the owner is judged by its own answer,
+whatever comes after it: one without shows a line under it, and Send
+again where it carried no file. A bot of this PC says so by the
+message's failed task. A cluster bot's message got none where garam's
+notice answers it or a reply passed it by for a later one; after five
+minutes otherwise there is no answer yet, and only the newest such
+message is offered to send again, since the others may be queued behind
+it. Send again names the message by its ID (`SendAgain`): the new one
+replies to it, which takes the mark off, and to a bot of this PC it
+keeps the original's body, automation and author, so an automation's
+allowed tools still hold.
+A message's menu makes a task from it
+([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)):
+the draft is kept on this PC until it is sent, and the task is drawn
+under the message as a card that opens the shared small window. A
+personal task names the message as its `origin` and is found by it
+again; an organization's gets none, since only this PC keeps the message,
+so this PC keeps the message and the page's ID, never a title, with what
+is unsent. A card in sight that the list does not read is read again as
+the screen polls: one the person may no longer open shows no title, one
+made a moment ago included.
+An automation's form, on This computer and on a bot's profile, has "When a
+request comes in" beside its schedules
+([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)):
+with it the form takes no time and allows the outputs alone, and says in
+one line why a bot cannot be one, with the save off. One just saved stays
+open with its address and its secret. The secret is held by that screen
+alone, so once it is left a secret is only replaced, which is asked first.
+In the chat the request is folded under the instruction as plain text,
+such a message has no Send again, and a failed one says its reason. A
+request that was cut says so under it: "요청이 길어 앞부분만 봇에게
+전했습니다." / "The request was long, so the bot got only its beginning."
+
+Inbox is the list beside what is opened from it, under two tabs, Tasks
+and Notifications. Tasks holds the personal space's and the
+organizations' tasks of the person in one list by stage, done ones folded
+at the end, and a task unfolds beside the list with the shared question
+part; where the organizations cannot be read the personal tasks are
+listed, the screen says so, and a task already open stays open. Each
+read says how every organization went. One that was slow or did not
+answer is named above the list with a button that reads that one alone,
+which is then read as often as the lists are until they hold it, a count
+that lacks it ends in "+", and filtering to one organization shows its
+rows alone, without the bots' messages. The filter is a chip for each of
+up to four organizations and a menu above that. A row names its
+organization. A garam that does not say how each went is read without
+those lines. A
+task's row, head and reply box name whom it is with and never the
+person: whoever asks or hands it back where that makes it their turn,
+whoever has it where it waits in review on them after another move,
+whoever gave it where it was given to them, and whoever has it where they
+gave it. A
+comment being written keeps the box at the foot when a question comes,
+which then takes its answer under its own buttons. The
+Inbox's row of the menu counts the tasks that are the person's turn and
+the held tasks and comments, read again as one is answered, moved or
+decided.
+Notifications holds what needs the person
+(the applications to register a bot that a bot asks to send, ADR-0335,
+grant requests, held mails, held tasks and comments), then the
+notices, each naming its kind and marked read where it is kept, then the
+messages; a held mail is allowed once, allowed for good
+between its two, denied, or left. A held task
+([desktop-hub.md](./desktop-hub.md)) is drawn by the same part, its words
+as text: approved, approved for good as wide as its scope says, refused
+or left; one being done has no buttons, and one that may have been made
+is only deleted. What came of a decision is said above the list, since a
+dropped task leaves it, and a second press is not taken while one is
+out. One for a member of an organization not yet named is not
+approved, and the members are read again, after 2 seconds and then twice
+as long each time, up to a minute. One for a member who has left says so,
+is not approved, and has the members read once a minute. A held comment
+([desktop-hub.md](./desktop-hub.md)) is drawn and decided as a held task
+is, saying whom it mentions, with the words of the page it is on or what
+opened the conversation it replies in; every one it mentions is named
+before it is approved, and a reply's conversation is on the screen. A
+mention in its words is written with the name its ID has, never the
+label the bot wrote. A held mail says that allowing it for good also
+covers tasks and comment mentions. A bot's mailbox, chosen at the head,
+is read only: opening it marks nothing read and offers no reply.
+An organization's task the person holds can be given to a bot of their
+own and taken back
+([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+The button stands in the task's head and the errand's state under the
+task, and neither is drawn where the server says nothing of errands. The
+window lists the person's bots, each with its PC's name where garam has
+one. A bot of this PC on Codex or OpenCode is shown and cannot be picked;
+the engine of a bot on another PC is not known here. Nor can one be that
+this PC's daemon says can do none, as on a company's plan. Each says why
+in a line, and an errand that waits for such a bot says the same, with a
+button that starts a paused one
+([ADR-0419](./adr/0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)).
+What the bot asks is answered under the task, by its button or in the
+person's own words, and a stopped errand says why, where this PC knows,
+and is started again there. A task
+a bot of this PC hands back opens that bot's chat, and one that asks to
+copy the person's own words shows them, where this PC keeps them. The
+errand's screen is `lib/design`'s (`cowork/errand`), which the web can
+use too; the app gives it the calls on the errand and what this PC knows
+of its bots.
 Cowork, in every space
-([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md), #2883),
-puts in the column the label of where the space keeps it (this PC, or
-the organization's server), the nodes pinned on this PC, the tree with
-a row's `+` and `⋯` shown on hover, focus or selection, a new node at
-its end, and the bots' memory and the trash at the bottom. The screen
-opens on the top drawer, the person's schedule and to-dos above what
-it holds (every schedule and to-do of the personal space, and in an
-organization the ones they attend, are assigned or answer for,
-[ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)); a schedule's or a to-do's screen changes
-its time, attendees and room, or its assignee, status and due day,
-and shows a bot's runs; a drawer shows as cards, a table, a board or a calendar, the
-`+` asks for a type with the drawer's default first, and an empty
-drawer offers its first item. A row's time reads as the time today, the weekday within
-six days, and a short date beyond. Ctrl+T opens the menu of a new tab,
-Ctrl+W closes the tab shown, and Ctrl+K lists the commands with their
+([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md),
+[ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)),
+draws the page tree, a page with its body, properties and collection,
+sharing, history, the trash and the search palette with `lib/design`'s
+screens over a `CoworkPort` of the desktop's own. A page lists the
+properties that have a value and offers the others to add, and shows its
+collection where a page is inside it or someone put a view on it, not for
+the sheet every page is answered with. A file is added with the file
+line of a page's command menu (`/`), or dropped or pasted on the page,
+and becomes a page under it. WebKitGTK hands a page no file from a
+drag (WebKit bug 323277), so on Linux the command menu is the way in and
+the window refuses the drop, which the engine would otherwise open in
+the app's place. WebKitGTK 2.52.6 also leaves out of a drag what the
+standard promises a page: where one is that carries nothing, that one
+ended outside the window, the pointerdown after one, and on X11 its
+Escape and the end of a drop. On Wayland (2.54.6) it tells a drag the
+keys of the last key event, held or not, and under labwc, though not
+under cosmic-comp, it takes the button for held after a drag and loses
+the next press. The window makes up for that
+(`frontend/src/webkit-drags.ts`, `internal/webkitgtk`), so the shared
+screens are written to the standard. Under its row of the
+menu are the favorites and the tree, whose top folders are parts of the
+menu with a title line each, before the "Pages" part of the pages in no
+folder
+([ADR-0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)).
+Each part's + makes a page in it, a folder's + also a folder or an
+upload, and New folder ends the menu. The order, folding and hiding of
+the parts are the person's alone: in their preferences for an
+organization, and in `cowork-menu.json` beside `hub.db` for the personal
+space. An organization's favorites are kept the same way; until a person
+changes them there, and in the personal space, they are the pins of this
+PC. The row's ⋯ goes to the home or the trash; a page's command menu
+(`/`) makes a chat room, a schedule or a canvas and asks a bot about
+the page; a bot's memory, its memory index and its `.memory/<bot>`
+pages, is read in that bot's settings
+([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)).
+The screen opens on the pages that changed last
+([ADR-0415](./adr/0415-cowork-opens-on-what-changed-last-drawn-once-and-the-server-lists-it-with-a-bounded-question.md)). An
+organization's menu has a row of its files under Recent: every file the
+person may read there, wherever it lies, the latest change first, under
+the day it changed. The palette lists the
+person's schedule and to-dos (every one
+of the personal space, and in an organization the ones they attend, are
+assigned or answer for,
+[ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)).
+A space's tasks reach the shared screens through one port of the core's,
+of one shape for both spaces: the personal tasks from this PC's pages, an
+organization's through the public API, each call ended within a bound
+time and answered with status 0 past it, when the call is cancelled, and
+a refusal with the status and code the server gave. A task asked for that
+got no answer may have been made, and its draft says so, kept as sent
+before the call goes. A page under the draft's page that was made as the
+draft says and that no line names is taken as its task, looked for as the
+page is opened and before it is sent again. A page search
+leaves tasks out, and a listing without tasks leaves out the pages under
+them too. A task and a reply not yet sent, and the cards of a chat, are
+kept on this PC by organization, sealed as the personal Cowork's pages
+are and not kept while the Cowork is locked. The
+organizations' are a record of their own, thrown away where it does not
+open, which does not keep the person from being known. Leaving an
+account forgets what was kept of its organizations, as does another
+account signing in after a session lapsed; the personal space's stay.
+The parts the shared screens do not have stay the desktop's: rooms and
+meetings, a schedule's or a to-do's fields and runs, comments, pins,
+backlinks, canvases, export and publishing. The view
+a person picks of a page's children is theirs until they make it the
+page's, which writes it first in the page's sheet; a list, which a sheet
+has no layout for, is kept on this PC. A property added on a page with
+no parent is the page's own and no child's; under a parent it is added
+to the parent's
+([ADR-0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)).
+A space's `CoworkPort` is kept for as long as the app runs, beyond the
+screen, so what was written and not yet kept, a refused write and a
+conflict left undecided are there when the page is opened again. An
+organization's port is one account's: it is neither shown nor written
+under another, and nothing of it until the core says who is signed in.
+Closing the window or quitting is held while the page writes what is
+left, and the person is asked only where that cannot be written. Signing
+out asks the same of the organizations' writing and then forgets it; the
+personal space's is this PC's and stays. An app ended by a signal asks
+nothing, writes for at most five seconds and ends; one that is killed is
+not held. A page the person may no longer read is taken off the screen,
+and what was unwritten on it, as on a page the server no longer finds,
+is shown once to be copied or given up.
+A web or mail link in a page body, a chat, a mail, a room or a memory
+opens in the person's browser or mail program; where its words are not
+its address, hovering shows the address.
+A row's time reads as the time today, the weekday within
+six days, and a short date beyond. Ctrl+K lists the commands with their
 keys (#2821).
-An organization's page or canvas is edited live (garam-server ADR 0338): opening it for editing
+An organization's page is written whole over the version read, and the
+screen follows what others write.
+An organization's canvas is edited live (garam-server ADR 0338): opening it for editing
 joins the platform's Yjs state into the editor's `content` text, every edit is
 pushed as an update, and the node's stream brings the other people's and the bots'
 edits in; a cut stream, a revision that skips one, or a refused update is made up
-for by the catch-up or by joining again. This editor no longer writes the body
-whole, while bots, the CLI and import still do.
+for by the catch-up or by joining again. A push refused over and over is tried
+again with growing pauses and, after five refusals, is shown as not saved, the
+writing kept in the editor until the next edit tries it once more. This editor no
+longer writes the body whole, while bots, the CLI and import still do.
 
-Settings holds the person's sections (profile, AI accounts, notifications,
-look), this PC's (connectors, secrets, automations, workspaces, bot-to-bot
-limits, advanced) and, with no organization or when asked for, Join /
-Create: joining one of the account's organizations, and a link to garam.sh,
-which makes accounts and organizations. The organization's own screens
-are its space's ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
-Bots lists the registered bots of the organization on this PC and the
-offers, invitations and requests to create a bot that wait for an answer
-(`RegisteredBotService`, `BotRequestService`), and the detail of an
-active registration holds the bot's own screen below the registration
-([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)); People lists who is in it
-with the person's own membership and leaving; Admin, for an owner or
-admin, holds an overview, members with the invitations to the
-organization, groups, bots and clusters, the requests of bots to join,
-the access log, read from the platform in one call for every registered
-bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)), and the organization's settings
-([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
+**Not built: the core's one judgement of what a bot is doing, and a
+person's task done by their bot** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+One function of the core is to decide, from what the daemon says, the
+mark of this PC's bots, which the page decides for now. A task whose
+assignee is the person is to
+have "Assign to my bot", which lists their personal bots, each with the
+name of its PC where garam has one
+([ADR-0400](./adr/0400-a-personal-bots-record-answers-the-name-its-pc-signed-in-with-which-is-shown-and-decides-nothing.md)),
+and starts the one picked.
+
+Settings is the menu entered, in the column's place: the person's
+screens (profile, AI accounts, notifications, look and language,
+connectors and secrets, this computer) and the chosen organization's
+(general, products, members, permissions, access log, connectors)
+([ADR-0427](./adr/0427-the-settings-are-one-menu-of-the-persons-and-the-organizations-screens-and-the-administration-has-no-menu-of-its-own.md)).
+A member sees the organization's products alone, and a role that was
+not read hides none of them. "Find in settings" goes to a screen or a
+row by name. The screens are named boxes of rows drawn by
+`lib/design/src/settings`, and a row the app has no call for is not
+drawn. What waits on the products' boards is counted on the settings
+row, which then opens the products. This computer holds the updates,
+the daemon, developer mode, the workspace, automations, the bot-to-bot
+limits and the groups. Join / Create, shown to a person in no
+organization, links to garam.sh, which makes accounts and
+organizations, and says so where the account's list could not be read. Profile ends with "Delete
+account", which opens the console's page of sign-ins in the browser: the
+app deletes no account itself, and what is on this PC stays, its bots
+declared anew under the account that signs in next
+([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)).
+The organization's bots are Teams'
+([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
+Teams' bots lists in one table
+([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md))
+this PC's bots, the organization's registrations whose bot is not on
+this PC (`RegisteredBotService`), and the bots placed on its clusters
+(ADR-0303) with their state from garam's `AccountService.Availability`,
+derived as the console derives it; each row says where the bot runs as
+a tag. A bot of this PC's profile holds its registration with the
+organization, or Register with the organization, which offers it; a
+cluster bot's profile holds its name, place and state, Chat and Check
+tasks now;
+Its people lists who is in it, people and bots together (the registered
+bots of this PC and the bots on its clusters, ADR-0365),
+with the person's own membership and leaving. In Settings, general
+holds the name, the identifier and leaving; members the people with the
+invitations to the organization; connectors its bot clusters; and the
+access log is read from the platform in one call for every registered
+bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md),
+[ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
 which asks `/v1/me` and the organization's members; one the organization does
 not list, or the core could not read, is a member's. The hub holds the groups
-on this PC, under no organization, and every organization chosen shows the
-same ones. The Inbox's Notifications hold the mail an administrator sent to every
+on this PC, under no organization, so they stand under This computer
+([ADR-0397](./adr/0397-the-desktop-keeps-this-pcs-groups-in-settings-and-its-manage-invites-and-confirms-in-dialogs.md)).
+The Inbox's Notifications hold the mail an administrator sent to every
 member, read through `OrgMailService`, as notices that only inform, with no reply
-and no mark ([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). Admin's members lists the organization's people with their roles
+and no mark ([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). Settings' members lists the organization's people with their roles
 (`OrganizationService.Members`) and changes a role, removes a member or
 hands the owner's ownership over, each through the platform's member
-calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md));
+calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md)).
+Each person's teams are read through `TeamService`, which also adds
+one to a team;
 an admin is not offered an owner's row or the owner role, and the
-platform refuses what the role does not allow. Leaving offers two
-leaves: `OrganizationService.Leave` only forgets the organization on this PC
-and keeps the person's membership; it also ends this PC's registered bots
-with the organization through the ended path
-([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)); `OrganizationService.LeaveMembership`
-leaves it on the platform (`POST /v1/orgs/{org}/leave`) and nothing else. The
-screen calls it, then `Leave`; a refusal (the last owner must hand
-ownership over first) stops before `Leave`, and a `Leave` that fails
-after the platform accepted is retried alone, never leaving again. Permissions and computers
+platform refuses what the role does not allow. Leaving an organization
+is `OrganizationService.LeaveMembership`
+(`POST /v1/orgs/{org}/leave`), after which the screen calls
+`OrganizationService.Leave`, which takes it off this PC and ends this
+PC's registrations with it through the ended path
+([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md),
+[ADR-0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md)).
+A refusal (the last owner must hand ownership over first) stops before
+`Leave`, and a `Leave` that fails is taken again by the next read of the
+list, never leaving again. Permissions and computers
 are read through `AdministrationService`:
 the organization's permission rules, what the person may do in it as
 `permission-checks` answers (a fixed list of organization-level actions),
@@ -191,21 +515,52 @@ records and its invitations, each checked by the organization's own
 server. Usage has no screen: the core binds none of what it reads, and
 it is not listed.
 
-A bot of this PC has one screen
-([ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md),
-#2807): its one chat in the centre, and at the right, always open, a
-Work tab (the task in hand with its steps and, beside it, the items
-its workers and subagents work on, each unfolding the tools it called
+`TeamService` reads and changes an organization's teams, the platform's
+groups: the teams with the team each is under
+([ADR-0396](./adr/0396-contacts-are-teams-people-and-bots-and-a-question-to-a-team-is-asked-openly-and-answered-for.md)),
+a team's members, the organization's bots and who is online, and it
+creates, renames, moves and deletes a team and adds and removes a
+member. The platform alone decides who may, and its refusal of a change
+to the tree keeps its code. A server that gives no parent shows every
+team at the top.
+
+A bot is talked to in Chat alone
+([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)).
+A row of a bot of this PC ends in a ⋯, which a right click and a long
+press open too: Pause or Start, and Delete, which its profile asks
+about. Its details are drawn by one component (`BotProfile.tsx`): a
+panel beside the chat, opened by the bot's name in the Chat header, and
+beside the table of an organization's Bots; and a page of the bot's own,
+opened by a row of the person's own Bots
+([ADR-0435](./adr/0435-my-bots-opens-a-bot-on-its-own-page-and-the-chat-keeps-the-panel.md)).
+They hold its look, name, state, where it runs and which AI runs it, with
+who says so; Chat, which opens its
+chat; Check tasks now, which sends it a chat with a fixed instruction to
+look at its tasks, none of the owner's own words, so what it gives
+another then is held
+([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)),
+a cluster bot's profile too, and no engine's sign-in holds it back, the
+press being the owner's own; Pause, Resume or Don't pause; in an organization's Bots, its
+registration; Work (the task in hand with its steps and, beside it,
+the items its workers and subagents work on, each unfolding the tools
+it called
 ([ADR-0302](./adr/0302-the-work-tab-lists-the-items-of-a-bots-workers-and-subagents-as-the-daemon-reports-them.md),
 #2832); the automations that run next; the tasks and items done; each
-quotable into the chat) and a Settings tab
-(instructions, memory, model, workspace, connectors, who may reach it,
-restart and delete). Pause or Resume is in the header.
+quotable into the chat where the panel is beside it); and its settings
+as sections that unfold (instructions, memory, model, workspace,
+connectors, who may reach it, restart and delete). The page shows them
+under the tabs Doing, Skills and Settings, with Pause in Settings, and
+a line above it goes back to the table. The panel beside a chat says how
+many skills the bot has, which opens the page's Skills tab
+(`botSkills.tsx`). The panel takes focus as it opens, closes on Escape
+outside a field, and gives focus back to the row or header that opened
+it.
 
-The Store is an icon on the rail that opens the shop window for the
+The Store is an icon at the column's foot that opens the shop window
+for the
 person and not for an organization
 ([ADR-0272](./adr/0272-the-desktop-and-the-console-show-the-store-as-a-shop-window-a-product-an-order-and-my-orders-and-an-organizations-products-read-from-the-platform.md),
-#2810): Browse and Your orders in the list column, and beside it the
+#2810): Browse and Your orders in a pane of the screen, and beside it the
 shop window, a product, or an order with its steps, conversation and
 result. An organization's Products screen is the
 maker's side: a work board, the received orders and the promotion, all
@@ -218,39 +573,57 @@ items on its products' boards, read from the platform; the hub's own
 product and order screens are gone.
 
 The app opens on Chat where the PC has a bot, in the hub or at the
-daemon. Where it has none, it opens on the card that makes the first
-one, a personal assistant. The card asks for a name, what the bot is
-for, an optional note, the Claude login and the bot's look; behind "More
-settings" are the sites it may reach and whether it keeps its files and
-memory. What it is for is the bot's role and, with the note, its SOUL.
-Creating it opens its chat. Where the hub cannot be read, the app opens
-on Bots.
+daemon. Where it has none, or the bot service is off and the hub holds
+none, it opens on one field that names the first bot (`FirstBot.tsx`,
+ADR-0364 decision 5): the bot is made from the name alone, on the
+first engine installed and the default workspace, with a look drawn at
+random. Where the service is off, the same press turns it on first,
+and where it cannot, the screen says to turn it on and offers the
+button again. The Claude sign-in is asked after the bot is made, with
+Later, and its chat opens either way. Where the hub cannot be read, the
+app opens on Bots.
 
-Bots holds the dashboard of this PC's Bots, and its "New bot" opens the
-same card. The dashboard is one sentence on how they are doing, the ones
-that need the person (not responding, or failed to start) and the
-others.
-Each Bot shows one state, which `frontend/src/state.ts` picks from its
-stop flags, its activity and the daemon's `Available` condition. The
-page asks for the list again 5 seconds after each answer.
+Bots holds one table of the space's bots, and its "New bot" opens the
+card that makes one: a name, what the bot is for, an optional note, the
+Claude login and the bot's look; behind "More settings" are the sites it
+may reach and whether it keeps its files and memory. What it is for is
+the bot's role and, with the note, its SOUL. Creating it opens its chat.
+A row of the table has a checkbox, the name, the state the AI and where
+it runs; the chosen bots of this PC start or pause together from a
+toolbar over the table, which names a bot it could not change with the
+reason. Each Bot shows one state, which `frontend/src/state.ts` picks
+from its stop flags, its activity and the daemon's `Available`
+condition. The page asks for the list again 5 seconds after each answer.
 
-A row opens the Bot's screen: its state, its current task, and the
-tasks it finished in the daemon's last 24 hours with their outcomes and
-links, which open in the system's browser. A link whose title or address
-stands in the task's summary is made of those words; another follows
-the summary. A row changes nothing; the stop, start and restart are on
-this screen, the start as a button on a paused Bot's state and the
-others in a menu. Pause and restart ask in a dialog first. A pause waits
-for the current task unless the person chooses now, and the dashboard
-then offers an undo, which is a start. The daemon's API has no restart:
-the core stops the Bot at once, waits the 5 seconds in which the daemon
-takes a stopped Bot from its host, and starts it. If the app ends in
-that wait, the Bot stays stopped.
+Which AI runs a bot is said as its model alone
+(`frontend/src/botAI.ts`,
+[ADR-0412](./adr/0412-a-screen-says-the-model-a-bot-runs-on-alone-and-not-that-its-pc-reported-it.md)),
+in the table, the profile, the organization's People and beside a chat's
+Send. A bot of this PC says what it declares to the place and any other
+bot what garam answers. A bot with no model set says the engine's own.
+Where a bot runs is "This PC" or "Organization cluster", and nothing is
+said of where for one that neither this PC holds nor a cluster runs.
+How it is isolated is said only where this PC holds it.
 
-A person who is signed out is offered the sign-in by the account menu of the rail. The
+A row opens the Bot's page, or in an organization its profile: its
+state, its current task, and the tasks it finished in the daemon's last
+24 hours with their outcomes and links, which open in the system's
+browser. A link whose title or address stands in the task's summary is
+made of those words; another follows the summary. Opening a row changes
+nothing; the stop, start and restart are in the profile, the start as a
+button on a paused Bot's state and the others in a menu. Pause and
+restart ask in a dialog first. A pause waits for the current task unless
+the person chooses now, and the shell then offers an undo, which is a
+start. The daemon's API has no restart: the core stops the Bot at once,
+waits the 5 seconds in which the daemon takes a stopped Bot from its
+host, and starts it. If the app ends in that wait, the Bot stays
+stopped.
+
+A person who is signed out is offered the sign-in at the column's foot.
+The
 page shows the grant's code and opens the page that approves it in the
 system's browser; cancelling ends the wait in the core. Signed in, the
-account menu of the rail shows the person's nickname and
+account menu at the column's foot shows the person's nickname and
 organizations, which the core reads from the public API, and signs out.
 
 A bound call that panics rejects in the page rather than ending the
@@ -273,7 +646,8 @@ in place of the dashboard:
 
 - **Down,** where the socket does not answer: the work is not lost, and
   a button starts the daemon, the person's own `systemd --user` service
-  (garam-bot ADR 0100). The core runs
+  (garam-bot ADR 0100) that the package has enabled for every account
+  (ADR-0359). The core runs
   `systemctl --user enable --now garam-bot-daemon.service`, which asks
   for no password; the app holds no privilege of its own. Where it
   fails, the page gives the command to copy.
@@ -307,10 +681,10 @@ for nothing else. It sends one per change: a fault that lasts is not
 repeated, and what the first read finds is not announced. Which of the
 two a Bot has is decided in `internal/place/` and carried to the page,
 so the screen and the notification agree. Clicking one raises the
-window on that Bot's screen. They go through Wails' notification
-service, over D-Bus on Linux; where that service does not start, the
-app runs without notifications and logs why. A notification server
-without actions can report a dismissal as a click.
+window on that Bot's profile in Bots. They go through Wails'
+notification service, over D-Bus on Linux; where that service does not
+start, the app runs without notifications and logs why. A notification
+server without actions can report a dismissal as a click.
 
 Which kinds are raised (chats, bot faults) is the person's
 setting, kept with the account (`preferences` of the user,
@@ -336,8 +710,10 @@ with the account (`preferences.language`, garam-server's `users.md`) and
 this PC keeps a copy in `localStorage`, which the first screen uses
 before the account has answered and which stands where it cannot be
 reached; signing out forgets the copy, so the next account does not
-start in this one's language. `system` is Korean where the computer's language is Korean and
-English otherwise. Every screen is worded through `useT()`. The canvas editor's
+start in this one's language. A language chosen with no account signed
+in is this PC's own, kept apart from the copy, and applies again
+whenever no account is signed in. `system` is Korean where the
+computer's language is Korean and English otherwise. Every screen is worded through `useT()`. The canvas editor's
 validation texts do not carry words: `canvasProblem` returns a
 `CanvasProblem` (a word and the values that fill it) and an image the
 page refuses throws `ImageRefused`, which `CanvasEditor` words with `t`;
@@ -347,7 +723,9 @@ the words are `canvas.problem.*` and `canvas.image.*` in
 An error the core returns reaches the page worded by a code. The core
 names the refusal with `errorx.NewWithCode(kind, code, message, params)`
 (or `WrapWithCode`); `app.MarshalError` sends `{code, params}` as the
-error's `cause` through the Wails binding, and `message(error, t)` words
+error's `cause` through the Wails binding, to which every service is
+bound with `app.Bound` (Wails gives a bound method's error to its
+service's marshaler only), and `message(error, t)` words
 `error.<code>` where `messages.shell.en.ts` has it. An error with no
 code, or a code with no words, shows the core's English message. To add
 a code: give the sentinel or call site a code, add `error.<code>` to
@@ -380,7 +758,14 @@ leave the core as they are.
   written (IMG-1). A name any Bot of the place holds, the app's or
   garam's, is refused. The `standard` WorkspaceClass is created when
   the place holds none, and one it holds, from a file or from the app,
-  is left as it is. A change asks for a stop after the current
+  is left as it is. A daemon that answers that it knows no such kind
+  gets none. A bot the app writes names its class, the form the
+  daemon's release before reads
+  ([ADR-0442](adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)).
+  Where a bot names none, the app takes its kind from the workspace the
+  daemon answers for it, and keeps what its template states of its
+  resources when it changes the bot.
+  A change asks for a stop after the current
   task, waits until the Bot has stopped, which is when the task has
   ended, then replaces the Bot at the revision it then has (the
   pending stop moved it) and starts it again, so the task in hand is
@@ -390,7 +775,7 @@ leave the core as they are.
   of one Bot run one after another; one asked of a Bot that is being
   deleted, or is stopping for a pause, is refused, so it never undoes
   either: the forms of a pausing Bot are disabled and say so. While a
-  change waits (`PlaceService.ChangePending`), the Bot's screen says so
+  change waits (`PlaceService.ChangePending`), the Bot's profile says so
   and offers to cancel it (`PlaceService.CancelChange`, which leaves
   the task running and the Bot on its old spec) apart from stopping
   the task now. A Bot that was stopped stays so. The page lists
@@ -406,6 +791,7 @@ leave the core as they are.
   create, the change, the delete, the stop, the start and the restart.
   Where the daemon is too old to stop after a task, the bound stop answers that as a
   value, which the page reads.
+
 - **The whole account:** `garam-desktop/internal/account/`, built: the
   client of garam's public API through `lib/platform-sdk-go/`, signed
   in as the issuer's native client `desktop` by the authorization code
@@ -434,36 +820,89 @@ leave the core as they are.
 ## Engine accounts
 
 `internal/place/` lists, orders, renames and removes the accounts of an
-engine over interface 12 (ACCT-1 to ACCT-4, ADR 0070), and
+engine over interface 12 (ACCT-1 to ACCT-4, bot ADR 0070) and says which
+is in use (ACCT-10, ACCT-11, bot ADR 0114), and
 `internal/app/`'s `EngineAccountService` binds them. Settings > AI
-accounts shows the accounts of `codex` and `opencode` in the place's
-order with their state, and a resting account's resume time. A daemon
-older than release 0.10.0, or a place that keeps no accounts of an
-engine, shows nothing for it. A Bot whose Available condition has the
-reason `AuthExhausted` shows the daemon's message as its sentence.
-An account of Claude Code is signed in from there too: "Add an account"
-starts the daemon's session with the account `new`, and an `expired`
-account's "Sign in again" starts it with the account's id (ACCT-5,
-release 0.11.0). Codex and opencode are signed in with the engine's own
-command, so their list shows that command and no sign-in button. The panel opens the address the session
-answers in the system's browser, shows the one-time code of a device
-sign-in, or takes the code the sign-in page shows, which passes through
-the core in one call and is kept nowhere. The daemon's own message of a
-session is shown under the label "The daemon says", not as the app's
-words. A session still starting,
-verifying or waiting on a device code is read again every 2 seconds, and
-the list is read again once it succeeded. A daemon older than 0.11.0
-and a place that keeps no accounts of the engine answer why in the
-panel. The list also shows `claude-code`, where the place keeps further
-Claude accounts.
+accounts shows a card for each of `claude-code` and `codex`
+the place keeps accounts of, and a row for each account. A daemon older
+than release 0.10.0, or a place that keeps no accounts of an engine,
+shows nothing for it, save that Claude Code's one login on the PC is
+then signed in as before. An engine whose accounts could not be read
+keeps its card, which offers to read again. The screen does not rename
+an account.
+
+The screen draws what the daemon answers and nothing else: the account
+in use, a "Switch" on each other one, the two usage limits of an account
+(`usage`, release 0.31.0), and the setting that has bots go on with the
+next account at a limit. That setting is off until the person turns it
+on, which the app asks about once on each PC; while it is on, a row's
+menu and a drag handle order the accounts. A daemon older than release
+0.34.0 answers no account in use: the screen then shows no badge, no
+"Switch" and no setting, and the menu orders the accounts, in whose
+order such a daemon moves on by itself.
+
+A bot's profile shows, under its model, the account the bot runs on,
+where its engine has more than one. A bot whose own list
+(`spec.agent.accounts`) leaves the account in use out stays on its own;
+the row says so and offers to follow the account in use, which empties
+the list after the bot's current task. So does the row of a bot whose
+list names removed accounts alone, also where one account is left.
+
+Where no engine named when a limit ends (interface 12's `restGuessed`,
+release 0.42.0), the row and the bot say that the limit is reached and
+show no time. A message that failed as the key's balance is spent says
+so in the chat (`balanceEmpty`).
+
+The first message a bot handles on another account after a limit, and
+the first one it completes back, say so in one line under them (interface 12's
+MSG-13, release 0.35.0). The hub keeps the account's name with the
+message's task, on this PC alone, and keeps it as a record of the run
+where the account is removed later. A switch the person made is not
+said.
+
+A card of an engine with no login holds only "Sign in". Elsewhere "+"
+adds a further account of Claude Code (the session's account `new`,
+ACCT-5, release 0.11.0), and a row's menu, which a right click opens
+too, signs its account in again or disconnects it after a confirmation;
+the engine's own login is not disconnected.
+
+A sign-in opens the address its session answers in the system's browser
+and shows, under the row, the one-time code of a device sign-in or a
+field for the code the sign-in page shows. A pasted code is sent at
+once, passes through the core in one call and is kept nowhere. After a
+code that is not taken the page starts another session and says so. A
+sign-in is cancelled by its button, or by Escape while the keyboard is
+in its step, and the accounts are read again after it. Where the daemon
+answers a start that one already runs, the page cancels it and starts
+the one asked for, unless that attempt was itself given up. A session
+the daemon ends by itself is read again every 2 seconds, and the
+accounts are read again once it succeeded. An answer of a session the
+page no longer waits on is dropped. A failed read or change
+is one line in the app's words; what the daemon said goes to the
+console alone. A person the daemon does not answer logins to
+(`login_forbidden`, T-5) reads that only the PC's owner signs accounts
+in.
+
+Where the daemon names folders that records of earlier runs stayed in
+(ACCT-8), a button at the bottom opens them in the system's file
+manager. The page writes no folder's path and names none: the core opens
+the folders the place answers.
+
+A Bot whose Available condition has the reason `AuthExhausted` shows
+the daemon's message as its sentence.
 
 On the first-run card, a place that keeps Claude accounts makes "Sign in
 with another account" add one (`new`) beside this PC's login instead of
-replacing it. For an engine the owner signs in to with its own command
-(codex, opencode), the card says the bot uses this PC's own login of
-the engine, as the person uses it, and names that command for a PC not
-signed in yet. The app hands the daemon no login: the engine runs on
-the PC's own login folder (garam-bot ADR 0099), and garam keeps, copies
+replacing it. An opencode bot is given no login and runs on a model key
+alone (bot ADR 0138). The card says so and has its model chosen before
+the bot is made; a bot given a key is offered the models that key
+allows, as `provider/model`. Under a message to one that has no model
+or no key, the chat says to choose the model and give its key. For an
+engine the owner signs in to with its own command, the card names that
+command. The app hands the daemon no login: Claude Code and Codex
+run on the login the person makes once for each account in a folder of
+the daemon's, which every bot of the account shares and which holds no
+conversation (garam-bot ADR 0109), and garam keeps, copies
 and puts in no subscription token (garam-bot ADR 0097, and
 [ADR-0348](./adr/0348-the-desktop-hands-the-bot-daemon-no-engine-login-and-a-desktop-bots-engine-runs-on-the-pcs-own-login.md),
 which supersedes ADR-0306, #2994).
@@ -485,6 +924,28 @@ entry of the login's `botSessions` that names the bot (LOGIN-12, interface
 12 release 0.16.0), reads the address it opens from that entry, and falls
 back to `session` against a daemon that lists none.
 
+## Sign-ins the bots wait for
+
+At a place whose bots run on login folders (bot ADR 0109), the daemon
+names on each account the sign-in it asks for and the bots that wait for
+it (interface 12 ACCT-6). The page reads the accounts of `claude-code`
+and `codex` every 10 seconds. The chat of a waiting bot shows
+one line with "Sign in" under its last message, and the settings button
+carries a dot. The line and the settings row are one sign-in, so a
+session started in one shows in the other. Nothing opens by itself, and
+an account the daemon is not sure of (`mayBeNeeded`) is not asked for.
+
+The hub keeps the daemon's reason of a message with its task (MSG-12).
+A message says nothing under it while the chat shows that line; one that the login's
+end stopped partway says so and offers no "Send again", which could do
+a thing twice. A daemon older than 0.33.0, or with no login store, names
+no waiting bot: there the chat of a bot with no model key of its own
+shows the same line where the place holds no Claude login, and "Sign in"
+opens Settings > AI accounts. Where Claude Code is not installed the
+chat says how to install it and shows no line. Where the daemon says it
+is too old for a sign-in (`unsupported`), the line asks for the update
+instead.
+
 ## Signing the bots in to Claude
 
 `internal/place/` reads the place's `claude-code` login and starts,
@@ -496,14 +957,21 @@ catalog names it (ADR-0226). The token a
 sign-in makes never reaches the app: the daemon writes it to the
 place's login store (LOGIN-4, LOGIN-7, ADR 0058).
 
-- The dashboard shows the step "Sign in to Claude for your bots" where
-  the login is anything but `loggedIn`, or where a Bot reports
-  `WaitingForGateway`, and a Bot's screen shows it where that Bot
-  does.
-- The card that makes a bot holds the same step. Signed in, it offers
-  this PC's login or a sign-in with another account, which replaces it:
-  the place holds one login for every bot. It does not create a bot
-  while the login is missing or expired.
+- The state is the daemon's, from Claude Code's own status command
+  (LOGIN-2, interface 12 release 0.26.0). On `missing` and `expired` the
+  chat of a bot on this PC's login, by its one line (§Sign-ins the bots
+  wait for), and these screens offer the sign-in. On `notInstalled` they
+  say Claude Code is not installed, show its official installer's
+  command and guide with a "Check again" button, and offer no sign-in;
+  the app installs nothing. The screen of a PC's first bot shows the
+  same, and so does the Claude card of Settings > AI accounts.
+- The step is in Settings > AI accounts, where the daemon keeps no
+  Claude accounts, and in the card that makes a bot. The list of bots
+  and a Bot's profile show none, since a chat and Settings do.
+- In the card that makes a bot, signed in, it offers this PC's login or
+  a sign-in with another account, which replaces it: the place holds one
+  login for every bot. It does not create a bot while the login is
+  missing or expired.
 - The step starts a session and opens the address the daemon answers in
   the system's browser, with a button to open it again. The person
   pastes the code the sign-in page shows, and the step shows the state
@@ -519,8 +987,7 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
 - A daemon older than 0.4.0, one started without a login store (a 404
   of the login) and one that serves the login to another account (403
   `login_forbidden`) are answered as states, not errors, and the step
-  says why it is unavailable where a Bot waits for it, and shows
-  nothing otherwise.
+  says why it is unavailable.
 - Its tests run garam-bot's reference daemon in the test's process,
   with this account as the place's owner, and use the reference's
   stand-in harness for the code.
@@ -555,6 +1022,14 @@ for the PC, and draws no choice while one kind is all there is.
   cannot run.
 - Running with no sandbox is a developer-mode setting and is not a
   kind.
+- **Not built:** "This desktop" is an environment a bot can be made
+  with, beside the OS sandbox, which stays the default. It is no
+  workspace kind: the engine stays in the host sandbox, and the bot
+  gains the `screen-this-desktop` target, driving the person's Wayland
+  session through the portals
+  ([ADR-0366](./adr/0366-a-bot-works-a-browser-a-phone-or-a-desktop-through-one-versioned-set-of-screen-tools-and-this-desktop-is-a-target-its-owner-turns-on-with-a-visible-stop.md);
+  [screen-targets.md](./screen-targets.md) holds the confirmation, the
+  indicator and the stop key).
 
 ## Where a bot lives
 
@@ -576,14 +1051,41 @@ on a desktop connected to it, with no default cluster offered
 
 ## What it holds and what it must not
 
-- It holds the person's session, in
-  `~/.config/garam/desktop/credentials`, and nothing of the daemon's
-  state beyond the process's memory.
+- It holds the person's session and the key it is bound to in the
+  Secret Service keyring, under the reference `desktop-session/credentials`
+  in the service `garam-desktop`, and nothing of the daemon's state
+  beyond the process's memory. No credentials file holds it. A PC where
+  no keyring answers keeps the session in memory alone and the person
+  signs in again at each start. The app deletes the
+  `~/.config/garam/desktop/credentials` an earlier release wrote, and
+  its lock, at start, reading neither: that session has no key, which
+  the platform no longer takes. Instances of the app that share the
+  keyring take a lock file (`$XDG_RUNTIME_DIR/garam-desktop-session.lock`)
+  around a refresh, so a refresh token is spent once. A quit starts no
+  refresh and waits for one already sent, 30 seconds at most, since an
+  answer lost would sign the person out. A rotated token
+  the keyring refuses to keep stays in memory and is saved again at the
+  next call; a keyring that cannot be read leaves the session in memory.
+  A locked keyring is read as locked and not as signed out, and the
+  session it holds is neither written over nor deleted. The keyring's
+  password prompt is shown once at start and then only for a step of
+  the person's own, and while it is locked the account's place says so
+  with a button that unlocks it
+  ([ADR-0385](./adr/0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)).
 - The page holds no credential and calls no address: the core holds
   both. It reads garam's browser address only to have it opened.
 - It holds no bot's token or connector's key, calls no workspace, bot
   process, model gateway or remote place, and calls no API the console
   and the CLI do not.
+
+**The session is bound to a key** and kept in the keyring
+([ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
+decision 4). `lib/session` makes a P-256 key at sign-in, proves it with
+a DPoP proof (RFC 9449) at the code's redemption and at each refresh,
+sends again once with the nonce the platform names, and names the
+session by the PC's host name. That session is the device a bot's token
+is obtained from, lapses after 90 days unused, and is revoked to cut
+this PC alone. The CLI's session is not bound and stays in its file.
 
 The local hub changes this: it keeps its own records
 in the person's data directory and its connectors' tokens in the
@@ -593,28 +1095,114 @@ keyring, and calls the connectors' servers itself.
 - A personal space's Cowork is on this PC alone, in
   `$XDG_DATA_HOME/garam/desktop/cowork/` (`~/.local/share` where that
   is unset or relative), beside `hub.db`, the folder 0700 and its
-  files 0600. The node at path `a/b` is the file `a/b.md`, its
-  properties and its ID, type, author, editor, version and times on
-  top between `---` lines as `key: value` with a JSON value, its body
-  below; a drawer's children are in the folder `a/b` and a file node's
-  file is the file `a/b`. The trash and the bots' memory are `.trash`
-  and `.memory`, and each version of a node is a file under
-  `.history/<node id>/`. The person's bots on this PC read the tree
-  there as it stands, and the app offers no other place to keep it
-  ([ADR-0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)).
+  files 0600. It is `lib/cowork` pages, each sealed (AES-256-GCM under a
+  per-page key derived from a 32-byte space key that the Secret Service
+  keychain holds as `cowork-space-key/1`, the page ID, column and number
+  bound in) in a file named by its ID alone: a page, each of its
+  versions, a file's pieces, a chat room's log, the share state
+  and the tasks held for the owner.
+  No title, body, property or link is in a file or a file name. At the
+  first start the markdown tree of ADR-0290 is read, sealed, read back
+  and only then removed; a value with no slot is kept verbatim. With no
+  keychain, an unreadable key, or a key missing over sealed files, the
+  Cowork is locked: a person and a bot are refused every read and write,
+  nothing on disk is read, written or removed, and the screen says so in
+  one line with a button that has the person unlock the keyring and
+  asks the keychain again, which opens the files without a restart, as
+  unlocking it outside the app does. A personal chat and the Inbox say
+  the same line, and an organization's chat says nothing of the person's
+  keyring, though what is written there and not sent is then held only
+  while the app runs. Reads are answered as locked while the keychain
+  waits for its owner. An organization's Cowork and the chat go on
+  ([ADR-0385](./adr/0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)).
+  A damaged file is named in one line. The screens reach pages by ID.
+- Files of any kind in Cowork are not built
+  ([ADR-0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)).
+  A dropped file is still kept in its line as a picture of up to 400 KiB
+  or as a name alone. What is decided: a file is a page the line links,
+  sent and sealed in parts of 4 MiB, on this PC for the personal space
+  and through the core for an organization; the core serves files to the
+  screens on a loopback address of its own; the renderers are one
+  registry in `lib/design`; HTML and SVG are framed without reach of the
+  app; and a bot saves a file to its workspace and adds one from it.
+  The rest of the desktop still reaches them through a projection onto nodes by path (`.trash` and `.memory` are
+  two reserved pages), and a bot reaches them through `bottool`; moving
+  those onto IDs is unbuilt
+  ([ADR-0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md),
+  which supersedes ADR-0290).
+- A file page's screens reach its bytes through one `FilePort`, which
+  the desktop answers with bound calls and addresses of the core's own
+  port
+  ([ADR-0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)).
+  The personal space keeps a file of up to 500 MiB beside its pages, in
+  pieces of 4 MiB sealed under a key of the file's own, which the page
+  holds; a version names the file it had, and a `<id>.file.cw` of an
+  earlier release is read as it is until the file is replaced. An upload
+  is refused where the disk has no room for it, one nothing was sent to
+  for 24 hours is removed, and the next start removes what a stopped run
+  left unfinished. A locked Cowork reads and writes no file. An
+  organization's files stay on garam, and the core relays their parts
+  and ranges with the person's session. A shared personal page's copy
+  gets no file: the line names it as a file on the owner's PC.
+- The core serves those bytes on its own port of `127.0.0.1`
+  (`internal/fileserve`), an origin that is not the app's, at unguessable
+  addresses that lapse: one to read by range, open to the app's origin
+  alone; one to draw an HTML or SVG file, whose answer carries a policy
+  that lets its script run and reach no address; one to take a part's
+  bytes, one `PUT` at a time. Signing out ends every address of the
+  organizations, and a file that is deleted, locked or no longer shared
+  answers no more. A frame of the app reaches no bound call: a runtime
+  call needs a key the core hands the top page as it loads, and the
+  page's `frame-src` is the file port alone.
+- The app makes and shows folders
+  ([ADR-0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)):
+  called drawers until
+  ([ADR-0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)),
+  whose top folders are the menu's parts, as above: a
+  folder stands at any depth but under a file or a page garam keeps, the
+  core marks, keeps and orders them in both spaces, the tree makes
+  one and takes files let go on its row, a file under a page is no row,
+  "Move…" and the trash stand in a list's rows, and a move that changes
+  who can see, or that an organization's server cannot answer for, is
+  confirmed before it is made. An organization's pages are read as one tree, a level at a
+  time where the server answers none or a tree at its bound, and the two
+  controls that make a folder are drawn only where the listing says the
+  server knows folders. The pages are read once more after files sent
+  into a folder are all kept. The order picked for a list is kept on
+  this PC; a list picked as a page's view is written on its sheet. In
+  the Cowork the palette offers to make a folder and to make the open
+  page one or a page again, and a folder's find button opens it on the
+  pages below that one, matched by title or body: the core reads its
+  own, and an organization's server is asked under that page. No mark
+  is offered on a to-do, a schedule or a page in the trash
+- A folder opens as cards or a list
+  ([ADR-0440](./adr/0440-a-folder-opens-as-cards-that-draw-what-is-in-them-on-the-screen-that-shows-them.md)),
+  the choice kept on this PC for each folder. A card draws a picture, a
+  PDF's first page, a web page or the first lines of a page as it comes
+  on the screen, six read at once at most
+  ([ADR-0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)).
+- A page under another is saved as that one's template, its markdown on
+  that page's sheet, in both spaces; an empty page there offers it before
+  the built-in ones. Saving over one asks first. A top page, a page in
+  the trash and one under a page the person may not change are offered
+  no saving.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
   lines in the file `a/b` beside its node file; its members are the
   person and the bots they run. The room screen draws the talk and,
   beside it, the meeting on now, whose page holds the notes
   ([ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)).
-- A page's body, a room's composer and a meeting's notes are edited in
-  one textarea where `#` links a node and `@` mentions the person or a
-  bot, written as `[name](node:<id>)` and `[@name](person:<id>)` and
-  drawn as chips; each node's screen lists the nodes whose body links
-  it ([ADR-0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)).
-- A page, a schedule or a to-do has Share and, in an organization,
-  Publish in its header, and Export (Markdown, PDF, HTML) in its `⋯`;
-  a PDF is the HTML export printed. Sharing a personal page puts a
+  A meeting wakes no bot signed in with a subscription, and the meeting's
+  screen says so in one line where a bot attends.
+- A page's body is written in `lib/design`'s line editor and saved
+  whole over the version it was read at. There, and in the one textarea
+  a room's composer and a meeting's notes are edited in, `#` links a
+  page and `@` mentions the person or a bot, written as
+  `[name](node:<id>)` and `[@name](person:<id>)` and drawn as chips;
+  each node's screen lists the nodes whose body links it
+  ([ADR-0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)).
+- A page, a schedule or a to-do has Share in its header, and Export
+  (Markdown, PDF, HTML) and, in an organization, Publish in its `⋯`; a
+  PDF is the HTML export printed. Sharing a personal page puts a
   copy on the platform, and while the app runs it keeps each copy in
   step every 30 seconds and after a Cowork change: a recipient's edit
   is merged line by line into the page, theirs taking the lines both
@@ -622,8 +1210,47 @@ keyring, and calls the connectors' servers itself.
   `cowork-shares.json` beside the Cowork; the last share stopped
   deletes the copy
   ([ADR-0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)).
-- A page has Ask a bot in its header: the person picks a bot of this PC
-  and writes a question, and the page goes to the bot as a Markdown file
+- **A page's comments are conversations held to its words**
+  (`CoworkCommentService`,
+  [ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
+  An organization's page and one shared with the person keep them on
+  the platform. A personal page keeps them beside it, sealed under its
+  key in a file named by the page alone, deleted for good with the page;
+  every write of the body carries their places. Comments made before a page is shared stay on
+  the PC. While it is shared, new conversations begin on the copy and
+  the page answers both, this PC's own marked as not shared. A caller
+  reading, answering or changing a conversation of a personal page
+  states which of the two holds it, and one that does not, or states
+  what is not so, is refused: what this PC lacks is never taken to be
+  the copy's. The last share stopped takes the page from its recipients
+  first, then merges the copy's last body into the page, reads every
+  conversation on it, keeps them on the PC with their places carried to
+  its body, and only then deletes the copy, naming the comments'
+  revision; where a later step fails the copy and the sharing stay, for
+  the person to end again. What was read is set beside this PC's own
+  until the copy is gone, and then joins them comment by comment. The
+  app keeps which account shares each page and does nothing with its
+  copy as another. Each call about sharing or comments gives up after
+  30 seconds, and only work on the same page waits for it. A server
+  that answers no conversations keeps the copy. No comment wakes a bot.
+  A comment deleted on the PC leaves its ID, so that late words for it
+  are refused. Where the copy or the PC's own comments cannot be read,
+  the list answers the other and says which is missing; an account
+  without the copy adds its new comments on the PC. The app forgets a
+  share, or moves a damaged comments file aside without deleting it,
+  only when the person confirms. A copy no one reads takes no more of
+  the body.
+- **The shared comment screens draw them** over the app's own
+  `CommentPort`, which says of a conversation's side only what a list
+  answered. A page says what could not be read and, after its first
+  share, that earlier comments are not shared. An organization's page
+  is read again every 15 seconds, its live document telling of no
+  comment. A mention or a reply on a page of this PC is kept beside the
+  conversations and listed in the Inbox with the tasks' notices, and
+  pressing it, as one the platform sends, opens the conversation.
+- A page's command menu has Ask a bot, and the ⋯ of a page one may
+  only read has it instead: the person picks a bot of this PC and writes
+  a question, and the page goes to the bot as a Markdown file
   of their chat with it, which the rule table records as every send of
   that chat. A personal page goes to a personal bot alone. For an
   organization's page the app first asks the organization's server
@@ -652,7 +1279,8 @@ keyring, and calls the connectors' servers itself.
 
 A `.deb`, an `.rpm`, an Arch package and an AppImage for x86-64,
 built by `make -C garam-desktop package` from one `production` build
-of the core. CI runs it on a pull request that selects the app,
+of the core. CI runs it on every push to `dev`, on every promotion and on a
+pull request that changes more than documents and tests (ADR-0392),
 installs the `.deb` on the runner, the `.rpm` in a Fedora container and
 the Arch package in an Arch container, and uploads nothing. The files
 are not signed: these are pull-request test builds, while the `garam`
@@ -675,10 +1303,36 @@ a detached `.sig`, and a release without the key fails before it
 builds, so nothing unsigned reaches the storage
 ([ADR-0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)).
 No workflow attaches a package to a GitHub release.
+
+**A release tag is `vH.M.L`, and before it `vH.M.L-dev.N` or
+`vH.M.L-rc.N`** (`tooling/release-version.sh`, which refuses every
+other tag). Most releases raise L; M is raised only for a decisive,
+broad change to the product, and H where what exists is replaced. The
+package repositories take no pre-release above the highest release, so a
+system update stays on releases (`tooling/release-order.sh`), and
+`index.json` lists the highest version first
+([ADR-0443](./adr/0443-a-release-is-vh-m-l-most-releases-raise-l-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)).
 Files go under `garam/<version>/` marked immutable for a year, a file
 over 100 MB as a multipart upload, and `index.json` is written last with
 a one-minute lifetime
 ([ADR-0242](./adr/0242-a-release-upload-sends-a-large-file-as-multipart-and-marks-each-object-with-its-cache-lifetime.md)).
+Beside `index.json` and the repositories' listings below, the one path
+it replaces is the browser target's pin,
+`garam/browser/browser-pin.json` and its signature, which the same tag
+makes from `bot/browser/chrome-for-testing.json`,
+signs with the packages key and purges from the edge
+([ADR-0368](./adr/0368-the-browser-targets-pin-is-made-from-a-version-file-in-the-repository-signed-by-each-release-tag-and-is-the-one-path-the-release-storage-overwrites.md));
+the package installs the public key at `/usr/share/garam/packages-key.asc`.
+The tag also publishes, under `garam/<version>/`, what an app
+updates itself from, an archive of the programs and a signed
+`update.json` ([desktop-update.md](./desktop-update.md) §What is
+downloaded and what is checked).
+The same tag then publishes apt, dnf and pacman repositories under
+`garam/apt/`, `garam/rpm/` and `garam/arch/`, their listings signed with
+the packages key, so a PC registered once takes releases with its system
+update
+([ADR-0376](./adr/0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)).
+`tooling/repo-publish.sh` is authoritative for what each holds.
 
 - The `.deb`, the `.rpm` and the Arch package depend on GTK 4,
   WebKitGTK 6.0 and libsoup 3.
@@ -687,12 +1341,25 @@ a one-minute lifetime
   ([ADR-0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)).
   Arch has no recommends, so it is an optdepend there. No connector's
   package is built or recommended (ADR-0331).
+- They also recommend Noto's CJK fonts, an optdepend on Arch. The app
+  ships pdf.js's CMaps and no CJK font, so a PDF that embeds none of its
+  Chinese, Japanese or Korean letters is drawn with the computer's, and
+  is blank where it has none.
+- They recommend, the same way, GStreamer's good and libav plugins,
+  with which the web view plays the video of a Cowork file.
 - One package, `garam`, carries the app and the daemon together, built
   by `make package` at the repository root from the in-tree garam-bot
   module build, and replaces the separate packages, `garam-connector`
   included
   ([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md),
   ADR-0331).
+- The `garam` `.deb` attaches an AppArmor profile to
+  `/usr/bin/garam-desktop` that allows user namespaces and confines
+  nothing, so the app's WebKitGTK sandbox starts where AppArmor
+  restricts them
+  ([ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)).
+  `packaging/apparmor/garam-desktop` is authoritative for what it holds.
+  The separate `garam-desktop` `.deb` carries none.
 - The app looks for a newer version itself: `UpdateService.CheckUpdate`
   reads the release storage's `index.json` (ADR-0231), at
   `GARAM_RELEASES_URL` (default `https://dl.garam.sh/garam`), and
@@ -701,11 +1368,50 @@ a one-minute lifetime
   (`internal/app.Version`). A release is told of releases only, a
   release candidate of any later one, and a build without a release
   version, such as a development build, asks nothing. It sends only
-  the request for the list. A new version shows a bar with Download
-  (`GARAM_DOWNLOAD_URL`, default `https://garam.sh/download`) and how to check the package against the
-  fingerprint shown there; Settings › This PC › Advanced turns the check
-  off, kept in the webview's storage, and runs it on request. The bar
-  and Advanced read the one check the app makes.
+  the request for the list. A new version shows a notice with Download
+  (`GARAM_DOWNLOAD_URL`, default `https://garam.sh/download`) that says
+  the bots go on with their work. Settings › This PC ›
+  Advanced says the same version with how to check the package against
+  the fingerprint shown on that page, turns the check off, kept in the
+  webview's storage, and runs it on request. The notice and Advanced
+  read the one check the app makes. On a PC whose package
+  manager names one of garam's repositories, the running program being
+  the package's, both say to get the release through the system update
+  and offer no download (ADR-0376).
+- An app that the launcher started brings the version itself
+  (`internal/update`), from a repository's PC too, unless an
+  administrator turned that off. `UpdateService.PrepareUpdate` downloads
+  and checks it and lays it in the person's folder, with nothing on the
+  screen but a line in Advanced. Then the notice offers **Update** and
+  says whether the bots go on with their work, which ends only where the
+  egress gateway runs as the app's own process and a bot uses it. The
+  date it was signed is in Settings. A press changes the running app for
+  it on the same view (`ChangeService`, `internal/handover`). A version
+  that could not be brought is told of once, with why. Where the version
+  needs a newer system part, is signed by a key this PC knows as good no
+  more, or cannot run from the person's folder, both places say why and
+  offer the package. Where a version did not start and the one before
+  runs in its place, a notice says so and tries it again on request
+  (`WentBackFrom`, `TryAgain`).
+- What the app tells apart from a screen (a new version, a failure of
+  the whole app, a message a chat not on screen got, a change that can
+  be taken back) stands in one stack of notices, `Toaster` of the design
+  package: at the bottom right over whatever is there, at most three,
+  and one at the top of a narrow screen, so that nothing on the screen
+  moves for it. A failure, a new version and news told once (a
+  registration that ended, an organization that can see an inbox was
+  opened) stay until closed. A message and a change to take back leave by
+  themselves; their time stands still while a pointer or the focus is on
+  them, while they wait behind newer ones and while the window is hidden
+  or has no focus. A change to take back stands before newer notices. A
+  message is told only where the person has chat notifications on and its
+  chat is not on the screen, out of the read that counts the unread beside
+  Chat, so up to 30 seconds after it was written; a newer message of the
+  same bot gives its notice the whole time again. A choice that cannot be
+  read is taken as last read, and before any read nothing is told. A
+  failure of an input field or inside one screen is said beside it, and no
+  failure in both places
+  ([ADR-0425](./adr/0425-a-failure-of-the-whole-app-is-said-in-a-notice-and-one-of-a-field-or-a-screen-beside-it.md)).
 - Settings › This PC › Advanced also shows what the PC's daemon says of
   itself (`PlaceService.Daemon`): its release and how each workspace
   provider stands, or why it says nothing (down, this account not
@@ -715,11 +1421,34 @@ a one-minute lifetime
   unable to say, not as off). Advanced switches it after a confirmation
   that says it opens every file and address of the daemon's account to
   each bot and restarts the daemon, through `pkexec garam-bot
-  developer-mode on|off` under a polkit action of its own, which asks
+developer-mode on|off` under a polkit action of its own, which asks
   for the person's password (garam-bot ADR 0078). The app reads the
   daemon again after the restart and says so where it still runs in
   developer mode because `daemon.env` gives the flag.
-- Updates come from the package source or the AppImage's update
+- A web page opens a seat request with
+  `garam://inbox/seat/<organization>/<request id>`, which the packages
+  register. The app shows the Inbox, with the request selected where it
+  is one that waits for the person, and does nothing else; an address
+  of another shape does nothing. It
+  waits while a sign-in, a new bot or the first bot's screen is up, a
+  dialog is open, a typed field holds its text or the caret is in an
+  editor, and is dropped after 5 minutes. On Linux one app runs to a
+  session bus, unless the bus refuses it the name, and a later launch
+  hands over to it or, unanswered for 5 seconds, says so and ends
+  ([ADR-0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)).
+- In the `garam` package `/usr/bin/garam-desktop` is a launcher, which
+  starts the package's app at `/usr/lib/garam/garam-desktop` and goes
+  back to the version before where a new one fails twice in its first
+  ten minutes. The app tells it that its page is shown, that it ran its
+  time and that it was asked to end (`internal/launched`), and on a
+  version's first start begins its deliveries, automations, shares and
+  repairs only once the page is shown.
+- The daemon follows the app's version (`DaemonUpdate`), after a press
+  and at each start of the app.
+  [desktop-update.md](./desktop-update.md) §The button holds the design
+  ([ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
+- The `garam` package's updates come from the repositories of ADR-0376.
+  The separate `garam-desktop` AppImage's come from its update
   information, which names the repository's latest release and its
   `.zsync` file; a pre-release is not the latest. Flatpak, Snap and
   macOS are not built.
@@ -733,6 +1462,11 @@ account's places and bots are is the platform's.
 ## Not established
 
 - **Every part this page does not call built** (#2128).
+- **A bot's place in a Cowork page,** which
+  [ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)
+  decisions 8 to 10 set in part.
+- **An organization's Cowork against a running server,** which serves
+  the page family once it is on garam-server's default branch.
 - **What removes the instances of kind `pc` the earlier Connect
   dialog created.** Their records stay in their organizations until the
   platform removes them (#3017).
@@ -768,6 +1502,44 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)
+  — a web page opens a seat request by a garam address that only moves
+  the screen; the app is one to a session bus; accepted
+- [ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)
+  — Settings leads to the deletion of the account, and a person who is
+  gone is shown as "Former member" where the members were read
+- [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
+  — built: a bot's work has a name, steps and output in the chat, and a
+  stop of its own
+- [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
+  — the menu in two groups and every organization in one Inbox; every
+  organization in one chat list, and the mark on its faces; the core's
+  judgement of the mark and a task done by a bot of one's own are not
+  built
+- [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
+  — updating inside the app, not built
+- [ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
+  — the `.deb`'s AppArmor profile of the app
+- [ADR-0422](./adr/0422-the-panel-beside-a-chat-says-what-the-bot-made-in-it-opens-its-pages-and-settings-in-the-same-place-and-keeps-the-width-it-was-dragged-to.md)
+  — the panel beside a chat, what it lists and the width it keeps
+- [ADR-0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)
+  — the app opening on Chat, and an empty pane of one line and an
+  outlined button
+- [ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)
+  — a bot talked to in Chat alone, Bots as one table of every bot of
+  the space with where each runs, the chosen bots started or paused
+  together, and one profile opened from a row and from the Chat header
+- [ADR-0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
+  — empty panes of one line, the organization's home of today giving
+  way to Chat, screens changing at once and dialogs growing in, the
+  title and heading sizes, and the first bot made from its name
+- [ADR-0362](./adr/0362-the-desktop-shell-is-one-column-holding-the-space-a-search-and-a-tree-menu-whose-shown-menu-folds-its-list-out-and-an-organization-opens-on-its-home.md)
+  — the one column, the tree menu folding the shown menu's list out,
+  the desktop's four menus on top, the organization's home and the
+  palette
+- [ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
+  — the Cowork's column holds pins and pages alone, and where the rest
+  is reached from
 - [ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)
   — the space menus, Documents opened from Cowork's column, and the one
   Lucide icon set
@@ -793,6 +1565,9 @@ account's places and bots are is the platform's.
 - [ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md)
   — the Cowork screens: the node tree in the column, pins kept on the
   PC, the type picker and a drawer's four views
+- [ADR-0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md)
+  — a personal space's Cowork kept on this PC as sealed pages in files
+  named by ID, superseding ADR-0290
 - [ADR-0290](./adr/0290-a-personal-space-keeps-its-cowork-on-this-pc-as-markdown-node-files-in-the-organization-node-format.md)
   — a personal space's Cowork kept on this PC as markdown node files
   in the organization's node format
@@ -828,11 +1603,15 @@ account's places and bots are is the platform's.
 - [ADR-0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
   — the local hub, which supersedes decision 6 of ADR-0202 in part
 - [ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)
-  — the rail, the column, the tab bar and the chat dock
+  — the space as the core's organization; its rail, drill-down column
+  and dock superseded by ADR-0362, its tab bar by ADR-0404
 - [ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md)
-  — the You space's Chat, Inbox and Documents, and the tab keys
+  — the You space's Chat, Inbox and Documents
+- [ADR-0404](./adr/0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)
+  — one screen at a time, and what a screen left holds
 - [ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
-  — a bot's one chat beside its work and settings
+  — a bot's one chat; its screen beside the chat superseded by
+  ADR-0365
 - [ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)
   — an organization space's Chat and Documents, and the organization,
   scope and live dot the lists show
@@ -841,6 +1620,9 @@ account's places and bots are is the platform's.
 - [ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)
   — files, kind, duration, chain, maker counts and turn on the Store, and
   the hub-backed product and order screens removed
+- [ADR-0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md)
+  — every organization of the account is listed, and none is joined or
+  taken off on a PC
 - [ADR-0225](./adr/0225-a-pc-joins-an-organization-as-a-record-of-its-hub-and-shows-it-one-representative-bot.md)
   — joining an organization as a record of the hub, and the current
   organization the core keeps

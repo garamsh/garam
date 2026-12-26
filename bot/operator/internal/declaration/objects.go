@@ -51,9 +51,9 @@ type Objects interface {
 	// WriteTrustPolicy makes the cluster's TrustPolicy named default hold spec, creating it where the
 	// cluster holds none.
 	WriteTrustPolicy(ctx context.Context, spec connection.TrustPolicySpec) error
-	// Routes reads the cluster's model and API routes, mvmd's EgressRoutes, by name and never their key,
-	// and answers an error that is egressroute.ErrUnreadable where the connector may not list them or
-	// the cluster holds no definition of them (REP-15).
+	// Routes reads the cluster's model routes, its ModelProviders, by name and never their key, and
+	// answers an error that is modelprovider.ErrUnreadable where the connector may not list them or the
+	// cluster holds no definition of them (REP-15).
 	Routes(ctx context.Context) ([]connection.Route, error)
 	// Capabilities reads the capabilities the RuntimeClass named class announces in its annotation
 	// sandbox.garam.sh/capabilities (REP-16): each valid entry once, as announced, none where the

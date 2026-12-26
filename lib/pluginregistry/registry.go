@@ -23,11 +23,34 @@ import (
 	"oras.land/oras-go/v2/registry/remote/retry"
 )
 
-// The media types of a plugin artifact (mvmd ADR 0122 item 1).
+// The media types of a plugin artifact as MICA builds it (garamsh/mica lib/plugin).
 const (
-	ArtifactType    = "application/vnd.garam.mvmd.plugin.v1"
-	MediaTypeConfig = "application/vnd.garam.mvmd.plugin.config.v1+json"
+	ArtifactType    = "application/vnd.garam.mica.plugin.v1"
+	MediaTypeConfig = "application/vnd.garam.mica.plugin.config.v1+json"
 )
+
+// The media types mvmd built plugins under, which registries still hold. They are read and never
+// written.
+const (
+	legacyArtifactType    = "application/vnd.garam.mvmd.plugin.v1"
+	legacyMediaTypeConfig = "application/vnd.garam.mvmd.plugin.config.v1+json"
+)
+
+// isPlugin says whether the manifest is a plugin artifact under either set of names. Its config's
+// media type says which set, and an artifact type it names must be of the same one.
+func isPlugin(manifest ocispec.Manifest) bool {
+	var artifactType string
+	switch manifest.Config.MediaType {
+	case MediaTypeConfig:
+		artifactType = ArtifactType
+	case legacyMediaTypeConfig:
+		artifactType = legacyArtifactType
+	default:
+		return false
+	}
+
+	return manifest.ArtifactType == "" || manifest.ArtifactType == artifactType
+}
 
 // The bounds of one read, so a registry cannot make the reader hold more than a listing needs.
 const (
@@ -270,8 +293,7 @@ func (r *Registry) read(ctx context.Context, repo *remote.Repository, reference 
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		return Version{}, fmt.Errorf("decode the manifest of %s: %w", reference, err)
 	}
-	if manifest.Config.MediaType != MediaTypeConfig ||
-		(manifest.ArtifactType != "" && manifest.ArtifactType != ArtifactType) {
+	if !isPlugin(manifest) {
 		return Version{}, ErrNotPlugin
 	}
 	if manifest.Config.Size > maxConfig {

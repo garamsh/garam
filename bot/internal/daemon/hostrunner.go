@@ -62,6 +62,8 @@ type HostRunnerOptions struct {
 	InboxDir string
 	// MessagesDir holds each Bot's message records, one directory per Bot.
 	MessagesDir string
+	// LoginFolders is set where the place's Bots run on login folders (bot ADR 0109).
+	LoginFolders bool
 	// Output takes what the child writes to its stdout and stderr.
 	Output io.Writer
 	// Logger receives the child's starts and ends; slog.Default() where nil.
@@ -72,6 +74,9 @@ type HostRunnerOptions struct {
 	// ToolSockets is the host directory each workspace's tool sockets are made under, none where
 	// empty (ADR 0063).
 	ToolSockets string
+	// Screens and ScreenPeers are AccessOptions' of the same names.
+	Screens     *ScreenHub
+	ScreenPeers []int
 }
 
 // HostRunner keeps the place's one host child, "garam-bot run", running, and serves it interface 9
@@ -80,6 +85,9 @@ type HostRunner interface {
 	// Run serves the child and runs the host child, starting it again where it ends, until ctx
 	// ends. It returns once the child has ended and the server is closed.
 	Run(ctx context.Context)
+	// FinishToolCalls takes no new call of a Bot's tools and returns once those in hand have ended, or ctx has. A
+	// Bot's next call waits in its workspace for the next daemon.
+	FinishToolCalls(ctx context.Context)
 }
 
 type hostRunner struct {
@@ -115,7 +123,7 @@ func NewHostRunner(svc Service, opts HostRunnerOptions) (HostRunner, error) {
 	}
 	r.handler, err = NewHostingHandler(hosting)
 	if err == nil && len(opts.Workspaces) > 0 {
-		r.access, err = NewAccessServer(AccessOptions{Places: HostWorkspaces(svc), Workspaces: opts.Workspaces, ToolSockets: opts.ToolSockets, Origin: origin, Logger: opts.Logger})
+		r.access, err = NewAccessServer(AccessOptions{Places: HostWorkspaces(svc), Workspaces: opts.Workspaces, ToolSockets: opts.ToolSockets, Screens: opts.Screens, ScreenPeers: opts.ScreenPeers, Origin: origin, Logger: opts.Logger})
 		if err == nil {
 			// Both interfaces are one listener, apart by their paths.
 			mux := http.NewServeMux()
@@ -134,6 +142,12 @@ func NewHostRunner(svc Service, opts HostRunnerOptions) (HostRunner, error) {
 }
 
 func (r *hostRunner) file(name string) string { return filepath.Join(r.opts.Dir, name) }
+
+func (r *hostRunner) FinishToolCalls(ctx context.Context) {
+	if r.access != nil {
+		r.access.FinishToolCalls(ctx)
+	}
+}
 
 func (r *hostRunner) Run(ctx context.Context) {
 	// The server outlives ctx: a child that is stopping still reports to it.
@@ -215,6 +229,9 @@ func (r *hostRunner) runChild(ctx context.Context) error {
 		"--inbox-dir", r.opts.InboxDir,
 		"--messages-dir", r.opts.MessagesDir,
 		"--termination-log", r.file("termination-log")}
+	if r.opts.LoginFolders {
+		args = append(args, "--login-folders")
+	}
 	if r.access != nil {
 		args = append(args,
 			"--connector-url", r.origin,

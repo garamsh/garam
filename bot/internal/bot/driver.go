@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -20,6 +21,7 @@ import (
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/botsession"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -27,8 +29,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// sessionID is the one session the bot's process opens (ADR 0043 decision 7).
-const sessionID = "bot"
+// sessionID is the one session the bot's process opens.
+const sessionID = botsession.ID
 
 // The session's reasons, as the status names why no task runs.
 const (
@@ -71,6 +73,11 @@ type DriverConfig struct {
 	Records *MessageRecords
 	// Now is the clock a record's end is read from. Nil, it is time.Now.
 	Now func() time.Time
+	// Stops are the messages the place stopped (interface 9's STEPS-4). Nil, none is.
+	Stops *Stops
+	// Credentials answers the credentials the host holds now, which no step of a task may show. Nil,
+	// none is held.
+	Credentials func() []string
 	// Drain stops the driver taking messages while it is set. Nil, it never is. A Mailbox's last
 	// message done is not yet acknowledged while it is set (see Drain).
 	Drain *Drain
@@ -80,10 +87,17 @@ type DriverConfig struct {
 	// RetryWait is how long the driver waits for the daemon's answer when a task failed with nothing done
 	// that a second run could not repeat (ADR 0072). Zero, a failed task is not asked about.
 	RetryWait time.Duration
-	Sleep     func(ctx context.Context, d time.Duration) error
-	Logger    *slog.Logger
+	// LoginFolders is set where the place's Bots run on login folders (bot ADR 0109): the daemon then
+	// says in Records that it stops the workspace over its engine's login, and the driver keeps there that
+	// a task called a tool.
+	LoginFolders bool
+	Sleep        func(ctx context.Context, d time.Duration) error
+	Logger       *slog.Logger
 	// TracerProvider makes each task's span. Nil, it is the process's (otel.GetTracerProvider).
 	TracerProvider trace.TracerProvider
+	// Suggestions hands what a harness suggests the person says next to whoever gave the message, which
+	// its source does not answer itself. Nil, no message a daemon gave asks for one.
+	Suggestions func(ctx context.Context, message, text string) error
 }
 
 // EnvironmentSource answers the variables the task of the message whose identifier is message is
@@ -99,6 +113,10 @@ type EnvironmentSource interface {
 type FileSource interface {
 	Files(ctx context.Context, message string) ([]hosting.MessageFile, error)
 }
+
+// ErrMessageDone is a message whose task the place ended, which is given to no adapter again
+// (interface 9's ENV-4).
+var ErrMessageDone = errors.New("the message's task ended at the place")
 
 // ErrNoHome is a message's files that the place cannot put in a workspace, for the Bot has none
 // (interface 9's FILES-1).
@@ -129,7 +147,7 @@ type Driver struct {
 	// whether the adapter has its task on the connection this serve opened. ended holds the end of each
 	// task the session's events showed, so a task that ended before it was given, or while another
 	// was current, is not waited on. said holds the text of each task's message events, where Records
-	// keeps it. refused counts the refusals of the current message's task.
+	// keeps it or the source takes an answer. refused counts the refusals of the current message's task.
 	next    uint64
 	current *Message
 	given   bool
@@ -144,11 +162,46 @@ type Driver struct {
 	attempt  int
 	acted    map[string]bool
 	reported bool
+	// anew holds the runs whose conversation began anew, told the runs whose end the source was told, and
+	// carried those that ended in a session before with an end it was not told: garam may hand such a message
+	// out after another, in a session opened since.
+	anew, told, carried map[string]bool
+	// left is the run that ended last beside the current one: of those before it, the only one whose message may
+	// still come. recalled is set once a kept end was looked for of the current run.
+	left     string
+	recalled bool
+	// fresh is set where the session was opened anew and no task was given in it, and lost is what the
+	// current run had said in the session before.
+	fresh bool
+	lost  []string
+	// unused is set from when the session is opened anew until a task is given in it.
+	unused bool
+	// body is the session's spec as it is opened. found is set while a session that was there already may
+	// hold what is not read yet of the current message, and outgrown where it is of another spec: it is read
+	// to the end of what it runs, and then opened again under body.
+	body            []byte
+	found, outgrown bool
+	// reused is set where the current message's identifier may have been another's before, as a file's name in an
+	// inbox may, so what the session holds of that identifier is not the message's.
+	reused bool
+	// asked is set once the source was asked for the messages whose task a driver before began.
+	asked bool
+	// called is set once a run of the current message called a tool, in this session or one before.
+	called bool
+	// cutAt is when the current run was first seen to have failed in a workspace that is being stopped
+	// over its login, zero where it was not.
+	cutAt time.Time
 	// items are the workers and subagents the current run's harness runs, oldest first (interface 9's
 	// ITEM-2).
 	items []*runItem
+	// steps are the current run's, and stopped says that the adapter was asked to end it.
+	steps   runSteps
+	stopped bool
 	// span is the current message's task's span, ended with it.
 	span trace.Span
+	// suggestion is what the current run's harness suggests the person says next. It is held here until
+	// the message ends, and is written to no record, status or log line.
+	suggestion string
 
 	mu     sync.Mutex
 	status SessionStatus
@@ -204,6 +257,9 @@ func NewDriver(cfg DriverConfig) (*Driver, error) {
 		client: newAdapterClient(&redialer{dial: cfg.Place.Dial, sleep: cfg.Sleep}, cfg.Place.AdapterTokens),
 		ended:  map[string]agent.Outcome{},
 		said:   map[string][]string{},
+		acted:  map[string]bool{},
+		anew:   map[string]bool{},
+		told:   map[string]bool{},
 	}, nil
 }
 
@@ -225,13 +281,9 @@ var errNotReady = errors.New("the workspace is not ready")
 //     adapter that refuses both its tokens, as one restarted with an empty token directory does, has
 //     the workspace's tokens written again first.
 //
-// A task still in hand when ctx ends is reported cancelled.
+// A task still in hand when ctx ends is not reported ended: the workspace may run it on, and the Bot's next
+// Driver reads its events from the first and tells the end.
 func (d *Driver) Run(ctx context.Context) {
-	defer func() {
-		if d.current != nil {
-			d.cfg.Tasks.TaskEnded(TaskCancelled, nil)
-		}
-	}()
 	retry := backoff{}
 	for ctx.Err() == nil {
 		err := d.serve(ctx, retry.reset)
@@ -301,10 +353,25 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 		d.setReason(ReasonAdapterUnavailable)
 		return fmt.Errorf("the adapter of release %q writes no harness configuration, added in 0.9.0", info.SpecRelease)
 	}
+	// An adapter before 0.15.0 refuses the member (WIRE-1), and a confined Bot runs in no session that is
+	// not (CONF-1).
+	if d.cfg.Bot.Spec.Agent.Confined && !releaseAtLeast(info.SpecRelease, 0, 15) {
+		d.setReason(ReasonAdapterUnavailable)
+		return fmt.Errorf("the adapter of release %q confines no harness, added in 0.15.0", info.SpecRelease)
+	}
 	d.release = info.SpecRelease
 	space, ready := d.cfg.Place.Session()
 	if !ready {
 		d.setReason(ReasonWaitingForWorkspace)
+		return errNotReady
+	}
+	// With no model named and no login to use, the session would name none, which the adapter
+	// refuses (SES-1): it is not asked.
+	if space.Model.BaseURL == "" && !d.cfg.UserLogin {
+		if d.Status().Reason != ReasonAdapterUnavailable {
+			d.cfg.Logger.Warn("session not opened: the workspace names no model and there is no login to use")
+		}
+		d.setReason(ReasonAdapterUnavailable)
 		return errNotReady
 	}
 	if err := d.open(ctx, d.spec(space, info)); err != nil {
@@ -315,7 +382,10 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 	for {
 		if err := d.step(ctx, progressed); err != nil {
 			var unavailable *messageUnavailable
-			if ctx.Err() == nil && !errors.As(err, &unavailable) {
+			switch {
+			case errors.Is(err, errNotReady):
+				d.setReason(ReasonWaitingForWorkspace)
+			case ctx.Err() == nil && !errors.As(err, &unavailable):
 				d.setReason(ReasonAdapterUnavailable)
 			}
 			return err
@@ -339,8 +409,8 @@ func home(persona v1alpha1.Persona) *agent.Home {
 // file (WIRE-1), so its session is refused rather than run on the model gateway it knew. Where the
 // place gives a tool's trust, its file is named to an adapter of 0.3.0 or later, which knows the member
 // (TOOL-2, WIRE-1); an earlier one verifies against its system's roots. A tool at a socket is named to an adapter of 0.7.0 or later alone (TOOL-3).
-// A service the place does not hold unavailable is named to an adapter that answers it, with its
-// token file (SVC-2 of interfaces 1 and 2).
+// A service the place reaches by a route of its egress gateway is named to an adapter that answers it,
+// with the placeholder the place gave (SVC-1, SVC-2 of interfaces 1 and 2).
 func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec {
 	bot := d.cfg.Bot
 	spec := agent.SessionSpec{
@@ -352,6 +422,7 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 		// The Bot's home holds its whole definition, as its declaration states it, and the session
 		// carries no instructions of its own (HOME-1, ADR 0059 decision 4, ADR 0074).
 		spec.Home = home(bot.Spec.Persona)
+		spec.Confined = bot.Spec.Agent.Confined
 		spec.Instructions = ""
 	} else if soul := bot.Spec.Persona.Soul; soul != "" {
 		// An earlier adapter has no home to write the SOUL into, so its instructions begin with it
@@ -378,20 +449,23 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 		}
 		spec.Tools = append(spec.Tools, named)
 	}
-	if releaseAtLeast(info.SpecRelease, 0, 5) {
+	// A service is named without a token file from release 0.12.0 on (SVC-1); an earlier adapter
+	// would refuse the session or wait for a file, so its harness goes without the service.
+	if releaseAtLeast(info.SpecRelease, 0, 12) {
 		for _, s := range d.cfg.Place.Services() {
-			if slices.Contains(info.Services, s.Name) {
-				spec.Services = append(spec.Services, agent.Service{Name: s.Name, URL: s.Server, TokenFile: ServiceTokenPath(s.Name)})
+			// The place names the stand-in the workspace's client sends, or reaches the service by none:
+			// the runtime holds no other and writes no file for a service the place does not reach.
+			if placeholder := space.Services[s.Name]; placeholder != "" && slices.Contains(info.Services, s.Name) {
+				spec.Services = append(spec.Services, agent.Service{Name: s.Name, URL: s.Server, Placeholder: placeholder})
 			}
 		}
 	}
 	return spec
 }
 
-// open opens the session bot under spec. One the adapter holds under another spec, from an earlier
-// process or generation, is deleted and opened again. A session opened anew numbers its events from 1
-// and holds no task, so the current task is given to it again: after a workspace restart, a task runs
-// a second time.
+// open opens the session bot under spec. One the adapter holds already, from an earlier process or
+// connection, may run the current message's task or hold its end, which is read before the task is given
+// (catchUp). One of another spec is kept until then, and opened again under spec after.
 func (d *Driver) open(ctx context.Context, spec agent.SessionSpec) error {
 	// Without HTML escaping a string of the declaration's definition is at most twice its UTF-8 in
 	// the body, which keeps the spec under the adapter's 1 MiB (ADR 0074 decision 2).
@@ -401,37 +475,139 @@ func (d *Driver) open(ctx context.Context, spec agent.SessionSpec) error {
 	if err := encoder.Encode(spec); err != nil {
 		return err
 	}
-	body := bytes.TrimSuffix(encoded.Bytes(), []byte("\n"))
-	status, err := d.client.call(ctx, http.MethodPut, "sessions/"+sessionID, body, nil)
-	var refused *adapterRefusal
-	if errors.As(err, &refused) && refused.Code == agent.CodeConflict {
-		if _, err := d.client.call(ctx, http.MethodDelete, "sessions/"+sessionID, nil, nil); err != nil {
-			return err
-		}
-		status, err = d.client.call(ctx, http.MethodPut, "sessions/"+sessionID, body, nil)
-	}
-	if err != nil {
+	d.body = bytes.TrimSuffix(encoded.Bytes(), []byte("\n"))
+
+	return d.put(ctx)
+}
+
+// reopen deletes the session of another spec, which holds nothing of the current message, and opens it under
+// the Bot's.
+func (d *Driver) reopen(ctx context.Context) error {
+	if _, err := d.client.call(ctx, http.MethodDelete, "sessions/"+sessionID, nil, nil); err != nil {
 		return err
 	}
-	if status == http.StatusCreated {
-		d.next, d.ended, d.said, d.acted = 0, map[string]agent.Outcome{}, map[string][]string{}, map[string]bool{}
+
+	return d.put(ctx)
+}
+
+// put opens the session. One opened anew numbers its events from 1 and holds no task, so the current task is
+// given to it again: after a workspace restart, a task runs a second time.
+func (d *Driver) put(ctx context.Context) error {
+	status, err := d.client.call(ctx, http.MethodPut, "sessions/"+sessionID, d.body, nil)
+	var refused *adapterRefusal
+	d.outgrown = errors.As(err, &refused) && refused.Code == agent.CodeConflict
+	if err != nil && !d.outgrown {
+		return err
+	}
+	d.found = d.outgrown || status != http.StatusCreated
+	if !d.found {
+		d.fresh, d.unused, d.lost = true, true, d.said[d.run]
+		d.next = 0
+		if err := d.keepLeft(); err != nil {
+			d.cfg.Logger.Error("the end of a task that nobody was told of is not kept; a host started anew may run it again", "task", d.left, "error", err)
+		}
+		d.carry()
 		d.cfg.Logger.Info("session opened", "session", sessionID)
 	}
 	return nil
+}
+
+// carry drops what the session before showed of its tasks, but for each that ended and is not the current one:
+// where its end was not told, its message comes again and runs no second time.
+func (d *Driver) carry() {
+	d.carried = map[string]bool{}
+	for run := range d.ended {
+		if run != d.run && !d.told[run] {
+			d.carried[run] = true
+		}
+	}
+	gone := func(run string) bool { return !d.carried[run] }
+	maps.DeleteFunc(d.ended, func(run string, _ agent.Outcome) bool { return gone(run) })
+	maps.DeleteFunc(d.said, func(run string, _ []string) bool { return gone(run) })
+	for _, of := range []map[string]bool{d.acted, d.anew, d.told} {
+		maps.DeleteFunc(of, func(run string, _ bool) bool { return gone(run) })
+	}
+}
+
+// catchUp reads what the session, found there, holds: every event so far, and whether it runs the current
+// message's task, which is then as good as given. A session of another spec that runs none is opened again
+// once the current message's end was not in it.
+func (d *Driver) catchUp(ctx context.Context) error {
+	var session agent.Session
+	if _, err := d.client.call(ctx, http.MethodGet, "sessions/"+sessionID, nil, &session); err != nil {
+		return err
+	}
+	for {
+		before := d.next
+		if err := d.read(ctx, 0); err != nil {
+			return err
+		}
+		if d.next == before {
+			break
+		}
+	}
+	if session.State == agent.SessionWorking && session.Task == d.run {
+		d.given = true
+		d.noteGiven(false)
+	}
+	if _, ended := d.ended[d.run]; ended || session.State == agent.SessionWorking {
+		// Another spec's is looked at again once what it runs has ended.
+		d.found = d.outgrown
+		return nil
+	}
+	d.found = false
+	if d.outgrown {
+		return d.reopen(ctx)
+	}
+
+	return nil
+}
+
+// reopenUnused opens a session of another spec that was given no task anew, before a message waits for it.
+func (d *Driver) reopenUnused(ctx context.Context) error {
+	var session agent.Session
+	if _, err := d.client.call(ctx, http.MethodGet, "sessions/"+sessionID, nil, &session); err != nil {
+		return err
+	}
+	if _, next, err := d.client.events(ctx, sessionID, 0, 0); err != nil || next > 0 || session.State == agent.SessionWorking {
+		return err
+	}
+
+	return d.reopen(ctx)
 }
 
 // step takes the next message where none is current, gives its task where the adapter does not have
 // it, and reads the session's events once, holding up to MaxWait for one.
 func (d *Driver) step(ctx context.Context, progressed func()) error {
 	if d.current == nil {
+		if d.outgrown {
+			if err := d.reopenUnused(ctx); err != nil {
+				return err
+			}
+		}
 		m, err := d.take(ctx)
 		if err != nil {
 			return err
 		}
-		if done, err := d.kept(ctx, m); err != nil || done {
+		attempt, done, err := d.kept(ctx, m)
+		if err != nil || done {
 			return err
 		}
-		d.current, d.given, d.refused, d.run = &m, false, 0, m.ID
+		if d.reused && d.cfg.Records != nil {
+			if err := d.cfg.Records.dropEnd(m.ID); err != nil {
+				return err
+			}
+		}
+		d.recalled = false
+		d.current, d.given, d.refused, d.run, d.attempt = &m, false, 0, m.ID, attempt
+		if attempt > 0 {
+			d.run = taskRun(m.ID, attempt)
+		}
+		if d.reused && d.carried[d.run] {
+			delete(d.ended, d.run)
+			delete(d.said, d.run)
+			delete(d.acted, d.run)
+		}
 		d.span = d.startTask(ctx, m)
 		// The message's identifier names the task of the Bot's tool calls (interface 9's TASK-1).
 		message := ""
@@ -444,12 +620,48 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 			return d.finish(ctx, OutcomeRejected)
 		}
 	}
+	if !d.recalled {
+		if err := d.recall(); err != nil {
+			return err
+		}
+	}
+	if d.found && d.reused {
+		d.found = false
+		if d.outgrown {
+			if err := d.reopen(ctx); err != nil {
+				return err
+			}
+		}
+	}
+	stops := d.cfg.Stops.next()
+	if d.steps.redactor == nil && (d.found || d.given) {
+		d.knowEnvironment(ctx)
+	}
+	if _, ended := d.ended[d.run]; d.found && !ended {
+		if err := d.catchUp(ctx); err != nil {
+			return err
+		}
+	}
+	if d.fresh {
+		if ended, err := d.cutShort(ctx); err != nil || ended {
+			return err
+		}
+		d.fresh = false
+	}
 	if outcome, ok := d.ended[d.run]; ok {
 		// The session ended the task before: given by an earlier process, or ended while another
 		// task was current.
-		return d.finish(ctx, outcome)
+		if cut, err := d.cutByLogin(ctx, outcome); err != nil || cut {
+			return err
+		}
+		return d.settle(ctx, outcome)
 	}
-	if !d.given {
+	// A stopped message is never begun (STEPS-4).
+	stop := d.cfg.Stops.has(d.current.ID)
+	if stop && !d.given {
+		return d.finish(ctx, agent.OutcomeStopped)
+	}
+	if !d.given && !d.outgrown {
 		if err := d.give(ctx); err != nil {
 			var refused *adapterRefusal
 			if !errors.As(err, &refused) || refused.Code != agent.CodeBusy {
@@ -465,34 +677,241 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		}
 	}
 	d.setState(agent.SessionWorking)
-	events, next, err := d.client.events(ctx, sessionID, d.next, agent.MaxWait)
+	before := d.next
+	if stop && !d.stopped {
+		held, err := d.stopTask(ctx)
+		if err != nil {
+			return err
+		}
+		if !held {
+			return d.finish(ctx, agent.OutcomeStopped)
+		}
+		d.stopped = true
+	}
+	if d.stopped {
+		stops = nil
+	}
+	if err := d.readUntilStopped(ctx, stops, agent.MaxWait); err != nil {
+		return err
+	}
+	if d.next > before {
+		progressed()
+	}
+	if outcome, ok := d.ended[d.run]; ok && d.given {
+		if cut, err := d.cutByLogin(ctx, outcome); err != nil || cut {
+			return err
+		}
+		return d.settle(ctx, outcome)
+	}
+	return nil
+}
+
+// recall notes the end of the current message's task that a workspace of before kept as it ended, so that the
+// task is not run again.
+func (d *Driver) recall() error {
+	if _, known := d.ended[d.run]; !known && d.cfg.Records != nil {
+		events, err := d.cfg.Records.EndOf(d.run)
+		if err != nil {
+			return err
+		}
+		d.note(events)
+	}
+	d.recalled = true
+
+	return nil
+}
+
+// keepLeft keeps the end of the run left on disk: its session is gone, and this host may end before its message
+// comes.
+func (d *Driver) keepLeft() error {
+	run := d.left
+	if run == "" || run == d.run || d.told[run] || d.cfg.Records == nil {
+		return nil
+	}
+	var events []agent.Event
+	if text := cut(strings.Join(d.said[run], "\n\n")); text != "" {
+		events = append(events, agent.Event{Task: run, Type: agent.EventMessage, Text: text})
+	}
+	if d.anew[run] {
+		events = append(events, agent.Event{Task: run, Type: agent.EventConversationStarted})
+	}
+	if d.acted[run] {
+		events = append(events, agent.Event{Task: run, Type: agent.EventToolCall})
+	}
+	if _, err := d.cfg.Records.KeepEnd(append(events, agent.Event{Task: run, Type: agent.EventTaskDone, Outcome: d.ended[run]})); err != nil {
+		return err
+	}
+	d.left = ""
+
+	return nil
+}
+
+// read reads the session's events after the last one read, holding up to wait seconds for one.
+func (d *Driver) read(ctx context.Context, wait int) error {
+	events, next, err := d.client.events(ctx, sessionID, d.next, wait)
 	if err != nil {
 		return err
 	}
 	d.next = next
-	if len(events) > 0 {
-		progressed()
+	if d.steps.redactor != nil && d.cfg.Credentials != nil && len(events) > 0 {
+		d.steps.know(d.cfg.Credentials())
 	}
+	d.note(events)
+
+	return nil
+}
+
+// note keeps what events tell: what each task said, whether it called a tool, and its end.
+func (d *Driver) note(events []agent.Event) {
+	d.noteActed(events)
 	for _, event := range events {
 		d.cfg.Logger.Info("event", "task", event.Task, "type", event.Type)
 		// A subagent's words are its own, not the task's answer (interface 2's SUB-1).
-		if event.Type == agent.EventMessage && d.cfg.Records != nil && event.Parent == "" {
-			d.said[event.Task] = append(d.said[event.Task], event.Text)
+		if event.Type == agent.EventMessage && d.keepsSaid() && event.Parent == "" {
+			// A long message comes as several events, and is one (interface 2's STEP-3).
+			if said := d.said[event.Task]; event.Continued && len(said) > 0 {
+				said[len(said)-1] += event.Text
+			} else {
+				d.said[event.Task] = append(said, event.Text)
+			}
 		}
 		if event.Task == d.run {
 			d.trackItem(event)
+			d.trackStep(event)
+			if event.Type == agent.EventUsage && event.Usage != nil {
+				d.cfg.Tasks.Usage(*event.Usage)
+			}
+			if event.Type == agent.EventSuggestion {
+				d.suggestion = event.Text
+			}
+		}
+		if event.Type == agent.EventConversationStarted {
+			d.anew[event.Task] = true
 		}
 		if event.Type == agent.EventToolCall || event.Type == agent.EventToolResult {
 			d.acted[event.Task] = true
 		}
 		if event.Type == agent.EventTaskDone {
 			d.ended[event.Task] = event.Outcome
+			if event.Task != d.run {
+				d.left = event.Task
+			}
+			if event.Outcome == agent.OutcomeFailed {
+				d.cfg.Logger.Warn("task failed", "task", event.Task, "reason", failureReason(event.Reason))
+			}
 		}
 	}
-	if outcome, ok := d.ended[d.run]; ok && d.given {
-		return d.settle(ctx, outcome)
+}
+
+// noteActed keeps that the current message called a tool, at its first call, and on disk for a later
+// host too. A record that cannot be written stops no task.
+func (d *Driver) noteActed(events []agent.Event) {
+	if d.called || !slices.ContainsFunc(events, func(e agent.Event) bool {
+		return e.Task == d.run && (e.Type == agent.EventToolCall || e.Type == agent.EventToolResult)
+	}) {
+		return
 	}
-	return nil
+	d.called = true
+	if !d.watchesLogin() {
+		return
+	}
+	if err := d.cfg.Records.Acted(d.current.ID); err != nil {
+		d.cfg.Logger.Error("that a task called a tool was not kept; a host started anew may run it again where its login ends", "task", d.current.ID, "error", err)
+	}
+}
+
+// watchesLogin reports whether the daemon may stop the current message's run over its engine's login.
+func (d *Driver) watchesLogin() bool {
+	return d.cfg.LoginFolders && d.cfg.Records != nil && ValidTaskID(d.current.ID)
+}
+
+// loginStopWait is how long a failed run waits for the end of a workspace that the daemon said it stops.
+// Past it the workspace was not stopped after all, and the failure is the run's own.
+const loginStopWait = time.Minute
+
+// cutByLogin answers whether the current run failed because the daemon stops the workspace over the
+// engine's login: the engine ends with the workspace, and its adapter reports a failure before it does.
+// A run that called a tool ends there. For one that called none it answers errNotReady until the
+// session of the workspace's next start, where the task is given again.
+func (d *Driver) cutByLogin(ctx context.Context, outcome agent.Outcome) (bool, error) {
+	if outcome != agent.OutcomeFailed {
+		return false, nil
+	}
+	stopped, acted, err := d.loginStopped()
+	if err != nil || !stopped {
+		return false, err
+	}
+	if acted {
+		return true, d.endByLogin(ctx, d.said[d.run])
+	}
+	if d.cutAt.IsZero() {
+		d.cutAt = d.cfg.Now()
+	}
+	if d.cfg.Now().Sub(d.cutAt) >= loginStopWait {
+		return false, d.cfg.Records.LoginStopSeen()
+	}
+	return false, errNotReady
+}
+
+// cutShort ends the current message in a session opened anew where its run called a tool before the
+// daemon stopped the workspace over the engine's login: run again, it would do that twice (bot ADR
+// 0109). It answers whether it did. A run that called none is given again, once the login is there, also
+// where it failed as its workspace ended. One that completed before is no such run.
+func (d *Driver) cutShort(ctx context.Context) (bool, error) {
+	if err := d.recall(); err != nil {
+		return false, err
+	}
+	outcome, ended := d.ended[d.run]
+	if ended && outcome != agent.OutcomeFailed {
+		return false, nil
+	}
+	stopped, acted, err := d.loginStopped()
+	if err != nil || !stopped {
+		return false, err
+	}
+	d.cutAt = time.Time{}
+	if acted {
+		if ended {
+			d.lost = d.said[d.run]
+		}
+		return true, d.endByLogin(ctx, d.lost)
+	}
+	if ended {
+		if err := d.cfg.Records.dropEnd(d.current.ID); err != nil {
+			return false, err
+		}
+		delete(d.ended, d.run)
+		delete(d.said, d.run)
+	}
+	return false, d.cfg.Records.LoginStopSeen()
+}
+
+func (d *Driver) loginStopped() (stopped, acted bool, err error) {
+	if !d.watchesLogin() {
+		return false, false, nil
+	}
+	stopped, acted, err = d.cfg.Records.CutShort(d.current.ID)
+	return stopped, acted || d.called, err
+}
+
+// endByLogin ends the current message as one its engine's login cut short, having said said.
+func (d *Driver) endByLogin(ctx context.Context, said []string) error {
+	d.cfg.Logger.Warn("task stopped with its engine's login after it called a tool; not run again", "task", d.current.ID)
+	if err := d.cfg.Records.EndedByLogin(d.current.ID); err != nil {
+		return err
+	}
+	d.said[d.run] = said
+	if err := d.finish(ctx, agent.OutcomeFailed); err != nil {
+		return err
+	}
+	return d.cfg.Records.LoginStopSeen()
+}
+
+// keepsSaid answers whether the text of a task's message events is kept: where Records keeps it, or
+// where the source takes a task's answer (ADR 0105).
+func (d *Driver) keepsSaid() bool {
+	_, answers := d.cfg.Messages.(Answerer)
+	return d.cfg.Records != nil || answers
 }
 
 // retryPoll is how often the driver reads the record for the daemon's answer to a failed task.
@@ -513,6 +932,10 @@ func (d *Driver) settle(ctx context.Context, outcome agent.Outcome) error {
 		if again {
 			return nil
 		}
+		// A message stopped while its retry was awaited ends as stopped, not as the run before did.
+		if d.cfg.Stops.has(d.current.ID) {
+			outcome = agent.OutcomeStopped
+		}
 	}
 	return d.finish(ctx, outcome)
 }
@@ -529,6 +952,7 @@ func (d *Driver) askAgain(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	d.endItems()
+	d.endSteps()
 	d.cfg.Tasks.TaskEnded(TaskFailed, nil)
 	d.reported = true
 	deadline := d.cfg.Now().Add(d.cfg.RetryWait)
@@ -537,11 +961,16 @@ func (d *Driver) askAgain(ctx context.Context) (bool, error) {
 		if err != nil {
 			return false, err
 		}
+		// A stop ends the wait (STEPS-4).
+		if d.cfg.Stops.has(m.ID) {
+			return false, nil
+		}
 		if record.Retry == RetryRun {
-			d.attempt++
+			d.attempt = record.Attempt
 			d.cfg.Logger.Info("task failed at an account; run again", "task", m.ID, "attempt", d.attempt)
-			d.run = taskRun(m.ID, d.attempt)
+			d.run, d.suggestion = taskRun(m.ID, d.attempt), ""
 			d.given, d.refused, d.reported = false, 0, false
+			d.steps, d.stopped = runSteps{}, false
 			d.cfg.Tasks.TaskStarted(summaryOf(m), m.ID)
 			return true, nil
 		}
@@ -553,6 +982,10 @@ func (d *Driver) askAgain(ctx context.Context) (bool, error) {
 		}
 	}
 }
+
+// confinedConversation is the one conversation of a confined Bot's tasks. The Bot's workspace is its own,
+// so the name tells nothing apart there and is no secret.
+const confinedConversation = "confined-conversation"
 
 // taskRun is the adapter's identifier of the attempt-th run again of the message id's task, of at most
 // 128 characters like any task's.
@@ -595,6 +1028,14 @@ func filesNote(files []hosting.MessageFile) string {
 // rejects the message likewise, rather than run the task on another model.
 func (d *Driver) give(ctx context.Context) error {
 	task := agent.TaskRequest{ID: d.run, Input: d.current.Content.input()}
+	// Only a chat turn, and every task of a confined Bot (CONF-1), is of a conversation. An adapter before 0.13.0 refuses the member (WIRE-1), so its
+	// turns are each a conversation of their own, as they were.
+	if turn, ok := d.current.Content.(Chat); ok && releaseAtLeast(d.release, 0, 13) {
+		task.Conversation = turn.Conversation
+	}
+	if d.cfg.Bot.Spec.Agent.Confined {
+		task.Conversation = confinedConversation
+	}
 	if releaseAtLeast(d.release, 0, 9) {
 		// Under a home the identifier is also the task's worktree and branch (HOME-3), so one that
 		// is no safe name is rejected as one TASK-1 does not admit is.
@@ -605,15 +1046,23 @@ func (d *Driver) give(ctx context.Context) error {
 	}
 	if d.cfg.Environments != nil && ValidTaskID(d.current.ID) {
 		env, err := d.cfg.Environments.Environment(ctx, d.current.ID)
+		if errors.Is(err, ErrMessageDone) {
+			// The place ended it, or was asked to forget it, while it waited here.
+			d.cfg.Logger.Info("message ended at the place; dropped", "task", d.current.ID)
+			return d.finish(ctx, agent.OutcomeStopped)
+		}
 		if err != nil {
 			d.setReason(ReasonSourceUnavailable)
 			return &messageUnavailable{what: "environment", err: err}
 		}
+		d.know(env)
 		if len(env) > 0 && !releaseAtLeast(d.release, 0, 8) {
 			d.cfg.Logger.Warn("the adapter takes no task environment, added in 0.8.0; message rejected", "task", d.current.ID)
 			return d.finish(ctx, OutcomeRejected)
 		}
 		task.Environment = env
+	} else {
+		d.know(nil)
 	}
 	if d.cfg.Files != nil && ValidTaskID(d.current.ID) {
 		put, err := d.cfg.Files.Files(ctx, d.current.ID)
@@ -637,12 +1086,37 @@ func (d *Driver) give(ctx context.Context) error {
 		}
 		task.Model = model
 	}
+	// An adapter before 0.18.0 refuses the member (WIRE-1), and gives no suggestion.
+	if releaseAtLeast(d.release, 0, 18) {
+		var err error
+		if task.Suggest, err = d.asksSuggestion(); err != nil {
+			return err
+		}
+	}
 	body, err := json.Marshal(task)
 	if err != nil {
 		return err
 	}
 	_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
 	var refused *adapterRefusal
+	if errors.As(err, &refused) && refused.Code == agent.CodeConflict && releaseAtLeast(d.release, 0, 18) {
+		// An earlier process may have given the turn with the other answer to whether it asks for a
+		// suggestion, which is nothing else of the turn.
+		task.Suggest = !task.Suggest
+		if body, err = json.Marshal(task); err != nil {
+			return err
+		}
+		_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
+	}
+	if errors.As(err, &refused) && refused.Code == agent.CodeConflict && task.Conversation != "" {
+		// The adapter may hold the turn as an earlier process gave it, before garam or that process named
+		// conversations: it is the same turn, whose end is waited for as any other's.
+		task.Conversation, task.Suggest = "", false
+		if body, err = json.Marshal(task); err != nil {
+			return err
+		}
+		_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
+	}
 	if errors.As(err, &refused) && (refused.Code == agent.CodeInvalid || refused.Code == agent.CodeConflict) {
 		d.refused++
 		if d.refused >= maxAttempts {
@@ -654,8 +1128,138 @@ func (d *Driver) give(ctx context.Context) error {
 		return err
 	}
 	d.given = true
+	d.noteGiven(d.unused)
+	d.unused = false
 	d.cfg.Logger.Info("task given", "task", d.current.ID)
 	return nil
+}
+
+// noteGiven keeps that the adapter has the current run, anew where its session held no task before. A record
+// that cannot be written stops no task.
+func (d *Driver) noteGiven(anew bool) {
+	if d.cfg.Records == nil || !ValidTaskID(d.current.ID) {
+		return
+	}
+	if err := d.cfg.Records.Gave(d.current.ID, d.run, anew); err != nil {
+		d.cfg.Logger.Error("that a task was given was not kept; its message may not say that it runs again", "task", d.current.ID, "error", err)
+	}
+}
+
+// know has the current run's steps reported, with the task's environment env and the host's
+// credentials taken out of them.
+func (d *Driver) know(env map[string]string) {
+	values := slices.Collect(maps.Values(env))
+	if d.cfg.Credentials != nil {
+		values = append(values, d.cfg.Credentials()...)
+	}
+	d.steps.know(values)
+}
+
+// knowEnvironment reads the environment of a run given before this driver, whose steps are reported
+// only once it is known.
+func (d *Driver) knowEnvironment(ctx context.Context) {
+	if d.cfg.Environments == nil || !ValidTaskID(d.current.ID) {
+		d.know(nil)
+		return
+	}
+	env, err := d.cfg.Environments.Environment(ctx, d.current.ID)
+	if err != nil {
+		d.cfg.Logger.Warn("the task's environment is not read; its steps are not reported", "task", d.current.ID, "error", err)
+		return
+	}
+	d.know(env)
+}
+
+// ErrKeepsNoConversation is an adapter that continues no conversation, so holds none to forget.
+var ErrKeepsNoConversation = errors.New("the adapter keeps no conversation, added in 0.13.0")
+
+// ForgetConversation has the Bot's workspace remove what it holds of the conversation garam named, its
+// records and its worktree (interface 2's CONV-3). The adapter refuses it while a task runs, so a caller
+// tries again. The error carries nothing of what was said.
+func (d *Driver) ForgetConversation(ctx context.Context, conversation string) error {
+	if err := agent.CheckConversation(conversation); err != nil {
+		return err
+	}
+	var info agent.Info
+	if _, err := d.client.call(ctx, http.MethodGet, "info", nil, &info); err != nil {
+		return err
+	}
+	if !releaseAtLeast(info.SpecRelease, 0, 13) {
+		return ErrKeepsNoConversation
+	}
+	if _, err := d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/conversations/"+conversation+"/forget", nil, nil); err != nil || d.cfg.Records == nil {
+		return err
+	}
+
+	// Which conversation a kept end is of is not kept. The session shows the last task's still, whose workspace
+	// may keep it once more.
+	last, err := d.lastEnded(ctx)
+	if err != nil {
+		return err
+	}
+
+	return d.cfg.Records.ForgetEnds(last)
+}
+
+// lastEnded is the run the session ended last, empty for none.
+func (d *Driver) lastEnded(ctx context.Context) (string, error) {
+	last := ""
+	for after := uint64(0); ; {
+		events, next, err := d.client.events(ctx, sessionID, after, 0)
+		if err != nil {
+			return "", err
+		}
+		for _, e := range events {
+			if e.Type == agent.EventTaskDone {
+				last = e.Task
+			}
+		}
+		if next <= after {
+			return last, nil
+		}
+		after = next
+	}
+}
+
+// giver is a source that gives a message by its identifier, as an inbox does.
+type giver interface {
+	Give(id string) (Message, bool, error)
+}
+
+// begun is a message whose task a driver before began and that has no end yet, which goes on before any other
+// begins. While the drain is set it is the one to resume alone.
+func (d *Driver) begun() (Message, bool, error) {
+	source, ok := d.cfg.Messages.(giver)
+	if !ok || d.asked {
+		return Message{}, false, nil
+	}
+	var ids []string
+	resume := d.cfg.Drain.resumes()
+	switch {
+	case resume != "":
+		ids = []string{resume}
+	case d.cfg.Drain.takesNew() && d.cfg.Records != nil:
+		ids = d.cfg.Records.Unfinished()
+	}
+	for _, id := range ids {
+		m, held, err := source.Give(id)
+		if err != nil || held {
+			return m, held, err
+		}
+	}
+	d.asked = true
+	if resume != "" {
+		d.cfg.Drain.finished(resume)
+		d.unheld(resume)
+	}
+
+	return Message{}, false, nil
+}
+
+// unheld ends the task in hand of another driver whose message the source does not give again.
+func (d *Driver) unheld(message string) {
+	d.cfg.Logger.Warn("the message of the task in hand is not given again; its task is over", "task", message)
+	d.cfg.Tasks.TaskEnded(TaskCancelled, nil)
 }
 
 // take answers the source's next message, waiting while the drain is set. While the source fails it is polled again after a back-off
@@ -664,7 +1268,10 @@ func (d *Driver) give(ctx context.Context) error {
 func (d *Driver) take(ctx context.Context) (Message, error) {
 	d.setState(agent.SessionIdle)
 	for {
-		m, err := d.cfg.Drain.next(ctx, d.cfg.Messages)
+		m, held, err := d.begun()
+		if err == nil && !held {
+			m, err = d.cfg.Drain.next(ctx, d.cfg.Messages, d.unheld)
+		}
 		if err == nil {
 			d.source.reset()
 			d.setReason("")
@@ -690,6 +1297,8 @@ func (d *Driver) take(ctx context.Context) (Message, error) {
 // finish records the current message's end and acknowledges it to the source.
 func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	m := *d.current
+	// Before the record says the task is done, so a client that reads it done finds the suggestion.
+	d.handSuggestion(ctx, m, outcome)
 	if err := d.keep(m.ID, outcome); err != nil {
 		return err
 	}
@@ -708,18 +1317,69 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	}
 	d.status.State = agent.SessionIdle
 	d.mu.Unlock()
+	if answerer, ok := d.cfg.Messages.(Answerer); ok {
+		m.renewed, m.stopped = d.anew[d.run], d.cfg.Stops.has(m.ID)
+		if err := answerer.Answer(ctx, m, outcome, strings.Join(d.said[d.run], "\n\n")); err != nil {
+			d.cfg.Logger.Error("message not answered", "task", m.ID, "error", err)
+		}
+	}
 	if err := d.cfg.Messages.Done(ctx, m, outcome); err != nil {
 		d.cfg.Logger.Error("message not acknowledged", "task", m.ID, "error", err)
 	}
+	d.cfg.Drain.finished(m.ID)
 	if !d.reported {
 		d.endItems()
+		d.endSteps()
 		d.cfg.Tasks.TaskEnded(taskOutcome(outcome), nil)
 	}
 	delete(d.said, d.run)
 	delete(d.acted, d.run)
+	delete(d.anew, d.run)
+	d.told[d.run] = true
 	endTask(d.span, outcome)
 	d.current, d.span, d.given, d.refused, d.run, d.attempt, d.reported = nil, nil, false, 0, "", 0, false
+	d.called, d.cutAt, d.suggestion = false, time.Time{}, ""
+	d.steps, d.stopped = runSteps{}, false
 	return nil
+}
+
+// suggestionTaker is a source that posts the suggestion of its own message's task with the answer, and
+// answers whether m is one of its own.
+type suggestionTaker interface {
+	suggested(m Message, text string) bool
+}
+
+// asksSuggestion reports whether the current message asks for a suggestion: its source says so, or, for
+// a message a daemon gave, the message's record does.
+func (d *Driver) asksSuggestion() (bool, error) {
+	if d.current.suggest || d.cfg.Records == nil || d.cfg.Suggestions == nil || !ValidTaskID(d.current.ID) {
+		return d.current.suggest, nil
+	}
+	record, err := d.cfg.Records.Get(d.current.ID)
+	if errors.Is(err, ErrNoMessage) {
+		return false, nil
+	}
+	return record.Suggest, err
+}
+
+// handSuggestion hands on the suggestion of a completed task, to the source that answers the message or
+// to whoever gave it. One that cannot be handed on is dropped: nothing waits for it.
+func (d *Driver) handSuggestion(ctx context.Context, m Message, outcome agent.Outcome) {
+	text := d.suggestion
+	d.suggestion = ""
+	// An adapter is not trusted to hold to SUGG-1's bounds.
+	if outcome != agent.OutcomeCompleted || !agent.ShowableSuggestion(text) {
+		return
+	}
+	if taker, ok := d.cfg.Messages.(suggestionTaker); ok && taker.suggested(m, text) {
+		return
+	}
+	if d.cfg.Suggestions == nil {
+		return
+	}
+	if err := d.cfg.Suggestions(ctx, m.ID, text); err != nil {
+		d.cfg.Logger.Warn("the next-message suggestion was not handed on", "task", m.ID, "error", err)
+	}
 }
 
 // tracerName names the spans the driver makes.
@@ -763,22 +1423,24 @@ func (d *Driver) keep(id string, outcome agent.Outcome) error {
 }
 
 // kept acknowledges a message whose record is already done, one an earlier process ended and did not
-// acknowledge, and answers whether it was one.
-func (d *Driver) kept(ctx context.Context, m Message) (bool, error) {
+// acknowledge, and answers whether it was one, and otherwise how often its task was run again.
+func (d *Driver) kept(ctx context.Context, m Message) (attempt int, done bool, err error) {
+	_, d.reused = d.cfg.Messages.(giver)
 	if d.cfg.Records == nil || !taskID.MatchString(m.ID) {
-		return false, nil
+		return 0, false, nil
 	}
 	record, err := d.cfg.Records.Get(m.ID)
+	d.reused = d.reused && errors.Is(err, ErrNoMessage)
 	if errors.Is(err, ErrNoMessage) || (err == nil && record.Outcome == "") {
-		return false, nil
+		return record.Attempt, false, nil
 	}
 	if err != nil {
-		return false, err
+		return 0, false, err
 	}
 	if err := d.cfg.Messages.Done(ctx, m, record.Outcome); err != nil {
 		d.cfg.Logger.Error("message not acknowledged", "task", m.ID, "error", err)
 	}
-	return true, nil
+	return 0, true, nil
 }
 
 // releaseAtLeast answers whether release, a SpecRelease of the form major.minor.patch, is

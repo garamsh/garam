@@ -14,13 +14,49 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as place$0 from "../place/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * Auto answers whether a bot goes on with another account at a usage
+ * limit (ACCT-11), and nothing where the place has no such switch.
+ */
+export function Auto(): $CancellablePromise<boolean | null> {
+    return $Call.ByID(4070929531);
+}
+
+/**
+ * Follow has the bot run on the account in use, after its current task,
+ * whatever accounts it was kept to.
+ */
+export function Follow(bot: string): $CancellablePromise<void> {
+    return $Call.ByID(3323260937, bot);
+}
+
+/**
+ * LeftRecords reads the folders that records of runs before the login
+ * folders stayed in (ACCT-8), none where the place says of none.
+ */
+export function LeftRecords(harness: string): $CancellablePromise<place$0.LeftRecords[] | null> {
+    return $Call.ByID(248059973, harness);
+}
 
 /**
  * List reads harness's accounts.
  */
 export function List(harness: string): $CancellablePromise<$models.AccountsAnswer> {
     return $Call.ByID(3805893076, harness);
+}
+
+/**
+ * OpenLeftRecords opens each folder that records of harness's earlier
+ * runs stayed in. The page names no folder, so it can open these alone.
+ */
+export function OpenLeftRecords(harness: string): $CancellablePromise<void> {
+    return $Call.ByID(1941575653, harness);
 }
 
 /**
@@ -42,4 +78,18 @@ export function Remove(harness: string, id: string): $CancellablePromise<$models
  */
 export function Rename(harness: string, id: string, label: string): $CancellablePromise<$models.AccountsAnswer> {
     return $Call.ByID(776100494, harness, id, label);
+}
+
+/**
+ * SetAuto sets what Auto answers.
+ */
+export function SetAuto(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2663579267, on);
+}
+
+/**
+ * Use has harness's bots run on the account id (ACCT-10).
+ */
+export function Use(harness: string, id: string): $CancellablePromise<$models.AccountsAnswer> {
+    return $Call.ByID(2273661991, harness, id);
 }

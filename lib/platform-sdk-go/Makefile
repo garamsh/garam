@@ -2,8 +2,9 @@
 # generated from api/openapi.yaml (ADR-0132, ADR-0334), and, in its
 # `machine` package, of the machine API from api/machine.yaml.
 # Its verbs are every module's (#1661); `make -C lib/platform-sdk-go ci`
-# is its gate. garam-cli's tests call the browser client; the machine
-# client's own test sits in machine/.
+# is its gate. garam-cli's tests call the browser client, and what its
+# types carry is tested here; the machine client's own test sits in
+# machine/.
 
 include ../../tooling/make/go.mk
 

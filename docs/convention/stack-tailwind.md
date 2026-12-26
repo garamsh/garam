@@ -14,6 +14,7 @@ below that names no version holds for it.
 - Composition: inline utilities first
 - `@apply` and `@utility`: when each earns its keep
 - Theme tokens via `@theme`
+- Size steps
 - Common idioms
 
 ## Core principle
@@ -129,6 +130,28 @@ Use as `bg-brand-500`, `font-display`, `rounded-card`. Hardcoded hex or
 px in markup is a smell — extract it. Tailwind's own `--tw-*` variables
 sit behind that surface and are an implementation detail; reference your
 tokens, never those.
+
+## Size steps
+
+A size is a step of the scale, so that screens line up with each other
+and grow together. A design value between two steps takes the nearest.
+
+- Text takes one of 12, 13, 14, 15, 16, 18, 22 and 26px, through its
+  text utility and never an arbitrary value. The number in a badge is
+  the one exception.
+- Padding, margin and gap are multiples of 4px, with 2px and 6px where
+  space is tight. An offset that lines text up under an element of a
+  fixed size is that element's size and the gap, whatever that comes to.
+- Corners are 4px (small things), 8px (buttons and rows), 12px (cards
+  and popovers), 16px (dialogs) or full.
+- Buttons and rows are 32, 36, 40 or 44px high.
+- Text size, line height, padding, gap and height are in rem; borders,
+  shadows and lines of 1 to 3px are in px.
+- Larger text moves no column aside. The left column starts at 300px
+  and the panel at 400px, toasts are 360px, a conversation is at most
+  736px and the middle fills the rest.
+- No `vw`, save the `clamp` of an introduction page's title. A part
+  that changes with its room uses a container query.
 
 ## Common idioms
 

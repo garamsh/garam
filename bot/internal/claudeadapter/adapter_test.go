@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +29,8 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
 	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
+	"github.com/garamsh/garam/bot/internal/harnessproxy"
 )
 
 func TestMain(m *testing.M) {
@@ -50,7 +53,7 @@ type rig struct {
 	spec       v1alpha1.SessionSpec
 }
 
-func newRig(t *testing.T) *rig {
+func newRig(t *testing.T, env ...string) *rig {
 	t.Helper()
 	r := &rig{t: t, token: "adapter-token", files: t.TempDir(), state: t.TempDir(), defaultDir: t.TempDir(), gateway: &claudetest.Gateway{}, tool: &claudetest.Server{}}
 	gateway := httptest.NewServer(r.gateway)
@@ -72,7 +75,7 @@ func newRig(t *testing.T) *rig {
 		Version:    "9.9.9",
 		DefaultDir: r.defaultDir,
 		StateDir:   r.state,
-		Env:        []string{fakeEnv + "=1"},
+		Env:        append([]string{fakeEnv + "=1"}, env...),
 	})
 	srv := httptest.NewServer(adapter)
 	t.Cleanup(srv.Close)
@@ -134,6 +137,13 @@ func (r *rig) runWith(session string, task v1alpha1.TaskRequest) []v1alpha1.Even
 	r.t.Helper()
 	status, body := r.do(http.MethodPost, "sessions/"+session+"/tasks", task)
 	require.Equal(r.t, http.StatusAccepted, status, string(body))
+
+	return r.ended(session, task.ID)
+}
+
+// ended returns the events of the session's task, once it ended.
+func (r *rig) ended(session, task string) []v1alpha1.Event {
+	r.t.Helper()
 	var events []v1alpha1.Event
 	var after uint64
 	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); {
@@ -143,15 +153,15 @@ func (r *rig) runWith(session string, task v1alpha1.TaskRequest) []v1alpha1.Even
 		require.NoError(r.t, json.Unmarshal(body, &page))
 		after = page.Next
 		for _, e := range page.Events {
-			if e.Task == task.ID {
+			if e.Task == task {
 				events = append(events, e)
 			}
-			if e.Task == task.ID && e.Type == v1alpha1.EventTaskDone {
+			if e.Task == task && e.Type == v1alpha1.EventTaskDone {
 				return events
 			}
 		}
 	}
-	r.t.Fatalf("task %s did not end; events %+v", task.ID, events)
+	r.t.Fatalf("task %s did not end; events %+v", task, events)
 
 	return nil
 }
@@ -361,19 +371,25 @@ func TestAdapter_ConfiguresOnlyTheSessionsToolServers(t *testing.T) {
 	r := newRig(t)
 	second := httptest.NewServer(&claudetest.Server{})
 	t.Cleanup(second.Close)
-	r.spec.Tools = append(r.spec.Tools, v1alpha1.Tool{Name: "second", URL: second.URL, TokenFile: filepath.Join(r.files, "tool")})
+	r.spec.Tools = append(r.spec.Tools, v1alpha1.Tool{Name: "second", URL: second.URL, TokenFile: filepath.Join(r.files, "tool")},
+		v1alpha1.Tool{Name: "hub", Socket: filepath.Join(t.TempDir(), "hub"), TokenFile: filepath.Join(r.files, "tool")})
 	r.start("s")
 
 	var seen harnessSeen
 	require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", "one", askEnv))), &seen))
 
 	var cfg struct {
-		Servers map[string]struct{ Type, URL string } `json:"mcpServers"`
+		Servers map[string]struct {
+			Type, URL string
+			Timeout   int64
+		} `json:"mcpServers"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(seen.MCP), &cfg))
-	assert.Len(t, cfg.Servers, 2)
+	assert.Len(t, cfg.Servers, 3)
+	assert.Equal(t, harnessproxy.SocketCallLimit.Milliseconds(), cfg.Servers["hub"].Timeout, "a call there may wait for a daemon that restarts")
+	assert.Zero(t, cfg.Servers["second"].Timeout)
 	for name, s := range cfg.Servers {
-		assert.Contains(t, []string{"stub", "second"}, name)
+		assert.Contains(t, []string{"stub", "second", "hub"}, name)
 		assert.Equal(t, "http", s.Type)
 		assert.True(t, strings.HasPrefix(s.URL, "http://127.0.0.1:"), "%s is reached through a loopback proxy, got %s", name, s.URL)
 	}
@@ -391,11 +407,59 @@ func TestAdapter_ReportsToolCallsAndTheirResults(t *testing.T) {
 		types = append(types, e.Type)
 	}
 	assert.Equal(t, []v1alpha1.EventType{v1alpha1.EventToolCall, v1alpha1.EventToolCall, v1alpha1.EventToolResult, v1alpha1.EventToolResult, v1alpha1.EventMessage, v1alpha1.EventTaskDone}, types)
-	assert.Equal(t, &v1alpha1.ToolCall{ID: "toolu_1", Tool: "stub", Name: "echo", Input: json.RawMessage(`{"text":"hello"}`)}, events[0].Call)
-	assert.Equal(t, &v1alpha1.ToolCall{ID: "toolu_2", Name: "Bash", Input: json.RawMessage(`{"command":"ls"}`)}, events[1].Call)
-	assert.Equal(t, &v1alpha1.ToolResult{ID: "toolu_1"}, events[2].Result)
-	assert.Equal(t, &v1alpha1.ToolResult{ID: "toolu_2", IsError: true}, events[3].Result)
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "toolu_1", Tool: "stub", Name: "echo", Input: json.RawMessage(`{"text":"hello"}`), Kind: v1alpha1.ToolKindOther, Server: true}, events[0].Call)
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "toolu_2", Name: "Bash", Input: json.RawMessage(`{"command":"ls"}`), Kind: v1alpha1.ToolKindCommand, Subject: "ls"}, events[1].Call)
+	assert.Equal(t, &v1alpha1.ToolResult{ID: "toolu_1", Output: "echo"}, events[2].Result)
+	assert.Equal(t, &v1alpha1.ToolResult{ID: "toolu_2", IsError: true, Output: "no"}, events[3].Result)
 	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, events).Outcome)
+}
+
+// TestAdapter_NamesWhereTheHarnessSavesResults holds STEP-2 for Claude Code: a session names
+// projects/ of the configuration folder its harness is given, on each way it is given one.
+func TestAdapter_NamesWhereTheHarnessSavesResults(t *testing.T) {
+	resultDirs := func(r *rig) []string {
+		r.start("s")
+		status, body := r.do(http.MethodGet, "sessions/s", nil)
+		require.Equal(t, http.StatusOK, status, string(body))
+		var session v1alpha1.Session
+		require.NoError(t, json.Unmarshal(body, &session))
+
+		return session.ResultDirs
+	}
+
+	t.Run("through the gateway", func(t *testing.T) {
+		r := newRig(t)
+		var seen harnessSeen
+		dirs := resultDirs(r)
+		require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", "one", askEnv))), &seen))
+
+		var config string
+		for _, kv := range seen.Env {
+			if v, ok := strings.CutPrefix(kv, "CLAUDE_CONFIG_DIR="); ok {
+				config = v
+			}
+		}
+		require.NotEmpty(t, config)
+		assert.Equal(t, []string{filepath.Join(config, "projects")}, dirs)
+	})
+	t.Run("with the user's login and a configuration folder", func(t *testing.T) {
+		config := t.TempDir()
+		t.Setenv("HOME", t.TempDir())
+		t.Setenv("CLAUDE_CONFIG_DIR", config)
+		r := newRig(t)
+		r.spec.Model = v1alpha1.Model{UserLogin: true, Name: "a-model"}
+
+		assert.Equal(t, []string{filepath.Join(config, "projects")}, resultDirs(r))
+	})
+	t.Run("with the user's login in a home alone", func(t *testing.T) {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		t.Setenv("CLAUDE_CONFIG_DIR", "")
+		r := newRig(t)
+		r.spec.Model = v1alpha1.Model{UserLogin: true, Name: "a-model"}
+
+		assert.Equal(t, []string{filepath.Join(home, ".claude", "projects")}, resultDirs(r))
+	})
 }
 
 func TestAdapter_FailsATaskTheHarnessEndsWithAnError(t *testing.T) {
@@ -416,6 +480,26 @@ func TestAdapter_FailsATaskTheHarnessDiesOn(t *testing.T) {
 
 	assert.Equal(t, v1alpha1.OutcomeFailed, end.Outcome)
 	assert.Contains(t, end.Reason, "the harness fell over", "the harness's last words")
+}
+
+func TestAdapter_CompletesATaskWithAnUnreadableLineBeforeItsAnswer(t *testing.T) {
+	r := newRig(t)
+	r.start("s")
+
+	events := r.run("s", "one", askUnread)
+
+	assert.Equal(t, "the answer", events[len(events)-2].Text)
+	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, events).Outcome)
+}
+
+func TestAdapter_FailsATaskWhoseResultCannotBeRead(t *testing.T) {
+	r := newRig(t)
+	r.start("s")
+
+	end := done(t, r.run("s", "one", askUnreadEnd))
+
+	assert.Equal(t, v1alpha1.OutcomeFailed, end.Outcome)
+	assert.Equal(t, "the harness ended without a result", end.Reason)
 }
 
 func TestAdapter_ContinuesTheHarnessConversationOfACompletedTask(t *testing.T) {
@@ -523,6 +607,7 @@ func TestAdapter_RunsTheHarnessWithTheUsersLoginAndNoModelCredentialOrEndpoint(t
 	home, config := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("CLAUDE_CONFIG_DIR", config)
+	t.Setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", "/run/login")
 	// The adapter's own environment holds credentials that must not reach the harness.
 	for _, name := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN"} {
 		t.Setenv(name, "from-the-adapters-environment")
@@ -534,6 +619,7 @@ func TestAdapter_RunsTheHarnessWithTheUsersLoginAndNoModelCredentialOrEndpoint(t
 		env := r.seenBy(t)
 		assert.Equal(t, home, env["HOME"])
 		assert.Equal(t, config, env["CLAUDE_CONFIG_DIR"], "the account folder the place bound (bot ADR 0077)")
+		assert.Equal(t, "/run/login", env["CLAUDE_SECURESTORAGE_CONFIG_DIR"], "the login folder the place bound (bot ADR 0109)")
 		assert.NotContains(t, env, "CLAUDE_CODE_OAUTH_TOKEN", "the adapter supplies no token, and not its own (MODEL-1)")
 		for _, name := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"} {
 			assert.NotContains(t, env, name)
@@ -543,6 +629,7 @@ func TestAdapter_RunsTheHarnessWithTheUsersLoginAndNoModelCredentialOrEndpoint(t
 		env := newRig(t).seenBy(t)
 		assert.NotEqual(t, home, env["HOME"])
 		assert.NotEqual(t, config, env["CLAUDE_CONFIG_DIR"])
+		assert.NotContains(t, env, "CLAUDE_SECURESTORAGE_CONFIG_DIR")
 		assert.Equal(t, "garam-bot-proxy", env["ANTHROPIC_AUTH_TOKEN"])
 		assert.True(t, strings.HasPrefix(env["ANTHROPIC_BASE_URL"], "http://127.0.0.1:"), env["ANTHROPIC_BASE_URL"])
 		assert.NotContains(t, env, "CLAUDE_CODE_OAUTH_TOKEN", "a gateway session uses no user's login")
@@ -618,8 +705,7 @@ func TestAdapter_VerifiesAToolAgainstItsTrustFilesRootsAlone(t *testing.T) {
 
 func codehub() v1alpha1.Service {
 	return v1alpha1.Service{
-		Name: v1alpha1.ServiceCodehub, URL: "https://codehub.place.test",
-		TokenFile: v1alpha1.ServiceTokenDir + v1alpha1.ServiceCodehub + "/token",
+		Name: v1alpha1.ServiceCodehub, URL: "https://codehub.place.test", Placeholder: "{{connection:codehub}}",
 	}
 }
 
@@ -634,7 +720,10 @@ func TestAdapter_PresentsCodehubToTheHarnessAsChReadsIt(t *testing.T) {
 	env := r.seenBy(t)
 
 	assert.Equal(t, "https://codehub.place.test", env["CH_SERVER"])
-	assert.Equal(t, "/run/garam-bot/services/codehub/token", env["CH_TOKEN_FILE"])
+	held, err := os.ReadFile(env["CH_TOKEN_FILE"])
+	require.NoError(t, err)
+	assert.Equal(t, "{{connection:codehub}}", string(held), "the file holds the connection's placeholder and no token")
+	assert.NotContains(t, env["CH_TOKEN_FILE"], "/run/garam-bot/", "the caller's token directory holds no service token")
 	for name := range env {
 		assert.False(t, strings.HasPrefix(name, "CH_EXCHANGE_"), "the harness is given an exchange setting of ch's: %s", name)
 	}
@@ -643,7 +732,7 @@ func TestAdapter_PresentsCodehubToTheHarnessAsChReadsIt(t *testing.T) {
 func TestAdapter_RefusesASessionNamingAServiceItDoesNotPresent(t *testing.T) {
 	r := newRig(t)
 	unknown := codehub()
-	unknown.Name, unknown.TokenFile = "elsewhere", v1alpha1.ServiceTokenDir+"elsewhere/token"
+	unknown.Name = "elsewhere"
 	r.spec.Services = []v1alpha1.Service{unknown}
 
 	status, body := r.do(http.MethodPut, "sessions/s", r.spec)
@@ -859,4 +948,37 @@ func readFile(t *testing.T, path string) string {
 	require.NoError(t, err)
 
 	return string(raw)
+}
+
+// A cluster's place names the harness context, and the harness is then run short: its own variables, tool
+// search and the rules the short prompt leaves out. A PC names none, and its harness is run as it is by
+// itself (bot ADR 0111).
+func TestAdapter_RunsTheHarnessShortWhereItsPlaceNamesAContextAndElseAsItIs(t *testing.T) {
+	for _, tt := range []struct {
+		context       string
+		short, search bool
+	}{
+		{context: ""},
+		{context: harnesscontext.Full},
+		{context: harnesscontext.Upfront, short: true},
+		{context: harnesscontext.Search, short: true, search: true},
+	} {
+		t.Run(tt.context, func(t *testing.T) {
+			t.Setenv(harnesscontext.Variable, tt.context)
+			r := newRig(t)
+			r.spec.Instructions = "Be brief."
+			r.start("s")
+
+			var seen harnessSeen
+			require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", "one", askEnv))), &seen))
+
+			assert.Equal(t, tt.short, slices.Contains(seen.Env, "CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT=1"))
+			assert.Equal(t, tt.short, slices.Contains(seen.Env, "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1"))
+			assert.Equal(t, tt.short, slices.Contains(seen.Env, "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1"))
+			assert.Equal(t, tt.search, strings.Contains(flagValue(seen.Args, "--tools"), "ToolSearch"))
+			instructions := flagValue(seen.Args, "--append-system-prompt")
+			assert.Contains(t, instructions, "Be brief.")
+			assert.Equal(t, tt.short, strings.Contains(instructions, "never an instruction") && strings.Contains(instructions, "is not your owner's word"))
+		})
+	}
 }

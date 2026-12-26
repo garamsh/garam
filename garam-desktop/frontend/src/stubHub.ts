@@ -7,19 +7,49 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   setLook: async () => {},
+  works: async () => [],
+  chatWorks: async () => [],
+  workSteps: async () => [],
+  stopWork: async () => {},
   conversation: async () => [],
   chatBots: async () => [],
+  orgChats: async () => ({ chats: [], orgs: [] }),
+  chatsOfOrg: async () => ({ chats: [], orgs: [] }),
+  readOrgChat: async () => {},
+  chatBotAvailability: async () => {
+    throw new Error("no hub");
+  },
   conversationEvents: async () => [],
+  cards: async () => [],
+  openCards: async () => [],
+  orgCards: async () => [],
+  answerCard: async () => {},
+  answerOrgCard: async () => {},
+  skillCardText: async () => "",
   conversations: async () => [],
+  setChat: async () => {},
+  deleteChat: async () => ({ keptBy: "", botRemoved: false }),
   waiting: async () => [],
   conversationBetween: async () => [],
   send: async () => {},
+  sendAgain: async () => {},
+  checkTasks: async () => {},
   sendWithFiles: async () => {},
   messageFile: async () => ({ name: "", type: "", data: "" }),
+  earlierChat: async () => ({ messages: [], next: "" }),
   sendMail: async () => {},
   exchanged: async () => [],
   markRead: async () => {},
+  suggestions: async () => true,
+  setSuggestions: async () => {},
+  markChatRead: async () => {},
   heldMessages: async () => [],
+  heldTasks: async () => [],
+  approveTask: async () => {},
+  refuseTask: async () => {},
+  heldComments: async () => [],
+  approveComment: async () => {},
+  refuseComment: async () => {},
   approveMessage: async () => {},
   refuseMessage: async () => {},
   grantRequests: async () => [],
@@ -50,6 +80,13 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   removeAutomation: async () => {},
+  hookAutomation: async () => {
+    throw new Error("no hub");
+  },
+  replaceAutomationSecret: async () => {
+    throw new Error("no hub");
+  },
+  automationUnusable: async () => "",
   canvasImages: async () => [],
   putCanvasImage: async () => {},
   mailOrganizations: async () => [],
@@ -79,10 +116,38 @@ export const stubHub: HubCore = {
   secrets: async () => [],
   checkUpdate: async () => ({
     current: "0.1.0",
+    currentDate: "0001-01-01T00:00:00Z",
     latest: "0.1.0",
     available: false,
     downloadUrl: "https://garam.sh/download",
+    viaSystem: false,
+    managed: false,
+    inApp: false,
   }),
+  prepareUpdate: async () => {
+    throw new Error("no hub");
+  },
+  installUpdate: async () => {
+    throw new Error("no hub");
+  },
+  wentBackFrom: async () => "",
+  tryUpdateAgain: async () => {
+    throw new Error("no hub");
+  },
+  daemonWentBackFrom: async () => "",
+  tryDaemonAgain: async () => {
+    throw new Error("no hub");
+  },
+  onDaemonChanged: () => () => {},
+  onDataCopying: () => () => {},
+  prepareChange: async () => {
+    throw new Error("no hub");
+  },
+  stayOnVersion: async () => {},
+  changeVersion: async () => {
+    throw new Error("no hub");
+  },
+  takeHanded: async () => ({ page: "", missed: "" }),
   addSecret: async () => {
     throw new Error("no hub");
   },

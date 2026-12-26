@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "기술 문서 쓰기"
+  en: "Technical documentation"
+summary:
+  ko: "README, 운영 절차, API 안내 같은 기술 문서를 읽는 사람에 맞춰 씁니다"
+  en: "Writes and maintains READMEs, runbooks and API notes for the people who read them"
+categories: [docs, development]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: engineering/skills/documentation
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

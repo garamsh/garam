@@ -28,9 +28,9 @@ func confine(writable []string, egress string, socketDirs []string) error {
 	if len(socketDirs) > 0 {
 		rules = append(rules, landlock.RODirs(socketDirs...).WithResolveUnix())
 	}
-	if err := landlock.V9.BestEffort().RestrictPaths(rules...); err != nil {
-		return err
-	}
+	// One ruleset for both: Linux 7.0 refuses every move between two directories, with EXDEV, to a
+	// process that is under a ruleset of the scopes alone too.
+	both := landlock.Config{HandledAccessFS: landlock.V9.HandledAccessFS, Scoped: landlock.V9.Scoped}
 
-	return landlock.V9.BestEffort().RestrictScoped()
+	return both.BestEffort().Restrict(rules...)
 }

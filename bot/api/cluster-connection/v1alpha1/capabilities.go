@@ -9,7 +9,7 @@ import (
 )
 
 // AnnotationCapabilities is the RuntimeClass annotation a cluster's sandbox implementation announces its
-// capabilities in (garamsh/sandbox-capabilities, capabilities.md §Announcement).
+// capabilities in (specs/sandbox-capabilities, capabilities.md §Announcement).
 const AnnotationCapabilities = "sandbox.garam.sh/capabilities"
 
 // MaxCapabilitiesPerReport is REP-16's bound on the entries of a report's capabilities.
@@ -30,8 +30,8 @@ type Capability struct {
 // String is the entry as an announcement and a report write it.
 func (c Capability) String() string { return c.Name + "/v" + strconv.Itoa(c.Version) }
 
-// known is what garam understands of each capability it names: the versions of garamsh/sandbox-capabilities
-// v1.0.0-rc.2. A capability or a version not here is not turned on.
+// known is what garam understands of each capability it names: the versions of specs/sandbox-capabilities
+// 1.0.0-rc.8. A capability or a version not here is not turned on.
 var known = map[string][]int{
 	"node-api":         {1},
 	"suspend-memory":   {1},
@@ -42,6 +42,7 @@ var known = map[string][]int{
 	"display":          {1},
 	"grow-disk":        {1},
 	"egress":           {1},
+	"internet-egress":  {1},
 	"trust-policy":     {1},
 	// multi-container: a workspace Pod holds several containers, and the node API takes a container
 	// to act in (the node API's `container` query).

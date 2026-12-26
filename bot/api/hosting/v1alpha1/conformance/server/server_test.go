@@ -64,6 +64,12 @@ func TestServer(t *testing.T) {
 		{"TASK-4/a repeated report changes nothing, and a new task cancels the one in hand", taskRepeated},
 		{"TASK-5/a task its host's end cut short is cancelled", taskCutShort},
 		{"ITEM-1/an item is taken, a body that is not an item is refused, and another host's bot is unknown_bot", itemTaken},
+		{"USAGE-1/a usage report is taken, a body that is none is refused, and another host's bot is unknown_bot", usageTaken},
+		{"STEPS-1/a report of the task in hand is kept for its message, and a bad one or another host's bot is refused", stepsTaken},
+		{"STEPS-2/an ended step changes no more, and the task's end cancels a running one", stepsEnded},
+		{"STEPS-2/a task keeps 200 steps and 256 KiB of output, running steps among them", stepsBounded},
+		{"STEPS-3/a report is answered watched while the message's steps are read", stepsWatched},
+		{"STEPS-4/a stopped message whose task began is named in its Bot's assignment", stepsStopped},
 		{"ENV-1/a message's environment is answered to its bot alone, and {} for one the place holds none for", environmentAnswered},
 		{"ENV-1/an environment of a bot not assigned to the instance is unknown_bot, and a bad identifier invalid", environmentRefused},
 		{"ENV-2/a refusal and a report carry no value of an environment", environmentNotInRefusal},
@@ -556,6 +562,31 @@ func itemTaken(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, h.item(t, "mira", "t-1", "i-1", v1alpha1.Item{Summary: "Subagent", Outcome: "done"}).status)
 }
 
+func usageTaken(t *testing.T) {
+	h, other := newHost(t), newHost(t)
+	h.assign(t, "mira")
+	other.assign(t, "zora")
+	require.Equal(t, http.StatusNoContent, h.task(t, "mira", "t-1", v1alpha1.Task{Summary: "review"}).status)
+	used := 42.0
+	report := v1alpha1.Usage{Limits: []v1alpha1.UsageLimit{{Window: "fiveHour", Percent: &used}}}
+	for label, body := range map[string]any{
+		"not JSON":          []byte("usage"),
+		"nothing said":      map[string]any{},
+		"no window":         map[string]any{"limits": []any{map[string]any{"percent": 1}}},
+		"a part over all":   map[string]any{"limits": []any{map[string]any{"window": "week", "percent": 101}}},
+		"an unknown member": map[string]any{"limits": []any{map[string]any{"window": "week", "percent": 1}}, "account": "me"},
+	} {
+		refused := h.usage(t, "mira", "t-1", body)
+		assert.Equal(t, http.StatusBadRequest, refused.status, "%s: %s", label, refused.raw)
+		assert.Equal(t, v1alpha1.CodeInvalid, refused.code, label)
+	}
+	refused := h.usage(t, "zora", "t-1", report)
+	assert.Equal(t, http.StatusForbidden, refused.status, "another host's bot: %s", refused.raw)
+	assert.Equal(t, v1alpha1.CodeUnknownBot, refused.code)
+	// Control: the host's own bot's report is taken.
+	assert.Equal(t, http.StatusNoContent, h.usage(t, "mira", "t-1", report).status)
+}
+
 func taskUnassigned(t *testing.T) {
 	h, other := newHost(t), newHost(t)
 	h.assign(t, "mira")
@@ -611,15 +642,23 @@ func drainMarked(t *testing.T) {
 	h := newHost(t)
 	h.assign(t, "mira")
 	h.assign(t, "zora")
-	require.Equal(t, http.StatusNoContent, h.task(t, "mira", "t-1", v1alpha1.Task{Summary: "review"}).status)
+	require.Equal(t, http.StatusNoContent, h.task(t, "mira", "t-1", v1alpha1.Task{Summary: "review", Message: "m-1"}).status)
 	before := h.current(t)
 	assert.Equal(t, map[string]bool{"mira": false, "zora": false}, drains(t, before), "control: nothing drains yet")
+	resumes := func(a v1alpha1.Assignment) (messages []string) {
+		for _, assigned := range a.Bots {
+			messages = append(messages, assigned.Resume)
+		}
+		return messages
+	}
+	assert.Equal(t, []string{"", ""}, resumes(before))
 	answers := h.held(t, before.Cursor, 50)
 	run(t, "stop-after-current", h.instance, "mira")
 	a := within(t, answers, 5*time.Second)
 	require.Equal(t, http.StatusOK, a.status, a.raw)
 	marked := assignmentOf(t, a.answered)
 	assert.Equal(t, map[string]bool{"mira": true, "zora": false}, drains(t, marked), "the stopping Bot alone drains, and stays")
+	assert.Equal(t, []string{"m-1", ""}, resumes(marked), "DRAIN-3: the message its stop waits for")
 	run(t, "start", h.instance, "mira")
 	cleared := h.current(t)
 	assert.NotEqual(t, marked.Cursor, cleared.Cursor)

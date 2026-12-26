@@ -12,7 +12,8 @@ import (
 const MaxHeld = 10000
 
 // Buffer holds the events taken until a report garam accepted carried them (REP-14). It is the
-// declarations domain's Usage.
+// declarations domain's Usage. It remembers the source and id of the last MaxHeld events accepted, so one
+// the gateway posts again is not reported again.
 type Buffer struct {
 	changed chan struct{}
 
@@ -20,8 +21,9 @@ type Buffer struct {
 	seq     int64
 	held    []heldEvent
 	dropped int
-	// seen holds the source and id of each event held, so one posted again is held once.
-	seen map[eventKey]bool
+	// seen holds the source and id of each event held or in accepted, so one posted again is left out.
+	seen     map[eventKey]bool
+	accepted []eventKey
 }
 
 type heldEvent struct {
@@ -39,7 +41,7 @@ func NewBuffer() *Buffer {
 }
 
 // Hold takes events, oldest first, dropping the oldest held past MaxHeld. An event held already, by its
-// source and id, is not held again.
+// source and id, or accepted already, is not held again.
 func (b *Buffer) Hold(events []connection.UsageEvent) {
 	if len(events) == 0 {
 		return
@@ -89,8 +91,14 @@ func (b *Buffer) Taken(mark declaration.UsageMark) {
 	defer b.mu.Unlock()
 	i := 0
 	for i < len(b.held) && b.held[i].seq <= mark.Through {
-		delete(b.seen, eventKey{b.held[i].event.Source, b.held[i].event.ID})
+		b.accepted = append(b.accepted, eventKey{b.held[i].event.Source, b.held[i].event.ID})
 		i++
+	}
+	if over := len(b.accepted) - MaxHeld; over > 0 {
+		for _, key := range b.accepted[:over] {
+			delete(b.seen, key)
+		}
+		b.accepted = append([]eventKey(nil), b.accepted[over:]...)
 	}
 	b.held = append([]heldEvent(nil), b.held[i:]...)
 	b.dropped = max(b.dropped-mark.Dropped, 0)

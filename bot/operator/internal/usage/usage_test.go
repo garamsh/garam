@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -31,6 +32,17 @@ const (
 	model        = "claude-sonnet"
 )
 
+// Bot a's UID and declaration, the caller of a gateway record, a CloudEvent's version and data type, and
+// the id of a test's first event.
+const (
+	uidOfA         = "uid-a"
+	declarationOfA = "decl-a"
+	caller         = "mvmd"
+	specVersion    = "1.0"
+	jsonData       = "application/json"
+	firstEvent     = "e-1"
+)
+
 const issuerURL = "https://kubernetes.default.svc"
 
 type keys struct{ set jose.JSONWebKeySet }
@@ -45,18 +57,46 @@ type fixture struct {
 	buffer   *usage.Buffer
 	receiver *usage.Receiver
 	now      time.Time
+
+	// pods is the receiver's, listing listed, or failing with listErr; lists counts its lists, and waits
+	// are the waits for the floor between two.
+	pods    *usage.Pods
+	listed  map[string]usage.Workspace
+	listErr error
+	lists   int
+	waits   []time.Duration
 }
 
-func newFixture(t *testing.T) *fixture {
+func newFixture(t *testing.T) *fixture { return newFixtureLogging(t, nil) }
+
+func newFixtureLogging(t *testing.T, log *slog.Logger) *fixture {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
 	f := &fixture{t: t, key: key, buffer: usage.NewBuffer(), now: time.Now()}
+	f.pods = usage.NewPods(usage.PodsConfig{
+		List: func(context.Context) (map[string]usage.Workspace, error) {
+			f.lists++
+			return f.listed, f.listErr
+		},
+		Now: func() time.Time { return f.now },
+		// Run's wait between its lists ends the loop; the wait for the floor passes at once.
+		Wait: func(_ context.Context, d time.Duration) error {
+			if d == 30*time.Second {
+				return context.Canceled
+			}
+			f.waits = append(f.waits, d)
+			f.now = f.now.Add(d)
+			return nil
+		},
+	})
 	f.receiver = usage.NewReceiver(usage.Config{
+		Pods:    f.pods,
+		Log:     log,
 		Senders: []string{"egress-system/sluice"},
 		Keys:    keys{jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "k1", Algorithm: "RS256"}}}},
 		Workspace: func(_ context.Context, namespace, name string) (usage.Workspace, bool, error) {
 			if namespace == "workspaces" && name == "w-a" {
-				return usage.Workspace{BotNamespace: botNamespace, BotName: "a", BotUID: "uid-a"}, true, nil
+				return usage.Workspace{BotNamespace: botNamespace, BotName: "a", BotUID: uidOfA}, true, nil
 			}
 			if namespace == "workspaces" && name == "w-moved" {
 				return usage.Workspace{BotNamespace: botNamespace, BotName: "a", BotUID: "uid-before"}, true, nil
@@ -65,7 +105,7 @@ func newFixture(t *testing.T) *fixture {
 		},
 		Bot: func(namespace, name string) (string, string, bool) {
 			if namespace == botNamespace && name == "a" {
-				return "decl-a", "uid-a", true
+				return declarationOfA, uidOfA, true
 			}
 			return "", "", false
 		},
@@ -87,18 +127,18 @@ func (f *fixture) token(sub, audience string) string {
 }
 
 func gatewayEvent(id, workspace, kind string) map[string]any {
-	data := map[string]any{"workspace": workspace, "secret": map[string]any{"caller": "mvmd", "name": route},
+	data := map[string]any{"workspace": workspace, "secret": map[string]any{"caller": caller, "name": route},
 		"model": model, "minute": minute, "requests": 3, "inputTokens": 30,
 		"outputTokens": 12, "refused": 1}
 	typ := connection.UsageTypeLLMUsage
 	if kind == "limit" {
 		typ = connection.UsageTypeLLMLimit
-		data = map[string]any{"workspace": workspace, "secret": map[string]any{"caller": "mvmd", "name": route},
+		data = map[string]any{"workspace": workspace, "secret": map[string]any{"caller": caller, "name": route},
 			"model": model, "limit": "tokensPerDay", "at": "2026-12-18T10:00:30Z",
 			"retryAfter": "2026-12-19T00:00:00Z"}
 	}
-	return map[string]any{"specversion": "1.0", "id": id, "source": source, "type": typ,
-		"subject": workspace, "time": minute, "datacontenttype": "application/json", "data": data}
+	return map[string]any{"specversion": specVersion, "id": id, "source": source, "type": typ,
+		"subject": workspace, "time": minute, "datacontenttype": jsonData, "data": data}
 }
 
 func (f *fixture) post(token, contentType string, body any) int {
@@ -116,9 +156,9 @@ func (f *fixture) post(token, contentType string, body any) int {
 
 func TestReceiver_HoldsTheEventsOfABotThisRecordAppliedNamedAsItsDeclaration(t *testing.T) {
 	f := newFixture(t)
-	batch := []any{gatewayEvent("e-1", "workspaces/w-a", "usage"), gatewayEvent("e-2", "workspaces/w-a", "limit"),
+	batch := []any{gatewayEvent(firstEvent, "workspaces/w-a", "usage"), gatewayEvent("e-2", "workspaces/w-a", "limit"),
 		gatewayEvent("e-3", "workspaces/w-other", "usage"), gatewayEvent("e-4", "workspaces/w-moved", "usage"),
-		map[string]any{"specversion": "1.0", "id": "e-5", "source": source, "type": "sh.garam.sluice.dns.refused",
+		map[string]any{"specversion": specVersion, "id": "e-5", "source": source, "type": "sh.garam.sluice.dns.refused",
 			"time": minute, "data": map[string]any{}}}
 
 	code := f.post(f.token("system:serviceaccount:egress-system:sluice", usage.DefaultAudience),
@@ -128,9 +168,9 @@ func TestReceiver_HoldsTheEventsOfABotThisRecordAppliedNamedAsItsDeclaration(t *
 	held, dropped, _ := f.buffer.Pending(connection.MaxUsagePerReport)
 	assert.Zero(t, dropped)
 	require.Len(t, held, 2, "a workspace no Bot of the record runs, a Bot since replaced, and an unknown type are left out")
-	assert.Equal(t, connection.UsageEvent{ID: "e-1", Source: source, Type: connection.UsageTypeLLMUsage,
+	assert.Equal(t, connection.UsageEvent{ID: firstEvent, Source: source, Type: connection.UsageTypeLLMUsage,
 		Time: time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC),
-		Data: connection.UsageData{DeclarationID: "decl-a", Route: route, Model: model,
+		Data: connection.UsageData{DeclarationID: declarationOfA, Route: route, Model: model,
 			Requests: 3, InputTokens: 30, OutputTokens: 12, Refused: 1}}, held[0])
 	assert.Equal(t, connection.LimitTokensPerDay, held[1].Data.Limit)
 	require.NotNil(t, held[1].Data.RetryAfter)
@@ -138,7 +178,7 @@ func TestReceiver_HoldsTheEventsOfABotThisRecordAppliedNamedAsItsDeclaration(t *
 
 func TestReceiver_AdmitsOnlyTheSendersTokenForItsAudience(t *testing.T) {
 	f := newFixture(t)
-	event := gatewayEvent("e-1", "workspaces/w-a", "usage")
+	event := gatewayEvent(firstEvent, "workspaces/w-a", "usage")
 	for name, token := range map[string]string{
 		"no token":                 "",
 		"another ServiceAccount":   f.token("system:serviceaccount:bots:a", usage.DefaultAudience),
@@ -151,7 +191,7 @@ func TestReceiver_AdmitsOnlyTheSendersTokenForItsAudience(t *testing.T) {
 	assert.Empty(t, held)
 
 	sender := f.token("system:serviceaccount:egress-system:sluice", usage.DefaultAudience)
-	assert.Equal(t, http.StatusUnsupportedMediaType, f.post(sender, "application/json", event), "binary mode is not taken")
+	assert.Equal(t, http.StatusUnsupportedMediaType, f.post(sender, jsonData, event), "binary mode is not taken")
 	assert.Equal(t, http.StatusBadRequest, f.post(sender, "application/cloudevents+json", map[string]any{"id": "e"}))
 	assert.Equal(t, http.StatusAccepted, f.post(sender, "application/cloudevents+json", event), "control: one event")
 }
@@ -161,7 +201,7 @@ func TestBuffer_HoldsAnEventOnceUntilAnAcceptedReportCarriedItAndCountsWhatItDro
 	event := func(id string) connection.UsageEvent {
 		return connection.UsageEvent{ID: id, Source: source, Type: connection.UsageTypeLLMUsage}
 	}
-	b.Hold([]connection.UsageEvent{event("e-1"), event("e-1"), event("e-2")})
+	b.Hold([]connection.UsageEvent{event(firstEvent), event(firstEvent), event("e-2")})
 	select {
 	case <-b.Changed():
 	default:

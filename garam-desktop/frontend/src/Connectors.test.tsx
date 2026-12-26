@@ -28,6 +28,10 @@ import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
 import { stubRegisteredBots } from "./stubRegisteredBots";
 
+// jsdom implements neither, and the choice calls both while opening.
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.scrollIntoView = () => {};
+
 afterEach(cleanup);
 
 const who = (id: string, kind: Participant["kind"], name: string) => ({
@@ -233,9 +237,13 @@ test("gives a bot a connector and takes it back", async () => {
   const files_ = await card("Files");
   expect(within(files_).getByText("No bot has it yet.")).toBeDefined();
 
-  const choose = within(files_).getByRole<HTMLSelectElement>("combobox");
-  await waitFor(() => expect(choose.options).toHaveLength(3));
-  fireEvent.change(choose, { target: { value: "ada" } });
+  fireEvent.keyDown(
+    await within(files_).findByRole("combobox", { name: "Give it to" }),
+    { key: "Enter" },
+  );
+  fireEvent.keyDown(await screen.findByRole("option", { name: "Ada" }), {
+    key: "Enter",
+  });
   fireEvent.click(within(files_).getByRole("button", { name: "Give" }));
 
   const takeBack = await within(files_).findByRole("button", {

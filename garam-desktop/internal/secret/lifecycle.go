@@ -37,6 +37,8 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 	if err := s.keyring.Available(ctx); err != nil {
 		return Secret{}, err
 	}
+	s.step.Lock()
+	defer s.step.Unlock()
 	base := participant.Slug(name, "secret")
 	for i := 1; i <= suffixes; i++ {
 		added := shaped
@@ -54,7 +56,7 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 			}
 			return Secret{}, err
 		}
-		return added, s.SyncGateway(ctx)
+		return added, s.syncAfter(ctx, added.ID)
 	}
 	return Secret{}, ErrTaken
 }
@@ -73,6 +75,7 @@ func (s *service) settle(ctx context.Context, id string, value Value) error {
 // taken back by the second, and one answered after it is no longer
 // open.
 func (s *service) forget(ctx context.Context, id string) error {
+	s.end(id, "")
 	if err := s.requests.DeclineAll(ctx, permission.ActionSecretUse, id); err != nil {
 		return err
 	}
@@ -88,6 +91,7 @@ func (s *service) List(ctx context.Context) ([]Secret, error) {
 		if kept[i].Uses, err = s.uses(ctx, kept[i]); err != nil {
 			return nil, err
 		}
+		kept[i].Unread = s.usage != nil && kept[i].Limits.TokensPerDay > 0 && s.usage.Unread()
 	}
 	return kept, nil
 }
@@ -100,9 +104,14 @@ func (s *service) uses(ctx context.Context, k Secret) ([]Use, error) {
 	if err != nil {
 		return nil, err
 	}
+	spent, err := s.spentUses(ctx)
+	if err != nil {
+		return nil, err
+	}
 	uses := []Use{}
 	for _, bot := range bots {
-		use := Use{Bot: bot}
+		_, over := spent[use{bot: bot, secret: id}]
+		use := Use{Bot: bot, Spent: over}
 		if k.Kind == KindModel {
 			use.Usage = []ModelUsage{}
 			if s.usage != nil {
@@ -124,6 +133,8 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	if len(c.Value) > MaxValueBytes {
 		return Secret{}, ErrNoValue
 	}
+	s.step.Lock()
+	defer s.step.Unlock()
 	was, err := s.repository.Get(ctx, id)
 	if err != nil {
 		return Secret{}, err
@@ -144,7 +155,7 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	if changed.Uses, err = s.uses(ctx, changed); err != nil {
 		return Secret{}, err
 	}
-	return changed, s.SyncGateway(ctx)
+	return changed, s.syncAfter(ctx, id)
 }
 
 // Remove deletes the keyring entry, then the grant requests and the
@@ -152,6 +163,8 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 // by removing again. The gateway forgets it last: one it did not forget
 // is forgotten when the hub next brings it in step.
 func (s *service) Remove(ctx context.Context, id string) error {
+	s.step.Lock()
+	defer s.step.Unlock()
 	was, err := s.repository.Get(ctx, id)
 	if err != nil {
 		return err
@@ -168,7 +181,7 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	if was.Kind == KindOther {
 		return nil
 	}
-	return s.SyncGateway(ctx)
+	return s.syncAfter(ctx, id)
 }
 
 // checkName answers name trimmed, or ErrNoName.

@@ -1,3 +1,4 @@
+import { useBusyHands } from "@garam/design/hooks/use-handed";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
@@ -12,6 +13,7 @@ import {
   type LoginSession,
   LoginState,
 } from "./place";
+import { failedSignIn } from "./accounts";
 
 // How often a sign-in the daemon is still working on, and a workspace
 // that does not run yet, are read again.
@@ -49,6 +51,8 @@ export function BotWorkspaceSignIn({
   const [busy, setBusy] = useState(false);
   const [started, setStarted] = useState(false);
   const [code, setCode] = useState("");
+  // It is typed into this window alone, and is given to no other.
+  useBusyHands(code !== "");
 
   const login =
     answer?.state === LoginState.LoginRead ? answer.login : undefined;
@@ -117,13 +121,13 @@ export function BotWorkspaceSignIn({
 
   const unavailable = answer && UNAVAILABLE[answer.state];
   const signedIn = session?.state === "succeeded";
-  const words = sessionWords(session?.state);
+  const words = sessionWords(session);
   return (
     <section
       aria-label={t("botSignIn.title", { bot: bot.name })}
       className="flex flex-col gap-3 pt-2"
     >
-      <h1 className="text-2xl font-bold tracking-tight">
+      <h1 className="screen-title">
         {t("botSignIn.title", { bot: bot.name })}
       </h1>
       <p className="text-sm text-muted-foreground">
@@ -176,7 +180,6 @@ export function BotWorkspaceSignIn({
           {words && (
             <p role="status" className="text-sm">
               {t(words)}
-              {session?.message ? ` ${session.message}` : ""}
             </p>
           )}
           {!following && !notReady && (
@@ -229,14 +232,14 @@ function ownSession(
   );
 }
 
-function sessionWords(state?: string): Word | undefined {
-  switch (state) {
+function sessionWords(session?: LoginSession): Word | undefined {
+  switch (session?.state) {
     case "starting":
       return "claude.sessionStarting";
     case "verifying":
       return "claude.verifying";
     case "failed":
-      return "claude.failed";
+      return failedSignIn(session);
     case "cancelled":
       return "claude.cancelled";
     case "expired":

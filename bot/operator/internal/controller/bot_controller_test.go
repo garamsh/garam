@@ -166,8 +166,8 @@ func createBotOwned(namespace, name string, bound bool) *botv1.Bot {
 	bot := &botv1.Bot{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
 		Spec: botv1.BotSpec{
-			Persona: botv1.Persona{Role: "Game Lead"},
-			Agent:   botv1.Agent{Harness: "claude-code"},
+			Persona: botv1.Persona{Role: toolBotRole},
+			Agent:   botv1.Agent{Harness: toolBotHarness},
 		},
 	}
 	if bound {
@@ -279,11 +279,11 @@ var _ = Describe("Bot Controller", func() {
 			"labels":      map[string]any{"bot.garam.sh/managed-by": botBinding},
 			"annotations": map[string]any{"bot.garam.sh/source": "bots/mira", "bot.garam.sh/source-generation": "1"},
 		}), "the marker, whose source the runtime addresses the Bot by")
-		Expect(read["spec"]).To(HaveKeyWithValue("persona", map[string]any{"role": "Game Lead"}))
+		Expect(read["spec"]).To(HaveKeyWithValue("persona", map[string]any{"role": toolBotRole}))
 
 		trust := getIn(namespace, "mira-connector-trust", &corev1.ConfigMap{})
 		expectControlledByBot(trust, bot)
-		Expect(trust.Data).To(Equal(map[string]string{"ca.crt": botTrustBundle, "controller-trust.crt": botControllerCA}))
+		Expect(trust.Data).To(Equal(map[string]string{trustKeyForTest: botTrustBundle, "controller-trust.crt": botControllerCA}))
 
 		set := getIn(namespace, "mira", &appsv1.StatefulSet{})
 		expectControlledByBot(set, bot)
@@ -331,7 +331,7 @@ var _ = Describe("Bot Controller", func() {
 		Expect(projectedTokens(set.Spec.Template.Spec)).To(Equal([]corev1.ServiceAccountTokenProjection{
 			{Audience: botWorkspaceAud, ExpirationSeconds: ptr.To[int64](600), Path: "workspace-token"},
 		}), "no token of interface 6's audience is projected")
-		Expect(getIn(namespace, "local-connector-trust", &corev1.ConfigMap{}).Data).To(Equal(map[string]string{"ca.crt": botTrustBundle}))
+		Expect(getIn(namespace, "local-connector-trust", &corev1.ConfigMap{}).Data).To(Equal(map[string]string{trustKeyForTest: botTrustBundle}))
 	})
 
 	It("builds a Bot's Pod that reaches no connector, and waits for no trust, where the manager has none", func() {
@@ -521,7 +521,7 @@ var _ = Describe("Bot Controller", func() {
 
 		reconcileBot(r, bot)
 
-		Expect(getIn(namespace, "mira-connector-trust", &corev1.ConfigMap{}).Data["ca.crt"]).To(Equal(replaced))
+		Expect(getIn(namespace, "mira-connector-trust", &corev1.ConfigMap{}).Data[trustKeyForTest]).To(Equal(replaced))
 		source := getIn(botReleaseNS, botTrustConfigMap, &corev1.ConfigMap{})
 		Expect(r.botsOfTrust(ctx, source)).To(ContainElement(reconcile.Request{NamespacedName: client.ObjectKeyFromObject(bot)}),
 			"a change of the connector's bundle wakes the Bot")
@@ -664,8 +664,8 @@ func projectedTokens(spec corev1.PodSpec) []corev1.ServiceAccountTokenProjection
 func botPodOf(set *appsv1.StatefulSet, namespace string) *corev1.Pod {
 	GinkgoHelper()
 	template := getIn(namespace, "mira", &appsv1.StatefulSet{}).Spec.Template
-	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "mira-0", Namespace: namespace, Labels: template.Labels},
-		Spec: template.Spec}
+	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "mira-0", Namespace: namespace, Labels: template.Labels,
+		Annotations: template.Annotations}, Spec: template.Spec}
 	if set != nil {
 		pod.OwnerReferences = []metav1.OwnerReference{{APIVersion: "apps/v1", Kind: "StatefulSet", Name: set.Name,
 			UID: set.UID, Controller: ptr.To(true)}}

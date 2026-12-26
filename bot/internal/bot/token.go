@@ -64,11 +64,6 @@ type TokenSource struct {
 	// trust is the connector's trust as last read, and client the client verifying against it.
 	trust  placeTrust
 	client *http.Client
-	// endpoint is where the place has the controller's token endpoint reached, for Exchange.
-	endpoint exchangeEndpoint
-	// attempted is closed once the first attempt to obtain a token ended, when htu is known.
-	attempted     chan struct{}
-	attemptedOnce sync.Once
 
 	// renew wakes Run to obtain a token now, the one held having been refused.
 	renew chan struct{}
@@ -105,7 +100,6 @@ func newTokenSource(url string, trust placeTrust, credentialFile string, key *ec
 	return &TokenSource{
 		url: strings.TrimRight(url, "/"), trust: trust, credentialFile: credentialFile,
 		now: now, sleep: wait, key: key, renew: make(chan struct{}, 1),
-		attempted: make(chan struct{}),
 	}
 }
 
@@ -150,7 +144,6 @@ func (s *TokenSource) Run(ctx context.Context, report func(error)) {
 	wait := firstWait
 	for {
 		next, err := s.obtain(ctx)
-		s.attemptedOnce.Do(func() { close(s.attempted) })
 		s.mu.Lock()
 		s.stale = err != nil
 		s.mu.Unlock()

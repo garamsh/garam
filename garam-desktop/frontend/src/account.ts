@@ -10,11 +10,19 @@ export type Notifications = account.Notifications;
 
 // Where on garam.sh an organization is made, after the address web gives.
 export const NEW_ORGANIZATION = "/console/orgs/new";
+// Where on garam.sh a person deletes their account, after signing in
+// again there (ADR-0420).
+export const DELETE_ACCOUNT = "/console/sessions";
 
 // What the page asks of the core about the person's account. The core
 // holds the session.
 export const accountCore = {
   signedIn: async () => await AccountService.SignedIn(),
+  // Reading it shows no prompt; unlocking has the person answer one.
+  keyringLocked: async () => await AccountService.KeyringLocked(),
+  unlockKeyring: async () => {
+    await AccountService.UnlockKeyring();
+  },
   startSignIn: async () => await AccountService.StartSignIn(),
   // Waits for the approval; aborting the signal ends the core's wait.
   finishSignIn: async (signal: AbortSignal) => {
@@ -25,6 +33,9 @@ export const accountCore = {
   signOut: async () => {
     await AccountService.SignOut();
   },
+  // Ends this device's session and empties its keychain; revoked says
+  // garam ended the session too.
+  disconnectDevice: async () => await AccountService.DisconnectDevice(),
   me: async () => await AccountService.Me(),
   // Changes the person's name; answers the one kept, which is trimmed.
   rename: async (name: string) => await AccountService.Rename(name),

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/llmfake"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
 	"github.com/garamsh/garam/bot/internal/acpadapter"
+	"github.com/garamsh/garam/bot/internal/loginrenewal"
 )
 
 // gatewayConf names the file the fake profile writes the gateway's address in, as codex's and
@@ -373,17 +375,35 @@ func TestAdapter_ReportsMessagesToolCallsAndTheirResults(t *testing.T) {
 	r.start("s", r.spec)
 	events := r.run("s", "calls", askToolCalls)
 
-	require.Len(t, events, 7, "events %+v", events)
+	require.Len(t, events, 11, "events %+v", events)
 	assert.Equal(t, v1alpha1.Event{Seq: events[0].Seq, Task: "calls", Type: v1alpha1.EventMessage, Text: "let me look"}, events[0])
-	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-1", Tool: "stub", Name: "echo", Input: json.RawMessage(`{"text":"hello"}`)}, events[1].Call)
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-1", Tool: "stub", Name: "echo", Input: json.RawMessage(`{"text":"hello"}`), Kind: v1alpha1.ToolKindOther, Server: true}, events[1].Call)
 	assert.Equal(t, &v1alpha1.ToolResult{ID: "call-1", IsError: false}, events[2].Result, "a result is reported once")
-	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-2", Tool: "", Name: "Run ls"}, events[3].Call, "a tool of the agent's own")
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-2", Tool: "", Name: "Run ls", Kind: v1alpha1.ToolKindOther}, events[3].Call, "a tool of the agent's own")
 	assert.Equal(t, &v1alpha1.ToolResult{ID: "call-2", IsError: true}, events[4].Result)
-	assert.Equal(t, "done", events[5].Text, "a thought is no event, and the chunks after a call are one message")
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-codex", Name: "stub: echo", Kind: v1alpha1.ToolKindOther, Server: true}, events[5].Call, "codex-acp's mark, not its ACP kind")
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-opencode", Name: "stub_echo", Kind: v1alpha1.ToolKindOther}, events[7].Call, "a name after a server means nothing of an agent that does not name tools so")
+	assert.Equal(t, "done", events[9].Text, "a thought is no event, and the chunks after a call are one message")
 	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, events).Outcome)
 	for _, e := range events {
 		assert.NotContains(t, e.Text, "greeting", "an update outside a prompt is no task's")
 	}
+}
+
+// TestAdapter_ReadsAServersToolOffItsNameWhereTheAgentNamesItSo holds STEP-1 for opencode, which
+// marks no call of a server's tool.
+func TestAdapter_ReadsAServersToolOffItsNameWhereTheAgentNamesItSo(t *testing.T) {
+	profile := fakeProfile()
+	profile.ServerNamedTools = true
+	r := newRig(t, profile)
+	spec := r.spec
+	spec.Tools = []v1alpha1.Tool{{Name: "stub", URL: "http://127.0.0.1:1/mcp", TokenFile: r.path("tool-token")}}
+	r.start("s", spec)
+	events := r.run("s", "calls", askToolCalls)
+
+	require.Len(t, events, 11, "events %+v", events)
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-opencode", Tool: "stub", Name: "echo", Kind: v1alpha1.ToolKindOther, Server: true}, events[7].Call)
+	assert.Equal(t, &v1alpha1.ToolCall{ID: "call-2", Name: "Run ls", Kind: v1alpha1.ToolKindOther}, events[3].Call, "a tool of the agent's own")
 }
 
 // TestAdapter_AllowsAToolCallOnceAndRejectsItWhereNoOnceIsOffered holds ADR 0048 decision 4.
@@ -529,14 +549,17 @@ func TestAdapter_RefusesTheGatewayForAProfileThatCannotPointItsAgentAtOne(t *tes
 func TestAdapter_PresentsCodehubToTheAgentAsChReadsIt(t *testing.T) {
 	r := newRig(t, fakeProfile())
 	spec := r.spec
-	spec.Services = []v1alpha1.Service{{Name: "codehub", URL: "https://codehub.example", TokenFile: "/run/garam-bot/services/codehub/token"}}
+	spec.Services = []v1alpha1.Service{{Name: "codehub", URL: "https://codehub.example", Placeholder: "{{connection:codehub}}"}}
 	r.start("s", spec)
 	seen := r.seen("s", "env")
 
 	server, _ := envOf(seen.Env, "CH_SERVER")
 	tokenFile, _ := envOf(seen.Env, "CH_TOKEN_FILE")
 	assert.Equal(t, "https://codehub.example", server)
-	assert.Equal(t, "/run/garam-bot/services/codehub/token", tokenFile)
+	held, err := os.ReadFile(tokenFile)
+	require.NoError(t, err)
+	assert.Equal(t, "{{connection:codehub}}", string(held), "the file holds the connection's placeholder and no token")
+	assert.NotContains(t, tokenFile, "/run/garam-bot/", "the caller's token directory holds no service token")
 }
 
 func TestAdapter_DeleteStopsTheAgentAndRemovesTheSessionsFiles(t *testing.T) {
@@ -552,6 +575,44 @@ func TestAdapter_DeleteStopsTheAgentAndRemovesTheSessionsFiles(t *testing.T) {
 	entries, err = os.ReadDir(r.state)
 	require.NoError(t, err)
 	assert.Empty(t, entries)
+}
+
+// TestAdapter_AStoppedTaskEndsOnceItsAgentRenewsNoLogin stands in for the workspace's egress proxy, which
+// sees that the agent renews its login (bot ADR 0109 decision 22).
+func TestAdapter_AStoppedTaskEndsOnceItsAgentRenewsNoLogin(t *testing.T) {
+	var renews atomic.Bool
+	var asked atomic.Int32
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		if renews.Load() {
+			w.WriteHeader(loginrenewal.Renewing)
+			return
+		}
+		w.WriteHeader(loginrenewal.Settled)
+	}))
+	defer proxy.Close()
+	t.Setenv(loginrenewal.Variable, proxy.URL)
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+	status, body := r.do(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{ID: "held", Input: []v1alpha1.Input{{Text: askHold}}})
+	require.Equal(t, http.StatusAccepted, status, string(body))
+	renews.Store(true)
+
+	status, _ = r.do(http.MethodPost, "sessions/s/tasks/held/stop", nil)
+
+	require.Equal(t, http.StatusAccepted, status)
+	require.Eventually(t, func() bool { return asked.Load() > 3 }, 10*time.Second, time.Millisecond, "the adapter waits")
+	// The next task begins once the agent is done with the stopped one.
+	status, body = r.do(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{ID: "next", Input: []v1alpha1.Input{{Text: "hello"}}})
+	require.Equal(t, http.StatusAccepted, status, string(body))
+	began := func() bool {
+		_, body := r.do(http.MethodGet, "sessions/s/events?wait=0&after=1", nil)
+		return bytes.Contains(body, []byte(`"task":"next"`))
+	}
+	require.Never(t, began, 300*time.Millisecond, 10*time.Millisecond)
+	renews.Store(false)
+	events := r.waitDone("s", "next")
+	assert.Equal(t, v1alpha1.OutcomeCompleted, events[len(events)-1].Outcome)
 }
 
 func TestVersion_IsTheVersionTheAgentAnswersInitializeWith(t *testing.T) {
@@ -885,4 +946,14 @@ func TestAdapter_WritesOpencodesDeclaredConfigIntoItsFolderAndRefusesWhatIsNotIt
 		assert.Equal(t, http.StatusBadRequest, status, path)
 		assert.Contains(t, string(body), "home.config", path)
 	}
+}
+
+func TestAdapter_RefusesToConfineAHarnessNotKnownToWorkWithItsToolServersAlone(t *testing.T) {
+	r := newRigIn(t, fakeProfile(), t.TempDir())
+	r.homeWith()
+	r.spec.Confined = true
+	status, body := r.do(http.MethodPut, "sessions/s", r.spec)
+
+	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Contains(t, string(body), "confined")
 }

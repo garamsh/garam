@@ -1,30 +1,30 @@
+import { type HeldAbout, useHeldScroll } from "@garam/design/hooks/use-held";
 import { cn } from "@garam/design/lib/utils";
-import { useState } from "react";
+import { MenuColumn } from "@garam/design/menu/column";
+import { MenuProvider } from "@garam/design/menu/env";
+import { useMemo, useState } from "react";
 
-import { ListSlot } from "./ListColumn";
-import { SCREEN, SHOWN_TAB } from "./TabBar";
+import { useT } from "./i18n";
+import { ListSlot, SlotTarget } from "./ListColumn";
 
-// The app's frame: the rail at the far left, the list column beside it
-// (the space's menu, or the list of the menu opened, under its top
-// row), and the tab bar above the screen, with the chats floating over
-// the corner.
+// The app's frame (menu A): one column at the left, the space and its
+// menu, a list folding out under the menu shown, and the screen.
 export function Shell({
-  rail,
-  menu,
-  header,
-  tabs,
-  dock,
+  column,
+  nests,
+  held,
+  banner,
   wide,
   bleed,
   children,
 }: {
-  rail: React.ReactNode;
-  // The column's first view. Absent while a menu's list shows.
-  menu?: React.ReactNode;
-  // The top row of the list the column shows then.
-  header?: React.ReactNode;
-  tabs: React.ReactNode;
-  dock?: React.ReactNode;
+  column: React.ReactNode;
+  // The screen shown keeps a list, which goes under its menu's row.
+  nests: boolean;
+  // What the screen shown is, which its scroll is held by.
+  held: HeldAbout;
+  // What shows above every screen.
+  banner?: React.ReactNode;
   // A screen with a list of its own beside it takes more room.
   wide?: boolean;
   // A screen that fills the room itself, as the chats do, with a
@@ -32,45 +32,45 @@ export function Shell({
   bleed?: boolean;
   children: React.ReactNode;
 }) {
-  // The element a screen's list goes into, once the column has it.
+  // The element a screen's list goes into, once the menu has it.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const scroll = useHeldScroll(held);
+  const t = useT();
+  const env = useMemo(() => ({ t }), [t]);
   return (
-    <div className="flex h-screen">
-      {rail}
-      <div className="flex w-65 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
-        {menu ?? (
-          <>
-            {header}
-            <div ref={setSlot} className="min-h-0 flex-1 overflow-y-auto p-2" />
-          </>
-        )}
-      </div>
+    // The window never scrolls as a whole: what is placed out of the
+    // flow is held by the screen that scrolls it, and clipped here.
+    <div className="flex h-screen overflow-clip">
+      <MenuProvider env={env}>
+        <MenuColumn>
+          <SlotTarget.Provider value={setSlot}>{column}</SlotTarget.Provider>
+        </MenuColumn>
+      </MenuProvider>
       <div className="flex min-w-0 flex-1 flex-col">
-        {tabs}
+        {banner}
         <main
+          ref={bleed ? undefined : scroll}
           className={cn(
-            "flex min-h-0 flex-1 flex-col",
-            !bleed && "overflow-y-auto px-4 py-6",
+            "relative flex min-h-0 flex-1 flex-col",
+            !bleed && "overflow-y-auto px-10 pt-8 pb-10",
           )}
         >
+          {/* A screen changes on the next frame, with no fade (the UI
+              review's choice S8·2, ADR-0364). */}
           <div
-            id={SCREEN}
-            role="tabpanel"
-            aria-labelledby={SHOWN_TAB}
             className={cn(
               "flex flex-col",
               bleed
                 ? "min-h-0 flex-1"
-                : cn("mx-auto gap-4", wide ? "max-w-4xl" : "max-w-2xl"),
+                : cn("mx-auto w-full gap-4", wide ? "max-w-4xl" : "max-w-2xl"),
             )}
           >
-            <ListSlot.Provider value={menu ? null : slot}>
+            <ListSlot.Provider value={nests ? slot : null}>
               {children}
             </ListSlot.Provider>
           </div>
         </main>
       </div>
-      {dock}
     </div>
   );
 }

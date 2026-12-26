@@ -12,12 +12,10 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
-	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -26,7 +24,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -42,6 +39,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
+	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 )
 
 // The files serve and the fixture subcommands share in the directory.
@@ -57,8 +55,6 @@ const (
 	issuerURL = "https://kubernetes.default.svc.cluster.local"
 	keyID     = "harness"
 	record    = "grn:conformance/iam/cluster/harness"
-	actor     = "harness-cluster-token"
-	nonce     = "harness-nonce"
 	// namespaces is how many conformance-<n> namespaces, and their -other ones, the connector watches.
 	namespaces = 50
 	// startedBefore is how long before it really started the service takes itself to have, so that a
@@ -136,8 +132,6 @@ func serve(ctx context.Context, dir string) error {
 	p := &place{key: &issuerKey.PublicKey, applied: map[bottoken.Bot]bottoken.Applied{},
 		pods: map[bottoken.Bot]bottoken.Pod{}}
 	g := &garam{bound: map[string]string{}}
-	mint := httptest.NewTLSServer(g)
-	defer mint.Close()
 	watched := make([]string, 0, 2*namespaces)
 	for n := range namespaces {
 		namespace := fmt.Sprintf("conformance-%d", n+1)
@@ -148,11 +142,8 @@ func serve(ctx context.Context, dir string) error {
 	published := &trust{path: filepath.Join(dir, trustFile), done: make(chan struct{})}
 	service := bottoken.NewService(bottoken.Config{
 		Record: record, Namespaces: watched, Keys: p, Bots: p, Pods: p, Trust: published,
-		HTTP:       mint.Client(),
-		TokenURL:   func() string { return mint.URL + "/oauth/token" },
-		Actor:      func(context.Context) (string, error) { return actor, nil },
-		Invalidate: func(string) {},
-		DNSNames:   []string{"localhost"},
+		Delegation: g, GaramAudience: "https://garam.example/api",
+		DNSNames: []string{"localhost"},
 		Now: func() time.Time {
 			if built.Load() {
 				return time.Now()
@@ -256,61 +247,21 @@ func (p *place) add(args []string) (any, error) {
 	return map[string]string{"namespace": bot.Namespace, nameKey: bot.Name, "owner": owner}, nil
 }
 
-// garam stands in for garam's token endpoint: it asks for its nonce and binds each token it answers to
-// the key of the proof.
+// garam stands in for garam's delegation exchange: it binds each token it answers to the key it is asked
+// for, as garam binds one to the cnf of the actor assertion.
 type garam struct {
 	mu sync.Mutex
 	// bound is each token answered, with the RFC 7638 thumbprint of the key it is bound to.
 	bound map[string]string
 }
 
-func (g *garam) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.PostFormValue("actor_token") != actor {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{errorKey: "invalid_client"})
-		return
-	}
-	w.Header().Set("DPoP-Nonce", nonce)
-	thumbprint, signed, err := readProof(r.Header.Get("DPoP"))
-	switch {
-	case err != nil:
-		writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: "invalid_dpop_proof"})
-	case signed != nonce:
-		writeJSON(w, http.StatusBadRequest, map[string]string{errorKey: "use_dpop_nonce"})
-	default:
-		token := "harness_bot_" + rand.Text()
-		g.mu.Lock()
-		g.bound[token] = thumbprint
-		g.mu.Unlock()
-		writeJSON(w, http.StatusOK, bottoken.Token{AccessToken: token, TokenType: "DPoP", ExpiresIn: 3600})
-	}
-}
-
-// readProof verifies a proof by the key its header carries, and answers that key's thumbprint and the
-// proof's nonce.
-func readProof(proof string) (string, string, error) {
-	signed, err := jose.ParseSignedCompact(proof, []jose.SignatureAlgorithm{jose.ES256})
-	if err != nil {
-		return "", "", err
-	}
-	key := signed.Signatures[0].Header.JSONWebKey
-	if key == nil {
-		return "", "", errors.New("the proof carries no key")
-	}
-	payload, err := signed.Verify(key)
-	if err != nil {
-		return "", "", err
-	}
-	var claims struct {
-		Nonce string `json:"nonce"`
-	}
-	if err := json.Unmarshal(payload, &claims); err != nil {
-		return "", "", err
-	}
-	sum, err := key.Thumbprint(crypto.SHA256)
-	if err != nil {
-		return "", "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(sum), claims.Nonce, nil
+func (g *garam) Exchange(_ context.Context, _ string, _ any, jkt, _ string,
+	_ []string) (machinetoken.Delegated, error) {
+	token := "harness_bot_" + rand.Text()
+	g.mu.Lock()
+	g.bound[token] = jkt
+	g.mu.Unlock()
+	return machinetoken.Delegated{AccessToken: token, TokenType: "DPoP", ExpiresIn: 10 * time.Minute}, nil
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

@@ -22,6 +22,9 @@ type Repository interface {
 	// Conversation answers what the two chatted, the results of the
 	// tasks it gave among it, in order, each message with its Files.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)
+	// AddTaskSend counts what bot sent another in a task at at to its
+	// mail of the hour.
+	AddTaskSend(ctx context.Context, bot string, at time.Time) error
 	// AddToolUse keeps a bot's call of a tool.
 	AddToolUse(ctx context.Context, u ToolUse) error
 	// Events answers the tool uses of the tasks the two chatted, and the answers other bots sent into those tasks' wake
@@ -39,6 +42,25 @@ type Repository interface {
 	// Read marks the mail id read. It reports false for none of
 	// recipient's.
 	Read(ctx context.Context, recipient, id string) (bool, error)
+	// ReadChat marks read what sender chatted to recipient.
+	ReadChat(ctx context.Context, recipient, sender string) error
+	// SetChat keeps what the owner changes of the chat with.
+	SetChat(ctx context.Context, with string, change ChatChange) error
+	// SetSuggestions keeps whether the bot is asked for suggestions.
+	SetSuggestions(ctx context.Context, bot string, on bool) error
+	// Suggestions reports whether the bot is asked for suggestions.
+	Suggestions(ctx context.Context, bot string) (bool, error)
+	// ChatMessages answers the messages of the chat between a and b, in
+	// order, held and refused ones among them.
+	ChatMessages(ctx context.Context, a, b string) ([]ChatMessage, error)
+	// EndChatTasks ends the tasks of the messages ids that were not given.
+	EndChatTasks(ctx context.Context, ids []string) error
+	// DeleteMessages deletes the messages ids with their files, tasks and
+	// tool uses, in one step.
+	DeleteMessages(ctx context.Context, ids []string) error
+	// ForgetChat drops the settings of the chat with, where nothing is
+	// left of it.
+	ForgetChat(ctx context.Context, with string) error
 	// Held answers the held messages, in order.
 	Held(ctx context.Context) ([]Message, error)
 	// Release sends the held message id, which wakes nobody. It reports
@@ -90,14 +112,58 @@ type Repository interface {
 	// Started keeps that the bot's worker began the task id at at, and
 	// leaves the first start of one it began before.
 	Started(ctx context.Context, id string, at time.Time) error
-	// Finish ends the task id in state and keeps reply, where there is
+	// Reason keeps why the task id waits, empty for one that waits for
+	// nothing the daemon names.
+	Reason(ctx context.Context, id, reason string) error
+	// Moved keeps the engine account the bot had gone on to by itself
+	// when it handled the task id.
+	Moved(ctx context.Context, id, account string) error
+	// Restarted records that the task of the message ran again from its
+	// start.
+	Restarted(ctx context.Context, id string) error
+	// Finish ends the task id in state for reason and keeps reply, where there is
 	// one, in one step. It reports false, and keeps nothing, for a task
 	// that had ended.
-	Finish(ctx context.Context, id string, state TaskState, reply *Message) (bool, error)
+	Finish(ctx context.Context, id string, state TaskState, reason string, reply *Message) (bool, error)
 	// Untaken answers the ended tasks whose result the daemon may hold.
 	Untaken(ctx context.Context) ([]Task, error)
 	// Taken records that the daemon holds the task id no longer.
 	Taken(ctx context.Context, id string) error
+
+	// Task answers the task of the message id, or ErrUnknown.
+	Task(ctx context.Context, id string) (Task, error)
+	// NameWork keeps what the bot named the work of the task id.
+	NameWork(ctx context.Context, id, name string, done, total *int) error
+	// News keeps when the daemon last heard of the task id.
+	News(ctx context.Context, id string, at time.Time) error
+	// AskStop keeps whether the owner asked to stop the task id. One
+	// asked is owed to the daemon until StopSent.
+	AskStop(ctx context.Context, id string, asked bool) error
+	// StopSent keeps that the daemon heard the stop of the task id.
+	StopSent(ctx context.Context, id string) error
+	// StopsOwed answers the unended tasks whose stop the daemon has not
+	// heard, oldest first.
+	StopsOwed(ctx context.Context) ([]Task, error)
+	// Ended keeps that the task id ended at at, and leaves an end it
+	// keeps already.
+	Ended(ctx context.Context, id string, at time.Time) error
+	// Revision answers the revision of the steps kept of the task id, 0
+	// for none.
+	Revision(ctx context.Context, id string) (int64, error)
+	// KeepSteps keeps the changed steps of the task id, within the sizes
+	// a work keeps (ADR-0417 decision 3).
+	KeepSteps(ctx context.Context, id string, changes StepChanges) error
+	// Steps answers the kept steps of the task id, in the order they
+	// started.
+	Steps(ctx context.Context, id string) ([]Step, error)
+	// DropOutputs drops the output of the steps that ended before before,
+	// and keeps its size.
+	DropOutputs(ctx context.Context, before time.Time) error
+	// Works answers every work that has not ended, and those that ended
+	// after since, in the order of their messages.
+	Works(ctx context.Context, since time.Time) ([]Work, error)
+	// ChatWorks answers the works of bot, in the order of their messages.
+	ChatWorks(ctx context.Context, bot string) ([]Work, error)
 
 	// Unnotified answers the chats sent to a person by another, replies
 	// and hand-offs among them, nobody was told of, in order.

@@ -2,12 +2,14 @@ package bot
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
 	"sync"
 	"time"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
 
@@ -39,41 +41,56 @@ func newReports(ctx context.Context, client *hostingClient, o Options) *reports 
 	return &reports{client: client, options: o, ctx: ctx, cancel: cancel, members: map[string]*member{}}
 }
 
-// member is one bot's reports and its drain flag, kept across the restarts of its part and for the
+// member is one bot's reports, its drain flag and its wake, kept across the restarts of its part and for the
 // life of the host, so a bot's task reports stay in one order (TASK-3). It is a TaskReporter, and
 // none of what a part calls blocks.
 type member struct {
 	name  string
 	drain *Drain
+	wake  Wake
+	stops Stops
 
 	mu sync.Mutex
 	// latest is the availability to report, nil while the bot is not assigned.
 	latest *hosting.Report
 	tasks  []taskReport
-	// task, summary and message are the task in hand.
+	// task, summary and message are the task in hand, task empty where there is none.
 	task, summary, message string
 	closing                bool
 	// noItems is set once the place answered an item 404, as a server of an earlier release does, so
 	// no more item reports are sent (interface 9's ITEM-3).
 	noItems bool
+	// noUsage is noItems of the usage reports (USAGE-2).
+	noUsage bool
+	// steps is what is held of the task in hand's steps.
+	steps stepReports
 
 	availability chan struct{}
 	queued       chan struct{}
 }
 
-// taskReport is one report of a task, or, where item is set, of an item of it.
+// taskReport is one report of a task, or, where item, usage or steps is set, of an item of it, of what
+// its harness said of its account's usage limits or of its steps.
 type taskReport struct {
 	id   string
 	task hosting.Task
 	// itemID and item are an item's report of the task id (ITEM-1).
 	itemID string
 	item   *hosting.Item
+	usage  *hosting.Usage
+	steps  *hosting.StepsReport
 }
 
 // path is where the report is put.
 func (t taskReport) path(bot string) string {
 	if t.item != nil {
 		return taskPath(bot, t.id) + hosting.ItemsSegment + t.itemID
+	}
+	if t.usage != nil {
+		return taskPath(bot, t.id) + hosting.UsageSuffix
+	}
+	if t.steps != nil {
+		return taskPath(bot, t.id) + hosting.StepsSuffix
 	}
 	return taskPath(bot, t.id)
 }
@@ -82,6 +99,12 @@ func (t taskReport) path(bot string) string {
 func (t taskReport) body() any {
 	if t.item != nil {
 		return t.item
+	}
+	if t.usage != nil {
+		return t.usage
+	}
+	if t.steps != nil {
+		return t.steps
 	}
 	return t.task
 }
@@ -114,6 +137,7 @@ func (r *reports) close() {
 	for _, m := range r.members {
 		m.mu.Lock()
 		m.closing, m.latest = true, nil
+		m.steps.reset()
 		m.mu.Unlock()
 		signal(m.queued)
 	}
@@ -153,16 +177,47 @@ func (m *member) report(next hosting.Report) {
 	m.mu.Unlock()
 }
 
-// unassigned ends the availability reports of a bot the host no longer has.
+// unassigned ends the availability reports of a bot the host no longer has, and its task in hand.
 func (m *member) unassigned() {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.latest = nil
+	m.cancelLocked()
+	m.mu.Unlock()
+	signal(m.queued)
 }
 
-// TaskStarted queues the report of a task taken (TASK-2).
+// cancel ends the task in hand of a part that ended and that no other goes on with.
+func (m *member) cancel() {
+	m.mu.Lock()
+	m.cancelLocked()
+	m.mu.Unlock()
+	signal(m.queued)
+}
+
+// cancelLocked queues the end of a task in hand that no part goes on with (TASK-2). m.mu is held.
+func (m *member) cancelLocked() {
+	if m.task != "" {
+		m.endLocked(TaskCancelled, nil)
+	}
+}
+
+func (m *member) endLocked(outcome TaskOutcome, from []TaskLink) {
+	m.tasks = append(m.tasks, taskReport{id: m.task, task: hosting.Task{
+		Summary: m.summary, Outcome: string(outcome), Links: links(from), Message: m.message,
+	}})
+	m.task = ""
+	m.steps.reset()
+}
+
+// TaskStarted queues the report of a task taken (TASK-2). A part started again that takes the message of the
+// task in hand goes on with that task.
 func (m *member) TaskStarted(summary, message string) {
 	m.mu.Lock()
+	if m.task != "" && message != "" && message == m.message {
+		m.mu.Unlock()
+		return
+	}
+	m.cancelLocked()
 	m.task, m.summary, m.message = newTaskID(), summary, message
 	m.tasks = append(m.tasks, taskReport{id: m.task, task: hosting.Task{Summary: summary, Message: message}})
 	m.mu.Unlock()
@@ -172,9 +227,10 @@ func (m *member) TaskStarted(summary, message string) {
 // TaskEnded queues the report of the task in hand's end (TASK-2).
 func (m *member) TaskEnded(outcome TaskOutcome, from []TaskLink) {
 	m.mu.Lock()
-	m.tasks = append(m.tasks, taskReport{id: m.task, task: hosting.Task{
-		Summary: m.summary, Outcome: string(outcome), Links: links(from), Message: m.message,
-	}})
+	// The task of a message that did not come again may be another host's, which the place knows of.
+	if m.task != "" {
+		m.endLocked(outcome, from)
+	}
 	m.mu.Unlock()
 	signal(m.queued)
 }
@@ -187,6 +243,8 @@ func (m *member) Item(id, summary string, outcome TaskOutcome, steps []string) {
 		m.mu.Unlock()
 		return
 	}
+	// The place holds an item of a task that ended with the host as cancelled, so one of another task is another.
+	id = itemID(m.task, id)
 	next := taskReport{id: m.task, itemID: id, item: &hosting.Item{Summary: summary, Outcome: string(outcome), Steps: steps}}
 	if last := len(m.tasks) - 1; last >= 1 && m.tasks[last].item != nil && m.tasks[last].itemID == id && m.tasks[last].item.Outcome == "" {
 		m.tasks[last] = next
@@ -195,6 +253,35 @@ func (m *member) Item(id, summary string, outcome TaskOutcome, steps []string) {
 	}
 	m.mu.Unlock()
 	signal(m.queued)
+}
+
+// Usage queues what the harness of the task in hand said of its account's usage limits. One still queued
+// last behind the one being sent is replaced by a newer one that names its limits too (USAGE-2).
+func (m *member) Usage(said agent.Usage) {
+	m.mu.Lock()
+	if m.noUsage || m.task == "" {
+		m.mu.Unlock()
+		return
+	}
+	next := taskReport{id: m.task, usage: &hosting.Usage{Limits: make([]hosting.UsageLimit, 0, len(said.Limits)), Refused: said.Refused, ResumesAt: said.ResumesAt}}
+	for _, l := range said.Limits {
+		next.usage.Limits = append(next.usage.Limits, hosting.UsageLimit(l))
+	}
+	if last := len(m.tasks) - 1; last >= 1 && m.tasks[last].id == m.task && names(next.usage, m.tasks[last].usage) {
+		m.tasks[last] = next
+	} else {
+		m.tasks = append(m.tasks, next)
+	}
+	m.mu.Unlock()
+	signal(m.queued)
+}
+
+// names reports whether said names each limit that before does, with a percent where before has one, and
+// false where before is none.
+func names(said, before *hosting.Usage) bool {
+	return before != nil && !slices.ContainsFunc(before.Limits, func(b hosting.UsageLimit) bool {
+		return !slices.ContainsFunc(said.Limits, func(l hosting.UsageLimit) bool { return l.Window == b.Window && (l.Percent != nil || b.Percent == nil) })
+	})
 }
 
 // sendAvailability sends the bot's availability on each change and again every reportAgain while it
@@ -280,7 +367,7 @@ func (r *reports) sendTasks(m *member) {
 		}
 		next := m.tasks[0]
 		m.mu.Unlock()
-		err := r.client.put(r.ctx, next.path(m.name), next.body())
+		watched, err := r.sendTask(m.name, next)
 		if r.ctx.Err() != nil {
 			return
 		}
@@ -290,18 +377,51 @@ func (r *reports) sendTasks(m *member) {
 			continue
 		}
 		var refused *hostingRefusal
-		unknown := next.item != nil && errors.As(err, &refused) && refused.status == http.StatusNotFound
+		unknown := (next.item != nil || next.usage != nil || next.steps != nil) && errors.As(err, &refused) && refused.status == http.StatusNotFound
 		if err != nil && !unknown {
 			r.options.Logger.Warn("task report refused; dropped", "bot", m.name, "task", next.id, "error", err)
 		}
 		retry.reset()
 		m.mu.Lock()
 		m.tasks = m.tasks[1:]
-		if unknown {
+		if err == nil && next.steps != nil && next.id == m.task {
+			m.steps.watched = watched
+			m.sendWaitingLocked()
+		}
+		switch {
+		case unknown && next.item != nil:
 			// A place of an earlier release takes no item: the rest queued are dropped too (ITEM-3).
 			m.noItems = true
 			m.tasks = slices.DeleteFunc(m.tasks, func(t taskReport) bool { return t.item != nil })
+		case unknown && next.steps != nil:
+			// A place of an earlier release takes no steps (STEPS-1).
+			m.steps.reset()
+			m.steps.off = true
+			m.tasks = slices.DeleteFunc(m.tasks, func(t taskReport) bool { return t.steps != nil })
+		case unknown:
+			m.noUsage = true
+			m.tasks = slices.DeleteFunc(m.tasks, func(t taskReport) bool { return t.usage != nil })
 		}
 		m.mu.Unlock()
 	}
+}
+
+// sendTask puts one report of a task, and answers whether somebody reads the steps of one of steps.
+func (r *reports) sendTask(bot string, report taskReport) (watched bool, err error) {
+	if report.steps == nil {
+		return false, r.client.put(r.ctx, report.path(bot), report.body())
+	}
+	encoded, err := json.Marshal(report.steps)
+	if err != nil {
+		return false, err
+	}
+	answer, err := r.client.call(r.ctx, http.MethodPut, report.path(bot), nil, encoded, hostingTimeout)
+	if err != nil {
+		return false, err
+	}
+	var said hosting.StepsAnswer
+	if err := json.Unmarshal(answer, &said); err != nil {
+		return false, errors.New("the hosting server answered no steps answer")
+	}
+	return said.Watched, nil
 }

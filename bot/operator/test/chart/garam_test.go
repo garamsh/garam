@@ -21,6 +21,9 @@ var garamOffValues = []string{"--set=connector.garamURL=", "--set=connector.gara
 
 // garamParts are what a render holds of garam: the connector's garam arguments, the identity Secret
 // and the right on it, and the garam volumes.
+// workloadIdentityVolume is the volume and mount of the connector's workload proof.
+const workloadIdentityVolume = "workload-identity"
+
 func garamParts(t *testing.T, objects []unstructured.Unstructured) []string {
 	t.Helper()
 	var found []string
@@ -28,7 +31,7 @@ func garamParts(t *testing.T, objects []unstructured.Unstructured) []string {
 	for _, arg := range connector.Spec.Template.Spec.Containers[0].Args {
 		for _, flag := range []string{
 			"--garam-", "--registration-token-file", "--report-only", "--rotation-period", "--identity-secret",
-			"--trust-policy-access",
+			"--trust-policy-access", "--workload-",
 		} {
 			if strings.HasPrefix(arg, flag) {
 				found = append(found, "argument "+arg)
@@ -36,7 +39,7 @@ func garamParts(t *testing.T, objects []unstructured.Unstructured) []string {
 		}
 	}
 	for _, volume := range connector.Spec.Template.Spec.Volumes {
-		if volume.Name == "garam-root" || volume.Name == "registration" {
+		if volume.Name == "garam-root" || volume.Name == "registration" || volume.Name == workloadIdentityVolume {
 			found = append(found, "volume "+volume.Name)
 		}
 	}
@@ -68,8 +71,8 @@ func writes(t *testing.T, objects []unstructured.Unstructured) []right {
 func TestChart_RendersNothingOfGaramWithGaramOff(t *testing.T) {
 	// Control: with garam on, each part is rendered.
 	on := render(t)
-	if got := garamParts(t, on); len(got) != 11 {
-		t.Fatalf("with garam on the render holds %q, want the seven arguments, two volumes, Secret and right", got)
+	if got := garamParts(t, on); len(got) != 15 {
+		t.Fatalf("with garam on the render holds %q, want the eleven arguments, three volumes, Secret and right", got)
 	}
 	if len(writes(t, on)) == 0 {
 		t.Fatal("with garam on the connector writes no Bot")
@@ -292,7 +295,7 @@ func hasSecret(objects []unstructured.Unstructured, name string) bool {
 }
 
 // By default, with garam on, the connector reads the declared kinds' definitions by name, and nothing
-// else: the one cluster right a default render holds is get on those four CustomResourceDefinitions, bound
+// else: the one cluster right a default render holds is get on those two CustomResourceDefinitions, bound
 // to the connector's ServiceAccount alone (operator ADR 0115, ADR 0121). connector.readDefinitions=false,
 // garam off or the connector off renders none.
 func TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault(t *testing.T) {
@@ -303,10 +306,9 @@ func TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault(t *testing.T) 
 	}
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 	want := []rbacv1.PolicyRule{{
-		APIGroups: []string{"apiextensions.k8s.io"}, Resources: []string{"customresourcedefinitions"},
-		ResourceNames: []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh", "workspaceclasses.bot.garam.sh",
-			"botpools.bot.garam.sh"},
-		Verbs: []string{verbGet},
+		APIGroups: []string{"apiextensions.k8s.io"}, Resources: []string{definitionsResource},
+		ResourceNames: []string{"bots.bot.garam.sh", "workspaces.bot.garam.sh"},
+		Verbs:         []string{verbGet},
 	}}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
@@ -328,21 +330,16 @@ func TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault(t *testing.T) 
 	}
 }
 
-// With connector.readRoutes the connector reads the cluster's EgressRoutes and nothing else: beside the
-// definitions read, the one cluster right is get, list and watch on egressroutes, bound to the connector's
-// ServiceAccount alone, and no right on a Secret (operator ADR 0120). Off, the default, or with garam off,
-// the chart renders none.
-func TestChart_GrantsTheConnectorTheRoutesReadAloneWhereReadRoutesIsOn(t *testing.T) {
-	const on = "--set=connector.readRoutes=true"
-	objects := render(t, on)
-	name := releaseName + "-connector-routes"
-	ownRoles := []string{"ClusterRole " + name, "ClusterRoleBinding " + name}
-	if found := beyondDefinitionsRead(objects); !slices.Equal(found, ownRoles) {
-		t.Fatalf("the cluster rights rendered = %q, want the connector's routes ClusterRole and its binding", found)
-	}
+// With the agent-sandbox place and garam on, the connector lists the cluster's ModelProviders: list alone
+// on modelproviders, bound to the connector's ServiceAccount alone, and no right on a Secret
+// (operator ADR 0120). Without the place, with garam off, or with connector.readModelProviders=false, the
+// chart renders none.
+func TestChart_GrantsTheConnectorTheModelProvidersReadWhereItsWorkspacesUseThem(t *testing.T) {
+	objects := render(t, sandboxWorkspaceValues...)
+	name := releaseName + "-connector-model-providers"
 	role := named[rbacv1.ClusterRole](t, objects, "ClusterRole", "", name)
 	want := []rbacv1.PolicyRule{{
-		APIGroups: []string{sandboxGroup}, Resources: []string{"egressroutes"}, Verbs: readVerbs,
+		APIGroups: []string{sandboxGroup}, Resources: []string{"modelproviders"}, Verbs: []string{verbList},
 	}}
 	if !reflect.DeepEqual(role.Rules, want) {
 		t.Errorf("the ClusterRole's rules = %+v, want %+v", role.Rules, want)
@@ -353,8 +350,17 @@ func TestChart_GrantsTheConnectorTheRoutesReadAloneWhereReadRoutesIsOn(t *testin
 		t.Errorf("the ClusterRoleBinding binds %s to %+v, want %s to the connector's ServiceAccount alone",
 			binding.RoleRef.Name, binding.Subjects, name)
 	}
-	if found := forbidden(render(t, append(slices.Clone(garamOffValues), on)...)); len(found) > 0 {
-		t.Errorf("with garam off the chart renders %q, want no cluster right", found)
+	for without, args := range map[string][]string{
+		"the place": nil,
+		"garam":     append(slices.Clone(garamOffValues), sandboxWorkspaceValues...),
+		"connector.readModelProviders": append(
+			slices.Clone(sandboxWorkspaceValues), "--set=connector.readModelProviders=false"),
+	} {
+		for _, found := range forbidden(render(t, args...)) {
+			if slices.Contains(modelProvidersRead, found) {
+				t.Errorf("without %s the chart renders %q, want no read of the model providers", without, found)
+			}
+		}
 	}
 }
 
@@ -410,5 +416,19 @@ func TestChart_GrantsTheConnectorTheTrustPolicyRightItsAccessNames(t *testing.T)
 	if _, err := template(t, "--set=connector.trustPolicy.access=admin"); err == nil ||
 		!strings.Contains(err.Error(), "connector.trustPolicy.access must be none, read or write") {
 		t.Errorf("helm template with access admin = %v, want refused", err)
+	}
+}
+
+// The manager runs garam's Bots alone only where the connector is connected to garam (garam ADR 0442
+// decision 14).
+func TestChart_TellsTheManagerWhetherTheConnectorIsConnectedToGaram(t *testing.T) {
+	const flag = "--garam-connected"
+	if got := managerArgs(t, render(t)); !slices.Contains(got, flag) {
+		t.Errorf("with garam on the manager's arguments = %v, want %s", got, flag)
+	}
+	for name, args := range map[string][]string{caseGaramOff: garamOffValues, caseConnectorOff: {connectorOffFlag}} {
+		if got := managerArgs(t, render(t, args...)); slices.Contains(got, flag) {
+			t.Errorf("%s: the manager is given %s", name, flag)
+		}
 	}
 }

@@ -156,7 +156,7 @@ func TestHandler_ReadsAPodAgainBeforeRefusingANewKeyAsAnotherInstances(t *testin
 	require.Equal(t, access.CodeInvalidKey, refused.code)
 
 	pod := p.pod
-	pod.Container = "containerd://restarted"
+	pod.Container, pod.Restarts = "containerd://restarted", 1
 	h.api.setPod(p.podName, pod)
 
 	assert.Equal(t, http.StatusOK, restarted.acquire().status, "the restarted container pins its new key")

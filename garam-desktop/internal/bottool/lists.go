@@ -52,7 +52,7 @@ func (l Lists) For(bot string) []Tool {
 	if l.limited[bot] {
 		return restrictedTools()
 	}
-	list := append([]Tool(nil), tools...)
+	list := slices.Clone(tools)
 	for _, id := range l.given[bot] {
 		list = append(list, l.connectors[id]...)
 	}

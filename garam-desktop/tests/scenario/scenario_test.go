@@ -8,6 +8,7 @@ package scenario_test
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net"
@@ -27,6 +28,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -39,6 +41,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
+	"github.com/garamsh/garam/lib/card"
 )
 
 // clock is the hub's time, which the story moves on. Each reading is a
@@ -164,6 +167,8 @@ type story struct {
 	clock  *clock
 	// connector is a personal connector's MCP server.
 	connector *httptest.Server
+	// db is what the hub keeps.
+	db *sql.DB
 
 	told []app.Notification
 }
@@ -200,9 +205,9 @@ func beginWith(t *testing.T, set func(*app.HubParts)) *story {
 	set(&parts)
 	hub, err := app.NewHub(t.Context(), db, "Ada", parts)
 	require.NoError(t, err)
-	_, err = hub.Organizations.Join(t.Context(), "acme")
+	_, err = hub.Organizations.Follow(t.Context())
 	require.NoError(t, err)
-	return &story{hub: hub, daemon: d, clock: c, connector: serveConnector(t)}
+	return &story{hub: hub, daemon: d, clock: c, connector: serveConnector(t), db: db}
 }
 
 // serve runs the server of the bots' tools until the test ends, as the
@@ -255,7 +260,7 @@ func serveConnector(t *testing.T) *httptest.Server {
 func (s *story) chat(t *testing.T, to, body string) message.Message {
 	t.Helper()
 	m, err := s.hub.Messages.Send(t.Context(), message.Draft{
-		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: to, Body: body,
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: to, Body: body, Own: true,
 	})
 	require.NoError(t, err)
 	return m
@@ -527,6 +532,17 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		require.NoError(t, s.hub.Automations.Fire(ctx))
 		s.idle(t, "noor")
 
+		// The place keeps a login for claude-code, so noor runs on a
+		// subscription and its due time sends nothing.
+		s.clock.advance(16 * time.Minute)
+		require.NoError(t, s.hub.Automations.Fire(ctx))
+		s.idle(t, "noor")
+		held, err := s.hub.Automations.Get(ctx, made.ID)
+		require.NoError(t, err)
+		assert.True(t, held.Status.Held)
+
+		_, err = s.hub.Participants.SetEngine(ctx, "noor", "codex")
+		require.NoError(t, err)
 		s.clock.advance(16 * time.Minute)
 		require.NoError(t, s.hub.Automations.Fire(ctx))
 		require.NoError(t, s.hub.Automations.Fire(ctx))
@@ -540,7 +556,7 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		assert.Equal(t, participant.OwnerID, firing.Sender, "a firing is the owner's chat")
 		allowed := s.call(t, "noor", "list_inbox", map[string]string{})
 		assert.False(t, allowed.IsError, "a tool on the allow list is called: %s", text(t, allowed))
-		refused := s.call(t, "noor", "list_participants", map[string]string{})
+		refused := s.call(t, "noor", "list_contacts", map[string]string{})
 		assert.True(t, refused.IsError, "a tool off the allow list is refused")
 		assert.Contains(t, text(t, refused), "allow list")
 		s.end(t, "noor", task.id, "")
@@ -574,15 +590,20 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 
 		s.chat(t, "noor", "Echo hello too.")
 		task = s.wake(t, "noor")
-		refused := s.call(t, "noor", bottool.AskForConnector, map[string]string{"connector": notes.ID})
-		assert.True(t, refused.IsError)
-		assert.Contains(t, text(t, refused), "needs-grant")
-		requests, err := s.hub.Messages.Requests(ctx)
+		asked := s.call(t, "noor", hubtool.AskInChat, map[string]string{
+			"kind": "connector", "question": "May I use Notes?", "connector": notes.ID,
+		})
+		require.False(t, asked.IsError, text(t, asked))
+		s.end(t, "noor", task.id, "")
+		cards, err := s.hub.Cards.OpenCards(ctx)
 		require.NoError(t, err)
-		require.Len(t, requests, 1, "the owner is asked")
-		assert.Equal(t, [3]string{"noor", string(permission.ActionToolCall), notes.ID},
-			[3]string{requests[0].Principal, string(requests[0].Action), requests[0].Resource})
-		require.NoError(t, s.hub.Messages.Grant(ctx, requests[0].ID))
+		require.Len(t, cards, 1, "the owner is asked")
+		assert.Equal(t, [2]string{"noor", string(card.KindConnector)},
+			[2]string{cards[0].Bot, string(cards[0].Kind)})
+		_, err = s.hub.Cards.Answer(ctx, cards[0].ID, cards[0].Revision,
+			card.Answer{Action: card.Accept, Pick: card.AllowAlways}, "Give")
+		require.NoError(t, err)
+		task = s.wake(t, "noor")
 		answer = s.call(t, "noor", "notes__echo", map[string]string{"say": "again"})
 		require.False(t, answer.IsError, "the control: granted, noor calls it: %s", text(t, answer))
 		assert.Equal(t, "said again", text(t, answer))
@@ -650,6 +671,8 @@ type signedIn struct{}
 
 func (signedIn) SignedIn(context.Context) bool { return true }
 
+func (signedIn) KeyringLocked(context.Context) bool { return false }
+
 func (signedIn) Owner(context.Context) string { return "Sam" }
 
 func (signedIn) Organizations(context.Context) ([]organization.Organization, error) {
@@ -669,7 +692,15 @@ func (signedIn) SetMemberRole(context.Context, string, string, string) error { r
 func (signedIn) RemoveMember(context.Context, string, string) error { return nil }
 
 func (signedIn) TransferOwnership(context.Context, string, string) error { return nil }
-func (signedIn) LeaveOrg(context.Context, string) error                  { return nil }
+func (signedIn) Profile(context.Context, string) (organization.Profile, error) {
+	return organization.Profile{}, nil
+}
+
+func (signedIn) RenameOrg(context.Context, string, string) error { return nil }
+
+func (signedIn) SetErrands(context.Context, string, bool) error { return nil }
+
+func (signedIn) LeaveOrg(context.Context, string) error { return nil }
 
 func TestChat_AMessagesFilesReachTheBotsDaemonWithItsTask(t *testing.T) {
 	s := begin(t)

@@ -36,7 +36,7 @@ func TestAPIOperations_PlaceEveryOperationOfTheSpecification(t *testing.T) {
 	}{
 		// The counts docs/architecture/cli.md §Coverage states; an
 		// operation added or removed changes both.
-		{"../../../api/openapi.yaml", "commands.yaml", apiOperations, 286},
+		{"../../../api/openapi.yaml", "commands.yaml", apiOperations, 463},
 	} {
 		t.Run(tc.config, func(t *testing.T) {
 			raw, err := os.ReadFile(tc.spec)
@@ -257,6 +257,35 @@ func TestAPICommand_ReadsAWrappedListAsRows(t *testing.T) {
 	assert.Len(t, doc["keys"], 2)
 }
 
+// TestAPICommand_ReadsTheRowsTheConfigurationNames: a list of every
+// organization answers its rows beside how each organization went, and
+// the table's rows are the list's own. One that was not read is named
+// beside the table.
+func TestAPICommand_ReadsTheRowsTheConfigurationNames(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/api/v1/me/org-mail", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"mail":[{"id":"mail-1","org":"acme","orgName":"Acme"}],` +
+			`"orgs":[{"org":"acme","name":"Acme","state":"read"},{"org":"zeta","name":"Zeta","state":"slow"},` +
+			`{"org":"yarn","name":"Yarn","state":"unavailable"}]}`))
+	}))
+	t.Cleanup(srv.Close)
+	signedInTo(t, srv.URL)
+
+	stdout, stderr, _, err := runRoot(t, "me", "org-mail", "list", "--endpoint", srv.URL)
+	require.NoError(t, err, stderr)
+	lines := strings.Split(strings.TrimSpace(stdout), "\n")
+	require.Len(t, lines, 2, stdout)
+	assert.Regexp(t, `^ID\s+ORG`, lines[0])
+	assert.Regexp(t, `^mail-1\s+acme`, lines[1])
+	assert.Equal(t, "zeta did not answer in time and is not in the list.\n"+
+		"yarn could not be read and is not in the list.\n", stderr)
+
+	_, stderr, _, err = runRoot(t, "me", "org-mail", "list", "--endpoint", srv.URL, "-o", "json")
+	require.NoError(t, err)
+	assert.Empty(t, stderr, "the JSON has them itself")
+}
+
 // TestAuditRecordsList_ReadsAPageAndSaysARefusal: the generated command
 // lists the organization's audit records as rows and passes the page it
 // is asked for on; an organization it may not read is a failure, not an
@@ -331,6 +360,30 @@ func TestAPICommand_TakesAnArgumentBeginningWithADashAfterTheSeparator(t *testin
 	_, stderr, _, err := runRoot(t, "operators", "keys", "revoke", "--endpoint", srv.URL, "--", "hosted", "-plRY5S")
 	require.NoError(t, err, stderr)
 	assert.Equal(t, "/api/v1/orgs/acme/operators/hosted/keys/-plRY5S", revoked)
+}
+
+// TestAPICommand_SendsNullForTheWordWhereThePropertyMayBeNull: a group
+// moves to the top by a null parent, and a name that may not be null is
+// the word itself.
+func TestAPICommand_SendsNullForTheWordWhereThePropertyMayBeNull(t *testing.T) {
+	var sent string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		sent = string(b)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"grn":"grn:acme/iam/group/shop","name":"null","orgGrn":"grn:root/iam/org/acme","parent":null}`))
+	}))
+	t.Cleanup(srv.Close)
+	signedInTo(t, srv.URL)
+
+	for _, c := range []struct{ parent, want string }{
+		{"null", `{"name":"null","parent":null}`},
+		{"grn:acme/iam/group/sales", `{"name":"null","parent":"grn:acme/iam/group/sales"}`},
+	} {
+		_, stderr, _, err := runRoot(t, "groups", "update", "shop", "--name", "null", "--parent", c.parent, "--endpoint", srv.URL)
+		require.NoError(t, err, stderr)
+		assert.JSONEq(t, c.want, sent)
+	}
 }
 
 // TestAPICommand_UnderAHandWrittenNounReadsItsFlags: orgs is a
@@ -448,4 +501,27 @@ func TestNounCommand_RefusesAnUnknownWordAsAUsageError(t *testing.T) {
 	require.NoError(t, err, stderr)
 	assert.Contains(t, stdout, "Globex")
 	assert.Equal(t, int32(1), asked.Load())
+}
+
+// TestCoworkNodesFileGet_SendsTheRangeAsHeaders: a header parameter is
+// a flag named after it, and its value reaches the request.
+func TestCoworkNodesFileGet_SendsTheRangeAsHeaders(t *testing.T) {
+	var got *http.Request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Clone(r.Context())
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write([]byte("{}"))
+	}))
+	t.Cleanup(srv.Close)
+	signedInTo(t, srv.URL)
+
+	_, stderr, _, err := runRoot(t, "cowork", "nodes", "file", "get", "n1",
+		"--version", "2", "--range", "bytes=0-1", "--if-range", `"tag"`, "--endpoint", srv.URL)
+	require.NoError(t, err, stderr)
+
+	require.NotNil(t, got)
+	assert.Equal(t, "bytes=0-1", got.Header.Get("Range"))
+	assert.Equal(t, `"tag"`, got.Header.Get("If-Range"))
+	assert.Equal(t, "2", got.URL.Query().Get("version"))
 }

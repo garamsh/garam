@@ -80,18 +80,42 @@ func TestServer(t *testing.T) {
 	t.Run("server/activity/keeps-24-hours", since020(activityExpires))
 	t.Run("server/activity/keeps-200", since020(activityBounded))
 	t.Run("server/activity/is-dropped-by-a-restart-which-completes-a-pending-stop", since020(activityRestart))
+	t.Run("server/stop/after-current-waits-for-a-messages-task-over-a-restart", since0380(stopOverRestart))
+	t.Run("server/stop/after-current-completes-over-a-restart-once-the-message-has-its-end", since0380(stopOverRestartEnds))
+	t.Run("server/stop/after-current-over-a-restart-is-cancelled-by-start", since0380(stopOverRestartStarted))
 	t.Run("server/messages/gives-reads-and-takes-a-message", since050(messagesGiveReadTake))
 	t.Run("server/messages/refuses-a-message-it-cannot-take", since050(messagesRefused))
 	t.Run("server/messages/keeps-across-a-restart-and-drops-with-the-bot", since050(messagesKeptAndDropped))
 	t.Run("server/accounts/lists-the-accounts-in-the-places-order", since0100(accountsListInOrder))
+	t.Run("server/accounts/says-which-need-a-sign-in-and-who-waits", since0280(accountsSayWhoWaits))
+	t.Run("server/accounts/says-how-much-of-the-limits-is-used", since0310(accountsSayTheirUsage))
+	t.Run("server/accounts/lists-the-changes-of-the-logins", since0280(accountsListChanges))
+	t.Run("server/accounts/lists-the-folders-records-stayed-in", since0280(accountsListLeftRecords))
 	t.Run("server/accounts/sets-the-order-of-each-account-once", since0100(accountsSetOrder))
+	t.Run("server/accounts/has-one-account-in-use", since0340(accountsHaveOneInUse))
+	t.Run("server/accounts/goes-on-with-another-account-only-where-the-person-says-so", since0340(accountsSwitchWhereThePersonSays))
 	t.Run("server/accounts/renames-an-account", since0100(accountsRename))
 	t.Run("server/accounts/refuses-to-remove-what-stays", since0100(accountsRefuseWhatStays))
 	t.Run("server/accounts/refuses-a-session-of-an-account-it-cannot-sign-in", since0110(accountsRefuseASession))
+	t.Run("server/folders/are-the-place-owners-alone", since0370(foldersAreTheOwnersAlone))
+	t.Run("server/folders/refuses-what-it-cannot-remove", since0370(foldersRefusals))
 	t.Run("server/memory/is-the-place-owners-alone", since070(memoryAreTheOwnersAlone))
 	t.Run("server/memory/refuses-what-it-cannot-read-or-change", since070(memoryRefusals))
 	t.Run("server/memory/reads-and-changes-a-bots-home", since070(memoryReadsAndChanges))
 	t.Run("server/memory/holds-the-bound-of-1-mib", since070(memoryHoldsTheBound))
+	t.Run("server/screen/is-the-place-owners-alone", since0250(screenAreTheOwnersAlone))
+	t.Run("server/screen/refuses-what-it-cannot-take", since0250(screenRefusals))
+	t.Run("server/screen/is-taken-over-and-handed-back", since0250(screenTakeOverAndHandBack))
+	t.Run("server/screen/streams-frames-of-a-held-target", since0250(screenStreamsFrames))
+	t.Run("server/screen/clears-the-profile-of-a-bot-with-no-task", since0250(screenClearsAProfileOfABotWithNoTask))
+	t.Run("server/screen/confirms-a-task-of-a-bot-with-a-target", since0250(screenConfirmsATaskOfABotWithATarget))
+	t.Run("server/screen/refuses-a-forbidden-target", since0250(screenRefusesAForbiddenTarget))
+	t.Run("server/messages/forgets-a-message", sinceForget(messagesForgotten))
+	t.Run("server/steps/follow-a-task", sinceSteps(stepsFollowATask))
+	t.Run("server/steps/go-with-their-message", sinceSteps(stepsGoWithTheirMessage))
+	t.Run("server/steps/wake-no-watch", sinceSteps(stepsWakeNoWatch))
+	t.Run("server/steps/refuses", sinceSteps(stepsRefused))
+	t.Run("server/steps/stops-a-waiting-message-alone", sinceSteps(stopEndsAWaitingMessageAlone))
 	t.Run("server/messages/takes-an-environment-and-answers-none-of-it", sinceEnvironment(messagesEnvironment))
 	t.Run("server/messages/takes-files-past-the-body-limit-and-answers-none-of-them", sinceFiles(messagesTakeFiles))
 	t.Run("server/messages/refuses-files-it-cannot-take", sinceFiles(messagesRefuseFiles))
@@ -101,6 +125,8 @@ func TestServer(t *testing.T) {
 	t.Run("server/tools/are-the-place-owners-alone", since060(toolsAreTheOwnersAlone))
 	t.Run("server/tools/delivers-a-call-once-and-takes-its-answer", since060(toolsDeliverOnce))
 	t.Run("server/tools/ends-a-call-no-client-takes", since060(toolsNoClient))
+	t.Run("server/tools/holds-a-call-for-the-client-that-serves-next", since0390(toolsHandedOver))
+	t.Run("server/tools/holds-a-call-of-before-the-handover", since0390(toolsHandedOverLate))
 	t.Run("server/tools/ends-a-call-unanswered-by-its-deadline", since060(toolsDeadline))
 	t.Run("server/tools/holds-no-call-without-a-task-or-a-tool", since060(toolsNoTaskOrTool))
 	t.Run("server/tools/holds-16-open-calls-of-a-bot", since060(toolsHold16))
@@ -1202,6 +1228,78 @@ func activityRestart(t *testing.T) {
 	assert.False(t, entry.Stopping, "STOP-10")
 	assert.Nil(t, entry.Activity.Current, "ACT-6")
 	assert.Empty(t, entry.Activity.Finished, "ACT-6")
+}
+
+// since0380 skips a test of release 0.38.0 against a daemon that serves an earlier one.
+func since0380(test func(*testing.T)) func(*testing.T) {
+	return func(t *testing.T) {
+		var versions v1alpha1.Versions
+		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
+		for _, v := range versions.Versions {
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 37) {
+				t.Skipf("the daemon serves %s %s, before 0.38.0", v.Version, v.SpecRelease)
+			}
+		}
+		test(t)
+	}
+}
+
+// since0390 skips a test of release 0.39.0 against a daemon that serves an earlier one.
+func since0390(test func(*testing.T)) func(*testing.T) {
+	return func(t *testing.T) {
+		var versions v1alpha1.Versions
+		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
+		for _, v := range versions.Versions {
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 38) {
+				t.Skipf("the daemon serves %s %s, before 0.39.0", v.Version, v.SpecRelease)
+			}
+		}
+		test(t)
+	}
+}
+
+// restartWhileStopping has a Bot's stop wait for the task of a message as the daemon restarts.
+func restartWhileStopping(t *testing.T) (bot, message string) {
+	t.Helper()
+	bot, message = unique("mira"), unique("work")
+	putBot(t, bot, "")
+	require.Equal(t, http.StatusCreated, give(t, bot, message, "one").status)
+	run(t, "task", "start", bot, "a-task", "--message", message)
+	require.True(t, stop(t, bot, "?mode=after-current").Stopping, "control: it waits for the task")
+	run(t, "restart")
+	entry := getEntry(t, "Bot", bot)
+	require.True(t, entry.Stopping, "STOP-10")
+	require.False(t, entry.Stopped, "STOP-10")
+	require.Nil(t, entry.Activity.Current, "ACT-6")
+	return bot, message
+}
+
+func stopOverRestart(t *testing.T) {
+	bot, message := restartWhileStopping(t)
+	run(t, "task", "start", bot, "a-task", "--message", message)
+	assert.True(t, getEntry(t, "Bot", bot).Stopping, "STOP-10: the task is in hand again")
+	run(t, "message", bot, message, v1alpha1.OutcomeDone, "it is done")
+	run(t, "task", "end", bot, v1alpha1.OutcomeDone)
+	entry := getEntry(t, "Bot", bot)
+	assert.True(t, entry.Stopped, "STOP-7")
+	assert.False(t, entry.Stopping, "STOP-7")
+	assert.Equal(t, "it is done", messageOf(t, bot, message).Result)
+}
+
+func stopOverRestartEnds(t *testing.T) {
+	bot, message := restartWhileStopping(t)
+	run(t, "message", bot, message, v1alpha1.OutcomeDone, "it is done")
+	require.Eventually(t, func() bool { return getEntry(t, "Bot", bot).Stopped }, 5*time.Second, 50*time.Millisecond, "STOP-10")
+	assert.False(t, getEntry(t, "Bot", bot).Stopping)
+}
+
+func stopOverRestartStarted(t *testing.T) {
+	bot, _ := restartWhileStopping(t)
+	got := api(t, http.MethodPost, "/objects/Bot/"+bot+"/start", nil)
+	require.Equal(t, http.StatusOK, got.status, got.raw)
+	entry := getEntry(t, "Bot", bot)
+	assert.False(t, entry.Stopping, "STOP-8")
+	assert.False(t, entry.Stopped, "STOP-8")
 }
 
 // since0150 skips a test of the login session that names a Bot, release 0.15.0's, against a daemon

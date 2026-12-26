@@ -43,10 +43,21 @@ func (r *Repository) Received(ctx context.Context, recipient, id string) (string
 }
 
 // MailsSince counts the mails sender has sent after since, the held and
-// the refused ones too, so that neither piles up past the limit.
+// the refused ones too, so that neither piles up past the limit, and
+// what it sent others in tasks.
 func (r *Repository) MailsSince(ctx context.Context, sender string, since time.Time) (int, error) {
-	return r.count(ctx, "SELECT COUNT(*) FROM messages "+
-		"WHERE kind = 'mail' AND result = 0 AND sender = ? AND sent_at > ?", sender, since.UnixMilli())
+	return r.count(ctx, "SELECT (SELECT COUNT(*) FROM messages "+
+		"WHERE kind = 'mail' AND result = 0 AND sender = ?1 AND sent_at > ?2) + "+
+		"(SELECT COUNT(*) FROM task_sends WHERE sender = ?1 AND sent_at > ?2)", sender, since.UnixMilli())
+}
+
+// AddTaskSend implements message.Repository.
+func (r *Repository) AddTaskSend(ctx context.Context, bot string, at time.Time) error {
+	_, err := r.db.ExecContext(ctx, "INSERT INTO task_sends (sender, sent_at) VALUES (?, ?)", bot, at.UnixMilli())
+	if err != nil {
+		return errorx.Wrap(err, "count what was sent in a task")
+	}
+	return nil
 }
 
 // Inbox implements message.Repository.

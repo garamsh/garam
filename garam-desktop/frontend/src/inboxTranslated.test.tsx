@@ -3,10 +3,12 @@ import {
   fireEvent,
   render,
   screen,
+  within,
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { Standing } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { HeldMessage } from "./HeldMessage";
 import type { HubCore } from "./hub";
 import { LanguageProvider } from "./i18n";
@@ -38,14 +40,15 @@ const names = (id: string) => id;
 test("the inbox is in Korean", async () => {
   korean(<Inbox core={core} />);
 
-  expect(await screen.findByRole("tab", { name: "메시지" })).toBeTruthy();
-  expect(screen.getByRole("tab", { name: "알림" })).toBeTruthy();
-  expect(await screen.findByText("아직 메시지가 없습니다.")).toBeTruthy();
+  expect(await screen.findByText("받은 일이 없습니다")).toBeTruthy();
+  // With nothing to choose, no pane asks for a choice.
+  expect(screen.queryByText("메시지를 고르세요")).toBeNull();
 });
 
 test("a message being written and its failure are in Korean", async () => {
   korean(
     <Compose
+      about={{ org: "", screen: "inboxReply" }}
       label="답장"
       send={async () => {
         throw new Error("offline");
@@ -85,7 +88,7 @@ test("a held message is in Korean", () => {
   expect(screen.getByRole("button", { name: "거부" })).toBeTruthy();
   expect(
     screen.getByRole("heading", {
-      name: "ada이(가) bo에게 메시지를 보내려 합니다",
+      name: "ada → bo 메시지 승인 대기",
     }),
   ).toBeTruthy();
 });
@@ -103,7 +106,7 @@ test("a held message's conversation is in Korean", async () => {
   fireEvent.click(screen.getByRole("button", { name: "대화" }));
 
   expect(
-    await screen.findByText("ada와(과) bo은(는) 아직 대화한 적이 없습니다."),
+    await screen.findByText("ada, bo 사이에는 아직 대화가 없습니다."),
   ).toBeTruthy();
 });
 
@@ -120,6 +123,7 @@ const mail = (id: string) =>
 const thread = (
   <InboxThread
     other={{ id: "ada", name: "Ada", bot: true, who: "" }}
+    head={null}
     mails={[mail("m1")]}
     reader="owner"
     organizationsOf={() => []}
@@ -130,9 +134,9 @@ const thread = (
 test("a thread is in Korean", () => {
   korean(thread);
 
-  expect(screen.getByText("나중에 확인")).toBeTruthy();
+  expect(screen.queryByText("나중에 확인")).toBeNull();
   expect(screen.getByRole("textbox", { name: "Ada에게 답장" })).toBeTruthy();
-  expect(screen.getByText(/^Ada은\(는\) 다음에 일할 때 읽습니다/)).toBeTruthy();
+  expect(screen.getByText(/^Ada의 다음 작업 때 읽힙니다/)).toBeTruthy();
 });
 
 test("a message's date shows the 24-hour clock in Korean and English", () => {
@@ -155,39 +159,6 @@ test("a message's date shows the 24-hour clock in Korean and English", () => {
   const hour = String(at.getHours()).padStart(2, "0");
   expect(korean24).toContain(`${at.getHours()}시 30분`);
   expect(english24).toContain(`${hour}:30`);
-});
-
-test("a choice a bot asks is in Korean", async () => {
-  korean(
-    <Inbox
-      core={
-        {
-          ...core,
-          ownerAsks: async () => [
-            {
-              id: "a1",
-              bot: "ada",
-              task: "",
-              question: "빌드가 두 번 실패했습니다.",
-              choices: ["retry", "leave", "reply"],
-              state: "open",
-              choice: "",
-              askedAt: "2026-12-13T09:00:00Z",
-              answeredAt: "0001-01-01T00:00:00Z",
-            },
-          ],
-        } as unknown as HubCore
-      }
-      openChat={() => {}}
-    />,
-  );
-  fireEvent.click(await screen.findByRole("tab", { name: /알림/ }));
-  fireEvent.click(await screen.findByRole("button", { name: /빌드가 두 번/ }));
-
-  expect(screen.getByText("ada이(가) 묻습니다")).toBeTruthy();
-  for (const word of ["다시 시도", "그대로 두기", "채팅으로 답하기"]) {
-    expect(screen.getByRole("button", { name: word })).toBeTruthy();
-  }
 });
 
 test("an organization's mail is in Korean", async () => {
@@ -215,9 +186,10 @@ test("an organization's mail is in Korean", async () => {
   expect(
     await screen.findByRole("heading", { name: "휴무 안내" }),
   ).toBeTruthy();
-  expect(screen.getByText("Acme의 Sam", { exact: false })).toBeTruthy();
-  expect(screen.getByText("조직 메일", { exact: false })).toBeTruthy();
-  expect(screen.getByText(/답장할 수 없습니다/)).toBeTruthy();
+  const opened = within(screen.getByRole("region", { name: "열린 항목" }));
+  expect(opened.getByText("Sam")).toBeTruthy();
+  expect(opened.getByText("Acme")).toBeTruthy();
+  expect(screen.getByText("조직 메일")).toBeTruthy();
 });
 
 test("an application a bot asks to send is in Korean in the list and opened", async () => {
@@ -230,9 +202,8 @@ test("an application a bot asks to send is in Korean in the list and opened", as
             {
               id: "a2",
               bot: "ada",
-              task: "",
               question:
-                "Apply to register mira with acme as Painter? The organization reads this SOUL, and nothing else of the bot.",
+                "Apply to acme for a seat named Painter, prepared from mira? The organization reads these instructions, and nothing else of the bot.",
               choices: ["register", "leave"],
               state: "open",
               choice: "",
@@ -253,10 +224,30 @@ test("an application a bot asks to send is in Korean in the list and opened", as
   );
   fireEvent.click(await screen.findByRole("tab", { name: /알림/ }));
   const line = await screen.findByRole("button", {
-    name: /mira을\(를\) Painter\(이\)라는 이름으로 acme에 등록 신청/,
+    name: /acme에 자리를 신청할까요\? 자리 이름: Painter/,
   });
-  expect(line.textContent).not.toContain("Apply to register");
+  expect(line.textContent).not.toContain("Apply to acme");
   fireEvent.click(line);
 
   expect(screen.getByRole("button", { name: "신청 보내기" })).toBeTruthy();
+});
+
+test("a row says why it came and marks an unverified sender in Korean", async () => {
+  korean(
+    <Inbox
+      core={{
+        ...core,
+        exchanged: async () => [
+          {
+            ...(mail("m1") as object),
+            standing: Standing.StandingUnknown,
+          } as never,
+        ],
+      }}
+    />,
+  );
+
+  const row = await screen.findByRole("button", { name: /메시지 보기/ });
+  expect(within(row).getByText("확인 안 됨")).toBeTruthy();
+  expect(within(row).queryByText("메시지")).toBeNull();
 });

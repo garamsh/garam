@@ -33,7 +33,7 @@ const usage = `usage: cluster-connection-reference --dir DIR <subcommand> [argum
 
   serve [--listen ADDR] [--host NAME] [--page-size N] [--registration-limit N]
   mint-token [--cluster GRN] [--expired]
-  declare FILE            FILE is {"cluster": GRN, "id": ID (optional), "object": DeclaredObject}
+  declare FILE            FILE is {"cluster": GRN, "id": ID (optional), "resource": the GRN's identifier (optional), "object": DeclaredObject}
   tombstone ID
   latest-report GRN
   revoke-keys GRN
@@ -233,7 +233,7 @@ func runFixture(ctx context.Context, dir, name string, args []string, stdout io.
 func fixtureRequest(name string, args []string) (FixtureRequest, error) {
 	byCluster := map[string]bool{
 		"latest-report": true, "revoke-keys": true, "delete-cluster": true, "expire-cursors": true,
-		"usage": true,
+		"usage": true, "workload-identity": true,
 	}
 	switch {
 	case name == "mint-token":
@@ -259,6 +259,11 @@ func fixtureRequest(name string, args []string) (FixtureRequest, error) {
 			return FixtureRequest{}, fmt.Errorf("read %s: %w", args[1], err)
 		}
 		return FixtureRequest{Cluster: GRN(strings.TrimSpace(args[0])), TrustPolicy: read}, nil
+	case name == "place":
+		if len(args) != 3 {
+			return FixtureRequest{}, usageError("place takes a cluster, an organization's name and a cluster's name")
+		}
+		return FixtureRequest{Cluster: GRN(strings.TrimSpace(args[0])), Place: Place{Organization: args[1], Cluster: args[2]}}, nil
 	case name == "connection":
 		if len(args) != 2 {
 			return FixtureRequest{}, usageError("connection takes a cluster and a file")

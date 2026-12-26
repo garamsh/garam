@@ -36,6 +36,8 @@ const (
 	ReportsPath       = Prefix + "/clusters/self/reports"
 	// ConnectionTokenPath is CTOK-1's route.
 	ConnectionTokenPath = Prefix + "/connections/token"
+	// WorkloadIdentityPath is WID-2's route.
+	WorkloadIdentityPath = Prefix + "/clusters/self/workload-identity"
 )
 
 // The environment a server suite run is given.
@@ -168,16 +170,31 @@ func (s *Target) Declare(t *testing.T, cluster, id string, object map[string]any
 // (DECL-18), none where it is empty.
 func (s *Target) DeclareTraced(t *testing.T, cluster, id, traceparent string, object map[string]any) (string, error) {
 	t.Helper()
+	declared, _, err := s.declareNamed(t, cluster, id, traceparent, object)
+	return declared, err
+}
+
+// DeclareNamed is Declare answering also the GRN the server named the declared resource by (DECL-19).
+func (s *Target) DeclareNamed(t *testing.T, cluster, id string, object map[string]any) (declared, grn string) {
+	t.Helper()
+	declared, grn, err := s.declareNamed(t, cluster, id, "", object)
+	require.NoError(t, err)
+	return declared, grn
+}
+
+func (s *Target) declareNamed(t *testing.T, cluster, id, traceparent string, object map[string]any) (string, string, error) {
+	t.Helper()
 	file := filepath.Join(t.TempDir(), "declaration.json")
 	encoded, err := json.Marshal(map[string]any{"cluster": cluster, "id": id, "traceparent": traceparent, "object": object})
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(file, encoded, 0o600))
 	got, err := s.TryFix(t, "declare", file)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	declared, _ := got["id"].(string)
-	return declared, nil
+	grn, _ := got["grn"].(string)
+	return declared, grn, nil
 }
 
 // SetTrustPolicy has the organization of cluster keep policy as its trusted signers (DECL-17), and none
@@ -189,6 +206,13 @@ func (s *Target) SetTrustPolicy(t *testing.T, cluster string, policy map[string]
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(file, encoded, 0o600))
 	s.Fix(t, "trust-policy", cluster, file)
+}
+
+// SetPlace has the server call the organization of cluster organization and the record name (DECL-20),
+// through the fixture's place.
+func (s *Target) SetPlace(t *testing.T, cluster, organization, name string) {
+	t.Helper()
+	s.Fix(t, "place", cluster, organization, name)
 }
 
 // KeepConnection has the organization of cluster keep the app connection connection describes, a
@@ -328,10 +352,13 @@ type Page struct {
 		ID          string          `json:"id"`
 		Generation  int64           `json:"generation"`
 		Traceparent string          `json:"traceparent"`
+		GRN         string          `json:"grn"`
 		Object      json.RawMessage `json:"object"`
 	} `json:"changes"`
 	// TrustPolicy is the organization's trusted signers (DECL-17), absent where it keeps none.
 	TrustPolicy map[string]any `json:"trustPolicy"`
+	// Place names the organization and the record (DECL-20), absent where neither has a name.
+	Place map[string]any `json:"place"`
 }
 
 // Page reads the answer as a DeclarationPage, requiring a 200.

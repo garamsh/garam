@@ -11,6 +11,13 @@ vi.mock(
   () => service,
 );
 
+const accounts = vi.hoisted(() => ({ Availability: vi.fn() }));
+
+vi.mock(
+  "../bindings/github.com/garamsh/garam/garam-desktop/internal/app/accountservice",
+  () => accounts,
+);
+
 import { hubCore } from "./hub";
 
 describe("hubCore attachments", () => {
@@ -25,6 +32,7 @@ describe("hubCore attachments", () => {
     expect(service.SendMessageWithFiles).toHaveBeenCalledWith(
       "mira",
       "look",
+      "",
       files,
     );
   });
@@ -51,5 +59,35 @@ describe("hubCore cluster bots", () => {
     expect(await hubCore.chatBots("acme")).toEqual([bot]);
     expect(service.ChatBots).toHaveBeenCalledWith("acme");
     expect(await hubCore.chatBots("acme")).toEqual([]);
+  });
+
+  it("asks garam whether a cluster bot can take a message, by its declaration and place", async () => {
+    const answer = { status: "True", reason: "Ready" };
+    accounts.Availability.mockResolvedValueOnce(answer);
+    expect(
+      await hubCore.chatBotAvailability({
+        grn: "grn:acme/iam/bot/decl-helper",
+        org: "acme",
+        name: "helper",
+        namespace: "org-acme",
+        instance: "grn:acme/iam/instance/9f",
+        instanceName: "lab-1",
+      }),
+    ).toBe(answer);
+    expect(accounts.Availability).toHaveBeenCalledWith(
+      {
+        id: "decl-helper",
+        name: "helper",
+        namespace: "org-acme",
+        place: {
+          grn: "grn:acme/iam/instance/9f",
+          name: "lab-1",
+          org: "acme",
+          installation: "",
+          instance: "9f",
+        },
+      },
+      null,
+    );
   });
 });

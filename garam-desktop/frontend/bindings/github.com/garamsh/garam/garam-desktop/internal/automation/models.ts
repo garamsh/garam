@@ -57,6 +57,16 @@ export enum Every {
 };
 
 /**
+ * Hooked is a webhook as it is made. Secret is what its requests are
+ * signed with, answered this once and empty for a webhook that was
+ * there.
+ */
+export interface Hooked {
+    "address": string;
+    "secret": string;
+}
+
+/**
  * Resource is one automation: its spec, its status, and the instruction
  * the owner wrote in plain words, the body of its file.
  */
@@ -91,10 +101,18 @@ export interface Spec {
      * Schedule is when it fires on its own; nil for none.
      */
     "schedule": Schedule | null;
+
+    /**
+     * Webhook has a signed request from outside start it in place of a
+     * schedule (ADR-0428). An automation has one of the two.
+     */
+    "webhook"?: boolean;
     "on": boolean;
 
     /**
-     * When is the condition a message has to meet to wake it.
+     * When is the condition a message would have to meet to wake it. It
+     * is read and kept, and no message is offered to it in the first
+     * release (ADR-0320 §Errata).
      */
     "when": Condition;
 
@@ -116,7 +134,7 @@ export interface Status {
     "lastFiredAt": string | null;
 
     /**
-     * NextAt is when it fires next on its schedule, nil for one turned
+     * NextAt is when it fires next on its schedule, nil for one held or turned
      * off or with none: its first due time after it last fired or was
      * set, or the time it was read at where that has come. The hub
      * answers it and keeps none.
@@ -128,4 +146,40 @@ export interface Status {
      * read; empty for none.
      */
     "error": string;
+
+    /**
+     * Held says it is on and sends nothing, its bot not running on an
+     * API key (ADR-0377). The hub answers it and keeps none.
+     */
+    "held": boolean;
+
+    /**
+     * Unchecked says it is held because how its bot signs in could not
+     * be read, not because the bot does not run on an API key.
+     */
+    "unchecked": boolean;
+
+    /**
+     * Restart says it is held until its bot is started again: the bot
+     * was given a model key, and its engine still runs on a login.
+     */
+    "restart": boolean;
+
+    /**
+     * CheckKey says it is held as the bot cannot run on the model key it
+     * was given: the key allows no model, or its value is gone.
+     */
+    "checkKey": boolean;
+
+    /**
+     * Address is where a webhook's requests are sent; empty for none and
+     * where garam could not be read. The hub answers it and keeps none.
+     */
+    "address": string;
+
+    /**
+     * Waiting is the word for why a webhook's requests are not taken,
+     * empty for none.
+     */
+    "waiting": string;
 }

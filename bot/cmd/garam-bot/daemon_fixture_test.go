@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -23,6 +24,7 @@ import (
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -30,6 +32,8 @@ import (
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
+	"github.com/garamsh/garam/bot/pkg/screen"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
@@ -79,9 +83,13 @@ type fixturePlace struct {
 	tasks map[string]string
 	// homes is the workspaces of the Bots the fixture gave a home (MEM-1), which outlive a restart.
 	homes *homeProvider
-	// claude and signer stand in for Claude Code's own sign-in on the host and in a Bot's workspace
-	// (LOGIN-4, LOGIN-11), and accounts keeps the folders it signs in, all of which outlive a restart.
-	claude   *fixtureClaude
+	// engine and signer stand in for the engines' own sign-in to an account and in a Bot's workspace
+	// (LOGIN-4, LOGIN-11), and accounts keeps the accounts, all of which outlive a restart. guard is the
+	// running service's.
+	engine *fixtureEngine
+	guard  *daemon.LoginGuard
+	// screens holds the targets of the Bots the fixture declares one on, which run a stand-in browser.
+	screens  *daemon.ScreenHub
 	signer   *fixtureWorkspaceSigner
 	accounts *accounts.Store
 	// offset moves the place's clock, so a task is recorded as ended in the past.
@@ -99,17 +107,11 @@ func (f *fixturePlace) start(ctx context.Context) error {
 	if f.homes == nil {
 		f.homes = &homeProvider{Provider: workspacefake.New(workspace.Capabilities{Labels: true, BoundedRead: true})}
 	}
-	if f.claude == nil {
-		// The place keeps the claude-code login of a PC: the daemon launches Claude Code's own sign-in,
-		// here a stand-in, in the PC's folder or a further account's, and reads no login (bot ADR 0097).
-		pc, further := filepath.Join(f.dir, "claude", "pc"), filepath.Join(f.dir, "claude", "accounts")
-		for _, dir := range []string{pc, further} {
-			if err := os.MkdirAll(dir, 0o700); err != nil {
-				return err
-			}
-		}
-		f.claude, f.signer = &fixtureClaude{}, &fixtureWorkspaceSigner{}
-		f.accounts = accounts.Open(f.now).WithClaude(pc, further)
+	if f.engine == nil {
+		// The place's Bots run on login folders (bot ADR 0109), whose engines are a stand-in.
+		f.engine, f.signer = &fixtureEngine{files: map[string]hostworkspace.LoginFile{}}, &fixtureWorkspaceSigner{}
+		state := filepath.Join(f.dir, "state")
+		f.accounts = accounts.Open(f.now).WithLogins(daemon.AccountsDir(state), filepath.Join(state, "logins"))
 	}
 	svc, err := daemon.NewService(daemon.Options{
 		Namespace:       "default",
@@ -120,7 +122,6 @@ func (f *fixturePlace) start(ctx context.Context) error {
 		Logger:          f.logger,
 		Now:             f.now,
 		LoginOwners:     []int{os.Geteuid()},
-		ClaudeSigner:    f.claude,
 		Accounts:        f.accounts,
 		// The class a Bot's home is made from, which the fixture's own provider holds (MEM-1).
 		WorkspaceProviders: map[string]map[string]string{"container": {"claude-code": fixtureImage}},
@@ -130,6 +131,15 @@ func (f *fixturePlace) start(ctx context.Context) error {
 	}
 	svc.SetHost(v1alpha1.HostRunning, newFixtureInstance(), "")
 	svc.SetWorkspaceSigner(f.signer)
+	if f.guard != nil {
+		_ = f.guard.Close()
+	}
+	if f.guard, err = daemon.NewLoginGuard(daemon.LoginGuardOptions{
+		StateDir: filepath.Join(f.dir, "state"), Engine: f.engine, Held: func(string, string) string { return "" }, Now: f.now, Logger: f.logger,
+	}); err != nil {
+		return err
+	}
+	svc.SetLoginFolders(&daemon.WorkspaceProvider{Guard: f.guard})
 	runCtx, stopRun := context.WithCancel(ctx)
 	go svc.Run(runCtx)
 	f.mu.Lock()
@@ -138,10 +148,17 @@ func (f *fixturePlace) start(ctx context.Context) error {
 		f.stopRun()
 	}
 	f.svc, f.stopRun, f.tasks = svc, stopRun, map[string]string{}
+	if f.screens != nil {
+		f.screens.Close()
+	}
+	f.screens = daemon.NewScreenHub(fixtureScreens{}, time.Hour)
+	screens := daemon.WithScreens(f.screens)
 	memory := daemon.WithMemory(daemon.NewMemory(svc, []daemon.WorkspaceProvider{{Name: "container", Provider: f.homes}}))
-	f.api = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid()}, f.logger, memory)
-	f.denied = daemon.NewHandler(svc, func() []int { return nil }, nil, f.logger, memory)
-	f.controller = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{fixtureControllerOwner()}, f.logger, memory)
+	records := daemon.WithRunRecords(daemon.NewRunRecords(svc, nil))
+	folders := daemon.WithFolders(daemon.NewFolders(svc, nil, nil, f.screens))
+	f.api = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid()}, f.logger, memory, screens, records, folders)
+	f.denied = daemon.NewHandler(svc, func() []int { return nil }, nil, f.logger, memory, screens, records, folders)
+	f.controller = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{fixtureControllerOwner()}, f.logger, memory, screens, records, folders)
 	return nil
 }
 
@@ -255,6 +272,10 @@ func (f *fixturePlace) control(ctx context.Context) http.Handler {
 	mux.HandleFunc("POST /message", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		done(w, f.finishMessage(q.Get("bot"), q.Get("id"), q.Get("outcome"), q.Get("result")))
+	})
+	mux.HandleFunc("POST /step", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		done(w, f.reportStep(q.Get("bot"), v1alpha1.StepContent{ID: q.Get("step"), Name: "Read", State: q.Get("state"), Output: q.Get("output")}))
 	})
 	mux.HandleFunc("POST /tool/call", func(w http.ResponseWriter, r *http.Request) {
 		f.callTool(w, r)
@@ -375,7 +396,12 @@ func (f *fixturePlace) startTask(bot, summary, message string) error {
 	if err != nil {
 		return err
 	}
-	if entry.Stopped || entry.Stopping {
+	assignment, _ := svc.Assignment()
+	resumes := entry.Activity.Current == nil && message != "" && slices.ContainsFunc(assignment.Bots, func(b hosting.AssignedBot) bool {
+		var decl declaration.Bot
+		return json.Unmarshal(b.Bot, &decl) == nil && decl.Name == bot && b.Resume == message
+	})
+	if entry.Stopped || entry.Stopping && !resumes {
 		return errors.New("a stopped or stopping Bot takes no new message")
 	}
 	id := "t-" + newFixtureInstance()
@@ -401,6 +427,20 @@ func (f *fixturePlace) endTask(bot, outcome string, links []v1alpha1.Link, ago t
 	f.offset.Store(int64(-ago))
 	defer f.offset.Store(0)
 	return f.report(bot, id, hosting.Task{Summary: activity.Current.Summary, Outcome: outcome, Links: links})
+}
+
+// reportStep is the host child saying what a step of a Bot's task in hand became.
+func (f *fixturePlace) reportStep(bot string, step v1alpha1.StepContent) error {
+	f.mu.Lock()
+	id := f.tasks[bot]
+	f.mu.Unlock()
+	report := hosting.StepsReport{Steps: []v1alpha1.StepContent{step}}
+	if err := hosting.CheckSteps(id, report); err != nil {
+		return err
+	}
+	svc, _, _, _ := f.current()
+	_, err := svc.ReportSteps(svc.Place().Host.Instance, bot, id, report)
+	return err
 }
 
 // finishMessage is the host child ending the task of a Bot's message: its outcome and result recorded,
@@ -484,3 +524,38 @@ func (h *homeProvider) ReadFileBounded(ctx context.Context, name workspace.Name,
 	}
 	return h.Provider.ReadFileBounded(ctx, name, file, limit)
 }
+
+// fixtureScreens starts the stand-in of a Bot's browser: no browser runs in the fixture, and its tab is a
+// page of one frame, so the conformance suite reads what the daemon does with a target and not a browser.
+type fixtureScreens struct{}
+
+func (fixtureScreens) Launch(context.Context, string, string, []string) (screen.Target, error) {
+	return &fixtureBrowser{}, nil
+}
+
+// Clear has nothing to empty: the stand-in keeps no profile.
+func (fixtureScreens) Clear(context.Context, string, string) error { return nil }
+
+type fixtureBrowser struct{}
+
+var fixtureFrame = []byte("\x89PNG\r\n\x1a\n")
+
+func (*fixtureBrowser) Tabs(context.Context) ([]screen.Tab, error) {
+	return []screen.Tab{{ID: "t1", URL: "about:blank"}}, nil
+}
+func (*fixtureBrowser) Open(_ context.Context, url string) (screen.Tab, error) {
+	return screen.Tab{ID: "t1", URL: url}, nil
+}
+func (*fixtureBrowser) Navigate(context.Context, string, string) error { return nil }
+func (*fixtureBrowser) Read(context.Context, string) (screen.Reading, error) {
+	return screen.Reading{}, nil
+}
+func (*fixtureBrowser) Screenshot(context.Context, string) ([]byte, error) { return fixtureFrame, nil }
+func (*fixtureBrowser) Click(context.Context, string, int64) error         { return nil }
+func (*fixtureBrowser) ClickAt(context.Context, string, float64, float64) (int64, error) {
+	return 0, nil
+}
+func (*fixtureBrowser) Type(context.Context, string, int64, string) error      { return nil }
+func (*fixtureBrowser) Insert(context.Context, string, string) error           { return nil }
+func (*fixtureBrowser) Scroll(context.Context, string, float64, float64) error { return nil }
+func (*fixtureBrowser) Close() error                                           { return nil }

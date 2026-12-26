@@ -46,13 +46,6 @@ export function Children(org: string, parent: string): $CancellablePromise<docum
 }
 
 /**
- * Comment comments on a page of the organization.
- */
-export function Comment(org: string, id: string, body: string): $CancellablePromise<document$0.PageSharing> {
-    return $Call.ByID(595065777, org, id, body);
-}
-
-/**
  * Create makes a node.
  */
 export function Create(org: string, draft: document$0.NodeDraft): $CancellablePromise<document$0.Node> {
@@ -71,6 +64,13 @@ export function EndMeeting(org: string, room: string, meeting: string): $Cancell
  */
 export function Export(org: string, id: string, format: document$0.ExportFormat): $CancellablePromise<document$0.ExportFile> {
     return $Call.ByID(4241089842, org, id, format);
+}
+
+/**
+ * Managers answers who manages a page of the organization.
+ */
+export function Managers(org: string, id: string): $CancellablePromise<document$0.PageManagers | null> {
+    return $Call.ByID(468873784, org, id);
 }
 
 /**
@@ -164,15 +164,16 @@ export function SetRoomMembers(org: string, id: string, members: string[] | null
 }
 
 /**
- * SetShares sets who a page of the organization is shared with.
+ * SetShares sets who a page of the organization is shared with, and,
+ * where listedOnly is given, whether only those listed reach it.
  */
-export function SetShares(org: string, id: string, shares: document$0.ShareDraft[] | null): $CancellablePromise<document$0.PageSharing> {
-    return $Call.ByID(764802908, org, id, shares);
+export function SetShares(org: string, id: string, shares: document$0.ShareDraft[] | null, listedOnly: boolean | null): $CancellablePromise<document$0.PageSharing> {
+    return $Call.ByID(764802908, org, id, shares, listedOnly);
 }
 
 /**
- * Sharing answers who a page of the organization is shared with, its
- * public link and what is said about it.
+ * Sharing answers who a page of the organization is shared with and its
+ * public link.
  */
 export function Sharing(org: string, id: string): $CancellablePromise<document$0.PageSharing> {
     return $Call.ByID(3184912264, org, id);

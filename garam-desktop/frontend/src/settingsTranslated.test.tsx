@@ -37,7 +37,7 @@ test("Profile is in Korean", () => {
 
   expect(screen.getByRole("heading", { name: "프로필" })).toBeTruthy();
   expect(screen.getByText("이름")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "변경" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "바꾸기" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "로그아웃" })).toBeTruthy();
 });
 
@@ -52,23 +52,28 @@ test("Your membership is in Korean, with the date in Korean order", () => {
   expect(screen.getByRole("heading", { name: "내 멤버십" })).toBeTruthy();
   expect(screen.getByText("관리자")).toBeTruthy();
   expect(screen.getByText(/2026\. 3\. 4\./)).toBeTruthy();
+  // The organization is the space shown, so its name is not said again.
+  expect(screen.queryByText("Acme")).toBeNull();
 });
 
-test("Join / Create is in Korean", () => {
+test("joining an organization is in Korean", () => {
   korean(
     <JoinOrg
       core={{} as never}
       overview={{ signedIn: false } as never}
       changed={vi.fn()}
+      signIn={vi.fn()}
     />,
   );
 
-  expect(screen.getByRole("heading", { name: "참여 / 만들기" })).toBeTruthy();
-  expect(screen.getByText("조직에 참여하려면 로그인해야 합니다.")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "계정 만들기" })).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: "조직 참여 또는 만들기" }),
+  ).toBeTruthy();
+  expect(screen.getByText("조직을 보려면 로그인해 주세요.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "로그인" })).toBeTruthy();
 });
 
-test("Groups and leads is in Korean", () => {
+test("Groups on this PC is in Korean", () => {
   korean(
     <Groups
       core={
@@ -80,7 +85,7 @@ test("Groups and leads is in Korean", () => {
     />,
   );
 
-  expect(screen.getByRole("heading", { name: "그룹과 리더" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "이 PC의 그룹" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "새 그룹" })).toBeTruthy();
 });
 
@@ -93,7 +98,7 @@ test("This PC here is in Korean, with the leaving question", async () => {
     />,
   );
 
-  expect(screen.getByRole("heading", { name: "이 PC" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Acme 나가기" }));
-  expect(await screen.findByText("Acme에서 나가시겠습니까?")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "위험 구역" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Acme에서 탈퇴" }));
+  expect(await screen.findByText("Acme에서 탈퇴하시겠습니까?")).toBeTruthy();
 });

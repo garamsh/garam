@@ -76,18 +76,9 @@ func (g *guard) turn(ctx context.Context, name string) (func(), error) {
 		g.mu.Lock()
 		held, busy := g.turns[name]
 		if !busy {
-			if g.turns == nil {
-				g.turns = map[string]chan struct{}{}
-			}
-			done := make(chan struct{})
-			g.turns[name] = done
+			end := g.take(name)
 			g.mu.Unlock()
-			return func() {
-				g.mu.Lock()
-				delete(g.turns, name)
-				g.mu.Unlock()
-				close(done)
-			}, nil
+			return end, nil
 		}
 		g.mu.Unlock()
 		select {
@@ -95,6 +86,32 @@ func (g *guard) turn(ctx context.Context, name string) (func(), error) {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
+	}
+}
+
+// tryTurn is turn for who does not wait: it answers false where another
+// change of the Bot name runs.
+func (g *guard) tryTurn(name string) (func(), bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if _, busy := g.turns[name]; busy {
+		return nil, false
+	}
+	return g.take(name), true
+}
+
+// take holds the turn of the Bot name, which is free. g.mu is held.
+func (g *guard) take(name string) func() {
+	if g.turns == nil {
+		g.turns = map[string]chan struct{}{}
+	}
+	done := make(chan struct{})
+	g.turns[name] = done
+	return func() {
+		g.mu.Lock()
+		delete(g.turns, name)
+		g.mu.Unlock()
+		close(done)
 	}
 }
 

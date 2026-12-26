@@ -2,6 +2,7 @@ package document
 
 import (
 	"bytes"
+	"cmp"
 	"html"
 	"strings"
 	"time"
@@ -16,14 +17,18 @@ import (
 // this PC brings in step while it is on. These are the shapes the page
 // reads for both spaces alike, whose JSON is the platform's.
 
-// ShareRole is what a recipient may do with a shared page: comment
-// reads and comments, edit also changes the body.
+// ShareRole is what a recipient may do with a shared page, each holding
+// what the one before it does: view reads, comment also comments, edit
+// also changes the body and manage also shares it. A copy of a personal
+// page is shared to comment or edit alone.
 type ShareRole string
 
 // The roles of a recipient.
 const (
+	RoleView    ShareRole = "view"
 	RoleComment ShareRole = "comment"
 	RoleEdit    ShareRole = "edit"
+	RoleManage  ShareRole = "manage"
 )
 
 // Share is a page shared with one person or bot.
@@ -52,18 +57,15 @@ type Recipient struct {
 	Org  string `json:"org"`
 }
 
-// Comment is one thing said about a shared page.
-type Comment struct {
-	ID     string    `json:"id"`
-	Author string    `json:"author"`
-	Name   string    `json:"name"`
-	Bot    bool      `json:"bot"`
-	Body   string    `json:"body"`
-	At     time.Time `json:"at"`
+// PageManagers is who manages a page of an organization, by their GRNs.
+// Partial is set where more might than the platform asked about.
+type PageManagers struct {
+	Who     []string `json:"who"`
+	Partial bool     `json:"partial"`
 }
 
-// PageSharing is who a page is shared with, who it may be shared with
-// and what is said about it. PublicLink is where an organization's
+// PageSharing is who a page is shared with and who it may be shared
+// with. PublicLink is where an organization's
 // published page is read, empty where it is not published. Shared says
 // a personal page keeps a copy on the platform, SyncedAt when this PC
 // last brought it in step, and Bytes of Limit what the person's copies
@@ -71,12 +73,21 @@ type Comment struct {
 type PageSharing struct {
 	Shares     []Share     `json:"shares"`
 	Recipients []Recipient `json:"recipients"`
-	Comments   []Comment   `json:"comments"`
 	PublicLink string      `json:"publicLink,omitempty"`
 	Shared     bool        `json:"shared"`
-	SyncedAt   *time.Time  `json:"syncedAt,omitempty"`
-	Bytes      int64       `json:"bytes"`
-	Limit      int64       `json:"limit"`
+	// ListedOnly is whether only those listed reach an organization's page
+	// and what is under it.
+	ListedOnly bool `json:"listedOnly,omitempty"`
+	// ListedAbove is the ID of the nearest page above that only those
+	// listed reach, "" where none does.
+	ListedAbove string     `json:"listedAbove,omitempty"`
+	SyncedAt    *time.Time `json:"syncedAt,omitempty"`
+	Bytes       int64      `json:"bytes"`
+	Limit       int64      `json:"limit"`
+	// EarlierComments is set by the share that made a personal page's
+	// copy where this PC holds comments on the page: the copy is not
+	// given them.
+	EarlierComments bool `json:"earlierComments,omitempty"`
 }
 
 // ExportFormat is a file a page is exported to; a PDF is the HTML the
@@ -192,7 +203,8 @@ type SharedCopy struct {
 	ChangedAt time.Time `json:"changedAt"`
 	SyncedAt  time.Time `json:"syncedAt"`
 	Shares    []Share   `json:"shares"`
-	Comments  []Comment `json:"comments"`
+	// CommentsState is nil from a server that does not count them.
+	CommentsState *CommentsState `json:"commentsState,omitempty"`
 }
 
 // SharedCopies are the person's copies without their bodies, and what
@@ -215,4 +227,33 @@ type ShareState struct {
 	Version int    `json:"version"`
 	Name    string `json:"name"`
 	Body    string `json:"body"`
+	// Account is the GRN of the account that shares the page, and
+	// AccountName its nickname. A state kept by an earlier release has
+	// neither until that account reads the copy.
+	Account     string `json:"account,omitempty"`
+	AccountName string `json:"accountName,omitempty"`
+}
+
+// ErrOtherAccount is work on a shared page's copy by an account other
+// than the one, nicknamed account, that shares it.
+func ErrOtherAccount(account string) error {
+	return errorx.NewWithCode(errorx.KindFailedPrecondition, CodeOtherAccount,
+		"another account shares this page: sign in as "+account, map[string]string{"account": account})
+}
+
+// ErrCopyMissing is a page shared by an account this PC did not record,
+// whose copy the signed-in account does not have.
+var ErrCopyMissing = errorx.NewWithCode(errorx.KindFailedPrecondition, CodeCopyMissing,
+	"this account has no copy of the shared page: sign in as the account that shared it", nil)
+
+// CopyName is the name a page titled title goes by where one is
+// required, as on its copy: a title may be empty or hold what a name
+// may not.
+func CopyName(title string) string {
+	name := strings.NewReplacer("/", "-", "\t", " ", "\n", " ", "\r", " ").Replace(title)
+	name = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(name), ". "))
+	if r := []rune(name); len(r) > MaxNameRunes {
+		name = strings.TrimSpace(string(r[:MaxNameRunes]))
+	}
+	return cmp.Or(name, "Untitled")
 }

@@ -181,6 +181,8 @@ func refusesUndeclaredReportKind(t *testing.T) {
 	refusedReports(t, map[string]map[string]any{
 		"Deployment":                       clusterObject("apps/v1", "Deployment", "app"),
 		"a declared kind in another group": clusterObject("example.com/v1alpha1", "Bot", "lookalike"),
+		"a kind release 0.20.0 removed":    clusterObject("bot.garam.sh/v1alpha1", "WorkspaceClass", "standard"),
+		"the other kind it removed":        clusterObject("bot.garam.sh/v1alpha1", "BotPool", "team"),
 	})
 }
 
@@ -251,6 +253,19 @@ func refusesContactIntervalOutOfRange(t *testing.T) {
 	assert.Nil(t, latest(t, record.Cluster), "no refused report is kept")
 	assert.Equal(t, http.StatusNoContent, target.Post(t, reportsPath, bearer, withContactInterval(60)).Status,
 		"control: a whole number of seconds in range")
+}
+
+// keepsHub holds that a server keeps what a client says of serving hub to every Bot (REP-17).
+func keepsHub(t *testing.T) {
+	record, bearer := target.Connect(t)
+	r := emptyReport()
+	r["connector"].(map[string]any)["hub"] = true
+
+	got := target.Post(t, reportsPath, bearer, r)
+
+	assert.Equal(t, http.StatusNoContent, got.Status, string(got.Body))
+	connector, _ := latest(t, record.Cluster)["connector"].(map[string]any)
+	assert.Equal(t, true, connector["hub"], "REP-17: the member is kept")
 }
 
 // withDefinitions is a report whose connector member carries definitions (REP-12).

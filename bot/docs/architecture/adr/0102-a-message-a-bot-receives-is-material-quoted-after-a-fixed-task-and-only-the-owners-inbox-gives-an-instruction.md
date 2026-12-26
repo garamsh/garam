@@ -26,7 +26,7 @@ Drafted for garamsh/garam#3155 (item 1), under the decision of garamsh/garam#246
 
 ## Consequences
 
-- An organization's chat or member mail that reaches a cluster bot through its mailbox is material too, so a person who wants a cluster bot to act on their words writes them into its instructions or reaches it as its owner.
+- Member mail that reaches a cluster bot through its mailbox is material too. An organization's chat does not reach it there: a person garam allows to chat with a cluster bot instructs it through its chat turns (ADR 0105).
 - A harness reads every received message as text to weigh, which is the defence the runtime can give: the quoting keeps a body's lines from passing as the runtime's own, and the fixed task keeps them out of the instruction, but a model may still be persuaded by what it reads.
 - Interface 2 does not change: the task still carries inputs with an optional `From`.
 

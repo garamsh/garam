@@ -41,7 +41,13 @@ func TestIs_RefusesEveryAddressNoPublicServerIsAt(t *testing.T) {
 		{"IPv6 benchmarking", "2001:2::1"},
 		{"ORCHID", "2001:10::1"},
 		{"ORCHIDv2", "2001:20::1"},
+		{"dummy", "100:0:0:1::1"},
+		{"IPv6 protocol assignments, the first", "2001::"},
+		{"IPv6 protocol assignments, the last", "2001:1ff:ffff:ffff:ffff:ffff:ffff:ffff"},
 		{"IPv6 documentation", "2001:db8::1"},
+		{"IPv6 documentation, 3fff::/20, the last", "3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff"},
+		{"segment routing, the first", "5f00::"},
+		{"segment routing, the last", "5f00:ffff:ffff:ffff:ffff:ffff:ffff:ffff"},
 		{"site-local", "fec0::1"},
 		{"Teredo", "2001:0:4136:e378:8000:63bf:3fff:fdd2"},
 		{"6to4 of a private address", "2002:a00:1::1"},
@@ -50,8 +56,16 @@ func TestIs_RefusesEveryAddressNoPublicServerIsAt(t *testing.T) {
 		{"mapped link-local", "::ffff:169.254.169.254"},
 		{"NAT64 of a private address", "64:ff9b::a00:1"},
 		{"NAT64 of loopback", "64:ff9b::7f00:1"},
+		{"NAT64 of link-local", "64:ff9b::a9fe:a9fe"},
 		{"local-use NAT64 of link-local", "64:ff9b:1::a9fe:a9fe"},
+		{"local-use NAT64 of a public address", "64:ff9b:1:abcd::5db8:d70e"},
+		{"past NAT64's well-known prefix", "64:ff9b::1:808:808"},
 		{"IPv4-compatible loopback", "::7f00:1"},
+		{"IPv4-compatible of a public address", "::808:808"},
+		{"Azure's host service", "168.63.129.16"},
+		{"the last below global unicast", "1fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"},
+		{"the first above global unicast", "4000::"},
+		{"unassigned, above it", "8000::1"},
 		{"one of own", "34.118.230.1"},
 		{"NAT64 of one of own", "64:ff9b::2276:e601"},
 	}
@@ -69,7 +83,9 @@ func TestIs_RefusesEveryAddressNoPublicServerIsAt(t *testing.T) {
 func TestIs_HoldsAPublicAddressPublicInEveryForm(t *testing.T) {
 	for _, address := range []string{
 		"8.8.8.8", "93.184.215.14", "172.32.0.1", "100.128.0.1", "198.20.0.1", "2606:4700::1111",
-		"::ffff:8.8.8.8", "64:ff9b::808:808", "64:ff9b:1:abcd::5db8:d70e",
+		// The neighbours of the IPv6 ranges refused.
+		"2000::", "2001:200::", "2001:db7:ffff::", "3fff:1000::", "3fff:ffff::", "168.63.129.15", "168.63.129.17",
+		"::ffff:8.8.8.8", "64:ff9b::808:808",
 	} {
 		assert.True(t, publicaddr.Is(netip.MustParseAddr(address), netip.MustParsePrefix("34.118.224.0/20")), address)
 	}

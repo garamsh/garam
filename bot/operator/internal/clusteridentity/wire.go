@@ -22,6 +22,7 @@ const (
 	protocolPrefix   = "/cluster-connection/v1alpha1"
 	registrationPath = protocolPrefix + "/registrations"
 	keysPath         = protocolPrefix + "/clusters/self/keys"
+	workloadPath     = protocolPrefix + "/clusters/self/workload-identity"
 	// signedLifetime is exp - iat of ROT-1's JWSs, at most 60 seconds.
 	signedLifetime = 60 * time.Second
 	// maxAnswerBytes bounds an answer read.
@@ -57,13 +58,18 @@ type answer struct {
 // post sends body as JSON to path over client, and reads the answer by its status alone. A request
 // unanswered within RequestTimeout is lost, so no retry loop waits on one send for good.
 func (s *service) post(ctx context.Context, client *http.Client, path string, body any) answer {
+	return s.send(ctx, client, http.MethodPost, path, body)
+}
+
+// send is post under method.
+func (s *service) send(ctx context.Context, client *http.Client, method, path string, body any) answer {
 	ctx, cancel := context.WithTimeout(ctx, s.cfg.RequestTimeout)
 	defer cancel()
 	encoded, err := json.Marshal(body)
 	if err != nil {
 		return answer{outcome: lost}
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, s.cfg.BaseURL+path, bytes.NewReader(encoded))
+	request, err := http.NewRequestWithContext(ctx, method, s.cfg.BaseURL+path, bytes.NewReader(encoded))
 	if err != nil {
 		return answer{outcome: lost}
 	}

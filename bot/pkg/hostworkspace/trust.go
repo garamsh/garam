@@ -3,9 +3,11 @@ package hostworkspace
 import (
 	"bytes"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/egresssocket"
 )
@@ -54,7 +56,8 @@ func hostRoots(files []string) []byte {
 // for its Bot (egresssocket.CAFile): the host's roots, and the CA after them once there is one. The
 // file is in the folder the workspace sees read-only, and is replaced whole, so a tool that opens it
 // reads the old roots or the new ones. A process reads it when it starts, so one already running
-// when a Bot is first given a secret trusts the CA from its next start.
+// when a Bot is first given a secret trusts the CA from its next start, whether or not the workspace
+// reached the gateway in between (follow).
 type gatewayTrust struct {
 	// file is the host path of the workspace's file, and roots the host's roots.
 	file  string
@@ -98,6 +101,29 @@ func (t *gatewayTrust) refresh(gatewayDir, bot string) error {
 	t.ca, t.written = ca, true
 
 	return nil
+}
+
+// trustEvery is how often a workspace's file of trusted roots is compared with the CA the desktop wrote.
+const trustEvery = time.Second
+
+// follow refreshes the file every trustEvery until done is closed. A failure is logged once, until a
+// refresh succeeds.
+func (t *gatewayTrust) follow(done <-chan struct{}, gatewayDir, bot string, log *slog.Logger) {
+	tick := time.NewTicker(trustEvery)
+	defer tick.Stop()
+	failed := false
+	for {
+		select {
+		case <-done:
+			return
+		case <-tick.C:
+		}
+		err := t.refresh(gatewayDir, bot)
+		if err != nil && !failed {
+			log.Warn("the egress gateway's CA could not be given to the workspace", "error", err)
+		}
+		failed = err != nil
+	}
 }
 
 // write replaces the file with the host's roots and ca.

@@ -12,6 +12,13 @@ export interface Engine {
     "name": string;
 
     /**
+     * Company is whose models the engine runs. Empty is an engine whose
+     * company follows what its owner signs in with, which garam does not
+     * read.
+     */
+    "company": string;
+
+    /**
      * Command is the program the engine runs as on the host.
      */
     "command": string;
@@ -56,8 +63,8 @@ export interface SignIn {
     "kind": SignInKind;
 
     /**
-     * Command is what the owner runs for a SignInCommand, empty for a
-     * SignInPlace.
+     * Command is what the owner runs for a SignInCommand, empty for the
+     * other kinds.
      */
     "command": string;
 }
@@ -84,4 +91,10 @@ export enum SignInKind {
      * the engine's own command in a terminal.
      */
     SignInCommand = "command",
+
+    /**
+     * SignInKey is no login: a bot on the engine runs on a model key
+     * alone (bot ADR 0138), whose provider its model names.
+     */
+    SignInKey = "key",
 };

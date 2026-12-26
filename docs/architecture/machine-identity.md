@@ -325,11 +325,12 @@ and its place's connector obtains its token. The claims are garam-bot's
   Tombstoning its declaration or declaring another kind under its
   identifier, revoking the connector key it was minted under,
   registering the record again, and deleting the record each delete it.
-- **The resource side is reached by `pollBotMailbox` and
-  `ackBotMailbox`**
+- **The resource side is reached by `pollBotMailbox`,
+  `ackBotMailbox`, `pollBotChat` and `replyBotChat`**
   ([ADR-0194](./adr/0194-a-bots-process-long-polls-the-messages-addressed-to-its-grn-with-its-own-token-and-acknowledges-each-by-its-next-polls-cursor.md),
   [ADR-0205](./adr/0205-a-bot-acknowledges-its-last-message-by-a-call-of-its-own-that-claims-nothing.md),
-  garam-server's `messaging.md` §A bot's mailbox). garam refuses a
+  garam-server's `messaging.md` §A bot's mailbox and §A cluster bot's
+  chat turns, garam-server ADR-0360). garam refuses a
   token malformed, past its expiry or whose connector key is revoked
   or past its rollover, and holds ADR-0191 decision 6: the token
   arrives as
@@ -360,6 +361,19 @@ and its place's connector obtains its token. The claims are garam-bot's
   JWT bound to its audience by a further exchange of the bot's token,
   which lives no longer than it (ADR-0141), and bound to the same key
   (ADR-0191 decision 1, #2027). Each waits for the first consumer.
+
+## A bot's delegated token
+
+**Unbuilt.** A bot's tokens are §A declared bot's token's until it is
+built. garam-server ADR-0362 decides the token, `sub` its owner and
+`act` the bot, and garam-server's `machine-identity.md` §A bot's
+delegated token holds its current state.
+[ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
+decides the side of the units here: the connector's and the desktop's
+brokers make the exchange, a cluster's proving itself by its projected
+ServiceAccount token or its SPIFFE SVID, `api/machine.yaml`
+§exchangeClientAssertion carries its form, the gateway holds the key,
+and no token is written into a workspace.
 
 ## The issuer
 

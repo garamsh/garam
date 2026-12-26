@@ -88,6 +88,10 @@ type Entry struct {
 	Activity *Activity `json:"activity,omitempty"`
 	// AuthKind is a Bot's alone, since release 0.4.0 (OBJ-9).
 	AuthKind string `json:"authKind,omitempty"`
+	// ConfinedReason is a Bot's alone (OBJ-11): why a confined Bot with its engine, accounts and keys
+	// would do no work, one of the reasons of MSG-12 or ReasonEngineNotConfined, and absent where it
+	// would. Since 0.36.0.
+	ConfinedReason string `json:"confinedReason,omitempty"`
 }
 
 // Workspace is one workspace of the place (WS-1).
@@ -99,6 +103,9 @@ type Workspace struct {
 	Reason   string `json:"reason,omitempty"`
 	For      Ref    `json:"for"`
 	Holder   string `json:"holder,omitempty"`
+	// Version is the version of the daemon's software that runs the workspace, which goes on as it is while
+	// the daemon is replaced by another version (WS-3). Since 0.43.0.
+	Version string `json:"version,omitempty"`
 }
 
 // Ref names an object by kind and name.
@@ -172,8 +179,11 @@ type LoginSession struct {
 	// TakesCode says whether the session takes a pasted code (LOGIN-6): true where the engine's
 	// login takes one, absent where it takes none, a device sign-in's session included (LOGIN-10),
 	// and in the answer of a daemon of a release before 0.24.0. Since 0.24.0.
-	TakesCode bool       `json:"takesCode,omitempty"`
-	Message   string     `json:"message,omitempty"`
+	TakesCode bool   `json:"takesCode,omitempty"`
+	Message   string `json:"message,omitempty"`
+	// Reason is why a failed session failed, where a client acts on it: SessionCodeRefused or
+	// SessionTimedOut, and absent otherwise. Since 0.30.0.
+	Reason    string     `json:"reason,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
 	UpdatedAt time.Time  `json:"updatedAt"`
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
@@ -213,11 +223,78 @@ type Account struct {
 	State string `json:"state"`
 	// RestUntil is when a resting account is usable again.
 	RestUntil *time.Time `json:"restUntil,omitempty"`
+	// RestGuessed is true where no engine named RestUntil, so it is only when the account is tried again.
+	// Since 0.42.0.
+	RestGuessed bool `json:"restGuessed,omitempty"`
+	// SignIn is SignInNeeded or SignInMayBeNeeded, and absent where the person is asked for nothing
+	// (ACCT-6). Since 0.28.0.
+	SignIn string `json:"signIn,omitempty"`
+	// WaitingBots are the Bots that wait for that sign-in, sorted (ACCT-6). Since 0.28.0.
+	WaitingBots []string `json:"waitingBots,omitempty"`
+	// Usage is what the engine last said of the account's usage limits, each window once, and absent where
+	// it said nothing that still holds (ACCT-9). Since 0.31.0.
+	Usage []AccountUsage `json:"usage,omitempty"`
+	// InUse is true of the one account the harness's Bots run on, but for a Bot whose own list has it not
+	// (ACCT-10). Since 0.34.0.
+	InUse bool `json:"inUse,omitempty"`
+	// Bots are the ones whose next task runs on the account, or waits for it, sorted (ACCT-10). Since 0.34.0.
+	Bots []string `json:"bots,omitempty"`
+}
+
+// AccountUsage is one of an account's usage limits (ACCT-9). Since 0.31.0.
+type AccountUsage struct {
+	// Window is UsageFiveHour or UsageWeek.
+	Window string `json:"window"`
+	// Percent is how much of it was used, 0 to 100, absent where the engine named none.
+	Percent *float64 `json:"percent,omitempty"`
+	// Limited is true where the limit was reached.
+	Limited bool `json:"limited,omitempty"`
+	// ResetsAt is when the window begins anew, absent where the engine named none.
+	ResetsAt *time.Time `json:"resetsAt,omitempty"`
+	// AsOf is when the engine said so.
+	AsOf time.Time `json:"asOf"`
+}
+
+// LoginChange is a change of an account's login that the daemon saw (ACCT-7). Since 0.28.0.
+type LoginChange struct {
+	Account string    `json:"account"`
+	Change  string    `json:"change"`
+	At      time.Time `json:"at"`
+	// Since is when the login was last seen as it was, absent where it was not.
+	Since *time.Time `json:"since,omitempty"`
+	// Bots ran on the login between Since and At, each of which could have made the change.
+	Bots []string `json:"bots,omitempty"`
+}
+
+// LeftRecords is a folder that an engine's records of runs before the login folders stayed in (ACCT-8).
+// Since 0.28.0.
+type LeftRecords struct {
+	Folder string `json:"folder"`
+	// Account is the account whose folder it was, absent for the person's own.
+	Account string `json:"account,omitempty"`
+	// Unknown counts the records of no one Bot, and Unread what could not be read.
+	Unknown int `json:"unknown,omitempty"`
+	Unread  int `json:"unread,omitempty"`
+	// LeftBehind, EngineNotes and NotCopied say what else stayed there.
+	LeftBehind  bool     `json:"leftBehind,omitempty"`
+	EngineNotes bool     `json:"engineNotes,omitempty"`
+	NotCopied   []string `json:"notCopied,omitempty"`
 }
 
 // AccountOrder is the body that sets the place's order of an engine's accounts (ACCT-2). Since 0.10.0.
 type AccountOrder struct {
 	Order []string `json:"order"`
+}
+
+// AccountInUse is the body that chooses the account the harness's Bots run on (ACCT-10). Since 0.34.0.
+type AccountInUse struct {
+	Account string `json:"account"`
+}
+
+// AccountSwitching says whether a Bot goes on with another account at a usage limit (ACCT-11). Since
+// 0.34.0.
+type AccountSwitching struct {
+	Auto bool `json:"auto"`
 }
 
 // AccountLabel is the body that renames an account (ACCT-3). Since 0.10.0.
@@ -307,6 +384,8 @@ type Link struct {
 // NewMessage is the body of a message's PUT (MSG-1).
 type NewMessage struct {
 	Content string `json:"content"`
+	// Suggest asks for what the person might say next once the task completes (MSG-14). Since 0.40.0.
+	Suggest bool `json:"suggest,omitempty"`
 	// Environment is the variables the harness of the message's task is given, by name, each a value
 	// the Bot's owner gave the Bot (MSG-9). The daemon holds it in memory alone and never answers it.
 	// Since 0.8.0.
@@ -336,6 +415,35 @@ type Message struct {
 	// StartedAt is when the Bot's host first began the message's task (MSG-11). Since 0.13.0.
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 	DoneAt    *time.Time `json:"doneAt,omitempty"`
+	// Reason is why the message waits, or why its task failed, where its engine's login is why (MSG-12).
+	// Since 0.28.0.
+	Reason string `json:"reason,omitempty"`
+	// MovedTo is the label of the engine account the Bot had gone on to by itself when the message's task
+	// ran (MSG-13). Since 0.35.0.
+	MovedTo string `json:"movedTo,omitempty"`
+	// Suggestion is what the harness suggests the person says next, of a completed message that asked
+	// for it, while the daemon that took it runs: it is kept in memory alone (MSG-14). Since 0.40.0.
+	Suggestion string `json:"suggestion,omitempty"`
+	// NewsAt is when the place last heard of anything the message's task did (STEPS-5). Since 0.41.0.
+	NewsAt *time.Time `json:"newsAt,omitempty"`
+	// Restarted says that the task ran again from its start, for what it was running in is gone (MSG-15).
+	// Since 0.43.0.
+	Restarted bool `json:"restarted,omitempty"`
+}
+
+// MaxForgotten is the most messages one request forgets (MSG-13). Since 0.32.0.
+const MaxForgotten = 1000
+
+// ForgetMessages names the messages of a Bot to forget (MSG-13). Since 0.32.0.
+type ForgetMessages struct {
+	IDs []string `json:"ids"`
+}
+
+// MessageForgotten answers messages' forgetting where an engine keeps a record the daemon cannot
+// remove (MSG-13). Since 0.32.0.
+type MessageForgotten struct {
+	// KeptBy is that engine's harness.
+	KeptBy string `json:"keptBy"`
 }
 
 // Tool is one MCP tool a Bot's controller-mode entry offers (TOOLS-1).
@@ -350,6 +458,9 @@ type Tool struct {
 // ToolList is the body of a tool list's PUT and its answer (TOOLS-1, TOOLS-3).
 type ToolList struct {
 	Tools []Tool `json:"tools"`
+	// Instructions is what the Bot's harness is told of the entry, as its MCP server's instructions
+	// (TOOLS-6). Since 0.27.0.
+	Instructions string `json:"instructions,omitempty"`
 }
 
 // ToolCall is one call a Bot's harness made, held for the client (CALL-1).
@@ -405,4 +516,87 @@ type MemoryEdit struct {
 	Was string `json:"was"`
 	// Text is the line's new text, one line and not empty; absent, the line is dropped.
 	Text string `json:"text,omitempty"`
+}
+
+// A Bot's screen (SCREEN-1 to SCREEN-9): what the place owner sees of its screen targets and does at them.
+const (
+	// ScreenReady, ScreenRunning and ScreenStopped are a target's states (SCREEN-1).
+	ScreenReady   = "ready"
+	ScreenRunning = "running"
+	ScreenStopped = "stopped"
+	// ScreenClick, ScreenText and ScreenScroll are the types of a ScreenInput (SCREEN-5).
+	ScreenClick  = "click"
+	ScreenText   = "text"
+	ScreenScroll = "scroll"
+)
+
+// ScreenTarget is one screen target of a Bot as the owner is shown it (SCREEN-1). Since 0.25.0.
+type ScreenTarget struct {
+	Target string `json:"target"`
+	State  string `json:"state"`
+	// Held is true while the owner has taken the target over (SCREEN-4).
+	Held bool `json:"held"`
+}
+
+// ScreenTargets is a Bot's screen targets (SCREEN-1).
+type ScreenTargets struct {
+	Targets []ScreenTarget `json:"targets"`
+}
+
+// ScreenFrame is one event of a target's stream: its current tab as a PNG (SCREEN-3).
+type ScreenFrame struct {
+	// PNG is the image, base64 encoded.
+	PNG string `json:"png"`
+}
+
+// ScreenInput is what the owner does at a target they hold (SCREEN-5).
+type ScreenInput struct {
+	Type string  `json:"type"`
+	X    float64 `json:"x,omitempty"`
+	Y    float64 `json:"y,omitempty"`
+	Text string  `json:"text,omitempty"`
+	DX   float64 `json:"dx,omitempty"`
+	DY   float64 `json:"dy,omitempty"`
+}
+
+// BotFolder is one folder a Bot's workspace keeps on the PC (DIR-2).
+type BotFolder struct {
+	// Path is the folder that holds what the Bot made.
+	Path string `json:"path"`
+}
+
+// BotFolderList is the folders of one Bot (DIR-2).
+type BotFolderList struct {
+	Folders []BotFolder `json:"folders"`
+}
+
+// FolderRemoval says how a Bot's folders are removed (DIR-3).
+type FolderRemoval struct {
+	// Permanent removes them for good rather than to the trash.
+	Permanent bool `json:"permanent,omitempty"`
+	// Conversations keeps the engine's records of the Bot's conversations out of the trash.
+	Conversations bool `json:"conversations,omitempty"`
+}
+
+// LeftFolder is what is left of a Bot the place no longer holds (DIR-5).
+type LeftFolder struct {
+	Bot  string `json:"bot"`
+	UID  string `json:"uid"`
+	Path string `json:"path"`
+}
+
+// LeftFolderSize is what is left of one such Bot holds (DIR-8).
+type LeftFolderSize struct {
+	Bytes int64 `json:"bytes"`
+}
+
+// LeftFolderList is every such Bot's (DIR-5).
+type LeftFolderList struct {
+	Items []LeftFolder `json:"items"`
+}
+
+// LeftFolderRemoval removes what is left of the Bot UID names (DIR-6).
+type LeftFolderRemoval struct {
+	UID       string `json:"uid"`
+	Permanent bool   `json:"permanent,omitempty"`
 }

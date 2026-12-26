@@ -7,31 +7,24 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { OrgAdmin } from "./OrgAdmin";
+import { Computers } from "./Computers";
+import { Permissions } from "./Permissions";
 import { stubCore } from "./stubCore";
 
 afterEach(cleanup);
 
-const acme = { id: "o1", name: "Acme" };
-
-const SECTIONS = { permissions: "settings", computers: "bots" } as const;
-
 function show(
-  section: keyof typeof SECTIONS,
+  section: "permissions" | "computers",
   role: string,
   over: Parameters<typeof stubCore>[0] = {},
 ) {
   const core = stubCore({ organizationRole: async () => role, ...over });
   render(
-    <OrgAdmin
-      core={core}
-      org={{ ...acme, joinedAt: "2026-12-11T10:00:00Z", registered: [] }}
-      role={role}
-      section={SECTIONS[section]}
-      show={() => {}}
-      products={() => {}}
-      changed={() => {}}
-    />,
+    section === "permissions" ? (
+      <Permissions core={core} org="o1" />
+    ) : (
+      <Computers core={core} org="o1" />
+    ),
   );
   return core;
 }
@@ -53,6 +46,7 @@ test("Permissions lists the rules and what the person may do, asked of the organ
         kind: "permit",
         status: "active",
         version: 3,
+        managedBy: "",
       },
       {
         id: "p2",
@@ -60,6 +54,7 @@ test("Permissions lists the rules and what the person may do, asked of the organ
         kind: "guardrail",
         status: "draft",
         version: 1,
+        managedBy: "",
       },
     ],
     checkPermissions,
@@ -67,15 +62,17 @@ test("Permissions lists the rules and what the person may do, asked of the organ
 
   const rules = await screen.findByRole("region", { name: "Permission rules" });
   expect(await within(rules).findByText("Admins")).toBeDefined();
-  expect(within(rules).getByText("Permit · version 3")).toBeDefined();
+  expect(within(rules).getByText("Permit, version 3")).toBeDefined();
   expect(within(rules).getByText("In force")).toBeDefined();
-  expect(within(rules).getByText("Guardrail · version 1")).toBeDefined();
+  expect(within(rules).getByText("Guardrail, version 1")).toBeDefined();
   expect(within(rules).getByText("Draft")).toBeDefined();
   const may = await screen.findByRole("region", {
     name: "What you may do here",
   });
   const row = (name: string) =>
-    within(may).getByText(name).closest("li") as HTMLElement;
+    within(may)
+      .getByText(name)
+      .closest("[data-slot=settings-row]") as HTMLElement;
   expect(within(row("Invite people")).getByText("Allowed")).toBeDefined();
   expect(within(row("Create bots")).getByText("Not allowed")).toBeDefined();
   expect(checkPermissions).toHaveBeenCalledWith("o1", expect.any(Array));
@@ -111,7 +108,7 @@ test("Permissions reads again when asked", async () => {
   await vi.waitFor(() => expect(policies).toHaveBeenCalledTimes(2));
 });
 
-test("Computers lists the clusters and the bots with how they stand", async () => {
+test("Computers lists the clusters with how they stand, and no bot", async () => {
   const computers = vi.fn(async () => ({
     clusters: [
       {
@@ -142,14 +139,13 @@ test("Computers lists the clusters and the bots with how they stand", async () =
   }));
   show("computers", "admin", { computers });
 
-  const clusters = await screen.findByRole("region", { name: "Clusters" });
-  expect(within(clusters).getByText("Main")).toBeDefined();
-  expect(within(clusters).getByText("the main cluster")).toBeDefined();
-  expect(within(clusters).getByText("Control address set")).toBeDefined();
-  const bots = screen.getByRole("region", { name: "Bots" });
-  expect(within(bots).getByText("Ready · Connected")).toBeDefined();
-  expect(within(bots).getByText("a2")).toBeDefined();
-  expect(within(bots).getByText("Setup failed · No report yet")).toBeDefined();
+  const clusters = await screen.findByRole("region", {
+    name: "Bot clusters",
+  });
+  expect(await within(clusters).findByText("Main")).toBeDefined();
+  expect(within(clusters).getByText(/^the main cluster, /)).toBeDefined();
+  // The bots are the Teams screen's.
+  expect(screen.queryByText("Ada")).toBeNull();
   expect(computers).toHaveBeenCalledWith("o1");
 });
 
@@ -157,10 +153,9 @@ test("Computers says so where the organization holds none, and what failed", asy
   show("computers", "admin");
   expect(
     await screen.findByText(
-      "No cluster is registered in the organization, so its bots have nowhere to run. Register one on the organization's Places page in garam's web console.",
+      "No cluster yet. Register one under Bot clusters in the organization’s Connectors on garam.sh.",
     ),
   ).toBeDefined();
-  expect(screen.getByText("The organization has no bot.")).toBeDefined();
   cleanup();
 
   show("computers", "admin", {
@@ -171,28 +166,4 @@ test("Computers says so where the organization holds none, and what failed", asy
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Couldn’t read the computers: refused",
   );
-});
-
-test("Admin opens the sections an administrator manages", async () => {
-  const core = stubCore({ organizationRole: async () => "admin" });
-  render(
-    <OrgAdmin
-      core={core}
-      org={{ ...acme, joinedAt: "2026-12-11T10:00:00Z", registered: [] }}
-      role="admin"
-      section="overview"
-      show={() => {}}
-      products={() => {}}
-      changed={() => {}}
-    />,
-  );
-
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Acme" }),
-  ).toBeDefined();
-  expect(screen.getByRole("button", { name: "Members ›" })).toBeDefined();
-  expect(
-    screen.getByRole("button", { name: "Bots and clusters ›" }),
-  ).toBeDefined();
-  expect(await screen.findByText("0 on this PC")).toBeDefined();
 });

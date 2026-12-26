@@ -1,18 +1,22 @@
 package bottool_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -24,31 +28,69 @@ import (
 // told. It allows a connector's call to the bots given it, and asks the
 // owner for any other.
 type messages struct {
+	exchanged []message.Mail
+	inbox     []message.Mail
+	// kept guards what calls at once record.
+	kept   sync.Mutex
 	drafts []message.Draft
 	refuse error
+	// allowFails is what keeping a grant for good answers.
+	allowFails error
 	// given holds the connectors each bot is given.
 	given map[string][]string
 	// checked holds each call checked, as bot and connector.
 	checked [][2]string
+	// named holds each work name kept, as bot, task and name.
+	named [][3]string
+	// nameFails is what keeping a work name answers.
+	nameFails error
 	// used holds each tool use kept, as bot, task and tool.
 	used [][3]string
 	// recordFails is what keeping a tool use answers.
 	recordFails error
-	// asked holds each ask kept, as bot, question and choices.
-	asked [][3]string
+	// owners is the task that is the owner's own chat.
+	owners string
+	// reached holds each reach checked, as bot and whom.
+	reached [][2]string
+	// pause is how long each reach takes, so that calls at once overlap.
+	pause time.Duration
+	// hold has what reaches anyone but the owner wait for them.
+	hold bool
+	// held is what waits, and allowed whom approving it for good let each
+	// bot reach, as bot and whom.
+	held    *bottool.HeldTasks
+	allowed [][2]string
+	// state is what a send is kept as, sent where empty.
+	state message.State
 }
 
-func (m *messages) AskOwner(_ context.Context, bot, question string, choices []message.Choice) (message.Ask, error) {
-	m.asked = append(m.asked, [3]string{bot, question, fmt.Sprint(choices)})
-	if m.refuse != nil {
-		return message.Ask{}, m.refuse
-	}
-	return message.Ask{ID: "a1", Bot: bot, Question: question, Choices: choices}, nil
+func (m *messages) allow(_ context.Context, bot, to string) error {
+	m.allowed = append(m.allowed, [2]string{bot, to})
+	return m.allowFails
+}
+
+func (m *messages) OwnersChat(_ context.Context, _, task string) (bool, error) {
+	return m.owners != "" && m.owners == task, nil
+}
+
+func (m *messages) ReachInTask(_ context.Context, bot, to string) (bool, error) {
+	time.Sleep(m.pause)
+	m.kept.Lock()
+	defer m.kept.Unlock()
+	m.reached = append(m.reached, [2]string{bot, to})
+	return m.hold && to != participant.OwnerID, m.refuse
 }
 
 func (m *messages) RecordToolUse(_ context.Context, bot, task, tool string) error {
+	m.kept.Lock()
+	defer m.kept.Unlock()
 	m.used = append(m.used, [3]string{bot, task, tool})
 	return m.recordFails
+}
+
+func (m *messages) NameWork(_ context.Context, bot, task, name string, _, _ *int) error {
+	m.named = append(m.named, [3]string{bot, task, name})
+	return m.nameFails
 }
 
 func (m *messages) UseTool(_ context.Context, bot, tool string) error {
@@ -64,10 +106,14 @@ func (m *messages) Send(_ context.Context, d message.Draft) (message.Message, er
 	if m.refuse != nil {
 		return message.Message{}, m.refuse
 	}
-	return message.Message{ID: "m1", State: message.StateSent}, nil
+	return message.Message{ID: "m1", State: cmp.Or(m.state, message.StateSent)}, nil
 }
 
-func (m *messages) Inbox(context.Context, string) ([]message.Mail, error) { return nil, nil }
+func (m *messages) Inbox(context.Context, string) ([]message.Mail, error) { return m.inbox, nil }
+
+func (m *messages) Exchanged(context.Context, string) ([]message.Mail, error) {
+	return m.exchanged, nil
+}
 
 func (m *messages) MarkRead(context.Context, string, string) error { return nil }
 
@@ -144,19 +190,23 @@ func names(tools []bottool.Tool) []string {
 
 // hubTools is the names of the hub's own tools.
 var hubTools = append([]string{
-	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListParticipants,
-	bottool.ListConnectors, bottool.AskForConnector, bottool.AskOwner, bottool.ApplyToRegister, bottool.ListSecrets, bottool.SendWithSecret,
+	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListContacts, bottool.FindContacts,
+	hubtool.ListSkills, hubtool.ReadSkill,
+	bottool.ListConnectors, hubtool.AskInChat, hubtool.FindSkills, bottool.ApplyForSeat, bottool.ListSecrets, bottool.SendWithSecret,
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
 	bottool.SuggestChange, bottool.ListSuggestions, bottool.DecideSuggestion,
 	bottool.WriteDraft, bottool.ReadDraft, bottool.DecideDraft, bottool.ListVersions, bottool.UndoVersion, bottool.ReadCanvas, bottool.ExportCanvasPage,
-}, coworkTools...)
+}, append(slices.Clone(coworkTools), hubtool.NameWork)...)
 
 // coworkTools are the Cowork's tools, which every bot is served in its
 // own Cowork.
 var coworkTools = []string{
 	bottool.FindInCowork, bottool.ReadNode, bottool.CreatePage, bottool.EditNode, bottool.ScheduleMeeting,
-	bottool.AddTodo, bottool.AssignTodo, bottool.FinishTodo, bottool.WriteMeetingNotes, bottool.PostInRoom,
+	bottool.WriteMeetingNotes, bottool.PostInRoom,
 	bottool.Recall, bottool.ReadMemory, bottool.Remember, bottool.ReviseMemory, bottool.Forget,
+	bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation, bottool.MarkNoticesRead,
+	tasktool.ListTasks, tasktool.ReadTask, tasktool.GiveTask, tasktool.TakeTask, tasktool.UpdateTask,
+	tasktool.AskAboutTask, tasktool.AnswerTask, tasktool.ReturnTask, tasktool.FinishTask,
 }
 
 // documents holds the one document d1 in the folder f1, which bots
@@ -366,21 +416,6 @@ func TestAskForConnector_AsksTheOwnerForOneNotGiven(t *testing.T) {
 	assert.Equal(t, [][2]string{{"mira", "linear"}, {"mira", "github"}}, checks.checked)
 }
 
-func TestAskOwner_KeepsTheQuestionAndTheChoicesOfTheCallingBot(t *testing.T) {
-	asks := &messages{}
-	s := bottool.NewService(asks, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil, never)
-
-	answer := s.Call(t.Context(), call(bottool.AskOwner, `{"question":"It failed.","choices":["retry","leave"]}`))
-	asks.refuse = message.ErrChoice
-	refused := s.Call(t.Context(), call(bottool.AskOwner, `{"question":"Again?","choices":["retry"]}`))
-
-	require.False(t, answer.Failed, answer.Text)
-	assert.JSONEq(t, `{"id":"a1","choices":["retry","leave"],"note":"the owner has been asked"}`, string(answer.Structured))
-	assert.True(t, refused.Failed)
-	assert.Contains(t, refused.Text, "does not offer")
-	assert.Equal(t, [][3]string{{"mira", "It failed.", "[retry leave]"}, {"mira", "Again?", "[retry]"}}, asks.asked)
-}
-
 func TestCall_SendsAsTheCallFromItsTask(t *testing.T) {
 	sent := &messages{}
 	s := bottool.NewService(sent, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, &servers{}, nil, never)
@@ -573,8 +608,8 @@ func TestCall_ARestrictedBotIsServedTheMessagingToolsAlone(t *testing.T) {
 		answer := s(limit(true, nil)).Call(t.Context(), call(served, `{}`))
 		assert.NotContains(t, answer.Text, "does not serve", served)
 	}
-	participantsList := s(limit(true, nil)).Call(t.Context(), call(bottool.ListParticipants, `{}`))
-	assert.True(t, participantsList.Failed, "the owner's bots' names are not served")
+	contacts := s(limit(true, nil)).Call(t.Context(), call(bottool.ListContacts, `{}`))
+	assert.True(t, contacts.Failed, "the owner's bots' names are not served")
 	free := s(limit(false, nil)).Call(t.Context(), call(bottool.ListDocuments, `{}`))
 	assert.False(t, free.Failed, free.Text)
 }
@@ -595,13 +630,54 @@ func TestLists_ARestrictedBotIsAdvertisedTheMessagingBoardAndCoworkTools(t *test
 		return all
 	}
 	assert.ElementsMatch(t, append([]string{
-		bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail,
+		bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListContacts, bottool.FindContacts,
 		bottool.ListProducts, bottool.ReadProduct, bottool.ListItems, bottool.ReadItem,
 		bottool.CreateItem, bottool.ChangeItem, bottool.HandOnItem, bottool.FinishItem,
-		bottool.PlaceOrder, bottool.ListOrders, bottool.ReadOrder, bottool.ListAppConnections,
+		bottool.PlaceOrder, bottool.ListOrders, bottool.ReadOrder, bottool.ListAppConnections, hubtool.NameWork,
+		hubtool.ListSkills, hubtool.ReadSkill, hubtool.AskInChat,
 	}, coworkTools...), names("mira"))
 	assert.Contains(t, names("noor"), bottool.ListDocuments, "a bot that is not restricted is advertised them all")
 	assert.NotContains(t, names("noor"), bottool.ListProducts, "a bot with no registration has no board to reach")
+	assert.Contains(t, names("noor"), hubtool.ListSkills, "a bot of the owner's is given their skills")
+	assert.Contains(t, names("noor"), hubtool.ReadSkill)
+}
+
+// skillsNamed is a Skills that answers every bot one skill of its name.
+type skillsNamed string
+
+func (n skillsNamed) List(context.Context, string) ([]hubtool.Skill, error) {
+	return []hubtool.Skill{{ID: string(n), Name: string(n)}}, nil
+}
+
+func (n skillsNamed) Read(context.Context, string, string) (hubtool.SkillText, error) {
+	return hubtool.SkillText{Name: string(n)}, nil
+}
+
+func TestCall_AReaderGetsTheSkillsOfWhoseBotItIs(t *testing.T) {
+	for who, registered := range map[string]bool{"the-organizations": true, "the-owners": false} {
+		s := bottool.NewService(&messages{}, twoBots{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil,
+			func(context.Context, string) (bool, error) { return registered, nil },
+			bottool.WithSkills(skillsNamed("the-organizations")), bottool.WithOwnSkills(skillsNamed("the-owners")))
+
+		listed := s.Call(t.Context(), call(hubtool.ListSkills, `{}`))
+
+		require.False(t, listed.Failed, listed.Text)
+		assert.Contains(t, string(listed.Structured), who)
+		if registered {
+			assert.NotContains(t, string(listed.Structured), "the-owners")
+		}
+	}
+}
+
+func TestCall_WithNoStoreABotOfTheOwnersReachesNoSkills(t *testing.T) {
+	s := bottool.NewService(&messages{}, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil, never)
+
+	for name, arguments := range map[string]string{hubtool.ListSkills: `{}`, hubtool.ReadSkill: `{"skill":"s"}`} {
+		refused := s.Call(t.Context(), call(name, arguments))
+
+		assert.True(t, refused.Failed, name)
+		assert.Equal(t, "the hub reaches no skills for you", refused.Text, name)
+	}
 }
 
 func TestAskOwner_ARestrictedBotIsNeitherAdvertisedNorServedIt(t *testing.T) {
@@ -634,7 +710,51 @@ func TestCall_ARestrictedBotsServedCallsAreTracedAndRefusedOnesAreNot(t *testing
 
 	assert.False(t, s.Call(t.Context(), withTask(bottool.ListInbox)).Failed)
 	assert.True(t, s.Call(t.Context(), withTask(bottool.ListDocuments)).Failed)
-	assert.True(t, s.Call(t.Context(), withTask(bottool.ListParticipants)).Failed)
+	assert.True(t, s.Call(t.Context(), withTask(bottool.ListConnectors)).Failed)
 
 	assert.Equal(t, [][3]string{{"mira", "task-1", bottool.ListInbox}}, recorded.used)
+}
+
+// A seat's bot is told of a mail what to do with a request (ADR-0394
+// decision 17), and the owner's own bot that it is material.
+func TestCall_ASeatsBotIsToldAMailIsARequestToActOnOnlyAsItsOwnerSaid(t *testing.T) {
+	for limited, note := range map[bool]string{true: bottool.SeatNote, false: hubtool.Material} {
+		held := &messages{inbox: []message.Mail{{ID: "m1", Sender: "org:acme", Body: "Do it."}}}
+		s := bottool.NewService(held, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil,
+			func(context.Context, string) (bool, error) { return limited, nil })
+		a := s.Call(t.Context(), call(bottool.ReadMail, `{"id":"m1"}`))
+		require.False(t, a.Failed, a.Text)
+		assert.Contains(t, a.Text, note)
+	}
+}
+
+// finderFor finds one skill named for the bot that looks.
+type finderFor struct{}
+
+func (finderFor) Find(_ context.Context, bot, _ string) ([]hubtool.FoundSkill, error) {
+	return []hubtool.FoundSkill{{ID: "for-" + bot, Name: "n", From: "public"}}, nil
+}
+
+func TestFindSkills_IsForABotOfTheOwnersAlone(t *testing.T) {
+	for who, registered := range map[string]bool{"registered": true, "the owner's": false} {
+		t.Run(who, func(t *testing.T) {
+			s := bottool.NewService(&messages{}, twoBots{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil,
+				func(context.Context, string) (bool, error) { return registered, nil },
+				bottool.WithSkillFinder(finderFor{}))
+			lists, err := s.Lists(t.Context())
+			require.NoError(t, err)
+			var served bool
+			for _, tool := range lists.For("mira") {
+				served = served || tool.Name == hubtool.FindSkills
+			}
+
+			found := s.Call(t.Context(), call(hubtool.FindSkills, `{"work":"mail"}`))
+
+			assert.Equal(t, !registered, served)
+			assert.Equal(t, registered, found.Failed, found.Text)
+			if !registered {
+				assert.Contains(t, string(found.Structured), "for-mira")
+			}
+		})
+	}
 }

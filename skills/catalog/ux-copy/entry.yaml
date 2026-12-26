@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "화면 글 다듬기"
+  en: "Interface writing"
+summary:
+  ko: "단추, 오류, 빈 화면의 짧은 글을 쓰고 고칩니다"
+  en: "Writes and reviews the words of buttons, errors and empty screens"
+categories: [design, docs]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: design/skills/ux-copy
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

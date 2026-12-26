@@ -30,7 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
-	"github.com/garamsh/garam/bot/operator/internal/egressroute"
+	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 )
 
 // FieldManager is the one field manager every write is made under (ADR 0089 decision 2).
@@ -51,10 +51,8 @@ type Objects struct {
 // definitionNames are the CustomResourceDefinitions of the declared kinds, by kind: interface 1's plural
 // of each in its group.
 var definitionNames = map[string]string{
-	"Bot":            "bots.bot.garam.sh",
-	"Workspace":      "workspaces.bot.garam.sh",
-	"WorkspaceClass": "workspaceclasses.bot.garam.sh",
-	"BotPool":        "botpools.bot.garam.sh",
+	"Bot":       "bots.bot.garam.sh",
+	"Workspace": "workspaces.bot.garam.sh",
 }
 
 // ErrNotWatched is a write to a namespace the Objects do not watch, which is never sent.
@@ -163,11 +161,11 @@ func (o *Objects) DefinitionReleases(ctx context.Context) (map[string]string, er
 	return releases, nil
 }
 
-// trustPolicy is the cluster-scoped TrustPolicy (garamsh/sandbox-capabilities), which the connector reads and writes as an
+// trustPolicy is the cluster-scoped TrustPolicy (specs/sandbox-capabilities), which the connector reads and writes as an
 // unstructured object, by its CRD's field names, so the connector pins no module of an implementation's.
 var trustPolicy = schema.GroupVersionKind{Group: "sandbox.garam.sh", Version: "v1alpha1", Kind: "TrustPolicy"}
 
-// trustPolicyName is the name of a cluster's one TrustPolicy (garamsh/sandbox-capabilities).
+// trustPolicyName is the name of a cluster's one TrustPolicy (specs/sandbox-capabilities).
 const trustPolicyName = "default"
 
 // TrustPolicy reads the cluster's TrustPolicy named default, by name and from the API server: it is
@@ -216,10 +214,10 @@ func (o *Objects) WriteTrustPolicy(ctx context.Context, spec connection.TrustPol
 	return nil
 }
 
-// Routes reads the cluster's EgressRoutes from the API server: they are cluster-scoped, and the cache
+// Routes reads the cluster's ModelProviders from the API server: they are cluster-scoped, and the cache
 // holds the watched namespaces alone (REP-15).
 func (o *Objects) Routes(ctx context.Context) ([]connection.Route, error) {
-	return egressroute.List(ctx, o.direct)
+	return modelprovider.List(ctx, o.direct)
 }
 
 // Capabilities reads the RuntimeClass named class from the API server, which is cluster-scoped, and the
@@ -368,6 +366,8 @@ func (o *Objects) watched(namespace string) error {
 
 // replace sets live's spec to object's whole, by one JSON patch under live's resourceVersion, so a field
 // another manager added is removed as well as one it changed. A patch that changes nothing writes nothing.
+// One with a field the cluster's definition does not know is refused, as a create is: dropped in silence, it
+// could be the one that limits a Bot.
 func (o *Objects) replace(ctx context.Context, live, object *unstructured.Unstructured) error {
 	patch, err := json.Marshal([]map[string]any{
 		{"op": "replace", "path": "/metadata/resourceVersion", "value": live.GetResourceVersion()},
@@ -376,7 +376,7 @@ func (o *Objects) replace(ctx context.Context, live, object *unstructured.Unstru
 	if err != nil {
 		return fmt.Errorf("encode the patch of %s/%s: %w", live.GetNamespace(), live.GetName(), err)
 	}
-	err = o.client.Patch(ctx, live, client.RawPatch(types.JSONPatchType, patch), client.FieldOwner(FieldManager))
+	err = o.client.Patch(ctx, live, client.RawPatch(types.JSONPatchType, patch), client.FieldOwner(FieldManager), client.FieldValidation("Strict"))
 	if apierrors.IsConflict(err) || apierrors.IsNotFound(err) {
 		return declaration.ErrChanged
 	}

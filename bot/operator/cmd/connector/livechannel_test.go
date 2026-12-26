@@ -18,16 +18,17 @@ func TestLiveChannel_IsOffWithoutTheNodeAPIsFilesAndRefusesOneAlone(t *testing.T
 	garam, err := garamClient(rootOf(t, node))
 	require.NoError(t, err)
 	env := liveChannelEnv{rest: &rest.Config{Host: "https://127.0.0.1:6443"}, garam: garam, baseURL: node.URL}
-	on := workspaceOptions{sandboxNamespace: "garam-sandboxes", sandboxRuntimeClass: "test-runtime-class",
+	on := workspaceOptions{sandboxNamespace: "garam-sandboxes", sandboxRuntimeClass: testRuntimeClass,
 		sandboxNodeCredentialFile: "/var/run/token",
-		sandboxNodeCAFile:         rootOf(t, node)}
+		sandboxNodeCAFile:         rootOf(t, node),
+		sandboxNodeAudience:       nodeAudience}
 
 	channel, err := liveChannel(on, env)
 	require.NoError(t, err)
-	assert.NotNil(t, channel, "control: with both files and the place, the channel is on")
+	assert.NotNil(t, channel, "control: with both files, the audience and the place, the channel is on")
 
 	off := on
-	off.sandboxNodeCredentialFile, off.sandboxNodeCAFile = "", ""
+	off.sandboxNodeCredentialFile, off.sandboxNodeCAFile, off.sandboxNodeAudience = "", "", ""
 	channel, err = liveChannel(off, env)
 	require.NoError(t, err)
 	assert.Nil(t, channel, "with no node API files the channel is off")
@@ -36,6 +37,11 @@ func TestLiveChannel_IsOffWithoutTheNodeAPIsFilesAndRefusesOneAlone(t *testing.T
 	alone.sandboxNodeCAFile = ""
 	_, err = liveChannel(alone, env)
 	assert.Error(t, err, "one node API file without the other is refused")
+
+	unnamed := on
+	unnamed.sandboxNodeAudience = ""
+	_, err = liveChannel(unnamed, env)
+	assert.Error(t, err, "the files without the audience are refused, as a Bot's service could then name it")
 }
 
 func TestNodeTransport_VerifiesTheNodeAgainstItsRootsAndUsesNoProxy(t *testing.T) {

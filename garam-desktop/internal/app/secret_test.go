@@ -33,6 +33,21 @@ func (s secretsFailing) Change(_ context.Context, id string, c secret.Change) (s
 	return secret.Secret{ID: id, Name: c.Name, Sites: c.Sites, Uses: []secret.Use{}}, nil
 }
 
+func (s secretsFailing) TakeBack(context.Context, string, string) error { return s.err }
+
+func (s secretsFailing) Give(context.Context, string, string) error { return s.err }
+
+// Taking a secret back needs no value, so it waits for no prompt.
+func TestSecretService_TakeBackAsksForNoUnlockedKeyring(t *testing.T) {
+	asked := 0
+	s := app.WithKeyringAsk(app.NewSecretService(secretsFailing{}), func(context.Context) error { asked++; return nil })
+
+	require.NoError(t, s.TakeBack(t.Context(), "key", "ann"))
+	assert.Zero(t, asked)
+	require.NoError(t, s.Give(t.Context(), "key", "ann"))
+	assert.Equal(t, 1, asked)
+}
+
 func (s secretsFailing) Remove(context.Context, string) error { return s.err }
 
 func TestSecretService_AnswersAKeyringsFailureTheOwnerActsOn(t *testing.T) {

@@ -18,7 +18,7 @@ The normative specification of garam-bot's interface 3, the workspace provider, 
 
 ## Scope and implementations
 
-A workspace is where a bot's agent runs and keeps its files: interface 2's adapter runs inside it, and the bot's process runs outside it (ADR 0031). A workspace provider makes workspaces of one kind. The caller is the program that runs bots at an execution place: the cluster connector, the PC daemon or the mvmd-host connector (`docs/architecture/bot-system.md`, garam-bot#1208). garam never calls a provider. A WorkspaceClass of interface 1 names its provider by `spec.provider`.
+A workspace is where a bot's agent runs and keeps its files: interface 2's adapter runs inside it, and the bot's process runs outside it (ADR 0031). A workspace provider makes workspaces of one kind. The caller is the program that runs bots at an execution place: the cluster connector, the PC daemon or the mvmd-host connector (`docs/architecture/bot-system.md`, garam-bot#1208). garam never calls a provider. Which provider makes a workspace is the place's configuration.
 
 The interface is the Go interface `Provider` in this package, a driver API: an implementation is a Go package that the caller links, and it reaches its backend however that backend is reached. From release 0.6.0 it is also a wire, §The wire: an implementation in any language is a program the caller reaches on a Unix socket, and every requirement below binds it as it binds a linked one (ADR 0052). `workspacewire/` holds its `.proto` file, the generated stubs, the caller's adapter and the provider's. The types in this package are the schema, and `workspace.go` holds the rules every implementation applies (`ParseName`, `Spec.Check`, `SameSpec`).
 
@@ -45,7 +45,7 @@ What this interface does not carry:
 - **NAME-1.** A workspace and a snapshot are named by the caller, with a DNS label of at most 63 characters (`ParseName`). An implementation MUST refuse any other name with `ErrInvalid`. Names are the caller's own: an implementation MUST answer a name another caller holds as `ErrNotFound`.
 - **SPEC-1.** An implementation MUST refuse with `ErrInvalid` a spec that `Spec.Check` refuses: an image that is not `repository@sha256:<digest>`, a resource that is zero, port 0 or a repeated port, an env name that is empty or holds `=`, a label that LABEL-1's form refuses, an egress rule that is malformed or whose prefix is not in canonical form, or a socket directory that SOCK-1's form refuses. `Spec.Check` refuses at least what naru's Machine API refuses of the fields it maps to, so no spec it takes is refused there. An implementation that reports `Capabilities.HostTools` applies `Spec.CheckHost` in place of `Spec.Check` (HOST-1).
 - **HOST-1.** An implementation that reports `Capabilities.HostTools` (release 0.8.0) runs a workspace on the host's own tools, with no image: it MUST refuse a spec that names an image with `ErrUnsupported`, and otherwise refuse with `ErrInvalid` what `Spec.CheckHost` refuses, every rule of `Spec.Check` but the image's. One that does not report it MUST refuse a spec with no image with `ErrInvalid`, as `Spec.Check` does. The caller learns which by `Capabilities`, so a caller that names an image for each harness names none for such an implementation.
-- `Resources.CPU` is whole CPUs. A caller rounds a WorkspaceClass's `cpu` up to whole CPUs before it creates, so every field of a spec reaches the backend as the caller wrote it.
+- `Resources.CPU` is whole CPUs. A caller rounds the `cpu` a workspace asks for up to whole CPUs before it creates, so every field of a spec reaches the backend as the caller wrote it.
 - A workspace has one data volume of `Resources.DiskBytes`, mounted at `DataPath`, `/workspace`. What survives a stop, a start, a move inside the backend and a restore is what is under it, and nothing else is promised to (DATA-1).
 
 ## Lifecycle
@@ -72,7 +72,7 @@ What this interface does not carry:
   - **A smaller disk** is `ErrConflict` for every implementation, with or without the capability, and `DataDifference` says that a data volume never shrinks. The data volume and the held spec stay as they were.
   - **Without the capability** a larger disk is `ErrConflict` as LIFE-1 says, and `DataDifference` says that the place does not grow it in place. An implementation MUST NOT report the capability where its backend cannot grow the volume it holds and keep its data, and MUST NOT make a growth by a copy, a snapshot or a delete.
   - **Where only some volumes can grow,** as a Kubernetes claim whose storage class allows expansion, the capability says what a workspace the implementation makes now gets, and is read from the backend when `Capabilities` is called. A `Create` that asks a larger disk of a volume that cannot grow is `ErrConflict`, naming why, whatever the capability says.
-  - **What it is for.** A WorkspaceClass whose disk grows reaches the workspaces it already has, with their data, where the backend can (garamsh/garam#2935).
+  - **What it is for.** A larger disk a Bot asks reaches the workspace it already has, with their data, where the backend can (garamsh/garam#2935).
 
 ## Guest access
 
@@ -125,7 +125,7 @@ What this interface does not carry:
 - **SNAP-1.** `Snapshot` takes the data volume of one workspace, consistent when taken stopped and crash-consistent when taken running. It is idempotent by name: the same workspace answers that snapshot with `created` false, and a name holding a snapshot of another workspace MUST be refused with `ErrConflict`. A snapshot reaches `SnapshotReady` unless it fails.
 - **SNAP-2.** A `Create` with `FromSnapshot` makes the data volume from the snapshot, which outlives the workspace it was taken of until `DeleteSnapshot`. A snapshot the caller does not have MUST be refused with `ErrSnapshotNotFound`. The spec's `DiskBytes` MUST equal the snapshot's, which `Snapshot.DiskBytes` answers, and another size MUST be refused with `ErrInvalid`.
 - **SNAP-3.** An implementation that offers no snapshot reports `Capabilities.Snapshot` false, and MUST answer `Snapshot` and a `Create` with `FromSnapshot` with `ErrUnsupported`.
-- A snapshot holds no memory. A WorkspaceClass's `idle.sleepAfter` is served by `Stop` and `Start`, not by a memory snapshot.
+- A snapshot holds no memory. A workspace sleeps and wakes by `Stop` and `Start`, not by a memory snapshot.
 
 ## Errors
 
@@ -136,7 +136,7 @@ Every refusal is one of the sentinels in `errors.go`, wrapped with `%w`, read wi
 How a caller reaches an implementation that it does not link (ADR 0052, release 0.6.0). Every other section binds an implementation reached this way as written; this section adds only how the calls travel.
 
 - **WIRE-1. The transport.** The wire is the gRPC service `garam.workspace.v1alpha1.Provider`, on a Unix domain socket, in plaintext.
-  - **The endpoint** is `unix://<absolute path>`, the path ending in `.sock`. The caller is configured with it and with the provider's name, which a WorkspaceClass's `spec.provider` selects. It is a DNS label and none of the names of the providers the caller links.
+  - **The endpoint** is `unix://<absolute path>`, the path ending in `.sock`. The caller is configured with it and with the provider's name, by which the place chooses it. It is a DNS label and none of the names of the providers the caller links.
   - **Who starts the provider.** The caller never launches it, and watches no directory for one. The place's operator runs it and names its endpoint.
   - **No TCP.** `v1alpha1` defines no other transport. A provider whose backend is remote proxies to it from the place.
 - **WIRE-2. Who may connect.** Only the caller's account and the provider's.

@@ -6,6 +6,7 @@ import { BotInstructions } from "./BotInstructions";
 import { BotLookSetting } from "./BotLookSetting";
 import { BotList } from "./BotList";
 import { BotUsage } from "./BotUsage";
+import { stubCore } from "./stubCore";
 import { LooksContext } from "./HubAvatar";
 import { LanguageProvider, useFormat } from "./i18n";
 
@@ -28,16 +29,20 @@ const korean = (screen: React.ReactNode) => {
 test("the bots' list says each state in Korean", () => {
   korean(
     <BotList
+      core={stubCore()}
       bots={[{ name: "ada", activity: {} } as never]}
       open={vi.fn()}
       newBot={vi.fn()}
-      empty={{ detail: "" }}
-    >
-      {null}
-    </BotList>,
+      changed={vi.fn()}
+      paused={vi.fn()}
+      chat={vi.fn()}
+    />,
   );
 
-  expect(screen.getByText("알 수 없음")).toBeTruthy();
+  expect(screen.getAllByText("알 수 없음")).not.toHaveLength(0);
+  for (const header of ["이름", "하는 일", "AI", "실행 위치"])
+    expect(screen.getByRole("columnheader", { name: header })).toBeTruthy();
+  expect(screen.getByText("이 PC")).toBeTruthy();
 });
 
 test("the bot stops are in Korean, with the notice's date in Korean", async () => {
@@ -57,7 +62,7 @@ test("the bot stops are in Korean, with the notice's date in Korean", async () =
 
   expect(await screen.findByText("봇 멈춤")).toBeTruthy();
   expect(
-    screen.getByText(/rev 작업 공간 중지됨: 디스크를 가득 채움 · 3월 4일/),
+    screen.getByText(/rev 작업 공간 중지됨: 디스크를 가득 채움, 3월 4일/),
   ).toBeTruthy();
 });
 

@@ -1,59 +1,75 @@
-import { BotLookPicker } from "@garam/design/components/bot-look-picker";
+import { useHanded } from "@garam/design/hooks/use-handed";
+import { ModelPicker } from "@garam/design/components/model-picker";
 import { BOT_CHARACTERS } from "@garam/design/lib/bot-look";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useContext, useEffect, useId, useState } from "react";
 
+import { botModels, useModelWords } from "./botModels";
 import { BotWorkspaceSignIn } from "./BotWorkspaceSignIn";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { useT } from "./i18n";
 import type { Participant } from "./hub";
 import { message } from "./message";
-import { type Core, type Engine, SignInKind } from "./place";
+import { type Core, type Engine, ListingState, SignInKind } from "./place";
+import { PlaceStateContext } from "./PlaceState";
+import { SIGNS_IN } from "./accounts";
 import { WorkspaceKind, worksApart } from "./workspaceKind";
 
 // The most characters of a bot's role (the Bot declaration's limit).
 const PURPOSE_MAX = 256;
 
-// The short card a bot is made with: the first one on a PC, and every
-// later one. cancel is absent where there is nothing to go back to.
+// What the person wrote on the card, kept for the run while another
+// screen is shown, and dropped once the bot is made or the card is
+// cancelled.
+const draft = { name: "", purpose: "", note: "" };
+const forgetDraft = () =>
+  Object.assign(draft, { name: "", purpose: "", note: "" });
+
+// The card a bot is made with, past a PC's first (FirstBot): its
+// name, what it is for and the rest. cancel is absent where there is
+// nothing to go back to.
 export function NewBotCard({
   core,
-  first,
   created,
+  openAccounts,
   cancel,
 }: {
   core: Core;
-  // The personal assistant of a PC that has no bot yet.
-  first?: boolean;
   created: (bot: Participant) => void;
+  // Opens Settings' AI accounts.
+  openAccounts: () => void;
   cancel?: () => void;
 }) {
-  const [name, setName] = useState("");
-  const [purpose, setPurpose] = useState("");
-  const [note, setNote] = useState("");
-  const [look, setLook] = useState(
+  const [name, setName] = useHanded("newBot.name", draft.name);
+  const [purpose, setPurpose] = useHanded("newBot.purpose", draft.purpose);
+  const [note, setNote] = useHanded("newBot.note", draft.note);
+  // A look drawn at random; the bot's screen changes it.
+  const [look] = useHanded(
+    "newBot.look",
     () =>
       BOT_CHARACTERS[Math.floor(Math.random() * BOT_CHARACTERS.length)]!.look,
   );
-  const [more, setMore] = useState(false);
-  const [sites, setSites] = useState("");
-  const [keepsFiles, setKeepsFiles] = useState(true);
+  const [more, setMore] = useHanded("newBot.more", false);
+  const [sites, setSites] = useHanded("newBot.sites", "");
+  const [keepsFiles, setKeepsFiles] = useHanded("newBot.keepsFiles", true);
   const [engines, setEngines] = useState<Engine[]>([]);
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useHanded<string>("newBot.picked");
   // The model chosen; empty is the engine's own.
-  const [model, setModel] = useState("");
+  const [model, setModel] = useHanded("newBot.model", "");
   // The model its tasks run on; empty is the bot's own.
-  const [workerModel, setWorkerModel] = useState("");
+  const [workerModel, setWorkerModel] = useHanded("newBot.workerModel", "");
   const t = useT();
+  const place = useContext(PlaceStateContext);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   // Where a new bot works by default; a bot that works apart from the PC
   // signs in to Claude there, after it is made.
-  const [workspace, setWorkspace] = useState<WorkspaceKind>();
+  const [workspace, setWorkspace] =
+    useHanded<WorkspaceKind>("newBot.workspace");
   // The bot just made, whose workspace is signed in before the card ends.
-  const [made, setMade] = useState<Participant>();
+  const [made, setMade] = useHanded<Participant>("newBot.made");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   // The fields name their form rather than sit in it: the Claude
@@ -70,7 +86,9 @@ export function NewBotCard({
   // The engine picked, else the first the PC holds, which the catalog
   // lists the core's default before. With none, the core decides.
   const engine = engines.find((each) => each.id === picked) ?? engines[0];
-  const models = engine?.models ?? [];
+  // A bot not yet made holds no model key.
+  const { ids: models, named } = botModels(engine);
+  const words = useModelWords();
   useEffect(() => {
     core.workspaceDefault().then(setWorkspace, () => setWorkspace(undefined));
   }, [core]);
@@ -80,10 +98,18 @@ export function NewBotCard({
   // its own workspace signs in there.
   const signsInWorkspace =
     signsInHere && inWorkspace && engine?.id === "claude-code";
-  const ready =
-    name.trim() &&
-    purpose.trim() &&
-    !(signsInHere && !signsInWorkspace && needsSignIn);
+  // Why Create is off, absent where it is on.
+  const missing =
+    place === ListingState.ListingDown
+      ? t("newBot.needsService")
+      : !name.trim() || !purpose.trim()
+        ? t("newBot.needsName")
+        : signsInHere && !signsInWorkspace && needsSignIn
+          ? t("newBot.needsSignIn")
+          : named && !model
+            ? t("newBot.needsModel")
+            : undefined;
+  const ready = missing === undefined;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!ready || busy) return;
@@ -106,9 +132,13 @@ export function NewBotCard({
         workspaceKind: WorkspaceKind.$zero,
       })
       .then(
-        (bot) => (signsInWorkspace ? setMade(bot) : created(bot)),
+        (bot) => {
+          forgetDraft();
+          if (signsInWorkspace) setMade(bot);
+          else created(bot);
+        },
         (error) => {
-          setFailure(t("newBot.failed", { reason: message(error) }));
+          setFailure(t("newBot.failed", { reason: message(error, t) }));
           setBusy(false);
         },
       );
@@ -118,13 +148,27 @@ export function NewBotCard({
       <BotWorkspaceSignIn core={core} bot={made} done={() => created(made)} />
     );
   }
+  const modelField = models.length > 0 && (
+    <div className="flex flex-col gap-1.5 text-sm font-medium">
+      <label htmlFor={`${form}-model`}>{t("newBot.model")}</label>
+      <ModelPicker
+        id={`${form}-model`}
+        models={models}
+        value={model}
+        unset={
+          named
+            ? undefined
+            : t("newBot.modelOwn", { engine: engine?.name ?? "" })
+        }
+        words={words}
+        onChange={setModel}
+      />
+    </div>
+  );
   const Chevron = more ? ChevronDownIcon : ChevronRightIcon;
   return (
     <div className="flex flex-col gap-4 pt-2">
-      <h1 className="text-2xl font-bold tracking-tight">
-        {first ? t("newBot.title") : t("newBot.titleNew")}
-      </h1>
-      <p className="text-sm text-muted-foreground">{t("newBot.keepRunning")}</p>
+      <h1 className="screen-title">{t("newBot.titleNew")}</h1>
       <form id={form} onSubmit={submit} />
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {t("newBot.name")}
@@ -132,7 +176,7 @@ export function NewBotCard({
           form={form}
           autoFocus
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => setName((draft.name = event.target.value))}
           className="font-normal"
         />
       </label>
@@ -142,7 +186,7 @@ export function NewBotCard({
           form={form}
           value={purpose}
           maxLength={PURPOSE_MAX}
-          onChange={(event) => setPurpose(event.target.value)}
+          onChange={(event) => setPurpose((draft.purpose = event.target.value))}
           placeholder={t("newBot.purposeHint")}
           className="font-normal"
         />
@@ -152,7 +196,7 @@ export function NewBotCard({
         <Textarea
           form={form}
           value={note}
-          onChange={(event) => setNote(event.target.value)}
+          onChange={(event) => setNote((draft.note = event.target.value))}
           placeholder={t("newBot.noteHint")}
           className="min-h-20 font-normal"
         />
@@ -160,7 +204,30 @@ export function NewBotCard({
       {signsInWorkspace ? (
         <p className="text-sm text-muted-foreground">{t("botSignIn.after")}</p>
       ) : signsInHere ? (
-        <ClaudeLogin core={core} waiting={false} choose={setNeedsSignIn} />
+        <ClaudeLogin core={core} choose={setNeedsSignIn} />
+      ) : named ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {t("newBot.runsOnKey", { engine: engine.name })}
+          </p>
+          {modelField}
+        </>
+      ) : // A bot that works apart from the PC uses no login of it.
+      inWorkspace ? null : SIGNS_IN.includes(engine.id) ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">
+            {t("newBot.accountLogin", { engine: engine.name })}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={openAccounts}
+          >
+            {t("newBot.openAccounts")}
+          </Button>
+        </div>
       ) : (
         <p className="text-sm text-muted-foreground">
           {t("newBot.engineLogin", {
@@ -169,11 +236,10 @@ export function NewBotCard({
           })}
         </p>
       )}
-      <BotLookPicker value={look} onChange={setLook} />
       <Button
         type="button"
         variant="ghost"
-        className="self-start"
+        className="-ml-2.5 self-start"
         aria-expanded={more}
         onClick={() => setMore(!more)}
       >
@@ -203,41 +269,21 @@ export function NewBotCard({
               </select>
             </label>
           )}
+          {!named && modelField}
           {models.length > 0 && (
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              {t("newBot.model")}
-              <select
-                value={model}
-                onChange={(event) => setModel(event.target.value)}
-                className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
-              >
-                <option value="">
-                  {t("newBot.modelOwn", { engine: engine?.name ?? "" })}
-                </option>
-                {models.map((each) => (
-                  <option key={each.id} value={each.id}>
-                    {each.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {models.length > 0 && (
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              {t("newBot.workerModel")}
-              <select
+            <div className="flex flex-col gap-1.5 text-sm font-medium">
+              <label htmlFor={`${form}-workerModel`}>
+                {t("newBot.workerModel")}
+              </label>
+              <ModelPicker
+                id={`${form}-workerModel`}
+                models={models}
                 value={workerModel}
-                onChange={(event) => setWorkerModel(event.target.value)}
-                className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
-              >
-                <option value="">{t("newBot.workerModelSame")}</option>
-                {models.map((each) => (
-                  <option key={each.id} value={each.id}>
-                    {each.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                unset={t("newBot.workerModelSame")}
+                words={words}
+                onChange={setWorkerModel}
+              />
+            </div>
           )}
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             {t("newBot.sites")}
@@ -266,23 +312,26 @@ export function NewBotCard({
           {failure}
         </p>
       )}
-      <div className="flex justify-end gap-2">
+      {/* Create stays in sight at the window's bottom. */}
+      <div className="sticky -bottom-8 -mx-4 flex items-center justify-end gap-2 border-t bg-background px-4 py-3">
+        {missing && !busy && (
+          <p className="mr-auto text-xs text-muted-foreground">{missing}</p>
+        )}
         {cancel && (
           <Button
             type="button"
             variant="outline"
-            onClick={cancel}
+            onClick={() => {
+              forgetDraft();
+              cancel();
+            }}
             disabled={busy}
           >
             {t("newBot.cancel")}
           </Button>
         )}
         <Button type="submit" form={form} disabled={busy || !ready}>
-          {busy
-            ? t("newBot.creating")
-            : first
-              ? t("newBot.createFirst")
-              : t("newBot.create")}
+          {busy ? t("newBot.creating") : t("newBot.create")}
         </Button>
       </div>
     </div>

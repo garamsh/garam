@@ -3,17 +3,16 @@ package keyring_test
 import (
 	"testing"
 
-	gokeyring "github.com/zalando/go-keyring"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/garam-desktop/internal/secret/keyring"
+	"github.com/garamsh/garam/garam-desktop/internal/secretservice/secretservicetest"
 )
 
 func TestDelete_ForgetsTheValueAndAnAbsentOneIsNoFailure(t *testing.T) {
-	gokeyring.MockInit()
+	secretservicetest.Start(t)
 	ring := keyring.Keyring{}
 	ref := "registered-bot/r1"
 	require.NoError(t, ring.Set(t.Context(), ref, "grn_rbt_token"))

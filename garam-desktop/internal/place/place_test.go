@@ -16,6 +16,7 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/conformance/client"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
+	"github.com/garamsh/garam/lib/errorx"
 
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
@@ -86,7 +87,7 @@ func addBot(t *testing.T, daemon *reference.Server, name, role string) {
 
 // idle is a started Bot with no task.
 func idle(name, role string) place.Bot {
-	return place.Bot{Name: name, Role: role, Activity: v1alpha1.Activity{Finished: []v1alpha1.FinishedTask{}}}
+	return place.Bot{Name: name, Role: role, Harness: "claude-code", Activity: v1alpha1.Activity{Finished: []v1alpha1.FinishedTask{}}}
 }
 
 // The first scaffold's test: the place's Bots, listed from the
@@ -154,6 +155,10 @@ func TestBotsOfADaemonThatIsNotThereIsUnreachableNotUnsupported(t *testing.T) {
 
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, place.ErrUnsupported)
+	assert.ErrorIs(t, err, place.ErrUnreachable)
+	code, _, _ := errorx.CodeOf(err)
+	assert.Equal(t, "place.unreachable", code, "the page words it by its code")
+	assert.NotContains(t, err.Error(), "none.sock", "its text reaches the page")
 }
 
 // withoutAvailability drops the condition, which carries the daemon's

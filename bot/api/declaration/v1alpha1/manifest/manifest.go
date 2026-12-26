@@ -22,8 +22,7 @@ import (
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
-// Object is one object of a declared kind: a *v1alpha1.Bot, *v1alpha1.Workspace,
-// *v1alpha1.WorkspaceClass or *v1alpha1.BotPool.
+// Object is one object of a declared kind: a *v1alpha1.Bot or a *v1alpha1.Workspace.
 type Object interface {
 	metav1.Object
 	runtime.Object
@@ -111,10 +110,6 @@ func newObject(kind string) Object {
 		return &v1alpha1.Bot{}
 	case "Workspace":
 		return &v1alpha1.Workspace{}
-	case "WorkspaceClass":
-		return &v1alpha1.WorkspaceClass{}
-	case "BotPool":
-		return &v1alpha1.BotPool{}
 	default:
 		return nil
 	}

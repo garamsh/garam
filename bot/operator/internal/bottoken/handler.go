@@ -3,7 +3,9 @@ package bottoken
 import (
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -19,7 +21,7 @@ type errorBody struct {
 func (s *service) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+Path, func(w http.ResponseWriter, r *http.Request) {
-		if s.cfg.TokenURL == nil {
+		if s.cfg.Delegation == nil {
 			s.cfg.Log.Info("bot token refused: garam is off")
 			writeJSON(w, http.StatusForbidden, errorBody{Error: "unknown_bot"})
 			return
@@ -29,15 +31,16 @@ func (s *service) handler() http.Handler {
 		if !bearer {
 			credential = ""
 		}
-		bot, obtained, err := s.obtain(r.Context(), credential, r.Header.Values(headerProof),
+		htu := s.htu(r.Host)
+		bot, token, err := s.obtain(r.Context(), credential, htu, r.Header.Values(headerProof),
 			r.Header.Values(headerBot))
 		if err == nil {
 			s.cfg.Log.Info("bot token answered", "namespace", bot.Namespace, "bot", bot.Name,
-				"expiresIn", obtained.token.ExpiresIn)
-			writeJSON(w, http.StatusOK, obtained.token)
+				"expiresIn", token.ExpiresIn)
+			writeJSON(w, http.StatusOK, token)
 			return
 		}
-		s.refuse(w, bot, obtained, err)
+		s.refuse(w, bot, htu, err)
 	})
 	if s.cfg.Beside == nil {
 		return s.recoverPanics(mux)
@@ -49,21 +52,15 @@ func (s *service) handler() http.Handler {
 	return outer
 }
 
-func (s *service) refuse(w http.ResponseWriter, bot Bot, obtained answer, err error) {
+func (s *service) refuse(w http.ResponseWriter, bot Bot, htu string, err error) {
 	log := s.cfg.Log.With("namespace", bot.Namespace, "bot", bot.Name, "error", err)
 	var limited limitedError
 	switch refusal, isRefusal := isProof(err); {
 	case isRefusal:
-		nonce := obtained.nonce
-		if nonce == "" {
-			nonce = s.exchanger.currentNonce()
-		}
-		if nonce != "" {
-			w.Header().Set(headerNonce, nonce)
-		}
+		w.Header().Set(headerNonce, s.proofs.currentNonce())
 		body := errorBody{Error: refusal.code}
 		if refusal.code == codeUseNonce {
-			body.HTU = s.cfg.TokenURL()
+			body.HTU = htu
 		}
 		writeJSON(w, http.StatusBadRequest, body)
 	case errors.Is(err, errCredential):
@@ -106,4 +103,19 @@ func (s *service) recoverPanics(next http.Handler) http.Handler {
 		}()
 		next.ServeHTTP(w, r)
 	})
+}
+
+// htu is the URL a proof must name for a call to host: the connector's own, which is one of the names its
+// certificate is issued for, so that a Host header that names none cannot make a proof for another server
+// the one this server takes. Such a host is answered the first name, with the port the call came to.
+func (s *service) htu(host string) string {
+	name := host
+	port := ""
+	if h, p, err := net.SplitHostPort(host); err == nil {
+		name, port = h, ":"+p
+	}
+	if len(s.cfg.DNSNames) == 0 || slices.Contains(s.cfg.DNSNames, name) {
+		return "https://" + host + Path
+	}
+	return "https://" + s.cfg.DNSNames[0] + port + Path
 }

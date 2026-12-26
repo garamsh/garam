@@ -118,9 +118,8 @@ func (s *BotStatusService) runnable(ctx context.Context, kind participant.Worksp
 // those of the mail, chat messages and documents it handled.
 func (s *BotStatusService) Mixed(ctx context.Context, bot string) (MixedOrganizations, error) {
 	orders, err := s.board.Orders(ctx, bot)
-	if err != nil && !errors.Is(err, registeredbot.ErrNotRegistered) && !errors.Is(err, registeredbot.ErrNoCredential) {
-		// A bot that is none of an organization's, or holds no
-		// credential, placed none there.
+	if err != nil && !errors.Is(err, registeredbot.ErrNotRegistered) {
+		// A bot that is none of an organization's placed none there.
 		return MixedOrganizations{}, err
 	}
 	seen := map[string]bool{}

@@ -12,6 +12,7 @@ import (
 	"net/http/httputil"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +21,8 @@ import (
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/bot/api/publicaddr"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/hostnet"
+	"github.com/garamsh/garam/bot/internal/loginrenewal"
 )
 
 // errRefused is a destination the workspace's rules do not allow.
@@ -36,10 +39,24 @@ type egressRules struct {
 	// at a public address that is not the host's own whatever else the rules say, and its stream is
 	// tunnelled unopened (bot ADR 0099 decision 5).
 	login []string
+	// renewing is told of each connection to the one of login where the engine renews its login.
+	renewing renewing
 	// gateway, where set, is the Bot's way through the PC's egress gateway: a destination it serves
 	// for the Bot goes through the Bot's proxy socket rather than straight out.
 	gateway *gatewayRoute
+	// names, where set, is all the rules there are: the browser's. Only a host of the list is
+	// reached, on port 80 or 443, at a public address that is not the host's own, so a name that
+	// resolves to a loopback, private, link-local or node address is refused as an address is.
+	names []string
 }
+
+// newBrowserRules are the rules of a browser sandbox, which reaches the names alone.
+func newBrowserRules(names []string) egressRules {
+	return egressRules{names: append([]string{}, names...)}
+}
+
+// browserPort reports whether port is one a browser sandbox reaches, those its target's http and https pages use.
+func browserPort(port uint16) bool { return port == 80 || port == 443 }
 
 func newEgressRules(rules []v1alpha1.EgressRule, public bool) egressRules {
 	return egressRules{rules: rules, public: public && len(rules) == 0}
@@ -83,6 +100,9 @@ func (r egressRules) allows(addr netip.Addr, port uint16) bool {
 	addr = addr.Unmap()
 	if r.any {
 		return true
+	}
+	if r.names != nil {
+		return browserPort(port) && publicaddr.Is(addr) && !hostAddress(addr)
 	}
 	if len(r.rules) > 0 {
 		for _, rule := range r.rules {
@@ -140,17 +160,103 @@ type egressProxy struct {
 	// rules have a gateway.
 	llm       *httputil.ReverseProxy
 	log       *slog.Logger
+	net       hostnet.Net
 	tunnels   sync.WaitGroup
 	closeOnce sync.Once
+	// closed ends with close what keeps the workspace's trusted roots in step.
+	closed chan struct{}
+
+	mu sync.Mutex
+	// narrowed are rules a destination is held to beside rules, each of them (narrow).
+	narrowed []egressRules
+	// open are the connections that the rules over addresses let through.
+	open map[*ruledConn]struct{}
+}
+
+// ruledConn is an open connection to an address that the rules let through.
+type ruledConn struct {
+	net.Conn
+	proxy *egressProxy
+	to    netip.AddrPort
+}
+
+// Close closes the connection, which narrower rules then close no more.
+func (c *ruledConn) Close() error {
+	c.proxy.mu.Lock()
+	delete(c.proxy.open, c)
+	c.proxy.mu.Unlock()
+
+	return c.Conn.Close()
+}
+
+// CloseWrite ends the connection's write side.
+func (c *ruledConn) CloseWrite() error {
+	if cw, ok := c.Conn.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
+	}
+
+	return errors.ErrUnsupported
+}
+
+// narrow holds every destination to rules too, and closes each open connection to one they do not allow. The
+// proxy's own rules and those of earlier calls stay, so none that was refused is let through. The engine's
+// login hosts and what the PC's egress gateway serves are held to none of them.
+func (e *egressProxy) narrow(rules egressRules) {
+	e.mu.Lock()
+	if !slices.ContainsFunc(e.narrowed, func(held egressRules) bool { return digest(held.told()) == digest(rules.told()) }) {
+		e.narrowed = append(e.narrowed, rules)
+	}
+	var closed []*ruledConn
+	for conn := range e.open {
+		if !rules.allows(conn.to.Addr(), conn.to.Port()) {
+			closed = append(closed, conn)
+		}
+	}
+	e.mu.Unlock()
+	for _, conn := range closed {
+		e.log.Info("egress closed", "destination", conn.to)
+		_ = conn.Close()
+	}
+}
+
+// allows reports whether the rules over addresses, narrowed or not, let a connection to addr on port through.
+func (e *egressProxy) allows(addr netip.Addr, port uint16) bool {
+	e.mu.Lock()
+	narrowed := e.narrowed
+	e.mu.Unlock()
+
+	return e.rules.allows(addr, port) && !slices.ContainsFunc(narrowed, func(r egressRules) bool { return !r.allows(addr, port) })
+}
+
+// told are the rules over addresses as a runner is told them.
+func (r egressRules) told() runnerEgressRules {
+	return runnerEgressRules{Rules: r.rules, Public: r.public}
+}
+
+// ruled keeps conn among the open ones, or closes it where the rules were narrowed while it was opened.
+func (e *egressProxy) ruled(conn net.Conn, to netip.AddrPort) (net.Conn, error) {
+	c := &ruledConn{Conn: conn, proxy: e, to: to}
+	e.mu.Lock()
+	if e.open == nil {
+		e.open = map[*ruledConn]struct{}{}
+	}
+	e.open[c] = struct{}{}
+	e.mu.Unlock()
+	if !e.allows(to.Addr(), to.Port()) {
+		_ = c.Close()
+		return nil, fmt.Errorf("%w: %s", errRefused, to)
+	}
+
+	return c, nil
 }
 
 // startEgress serves the proxy on a Unix socket at path.
-func startEgress(path string, rules egressRules, log *slog.Logger) (*egressProxy, error) {
+func startEgress(path string, rules egressRules, log *slog.Logger, network hostnet.Net) (*egressProxy, error) {
 	listener, err := net.Listen("unix", path)
 	if err != nil {
 		return nil, err
 	}
-	e := &egressProxy{rules: rules, listener: listener, log: log}
+	e := &egressProxy{rules: rules, listener: listener, log: log, net: network, closed: make(chan struct{})}
 	e.forward = &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) { r.Out.Host = r.In.Host },
 		Transport: &http.Transport{
@@ -167,9 +273,15 @@ func startEgress(path string, rules egressRules, log *slog.Logger) (*egressProxy
 					var d net.Dialer
 					return d.DialContext(ctx, "unix", egresssocket.LLM(g.dir, g.bot))
 				},
+				// The gateway that serves the folder may be another by the next request, and the one
+				// before ends once no connection to it is left.
+				DisableKeepAlives:     true,
 				ResponseHeaderTimeout: 5 * time.Minute,
 			},
 			ErrorHandler: e.refuse,
+		}
+		if g.trust != nil {
+			go g.trust.follow(e.closed, g.dir, g.bot, log)
 		}
 	}
 	e.server = &http.Server{Handler: e, ReadHeaderTimeout: 30 * time.Second}
@@ -179,11 +291,16 @@ func startEgress(path string, rules egressRules, log *slog.Logger) (*egressProxy
 }
 
 func (e *egressProxy) close() {
-	e.closeOnce.Do(func() { _ = e.server.Close() })
+	e.closeOnce.Do(func() {
+		close(e.closed)
+		_ = e.server.Close()
+	})
 }
 
 func (e *egressProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
+	case r.URL.IsAbs() && r.URL.Host == loginrenewal.Host && e.rules.renewing.host != "":
+		w.WriteHeader(e.rules.renewing.answer())
 	case r.Method == http.MethodConnect:
 		e.connect(w, r)
 	case r.URL.IsAbs() && r.URL.Scheme == "http" && e.llm != nil && isLLMHost(r.URL.Host):
@@ -197,6 +314,15 @@ func (e *egressProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // connect opens a tunnel to the request's host:port, when the rules allow it.
 func (e *egressProxy) connect(w http.ResponseWriter, r *http.Request) {
+	var renews *renewal
+	if host, _, err := net.SplitHostPort(r.Host); err == nil && e.rules.renewing.host != "" && hostIn([]string{e.rules.renewing.host}, host) {
+		renews = e.rules.renewing.begin()
+		defer func() {
+			if renews != nil {
+				renews.forget()
+			}
+		}()
+	}
 	upstream, err := e.dial(r.Context(), "tcp", r.Host)
 	if err != nil {
 		e.refuse(w, r, err)
@@ -219,13 +345,21 @@ func (e *egressProxy) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e.tunnels.Add(1)
+	sent := io.Writer(upstream)
+	one := renews
+	if renews != nil {
+		sent, renews = renews.sends(upstream), nil
+	}
 	go func() {
+		if one != nil {
+			defer one.ended()
+		}
 		defer e.tunnels.Done()
 		defer client.Close()
 		defer upstream.Close()
 		done := make(chan struct{})
 		go func() {
-			_, _ = io.Copy(upstream, buffered)
+			_, _ = io.Copy(sent, buffered)
 			closeWrite(upstream)
 			close(done)
 		}()
@@ -257,6 +391,9 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 	if err != nil {
 		return nil, err
 	}
+	if e.rules.names != nil && !hostIn(e.rules.names, host) {
+		return nil, fmt.Errorf("%w: %s", errRefused, address)
+	}
 	login := e.rules.loginHost(host)
 	port, err := strconv.ParseUint(portText, 10, 16)
 	if err != nil || port == 0 {
@@ -284,20 +421,24 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 	var addrs []netip.Addr
 	if addr, err := netip.ParseAddr(host); err == nil {
 		addrs = []netip.Addr{addr}
-	} else if addrs, err = net.DefaultResolver.LookupNetIP(ctx, "ip", host); err != nil {
+	} else if addrs, err = e.net.Lookup(ctx, host); err != nil {
 		return nil, err
 	}
-	var d net.Dialer
 	refused := true
 	var last error
 	for _, addr := range addrs {
-		if !e.rules.allows(addr, uint16(port)) && (!login || !loginAllows(addr, uint16(port))) {
+		asLogin := login && loginAllows(addr, uint16(port))
+		if !asLogin && !e.allows(addr, uint16(port)) {
 			continue
 		}
 		refused = false
-		conn, err := d.DialContext(ctx, "tcp", netip.AddrPortFrom(addr.Unmap(), uint16(port)).String())
+		to := netip.AddrPortFrom(addr.Unmap(), uint16(port))
+		conn, err := e.net.Dial(ctx, to)
 		if err == nil {
-			return conn, nil
+			if asLogin {
+				return conn, nil
+			}
+			return e.ruled(conn, to)
 		}
 		last = err
 	}

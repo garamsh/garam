@@ -75,14 +75,18 @@ func heldOf(e v1alpha1.Entry) Held {
 type WorkspaceClass struct {
 	Name string `json:"name"`
 	Held
-	Spec declared.WorkspaceClassSpec `json:"spec"`
+	Spec v1alpha1.WorkspaceClassSpec `json:"spec"`
 }
 
 // Bot is one Bot of the place, as far as a list shows it.
 type Bot struct {
 	Name string `json:"name"`
 	Held
-	Role    string `json:"role"`
+	Role string `json:"role"`
+	// Harness is the engine the Bot declares, and Model its model, empty
+	// where the engine chooses.
+	Harness string `json:"harness"`
+	Model   string `json:"model"`
 	Stopped bool   `json:"stopped"`
 	// Stopping says a stop after the current task is pending.
 	Stopping bool `json:"stopping"`
@@ -93,6 +97,9 @@ type Bot struct {
 	Available *Availability `json:"available,omitempty"`
 	// Fault is read from Stopped and Available.
 	Fault Fault `json:"fault"`
+	// KeySpent says the Bot has no tokens of its model key left for the
+	// day, which the hub knows and the daemon does not.
+	KeySpent bool `json:"keySpent,omitempty"`
 	// Garam names the garam declaration a Bot garam applied comes from,
 	// nil for the place's own Bot.
 	Garam *GaramBot `json:"garam,omitempty"`
@@ -176,12 +183,28 @@ func (v *View) Bots() []Bot {
 func botsOf(objects map[string]v1alpha1.Entry) []Bot {
 	bots := []Bot{}
 	for _, e := range objects {
+		if _, errand := errandOf(e); errand {
+			continue
+		}
 		if bot, ok := botOf(e); ok {
 			bots = append(bots, bot)
 		}
 	}
 	sort.Slice(bots, func(i, j int) bool { return bots[i].Name < bots[j].Name })
 	return bots
+}
+
+// errandOf answers the name of an entry that is an errand's Bot, and
+// false for any other.
+func errandOf(e v1alpha1.Entry) (string, bool) {
+	var object struct {
+		Kind     string            `json:"kind"`
+		Metadata metav1.ObjectMeta `json:"metadata"`
+	}
+	if json.Unmarshal(e.Object, &object) != nil || object.Kind != v1alpha1.KindBot {
+		return "", false
+	}
+	return object.Metadata.Name, object.Metadata.Annotations[annotationErrand] != ""
 }
 
 // botOf reads an entry as a Bot, and says whether it is one.
@@ -193,6 +216,10 @@ func botOf(e v1alpha1.Entry) (Bot, bool) {
 			Persona struct {
 				Role string `json:"role"`
 			} `json:"persona"`
+			Agent struct {
+				Harness string `json:"harness"`
+				Model   string `json:"model"`
+			} `json:"agent"`
 		} `json:"spec"`
 		Status struct {
 			Conditions []struct {
@@ -217,6 +244,8 @@ func botOf(e v1alpha1.Entry) (Bot, bool) {
 		Name:      object.Metadata.Name,
 		Held:      heldOf(e),
 		Role:      object.Spec.Persona.Role,
+		Harness:   object.Spec.Agent.Harness,
+		Model:     object.Spec.Agent.Model,
 		Stopped:   e.Stopped,
 		Stopping:  e.Stopping,
 		Activity:  activityOf(e.Activity),
@@ -278,7 +307,7 @@ func (c *Client) WorkspaceClasses(ctx context.Context) ([]WorkspaceClass, error)
 	}
 	classes := []WorkspaceClass{}
 	for _, e := range objects {
-		var class declared.WorkspaceClass
+		var class v1alpha1.WorkspaceClass
 		if json.Unmarshal(e.Object, &class) != nil || class.Kind != v1alpha1.KindWorkspaceClass {
 			continue
 		}

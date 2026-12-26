@@ -26,7 +26,8 @@ func newAskRepository(t *testing.T) *sqlite.Repository {
 
 func anAsk(id, bot string) message.Ask {
 	return message.Ask{
-		ID: id, Bot: bot, Question: "ok?", Choices: []message.Choice{message.ChoiceLeave, message.ChoiceReply},
+		ID: id, Bot: bot, Question: "ok?", Choices: []message.Choice{message.ChoiceRegister, message.ChoiceLeave},
+		Offer: &message.Offer{Organization: "acme", Bot: "mira", Name: "Painter", SOUL: "Paint."},
 		State: message.AskOpen, AskedAt: time.UnixMilli(1000),
 	}
 }

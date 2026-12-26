@@ -7,9 +7,19 @@ import {
 } from "@garam/design/ui/alert-dialog";
 import { Badge } from "@garam/design/ui/badge";
 import { Button } from "@garam/design/ui/button";
+import { useHeld } from "@garam/design/hooks/use-held";
+import {
+  SettingsButton,
+  SettingsFailure,
+  SettingsList,
+  SettingsRow,
+  SettingsSection,
+  SettingsEmpty,
+} from "@garam/design/settings/frame";
 import { useState } from "react";
 
 import { AutomationForm } from "./AutomationForm";
+import { AutomationWebhook } from "./AutomationWebhook";
 import type { Automation, AutomationDraft, HubCore } from "./hub";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
@@ -24,8 +34,7 @@ const draftOf = ({ spec, instruction }: Automation): AutomationDraft => ({
 
 // The owner's automations: each one's bot, schedule and instruction,
 // when it last fired and fires next and why its last firing failed, and
-// the forms that create and change one. Each is a markdown file in the
-// folder the list names. With a bot, only that bot's, which are the
+// the forms that create and change one. With a bot, only that bot's, which are the
 // ones its screen shows.
 export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
   const t = useT();
@@ -35,30 +44,106 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
     (one) => one.kind === "bot" && (bot === undefined || one.id === bot),
   );
   const { data: every, failure, refresh } = usePolled(core.automations);
-  const folder = usePolled(core.automationFolder).data;
   const all =
     bot === undefined ? every : every?.filter((one) => one.spec.bot === bot);
-  // "new" for the form of a new one.
-  const [editing, setEditing] = useState<Automation | "new">();
+  // The one being changed, by its id, or "new" for the form of a new
+  // one. What it says is read from the list each time, so the form
+  // never saves over a change made while it was away.
+  const [held, setEditing] = useHeld<string | undefined>(
+    { org: "", screen: "automations", id: bot },
+    undefined,
+  );
+  // The one just made, until the list holds it.
+  const [made, setMade] = useState<Automation>();
+  // A webhook as this screen was last told of it. The secret is held
+  // here alone, so it is gone once the screen is left.
+  const [webhook, setWebhook] = useState<{
+    id: string;
+    address: string;
+    secret: string;
+    failure?: string;
+  }>();
+  // One no longer listed, or not read yet, is not being changed.
+  const editing =
+    held === "new"
+      ? held
+      : (every?.find((one) => one.id === held) ??
+        (made && made.id === held ? made : undefined));
   const [removing, setRemoving] = useState<Automation>();
   const [turnFailure, setTurnFailure] = useState<string>();
 
   if (editing && bots) {
-    const saved = () => {
+    const hook = (id: string) =>
+      core.hookAutomation(id).then(
+        (made) => {
+          setWebhook({ id, ...made });
+          refresh();
+        },
+        (error) =>
+          setWebhook({
+            id,
+            address: "",
+            secret: "",
+            failure: t("automations.addressFailed", {
+              reason: message(error, t),
+            }),
+          }),
+      );
+    const replace = (id: string, address: string) =>
+      core
+        .replaceAutomationSecret(id)
+        .then((secret) => setWebhook({ id, address, secret }));
+    const close = () => {
       setEditing(undefined);
+      setWebhook(undefined);
+    };
+    const saved = () => {
+      // Another one opened since this save was sent stays open.
+      setEditing((was) => (was === held ? undefined : was));
+      setWebhook(undefined);
       refresh();
     };
     return (
       <AutomationForm
+        about={{
+          org: "",
+          screen: "automationForm",
+          id: `${bot ?? ""}/${editing === "new" ? "" : editing.id}`,
+        }}
         bots={bots}
         editing={editing === "new" ? undefined : editing}
         save={(draft) =>
           (editing === "new"
             ? core.createAutomation(draft)
             : core.changeAutomation(editing.id, draft)
-          ).then(saved)
+          ).then((one) => {
+            // One a request starts now stays open for its address and
+            // secret.
+            if (!draft.spec.webhook) return saved();
+            if (editing !== "new" && editing.spec.webhook) return saved();
+            setMade(one);
+            setEditing((was) => (was === held ? one.id : was));
+            return hook(one.id);
+          })
         }
-        cancel={() => setEditing(undefined)}
+        cancel={close}
+        unusable={core.automationUnusable}
+        webhook={
+          editing !== "new" && editing.spec.webhook ? (
+            <AutomationWebhook
+              key={editing.id}
+              address={
+                (webhook?.id === editing.id && webhook.address) ||
+                editing.status.address ||
+                ""
+              }
+              secret={webhook?.id === editing.id ? webhook.secret : ""}
+              failure={webhook?.id === editing.id ? webhook.failure : ""}
+              make={() => hook(editing.id)}
+              replace={(address) => replace(editing.id, address)}
+            />
+          ) : undefined
+        }
       />
     );
   }
@@ -85,59 +170,44 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div
-        className={`flex items-center gap-4 ${bot === undefined ? "justify-between pt-2" : "justify-end"}`}
-      >
-        {bot === undefined && (
-          <h1 className="text-2xl font-bold tracking-tight">
-            {t("automations.title")}
-          </h1>
-        )}
-        <Button onClick={() => setEditing("new")} disabled={!bots?.length}>
-          {t("automations.new")}
-        </Button>
-      </div>
-      {bot === undefined && folder && (
-        <p className="text-sm text-muted-foreground">
-          {t("automations.folder", { folder })}
-        </p>
-      )}
+    <SettingsSection
+      id={bot === undefined ? "automations" : undefined}
+      title={bot === undefined ? t("automations.title") : undefined}
+      action={
+        // With no bot, the line below says what comes first.
+        bots?.length !== 0 && (
+          <SettingsButton onClick={() => setEditing("new")} disabled={!bots}>
+            {t("automations.new")}
+          </SettingsButton>
+        )
+      }
+    >
       {bot === undefined && bots?.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          {t("automations.needBot")}
-        </p>
+        <SettingsEmpty>{t("automations.needBot")}</SettingsEmpty>
       )}
       {failure && (
-        <p role="alert" className="text-xs text-danger">
+        <SettingsFailure>
           {t("automations.unreadable", { reason: failure })}
-        </p>
+        </SettingsFailure>
       )}
-      {turnFailure && (
-        <p role="alert" className="text-xs text-danger">
-          {turnFailure}
-        </p>
-      )}
-      {all?.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("automations.none")}</p>
+      {turnFailure && <SettingsFailure>{turnFailure}</SettingsFailure>}
+      {all?.length === 0 && bots?.length !== 0 && (
+        <SettingsEmpty>{t("automations.none")}</SettingsEmpty>
       )}
       {all && all.length > 0 && (
-        <ul
-          aria-label={t("automations.title")}
-          className="divide-y rounded-xl border bg-card"
-        >
+        <SettingsList label={t("automations.title")}>
           {all.map((one) => (
             <li key={one.id} aria-label={names(one.spec.bot)}>
               <Row
                 one={one}
                 names={names}
-                edit={() => setEditing(one)}
+                edit={() => setEditing(one.id)}
                 turn={() => turn(one)}
                 remove={() => setRemoving(one)}
               />
             </li>
           ))}
-        </ul>
+        </SettingsList>
       )}
       {removing && (
         <RemoveDialog
@@ -147,7 +217,7 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
           close={() => setRemoving(undefined)}
         />
       )}
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -167,59 +237,82 @@ function Row({
   const t = useT();
   const format = useFormat();
   return (
-    <div className="flex flex-col gap-2 px-4 py-3">
-      <div className="flex items-center gap-2">
-        <span className="truncate text-sm font-semibold">
-          {names(one.spec.bot)}
-        </span>
-        {!one.spec.on && (
-          <Badge variant="secondary">{t("automations.off")}</Badge>
-        )}
-        {one.spec.schedule && (
-          <span className="ml-auto text-sm">
-            {scheduleWords(t, one.spec.schedule)}
-          </span>
-        )}
-      </div>
-      <p className="line-clamp-3 text-sm whitespace-pre-wrap text-muted-foreground">
-        {one.instruction}
-      </p>
-      {one.status.error && (
-        <p role="alert" className="text-xs text-danger">
-          {t("automations.failed", { reason: one.status.error })}
-        </p>
-      )}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-xs">
-        <dt className="text-muted-foreground">{t("automations.lastFired")}</dt>
-        <dd>
-          {one.status.lastFiredAt
-            ? moment(format, one.status.lastFiredAt)
-            : t("automations.never")}
-        </dd>
-        <dt className="text-muted-foreground">{t("automations.next")}</dt>
-        <dd>
-          {one.status.nextAt
-            ? moment(format, one.status.nextAt)
-            : t("automations.noneWhileOff")}
-        </dd>
-      </dl>
-      <div className="flex justify-end gap-2">
+    <SettingsRow
+      title={
+        <>
+          <span className="truncate">{names(one.spec.bot)}</span>
+          {!one.spec.on && (
+            <Badge variant="secondary">{t("automations.off")}</Badge>
+          )}
+          {(one.spec.webhook || one.spec.schedule) && (
+            <span className="ml-auto font-normal">
+              {one.spec.schedule
+                ? scheduleWords(t, one.spec.schedule)
+                : t("automations.webhook")}
+            </span>
+          )}
+        </>
+      }
+      detail={
+        <div className="flex flex-col gap-1">
+          <p className="line-clamp-3 whitespace-pre-wrap">{one.instruction}</p>
+          {one.status.held && (
+            <p>
+              {t(
+                one.status.unchecked
+                  ? "automations.unchecked"
+                  : one.status.restart
+                    ? "automations.restart"
+                    : one.status.checkKey
+                      ? "automations.checkKey"
+                      : "automations.held",
+              )}
+            </p>
+          )}
+          {one.status.error && (
+            <p role="alert" className="text-danger">
+              {t("automations.failed", { reason: one.status.error })}
+            </p>
+          )}
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3">
+            <dt>{t("automations.lastFired")}</dt>
+            <dd className="text-foreground">
+              {one.status.lastFiredAt
+                ? moment(format, one.status.lastFiredAt)
+                : t("automations.never")}
+            </dd>
+            {!one.status.held && !one.spec.webhook && (
+              <>
+                <dt>{t("automations.next")}</dt>
+                <dd className="text-foreground">
+                  {one.status.nextAt
+                    ? moment(format, one.status.nextAt)
+                    : t("automations.noneWhileOff")}
+                </dd>
+              </>
+            )}
+          </dl>
+        </div>
+      }
+      wrap
+    >
+      <div className="flex w-full justify-end gap-2">
         {/* A file that holds no automation is changed in the file. */}
         {one.spec.bot !== "" && (
           <>
-            <Button size="sm" variant="outline" onClick={edit}>
+            <SettingsButton onClick={edit}>
               {t("automations.change")}
-            </Button>
-            <Button size="sm" variant="outline" onClick={turn}>
+            </SettingsButton>
+            <SettingsButton onClick={turn}>
               {one.spec.on ? t("automations.turnOff") : t("automations.turnOn")}
-            </Button>
+            </SettingsButton>
           </>
         )}
-        <Button size="sm" variant="ghost" onClick={remove}>
+        <SettingsButton variant="ghost" onClick={remove}>
           {t("automations.remove")}
-        </Button>
+        </SettingsButton>
       </div>
-    </div>
+    </SettingsRow>
   );
 }
 

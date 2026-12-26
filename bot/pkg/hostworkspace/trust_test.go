@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/egresssocket"
+	"github.com/garamsh/garam/bot/internal/hostnet"
 )
 
 const (
@@ -71,6 +72,25 @@ func TestEgressProxy_GivesTheWorkspaceTheBotsCABeforeTheGatewayOpensTLS(t *testi
 	got, err := os.ReadFile(filepath.Join(folder, trustBundleName))
 	require.NoError(t, err)
 	assert.Equal(t, testRoots+"\n"+testCA, string(got))
+}
+
+// A program that reads its roots once, as it starts, is the first to need the CA.
+func TestEgressProxy_GivesTheWorkspaceTheBotsCAThoughNothingReachedTheGateway(t *testing.T) {
+	dir, folder := gatewayDir(t), t.TempDir()
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+	trust, err := newGatewayTrust(folder, dir, "bot-a", []byte(testRoots))
+	require.NoError(t, err)
+	rules := newEgressRules(nil, false)
+	rules.gateway = &gatewayRoute{dir: dir, bot: "bot-a", trust: trust}
+	e, err := startEgress(filepath.Join(gatewayDir(t), "s"), rules, slog.New(slog.DiscardHandler), hostnet.Net{})
+	require.NoError(t, err)
+	t.Cleanup(e.close)
+
+	require.NoError(t, egresssocket.WriteCA(dir, "bot-a", testCA))
+	assert.Eventually(t, func() bool {
+		got, err := os.ReadFile(filepath.Join(folder, trustBundleName))
+		return err == nil && string(got) == testRoots+"\n"+testCA
+	}, 10*trustEvery, trustEvery/20)
 }
 
 func TestSandbox_NamesTheTrustedRootsWhereItReachesTheGateway(t *testing.T) {

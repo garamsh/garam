@@ -1,5 +1,23 @@
+import { useBusyHands } from "@garam/design/hooks/use-handed";
+import {
+  SETTINGS_BOX,
+  SettingsButton,
+  SettingsFailure,
+  SettingsRow,
+  SettingsSection,
+  SettingsTile,
+  SettingsEmpty,
+} from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@garam/design/ui/select";
+import { useUnsaved } from "@garam/design/settings/unsaved";
 import { useCallback, useEffect, useState } from "react";
 
 import {
@@ -59,28 +77,28 @@ export function Connectors({ core }: { core: ConnectorsCore }) {
   const { data: all, failure, refresh } = usePolled(core.connectors);
   const participants = usePolled(core.participants).data;
   const bots = participants?.filter((one) => one.kind === "bot") ?? [];
+  const github = useConnect({
+    core,
+    provider: "github",
+    offer: !!all && !all.some((one) => one.provider === "github"),
+    changed: refresh,
+  });
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="pt-2 text-2xl font-bold tracking-tight">
-        {t("connectors.title")}
-      </h1>
+    <SettingsSection
+      id="services"
+      title={t("connectors.services")}
+      action={github.button}
+    >
       <p className="text-sm text-muted-foreground">{t("connectors.about")}</p>
       {failure && (
-        <p role="alert" className="text-xs text-danger">
+        <SettingsFailure>
           {t("connectors.unreadable", { reason: failure })}
-        </p>
+        </SettingsFailure>
       )}
-      {all && (
-        <Connect
-          core={core}
-          provider="github"
-          offer={!all.some((one) => one.provider === "github")}
-          changed={refresh}
-        />
-      )}
+      {github.said}
       {all?.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("connectors.none")}</p>
+        <SettingsEmpty>{t("connectors.none")}</SettingsEmpty>
       )}
       {all?.map((connector) => (
         <ConnectorCard
@@ -92,7 +110,7 @@ export function Connectors({ core }: { core: ConnectorsCore }) {
         />
       ))}
       <Advanced core={core} added={refresh} />
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -145,41 +163,67 @@ function ConnectorCard({
   };
 
   return (
-    <article
-      aria-label={connector.name}
-      className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
-    >
-      <div className="flex flex-col gap-0.5">
-        <h2 className="text-sm font-semibold">{connector.name}</h2>
-        <p className="font-mono text-xs break-all text-muted-foreground">
-          {connector.serverUrl}
-        </p>
+    <article aria-label={connector.name} className={SETTINGS_BOX}>
+      <SettingsRow
+        leading={<SettingsTile>{connector.name.slice(0, 1)}</SettingsTile>}
+        title={<h3>{connector.name}</h3>}
+        detail={<span className="break-all">{connector.serverUrl}</span>}
+        wrap
+      >
+        <SettingsButton disabled={busy} onClick={() => setRemoving(true)}>
+          {t("secrets.remove")}
+        </SettingsButton>
+      </SettingsRow>
+      {removing && (
+        <div
+          role="group"
+          aria-label={t("connectors.removeAsk", { name: connector.name })}
+          className="flex flex-col gap-2 px-4.5 py-3"
+        >
+          <p className="text-sm">
+            {t("connectors.removeWarn", { name: connector.name })}
+          </p>
+          <div className="flex justify-end gap-2">
+            <SettingsButton disabled={busy} onClick={() => setRemoving(false)}>
+              {t("secrets.keep")}
+            </SettingsButton>
+            <SettingsButton
+              variant="destructive"
+              disabled={busy}
+              onClick={remove}
+            >
+              {t("secrets.removeNamed", { name: connector.name })}
+            </SettingsButton>
+          </div>
+        </div>
+      )}
+      <div className="px-4.5 py-3 empty:hidden">
+        <Tools
+          core={core}
+          connector={connector}
+          signInAgain={
+            connector.provider in PROVIDERS
+              ? (read: () => void) => (
+                  <Connect
+                    core={core}
+                    provider={connector.provider as keyof typeof PROVIDERS}
+                    offer
+                    again
+                    changed={() => {
+                      changed();
+                      read();
+                    }}
+                  />
+                )
+              : undefined
+          }
+        />
       </div>
-      <Tools
-        core={core}
-        connector={connector}
-        signInAgain={
-          connector.provider in PROVIDERS
-            ? (read: () => void) => (
-                <Connect
-                  core={core}
-                  provider={connector.provider as keyof typeof PROVIDERS}
-                  offer
-                  again
-                  changed={() => {
-                    changed();
-                    read();
-                  }}
-                />
-              )
-            : undefined
-        }
-      />
       <section
         aria-label={t("connectors.givenTo")}
-        className="flex flex-col gap-2"
+        className="flex flex-col gap-2 px-4.5 py-3"
       >
-        <h3 className="text-xs font-semibold">{t("connectors.givenTo")}</h3>
+        <h4 className="text-sm font-semibold">{t("connectors.givenTo")}</h4>
         {given.length === 0 && (
           <p className="text-xs text-muted-foreground">
             {t("connectors.noBot")}
@@ -190,9 +234,8 @@ function ConnectorCard({
             {given.map((bot) => (
               <li key={bot} className="flex items-center gap-2 text-sm">
                 {nameOf(bot)}
-                <Button
+                <SettingsButton
                   variant="ghost"
-                  size="sm"
                   className="ml-auto"
                   disabled={busy}
                   onClick={() =>
@@ -202,78 +245,38 @@ function ConnectorCard({
                   }
                 >
                   {t("connectors.takeBack", { name: nameOf(bot) })}
-                </Button>
+                </SettingsButton>
               </li>
             ))}
           </ul>
         )}
         {others.length > 0 && (
           <form onSubmit={give} className="flex items-center gap-2">
-            <label className="flex items-center gap-2 text-xs">
+            <label className="flex items-center gap-2 text-sm">
               {t("connectors.giveTo")}
-              <select
-                value={chosen}
-                disabled={busy}
-                onChange={(event) => setChosen(event.target.value)}
-                className="h-8 rounded-md border bg-background px-2 text-sm"
-              >
-                <option value="">{t("connectors.chooseBot")}</option>
-                {others.map((bot) => (
-                  <option key={bot.id} value={bot.id}>
-                    {bot.name}
-                  </option>
-                ))}
-              </select>
+              <Select value={chosen} disabled={busy} onValueChange={setChosen}>
+                <SelectTrigger className="w-40">
+                  <SelectValue placeholder={t("connectors.chooseBot")} />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  {others.map((bot) => (
+                    <SelectItem key={bot.id} value={bot.id}>
+                      {bot.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </label>
-            <Button type="submit" size="sm" disabled={busy || !chosen}>
+            <SettingsButton type="submit" disabled={busy || !chosen}>
               {t("connectors.give")}
-            </Button>
+            </SettingsButton>
           </form>
         )}
       </section>
       {failure && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="px-4.5 py-3 text-xs text-danger">
           {failure}
         </p>
-      )}
-      {removing ? (
-        <div
-          role="group"
-          aria-label={t("connectors.removeAsk", { name: connector.name })}
-          className="flex flex-col gap-2 rounded-lg border px-3 py-2"
-        >
-          <p className="text-sm">
-            {t("connectors.removeWarn", { name: connector.name })}
-          </p>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => setRemoving(false)}
-            >
-              {t("secrets.keep")}
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={busy}
-              onClick={remove}
-            >
-              {t("secrets.removeNamed", { name: connector.name })}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-end"
-          disabled={busy}
-          onClick={() => setRemoving(true)}
-        >
-          {t("secrets.remove")}
-        </Button>
       )}
     </article>
   );
@@ -398,6 +401,8 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [kept, setKept] = useState<string>();
+  useUnsaved(name !== "" || serverUrl !== "" || token !== "");
+  useBusyHands(!!(name || serverUrl || token));
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -429,16 +434,15 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
       aria-label={t("connectors.advancedLabel")}
       className="flex flex-col gap-3 pt-2"
     >
-      <Button
+      <SettingsButton
         type="button"
         variant="ghost"
-        size="sm"
         className="self-start"
         aria-expanded={shown}
         onClick={() => setShown(!shown)}
       >
         {t("connectors.advanced")}
-      </Button>
+      </SettingsButton>
       {kept && (
         <p role="status" className="text-xs text-muted-foreground">
           {t("connectors.added", { name: kept })}
@@ -448,7 +452,7 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
         <form
           onSubmit={submit}
           aria-label={t("connectors.addServer")}
-          className="flex flex-col gap-4 rounded-xl border px-4 py-3"
+          className="flex flex-col gap-4 rounded-xl border bg-card p-4"
         >
           <fieldset disabled={busy} className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5 text-sm font-medium">
@@ -502,16 +506,19 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
   );
 }
 
-// Connecting a service by signing in to it: the button, then the code
-// the owner enters at the service in the system's browser while the core
-// waits for the sign-in.
-function Connect({
-  core,
-  provider,
-  offer,
-  again = false,
-  changed,
-}: {
+// Signs a kept connector in again.
+function Connect(props: ConnectProps) {
+  const { button, said } = useConnect(props);
+  if (!button && !said) return null;
+  return (
+    <div className="flex flex-col items-start gap-2">
+      {said}
+      {button}
+    </div>
+  );
+}
+
+interface ConnectProps {
   core: ConnectorsCore;
   provider: keyof typeof PROVIDERS;
   // Whether the button shows: not where the connector is kept and
@@ -520,7 +527,18 @@ function Connect({
   // Whether it signs a kept connector in again.
   again?: boolean;
   changed: () => void;
-}) {
+}
+
+// Connecting a service by signing in to it: the button, and what is said
+// under it, the code the owner enters at the service in the system's
+// browser while the core waits for the sign-in among them.
+function useConnect({
+  core,
+  provider,
+  offer,
+  again = false,
+  changed,
+}: ConnectProps) {
   const t = useT();
   const service = PROVIDERS[provider];
   const label = again
@@ -530,6 +548,8 @@ function Connect({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [ended, setEnded] = useState<string>();
+  // The core waits for the browser, and another app would not.
+  useBusyHands(!!signIn);
 
   const start = () => {
     setBusy(true);
@@ -560,33 +580,42 @@ function Connect({
   };
 
   if (signIn) {
-    return (
-      <SignInWaiting core={core} service={service} signIn={signIn} end={end} />
-    );
+    return {
+      button: undefined,
+      said: (
+        <SignInWaiting
+          core={core}
+          service={service}
+          signIn={signIn}
+          end={end}
+        />
+      ),
+    };
   }
-  if (!offer && !ended && !failure) return null;
-  return (
-    <section
-      aria-label={t("connectors.connect", { service })}
-      className="flex flex-col items-start gap-2"
-    >
-      {ended && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {ended}
-        </p>
-      )}
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          {failure}
-        </p>
-      )}
-      {offer && (
-        <Button disabled={busy} onClick={start}>
-          {busy ? t("connectors.starting") : label}
-        </Button>
-      )}
-    </section>
-  );
+  return {
+    button: offer ? (
+      <SettingsButton disabled={busy} onClick={start}>
+        {busy ? t("connectors.starting") : label}
+      </SettingsButton>
+    ) : undefined,
+    said: (ended || failure) && (
+      <section
+        aria-label={t("connectors.connect", { service })}
+        className="flex flex-col items-start gap-2"
+      >
+        {ended && (
+          <p role="status" className="text-xs text-muted-foreground">
+            {ended}
+          </p>
+        )}
+        {failure && (
+          <p role="alert" className="text-xs text-danger">
+            {failure}
+          </p>
+        )}
+      </section>
+    ),
+  };
 }
 
 // What the owner says each way a sign-in ends, but the one that keeps

@@ -64,12 +64,19 @@ type ActionInfo struct {
 	Resources  []string
 }
 
+// addressTypes are the types that name something people and bots write
+// to and that the policy service holds no entity of, so no manifest
+// declares one: whether it may be written to is asked of what stands
+// there (garam-server ADR-0394 decision 14). A seat is a member's bot's,
+// `grn:<org>/iam/seat/<id>`.
+var addressTypes = map[string][]string{"iam": {"seat"}}
+
 // catalogue is the one place the types a service owns are read from,
 // keyed by service and then by type: what the manifests declare, which
-// garam-server's `make -C policy gen` writes into catalogue_gen.go. A
-// service no manifest declares owns no type, and a name under it is refused. A
-// type name is a service's own, so two services may each hold one of
-// the same name.
+// garam-server's `make -C policy gen` writes into catalogue_gen.go, and
+// addressTypes. A service no manifest declares owns no type, and a name
+// under it is refused. A type name is a service's own, so two services
+// may each hold one of the same name.
 var catalogue = buildCatalogue()
 
 func buildCatalogue() map[string]map[string]bool {
@@ -77,6 +84,11 @@ func buildCatalogue() map[string]map[string]bool {
 	for service, types := range generatedTypes {
 		built[service] = map[string]bool{}
 		for name := range types {
+			built[service][name] = true
+		}
+	}
+	for service, types := range addressTypes {
+		for _, name := range types {
 			built[service][name] = true
 		}
 	}

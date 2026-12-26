@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -28,7 +30,7 @@ func (roomPeople) List(context.Context) ([]participant.Participant, error) {
 }
 
 func TestCoworkRoomService_HoldsTheOwnerAndTheBotsAndNamesThem(t *testing.T) {
-	store, err := disk.Open(filepath.Join(t.TempDir(), "cowork"), time.Now)
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
 	var told []app.CoworkNamed
 	s := app.NewCoworkRoomService(store, roomPeople{}, func(_ string, data any) { told = append(told, data.(app.CoworkNamed)) })

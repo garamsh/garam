@@ -93,7 +93,7 @@ A record states one current decision and is kept current: update the body when t
      3. It checks the adapter's `info` against `spec.agent.harness`.
      4. It writes the session's tokens, with the adapter token in one write.
      5. It opens the session `bot`, with `spec.persona.instructions` and the model and tool URLs acquire answered.
-     6. A session the adapter already holds under another spec, from an earlier process or an earlier generation, is deleted and opened again.
+     6. A session the adapter already holds, from an earlier process or an earlier generation, is read from its first event before a task is given, so a task that runs on is not cut and one that ended is not run again (garam ADR-0395). One under another spec is then deleted and opened again, once it runs nothing.
    - **Tasks.** It starts one task per message from its message source, identified from the message, one at a time, and waits for the task's `taskDone` before the next.
      - The source is G4's long poll once garam serves it (garam#2075).
      - Until then, and for a bot with no garam identity, it is a directory of message files, `--inbox-dir`.

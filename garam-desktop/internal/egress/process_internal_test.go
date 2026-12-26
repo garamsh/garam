@@ -2,6 +2,9 @@ package egress
 
 import (
 	"context"
+	"crypto/ecdh"
+	"crypto/rand"
+	"encoding/json"
 	"log/slog"
 	"net"
 	"net/http"
@@ -11,9 +14,64 @@ import (
 	"testing"
 	"time"
 
+	"github.com/garamsh/sluice/egressapi"
+	"github.com/garamsh/sluice/sealed"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/egresssocket"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
+
+// A gateway that takes a call and never answers would hold every later
+// change of a secret back, a key taken back from a bot among them.
+func TestGateway_ACallThatIsNeverAnsweredEnds(t *testing.T) {
+	copies := []secret.Copy{{Bot: "ann", Value: "v", Binding: secret.Binding{Secret: "s", Gateway: "g", Placeholder: "p", Sites: []string{"api.github.com"}}}}
+	set := func(ctx context.Context, g *Gateway) error { _, err := g.Set(ctx, copies, nil); return err }
+	for silent, call := range map[string]func(context.Context, *Gateway) error{
+		"/v1/health": func(ctx context.Context, g *Gateway) error {
+			_, err := g.Ready(ctx)
+			return err
+		},
+		"/v1/keys":  set,
+		"/v1/table": set,
+		"/v1/workspaces/" + egresssocket.ID("ann") + "/ca": set,
+		"/v1/records": func(ctx context.Context, g *Gateway) error { _, err := g.Usage(ctx, g.dir, "", 0); return err },
+	} {
+		t.Run(silent, func(t *testing.T) {
+			dir, err := os.MkdirTemp("", "eg")
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = os.RemoveAll(dir) })
+			require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+			l, err := net.Listen("unix", egresssocket.Control(dir))
+			require.NoError(t, err)
+			key, err := ecdh.X25519().GenerateKey(rand.Reader)
+			require.NoError(t, err)
+			over := make(chan struct{})
+			srv := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case silent:
+					<-over
+				case "/v1/keys":
+					pub := key.PublicKey().Bytes()
+					_ = json.NewEncoder(w).Encode(egressapi.Keys{Keys: []egressapi.Key{{ID: sealed.KeyID(pub), PublicKey: pub}}})
+				default:
+					w.WriteHeader(http.StatusNoContent)
+				}
+			})}
+			go func() { _ = srv.Serve(l) }()
+			t.Cleanup(func() { close(over); _ = srv.Close() })
+			g := New(dir)
+			require.Equal(t, callLimit, g.limit)
+			g.limit = 50 * time.Millisecond
+
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			require.ErrorIs(t, call(ctx, g), ErrUnreachable)
+			assert.NoError(t, ctx.Err(), "it ended by itself")
+		})
+	}
+}
 
 func TestFindBeside_TakesThePackagesProgramBeforeOneBesideTheApp(t *testing.T) {
 	root := t.TempDir()
@@ -73,7 +131,7 @@ func TestProcessKeep_StartsTheGatewayAgainWhenItExits(t *testing.T) {
 	dir, err := os.MkdirTemp("", "egk")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	p := NewProcess(self, dir, slog.New(slog.DiscardHandler))
+	p := NewProcess(self, dir, dir, slog.New(slog.DiscardHandler))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	var starts, again atomic.Int32
@@ -100,7 +158,7 @@ func TestProcessKeep_StartsTheGatewayAgainWhenItExits(t *testing.T) {
 func TestProcessKeep_StopsWithTheContextWhereTheGatewayCannotStart(t *testing.T) {
 	restartAfter, restartMax = 10*time.Millisecond, 10*time.Millisecond
 	t.Cleanup(func() { restartAfter, restartMax = time.Second, time.Minute })
-	p := NewProcess(filepath.Join(t.TempDir(), "missing"), t.TempDir(), slog.New(slog.DiscardHandler))
+	p := NewProcess(filepath.Join(t.TempDir(), "missing"), t.TempDir(), t.TempDir(), slog.New(slog.DiscardHandler))
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 	finished := make(chan struct{})

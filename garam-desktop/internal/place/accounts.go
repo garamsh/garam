@@ -8,6 +8,7 @@ import (
 	"net/url"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -15,6 +16,25 @@ import (
 // accountsSince is the release that added engine accounts (ACCT-1 to
 // ACCT-4).
 const accountsSince = "0.10.0"
+
+// loginValuesSince is the release that added the Bots that wait for a
+// sign-in (ACCT-6) and the folders records stayed in (ACCT-8).
+const loginValuesSince = "0.28.0"
+
+// accountInUseSince is the release that added the account in use and
+// going on with another at a limit (ACCT-10, ACCT-11).
+const accountInUseSince = "0.34.0"
+
+const switchingPath = v1alpha1.Prefix + "/account-switching"
+
+// loginFoldersSince is the first release whose daemon runs each Bot on
+// the place's login folders. ACCT-6 is older, but a daemon of before
+// names no Bot that waits, since it keeps no such folder.
+const loginFoldersSince = "0.33.0"
+
+// LeftRecords is a folder that records of runs before the login folders
+// stayed in (ACCT-8).
+type LeftRecords = v1alpha1.LeftRecords
 
 // ErrNoAccounts is a harness the place keeps no accounts for (ACCT-1).
 var ErrNoAccounts = errorx.New(errorx.KindNotFound,
@@ -51,6 +71,64 @@ func (c *Client) RenameEngineAccount(ctx context.Context, harness, id, label str
 	return c.accounts(ctx, http.MethodPut, accountsPath(harness)+"/"+url.PathEscape(id), http.StatusOK, body)
 }
 
+// UseEngineAccount has harness's Bots run on account id once the task
+// each has in hand ends (ACCT-10), and answers the accounts. A daemon
+// older than accountInUseSince is ErrUnsupported.
+func (c *Client) UseEngineAccount(ctx context.Context, harness, id string) ([]EngineAccount, error) {
+	if err := c.requires(ctx, accountInUseSince); err != nil {
+		return nil, err
+	}
+	body, err := json.Marshal(v1alpha1.AccountInUse{Account: id})
+	if err != nil {
+		return nil, errorx.Wrap(err, "write the account's request", errorx.KindInternal)
+	}
+	return c.accounts(ctx, http.MethodPut, accountsPath(harness)+"/in-use", http.StatusOK, body)
+}
+
+// AccountAuto reports whether a Bot goes on with another account at a
+// usage limit (ACCT-11). A daemon older than accountInUseSince is
+// ErrUnsupported.
+func (c *Client) AccountAuto(ctx context.Context) (bool, error) {
+	return c.accountAuto(ctx, http.MethodGet, nil)
+}
+
+// SetAccountAuto sets AccountAuto.
+func (c *Client) SetAccountAuto(ctx context.Context, on bool) error {
+	body, err := json.Marshal(v1alpha1.AccountSwitching{Auto: on})
+	if err != nil {
+		return errorx.Wrap(err, "write the switch's request", errorx.KindInternal)
+	}
+	_, err = c.accountAuto(ctx, http.MethodPut, body)
+	return err
+}
+
+func (c *Client) accountAuto(ctx context.Context, method string, body []byte) (bool, error) {
+	if err := c.requires(ctx, accountInUseSince); err != nil {
+		return false, err
+	}
+	a, err := sendBody(ctx, method, switchingPath, nil, nil, body)
+	if err != nil {
+		return false, err
+	}
+	if a.status != http.StatusOK {
+		return false, a.failure(method, switchingPath)
+	}
+	var switching v1alpha1.AccountSwitching
+	if err := json.Unmarshal(a.body, &switching); err != nil {
+		return false, fmt.Errorf("read the switch's answer: %w", err)
+	}
+	return switching.Auto, nil
+}
+
+// FollowAccountInUse has the Bot name run on the account in use by
+// emptying its own list of accounts, by edit. A Bot whose list is empty
+// is left alone, running.
+func (c *Client) FollowAccountInUse(ctx context.Context, name string) error {
+	return c.editUnless(ctx, name, nil,
+		func(bot Described) bool { return len(bot.object.Spec.Agent.Accounts) == 0 },
+		func(spec *declared.BotSpec) { spec.Agent.Accounts = nil })
+}
+
 // RemoveEngineAccount removes account id of harness and its login from
 // the place (ACCT-4) and answers the accounts that remain.
 func (c *Client) RemoveEngineAccount(ctx context.Context, harness, id string) ([]EngineAccount, error) {
@@ -58,6 +136,37 @@ func (c *Client) RemoveEngineAccount(ctx context.Context, harness, id string) ([
 		return nil, err
 	}
 	return c.EngineAccounts(ctx, harness)
+}
+
+// LeftRecords reads the folders that records of harness's runs before
+// the login folders stayed in (ACCT-8). A daemon older than
+// loginValuesSince is ErrUnsupported.
+func (c *Client) LeftRecords(ctx context.Context, harness string) ([]LeftRecords, error) {
+	if err := c.requires(ctx, loginValuesSince); err != nil {
+		return nil, err
+	}
+	path := accountsPath(harness) + "/records"
+	a, err := sendBody(ctx, http.MethodGet, path, nil, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	if a.status != http.StatusOK {
+		failure := a.failure(http.MethodGet, path)
+		var refusal v1alpha1.Error
+		_ = json.Unmarshal(a.body, &refusal)
+		switch refusal.Error {
+		case v1alpha1.ErrNotFound:
+			return nil, fmt.Errorf("%w: %w", ErrNoAccounts, failure)
+		case v1alpha1.ErrLoginForbidden:
+			return nil, fmt.Errorf("%w: %w", ErrLoginForbidden, failure)
+		}
+		return nil, failure
+	}
+	var list v1alpha1.List[LeftRecords]
+	if err := json.Unmarshal(a.body, &list); err != nil {
+		return nil, fmt.Errorf("read the left records: %w", err)
+	}
+	return list.Items, nil
 }
 
 func accountsPath(harness string) string {
@@ -78,8 +187,11 @@ func (c *Client) accounts(ctx context.Context, method, path string, want int, bo
 		failure := a.failure(method, path)
 		var refusal v1alpha1.Error
 		_ = json.Unmarshal(a.body, &refusal)
-		if refusal.Error == v1alpha1.ErrNotFound && method == http.MethodGet {
+		switch {
+		case refusal.Error == v1alpha1.ErrNotFound && method == http.MethodGet:
 			return nil, fmt.Errorf("%w: %w", ErrNoAccounts, failure)
+		case refusal.Error == v1alpha1.ErrLoginForbidden:
+			return nil, fmt.Errorf("%w: %w", ErrLoginForbidden, failure)
 		}
 		return nil, failure
 	}

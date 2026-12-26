@@ -6,7 +6,6 @@ package harnessproxy
 
 import (
 	"bytes"
-	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -45,7 +44,7 @@ type Proxy struct {
 	// socket, where set, is the Unix socket the upstream is served at, its endpoint at its root, which
 	// every request is sent to whatever the upstream URL's host names (TOOL-3); carrier reaches it.
 	socket  string
-	carrier *http.Transport
+	carrier http.RoundTripper
 	log     *slog.Logger
 
 	listener net.Listener
@@ -76,13 +75,10 @@ func Start(upstream, tokenFile, trustFile string, exact bool, log *slog.Logger) 
 }
 
 // StartSocket is a proxy of the MCP server at the Unix socket path, its endpoint the socket's
-// root (TOOL-3). It reaches that socket alone, and verifies nothing, since a socket is no network.
+// root (TOOL-3). It reaches that socket alone, and verifies nothing, since a socket is no network. A request
+// waits for a server that is away for a moment (holder).
 func StartSocket(path, tokenFile string, log *slog.Logger) (*Proxy, error) {
-	carrier := transport.Clone()
-	carrier.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "unix", path)
-	}
-	return listenProxy(&Proxy{tokenFile: tokenFile, exact: true, socket: path, carrier: carrier, log: log}, socketUpstream)
+	return listenProxy(&Proxy{tokenFile: tokenFile, exact: true, socket: path, carrier: newHolder(path, tokenFile, log), log: log}, socketUpstream)
 }
 
 func listenProxy(p *Proxy, upstream string) (*Proxy, error) {
@@ -100,6 +96,9 @@ func listenProxy(p *Proxy, upstream string) (*Proxy, error) {
 
 	return p, nil
 }
+
+// errToolRefused is a tool's server that answered 401.
+var errToolRefused = errors.New("the tool's server refused the token")
 
 // URL is where the harness reaches the proxy.
 func (p *Proxy) URL() string { return "http://" + p.listener.Addr().String() }
@@ -140,7 +139,20 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		},
 		Transport:     carrier,
 		FlushInterval: -1,
+		ModifyResponse: func(resp *http.Response) error {
+			// An MCP client that reads a 401 starts a sign-in of its own, and Claude Code writes the server
+			// into its login file (bot ADR 0109). A model's 401 is the engine's to read.
+			if p.exact && resp.StatusCode == http.StatusUnauthorized {
+				return errToolRefused
+			}
+			return nil
+		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+			if errors.Is(err, errToolRefused) {
+				p.log.Warn("a tool's server refused the token", "upstream", p.upstream.Host)
+				http.Error(w, "the tool's server refused its token", http.StatusBadGateway)
+				return
+			}
 			// The error names the upstream's address and nothing of the request.
 			p.log.Warn("the upstream did not answer", "upstream", p.upstream.Host, "error", err)
 			http.Error(w, "the upstream did not answer", http.StatusBadGateway)

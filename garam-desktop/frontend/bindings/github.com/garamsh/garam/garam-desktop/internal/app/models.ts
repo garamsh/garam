@@ -12,6 +12,9 @@ import * as connectors$0 from "../connectors/models.js";
 import * as document$0 from "../document/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as message$0 from "../message/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as orgpolicy$0 from "../orgpolicy/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -25,6 +28,12 @@ import * as place$0 from "../place/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as secret$0 from "../secret/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as skill$0 from "../skill/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as catalog$0 from "../skill/catalog/models.js";
 
 /**
  * AccountsAnswer is a harness's accounts, or why there are none to show.
@@ -131,6 +140,18 @@ export interface BotPermissions {
 }
 
 /**
+ * ChatPage is a page of a chat read back from its latest.
+ */
+export interface ChatPage {
+    "messages": message$0.Entry[] | null;
+
+    /**
+     * Next reads the page before this one, empty at the chat's start.
+     */
+    "next": string;
+}
+
+/**
  * ConnectorAnswer is what a step on a connector came to, where the
  * owner acts on why it was not taken.
  */
@@ -211,6 +232,15 @@ export enum ConnectorState {
 export interface CoworkFile {
     "node": document$0.Node;
     "data": string | null;
+}
+
+/**
+ * CoworkNotices are what the person is told of their own Cowork: the
+ * code of why it takes no writing, and which files are damaged.
+ */
+export interface CoworkNotices {
+    "locked": string;
+    "damaged": string;
 }
 
 /**
@@ -295,6 +325,46 @@ export interface DeleteAnswer {
      * the current task, so the Bot was left as it was.
      */
     "afterCurrentUnsupported": boolean;
+
+    /**
+     * TrashUnavailable says the PC has no trash for the Bot's folders,
+     * so it was stopped and left, to be deleted for good if the person
+     * says so.
+     */
+    "trashUnavailable": boolean;
+
+    /**
+     * Left is the step that failed once the Bot had stopped, empty where
+     * none did; Mounted says why it was the folders.
+     */
+    "left": place$0.DeleteStep;
+    "mounted": boolean;
+
+    /**
+     * Kept is what stayed of its chat.
+     */
+    "kept": message$0.Deletion;
+}
+
+/**
+ * DeleteCheck is what stands against deleting a Bot, asked before
+ * anything of it is deleted.
+ */
+export interface DeleteCheck {
+    /**
+     * TooOld says the daemon cannot remove the Bot's folders.
+     */
+    "tooOld": boolean;
+
+    /**
+     * TrashUnavailable says the PC has no trash for them.
+     */
+    "trashUnavailable": boolean;
+
+    /**
+     * Mounted says something is mounted inside one of its folders.
+     */
+    "mounted": boolean;
 }
 
 /**
@@ -329,6 +399,48 @@ export enum DeveloperOutcome {
 };
 
 /**
+ * Disconnected is what disconnecting this device came to.
+ */
+export interface Disconnected {
+    /**
+     * Revoked says garam ended the session. False says garam was not
+     * reached: the device is cut off here, and garam ends the session
+     * when it lapses.
+     */
+    "revoked": boolean;
+}
+
+/**
+ * Handed is what the page opens on.
+ */
+export interface Handed {
+    /**
+     * Page is what the page before wrote, empty where there was none.
+     */
+    "page": string;
+
+    /**
+     * Missed is a version that was pressed and is not the one that runs,
+     * or empty.
+     */
+    "missed": string;
+}
+
+/**
+ * Import is where a text that is not of the public list is from: a
+ * GitHub address, or a file the person picks.
+ */
+export interface Import {
+    "kind": skill$0.Kind;
+    "url": string;
+
+    /**
+     * Path is the SKILL.md of the repository, where one was chosen.
+     */
+    "path": string;
+}
+
+/**
  * IsolationState is how a bot's isolation reads on its status. It is
  * shown and never refuses anything (garam#2481, comment 7654545498,
  * points 2 and 6).
@@ -358,6 +470,22 @@ export enum IsolationState {
      */
     IsolationUnknown = "unknown",
 };
+
+/**
+ * LeftAnswer is what moving what is left of a bot came to.
+ */
+export interface LeftAnswer {
+    /**
+     * TrashUnavailable says the PC has no trash for the folders, which
+     * stay until the person says to remove them for good.
+     */
+    "trashUnavailable": boolean;
+
+    /**
+     * Mounted says something is mounted inside one of them, so none went.
+     */
+    "mounted": boolean;
+}
 
 /**
  * Listing is the place's Bots, or why there is no list of them.
@@ -415,6 +543,12 @@ export interface LoginAnswer {
      * Login is set where State is read.
      */
     "login"?: place$0.Login | null;
+
+    /**
+     * WaitingNamed says the daemon names each Bot that waits for a
+     * sign-in with its account, set by LoginService.Login.
+     */
+    "waitingNamed"?: boolean;
 
     /**
      * Detail is the core's error, where State is not read.
@@ -496,6 +630,16 @@ export interface MemoryLine {
      * File is the file of memory/ the line points at, where it does.
      */
     "file"?: string;
+}
+
+/**
+ * MemoryPiece is one line of a memory file as the owner was shown it:
+ * the File, Number and Text of a MemoryView and its MemoryLine.
+ */
+export interface MemoryPiece {
+    "file": string;
+    "number": number;
+    "text": string;
 }
 
 /**
@@ -613,6 +757,17 @@ export interface MixedOrganizations {
 }
 
 /**
+ * NewerSkill is a later version of a public skill than the one kept.
+ */
+export interface NewerSkill {
+    "version": number;
+    "name": string;
+    "summary": string;
+    "body": string;
+    "seen": string;
+}
+
+/**
  * Offer is what the owner gives to register a bot: its name and the
  * SOUL text, and nothing else of it.
  */
@@ -629,6 +784,15 @@ export interface Offer {
 }
 
 /**
+ * OrgInbox is one organization's part of the lists of the Inbox.
+ */
+export interface OrgInbox {
+    "tasks": TaskInbox;
+    "done": TaskInbox;
+    "notices": TaskNoticeInbox;
+}
+
+/**
  * OrgKeys is one organization's API keys. Failure is why they could not
  * be read, the others' still shown; Keys is then empty.
  */
@@ -637,6 +801,22 @@ export interface OrgKeys {
     "orgName": string;
     "keys": account$0.OrgKey[] | null;
     "failure"?: string;
+}
+
+/**
+ * OrgPreview is an organization's skill as it is shown before it is
+ * turned on.
+ */
+export interface OrgPreview {
+    "name": string;
+    "summary": string;
+    "body": string;
+    "version": number;
+
+    /**
+     * Seen is handed back to turn it on.
+     */
+    "seen": string;
 }
 
 /**
@@ -652,6 +832,264 @@ export interface OrganizationDecisions {
      * tab to show.
      */
     "labels": { [_ in string]?: string } | null;
+}
+
+/**
+ * OwnSkill is a skill the person keeps, and the newer version of it.
+ */
+export interface OwnSkill {
+    "id": string;
+    "name": string;
+    "summary": string;
+    "body": string;
+
+    /**
+     * SHA256 is that of Body.
+     */
+    "sha256": string;
+    "kind": skill$0.Kind;
+    "source": skill$0.Source;
+    "allBots": boolean;
+    "bots": string[] | null;
+
+    /**
+     * AllOff is the giving to all bots turned off, and Off the bots the
+     * skill is turned off for. Turning off keeps the text and the target.
+     */
+    "allOff": boolean;
+    "off": string[] | null;
+    "createdAt": string;
+    "changedAt": string;
+
+    /**
+     * Seen is that of a public skill's entry of the list where the list
+     * still holds the version kept, whatever language it was added in.
+     */
+    "seen": string;
+    "newer"?: NewerSkill | null;
+}
+
+/**
+ * PackageReason is why an update of the app comes with the package.
+ */
+export enum PackageReason {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The reasons, which the page puts in words.
+     *
+     * PackageNone is a release with nothing for an app to take.
+     */
+    PackageNone = "none",
+
+    /**
+     * PackageSystem needs a newer system part than is installed.
+     */
+    PackageSystem = "system",
+
+    /**
+     * PackageKey is signed by a key this PC knows as good no more.
+     */
+    PackageKey = "key",
+
+    /**
+     * PackageRuns is a PC that runs no program from the person's folder.
+     */
+    PackageRuns = "runs",
+
+    /**
+     * PackageStart is a version that did not start as it was tried here.
+     */
+    PackageStart = "start",
+};
+
+/**
+ * PersonalBotSwitch is whether garam answers for a personal bot.
+ */
+export interface PersonalBotSwitch {
+    /**
+     * Declared says garam holds the bot. A bot made while signed out is
+     * declared when the PC next binds the bots.
+     */
+    "declared": boolean;
+
+    /**
+     * On says garam answers for the bot; false is switched off.
+     */
+    "on": boolean;
+}
+
+/**
+ * PersonalBotTrouble is what garam's record of the personal bots is
+ * missing, as the page shows it.
+ */
+export interface PersonalBotTrouble {
+    /**
+     * Undeclared are the personal bots garam holds none for.
+     */
+    "undeclared": string[] | null;
+
+    /**
+     * Undeleted are the deleted bots whose record garam still holds.
+     */
+    "undeleted": string[] | null;
+}
+
+/**
+ * PreparedUpdate is a version that lies whole on this PC, or why none
+ * does.
+ */
+export interface PreparedUpdate {
+    /**
+     * Version is empty where there is none to offer.
+     */
+    "version": string;
+
+    /**
+     * Date is when the release was made, as it was signed.
+     */
+    "date": string;
+
+    /**
+     * Urgent is why a person is asked not to wait, or empty.
+     */
+    "urgent": string;
+
+    /**
+     * TurnedOn is true once it was pressed: the next start runs it.
+     */
+    "turnedOn": boolean;
+
+    /**
+     * AsksPassword is true where the version comes as a package, since it
+     * changes the system part too: UpdateService.InstallUpdate installs it,
+     * for which an administrator is asked for their password.
+     */
+    "asksPassword": boolean;
+
+    /**
+     * CutsWork is true where a press ends what a bot has in hand.
+     */
+    "cutsWork": boolean;
+
+    /**
+     * Package says why this PC takes the package's update instead, and is
+     * empty where it does not.
+     */
+    "package": PackageReason;
+}
+
+/**
+ * PublicRef is an entry of the public list as it was shown.
+ */
+export interface PublicRef {
+    "id": string;
+    "seen": string;
+}
+
+/**
+ * PublicSkill is an entry of the public list, and whether it is kept.
+ */
+export interface PublicSkill {
+    "id": string;
+    "version": number;
+    "name": catalog$0.Words;
+    "summary": catalog$0.Words;
+    "categories": string[] | null;
+    "body": string;
+    "sha256": string;
+
+    /**
+     * Left counts the files of the source's folder that are not taken.
+     */
+    "left": number;
+    "source": catalog$0.Source;
+    "license": catalog$0.License;
+    "added": boolean;
+
+    /**
+     * Seen is handed back to add it.
+     */
+    "seen": string;
+}
+
+/**
+ * PublicSkills is the public list as it was last read.
+ */
+export interface PublicSkills {
+    "items": PublicSkill[] | null;
+
+    /**
+     * ReadAt is when it was read, and zero where it never was.
+     */
+    "readAt": string;
+    "state": catalog$0.State;
+}
+
+/**
+ * ReferredSkill is an organization's skill turned on for bots of the
+ * person's own, with its words as they were read just now.
+ */
+export interface ReferredSkill {
+    "org": string;
+    "skill": string;
+    "version": number;
+    "name": string;
+    "summary": string;
+    "body": string;
+
+    /**
+     * State is "gone", "denied", "unread", or empty where the words were
+     * read.
+     */
+    "state": string;
+    "allBots": boolean;
+    "bots": string[] | null;
+
+    /**
+     * Newer is the version in use where it is above the accepted one.
+     */
+    "newer": NewerSkill | null;
+}
+
+/**
+ * ScreenActivity is a screen target the owner must be shown at all
+ * times, wherever the app is: one a bot is operating, one the owner
+ * holds, or one a watch is open on (garam ADR 0366).
+ */
+export interface ScreenActivity {
+    "bot": string;
+    "target": string;
+
+    /**
+     * Running is true while the bot's browser runs, which the bot is
+     * operating.
+     */
+    "running": boolean;
+
+    /**
+     * Held is true while the owner has taken the target over.
+     */
+    "held": boolean;
+
+    /**
+     * Watched is true while a watch of this app is open on it.
+     */
+    "watched": boolean;
+}
+
+/**
+ * SeatLink is what a garam://inbox/seat/ address names (ADR-0426). Any
+ * web page can open one, so the two are only matched against what the
+ * Inbox read from garam, and never put in a request, a command or a
+ * log.
+ */
+export interface SeatLink {
+    "organization": string;
+    "request": string;
 }
 
 /**
@@ -737,6 +1175,44 @@ export interface Sender {
 }
 
 /**
+ * SkillImport answers a Preview: the text, or the paths of the skills
+ * to choose one of, and neither where no file was picked.
+ */
+export interface SkillImport {
+    "preview"?: SkillPreview | null;
+    "choose"?: string[] | null;
+}
+
+/**
+ * SkillPreview is a text shown before it is added.
+ */
+export interface SkillPreview {
+    "from": Import;
+    "name": string;
+    "summary": string;
+    "body": string;
+    "seen": string;
+    "source": skill$0.Source;
+
+    /**
+     * CommitNamed is an address that named the commit itself: it is not
+     * known to be on a branch of the repository, and may be a fork's.
+     */
+    "commitNamed": boolean;
+}
+
+/**
+ * StartAnswer is what a start that started the Bot came to.
+ */
+export interface StartAnswer {
+    /**
+     * NotReconnected says the Bot runs and was not connected again to
+     * the organization it was cut off from, which another start does.
+     */
+    "notReconnected": boolean;
+}
+
+/**
  * StartOutcome says what asking for the daemon's start came to.
  */
 export enum StartOutcome {
@@ -786,6 +1262,35 @@ export interface StopAnswer {
 }
 
 /**
+ * TaskInbox is the tasks that name the person, of every space, in the
+ * order they are listed (ADR-0377 decision 18).
+ */
+export interface TaskInbox {
+    "tasks": document$0.Task[] | null;
+    "counts": document$0.TaskCounts;
+
+    /**
+     * OrgsUnread says the organizations' part could not be read, so the
+     * list holds the personal tasks alone.
+     */
+    "orgsUnread": boolean;
+
+    /**
+     * Orgs is how each organization went, where garam says.
+     */
+    "orgs"?: document$0.OrgRead[] | null;
+}
+
+/**
+ * TaskNoticeInbox is what changes tell the person, of every space.
+ */
+export interface TaskNoticeInbox {
+    "notices": document$0.TaskNotice[] | null;
+    "orgsUnread": boolean;
+    "orgs"?: document$0.OrgRead[] | null;
+}
+
+/**
  * Update is what a check found.
  */
 export interface Update {
@@ -793,6 +1298,12 @@ export interface Update {
      * Current is this app's version, empty for a development build.
      */
     "current": string;
+
+    /**
+     * CurrentDate is when that release was made, and zero where InApp is
+     * false.
+     */
+    "currentDate": string;
 
     /**
      * Latest is the newest release of the garam package this app may
@@ -810,4 +1321,24 @@ export interface Update {
      * its packages are checked against.
      */
     "downloadUrl": string;
+
+    /**
+     * ViaSystem is true when the system update brings the app's: this PC
+     * takes them from one of garam's package repositories.
+     */
+    "viaSystem": boolean;
+
+    /**
+     * Managed is true when the administrator turned updates in the app
+     * off. How they come is the administrator's to say: this PC may take
+     * them from no repository.
+     */
+    "managed": boolean;
+
+    /**
+     * InApp is true when this app can bring its own update
+     * (UpdateService.PrepareUpdate). It is false where no launcher started
+     * it, or the administrator turned updates in the app off.
+     */
+    "inApp": boolean;
 }

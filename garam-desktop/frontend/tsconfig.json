@@ -13,7 +13,20 @@
     "moduleResolution": "bundler",
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    // The shared screens are .ts and .tsx under one export pattern,
+    // which names no extension for TypeScript to resolve.
+    "paths": {
+      "@garam/design/bots/*": ["../../lib/design/src/bots/*"],
+      "@garam/design/cowork/*": ["../../lib/design/src/cowork/*"],
+      "@garam/design/inbox/*": ["../../lib/design/src/inbox/*"],
+      "@garam/design/teams/*": ["../../lib/design/src/teams/*"],
+      "@garam/design/menu/*": ["../../lib/design/src/menu/*"],
+      "@garam/design/settings/*": ["../../lib/design/src/settings/*"],
+      "@garam/design/seats/*": ["../../lib/design/src/seats/*"],
+      "@garam/design/skills/*": ["../../lib/design/src/skills/*"],
+      "@garam/design/chat/*": ["../../lib/design/src/chat/*"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

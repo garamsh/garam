@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // Profile is how the bridge runs one harness's ACP agent (ADR 0048 decision 2): its command, and
@@ -36,10 +38,27 @@ type Profile struct {
 	// so is not the volume's, which the Bot keeps. Nil, the agent has no folder of the Bot's own, and
 	// a session with config files is refused (ADR 0074 decision 4).
 	ConfigDir func(home string) string
+	// Records is the folder the agent keeps its sessions in, relative to the session's own folder, where
+	// that is the folder Gateway points it at. Under a home it is the volume's, so a conversation
+	// outlives the session (interface 2's CONV-1). Empty, the agent keeps them in its HOME.
+	Records string
 	// Prepare makes the agent read the user's login the daemon seeded in the agent's home, before the
 	// agent starts, with the environment the agent is given. Nil, the agent reads the login where the
 	// daemon wrote it. Its error carries no part of a credential.
 	Prepare func(env []string) error
+	// Kinds is what each of the agent's own tools does, by its name (STEP-1). A tool not named here is
+	// of the kind other.
+	Kinds map[string]v1alpha1.ToolKind
+	// TitledTools says a call with no name carries the tool's name as its first title.
+	TitledTools bool
+	// WholeOutput says a running call's content is all the output so far.
+	WholeOutput bool
+	// ResultDirs are the directories the agent saves a large result in, of the environment it is
+	// given. Nil, they are not known.
+	ResultDirs func(env []string) []string
+	// ServerNamedTools says the agent names a tool of an MCP server <server>_<tool>, with no mark of
+	// its own that it is one (STEP-1).
+	ServerNamedTools bool
 }
 
 // placeholderKey is what the agent is given as its API key through the gateway. The proxy replaces
@@ -69,7 +88,9 @@ var codex = Profile{
 	Harness:   "codex",
 	Command:   []string{"codex-acp"},
 	LoginEnv:  []string{"CODEX_HOME"},
+	Kinds:     codexKinds,
 	ConfigDir: codexHome,
+	Records:   ".codex/sessions",
 	Gateway: func(home, base, _ string) ([]string, error) {
 		dir := codexHome(home)
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -95,11 +116,16 @@ var codex = Profile{
 // provider model.name names, provider/model, with its base URL at the proxy, and no project's
 // configuration is read, since one could name another provider (MODEL-1).
 var opencode = Profile{
-	Harness:   "opencode",
-	Command:   []string{"opencode", "acp"},
-	Prepare:   prepareOpencodeLogin,
-	ConfigDir: opencodeConfigDir,
-	Env:       []string{"OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_LSP_DOWNLOAD=1"},
+	Harness:          "opencode",
+	ServerNamedTools: true,
+	Kinds:            opencodeKinds,
+	TitledTools:      true,
+	WholeOutput:      true,
+	ResultDirs:       opencodeResultDirs,
+	Command:          []string{"opencode", "acp"},
+	Prepare:          prepareOpencodeLogin,
+	ConfigDir:        opencodeConfigDir,
+	Env:              []string{"OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_LSP_DOWNLOAD=1"},
 	Gateway: func(home, base, model string) ([]string, error) {
 		provider, _, ok := strings.Cut(model, "/")
 		if !ok || provider == "" {

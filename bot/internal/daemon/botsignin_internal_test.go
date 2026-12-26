@@ -4,7 +4,7 @@ package daemon
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -62,7 +62,8 @@ func (r *botRunStub) End() { close(r.ended) }
 // the Bots' workspaces.
 func botSignInPlace(t *testing.T) (*service, *botSignerStub) {
 	t.Helper()
-	s, _, _ := claudeSignInPlace(t)
+	s, _ := guardedPlace(t, &loginEngine{})
+	loginState(t, s, v1alpha1.LoginMissing)
 	_, _, err := s.PutObject(v1alpha1.KindBot, "kai", []byte(claudeBotDeclaration), Precondition{})
 	require.NoError(t, err)
 	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
@@ -70,6 +71,17 @@ func botSignInPlace(t *testing.T) (*service, *botSignerStub) {
 	s.SetWorkspaceSigner(signer)
 
 	return s, signer
+}
+
+func claudeSession(t *testing.T, s *service, state string) *v1alpha1.LoginSession {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		l, err := s.Login("claude-code")
+		return err == nil && l.Session != nil && l.Session.State == state
+	}, 5*time.Second, 10*time.Millisecond)
+	l, _ := s.Login("claude-code")
+
+	return l.Session
 }
 
 func TestStartBotLogin_SignsInTheBotsWorkspaceWithTheCodeAndChangesNothingOfThePlace(t *testing.T) {
@@ -102,12 +114,13 @@ func TestStartBotLogin_ACodeClaudeCodeDoesNotAcceptFailsTheSessionWithoutTheCode
 	_, err := s.StartBotLogin(t.Context(), "claude-code", "kai")
 	require.NoError(t, err)
 	session := claudeSession(t, s, v1alpha1.SessionWaitingForCode)
-	signer.run.fail = errors.New("the workspace was not reported signed in by Claude Code after the code; start a new sign-in")
+	signer.run.fail = fmt.Errorf("%w: the workspace is not signed in", ErrSignInTimedOut)
 	_, err = s.AnswerLoginCode(t.Context(), "claude-code", session.ID, "secret-code")
 	require.NoError(t, err)
 	failed := claudeSession(t, s, v1alpha1.SessionFailed)
 	assert.NotContains(t, failed.Message, "secret-code")
-	assert.Contains(t, failed.Message, "start a new sign-in")
+	assert.Contains(t, failed.Message, "the workspace is not signed in")
+	assert.Equal(t, v1alpha1.SessionTimedOut, failed.Reason)
 }
 
 func TestStartBotLogin_CancelEndsTheRunAndASecondSessionIsRefusedWhileOneRuns(t *testing.T) {
@@ -300,7 +313,7 @@ func TestAuthKind_AUTH1_ADeclaredSubscriptionIsSubscriptionAndGivesTheMachineThe
 }
 
 func TestAuthKind_AUTH1_ADeclaredAPIKeyLowersNothingWhereThePlaceKeepsTheLogin(t *testing.T) {
-	s, _, _ := claudeSignInPlace(t)
+	s, _ := guardedPlace(t, &loginEngine{})
 	manifest := strings.ReplaceAll(claudeBotDeclaration, `"harness":"claude-code"`, `"harness":"claude-code","auth":"apiKey"`)
 	_, _, err := s.PutObject(v1alpha1.KindBot, "kai", []byte(manifest), Precondition{})
 	require.NoError(t, err)

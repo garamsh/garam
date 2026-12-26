@@ -1,8 +1,10 @@
 import { linkTo } from "@garam/design/lib/references";
 
 import {
+  type ClosingCore,
   type CoworkCore,
   type CoworkNode,
+  type CoworkPages,
   type CoworkSpace,
   DrawerView,
   ExportFormat,
@@ -15,8 +17,12 @@ import {
   TodoStatus,
   type RoomMember,
   type RoomMessage,
+  type Sheet,
+  type StoredPage,
+  type StoredVersion,
   TRASH,
-} from "./cowork";
+  type CoworkMenuState,
+} from "./coworkCore";
 
 let made = 0;
 
@@ -65,6 +71,290 @@ export const coworkPeople: Person[] = [
   { id: "loa", name: "Loa", bot: true, you: false },
 ];
 
+// The page family over the same nodes: a node is a page, its parent the
+// node at its parent path, its title its name.
+function fakePages(space: {
+  storage: CoworkSpace["storage"];
+  nodes: CoworkNode[];
+  menu: CoworkMenuState;
+}): CoworkPages {
+  const sheets = new Map<string, Sheet>();
+  // The pages that are templates, which no list of pages names.
+  const templates = new Set<string>();
+  const kept = new Map<string, StoredVersion[]>();
+  const watchers = new Set<() => void>();
+  const trashed = (n: CoworkNode) => n.path.startsWith(`${TRASH}/`);
+  const hidden = (n: CoworkNode) =>
+    n.path.startsWith(TRASH) || n.path.startsWith(".memory");
+  const find = (id: string) => {
+    const n = space.nodes.find((one) => one.id === id);
+    if (!n) throw new Error("There is no such page.");
+    return n;
+  };
+  const idAt = (path: string) =>
+    space.nodes.find((n) => n.path === path && !hidden(n))?.id ?? "";
+  const stored = (n: CoworkNode, body = true): StoredPage =>
+    ({
+      id: n.id,
+      parent: idAt(trashed(n) ? (n.trashedFrom ?? "") : n.parent),
+      title: n.name,
+      ...(body && { body: n.body }),
+      kind:
+        n.type === NodeType.NodeChatRoom
+          ? "chat_room"
+          : n.type === NodeType.NodeCanvas
+            ? "canvas"
+            : n.type === NodeType.NodeFile
+              ? "file"
+              : "page",
+      properties: n.properties ?? {},
+      // As the stores answer it, a sheet nobody wrote included.
+      sheet: {
+        ownProperties: [],
+        ...(sheets.get(n.id) ?? {
+          properties: [],
+          views: [{ id: "table", name: "table", layout: "table" }],
+        }),
+      },
+      order:
+        space.nodes.filter((one) => one.parent === n.parent).indexOf(n) + 1,
+      editor: n.editor,
+      changedAt: n.changedAt,
+      version: n.version,
+      ...(trashed(n) && { trashedAt: n.changedAt }),
+      role: "manage",
+      // A file's body in a test stands for its bytes.
+      ...(n.type === NodeType.NodeFile && {
+        file: { type: "application/pdf", size: n.body?.length ?? 0 },
+      }),
+    }) as StoredPage;
+  const put = (next: CoworkNode) => {
+    const before = find(next.id);
+    space.nodes = space.nodes.map((n) =>
+      n.id === next.id
+        ? next
+        : n.path.startsWith(`${before.path}/`)
+          ? {
+              ...n,
+              path: next.path + n.path.slice(before.path.length),
+              parent: next.path + n.parent.slice(before.path.length),
+            }
+          : n,
+    );
+    return stored(next);
+  };
+  const keep = (n: CoworkNode) =>
+    kept.set(n.id, [
+      ...(kept.get(n.id) ?? []),
+      {
+        version: n.version,
+        at: new Date(Date.UTC(2026, 11, 15, 9, n.version)).toISOString(),
+        editor: n.editor,
+        authors: [n.editor],
+        title: n.name,
+        body: n.body,
+        properties: n.properties ?? {},
+      } as StoredVersion,
+    ]);
+  const write = (id: string, over: Partial<CoworkNode>) => {
+    const n = find(id);
+    if (!kept.has(id)) keep(n);
+    const next = { ...n, ...over, version: n.version + 1 };
+    const answer = put(next);
+    keep(next);
+    return answer;
+  };
+  const under = (parent: CoworkNode | undefined, name: string) =>
+    parent ? `${parent.path}/${name}` : name;
+  const place = (id: string, after: string) => {
+    const n = find(id);
+    const rest = space.nodes.filter((one) => one.id !== id);
+    const at = after
+      ? rest.findIndex((one) => one.id === after) + 1
+      : rest.findIndex((one) => one.parent === n.parent);
+    rest.splice(at < 0 ? rest.length : at, 0, n);
+    space.nodes = rest;
+  };
+  return {
+    list: async (inTrash) => ({
+      pages: space.nodes
+        .filter((n) => (inTrash ? trashed(n) : !hidden(n)))
+        .filter((n) => !templates.has(n.id))
+        .map((n) => stored(n, false)),
+      folders: true,
+    }),
+    get: async (id) => stored(find(id)),
+    templates: async () => [...templates].map((id) => stored(find(id), false)),
+    saveTemplate: async (of) => {
+      const from = find(of);
+      made += 1;
+      const n = coworkNode(`template-${made}`, NodeType.NodePage, {
+        id: `made-${made}`,
+        name: from.name,
+        body: from.body,
+      });
+      space.nodes.push(n);
+      templates.add(n.id);
+      return stored(find(n.id));
+    },
+    startTemplate: async (template, parent, after) => {
+      const from = find(template);
+      made += 1;
+      const at = parent ? find(parent) : undefined;
+      const n = coworkNode(under(at, `started-${made}`), NodeType.NodePage, {
+        id: `made-${made}`,
+        name: from.name,
+        body: from.body,
+      });
+      space.nodes.push(n);
+      place(n.id, after);
+      return stored(find(n.id));
+    },
+    createFolder: async (parent, after) => {
+      made += 1;
+      const at = parent ? find(parent) : undefined;
+      const n = coworkNode(under(at, `untitled-${made}`), NodeType.NodePage, {
+        id: `made-${made}`,
+        name: "",
+      });
+      space.nodes.push(n);
+      place(n.id, after);
+      sheets.set(n.id, { folder: true, properties: [], views: [] } as Sheet);
+      return stored(find(n.id));
+    },
+    create: async (parent, after) => {
+      made += 1;
+      const at = parent ? find(parent) : undefined;
+      const n = coworkNode(under(at, `untitled-${made}`), NodeType.NodePage, {
+        id: `made-${made}`,
+        name: "",
+      });
+      space.nodes.push(n);
+      place(n.id, after);
+      return stored(find(n.id));
+    },
+    change: async (id, edit) => {
+      const n = find(id);
+      if (edit.version !== n.version)
+        throw new Error("the page changed", {
+          cause: { code: "cowork.stale", status: 409 },
+        });
+      return write(id, {
+        ...(edit.title !== null && {
+          name: edit.title,
+          path: under(
+            space.nodes.find((one) => one.path === n.parent),
+            edit.title || n.id,
+          ),
+        }),
+        ...(edit.body !== null && { body: edit.body }),
+      });
+    },
+    setValues: async (id, values) =>
+      write(id, {
+        properties: { ...find(id).properties, ...values } as never,
+      }),
+    setSheet: async (id, sheet) => {
+      sheets.set(id, {
+        ...sheet,
+        properties: (sheet.properties?.map((d, i) => ({
+          ...d,
+          id: d.id || `prop-${i + 1}`,
+        })) ?? null) as Sheet["properties"],
+        ownProperties: (
+          sheet.ownProperties ?? sheets.get(id)?.ownProperties
+        )?.map((d, i) => ({
+          ...d,
+          id: d.id || `own-${i + 1}`,
+        })) as Sheet["ownProperties"],
+      });
+      return write(id, {});
+    },
+    menu: async () => ({ ...space.menu }),
+    changeMenu: async (change) => {
+      space.menu = { ...space.menu, ...change };
+    },
+    previewMove: async () => ({ changesAccess: false }),
+    move: async (id, parent, after) => {
+      const n = find(id);
+      const at = parent ? find(parent) : undefined;
+      put({
+        ...n,
+        parent: at?.path ?? "",
+        path: under(at, n.path.slice(n.path.lastIndexOf("/") + 1)),
+      });
+      place(id, after);
+      return stored(find(id));
+    },
+    trash: async (id) => {
+      const n = find(id);
+      space.nodes = space.nodes
+        .filter((one) => !one.path.startsWith(`${n.path}/`))
+        .map((one) =>
+          one.id === id
+            ? {
+                ...one,
+                path: `${TRASH}/${one.name}`,
+                parent: TRASH,
+                trashedFrom: one.parent,
+              }
+            : one,
+        );
+    },
+    restore: async (id) => {
+      const n = find(id);
+      const parent = n.trashedFrom ?? "";
+      put({
+        ...n,
+        path: parent ? `${parent}/${n.name}` : n.name,
+        parent,
+        trashedFrom: undefined,
+      });
+    },
+    purge: async (id) => {
+      space.nodes = space.nodes.filter((one) => one.id !== id);
+    },
+    versions: async (id) => kept.get(id) ?? [],
+    nameVersion: async (id, version, name) => {
+      kept.set(
+        id,
+        (kept.get(id) ?? []).map((v) =>
+          v.version === version ? { ...v, name } : v,
+        ),
+      );
+    },
+    revert: async (id, version) => {
+      const v = kept.get(id)?.find((one) => one.version === version);
+      if (!v) throw new Error("There is no such version.");
+      return write(id, { name: v.title, body: v.body ?? "" });
+    },
+    takeBack: async (id) => stored(find(id)),
+    search: async (under, query) => {
+      const holds = (text: string | null | undefined) =>
+        !!text?.toLowerCase().includes(query.toLowerCase());
+      const below = (of: string): StoredPage[] =>
+        space.nodes
+          .filter((n) => !hidden(n) && stored(n).parent === of)
+          .flatMap((n) => [stored(n), ...below(n.id)]);
+      return below(under).filter((p) => holds(p.title) || holds(p.body));
+    },
+    queryView: async (id, _, sort) => {
+      const inside = space.nodes
+        .filter((n) => !hidden(n) && stored(n).parent === id)
+        .map((n) => stored(n, false));
+      if (sort?.property !== "title") return inside;
+      const way = sort.direction === "ascending" ? 1 : -1;
+      return inside.sort((a, b) => way * a.title.localeCompare(b.title));
+    },
+    watch: (_, changed) => {
+      watchers.add(changed);
+      return () => void watchers.delete(changed);
+    },
+    notices: async () => ({ locked: "", damaged: "" }),
+    unlock: async () => {},
+  };
+}
+
 // A Cowork kept in memory, as a test's core answers it: what the page
 // writes changes what it reads next. Every schedule and to-do is the
 // person's, as on this PC.
@@ -77,6 +367,7 @@ export function fakeCowork(
 ): CoworkSpace & {
   nodes: CoworkNode[];
   pinned: string[];
+  menu: CoworkMenuState;
   rooms: Map<
     string,
     { members: string[]; messages: RoomMessage[]; meetings: Meeting[] }
@@ -116,7 +407,6 @@ export function fakeCowork(
         recipients: [
           { id: "grn:acme/iam/user/bob", name: "Bob", bot: false, org: "acme" },
         ],
-        comments: [],
         shared: false,
         bytes: 0,
         limit: 100 << 20,
@@ -133,6 +423,7 @@ export function fakeCowork(
     storage,
     nodes: [...nodes],
     pinned: [...pinned],
+    menu: { order: [], collapsed: [], hidden: [] },
     asked: [] as { bot: string; id: string; question: string }[],
     refuseAsk: undefined as Error | undefined,
     askableBots: async () => [{ id: "loa", name: "Loa" }],
@@ -159,6 +450,9 @@ export function fakeCowork(
     >(),
     sharings: new Map<string, PageSharing>(),
     sharing: async (id: string) => ({ ...sharingOf(id) }),
+    ...(storage === "pc" && {
+      shared: async (id: string) => !!sharingOf(id).shared,
+    }),
     setShares: async (
       id: string,
       shares: Parameters<CoworkSpace["setShares"]>[1],
@@ -175,21 +469,6 @@ export function fakeCowork(
         at: "2026-12-14T09:00:00Z",
       }));
       s.shared = storage === "pc" && shares.length > 0;
-      return { ...s };
-    },
-    comment: async (id: string, body: string) => {
-      const s = sharingOf(id);
-      s.comments = [
-        ...(s.comments ?? []),
-        {
-          id: `c-${(s.comments ?? []).length + 1}`,
-          author: me,
-          name: named(me).name,
-          bot: false,
-          body,
-          at: "2026-12-14T09:05:00Z",
-        },
-      ];
       return { ...s };
     },
     ...(storage === "server"
@@ -235,7 +514,7 @@ export function fakeCowork(
       const parent = space.nodes.find((n) => n.path === draft.parent);
       const path = draft.parent ? `${draft.parent}/${draft.name}` : draft.name;
       if (space.nodes.some((n) => n.path === path))
-        throw new Error("This drawer already holds an item with that name.");
+        throw new Error("This folder already holds an item with that name.");
       made += 1;
       const n = coworkNode(
         path,
@@ -407,10 +686,14 @@ export function fakeCowork(
       return todo;
     },
   };
-  return space;
+  return Object.assign(space, { pages: fakePages(space) });
 }
 
 // A core with an empty Cowork in every space.
-export const stubCowork: CoworkCore = {
+export const stubCowork: CoworkCore & ClosingCore = {
+  onClosing: () => () => {},
+  closingHeard: async () => {},
+  closingStay: async () => {},
+  close: async () => {},
   coworkSpace: () => fakeCowork([]),
 };

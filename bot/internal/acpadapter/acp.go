@@ -1,6 +1,10 @@
 package acpadapter
 
-import "encoding/json"
+import (
+	"cmp"
+	"encoding/json"
+	"strings"
+)
 
 // protocolVersion is the ACP version the bridge speaks (ADR 0048 decision 2).
 const protocolVersion = 1
@@ -38,8 +42,12 @@ type initializeResult struct {
 }
 
 type agentCapabilities struct {
-	MCPCapabilities     mcpCapabilities `json:"mcpCapabilities"`
+	MCPCapabilities mcpCapabilities `json:"mcpCapabilities"`
+	// LoadSession is whether the agent takes session/load, which continues a session it kept.
+	LoadSession         bool `json:"loadSession"`
 	SessionCapabilities struct {
+		// Delete is present where the agent takes session/delete.
+		Delete json.RawMessage `json:"delete"`
 		// SystemPrompt is present where the agent takes session/new's systemPrompt.
 		SystemPrompt json.RawMessage `json:"systemPrompt"`
 	} `json:"sessionCapabilities"`
@@ -53,6 +61,16 @@ type newSessionParams struct {
 	Cwd          string        `json:"cwd"`
 	MCPServers   []mcpServer   `json:"mcpServers"`
 	SystemPrompt *systemPrompt `json:"systemPrompt,omitempty"`
+}
+
+type loadSessionParams struct {
+	SessionID  string      `json:"sessionId"`
+	Cwd        string      `json:"cwd"`
+	MCPServers []mcpServer `json:"mcpServers"`
+}
+
+type deleteSessionParams struct {
+	SessionID string `json:"sessionId"`
 }
 
 // mcpServer is an HTTP entry of session/new's mcpServers. Its headers are always empty: the URL is
@@ -127,6 +145,64 @@ type sessionUpdate struct {
 	Name          string          `json:"name"`
 	Status        string          `json:"status"`
 	RawInput      json.RawMessage `json:"rawInput"`
+	RawOutput     rawOutput       `json:"rawOutput"`
+	Locations     []struct {
+		Path string `json:"path"`
+	} `json:"locations"`
+	// Meta is the agent's own, of which codex-acp's mark of an MCP server's call, and its command's
+	// output and exit code, are read.
+	Meta struct {
+		IsMCPToolCall       bool `json:"is_mcp_tool_call"`
+		TerminalOutputDelta struct {
+			Data string `json:"data"`
+		} `json:"terminal_output_delta"`
+		TerminalExit struct {
+			ExitCode *int `json:"exit_code"`
+		} `json:"terminal_exit"`
+	} `json:"_meta"`
+}
+
+// rawOutput is what the agents' own answers of a call say: codex-acp's of an MCP server's call, with
+// its result or error, and of a command, with its exit code, and opencode's, with its output and its
+// metadata's exit code. An answer of another shape says none of them.
+type rawOutput struct {
+	Plain  string
+	Output string `json:"output"`
+	Error  json.RawMessage
+	Result struct {
+		Content []contentBlock `json:"content"`
+		IsError bool           `json:"isError"`
+	} `json:"result"`
+	ExitCode *int `json:"exit_code"`
+	Metadata struct {
+		Exit *int `json:"exit"`
+	} `json:"metadata"`
+}
+
+// UnmarshalJSON reads what it can, and a member of another type leaves only itself out.
+func (r *rawOutput) UnmarshalJSON(data []byte) error {
+	if json.Unmarshal(data, &r.Plain) == nil {
+		return nil
+	}
+	type members rawOutput
+	_ = json.Unmarshal(data, (*members)(r))
+
+	return nil
+}
+
+func (r rawOutput) exit() *int { return cmp.Or(r.ExitCode, r.Metadata.Exit) }
+
+func (r rawOutput) text() string {
+	var failure string
+	if json.Unmarshal(r.Error, &failure) != nil && string(r.Error) != "null" {
+		failure = string(r.Error)
+	}
+	var result strings.Builder
+	for _, block := range r.Result.Content {
+		result.WriteString(block.Text)
+	}
+
+	return cmp.Or(r.Plain, r.Output, result.String(), failure)
 }
 
 type permissionParams struct {
@@ -157,6 +233,7 @@ const (
 
 // The ends of a tool call.
 const (
+	toolPending   = "pending"
 	toolCompleted = "completed"
 	toolFailed    = "failed"
 )

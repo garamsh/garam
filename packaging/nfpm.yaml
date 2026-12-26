@@ -22,9 +22,26 @@ description: The garam desktop app and the garam-bot daemon
 homepage: https://garam.sh
 license: Proprietary
 contents:
-  # The desktop app.
-  - src: packaging/out/files/usr/bin/garam-desktop
+  # What a person and the units start is the launcher, which becomes the
+  # program of the version it picks (ADR-0395). Two files and no link,
+  # since AppArmor attaches the app's profile to the first and follows
+  # none. Its own verbs are under its own name.
+  - src: packaging/out/files/usr/bin/garam-launch
     dst: /usr/bin/garam-desktop
+    file_info:
+      mode: 0755
+  - src: packaging/out/files/usr/bin/garam-launch
+    dst: /usr/bin/garam-bot
+    file_info:
+      mode: 0755
+  - src: /usr/bin/garam-bot
+    dst: /usr/lib/garam/garam-launch
+    type: symlink
+  # The package's version, whole in one folder as one of the person's is:
+  # the app, the daemon, its two adapters, and the egress gateway the app
+  # runs (garam-bot ADR 0096 decision 5). None is on PATH.
+  - src: packaging/out/files/usr/lib/garam/garam-desktop
+    dst: /usr/lib/garam/garam-desktop
     file_info:
       mode: 0755
   - src: garam-desktop/packaging/garam-desktop.desktop
@@ -35,32 +52,58 @@ contents:
     dst: /usr/share/icons/hicolor/scalable/apps/garam-desktop.svg
     file_info:
       mode: 0644
-  # The egress gateway the app runs (garam-bot ADR 0096 decision 5), off
-  # PATH, where garam-desktop's internal/egress.FindBinary looks first.
   - src: packaging/out/files/usr/lib/garam/sluice
     dst: /usr/lib/garam/sluice
     file_info:
       mode: 0755
-  # garam-bot's daemon, whose files `make package` takes from the pinned
-  # module's packaging/ (ADR-0217 decision 4).
-  - src: packaging/out/files/usr/bin/garam-bot
-    dst: /usr/bin/garam-bot
+  # What this version says of itself, the same bytes the release signs
+  # for the app's own update (ADR-0395).
+  - src: packaging/out/dist/update.json
+    dst: /usr/lib/garam/update.json
+    file_info:
+      mode: 0644
+  # garam-bot's daemon, whose files `make package` takes from the
+  # in-tree module's packaging/ (ADR-0217 decision 4).
+  - src: packaging/out/files/usr/lib/garam/garam-bot
+    dst: /usr/lib/garam/garam-bot
     file_info:
       mode: 0755
   # The host sandbox's default entrypoint, which every Bot of the class
   # `standard` starts (garam-bot cmd/garam-bot/daemon_sandbox.go).
-  - src: packaging/out/files/usr/lib/garam-bot/claude-adapter
-    dst: /usr/lib/garam-bot/claude-adapter
+  - src: packaging/out/files/usr/lib/garam/claude-adapter
+    dst: /usr/lib/garam/claude-adapter
     file_info:
       mode: 0755
   # The adapter of the codex, opencode and antigravity harnesses, started
   # with the harness's name (garam-bot ADR 0048, 0064).
-  - src: packaging/out/files/usr/lib/garam-bot/acp-adapter
-    dst: /usr/lib/garam-bot/acp-adapter
+  - src: packaging/out/files/usr/lib/garam/acp-adapter
+    dst: /usr/lib/garam/acp-adapter
     file_info:
       mode: 0755
+  # The public half of the packages key (ADR-0322), which the daemon checks
+  # the browser target's pin by (--browser-pin-keys, ADR-0368) and the
+  # launcher a version of the person's (ADR-0395).
+  - src: packaging/packages-key.asc
+    dst: /usr/share/garam/packages-key.asc
+    file_info:
+      mode: 0644
   - src: packaging/out/garam-bot/garam-bot-daemon.service
     dst: /usr/lib/systemd/user/garam-bot-daemon.service
+    file_info:
+      mode: 0644
+  # Each Bot's workspace is a unit of its own, in one slice (ADR-0395).
+  - src: packaging/out/garam-bot/garam-bot-runner@.service
+    dst: /usr/lib/systemd/user/garam-bot-runner@.service
+    file_info:
+      mode: 0644
+  - src: packaging/out/garam-bot/garam-bots.slice
+    dst: /usr/lib/systemd/user/garam-bots.slice
+    file_info:
+      mode: 0644
+  # The keeper of the app's egress gateway, which goes on while the app
+  # is replaced (ADR-0395).
+  - src: garam-desktop/packaging/garam-egress@.service
+    dst: /usr/lib/systemd/user/garam-egress@.service
     file_info:
       mode: 0644
   - src: packaging/out/garam-bot/daemon.env
@@ -84,8 +127,49 @@ contents:
     dst: /usr/share/polkit-1/actions/sh.garam.bot.admit.policy
     file_info:
       mode: 0644
+  # What root does where a version needs a newer package than this one
+  # (ADR-0395), and the polkit action pkexec runs it under.
+  - src: packaging/out/files/usr/bin/garam-install
+    dst: /usr/lib/garam/garam-install
+    file_info:
+      mode: 0755
+  - src: packaging/polkit/sh.garam.update.policy
+    dst: /usr/share/polkit-1/actions/sh.garam.update.policy
+    file_info:
+      mode: 0644
   - src: packaging/out/garam-bot/tmpfiles/garam-bot.conf
     dst: /usr/lib/tmpfiles.d/garam-bot.conf
+    file_info:
+      mode: 0644
+  # The folder in which a person's launcher says which version passed.
+  - src: packaging/tmpfiles/garam.conf
+    dst: /usr/lib/tmpfiles.d/garam.conf
+    file_info:
+      mode: 0644
+  # Ubuntu 23.10 and later refuse bubblewrap a user namespace, which the
+  # host sandbox makes for each workspace; this profile allows it. Only
+  # the .deb carries it: AppArmor is a Debian-family default, and the
+  # profile's postinstall load is a no-op where it is not running.
+  - src: packaging/apparmor/garam-bwrap
+    dst: /etc/apparmor.d/garam-bwrap
+    type: config|noreplace
+    packager: deb
+    file_info:
+      mode: 0644
+  # The app's WebKitGTK starts bubblewrap too; this profile lets the app
+  # make a user namespace (ADR-0384).
+  - src: packaging/apparmor/garam-desktop
+    dst: /etc/apparmor.d/garam-desktop
+    type: config|noreplace
+    packager: deb
+    file_info:
+      mode: 0644
+  # The daemon runs bubblewrap as /usr/lib/garam/bwrap, the copy the profile
+  # is attached to (ADR-0361). A drop-in names it, so that the unit the
+  # other formats install is the same one.
+  - src: packaging/apparmor/garam-bot-daemon-bwrap.conf
+    dst: /usr/lib/systemd/user/garam-bot-daemon.service.d/bwrap.conf
+    packager: deb
     file_info:
       mode: 0644
 # The packages signing key (ADR-0322). The release workflow writes the
@@ -97,10 +181,17 @@ contents:
 deb:
   signature:
     key_file: ${PACKAGES_SIGNING_KEY_FILE}
+  # The copy of bubblewrap the profile is attached to follows /usr/bin/bwrap:
+  # dpkg runs the postinstall again whenever a package puts that file down
+  # or takes it away (ADR-0361).
+  triggers:
+    interest_noawait:
+      - /usr/bin/bwrap
 rpm:
   signature:
     key_file: ${PACKAGES_SIGNING_KEY_FILE}
 scripts:
+  preinstall: packaging/preinstall.sh
   postinstall: packaging/postinstall.sh
   preremove: packaging/preremove.sh
   postremove: packaging/postremove.sh
@@ -109,7 +200,13 @@ scripts:
 # workspace in the host sandbox (ADR-0220), the engine a bot whose
 # class is `container` runs in, and pkexec, through which a desktop
 # sets developer mode and moves an earlier release's system service
-# (ADR 0100), as garam-bot-daemon recommends them. Replaces and
+# (ADR 0100), as garam-bot-daemon recommends them, and the app installs
+# a package (ADR-0395); desktop-file-utils on
+# the .deb and .rpm, which records the garam:// addresses the desktop
+# entry takes (ADR-0426); and Noto's CJK fonts,
+# which the app does not carry and without which a PDF that embeds none
+# of its Chinese, Japanese or Korean letters draws them blank; and the
+# GStreamer plugins the web view plays a video with. Replaces and
 # Conflicts: the separate packages, so installing the bundle removes
 # any of them already present — deb `Replaces`/`Conflicts`, rpm
 # `Obsoletes` and Arch `replaces` — and the bundle and one of them are
@@ -121,14 +218,19 @@ overrides:
   deb:
     depends:
       - systemd
+      - git
       - ca-certificates
       - libgtk-4-1
       - libwebkitgtk-6.0-4
       - libsoup-3.0-0
+      - desktop-file-utils
     recommends:
       - bubblewrap
       - docker.io | docker-ce
       - pkexec
+      - fonts-noto-cjk
+      - gstreamer1.0-plugins-good
+      - gstreamer1.0-libav
     replaces:
       - garam-desktop
       - garam-connector
@@ -140,14 +242,19 @@ overrides:
   rpm:
     depends:
       - systemd
+      - git-core
       - ca-certificates
       - gtk4
       - webkitgtk6.0
       - libsoup3
+      - desktop-file-utils
     recommends:
       - bubblewrap
       - (moby-engine or docker-ce)
       - polkit
+      - google-noto-sans-cjk-fonts
+      - gstreamer1-plugins-good
+      - gstreamer1-plugin-libav
     replaces:
       - garam-desktop
       - garam-connector
@@ -159,6 +266,7 @@ overrides:
   archlinux:
     depends:
       - systemd
+      - git
       - ca-certificates
       - gtk4
       - webkitgtk-6.0
@@ -166,7 +274,10 @@ overrides:
     recommends:
       - "bubblewrap: run a bot's workspace in the host sandbox"
       - "docker: run a bot's workspace in a container"
-      - "polkit: let a desktop set developer mode, or move an earlier system service, through pkexec"
+      - "polkit: let a desktop set developer mode, move an earlier system service, or install a new garam, through pkexec"
+      - "noto-fonts-cjk: draw Chinese, Japanese and Korean in a PDF that lacks their fonts"
+      - "gst-plugins-good: play the video of a Cowork file"
+      - "gst-libav: play the video of a Cowork file"
     replaces:
       - garam-desktop
       - garam-connector
@@ -177,12 +288,12 @@ overrides:
       - garam-bot-daemon
     # pacman's pre_remove receives no argument, where the base script
     # reads dpkg's and rpm's, and an upgrade runs post_upgrade rather
-    # than post_install. The base post_install and post_remove are
-    # format-agnostic and serve Arch too.
+    # than post_install. The base preinstall reads the arguments of both.
     scripts:
       postinstall: packaging/archlinux/postinstall.sh
       preremove: packaging/archlinux/preremove.sh
       postremove: packaging/archlinux/postremove.sh
     archlinux:
       scripts:
+        preupgrade: packaging/preinstall.sh
         postupgrade: packaging/archlinux/postupgrade.sh

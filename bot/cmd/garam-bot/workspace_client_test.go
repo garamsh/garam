@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/internal/workspace/shell"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -39,9 +40,17 @@ func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == guestCommand {
 		os.Exit(guest.Main(os.Args[2:], os.Stderr))
 	}
+	if len(os.Args) > 1 && os.Args[1] == runnerCommand {
+		os.Exit(hostworkspace.RunnerMain(os.Args[2:], os.Stderr))
+	}
 	daemonFixtureIfRequested()
 	hostingFixtureIfRequested()
 	accessFixtureIfRequested()
+	// A daemon a test runs reads the settings in the folders these name, which are those of whoever runs
+	// the tests.
+	for _, name := range engineFolderVariables {
+		_ = os.Unsetenv(name)
+	}
 	os.Exit(m.Run())
 }
 

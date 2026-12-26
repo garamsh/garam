@@ -1,17 +1,21 @@
+import { toOrg } from "./shellTesting";
 import {
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Kind } from "./hub";
+import { JoinOrg } from "./JoinOrg";
 import type { Joined, Overview } from "./organization";
 import { OrgPeople } from "./OrgPeople";
-import { initialOf, Settings } from "./Settings";
+import { Settings } from "./Settings";
 import { stubCore } from "./stubCore";
+import { UpdatesProvider } from "./updates";
 import { organizationsOf } from "./stubOrganization";
 
 afterEach(cleanup);
@@ -35,8 +39,9 @@ const joined = (over: Partial<Joined> = {}): Joined => ({
 const overviewOf = (over: Partial<Overview> = {}): Overview => ({
   current: "o1",
   joined: [joined()],
-  joinable: [],
+  unread: false,
   signedIn: true,
+  keyringLocked: false,
   owner: "Sam",
   ...over,
 });
@@ -45,7 +50,6 @@ function show(
   section: Parameters<typeof Settings>[0]["section"],
   over: Parameters<typeof stubCore>[0] = {},
   overview: Overview | undefined = overviewOf(),
-  org: typeof acme | undefined = acme,
 ) {
   const changed = vi.fn();
   const shown = vi.fn();
@@ -58,27 +62,32 @@ function show(
     ...over,
   });
   render(
-    <Settings
-      core={core}
-      section={section}
-      show={shown}
-      org={org}
-      overview={overview}
-      changed={changed}
-      account={{
-        signedIn: true,
-        person: { name: "Sam", orgs: [] },
-        signIn: () => {},
-        signOut: () => {},
-        rename: async () => {},
-      }}
-    />,
+    <UpdatesProvider core={core}>
+      <Settings
+        core={core}
+        section={section}
+        show={shown}
+        overview={overview}
+        changed={changed}
+        finding={false}
+        retry={() => {}}
+        setFinding={() => {}}
+        openPage={() => {}}
+        account={{
+          signedIn: true,
+          person: { id: "grn:user:sam", name: "Sam", orgs: [] },
+          signIn: () => {},
+          signOut: () => {},
+          rename: async () => {},
+        }}
+      />
+    </UpdatesProvider>,
   );
   return { core, changed, shown };
 }
 
-const navItems = (group: string) =>
-  within(screen.getByRole("group", { name: group }))
+const menuRows = () =>
+  within(screen.getByRole("list", { name: "My settings" }))
     .getAllByRole("button")
     .map((button) => button.textContent);
 
@@ -94,36 +103,27 @@ function leave(over: Parameters<typeof stubCore>[0] = {}) {
       admin={false}
       manage={() => {}}
       changed={changed}
+      chat={() => {}}
     />,
   );
   return { core, changed };
 }
 
-test("leaves only once confirmed", async () => {
-  const leaveOrganization = vi.fn(async () => {});
-  const { changed } = leave({ leaveOrganization });
-  fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
+test("leaving is one red button, with nothing that only forgets it here", async () => {
+  leave();
 
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(leaveOrganization).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Leave Acme" }));
-  fireEvent.click(
-    within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Leave",
-    }),
-  );
-
-  await vi.waitFor(() => expect(leaveOrganization).toHaveBeenCalledWith("o1"));
-  await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+  const leaveButton = await screen.findByRole("button", {
+    name: "Leave Acme",
+  });
+  expect(leaveButton.dataset.variant).toBe("destructive");
+  expect(screen.queryByRole("button", { name: "More for Acme" })).toBeNull();
 });
 
 test("leaves the membership only once confirmed, then this PC forgets it", async () => {
   const leaveMembership = vi.fn(async () => {});
   const leaveOrganization = vi.fn(async () => {});
   const { changed } = leave({ leaveMembership, leaveOrganization });
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Leave Acme as a member" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
 
   expect(
     within(await screen.findByRole("alertdialog")).getByText(
@@ -132,12 +132,10 @@ test("leaves the membership only once confirmed, then this PC forgets it", async
   ).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(leaveMembership).not.toHaveBeenCalled();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Leave Acme as a member" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Leave Acme" }));
   fireEvent.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Leave the organization",
+      name: "Leave",
     }),
   );
 
@@ -154,12 +152,10 @@ test("tells the last owner what the platform refused and stays in the organizati
   });
   const leaveOrganization = vi.fn(async () => {});
   const { changed } = leave({ leaveMembership, leaveOrganization });
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Leave Acme as a member" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
   fireEvent.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Leave the organization",
+      name: "Leave",
     }),
   );
 
@@ -173,12 +169,10 @@ test("tells the last owner what the platform refused and stays in the organizati
 test("leaves the membership once however often confirm is clicked", async () => {
   const leaveMembership = vi.fn(() => new Promise<void>(() => {}));
   leave({ leaveMembership });
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Leave Acme as a member" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
   const confirm = within(await screen.findByRole("alertdialog")).getByRole(
     "button",
-    { name: "Leave the organization" },
+    { name: "Leave" },
   );
 
   fireEvent.click(confirm);
@@ -188,59 +182,32 @@ test("leaves the membership once however often confirm is clicked", async () => 
   expect((confirm as HTMLButtonElement).disabled).toBe(true);
 });
 
-test("says it left but could not forget it here, and a retry only forgets", async () => {
+test("says it left where the list could not be changed, and reads it again", async () => {
   const leaveMembership = vi.fn(async () => {});
-  const leaveOrganization = vi
-    .fn<(id: string) => Promise<void>>()
-    .mockRejectedValueOnce(new Error("disk is full"))
-    .mockResolvedValue(undefined);
+  const leaveOrganization = vi.fn(async () => {
+    throw new Error("disk is full");
+  });
   const { changed } = leave({ leaveMembership, leaveOrganization });
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Leave Acme as a member" }),
-  );
-  fireEvent.click(
-    within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Leave the organization",
-    }),
-  );
-
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "You left Acme, but this PC could not forget it: disk is full. Use “Leave Acme” to forget it here.",
-  );
-  expect(changed).not.toHaveBeenCalled();
-  expect(
-    screen.queryByRole("button", { name: "Leave Acme as a member" }),
-  ).toBeNull();
-
-  fireEvent.click(screen.getByRole("button", { name: "Leave Acme" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Leave Acme" }));
   fireEvent.click(
     within(await screen.findByRole("alertdialog")).getByRole("button", {
       name: "Leave",
     }),
   );
 
-  await vi.waitFor(() => expect(changed).toHaveBeenCalled());
-  expect(leaveMembership).toHaveBeenCalledTimes(1);
-  expect(leaveOrganization).toHaveBeenCalledTimes(2);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "You left Acme, but the list on this PC could not be changed: disk is full. Open the app again.",
+  );
+  expect(changed).toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Leave Acme" })).toBeNull();
 });
 
-test("joins an organization of the account from Join / Create", async () => {
-  const joinOrganization = vi.fn(async (id: string) => joined({ id }));
-  const { changed } = show(
-    "join",
-    { joinOrganization },
-    overviewOf({
-      current: "",
-      joined: [],
-      joinable: [{ id: "o2", name: "Globex" }],
-    }),
-    undefined,
+test("says the organizations could not be read where there is none to show", async () => {
+  show("join", {}, overviewOf({ current: "", joined: [], unread: true }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Your organizations could not be read. Check your connection and open the app again.",
   );
-
-  fireEvent.click(await screen.findByRole("button", { name: "Join" }));
-
-  await vi.waitFor(() => expect(joinOrganization).toHaveBeenCalledWith("o2"));
-  await vi.waitFor(() => expect(changed).toHaveBeenCalled());
 });
 
 test("makes an organization on garam.sh", async () => {
@@ -249,11 +216,11 @@ test("makes an organization on garam.sh", async () => {
     "join",
     { openLink, web: async () => "https://garam.example" },
     overviewOf({ current: "", joined: [] }),
-    undefined,
   );
 
-  expect(await screen.findByText("No organization to join.")).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Create on garam.sh" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Create on garam.sh" }),
+  );
 
   await vi.waitFor(() =>
     expect(openLink).toHaveBeenCalledWith(
@@ -262,96 +229,187 @@ test("makes an organization on garam.sh", async () => {
   );
 });
 
-test("sends a signed-out person to make an account on garam.sh", async () => {
-  const openLink = vi.fn();
-  show(
-    "join",
-    { openLink, web: async () => "https://garam.example" },
-    overviewOf({ current: "", joined: [], signedIn: false }),
-    undefined,
+// Joining is by invitation, so a signed-out person is offered the
+// sign-in and no account to make; signed in, making one is offered.
+test("offers a signed-out person the sign-in alone", async () => {
+  const signIn = vi.fn();
+  render(
+    <JoinOrg
+      core={stubCore()}
+      overview={overviewOf({ current: "", joined: [], signedIn: false })}
+      changed={vi.fn()}
+      signIn={signIn}
+    />,
   );
 
   expect(
-    await screen.findByText("Sign in to join an organization."),
+    await screen.findByText("Sign in to see your organizations."),
   ).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect(screen.queryByRole("button", { name: /^Create/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(signIn).toHaveBeenCalledOnce();
 
-  await vi.waitFor(() =>
-    expect(openLink).toHaveBeenCalledWith("https://garam.example"),
+  cleanup();
+  render(
+    <JoinOrg
+      core={stubCore()}
+      overview={overviewOf({ current: "", joined: [], signedIn: true })}
+      changed={vi.fn()}
+      signIn={signIn}
+    />,
   );
+  expect(
+    screen.getByRole("button", { name: "Create on garam.sh" }),
+  ).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
 });
 
-test("shows the failure of a join", async () => {
-  show(
-    "join",
-    {
-      joinOrganization: async () => {
-        throw new Error("not a member");
-      },
-    },
-    overviewOf({
-      current: "",
-      joined: [],
-      joinable: [{ id: "o2", name: "Globex" }],
-    }),
-    undefined,
-  );
-
-  fireEvent.click(await screen.findByRole("button", { name: "Join" }));
-
-  expect((await screen.findByRole("alert")).textContent).toBe("not a member");
-});
-
-test("opens Join / Create from the list of organizations", async () => {
+test("opens joining an organization, on a page of its own, from the list of organizations", async () => {
   const { App } = await import("./App");
   render(<App core={stubCore({ ...organizationsOf([acme], "o1") })} />);
   await screen.findByRole("button", { name: "Account" });
   await vi.waitFor(() =>
-    expect(screen.getByRole("button", { name: "Acme" })).toBeDefined(),
+    expect(
+      screen.getByRole("button", { name: "Acme, switch organization" }),
+    ).toBeDefined(),
   );
 
-  fireEvent.click(
-    screen.getByRole("button", { name: "Join or create an organization" }),
-  );
+  toOrg("New organization");
 
+  // Joining is a page of its own, not the top of Advanced (UI review
+  // round 2, D6).
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Join / Create" }),
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Join or create an organization",
+    }),
   ).toBeDefined();
+  expect(screen.queryByRole("heading", { name: "This computer" })).toBeNull();
 });
 
-test("lists the person's sections first and opens AI accounts with the Claude login", async () => {
-  show("ai", {
-    login: async () =>
-      ({
-        state: "read",
-        login: { state: "loggedIn", account: "sam@example.com" },
-      }) as never,
-  });
+test("lists a person's own settings and opens AI accounts", async () => {
+  show("ai");
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "AI accounts" }),
   ).toBeDefined();
-  expect(navItems("Me")).toEqual([
+  expect(menuRows()).toEqual([
     "Profile",
     "AI accounts",
     "Notifications",
     "Look and language",
+    "Connectors",
+    "This computer",
   ]);
   expect(
-    await screen.findByText("Signed in as sam@example.com."),
+    screen.queryByRole("list", { name: "Organization settings" }),
+  ).toBeNull();
+});
+
+test("offers a locked keyring its unlock in place of the sign-in", async () => {
+  const unlockKeyring = vi.fn(async () => {});
+  const changed = vi.fn();
+  render(
+    <JoinOrg
+      core={stubCore({ unlockKeyring })}
+      overview={overviewOf({
+        current: "",
+        joined: [],
+        signedIn: false,
+        keyringLocked: true,
+      })}
+      changed={changed}
+      signIn={vi.fn()}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Unlock keyring" }));
+
+  await waitFor(() => expect(changed).toHaveBeenCalledOnce());
+  expect(unlockKeyring).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+});
+
+test("lists the account's organizations in the menu once signed in", async () => {
+  const { App } = await import("./App");
+  const signedOut = organizationsOf([], "");
+  const listed = organizationsOf([acme], "o1");
+  let signedIn = false;
+  render(
+    <App
+      core={stubCore({
+        ...listed,
+        signedIn: async () => signedIn,
+        organizations: async () =>
+          await (signedIn ? listed : signedOut).organizations(),
+        finishSignIn: async () => {
+          signedIn = true;
+        },
+      })}
+    />,
+  );
+
+  await screen.findByRole("button", {
+    name: "Join or create an organization",
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  // The sign-in's own screen, whose button starts the browser sign-in.
+  await screen.findByRole("button", { name: "Not now" });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+  expect(
+    await screen.findByRole("button", { name: "Acme, switch organization" }),
   ).toBeDefined();
-  expect(screen.getByRole("button", { name: "Sign in again" })).toBeDefined();
 });
 
-test("the mark of Me is the first letter of the person's name", () => {
-  show("profile");
+// The sign-in was found lapsed by the organizations alone, so nothing
+// else on the screen changes with the next one.
+test("reads the organizations at once after a sign-in with no sign-out", async () => {
+  const { App } = await import("./App");
+  const signedOut = organizationsOf([], "");
+  const listed = organizationsOf([acme], "o1");
+  let finished = false;
+  render(
+    <App
+      core={stubCore({
+        ...listed,
+        signedIn: async () => true,
+        organizations: async () =>
+          finished
+            ? await listed.organizations()
+            : { ...(await signedOut.organizations()), signedIn: false },
+        finishSignIn: async () => {
+          finished = true;
+        },
+      })}
+    />,
+  );
 
-  const group = screen.getByRole("group", { name: "Me" });
-  expect(group.textContent).toContain("S");
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Join or create an organization",
+    }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+  await screen.findByRole("button", { name: "Not now" });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+  expect(
+    await screen.findByRole("button", { name: "Acme, switch organization" }),
+  ).toBeDefined();
 });
 
-test("the mark of Me keeps a whole character, not half of one", () => {
-  expect(initialOf("👩‍💻 Ada")).toBe("👩‍💻");
-  expect(initialOf("  ada")).toBe("A");
-  expect(initialOf("")).toBeUndefined();
+test("reads the organizations again on coming back to the window", async () => {
+  const { App } = await import("./App");
+  const organizations = vi.fn(organizationsOf([acme], "o1").organizations);
+  render(<App core={stubCore({ organizations })} />);
+  await screen.findByRole("button", { name: "Acme, switch organization" });
+  const read = organizations.mock.calls.length;
+
+  fireEvent.focus(window);
+
+  await vi.waitFor(() =>
+    expect(organizations.mock.calls.length).toBeGreaterThan(read),
+  );
 });

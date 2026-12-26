@@ -6,7 +6,7 @@
 
 include make/go.mk
 
-.PHONY: ci lint test check-compose-ports check-bot-boundary
+.PHONY: ci format lint test build check-compose-ports check-bot-boundary check-case-names
 
 # Two more tool directives, pinned and moved on the terms go.mk states
 # and named beside them in `.github/dependabot.yml`. Neither writes
@@ -17,7 +17,15 @@ include make/go.mk
 ACTIONLINT := go tool actionlint
 SHFMT := go tool shfmt
 
-ci: lint test check-compose-ports check-bot-boundary
+ci: format lint test build check-compose-ports check-bot-boundary
+
+# The Go of skills-catalog/ (ADR-0431), held to what every Go module's
+# is. Its tests build the list this repository publishes, skills/catalog.
+format:
+	$(go-format)
+
+build:
+	$(go-build)
 
 # What actionlint and shfmt will read, counted on lint's line.
 # actionlint given no path finds the workflows itself and shfmt given a
@@ -33,7 +41,9 @@ SHELL_SCRIPTS = $(shell cd $(REPO_ROOT) && { find . -maxdepth 1 -type f -name '*
 # pinned by full SHA (#848, #854, #858). shfmt runs as a POSIX parser
 # with output discarded: it fails a syntax error or a bashism the POSIX
 # grammar cannot hold, never a layout (#904).
-lint:
+lint: check-case-names
+	$(go-vet)
+	$(go-tidy-check)
 	@echo 'lint: $(words $(WORKFLOW_FILES)) workflows (actionlint), $(words $(SHELL_SCRIPTS)) shell scripts (shfmt)'
 	@test -n '$(WORKFLOW_FILES)' && test -n '$(SHELL_SCRIPTS)' \
 		|| { echo 'lint: nothing to lint — .github/workflows or the shell sweep matched no input; the counts above name which'; exit 1; }
@@ -41,19 +51,33 @@ lint:
 	@cd $(REPO_ROOT) && $(SHFMT) -ln posix $(SHELL_SCRIPTS) >/dev/null
 
 # The script tests, none of which needs Docker:
-# tooling/release-version-test.sh (ADR-0157),
-# tooling/release-index.test.mjs and tooling/release-publish-test.sh (ADR-0231),
+# tooling/release-version-test.sh (ADR-0443),
+# tooling/release-order-test.sh (ADR-0443),
+# tooling/release-index.test.mjs, tooling/release-publish-test.sh (ADR-0231) and
+# tooling/update-bundle-test.sh (ADR-0395),
+# tooling/release-purge-test.sh, tooling/browser-pin-test.sh (ADR-0368),
+# tooling/skills-catalog-publish-test.sh (ADR-0431),
 # tooling/registry-config-test.sh (ADR-0232),
 # tooling/ci/affected-test.sh (#1661),
-# tooling/ci/bot-boundary-test.sh (ADR-0218) and
+# tooling/ci/apt-install-test.sh,
+# tooling/ci/bot-boundary-test.sh (ADR-0218),
+# tooling/ci/case-names-test.sh and
 # tooling/check-compose-ports-test.sh.
 test:
+	$(go-test)
 	@cd $(REPO_ROOT) && tooling/release-version-test.sh
+	@cd $(REPO_ROOT) && tooling/release-order-test.sh
 	@cd $(REPO_ROOT) && node --test tooling/release-index.test.mjs
 	@cd $(REPO_ROOT) && tooling/release-publish-test.sh
+	@cd $(REPO_ROOT) && tooling/update-bundle-test.sh
+	@cd $(REPO_ROOT) && tooling/release-purge-test.sh
+	@cd $(REPO_ROOT) && tooling/skills-catalog-publish-test.sh
+	@cd $(REPO_ROOT) && tooling/browser-pin-test.sh
 	@cd $(REPO_ROOT) && tooling/registry-config-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/affected-test.sh
+	@cd $(REPO_ROOT) && tooling/ci/apt-install-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/bot-boundary-test.sh
+	@cd $(REPO_ROOT) && tooling/ci/case-names-test.sh
 	@cd $(REPO_ROOT) && tooling/check-compose-ports-test.sh
 
 # Every compose file git knows, a new one not yet committed included.
@@ -66,3 +90,9 @@ check-compose-ports:
 # bot/api from it. tooling/ci/bot-boundary.sh states how it reads.
 check-bot-boundary:
 	@cd $(REPO_ROOT) && tooling/ci/bot-boundary.sh
+
+# No two tracked paths differ in letter case alone, extensions aside:
+# macOS and Windows read them as one. ci.yml runs it on every pull
+# request, whichever modules the change selects.
+check-case-names:
+	@cd $(REPO_ROOT) && tooling/ci/case-names.sh

@@ -1,0 +1,18 @@
+/* The one primary action of a screen is filled with ink, not the accent,
+   with the values the web console sets (ADR-0361). The focus ring, the
+   brand mark and unread dots keep the accent. Imported after the design
+   package's stylesheet, so these replace its values. */
+:root {
+  --primary: oklch(0.21 0.006 260);
+  --primary-foreground: oklch(0.99 0.003 264);
+}
+
+.dark {
+  --primary: oklch(0.96 0.003 260);
+  --primary-foreground: oklch(0.17 0.005 260);
+}
+
+/* A button drawn as a link stays the accent. */
+:root [data-slot="button"][data-variant="link"] {
+  color: var(--brand);
+}

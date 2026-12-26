@@ -7,7 +7,7 @@ import {
 } from "@garam/design/ui/dialog";
 import { useEffect, useState } from "react";
 
-import type { AskableBot, CoworkNode, CoworkSpace } from "./cowork";
+import type { AskableBot, CoworkNode, CoworkSpace } from "./coworkCore";
 import { useT } from "./i18n";
 import { message } from "./message";
 

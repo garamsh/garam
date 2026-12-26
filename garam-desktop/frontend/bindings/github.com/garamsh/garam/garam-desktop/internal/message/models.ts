@@ -6,24 +6,18 @@
 import * as permission$0 from "../permission/models.js";
 
 /**
- * Ask is a choice a bot asks the owner.
+ * Ask is a bot's ask that the owner send an application. What else a
+ * bot asks its owner it asks in a task (ADR-0377).
  */
 export interface Ask {
     "id": string;
     "bot": string;
-
-    /**
-     * Task is the message of the task the bot asked from, empty for an
-     * ask made outside one.
-     */
-    "task": string;
     "question": string;
     "choices": Choice[] | null;
     "state": AskState;
 
     /**
-     * Offer is the application a register choice sends, absent from
-     * every other ask.
+     * Offer is the application a register choice sends.
      */
     "offer": Offer | null;
 
@@ -52,8 +46,19 @@ export enum AskState {
 };
 
 /**
- * Choice is one way the owner may answer a bot's ask. The set is
- * closed: each is something the core does, not a label the bot writes.
+ * ChatChange is what the owner changes of a chat; a nil field stays.
+ */
+export interface ChatChange {
+    /**
+     * Name replaces the chat's name, and an empty one removes it.
+     */
+    "name"?: string | null;
+    "archived"?: boolean | null;
+}
+
+/**
+ * Choice is one way the owner may answer a bot's ask that they send an
+ * application. The set is closed: each is something the core does.
  */
 export enum Choice {
     /**
@@ -64,43 +69,70 @@ export enum Choice {
     /**
      * The choices of an ask.
      *
-     * ChoiceRetry gives the bot the task it asked from again, as the
-     * owner's chat of the same text.
+     * ChoiceRegister sends the application the ask carries to its
+     * organization (ADR-0335).
      */
-    ChoiceRetry = "retry",
+    ChoiceRegister = "register",
 
     /**
      * ChoiceLeave closes the ask and does nothing.
      */
     ChoiceLeave = "leave",
-
-    /**
-     * ChoiceReply closes the ask and leaves the owner to answer in the
-     * chat with the bot, which the screen opens.
-     */
-    ChoiceReply = "reply",
-
-    /**
-     * ChoiceRegister sends the application the ask carries to its
-     * organization (ADR-0335). Only an ask the core made for an offer
-     * offers it: a bot cannot offer it with AskOwner.
-     */
-    ChoiceRegister = "register",
 };
 
 /**
  * Conversation is the chat a participant has with another: who that
- * is, and the last message either sent.
+ * is, the last message either sent, and how many of the other's the
+ * participant has not read.
  */
 export interface Conversation {
     "with": string;
     "last": Message;
+    "unread": number;
+
+    /**
+     * Name is the name the owner gave the chat, empty for none.
+     */
+    "name": string;
+    "archived": boolean;
+}
+
+/**
+ * Cut says an output was cut: its bytes before, and where the part left
+ * out stood.
+ */
+export interface Cut {
+    "bytes": number;
+    "at": number;
+}
+
+/**
+ * Deletion says what a deleted chat left.
+ */
+export interface Deletion {
+    /**
+     * KeptBy is the engine that keeps a record of the conversation which
+     * the PC's daemon cannot remove, empty where nothing is left.
+     */
+    "keptBy": string;
+
+    /**
+     * BotRemoved says a bot of the conversation is gone from the PC's
+     * daemon, so what its engine recorded may still be there.
+     */
+    "botRemoved": boolean;
 }
 
 /**
  * Entry is one message of a conversation.
  */
 export interface Entry {
+    /**
+     * Card is the card this message answers, and CardNote garam's line on
+     * it, which the bot's input alone carries.
+     */
+    "Card": string;
+
     /**
      * ID is also the identifier of the message's task, where it has one.
      */
@@ -121,6 +153,13 @@ export interface Entry {
      */
     "repliedTo": string;
     "sentAt": string;
+
+    /**
+     * Quoted is the message RepliedTo names, as a chat on a platform
+     * gives it with the reply, so that one page of the chat needs no
+     * other. A message the hub keeps has none: its chat is read whole.
+     */
+    "quoted"?: Quoted | null;
     "state": State;
 
     /**
@@ -131,6 +170,18 @@ export interface Entry {
      * (ADR-0321).
      */
     "standing"?: Standing;
+
+    /**
+     * Outside is the request from outside that started the automation
+     * this message is the firing of (ADR-0428), empty for none. It is
+     * material and never the owner's words, which Body holds alone.
+     */
+    "outside"?: string;
+
+    /**
+     * OutsideCut says the request was longer than Outside holds.
+     */
+    "outsideCut"?: boolean;
 
     /**
      * Files lists what the message carries: name, type and size of each
@@ -144,6 +195,33 @@ export interface Entry {
      * wakes nobody.
      */
     "task": TaskState;
+
+    /**
+     * Reason is why the task waits or failed, in the word of the bot's
+     * daemon, ReasonSignInNeeded or ReasonSignInLost among them. A
+     * reader takes one it does not know for none.
+     */
+    "reason"?: string;
+
+    /**
+     * MovedTo is the engine account the bot went on to by itself at a
+     * usage limit or its end, first with this message, and empty where
+     * it did not.
+     */
+    "movedTo"?: string;
+
+    /**
+     * Suggestion is what the owner might say after this message, the last
+     * of the chat, as the bot's engine suggests it (ADR-0424). No record
+     * holds it.
+     */
+    "suggestion"?: string;
+
+    /**
+     * Restarted says that the task ran again from its start, for what it
+     * was running in is gone.
+     */
+    "restarted"?: boolean;
 }
 
 /**
@@ -252,6 +330,12 @@ export enum Kind {
  */
 export interface Mail {
     /**
+     * Card is the card this message answers, and CardNote garam's line on
+     * it, which the bot's input alone carries.
+     */
+    "Card": string;
+
+    /**
      * ID is also the identifier of the message's task, where it has one.
      */
     "id": string;
@@ -271,6 +355,13 @@ export interface Mail {
      */
     "repliedTo": string;
     "sentAt": string;
+
+    /**
+     * Quoted is the message RepliedTo names, as a chat on a platform
+     * gives it with the reply, so that one page of the chat needs no
+     * other. A message the hub keeps has none: its chat is read whole.
+     */
+    "quoted"?: Quoted | null;
     "state": State;
 
     /**
@@ -281,6 +372,18 @@ export interface Mail {
      * (ADR-0321).
      */
     "standing"?: Standing;
+
+    /**
+     * Outside is the request from outside that started the automation
+     * this message is the firing of (ADR-0428), empty for none. It is
+     * material and never the owner's words, which Body holds alone.
+     */
+    "outside"?: string;
+
+    /**
+     * OutsideCut says the request was longer than Outside holds.
+     */
+    "outsideCut"?: boolean;
 
     /**
      * Files lists what the message carries: name, type and size of each
@@ -296,6 +399,12 @@ export interface Mail {
  */
 export interface Message {
     /**
+     * Card is the card this message answers, and CardNote garam's line on
+     * it, which the bot's input alone carries.
+     */
+    "Card": string;
+
+    /**
      * ID is also the identifier of the message's task, where it has one.
      */
     "id": string;
@@ -315,6 +424,13 @@ export interface Message {
      */
     "repliedTo": string;
     "sentAt": string;
+
+    /**
+     * Quoted is the message RepliedTo names, as a chat on a platform
+     * gives it with the reply, so that one page of the chat needs no
+     * other. A message the hub keeps has none: its chat is read whole.
+     */
+    "quoted"?: Quoted | null;
     "state": State;
 
     /**
@@ -325,6 +441,18 @@ export interface Message {
      * (ADR-0321).
      */
     "standing"?: Standing;
+
+    /**
+     * Outside is the request from outside that started the automation
+     * this message is the firing of (ADR-0428), empty for none. It is
+     * material and never the owner's words, which Body holds alone.
+     */
+    "outside"?: string;
+
+    /**
+     * OutsideCut says the request was longer than Outside holds.
+     */
+    "outsideCut"?: boolean;
 
     /**
      * Files lists what the message carries: name, type and size of each
@@ -349,6 +477,27 @@ export interface Offer {
     "bot": string;
     "name": string;
     "soul": string;
+}
+
+/**
+ * Quoted is the message a reply answers, as ChatQuote of the browser
+ * API has it.
+ */
+export interface Quoted {
+    "sender": string;
+    "body": string;
+
+    /**
+     * Again says the reply says this message's words again, and quotes
+     * what it quoted.
+     */
+    "again": boolean;
+
+    /**
+     * Quoted is what the message said again quotes, nil where it quotes
+     * nothing.
+     */
+    "quoted"?: Said | null;
 }
 
 /**
@@ -380,6 +529,14 @@ export enum RequestState {
     RequestGranted = "granted",
     RequestRefused = "refused",
 };
+
+/**
+ * Said is who wrote a quoted message and how it starts.
+ */
+export interface Said {
+    "sender": string;
+    "body": string;
+}
 
 /**
  * Standing is the mark the message server puts on a message it hands
@@ -421,6 +578,46 @@ export enum State {
     StateHeld = "held",
     StateRefused = "refused",
 };
+
+/**
+ * Step is one step of a work, in the words of the bot's daemon.
+ */
+export interface Step {
+    "id": string;
+
+    /**
+     * Parent is the step of the subagent this one is of, empty for none.
+     */
+    "parent"?: string;
+    "name"?: string;
+    "tool"?: string;
+
+    /**
+     * Server says the tool is a tool server's.
+     */
+    "server"?: boolean;
+    "kind"?: string;
+    "label"?: string;
+    "title"?: string;
+    "subject"?: string;
+    "command"?: string;
+
+    /**
+     * State is running, done, failed or cancelled, and may be one this
+     * hub does not know.
+     */
+    "state": string;
+    "output"?: string;
+
+    /**
+     * OutputCut is the output's size before it was cut to its beginning
+     * and end; with no Output, one that is no longer kept.
+     */
+    "outputCut"?: Cut | null;
+    "exitCode"?: number | null;
+    "startedAt": string;
+    "endedAt"?: string | null;
+}
 
 /**
  * TaskState says how far a bot's task has come.
@@ -465,3 +662,73 @@ export interface Upload {
      */
     "data": string | null;
 }
+
+/**
+ * Work is one work of a bot.
+ */
+export interface Work {
+    /**
+     * Message is the message the bot does it for.
+     */
+    "message": string;
+    "bot": string;
+
+    /**
+     * Name is what the bot named it, empty for none, and Done and Total
+     * how many of its parts are done of how many, where the bot said.
+     */
+    "name": string;
+    "done"?: number | null;
+    "total"?: number | null;
+    "state": WorkState;
+    "startedAt"?: string | null;
+    "endedAt"?: string | null;
+
+    /**
+     * NewsAt is when the bot's daemon last heard of anything the work
+     * did, none where it says none.
+     */
+    "newsAt"?: string | null;
+
+    /**
+     * Steps counts every step the work had, those no longer kept among
+     * them.
+     */
+    "steps": number;
+
+    /**
+     * StopFailure is the code of why a stop kept for later was refused
+     * once it was sent, empty for none.
+     */
+    "stopFailure"?: string;
+}
+
+/**
+ * WorkState says how a work stands.
+ */
+export enum WorkState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The states of a work.
+     *
+     * WorkWaiting has not begun: its bot is busy, or cannot run it yet.
+     */
+    WorkWaiting = "waiting",
+    WorkRunning = "running",
+    WorkDone = "done",
+    WorkFailed = "failed",
+
+    /**
+     * WorkStopping is one the owner asked to stop that has not ended.
+     */
+    WorkStopping = "stopping",
+
+    /**
+     * WorkStopped is one the owner stopped.
+     */
+    WorkStopped = "stopped",
+};

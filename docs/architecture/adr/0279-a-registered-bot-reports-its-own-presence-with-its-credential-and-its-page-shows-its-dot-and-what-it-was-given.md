@@ -1,6 +1,8 @@
 # ADR 0279: A registered bot reports its own presence with its credential, and its page shows its dot and what it was given
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0374](./0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
+> (the desktop's calls as the bot carry a delegated token, and it keeps no credential)
 > Date: 2026-12-13
 
 Drafted for #2853, a follow-up of #2820. It completes

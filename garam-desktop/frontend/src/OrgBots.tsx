@@ -1,42 +1,32 @@
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-} from "@garam/design/ui/alert-dialog";
+import { BOT_STATUS } from "@garam/design/lib/bot-status";
+import { useHeld } from "@garam/design/hooks/use-held";
 import { Button } from "@garam/design/ui/button";
-import { Input } from "@garam/design/ui/input";
-import { type FormEvent, useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { BotScreen } from "./BotScreen";
+import { EmptyPane } from "@garam/design/components/empty-pane";
+import { declaredAI, useAIWords } from "./botAI";
+import { BotProfile, ClusterProfile, RegistrationProfile } from "./BotProfile";
+import { OfferForm, RegistrationCard, stateWord } from "./BotRegistration";
+import { type BotRow, BotTable } from "./BotTable";
 import { BotUsage } from "./BotUsage";
-import { HubAvatar } from "./HubAvatar";
-import { WorkspaceKindChoice } from "./WorkspaceKindChoice";
-import { useT } from "./i18n";
-import { InColumn } from "./ListColumn";
-import { message } from "./message";
+import { availabilityState, type PlacedState, TONE_DOT } from "./placedState";
+import { Dot } from "./Dot";
+import { useFormat, useT } from "./i18n";
+import { RowsLoading } from "./Loading";
+import { BringSeat, runsElsewhere } from "./SeatBring";
 import type { Bot, Core } from "./place";
-import { type Registration, RegistrationState } from "./registeredBots";
+import {
+  type Registration,
+  RegistrationState,
+  type SeatView,
+} from "./registeredBots";
+import { botStateWord, clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
-import { useRead } from "./useRead";
 import { usePolled } from "./usePolled";
+import { useRead } from "./useRead";
+import { useSeatList } from "./Teams";
 
-// The bots an organization has with this PC: the registered bots it
-// lists and the offers that wait for an administrator (ADR-0251,
-// ADR-0258). Only the owner starts a registration: the organization
-// asks for none (ADR-0335). Offering a bot is the header's action. An
-// active registration's detail holds the bot's own screen, the one the
-// You space shows (ADR-0273): its chat, its work and its settings.
-export function OrgBots({
-  core,
-  org,
-  offering,
-  setOffering,
-  bots,
-  botsChanged,
-  paused,
-}: {
+type OrgBotsProps = {
   core: Core;
   org: { id: string; name: string };
   offering: boolean;
@@ -48,448 +38,370 @@ export function OrgBots({
   botsChanged: () => void;
   // A bot was paused: the shell offers to take it back.
   paused: (done: Undoable) => void;
-}) {
+  // Opens the chat with a bot, by the id it is chatted with by.
+  chat: (bot: string) => void;
+  // A bot to show, by its GRN: a new object each time.
+  opened?: { id: string };
+  // The bot asked for is shown, and is not to be shown again when the
+  // list is next opened.
+  onOpened?: () => void;
+};
+
+// An organization's Bots (ADR-0365): the bots of this PC, each with its
+// registration in the organization where it has one (ADR-0251,
+// ADR-0258), the requests that wait for an administrator, and the bots
+// the organization placed on its clusters that the person may chat with
+// (ADR-0303), in one list that says where each runs. A bot opens in its
+// profile, where a bot of this PC is registered; its chat is in Chat.
+// Only the owner starts a registration: the organization asks for none
+// (ADR-0335). Offering a bot is also the menu row's action.
+export function OrgBots(props: OrgBotsProps) {
+  // Another organization is another list: nothing chosen or picked in
+  // one carries to the next.
+  return <Bots key={props.org.id} {...props} />;
+}
+
+function Bots({
+  core,
+  org,
+  offering,
+  setOffering,
+  bots,
+  botsChanged,
+  paused,
+  chat,
+  opened,
+  onOpened,
+}: OrgBotsProps) {
   const t = useT();
+  const format = useFormat();
+  const words = useAIWords(core);
+  // The bot a row asked to delete, until its profile has heard it.
+  const [removing, setRemoving] = useState<string>();
   const read = useCallback(async () => {
     // What the organization last answered, then what is there to read.
     await core.refreshRegistrations().catch(() => {});
     return await core.registrations();
   }, [core]);
   const { data, failure, refresh } = usePolled(read);
-  const [selected, setSelected] = useState<string>();
+  const readPlaced = useCallback(async () => {
+    const list = await core.chatBots(org.id);
+    return await Promise.all(
+      list.map(async (bot) => ({
+        bot,
+        // A state garam did not answer is one not checked, as the
+        // console says it.
+        state: await core
+          .chatBotAvailability(bot)
+          .then(availabilityState, (): PlacedState => "notChecked"),
+      })),
+    );
+  }, [core, org.id]);
+  const placed = useRead(readPlaced);
+  const readSeats = useCallback(() => core.seats(), [core]);
+  const seats = usePolled(readSeats);
+  const elsewhere = (seats.data ?? []).filter(
+    (s) => s.organization === org.id && runsElsewhere(s),
+  );
+  const slugOf = (seat: SeatView) => seat.slug || `reg-${seat.id}`;
+  const seatList = useSeatList();
+  const [chosen, setChosen] = useHeld<string | undefined>(
+    { org: org.id, screen: "bots", id: "open" },
+    undefined,
+  );
+  // The bot asked for by another screen, chosen once it is read.
+  const answered = useRef<{ id: string }>(undefined);
+  // The bot whose profile offers it to the organization.
+  const [registering, setRegistering] = useState<string>();
   const here = (data ?? []).filter(
     (r) =>
       r.organization === org.id && r.state !== RegistrationState.StateEnded,
   );
-  const active = here.filter((r) => r.state === RegistrationState.StateActive);
-  const waiting = here.filter((r) => r.state !== RegistrationState.StateActive);
-  const chosen = offering
-    ? undefined
-    : (here.find((r) => r.id === selected) ?? here[0]);
+  // A registration is a bot's once the organization accepted it. One
+  // with no bot of this PC is a request that waits, or one whose bot
+  // left the PC.
+  const registrationOf = (bot: string) => here.find((r) => r.bot === bot);
+  const withoutBot = here.filter(
+    (r) => !bots?.some((bot) => bot.name === r.bot),
+  );
   // The bots registrations made: not the owner's to offer.
   const taken = (data ?? []).map((r) => r.bot).filter(Boolean);
-  const choose = (id: string) => {
-    setOffering(false);
-    setSelected(id);
+  // Those this PC lists neither a bot nor a registration of.
+  const away = elsewhere.filter(
+    (s) =>
+      !bots?.some((bot) => bot.name === s.bot) &&
+      !withoutBot.some((r) => r.slug === slugOf(s)),
+  );
+  const moveHere = (seat: SeatView | undefined) =>
+    seat && (
+      <BringSeat
+        core={core}
+        seat={seat}
+        kept={!!bots?.some((bot) => bot.name === seat.bot)}
+        moved={() => {
+          seats.refresh();
+          done();
+        }}
+      />
+    );
+  // How many of the organization's skills wait to be accepted for the
+  // bot in its seat (ADR-0429); the Inbox is where they are read.
+  const waitingSkills = (bot: string) => {
+    const count = (seats.data ?? []).find(
+      (s) => s.organization === org.id && s.bot === bot,
+    )?.skillsWaiting;
+    return count ? (
+      <p className="text-sm">{t("skills.inbox", { count: String(count) })}</p>
+    ) : null;
   };
   const done = () => {
     refresh();
     botsChanged();
   };
-  // An active registration of a bot this PC holds is shown with the
-  // bot's screen under it.
-  const embedded =
-    !offering && chosen?.state === RegistrationState.StateActive
-      ? chosen.bot
-      : "";
-  const top = (
-    <>
-      <BotUsage core={core} org={org.id} />
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          {t("orgBots.readFailed", { reason: failure })}
-        </p>
-      )}
-    </>
-  );
-  return (
-    <div className="flex min-h-0 flex-1">
-      <InColumn>
-        <nav
-          aria-label={t("orgBots.list", { name: org.name })}
-          className="flex shrink-0 flex-col gap-3"
+  const rows: BotRow[] = [
+    ...(bots ?? []).map((bot): BotRow => {
+      const { kind } = stateOf(bot, t, (at) => clock(at, format.time));
+      return {
+        id: bot.name,
+        name: bot.name,
+        avatar: bot.name,
+        word: botStateWord(kind, t),
+        dot: <Dot kind={kind} />,
+        ai: words(declaredAI(bot), "column"),
+        bot,
+      };
+    }),
+    ...withoutBot.map((r): BotRow => ({
+      id: r.id,
+      name: r.name,
+      avatar: r.slug,
+      word: t(stateWord(r.state)),
+      dot: <Dot kind="notReady" />,
+      ai: words(r.ai, "column"),
+    })),
+    ...away.map((s): BotRow => ({
+      id: `seat:${s.id}`,
+      name: (s.accepted ?? s.terms).name,
+      avatar: slugOf(s),
+      word: t("seat.away"),
+      dot: <Dot kind="notReady" />,
+      ai: "",
+    })),
+    ...(placed.data ?? []).map(({ bot, state }): BotRow => ({
+      id: bot.grn,
+      name: bot.name,
+      avatar: bot.grn,
+      word: t(`orgBots.state.${state}`),
+      dot: (
+        <span
+          aria-hidden
+          className={`size-2.5 shrink-0 rounded-full ${state === "notChecked" ? TONE_DOT.neutral : TONE_DOT[BOT_STATUS[state].tone]}`}
+        />
+      ),
+      ai: words(bot.ai, "column"),
+      where: bot.instanceName,
+    })),
+  ];
+  useEffect(() => {
+    if (!opened || answered.current === opened) return;
+    const slug = opened.id.split("/").pop();
+    const registration = data?.find(
+      (r) => r.organization === org.id && r.slug === slug,
+    );
+    const id = placed.data?.some(({ bot }) => bot.grn === opened.id)
+      ? opened.id
+      : registration &&
+        (bots?.some((bot) => bot.name === registration.bot)
+          ? registration.bot
+          : registration.id);
+    if (!id) return;
+    answered.current = opened;
+    setChosen(id);
+    onOpened?.();
+  }, [opened, onOpened, data, placed.data, bots, org.id]);
+  const close = () => setChosen(undefined);
+  const profile = () => {
+    const bot = bots?.find((one) => one.name === chosen);
+    if (bot) {
+      const registration = registrationOf(bot.name);
+      return (
+        <BotProfile
+          key={bot.name}
+          core={core}
+          name={bot.name}
+          bot={bot}
+          now={Date.now()}
+          changed={botsChanged}
+          paused={paused}
+          close={close}
+          chat={() => chat(bot.name)}
+          removing={removing === bot.name}
+          asked={() => setRemoving(undefined)}
         >
-          <Group
-            title={t("orgBots.active", { name: org.name })}
-            rows={active.map(row)}
-            chosen={chosen?.id}
-            choose={choose}
-          />
-          <Group
-            title={t("orgBots.waiting")}
-            rows={waiting.map(row)}
-            chosen={chosen?.id}
-            choose={choose}
-          />
-          {here.length === 0 && (
-            <p className="px-2 text-sm text-muted-foreground">
-              {t("orgBots.none")}
-            </p>
-          )}
-        </nav>
-      </InColumn>
-      {chosen && embedded ? (
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex shrink-0 flex-col gap-3 border-b px-6 py-3">
-            {top}
-            <Card
-              key={chosen.id}
+          {moveHere(elsewhere.find((s) => s.bot === bot.name))}
+          {waitingSkills(bot.name)}
+          <h3 className="text-sm font-semibold">{org.name}</h3>
+          {registration ? (
+            <RegistrationCard
               core={core}
               org={org}
-              registration={chosen}
+              registration={registration}
+              here
               changed={done}
-              embedded
             />
-          </div>
-          <BotScreen
-            key={embedded}
-            name={embedded}
-            bot={bots?.find((bot) => bot.name === embedded)}
-            now={Date.now()}
-            core={core}
-            changed={botsChanged}
-            paused={paused}
-          />
-        </div>
-      ) : (
-        <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
-          {top}
-          {offering ? (
+          ) : registering === bot.name ? (
             <OfferForm
               core={core}
               org={org}
               taken={taken}
-              close={() => setOffering(false)}
-              sent={(r) => {
+              bot={bot.name}
+              close={() => setRegistering(undefined)}
+              sent={(r: Registration) => {
                 done();
-                setOffering(false);
-                setSelected(r.id);
+                setRegistering(undefined);
+                setChosen(r.id);
               }}
             />
-          ) : chosen ? (
-            <Card
-              key={chosen.id}
-              core={core}
-              org={org}
-              registration={chosen}
-              changed={done}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">{t("orgBots.none")}</p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-type Row = {
-  id: string;
-  name: string;
-  avatar: string;
-  word: ReturnType<typeof stateWord>;
-};
-
-const row = (r: Registration): Row => ({
-  id: r.id,
-  name: r.name,
-  avatar: r.bot || r.slug,
-  word: stateWord(r.state),
-});
-
-function Group({
-  title,
-  rows,
-  chosen,
-  choose,
-}: {
-  title: string;
-  rows: Row[];
-  chosen?: string;
-  choose: (id: string) => void;
-}) {
-  const t = useT();
-  if (!rows.length) return null;
-  return (
-    <section className="flex flex-col gap-0.5">
-      <h3 className="px-2 text-xs font-semibold text-muted-foreground">
-        {title}
-      </h3>
-      <ul className="flex flex-col gap-0.5">
-        {rows.map((r) => (
-          <li key={r.id}>
-            <button
-              type="button"
-              onClick={() => choose(r.id)}
-              aria-current={r.id === chosen || undefined}
-              className={`flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${r.id === chosen ? "bg-muted" : ""}`}
-            >
-              <HubAvatar id={r.avatar} size={28} />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                {r.name}
-              </span>
-              <span className="text-xs text-muted-foreground">{t(r.word)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-const stateWord = (state: RegistrationState) =>
-  state === RegistrationState.StateRequested
-    ? "orgBots.state.requested"
-    : state === RegistrationState.StateActive
-      ? "orgBots.state.active"
-      : "orgBots.state.ended";
-
-// One registration: where it stands, and what its owner can do with it.
-function Card({
-  core,
-  org,
-  registration: r,
-  changed,
-  embedded = false,
-}: {
-  core: Core;
-  org: { id: string; name: string };
-  registration: Registration;
-  changed: () => void;
-  // The bot's own screen is under it, with the bot's name and state.
-  embedded?: boolean;
-}) {
-  const t = useT();
-  const [asking, setAsking] = useState(false);
-  const [failure, setFailure] = useState<string>();
-  const [working, setWorking] = useState(false);
-  const end = () => {
-    setWorking(true);
-    setFailure(undefined);
-    core.endRegistered(r.id).then(
-      () => {
-        setWorking(false);
-        setAsking(false);
-        changed();
-      },
-      (error: unknown) => {
-        setFailure(t("orgBots.endFailed", { reason: message(error, t) }));
-        setWorking(false);
-      },
-    );
-  };
-  return (
-    <section
-      className={
-        embedded ? "flex flex-col gap-2" : "flex max-w-xl flex-col gap-4"
-      }
-    >
-      {!embedded && (
-        <div className="flex items-center gap-3">
-          <HubAvatar id={r.bot || r.slug} size={40} />
-          <div className="min-w-0">
-            <h1 className="truncate text-xl font-bold">{r.name}</h1>
-            <p className="text-sm text-muted-foreground">
-              {t(stateWord(r.state))}
-            </p>
-          </div>
-        </div>
-      )}
-      {r.state === RegistrationState.StateRequested && (
-        <>
-          <p className="text-sm">
-            {t("orgBots.requested", { organization: org.name, name: r.name })}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            disabled={working}
-            onClick={end}
-          >
-            {t("orgBots.cancelRequest")}
-          </Button>
-        </>
-      )}
-      {r.state === RegistrationState.StateActive && (
-        <>
-          <dl
-            className={
-              embedded
-                ? "flex flex-wrap gap-x-6 gap-y-1 text-sm"
-                : "grid grid-cols-[8rem_1fr] gap-y-2 text-sm"
-            }
-          >
-            <div className={embedded ? "flex gap-2" : "contents"}>
-              <dt className="text-muted-foreground">
-                {t("orgBots.isolation")}
-              </dt>
-              <dd>
-                {r.isolation === "isolated"
-                  ? t("orgBots.isolated")
-                  : t("orgBots.onThisPc")}
-              </dd>
-            </div>
-            <div className={embedded ? "flex gap-2" : "contents"}>
-              <dt className="text-muted-foreground">{t("orgBots.key")}</dt>
-              <dd>
-                {r.credentialed
-                  ? t("orgBots.keyHeld")
-                  : t("orgBots.keyWaiting")}
-              </dd>
-            </div>
-          </dl>
-          <div className="flex gap-2">
+          ) : taken.includes(bot.name) ? null : (
             <Button
-              variant="outline"
               size="sm"
-              className={embedded ? "self-start" : undefined}
-              onClick={() => setAsking(true)}
+              variant="outline"
+              className="self-start"
+              onClick={() => setRegistering(bot.name)}
             >
-              {t("orgBots.end")}
+              {t("botProfile.register", { organization: org.name })}
             </Button>
-          </div>
-        </>
-      )}
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          {failure}
-        </p>
-      )}
-      {asking && (
-        <AlertDialog
-          open
-          onOpenChange={(open) => !open && !working && setAsking(false)}
-        >
-          <AlertDialogContent className="gap-3 p-6 data-[size=default]:max-w-lg data-[size=default]:sm:max-w-lg">
-            <AlertDialogTitle className="text-xl font-bold">
-              {t("orgBots.endAsk", { name: r.name })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("orgBots.endBody", { name: r.name, organization: org.name })}
-            </AlertDialogDescription>
-            <div className="flex justify-end gap-2">
-              <AlertDialogCancel disabled={working}>
-                {t("orgBots.cancel")}
-              </AlertDialogCancel>
-              <Button disabled={working} onClick={end}>
-                {t("orgBots.endConfirm")}
-              </Button>
-            </div>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
-    </section>
-  );
-}
-
-// The bots of this PC the owner may offer: not the ones a registration
-// made.
-const ownBots = (
-  bots: { name: string }[] | null | undefined,
-  taken: string[] = [],
-) => (bots ?? []).map((b) => b.name).filter((name) => !taken.includes(name));
-
-function BotSelect({
-  value,
-  names,
-  change,
-}: {
-  value: string;
-  names: string[];
-  change: (name: string) => void;
-}) {
-  return (
-    <select
-      value={value}
-      onChange={(event) => change(event.target.value)}
-      className="h-9 rounded-md border bg-background px-2 text-sm"
-    >
-      {names.map((name) => (
-        <option key={name} value={name}>
-          {name}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-// Offers one of the owner's bots to the organization, under a name the
-// organization will list it by.
-function OfferForm({
-  core,
-  org,
-  taken,
-  close,
-  sent,
-}: {
-  core: Core;
-  org: { id: string; name: string };
-  // Bots that registrations made: not the owner's to offer.
-  taken: string[];
-  close: () => void;
-  sent: (registration: Registration) => void;
-}) {
-  const t = useT();
-  const listing = useRead(core.listBots);
-  const mine = ownBots(listing.data?.bots, taken);
-  const [bot, setBot] = useState("");
-  const [name, setName] = useState<string>();
-  const [kind, setKind] = useState("");
-  const [working, setWorking] = useState(false);
-  const [failure, setFailure] = useState<string>();
-  const chosen = bot || mine[0] || "";
-  const called = name ?? chosen;
-  const send = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!chosen || !called.trim()) return;
-    setWorking(true);
-    setFailure(undefined);
-    try {
-      const soul = (await core.readBot(chosen)).settings.definition.soul;
-      sent(await core.offerBot(org.id, called.trim(), soul, kind));
-    } catch (error) {
-      setFailure(t("offer.failed", { reason: message(error, t) }));
-      setWorking(false);
+          )}
+        </BotProfile>
+      );
     }
-  };
-  return (
-    <form onSubmit={send} className="flex max-w-xl flex-col gap-4">
-      <h1 className="text-xl font-bold">
-        {t("offer.title", { organization: org.name })}
-      </h1>
-      {listing.data && mine.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("offer.noBot")}</p>
-      ) : (
-        <>
-          <label className="flex flex-col gap-1 text-sm">
-            {t("offer.bot")}
-            <BotSelect
-              value={chosen}
-              names={mine}
-              change={(next) => {
-                setBot(next);
-                setName(undefined);
-              }}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {t("offer.name")}
-            <Input
-              value={called}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          <WorkspaceKindChoice core={core} value={kind} change={setKind} />
-        </>
-      )}
-      <div className="flex gap-2">
-        <Button
-          type="submit"
-          size="sm"
-          disabled={working || !chosen || !called.trim()}
+    const request = withoutBot.find((r) => r.id === chosen);
+    if (request) {
+      return (
+        <RegistrationProfile
+          key={request.id}
+          name={request.name}
+          avatar={request.slug}
+          state={t(stateWord(request.state))}
+          ai={words(request.ai)}
+          close={close}
         >
-          {t("offer.send")}
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={close}>
-          {t("orgBots.cancel")}
-        </Button>
-      </div>
-      {failure && (
+          {request.bot && (
+            <p className="text-sm text-muted-foreground">
+              {t("botScreen.gone")}
+            </p>
+          )}
+          {moveHere(elsewhere.find((s) => slugOf(s) === request.slug))}
+          <RegistrationCard
+            core={core}
+            org={org}
+            registration={request}
+            here={false}
+            changed={done}
+          />
+        </RegistrationProfile>
+      );
+    }
+    const seat = away.find((s) => `seat:${s.id}` === chosen);
+    if (seat) {
+      return (
+        <RegistrationProfile
+          key={seat.id}
+          name={(seat.accepted ?? seat.terms).name}
+          avatar={slugOf(seat)}
+          state={t("seat.away")}
+          ai=""
+          close={close}
+        >
+          {moveHere(seat)}
+        </RegistrationProfile>
+      );
+    }
+    const cluster = placed.data?.find((one) => one.bot.grn === chosen)?.bot;
+    if (cluster) {
+      return (
+        <ClusterProfile
+          key={cluster.grn}
+          core={core}
+          bot={cluster}
+          close={close}
+          chat={() => chat(cluster.grn)}
+        />
+      );
+    }
+    return null;
+  };
+  const above = (
+    <>
+      {seatList}
+      {!!seats.failure && (
         <p role="alert" className="text-xs text-danger">
-          {failure}
+          {t("seat.away.unread")}
         </p>
       )}
-    </form>
+      <BotUsage core={core} org={org.id} />
+      {/* One line, for the first read that failed; what the other
+          read is listed. */}
+      {failure ? (
+        <p role="alert" className="text-xs text-danger">
+          {t("orgBots.readFailed", { reason: failure })}
+        </p>
+      ) : (
+        placed.failure && (
+          <p role="alert" className="text-xs text-danger">
+            {t("orgBots.clusterFailed", { reason: placed.failure })}
+          </p>
+        )
+      )}
+      {offering && (
+        <OfferForm
+          core={core}
+          org={org}
+          taken={taken}
+          close={() => setOffering(false)}
+          sent={(r) => {
+            done();
+            setOffering(false);
+            setChosen(r.id);
+          }}
+        />
+      )}
+    </>
+  );
+  // Until both reads answer, the list is not yet known.
+  const reading = (!data && !failure) || (!placed.data && !placed.failure);
+  if (reading || (!rows.length && !offering)) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-8 py-7">
+        {above}
+        {reading ? (
+          <RowsLoading />
+        ) : (
+          !failure && !placed.failure && <EmptyPane line={t("orgBots.none")} />
+        )}
+      </div>
+    );
+  }
+  return (
+    <BotTable
+      title={t("orgBots.list", { name: org.name })}
+      rows={rows}
+      chosen={chosen}
+      held={{ org: org.id, screen: "bots" }}
+      choose={(id) => {
+        setOffering(false);
+        setChosen(id);
+      }}
+      core={core}
+      changed={botsChanged}
+      above={above}
+      remove={(bot) => {
+        setRemoving(bot.name);
+        setOffering(false);
+        setChosen(bot.name);
+      }}
+    >
+      {profile()}
+    </BotTable>
   );
 }

@@ -3,7 +3,10 @@ package app
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
@@ -46,6 +49,9 @@ type fakeMaterial struct {
 func (f fakeMaterial) Organizations(context.Context, string) ([]string, error) { return f.got, nil }
 
 func TestBotStatusIsolation_ReadsTheKindTheBotNamesOrTheDefault(t *testing.T) {
+	// The cases are of a PC whose daemon does not answer; the PC that
+	// runs the test may have one that does.
+	t.Setenv(v1alpha1.SocketEnv, filepath.Join(t.TempDir(), "absent.sock"))
 	cases := []struct {
 		name          string
 		own, fallback participant.WorkspaceKind
@@ -108,7 +114,7 @@ func TestBotStatusMixed_CountsTheOrganizationsOfMailChatAndDocumentsWithThoseOfO
 }
 
 func TestBotStatusMixed_ReadsNoOrdersOfABotThatIsNoOrganizations(t *testing.T) {
-	for _, err := range []error{registeredbot.ErrNotRegistered, registeredbot.ErrNoCredential} {
+	for _, err := range []error{registeredbot.ErrNotRegistered} {
 		s := NewBotStatusService(nil, nil, fakeOrders{err: err}, fakeMaterial{got: []string{"b"}})
 		got, mixedErr := s.Mixed(context.Background(), "ada")
 		if mixedErr != nil || got.Count != 1 || got.Mixed {

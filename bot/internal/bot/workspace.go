@@ -42,9 +42,6 @@ const ModelKeyPath = access.TokenDir + "model/key"
 // ToolTokenPath is the workspace's token file of the tool named tool (interface 2's TOOL-1).
 func ToolTokenPath(tool string) string { return access.TokenDir + "tools/" + tool + "/token" }
 
-// ServiceTokenPath is the workspace's token file of the service named service (interface 2's SVC-1).
-func ServiceTokenPath(service string) string { return agent.ServiceTokenDir + service + "/token" }
-
 // ToolTrustPath is the workspace's file of the roots the tool proxy's certificate is verified against
 // for the tool named tool, where the place gives that tool's trust (interface 7's TRUST-2).
 func ToolTrustPath(tool string) string { return access.TokenDir + "tools/" + tool + "/trust.pem" }
@@ -76,12 +73,11 @@ type WorkspaceConfig struct {
 	Key *ecdsa.PrivateKey
 	// Services are the services the Bot's declaration names in permissions.services.
 	Services []v1alpha1.ServicePermission
-	// Identity exchanges the bot's controller token for each service's token. Nil, the Bot runs under
-	// no controller binding, and every service is held unavailable.
-	Identity ServiceExchanger
 	Now      func() time.Time
 	// Sleep waits d, or until ctx ends, and answers ctx's error then. Time's own where nil.
 	Sleep func(ctx context.Context, d time.Duration) error
+	// Wake ends the wait after a refusal waiting_for_gateway (interface 9's ASSIGN-4). Nil, none is ended.
+	Wake *Wake
 }
 
 // Workspace drives the Bot's workspace at its place's connector through interface 7: it acquires it
@@ -110,17 +106,14 @@ type Workspace struct {
 	// answer was lost, carries.
 	adapter string
 	writing string
+	// issued are the session's tokens of the last write.
+	issued []string
 	// rewriteDue is a Rewrite the wait took and the next pass has not yet answered.
 	rewriteDue bool
 	answer     access.Workspace
 	// ready is set once the session's tokens are written after the latest acquire.
 	ready  bool
 	status WorkspaceStatus
-	// held names, for each service no session presents, the reason (interface 1's SVC-2).
-	held map[string]string
-
-	// serviceRetry is the wait before a failed exchange is made again. Run's goroutine alone holds it.
-	serviceRetry backoff
 }
 
 // WorkspaceStatus is what the status file says of the workspace: its phase and reason as the connector
@@ -133,9 +126,11 @@ type WorkspaceStatus struct {
 	Reason            string          `json:"reason,omitempty"`
 	WaitingForGateway bool            `json:"waitingForGateway,omitempty"`
 	MachineLimited    bool            `json:"machineLimited,omitempty"`
-	TokensWrittenAt   time.Time       `json:"tokensWrittenAt,omitzero"`
-	Refusal           string          `json:"refusal,omitempty"`
-	Services          []ServiceStatus `json:"services,omitempty"`
+	// ServicesUnavailable names the services the Bot declares that the place reaches by no route of its
+	// egress gateway, so the workspace holds no token for them and no file is written (bot ADR 0108).
+	ServicesUnavailable []string  `json:"servicesUnavailable,omitempty"`
+	TokensWrittenAt     time.Time `json:"tokensWrittenAt,omitzero"`
+	Refusal             string    `json:"refusal,omitempty"`
 }
 
 // NewWorkspace returns a Workspace reaching the connector under cfg.
@@ -154,9 +149,7 @@ func NewWorkspace(cfg WorkspaceConfig) (*Workspace, error) {
 		trust: placeTrust{file: cfg.TrustFile}, reacquire: make(chan struct{}, 1),
 		rewrite: make(chan struct{}, 1),
 		status:  WorkspaceStatus{Attachment: cfg.Attachment},
-		held:    map[string]string{},
 	}
-	w.holdServices()
 	return w, nil
 }
 
@@ -176,7 +169,6 @@ func (w *Workspace) Status() WorkspaceStatus {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	status := w.status
-	status.Services = slices.Clone(status.Services)
 	return status
 }
 
@@ -207,11 +199,15 @@ func (w *Workspace) Rewrite() {
 
 // Run acquires the workspace and keeps its tokens written until ctx ends. A failure leaves it running:
 // report receives it, and it is retried after a back-off from 1 second, doubling to 60, or after the
-// Retry-After the connector answers (REN-1). A 401 waits as AUTH-2 says, before the next request.
+// Retry-After the connector answers (REN-1). A 401 waits as AUTH-2 says, before the next request. The
+// wait after a refusal waiting_for_gateway ends as the Bot's login comes back, and the back-off begins
+// again (interface 9's ASSIGN-4).
 func (w *Workspace) Run(ctx context.Context, report func(error)) {
 	retry := backoff{}
 	acquired := false
 	for ctx.Err() == nil {
+		// Taken before the call, so a login that comes back while it is refused is not missed.
+		wake := w.cfg.Wake.next()
 		renewIn, err := w.pass(ctx, &acquired, report)
 		var refused *refusal7
 		isRefusal := errors.As(err, &refused)
@@ -243,10 +239,48 @@ func (w *Workspace) Run(ctx context.Context, report func(error)) {
 		if isRefusal && refused.Status == http.StatusUnauthorized {
 			continue // AUTH-2 waits before the next request.
 		}
-		if w.cfg.Sleep(ctx, retry.next(err)) != nil {
+		if !isRefusal || refused.Code != access.CodeWaitingForGateway {
+			wake = nil
+		}
+		woken, err := w.sleepUntil(ctx, retry.next(err), wake)
+		if err != nil {
 			return
 		}
+		if woken {
+			retry.reset()
+		}
 	}
+}
+
+// sleepUntil waits d, or until wake closes, and answers whether that ended it, and ctx's error where ctx
+// ended first.
+func (w *Workspace) sleepUntil(ctx context.Context, d time.Duration, wake <-chan struct{}) (woken bool, err error) {
+	if wake == nil {
+		return false, w.cfg.Sleep(ctx, d)
+	}
+	waitCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := make(chan struct{})
+	ended := make(chan bool, 1)
+	go func() {
+		select {
+		case <-wake:
+			cancel()
+			ended <- true
+		case <-stop:
+			// Both may have come.
+			select {
+			case <-wake:
+				ended <- true
+			default:
+				ended <- false
+			}
+		}
+	}()
+	_ = w.cfg.Sleep(waitCtx, d)
+	close(stop)
+
+	return <-ended, ctx.Err()
 }
 
 // pass acquires the workspace where it is not acquired, and writes a fresh adapter token after every
@@ -430,6 +464,7 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 	}
 	w.mu.Lock()
 	w.answer = space
+	w.status.ServicesUnavailable = unreached(w.cfg.Services, space.Services)
 	w.mu.Unlock()
 	// A workspace that names a model reaches it with the model's key, also at a PC, where an llm
 	// secret its Machine binds stands in for the owner's login (interface 12 LINK-6).
@@ -451,28 +486,35 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 	if tokens == nil {
 		stand = renewEvery
 	}
-	serviceFiles, serviceStand, serviceErr := w.exchangeServices(ctx)
-	if err := w.write(ctx, adapter, append(files, serviceFiles...)); err != nil {
+	w.mu.Lock()
+	w.issued = nil
+	if tokens != nil {
+		w.issued = []string{tokens.Model.Token}
+		for _, token := range tokens.Tools {
+			w.issued = append(w.issued, token.Token)
+		}
+	}
+	w.mu.Unlock()
+	if err := w.write(ctx, adapter, files); err != nil {
 		return 0, err
 	}
-	if serviceStand > 0 {
-		stand = min(stand, serviceStand)
+	return stand, nil
+}
+
+// unreached are the names of the declared services the place gives no placeholder: it reaches them by
+// no route of its egress gateway, as a Pod, host or container place does not, and the Bot's workspace
+// has no way to present them (bot ADR 0108). The Bot goes on without them rather than send a request
+// that fails with a 401.
+func unreached(declared []v1alpha1.ServicePermission, placeholders map[string]string) []string {
+	var names []string
+	for _, s := range declared {
+		if placeholders[s.Name] == "" {
+			names = append(names, s.Name)
+		}
 	}
-	if serviceErr == nil {
-		w.serviceRetry.reset()
-		return stand, nil
-	}
-	report(serviceErr)
-	// Nothing a retry changes: the endpoint is asked again with the next write.
-	if errors.Is(serviceErr, ErrEndpointRefused) {
-		return stand, nil
-	}
-	retry := w.serviceRetry.next(serviceErr)
-	var asked waitError
-	if errors.As(serviceErr, &asked) {
-		retry = min(max(retry, asked.after), lastWait)
-	}
-	return min(stand, retry), nil
+	slices.Sort(names)
+
+	return names
 }
 
 // sessionTokens makes the session tokens call for tools, and keeps whether the place's gateway is
@@ -859,4 +901,11 @@ func (w *Workspace) clients() (*http.Client, *tls.Config, error) {
 		}
 	}
 	return w.client, w.tlsConfig, nil
+}
+
+// Secrets are the tokens the workspace holds or is being written.
+func (w *Workspace) Secrets() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return append([]string{w.adapter, w.writing}, w.issued...)
 }

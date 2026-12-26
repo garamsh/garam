@@ -105,3 +105,11 @@ func TestEgressRules_LoginHostsAreReachedWhateverTheRules(t *testing.T) {
 	assert.False(t, r.loginHost("example.com"))
 	assert.False(t, egressRules{}.loginHost("api.anthropic.com"))
 }
+
+func TestConfigMounts_RefusesALinkAboveAnEntry(t *testing.T) {
+	host, other := t.TempDir(), t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(other, "config"), nil, 0o600))
+	require.NoError(t, os.Symlink(other, filepath.Join(host, ".git")))
+	_, _, err := configMounts(host, "/t", []string{".git/config"}, "", false)
+	assert.ErrorContains(t, err, "is a link", "the folder the link leads to would be in view")
+}

@@ -32,9 +32,12 @@ type serveConfig struct {
 	landlock   bool
 	writable   listFlag
 	socketDirs listFlag
+	noLinks    listFlag
 	egress     string
 	proxyPort  int
 	workdir    string
+	umask      string
+	inherit    int
 	entrypoint []string
 }
 
@@ -45,9 +48,12 @@ func parseServe(args []string) (serveConfig, error) {
 	flags.BoolVar(&cfg.landlock, "landlock", true, "confine the helper and what it starts with Landlock")
 	flags.Var(&cfg.writable, "writable", "a directory the workspace writes under, repeated for each; with --landlock, nothing else is written")
 	flags.Var(&cfg.socketDirs, "socket-dir", "a directory of the caller's sockets the workspace connects to, repeated for each (interface 3's SOCK-1)")
+	flags.Var(&cfg.noLinks, "no-links", "a directory that is refused unless the kernel follows no link in it, repeated for each")
 	flags.StringVar(&cfg.egress, "egress", "", "the egress proxy's socket; unset, nothing listens at the proxy port")
 	flags.IntVar(&cfg.proxyPort, "proxy-port", ProxyPort, "the loopback port the egress proxy is reached at")
 	flags.StringVar(&cfg.workdir, "workdir", "/workspace", "the directory commands run in")
+	flags.StringVar(&cfg.umask, "umask", "", "run stage: the octal file-creation mask the command starts with; unset, the one the helper has")
+	flags.IntVar(&cfg.inherit, "inherit-fds", 0, "run stage: how many descriptors from 3 up the command inherits, such as a browser's two pipes")
 	if err := flags.Parse(args); err != nil {
 		return cfg, err
 	}
@@ -63,13 +69,18 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := checkNoLinks(cfg.noLinks); err != nil {
+		return fmt.Errorf("serve: %w", err)
+	}
 	if cfg.landlock {
 		if err := confine(cfg.writable, cfg.egress, cfg.socketDirs); err != nil {
 			return fmt.Errorf("serve: confine: %w", err)
 		}
 	}
-	listener, err := net.FileListener(os.NewFile(ListenFD, "listener"))
-	if err != nil {
+	// The listener is a copy: no program of the workspace inherits the one the helper was given.
+	inherited := os.NewFile(ListenFD, "listener")
+	listener, err := net.FileListener(inherited)
+	if err := errors.Join(err, inherited.Close()); err != nil {
 		return fmt.Errorf("serve: the inherited listener: %w", err)
 	}
 	g := &helper{cfg: cfg, stopped: make(chan struct{})}

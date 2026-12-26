@@ -34,6 +34,7 @@ export type RefusalAnswer = {
 export type RefusalOperation =
   | "acceptInvitation"
   | "registerPassword"
+  | "requestEmailCode"
   | "decideDeviceCode"
   | "revokeSession"
   | "placeOrder";
@@ -78,6 +79,27 @@ const BY_OPERATION: Record<
     "409 failed_precondition": INVITATION_SPENT,
     "409 already_exists": "That username is taken. Choose another one.",
   },
+  requestEmailCode: {
+    "429 resource_exhausted":
+      "Too many codes were asked for. Wait a while and try again.",
+  },
+};
+
+/**
+ * What a reason reads as where the operation that asked needs other
+ * words than `BY_REASON`'s: mail that carries a code to sign up with is
+ * nobody's invitation.
+ */
+const REASON_BY_OPERATION: Partial<
+  Record<RefusalOperation, Record<string, string>>
+> = {
+  requestEmailCode: {
+    mail_failed: "The email couldn't be sent. Try again in a moment.",
+    mail_suppressed:
+      "garam cannot send mail to this address. Use another one, or contact garam.",
+    mail_unconfigured:
+      "This garam doesn't send email, so an account can't be made with an address here.",
+  },
 };
 
 /**
@@ -104,6 +126,7 @@ const GENERIC: Partial<Record<RefusalKey, string>> = {
   "404 not_found": REFUSAL_COPY.notFound,
   "409 already_exists": REFUSAL_COPY.alreadyExists,
   "429 resource_exhausted": REFUSAL_COPY.tooManyRequests,
+  "503 unavailable": REFUSAL_COPY.unreachable,
 };
 
 /** What a person reads when garam could not be reached at all. */
@@ -120,36 +143,84 @@ export function unmappedRefusalCopy(message: string): string {
  * instead.
  */
 const BY_REASON: Record<string, () => string> = {
+  account_absent: () =>
+    "No account uses this address. Enter a name to create one.",
+  account_closing: () =>
+    "This account is set to be deleted. Sign in and keep it to go on.",
+  account_erasing: () => "This account is being deleted.",
+  account_exists: () => "An account already uses this address.",
+  age_unconfirmed: () =>
+    "Confirm that you are 14 or older to create an account.",
   bot_not_connected: () =>
     "The cluster this bot runs on isn't connected to garam right now. It reconnects by itself; try again in a moment.",
   change_not_applied: () =>
     "Your change is saved but not yet in effect. Wait a moment and check again; don't repeat the request.",
   change_refused: () =>
     "Your change is saved but the policy service refused it, so it will not take effect on its own. Don't repeat the request; ask whoever runs garam to look at it.",
+  "chat.answered": () => "This was already answered.",
+  "chat.card_changed": () => "What this asks has changed. Look at it again.",
+  "chat.card_withdrawn": () => "The bot asked again and took this one back.",
+  code_rejected: () =>
+    "That code isn't right or is no longer good. Check it, or send another.",
+  email_required: () => "Sign up with an email address, Google or Apple.",
   invitation_accepted: () =>
     "This invitation has already been used. Ask an admin of the organization for a new one.",
   invitation_expired: () =>
     "This invitation has expired. Ask an admin of the organization to send you a new one.",
+  invitation_other_account: () =>
+    "This invitation was sent to a different email address than the one this account signs in with. Sign in with the account for that address to accept it.",
   key_issuance_unconfigured: () =>
     "This garam doesn't issue operator keys: its machine token URL isn't set. Whoever runs garam sets it.",
   last_owner: () =>
     "An organization keeps at least one owner. Make another member an owner first, or delete the organization.",
+  mail_failed: () =>
+    "The invitation email couldn't be sent, so no invitation was made. Try again, or create a link instead.",
+  mail_rate_limited: () =>
+    "This organization has sent as many invitation emails as it can for now. Try again in an hour, or create a link instead.",
+  mail_suppressed: () =>
+    "Email to this address bounced or was reported as spam, so garam doesn't send to it. Create a link instead.",
+  mail_unconfigured: () =>
+    "This garam doesn't send email. Copy the invitation link and send it yourself.",
+  "name.unseen": () => "The name has a character it can't hold.",
   no_model_route: () =>
     "Register a model route and its key on the cluster first. The bot reaches its model through them, so it isn't made without one.",
   preview_unconfigured: () =>
     "This garam doesn't serve previews of a bot's ports. Whoever runs garam sets it up.",
+  "order.maker_deleted": () =>
+    "The organization that made this was deleted, so nobody answers this order any more.",
+  "org.changed": () =>
+    "The organization's members, the organizations using its connectors or a cluster's connection changed meanwhile. Read what the deletion takes again.",
+  "org.clusters_busy": () =>
+    "The clusters are still removing the organization's bots and their storage. Delete it again in a moment.",
+  "org.deleting": () =>
+    "This organization is being deleted, so nobody joins it and nothing is added to it.",
   plugins_unsupported: () =>
     "This bot's cluster doesn't take workspace plugins yet: its definitions are older than interface 1 release 0.15.0, or garam can't tell which they are. Whoever runs the cluster upgrades them.",
+  sign_in_again: () => "Sign in again to do this.",
+  "skill.changed": () =>
+    "The skill or its page changed meanwhile. Read what's there now.",
+  "skill.exists": () => "This organization has that skill already.",
+  "skill.page_exists": () =>
+    "The skill's page is still there, or in the trash. Delete the page for good first.",
+  "skill.text": () =>
+    "The bots can't be given this text. Make sure it isn't empty or too long and has no hidden characters.",
+  "skill.too_many": () => "50 skills are on. Switch one off first.",
+  suspend_self: () =>
+    "You can't suspend yourself. Ask another owner or admin to do it.",
 };
 
 /** The reasons this file writes a sentence for. */
 export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
 
 /**
- * Documented reasons this file reads by status and kind on purpose.
- * None today; a code goes here, with why, rather than being missed.
+ * Documented reasons this file reads by status and kind on purpose; a
+ * code goes here, with why, rather than being missed. `chat.no_turn`
+ * and `chat.asked` refuse a bot's card, and no screen is told.
  */
-export const UNMAPPED_REASONS: readonly string[] = [];
+export const UNMAPPED_REASONS: readonly string[] = [
+  "chat.asked",
+  "chat.no_turn",
+];
 
 /** The sentence for a refusal garam answered with. */
 export function refusalCopy(
@@ -158,6 +229,15 @@ export function refusalCopy(
 ): string {
   // Own keys only: a reason is server text, and `constructor` is a key
   // every object answers.
+  const own =
+    operation === undefined ? undefined : REASON_BY_OPERATION[operation];
+  if (
+    own !== undefined &&
+    answer.reason !== undefined &&
+    Object.hasOwn(own, answer.reason)
+  ) {
+    return own[answer.reason];
+  }
   const byReason =
     answer.reason !== undefined && Object.hasOwn(BY_REASON, answer.reason)
       ? BY_REASON[answer.reason]

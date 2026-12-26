@@ -1,3 +1,4 @@
+import { forgetHeld, HeldFor } from "@garam/design/hooks/use-held";
 import {
   cleanup,
   fireEvent,
@@ -97,6 +98,15 @@ function show(over: Partial<StoreCore> = {}) {
   return core;
 }
 
+// What was typed is drawn only once the form is subscribed to what it
+// holds, and until then its button is off and a click on it does nothing.
+const enabled = (name: string) =>
+  waitFor(() =>
+    expect(
+      (screen.getByRole("button", { name }) as HTMLButtonElement).disabled,
+    ).toBe(false),
+  );
+
 test("shows each published product as a card and searches", async () => {
   const user = userEvent.setup();
   const core = show();
@@ -136,7 +146,7 @@ test("orders as an organization the person may order for", async () => {
   );
   expect(await screen.findByText("Thrown and glazed by hand.")).toBeTruthy();
   expect(
-    screen.getByText("Free for now · no payment in this version"),
+    screen.getByText("Free for now, no payment in this version"),
   ).toBeTruthy();
   await user.type(screen.getByLabelText("Title"), "Two mugs");
   expect(screen.getAllByRole("radio").map((chip) => chip.textContent)).toEqual([
@@ -148,11 +158,15 @@ test("orders as an organization the person may order for", async () => {
     screen.getByRole("radio", { name: "You" }).getAttribute("aria-checked"),
   ).toBe("true");
   await user.click(screen.getByRole("radio", { name: "Acme (organization)" }));
-  expect(
-    screen
-      .getByRole("radio", { name: "Acme (organization)" })
-      .getAttribute("aria-checked"),
-  ).toBe("true");
+  // A click that lands before the form is subscribed to what it holds is
+  // drawn only once it is.
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("radio", { name: "Acme (organization)" })
+        .getAttribute("aria-checked"),
+    ).toBe("true"),
+  );
   await user.click(screen.getByRole("button", { name: "Send order" }));
 
   await waitFor(() =>
@@ -176,6 +190,7 @@ test("orders in the person's own name without a subject", async () => {
     await screen.findByRole("button", { name: /Hand-made mug/ }),
   );
   await user.type(await screen.findByLabelText("Title"), "One mug");
+  await enabled("Send order");
   await user.click(screen.getByRole("button", { name: "Send order" }));
 
   await waitFor(() =>
@@ -223,6 +238,7 @@ test("says why an order was not sent and keeps the form", async () => {
     await screen.findByRole("button", { name: /Hand-made mug/ }),
   );
   await user.type(await screen.findByLabelText("Title"), "One mug");
+  await enabled("Send order");
   await user.click(screen.getByRole("button", { name: "Send order" }));
 
   expect((await screen.findByRole("alert")).textContent).toContain(
@@ -259,7 +275,11 @@ test("reads a delivered order: steps, result, conversation, and asks for changes
   // A delivered order cannot be withdrawn.
   expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Ask for changes" }));
-  await user.type(screen.getByLabelText("What should change?"), "Greener");
+  await user.type(
+    await screen.findByLabelText("What should change?"),
+    "Greener",
+  );
+  await enabled("Ask for changes");
   await user.click(screen.getByRole("button", { name: "Ask for changes" }));
   await waitFor(() => expect(asked).toHaveBeenCalledWith("o-1", "Greener"));
 });
@@ -286,6 +306,53 @@ test("writes to the maker and withdraws an open order after asking", async () =>
   const sure = screen.getByRole("group", { name: "Withdraw this order?" });
   await user.click(within(sure).getByRole("button", { name: "Withdraw" }));
   await waitFor(() => expect(withdrawn).toHaveBeenCalledWith("o-1"));
+});
+
+test("asks nothing about withdrawing as the order is come back to", async () => {
+  const core = {
+    ...stubShop,
+    myOrders: async () => [order({ state: "open" })],
+    myOrder: async () =>
+      detail({ state: "open", deliveredAt: null, result: "" }),
+  } as StoreCore;
+  const screenOf = (
+    <HeldFor account="sam">
+      <Store core={core} />
+    </HeldFor>
+  );
+  const first = render(screenOf);
+  fireEvent.click(await screen.findByText("Two mugs"));
+  fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
+  first.unmount();
+
+  render(screenOf);
+  await screen.findByRole("button", { name: "Withdraw" });
+  expect(screen.queryByRole("group")).toBeNull();
+  forgetHeld();
+});
+
+test("asks about withdrawing only the order it was asked on", async () => {
+  show({
+    myOrders: async () => [
+      order({ state: "open" }),
+      order({ id: "o-2", title: "A bowl", state: "open" }),
+    ],
+    myOrder: async (id) =>
+      detail({
+        id,
+        title: id === "o-1" ? "Two mugs" : "A bowl",
+        state: "open",
+        deliveredAt: null,
+        result: "",
+      }),
+  });
+  fireEvent.click(await screen.findByText("Two mugs"));
+  fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
+
+  fireEvent.click(screen.getByText("A bowl"));
+
+  await screen.findByRole("heading", { name: "A bowl" });
+  expect(screen.queryByRole("group")).toBeNull();
 });
 
 test("offers nothing on a withdrawn order", async () => {
@@ -358,7 +425,7 @@ test("shows how a product is made, how long it takes and who makes it", async ()
   expect(screen.getByText("Sketch")).toBeTruthy();
   expect(screen.getByText(/Glaze/)).toBeTruthy();
   expect(screen.getByText("Usually 2 days")).toBeTruthy();
-  expect(screen.getByText("3 products · 4 people · 2 bots")).toBeTruthy();
+  expect(screen.getByText("3 products, 4 people, 2 bots")).toBeTruthy();
 });
 
 test("sends the documents attached to an order", async () => {

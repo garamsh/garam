@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -38,12 +39,32 @@ var ErrUnsupported = errors.New("the daemon serves no release of the local API t
 var ErrDaemonOlder = errors.New("the daemon is older than this client")
 
 // ErrUnreachable is what a call's error wraps when the daemon's socket
-// does not answer.
-var ErrUnreachable = errors.New("reach the daemon")
+// does not answer. Its code lets the page word it.
+var ErrUnreachable = errorx.NewWithCode(errorx.KindUnavailable,
+	"place.unreachable", "reach the daemon", nil)
 
 // ErrNotAdmitted is what a call's error wraps when this account may not
 // use the daemon: the socket refuses it, or the daemon does (T-4).
-var ErrNotAdmitted = errors.New("this account is not admitted to the daemon")
+var ErrNotAdmitted = errorx.NewWithCode(errorx.KindPermissionDenied,
+	"place.not_admitted", "this account is not admitted to the daemon", nil)
+
+// unanswered is a request the socket did not answer, as cause. Its text
+// carries the system's reason alone, without the socket's path or the
+// request's address, since it reaches the page (ADR-0202 decision 2).
+type unanswered struct {
+	cause, err error
+}
+
+func (e unanswered) Error() string {
+	reason := e.err
+	var op *net.OpError
+	if errors.As(e.err, &op) && op.Err != nil {
+		reason = op.Err
+	}
+	return e.cause.Error() + ": " + reason.Error()
+}
+
+func (e unanswered) Unwrap() []error { return []error{e.cause, e.err} }
 
 // The refusals of a write a caller acts on (T-8).
 var (
@@ -96,6 +117,11 @@ type Client struct {
 	sleep Sleep
 	// guard orders the changes of one Bot within this process.
 	guard guard
+	// mayStart refuses a start of a Bot, and is nil where none does.
+	mayStart func(ctx context.Context, name string) error
+	// owed holds the Bots a change stopped and the guard kept from
+	// being started again.
+	owed sync.Map
 }
 
 // New returns a Client that waits between its attempts by sleep, or by
@@ -105,6 +131,12 @@ func New(sleep Sleep) *Client {
 		sleep = ClockSleep
 	}
 	return &Client{sleep: sleep}
+}
+
+// GuardStarts has every later Start ask may first, which refuses by its
+// error. It is set before the Client is shared.
+func (c *Client) GuardStarts(may func(ctx context.Context, name string) error) {
+	c.mayStart = may
 }
 
 // ClockSleep is the Sleep of the clock.
@@ -167,7 +199,7 @@ func sendBody(ctx context.Context, method, path string, query url.Values, header
 		if errors.Is(err, fs.ErrPermission) {
 			cause = ErrNotAdmitted
 		}
-		return answer{}, fmt.Errorf("%w at %s: %w", cause, socket, err)
+		return answer{}, unanswered{cause: cause, err: err}
 	}
 	defer func() { _ = response.Body.Close() }()
 	read, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
@@ -188,7 +220,8 @@ func (a answer) failure(method, path string) error {
 	err := fmt.Errorf("%s %s: %d %s: %s", method, path, a.status, body.Error, body.Message)
 	var cause error
 	switch body.Error {
-	case v1alpha1.ErrForbiddenPeer, v1alpha1.ErrToolForbidden, v1alpha1.ErrMemoryForbidden:
+	case v1alpha1.ErrForbiddenPeer, v1alpha1.ErrToolForbidden, v1alpha1.ErrMemoryForbidden, v1alpha1.ErrScreenForbidden,
+		v1alpha1.ErrFoldersForbidden, v1alpha1.ErrStepsForbidden:
 		cause = ErrNotAdmitted
 	case v1alpha1.ErrToolNotDeclared:
 		cause = ErrToolNotDeclared
@@ -202,6 +235,12 @@ func (a answer) failure(method, path string) error {
 		cause = ErrNotFound
 	case v1alpha1.ErrMessageHeld:
 		cause = ErrMessageHeld
+	case v1alpha1.ErrMessageNotDone:
+		cause = ErrMessageNotDone
+	case v1alpha1.ErrTrashUnavailable:
+		cause = ErrTrashUnavailable
+	case v1alpha1.ErrFolderMounted:
+		cause = ErrFolderMounted
 	case v1alpha1.ErrNoHome:
 		cause = ErrNoHome
 	case v1alpha1.ErrWorkspaceStopped:
@@ -210,6 +249,12 @@ func (a answer) failure(method, path string) error {
 		cause = ErrMemoryTooLarge
 	case v1alpha1.ErrMemoryChanged:
 		cause = ErrMemoryChanged
+	case v1alpha1.ErrScreenHeld:
+		cause = ErrScreenHeld
+	case v1alpha1.ErrScreenNotHeld:
+		cause = ErrScreenNotHeld
+	case v1alpha1.ErrBotBusy:
+		cause = ErrScreenBusy
 	case v1alpha1.ErrInvalidRequest, v1alpha1.ErrRequestTooLarge:
 		cause = ErrInvalid
 	default:
@@ -335,7 +380,34 @@ func (c *Client) Stop(ctx context.Context, name string, mode StopMode) (Bot, err
 // Start starts the Bot name, which also cancels a pending stop
 // (STOP-8), and answers it as the daemon then holds it.
 func (c *Client) Start(ctx context.Context, name string) (Bot, error) {
+	if c.mayStart != nil {
+		if err := c.mayStart(ctx, name); err != nil {
+			return Bot{}, err
+		}
+	}
 	return c.setStopped(ctx, reliesOn, name, "start", nil)
+}
+
+// startAgain is Start of a Bot a change stopped, which StartOwed makes
+// later where the guard refuses it now.
+func (c *Client) startAgain(ctx context.Context, name string) error {
+	if c.mayStart != nil {
+		if err := c.mayStart(ctx, name); err != nil {
+			c.owed.Store(name, true)
+			return err
+		}
+	}
+	_, err := c.setStopped(ctx, reliesOn, name, "start", nil)
+	return err
+}
+
+// StartOwed starts the Bot name where a change stopped it and could not
+// start it again. A Bot started or stopped since is left as it is.
+func (c *Client) StartOwed(ctx context.Context, name string) error {
+	if _, owed := c.owed.Load(name); !owed {
+		return nil
+	}
+	return c.startAgain(ctx, name)
 }
 
 // setStopped posts the verb of STOP-1 to the Bot name.
@@ -359,6 +431,7 @@ func (c *Client) setStopped(ctx context.Context, wanted, name, verb string, quer
 	if !ok {
 		return Bot{}, fmt.Errorf("the %s's answer holds no Bot", verb)
 	}
+	c.owed.Delete(name)
 	return bot, nil
 }
 
@@ -372,13 +445,13 @@ type Declaration struct {
 }
 
 // OfBot is the declaration of bot.
-func OfBot(bot declared.Bot) Declaration {
+func OfBot(bot v1alpha1.Bot) Declaration {
 	bot.TypeMeta = typeOf(v1alpha1.KindBot)
 	return Declaration{kind: v1alpha1.KindBot, name: bot.Name, object: bot}
 }
 
 // OfWorkspaceClass is the declaration of class.
-func OfWorkspaceClass(class declared.WorkspaceClass) Declaration {
+func OfWorkspaceClass(class v1alpha1.WorkspaceClass) Declaration {
 	class.TypeMeta = typeOf(v1alpha1.KindWorkspaceClass)
 	return Declaration{kind: v1alpha1.KindWorkspaceClass, name: class.Name, object: class}
 }
@@ -447,4 +520,9 @@ func (c *Client) Delete(ctx context.Context, owner, kind, name string) error {
 		return a.failure(http.MethodDelete, path)
 	}
 	return nil
+}
+
+// Wait waits d, or until ctx ends, as the client waits between two asks.
+func (c *Client) Wait(ctx context.Context, d time.Duration) error {
+	return c.sleep(ctx, d)
 }

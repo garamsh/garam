@@ -37,6 +37,7 @@ const (
 	offWatched     = "bots"
 	offWorkspaces  = "bot-workspaces"
 	offService     = "garam-connector"
+	trustName      = "garam-connector-trust"
 )
 
 // startAPIServer starts envtest with the chart's CRDs, points the connector's client configuration at
@@ -75,7 +76,7 @@ func startAPIServer(t *testing.T) kubernetes.Interface {
 		require.NoError(t, err)
 	}
 	_, err = kube.CoreV1().ConfigMaps(offRelease).Create(ctx, &corev1.ConfigMap{
-		Name: "garam-connector-trust",
+		Name: trustName,
 	}, metav1.CreateOptions{})
 	require.NoError(t, err)
 	_, err = kube.CoordinationV1().Leases(offWatched).Create(ctx, &coordinationv1.Lease{
@@ -88,8 +89,18 @@ func startAPIServer(t *testing.T) kubernetes.Interface {
 		Name: "default",
 	}, metav1.CreateOptions{})
 	require.NoError(t, err)
+	for _, name := range []string{pinsSecretOne, pinsSecretTwo} {
+		_, err := kube.CoreV1().Secrets(offRelease).Create(ctx, &corev1.Secret{Name: name}, metav1.CreateOptions{})
+		require.NoError(t, err)
+	}
 	return kube
 }
+
+// The Secrets the connector under test keeps its key pins in.
+const (
+	pinsSecretOne = "garam-connector-key-pins-0"
+	pinsSecretTwo = "garam-connector-key-pins-1"
+)
 
 // freeAddress is a loopback address no listener holds now.
 func freeAddress(t *testing.T) string {
@@ -107,7 +118,7 @@ func published(t *testing.T, kube kubernetes.Interface) *http.Client {
 	t.Helper()
 	var bundle string
 	require.Eventually(t, func() bool {
-		trust, err := kube.CoreV1().ConfigMaps(offRelease).Get(context.Background(), "garam-connector-trust",
+		trust, err := kube.CoreV1().ConfigMaps(offRelease).Get(context.Background(), trustName,
 			metav1.GetOptions{})
 		bundle = trust.Data[trustKey]
 		return err == nil && bundle != ""
@@ -144,9 +155,10 @@ func TestRun_ServesTheWorkspacesAndNoBotTokenWithGaramOff(t *testing.T) {
 		releaseNamespace: offRelease, releaseName: offReleaseName, watchNamespaces: offWatched,
 		rotationPeriod: time.Hour, identitySecret: "garam-connector-identity",
 		botTokenAddress: address, botTokenService: offService, botTokenAudience: bottoken.DefaultAudience,
-		trustConfigMap: "garam-connector-trust",
+		trustConfigMap: trustName, keyPinsSecrets: pinsSecretOne + "," + pinsSecretTwo,
 		workspaces: workspaceOptions{
-			namespace: offWorkspaces, audience: "garam-workspace",
+			defaultCPU: "1", defaultMemory: defaultSize, defaultDisk: defaultSize,
+			namespace: offWorkspaces, audience: workspaceAudience,
 			helperImage:       "registry.invalid/helper:1@sha256:" + sixtyFourZeros,
 			podEnforcesEgress: true, podEgressLLMURL: "https://gateway.invalid", podToolProxyURL: "https://tools.invalid",
 			maxDials: 8,
@@ -172,6 +184,12 @@ func TestRun_ServesTheWorkspacesAndNoBotTokenWithGaramOff(t *testing.T) {
 	// answered 404 as a path nothing serves.
 	status, _ = answered(t, client, http.MethodGet, base+access.WorkspacesPath+"main", "")
 	assert.Equal(t, http.StatusUnauthorized, status, "interface 7 is served")
+	for _, name := range []string{pinsSecretOne, pinsSecretTwo} {
+		require.Eventually(t, func() bool {
+			pins, err := kube.CoreV1().Secrets(offRelease).Get(context.Background(), name, metav1.GetOptions{})
+			return err == nil && len(pins.Data[tokenPinsKey]) > 0 && len(pins.Data[workspacePinsKey]) > 0
+		}, 10*time.Second, 20*time.Millisecond, "both interfaces begin their pins in %s at start", name)
+	}
 	account, err := kube.CoreV1().ServiceAccounts(offWorkspaces).Get(context.Background(), "default", metav1.GetOptions{})
 	require.NoError(t, err)
 	assert.Equal(t, ptr.To(false), account.AutomountServiceAccountToken, "the workspace namespace's default is unmounted")

@@ -1,10 +1,12 @@
+import { Toaster } from "@garam/design/ui/toast";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { Advanced } from "./Advanced";
 import { App } from "./App";
 import { Conversation } from "./Conversation";
-import { type Participant, Kind } from "./hub";
+import { type Participant, Kind, PackageReason } from "./hub";
 import { LanguageProvider } from "./i18n";
 import { SignIn } from "./SignIn";
 import { stubCore } from "./stubCore";
@@ -12,6 +14,7 @@ import { stubHub } from "./stubHub";
 import { Toast } from "./Toast";
 import { UpdateNotice } from "./UpdateNotice";
 import { UpdatesProvider } from "./updates";
+import { VersionChange } from "./VersionChange";
 
 afterEach(() => {
   cleanup();
@@ -82,21 +85,89 @@ test("the toast and the update notice are in Korean", async () => {
     ...stubCore(),
     checkUpdate: async () => ({
       current: "0.1.0",
+      currentDate: "0001-01-01T00:00:00Z",
       latest: "0.1.1",
       available: true,
       downloadUrl: "https://garam.sh/download",
+      viaSystem: false,
+      managed: false,
+      inApp: false,
     }),
     openLink: vi.fn(),
   };
   korean(
-    <UpdatesProvider core={core}>
-      <UpdateNotice core={core} />
-    </UpdatesProvider>,
+    <Toaster label="알림" closeLabel="닫기">
+      <UpdatesProvider core={core}>
+        <UpdateNotice core={core} />
+      </UpdatesProvider>
+    </Toaster>,
   );
-  await screen.findByText("garam 0.1.1 버전이 나왔습니다.");
-  screen.getByText(/내려받기 페이지에 표시된 키 지문/);
+  await screen.findByText("새 버전 0.1.1");
+  screen.getByText("패키지를 내려받아 설치하세요.");
   screen.getByRole("button", { name: "내려받기" });
-  screen.getByRole("button", { name: "나중에" });
+  screen.getByRole("button", { name: "닫기" });
+});
+
+test("what an update failed on is said in Korean", async () => {
+  const failed = (code: string) => async () => {
+    throw new Error("english", { cause: { code } });
+  };
+  const update = {
+    current: "0.1.0",
+    latest: "0.1.1",
+    available: true,
+    downloadUrl: "https://garam.sh/download",
+    viaSystem: false,
+    managed: false,
+    inApp: true,
+    currentDate: "2026-11-02T00:00:00Z",
+  };
+  const shown = (over: Parameters<typeof stubCore>[0]) => {
+    const core = stubCore({ checkUpdate: async () => update, ...over });
+    return korean(
+      <VersionChange core={core}>
+        <Toaster label="알림" closeLabel="닫기">
+          <UpdatesProvider core={core}>
+            <UpdateNotice core={core} />
+            <Advanced core={core} />
+          </UpdatesProvider>
+        </Toaster>
+      </VersionChange>,
+    );
+  };
+  shown({ checkUpdate: failed("update.unreadable") });
+  await screen.findByText(/릴리스 목록을 읽지 못했습니다/);
+  cleanup();
+  shown({ prepareUpdate: failed("update.clock") });
+  expect(await screen.findAllByText(/PC의 시계를 확인해 주세요/)).toHaveLength(
+    2,
+  );
+  cleanup();
+  shown({
+    prepareUpdate: async () => ({
+      version: "0.1.1",
+      date: "2026-12-26T12:00:00Z",
+      urgent: "",
+      turnedOn: false,
+      asksPassword: false,
+      cutsWork: false,
+      package: PackageReason.$zero,
+    }),
+    prepareChange: failed("update.launcher"),
+    daemonWentBackFrom: async () => "0.1.0",
+    tryDaemonAgain: failed("update.space"),
+  });
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: "업데이트" }))[0]!,
+  );
+  expect(
+    await screen.findAllByText(/버전을 바꿀 준비를 하지 못했습니다/),
+  ).toHaveLength(2);
+  fireEvent.click(screen.getAllByRole("button", { name: "다시 시도" })[0]!);
+  expect(
+    await screen.findAllByText(/디스크에 빈 자리가 모자랍니다/),
+  ).toHaveLength(2);
+  expect(screen.queryByText(/english/)).toBeNull();
 });
 
 test("the window says what it could not read in Korean", async () => {
@@ -143,12 +214,12 @@ test("the conversation's header and composer are in Korean", () => {
       working={false}
       draft=""
       setDraft={() => {}}
-      doing={() => {}}
+      profile={() => {}}
       sent={() => {}}
     />,
   );
-  screen.getByText("대기 중");
-  screen.getByRole("button", { name: "하는 일" });
+  screen.getByText("내 봇");
+  screen.getByTitle("프로필");
   screen.getByRole("button", { name: "별표" });
   screen.getByRole("textbox", { name: "Ada에게 메시지" });
   screen.getByRole("button", { name: "보내기" });

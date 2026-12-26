@@ -3,6 +3,7 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -350,4 +351,181 @@ func TestStore_UpdateWaitsForTheLockHolder(t *testing.T) {
 		t.Fatal("the second Update did not run after the first released the lock")
 	}
 	require.NoError(t, <-second)
+}
+
+// TestSession_DisconnectForgetsTheTokensWhereTheIssuerCannotBeReached
+// holds that a device that cannot revoke its session is still cut off
+// here; the same device that can reach the issuer is the control.
+func TestSession_DisconnectForgetsTheTokensWhereTheIssuerCannotBeReached(t *testing.T) {
+	now := time.Now()
+	reached, p := newSession(t, &now)
+	signIn(t, reached)
+	revoked, err := reached.Disconnect(context.Background())
+	require.NoError(t, err)
+	assert.True(t, revoked)
+	assert.Empty(t, p.loggedIn)
+
+	cut, _ := newSession(t, &now)
+	signIn(t, cut)
+	cut.HTTP = &http.Client{Transport: refusing{}}
+	revoked, err = cut.Disconnect(context.Background())
+	assert.Error(t, err)
+	assert.False(t, revoked)
+	_, err = cut.Bearer(context.Background())
+	assert.True(t, errorx.IsKind(err, errorx.KindUnauthenticated), "the tokens are gone though the issuer was not told")
+}
+
+// refusing is a transport that reaches nothing.
+type refusing struct{}
+
+func (refusing) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("no route to the issuer")
+}
+
+// The lock is held while a refresh waits for the platform.
+func TestStore_StopsWaitingForTheLockWhereItsContextEnds(t *testing.T) {
+	dir := t.TempDir()
+	for name, store := range map[string]session.Store{
+		"a file":               {Path: filepath.Join(dir, "credentials")},
+		"a vault":              {Vault: session.NewMemoryVault()},
+		"a vault several hold": {Vault: session.NewMemoryVault(), LockPath: filepath.Join(dir, "lock")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			held, release, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+			go func() {
+				done <- store.Update(func(*session.File) (bool, error) { close(held); <-release; return false, nil })
+			}()
+			<-held
+			ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+			defer cancel()
+
+			err := store.UpdateContext(ctx, func(*session.File) (bool, error) {
+				assert.Fail(t, "it had a lock another holds")
+				return false, nil
+			})
+
+			require.ErrorIs(t, err, context.DeadlineExceeded)
+			assert.True(t, errorx.IsKind(err, errorx.KindUnavailable))
+			close(release)
+			require.NoError(t, <-done)
+			require.NoError(t, store.UpdateContext(t.Context(), func(*session.File) (bool, error) { return false, nil }))
+		})
+	}
+}
+
+// waiting answers a refresh once it is let go, and each other call at once.
+type waiting struct {
+	next    http.RoundTripper
+	reached chan struct{}
+	goOn    chan struct{}
+}
+
+func (w waiting) RoundTrip(r *http.Request) (*http.Response, error) {
+	w.reached <- struct{}{}
+	select {
+	case <-w.goOn:
+		return w.next.RoundTrip(r)
+	case <-r.Context().Done():
+		return nil, r.Context().Err()
+	}
+}
+
+// The refresh token is spent once the platform has it: a caller that gives
+// up does not lose the next one, and one never answered ends by itself.
+func TestBearer_ARefreshOutlivesItsCallerAndEndsByItself(t *testing.T) {
+	now := time.Now()
+	s, _ := newSession(t, &now)
+	signIn(t, s)
+	now = now.Add(2 * time.Hour)
+	w := waiting{next: s.HTTP.Transport, reached: make(chan struct{}, 1), goOn: make(chan struct{})}
+	if w.next == nil {
+		w.next = http.DefaultTransport
+	}
+	s.HTTP = &http.Client{Transport: w}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	got := make(chan error, 1)
+	go func() { _, err := s.Bearer(ctx); got <- err }()
+	<-w.reached
+	cancel()
+	close(w.goOn)
+	require.NoError(t, <-got)
+	_, err := s.Bearer(t.Context())
+	require.NoError(t, err, "the next tokens are kept")
+
+	now = now.Add(2 * time.Hour)
+	w.goOn = make(chan struct{})
+	s.HTTP, s.RenewLimit = &http.Client{Transport: w}, 50*time.Millisecond
+	ctx = bounded(t)
+	_, err = s.Bearer(ctx)
+	assert.True(t, errorx.IsKind(err, errorx.KindUnavailable), "%v", err)
+	assert.NoError(t, ctx.Err(), "it ended by itself")
+}
+
+// A process that ends waits for a refresh the platform has, whose lost
+// answer signs the person out, and starts none it would have to wait for.
+func TestClose_WaitsForARefreshUnderWayAndLetsNoneStart(t *testing.T) {
+	now := time.Now()
+	s, _ := newSession(t, &now)
+	signIn(t, s)
+	w := waiting{next: http.DefaultTransport, reached: make(chan struct{}, 1), goOn: make(chan struct{})}
+	if s.HTTP.Transport != nil {
+		w.next = s.HTTP.Transport
+	}
+	s.HTTP = &http.Client{Transport: w}
+	now = now.Add(2 * time.Hour)
+
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := s.Bearer(ended)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Empty(t, w.reached, "a caller that ended starts no refresh")
+
+	got, closed := make(chan error, 1), make(chan struct{})
+	go func() { _, err := s.Bearer(t.Context()); got <- err }()
+	<-w.reached
+	go func() { s.Close(); close(closed) }()
+	select {
+	case <-closed:
+		require.Fail(t, "the refresh is under way")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(w.goOn)
+	<-closed
+	require.NoError(t, <-got)
+	_, err = s.Bearer(t.Context())
+	require.NoError(t, err, "the next tokens are kept, and need no refresh yet")
+
+	now = now.Add(2 * time.Hour)
+	_, err = s.Bearer(t.Context())
+	assert.True(t, errorx.IsKind(err, errorx.KindUnavailable), "%v", err)
+	assert.Empty(t, w.reached)
+	s.Close()
+}
+
+// A platform asking to wait is told as for how long, and any other
+// answer no case reads by its status.
+func TestSession_SaysHowLongAPlatformAskingToWaitAsks(t *testing.T) {
+	for _, c := range []struct {
+		status           int
+		after, code, say string
+	}{
+		{http.StatusTooManyRequests, "90", "session.try_later", "try again in 2 minutes"},
+		{http.StatusTooManyRequests, "1", "session.try_later", "try again in 1 minute"},
+		{http.StatusTooManyRequests, "", "", "429"},
+		{http.StatusServiceUnavailable, "90", "", "503"},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Retry-After", c.after)
+			w.WriteHeader(c.status)
+		}))
+		t.Cleanup(srv.Close)
+		s := session.New(app, srv.URL, filepath.Join(t.TempDir(), "garam", "credentials"), srv.Client())
+
+		_, err := s.Start(context.Background())
+
+		require.ErrorContains(t, err, c.say)
+		code, _, _ := errorx.CodeOf(err)
+		assert.Equal(t, c.code, code, "%d %q", c.status, c.after)
+	}
 }

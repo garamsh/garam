@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -10,8 +11,10 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	bottooldaemon "github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
+	"github.com/garamsh/garam/garam-desktop/internal/errand"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/presence"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
 	"github.com/garamsh/garam/lib/errorx"
@@ -33,6 +36,15 @@ type delivery struct {
 	// apps binds each registered bot the app connections its
 	// organization allows it (ADR-0346); nil binds none.
 	apps *tokenbroker.Binder
+	// presence tells garam what this PC's bots are doing (ADR-0398).
+	presence presence.Service
+	// errands runs the tasks given to the owner's personal bots
+	// (ADR-0398).
+	errands *errand.Service
+	// sweep removes what requests from outside left in an earlier run.
+	sweep func(context.Context)
+	// running is done once the errands at work have stopped.
+	running sync.WaitGroup
 }
 
 // carrierEvery is how often the carrier asks the organizations.
@@ -44,12 +56,30 @@ func (d *delivery) ServiceStartup(ctx context.Context, _ application.ServiceOpti
 	go app.NewCourier(d.messages, place.ClockSleep).Run(ctx, func(err error) { log.Print(err) })
 	go d.tools.Run(ctx, func(err error) { log.Print(err) })
 	go d.carry(ctx)
+	d.running.Go(func() { d.errands.Run(ctx, func(err error) { log.Print(err) }) })
+	d.running.Go(func() { d.sweep(ctx) })
+	go d.presence.Run(ctx, func(err error) { log.Print(err) })
 	return nil
 }
 
+// ServiceShutdown tells garam this PC runs no bot any more. A failure
+// is logged and holds no quit: what garam holds ages out. The errands
+// at work are waited for, which their quit bounds.
+func (d *delivery) ServiceShutdown() error {
+	d.running.Wait()
+	if err := d.presence.Quit(context.Background()); err != nil {
+		log.Print(err)
+	}
+	return nil
+}
+
+// HandOver is the end where another app follows, which goes on telling
+// garam of this PC's bots.
+func (d *delivery) HandOver() { d.running.Wait() }
+
 // carry reads where each registration stands, binds each registered
 // bot's app connections, carries each registered bot's mail with the
-// bot's own credential and tells the organizations of the opens they
+// bot's delegated token and tells the organizations of the opens they
 // have not been told of, until ctx ends. A failure is
 // logged and the next round tries again: a PC that cannot reach garam.sh
 // keeps its mail waiting.
@@ -60,7 +90,7 @@ func (d *delivery) carry(ctx context.Context) {
 		run func(context.Context) error
 		// signedOut is whether a refusal for want of a sign-in is no news:
 		// a PC signed out of garam.sh is refused by these every round. The
-		// trace is told with the bot's own credential, so a refusal of that
+		// trace is told with the bot's delegated token, so a refusal of that
 		// is logged.
 		signedOut bool
 	}
@@ -68,7 +98,7 @@ func (d *delivery) carry(ctx context.Context) {
 	if d.apps != nil {
 		steps = append(steps, step{d.apps.Bind, true})
 	}
-	steps = append(steps, step{d.registered.Deliver, true}, step{d.registered.Present, true}, step{d.access.Flush, false})
+	steps = append(steps, step{d.registered.Deliver, true}, step{d.access.Flush, false})
 	for {
 		for _, step := range steps {
 			err := step.run(ctx)

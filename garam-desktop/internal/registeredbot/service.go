@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
@@ -25,26 +26,59 @@ type Service interface {
 	// List answers this PC's registrations, oldest first.
 	List(ctx context.Context) ([]Registration, error)
 	// Sync reads where each open registration stands. An accepted one
-	// gets its local bot, its tag and its credential; an ended one is
-	// unlinked.
+	// gets its local bot and its tag; one the organization says ended is
+	// unlinked, and no other answer unlinks one.
 	Sync(ctx context.Context) error
 	// End ends the registration id with the organization and unlinks
-	// its bot, which stays on this PC as it is with its memory.
+	// its bot, which stays on this PC, paused, with its memory.
 	End(ctx context.Context, id string) error
+	// Seats answers the seats that wait on the owner or hold their bot,
+	// with what this PC holds of each.
+	Seats(ctx context.Context) ([]SeatView, error)
+	// Accept fills the seat of the organization's request, read at
+	// version, with c on this PC.
+	Accept(ctx context.Context, org, request string, version int, c Choice) error
+	// Decline declines the request.
+	Decline(ctx context.Context, org, request string, version int) error
+	// Apply applies for a seat.
+	Apply(ctx context.Context, org string, a Application) error
+	// Withdraw takes an application back.
+	Withdraw(ctx context.Context, org, request string, version int) error
+	// AcceptTerms accepts a filled seat's later instructions, which the
+	// bot is told from then on.
+	AcceptTerms(ctx context.Context, org, seat string, version int) error
+	// DeclineTerms declines them.
+	DeclineTerms(ctx context.Context, org, seat string, version int) error
+	// Bring has the bot of a filled seat run on this PC. c is read
+	// where this PC holds no bot of the seat.
+	Bring(ctx context.Context, org, seat string, c Choice) error
+	// Started is told that the owner started bot, which connects one cut
+	// off when they took its organization off this PC (ADR-0434).
+	Started(ctx context.Context, bot string) error
+	// Seated says bot fills a seat.
+	Seated(ctx context.Context, bot string) (bool, error)
+	// MayStart refuses, with ErrDeveloperMode, to start or wake a seat's
+	// bot on a PC that cannot vouch for its sandbox.
+	MayStart(ctx context.Context, bot string) error
+	// Remove takes the bot out of its seat. The bot stays on this PC.
+	Remove(ctx context.Context, org, seat string) error
 	// Leave ends, on this PC alone, every registration with the
 	// organization this PC left, through the same unlink as an end the
 	// organization made (ADR-0251): the bot has no standing at once, its
-	// tag and credential go, and the owner is told. The organization is
-	// not asked, for this PC has left it. A registration already ended
-	// stays so.
+	// tag and what the organization gave it go, and the owner is told.
+	// The bot stays on this PC. The organization is not asked, for this
+	// PC has left it. A registration already ended stays so. One with no
+	// seat connects again by a Sync that garam answers it active to
+	// (ADR-0434).
 	Leave(ctx context.Context, organization string) error
 	// Deliver is the carrier: the organization's mail to each active
-	// registered bot's inbox, and the bot's replies back, with the bot's
-	// own credential. A registration that fails does not stop the others.
+	// registered bot's inbox, and the bot's replies back, as the bot. A registration that fails does not stop the others.
 	Deliver(ctx context.Context) error
+	// Remote answers the id the organization knows message by, mail that
+	// was brought to bot. It is ErrUnknown of any other.
+	Remote(ctx context.Context, bot, message string) (string, error)
 	// Present is the heartbeat: it says to each organization that each
-	// active registered bot is online while this PC runs it, with the
-	// bot's own credential, so the organization's People shows the bot's
+	// active registered bot is online while this PC runs it, so the organization's People shows the bot's
 	// dot (ADR-0279). Nothing says offline when the PC closes: a report
 	// holds 90 seconds and ages out. A registration that fails does not
 	// stop the others.
@@ -59,33 +93,64 @@ type Service interface {
 	// ADR 0082).
 	Active(ctx context.Context, bot string) (Registration, bool, error)
 	// Acting answers the organization an active registered bot acts in
-	// and the credential it presents there, which the platform checks
-	// the bot's own permissions against (ADR-0275). A bot with no
-	// active registration is ErrNotRegistered, one whose credential
-	// this PC does not hold ErrNoCredential.
+	// and its slug there, which the platform checks the bot's own
+	// permissions against by the delegated token the session asks for
+	// (ADR-0275, garam-server ADR-0374). A bot with no active
+	// registration is ErrNotRegistered.
 	Acting(ctx context.Context, bot string) (Acting, error)
-	// Trace tells the organization of e, with the bot's credential.
+	// SeenWithheld forgets, of what was taken from the bot of the
+	// registration id, what the owner was shown.
+	SeenWithheld(ctx context.Context, id string, shown []Given) error
+	// Trace tells the organization of e, as the bot.
 	botaccess.Tracer
+	// SandboxSeats has every seat's bot require a sandbox, before this PC
+	// is made to run bots with none. It refuses with ErrDaemonOld where
+	// the daemon would run them all the same.
+	SandboxSeats(ctx context.Context) error
+	// LeftAtGaram says garam still keeps memory of bot that this PC was
+	// not brought.
+	LeftAtGaram(bot string) bool
+	// Memories reads the memory garam still keeps of the owner's bots,
+	// from page, empty for the first.
+	Memories(ctx context.Context, page string) (LeftMemories, error)
+	// DeleteMemory deletes a page of it for good, with what is under it.
+	DeleteMemory(ctx context.Context, id string) error
+	// BotDeleted gives up what the deleted bot filled: its seat at once,
+	// or at a later Sync where garam is not reached.
+	BotDeleted(ctx context.Context, bot string) error
 }
 
 type service struct {
 	repository    Repository
 	platform      Platform
-	credentials   Credentials
 	hub           Hub
 	organizations Organizations
 	now           func() time.Time
+	// pc is this PC, which a seat names its bot's by.
+	pc PC
+	// turn holds one value while a Sync, an End or a Leave runs.
+	turn chan struct{}
+	// brought holds the registrations whose memory there is no more to
+	// bring over of until the app starts again. The turn guards it.
+	brought map[string]bool
+	// unwritten holds, by registration and page, the version of a page
+	// of memory that could not be written. The turn guards it.
+	unwritten map[string]int
+	// atGaram holds each bot some of whose memory garam still keeps, as
+	// the last walk of it found.
+	atGaram sync.Map
 }
 
 // NewService returns the Service over its parts, which tells the time
 // by now.
 func NewService(
-	repository Repository, platform Platform, credentials Credentials, hub Hub, organizations Organizations,
-	now func() time.Time,
+	repository Repository, platform Platform, hub Hub, organizations Organizations,
+	now func() time.Time, pc PC,
 ) Service {
 	return &service{
-		repository: repository, platform: platform, credentials: credentials, hub: hub,
-		organizations: organizations, now: now,
+		repository: repository, platform: platform, hub: hub,
+		organizations: organizations, now: now, pc: pc,
+		turn: make(chan struct{}, 1), brought: map[string]bool{}, unwritten: map[string]int{},
 	}
 }
 
@@ -122,17 +187,11 @@ func (s *service) Acting(ctx context.Context, bot string) (Acting, error) {
 	if err != nil {
 		return Acting{}, err
 	}
-	if !ok {
+	// A bot this PC does not carry for acts as nobody from it.
+	if !ok || r.Paused != "" {
 		return Acting{}, ErrNotRegistered
 	}
-	if !r.Credentialed {
-		return Acting{}, ErrNoCredential
-	}
-	token, err := s.credentials.Get(ctx, r.ID)
-	if err != nil {
-		return Acting{}, err
-	}
-	return Acting{Organization: r.Organization, Slug: r.Slug, Token: token}, nil
+	return Acting{Organization: r.Organization, Slug: r.Slug}, nil
 }
 
 // kept makes the registration of remote, which this PC keeps under

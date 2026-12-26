@@ -4,8 +4,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -15,12 +17,14 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/bot"
 )
 
 // The reasons the daemon writes for a Bot its host does not report on (DMN-2).
 const (
 	reasonStarting     = "Starting"
 	reasonUnresponsive = "Unresponsive"
+	reasonNoWorkspace  = "NoWorkspace"
 )
 
 // stop is how far a Bot's stop has come; a Bot with none is not stopped.
@@ -50,7 +54,7 @@ func (s *service) Assignment() (hosting.Assignment, <-chan struct{}) {
 		if o.kind != v1alpha1.KindBot || !s.assignedLocked(o.name) {
 			continue
 		}
-		assigned := hosting.AssignedBot{Bot: fileForm(o), Drain: s.stops[o.name] == stopPending}
+		assigned := hosting.AssignedBot{Bot: fileForm(o), Drain: s.stops[o.name] == stopPending, Resume: s.awaited[o.name], Wake: s.wakes[o.name], StopMessages: s.stoppingLocked(o.name)}
 		if b, bound := s.bindings[o.owner]; bound {
 			b.Origin, b.Revision = "", ""
 			assigned.Binding = encoded(b)
@@ -69,8 +73,10 @@ func (s *service) assignedLocked(name string) bool {
 	return ok && s.stops[name] != stopDone
 }
 
-// fileForm is the object without its status, which the daemon's own writes change: a part restarts
-// when its Bot changes (ASSIGN-3).
+// fileForm is the Bot as the host child takes it: without its status,
+// which the daemon's own writes change, since a part restarts when its Bot
+// changes (ASSIGN-3), and with no template naming a class, which only what
+// the place keeps and answers does (garam ADR-0442).
 func fileForm(o *object) json.RawMessage {
 	var members map[string]json.RawMessage
 	if err := json.Unmarshal(encoded(o.value), &members); err != nil {
@@ -114,12 +120,27 @@ func (s *service) ReportTask(instance, name, id string, body hosting.Task) error
 		a = &activity{ended: map[string]time.Time{}}
 		s.activity[name] = a
 	}
+	// The message of the task in hand, which a report of a task's end need not name.
+	inHand, handled := a.currentID, a.message()
 	if !a.take(id, body, s.clock()) {
 		return nil
+	}
+	if inHand != "" && a.currentID != inHand {
+		s.endStepsLocked(name, handled, func(of string) bool { return of == inHand })
 	}
 	if body.Outcome == "" {
 		s.taskStartedLocked(name, id)
 		s.messageStartedLocked(name, body.Message)
+		// A task that begins leaves no earlier run's steps of its message running, one under the same
+		// identifier before a restart included.
+		s.endStepsLocked(name, body.Message, func(string) bool { return true })
+		if s.stops[name] == stopPending && s.awaited[name] != body.Message {
+			// The host took it as the stop came.
+			s.awaited[name] = body.Message
+			if err := s.saveLocked(); err != nil {
+				s.log.Error("the task a stop waits for is not kept", "bot", name, "error", err)
+			}
+		}
 	}
 	if body.Outcome == v1alpha1.OutcomeFailed {
 		// Its account may have reached its usage limit or been refused (bot ADR 0070).
@@ -129,8 +150,18 @@ func (s *service) ReportTask(instance, name, id string, body hosting.Task) error
 			}
 		}
 	}
+	if body.Outcome == v1alpha1.OutcomeDone {
+		s.taskDoneLocked(name, id, body.Message)
+	}
 	if body.Outcome != "" {
 		delete(s.ranOn, name)
+		if id != inHand {
+			s.endStepsLocked(name, body.Message, func(of string) bool { return of == id })
+		}
+		if bot, ok := s.botLocked(name); ok && s.accountEngine(bot.Spec.Agent.Harness) && !a.busy() {
+			// The person may have chosen another account meanwhile (bot ADR 0114).
+			s.moveBotLocked(bot)
+		}
 	}
 	if s.stops[name] == stopPending && !a.busy() {
 		s.completeStopLocked(name)
@@ -189,36 +220,106 @@ func (s *service) StopAfterCurrent(name string) (v1alpha1.Entry, error) {
 	if _, held := s.stops[name]; held {
 		return s.entry(o), nil
 	}
-	to := stopDone
+	to, awaits := stopDone, ""
 	if s.activity[name].busy() {
-		to = stopPending
+		to, awaits = stopPending, s.activity[name].message()
+	} else if message := s.unheldLocked(name); message != "" {
+		to, awaits = stopPending, message
 	}
-	if err := s.setStopLocked(o, to); err != nil {
+	if err := s.setStopLocked(o, to, awaits); err != nil {
 		return v1alpha1.Entry{}, err
 	}
 	return s.entry(o), nil
 }
 
-// completeStopLocked sets the stop flag of a Bot whose stop is pending (STOP-7). The kept place
-// already holds the Bot as stopped (STOP-10), so there is nothing to save. s.mu is held.
-func (s *service) completeStopLocked(name string) {
-	s.stops[name] = stopDone
-	delete(s.reports, name)
-	s.writeStatus(s.objects[v1alpha1.KindBot+"/"+name])
-}
+// awaitedMost is how long after a start a pending stop waits for its Bot's host to take up the task of a message
+// that the daemon holds no record of: a controller hands one out again only once the time it gave for it is
+// over.
+const awaitedMost = 5 * time.Minute
 
-// hostEndedLocked is the end of the host child's instance: its reports no longer hold, every task in
-// hand is cancelled, and each pending stop completes (REP-3, TASK-5, STOP-7). s.mu is held.
-func (s *service) hostEndedLocked() {
-	clear(s.reports)
-	now := s.clock()
-	for name, a := range s.activity {
-		if a.cancel(now) {
-			s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
+// unheldLocked is a message of the Bot name whose task a host of the daemon before began, and that no host has
+// taken up again since this start, empty for none. s.mu is held.
+func (s *service) unheldLocked(name string) string {
+	if s.opts.Now().Sub(s.startedAt) >= awaitedMost {
+		return ""
+	}
+	for _, id := range s.TasksBegun(name) {
+		record, err := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), name)).Get(id)
+		if err == nil && record.StartedAt.Before(s.startedAt) && bot.InboxHolds(filepath.Join(InboxDir(s.opts.StateDir), name), id) {
+			return id
 		}
 	}
+
+	return ""
+}
+
+// stopWaitsLocked reports whether the pending stop of the Bot name, which has no task in hand, waits for one
+// that its host is to take up again (STOP-10). s.mu is held.
+func (s *service) stopWaitsLocked(name string) bool {
+	id := s.awaited[name]
+	if id == "" {
+		return false
+	}
+	record, err := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), name)).Get(id)
+	if errors.Is(err, bot.ErrNoMessage) {
+		return s.opts.Now().Sub(s.startedAt) < awaitedMost
+	}
+
+	return err != nil || record.Outcome == "" && bot.InboxHolds(filepath.Join(InboxDir(s.opts.StateDir), name), id)
+}
+
+// completeStopsLocked completes each pending stop that waits for a task no more. s.mu is held.
+func (s *service) completeStopsLocked() {
 	for name, to := range s.stops {
-		if to == stopPending {
+		if to == stopPending && !s.activity[name].busy() && !s.stopWaitsLocked(name) {
+			s.completeStopLocked(name)
+		}
+	}
+}
+
+// completeStopLocked sets the stop flag of a Bot whose stop is pending (STOP-7). s.mu is held.
+func (s *service) completeStopLocked(name string) {
+	s.stops[name] = stopDone
+	delete(s.awaited, name)
+	delete(s.reports, name)
+	if err := s.saveLocked(); err != nil {
+		// A restart then finds that the message has its end, and completes the stop again.
+		s.log.Error("a stop that is complete is not kept", "bot", name, "error", err)
+	}
+	if o, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok {
+		s.writeStatus(o)
+	}
+}
+
+// hostEndedLocked is the end of the host child's instance, whose state is set: its reports no longer hold,
+// every task in hand is cancelled, and each pending stop completes that waits for a task it had in hand (REP-3,
+// TASK-5, STOP-7). s.mu is held.
+//
+// A host that the daemon stopped as it ends itself cancels none and completes no stop: the next daemon's host
+// takes the task up again (STOP-10).
+func (s *service) hostEndedLocked() {
+	clear(s.reports)
+	if s.host.State == v1alpha1.HostStopped {
+		return
+	}
+	// The records say what was begun, which a daemon started since knows of no other way.
+	for _, o := range s.objects {
+		if _, ok := o.value.(*declaration.Bot); ok {
+			s.endBegunStepsLocked(o.name)
+		}
+	}
+	now := s.clock()
+	for name, a := range s.activity {
+		task, message := "", a.message()
+		if a.busy() {
+			task = a.currentID
+		}
+		if !a.cancel(now) {
+			continue
+		}
+		s.endStepsLocked(name, message, func(of string) bool { return of == task })
+		s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
+		if s.stops[name] == stopPending {
 			s.completeStopLocked(name)
 		}
 	}
@@ -228,12 +329,16 @@ func (s *service) hostEndedLocked() {
 // held.
 func (s *service) forgetLocked(name string) {
 	delete(s.stops, name)
+	delete(s.awaited, name)
 	delete(s.reports, name)
+	s.endUnreportedLocked(name)
 	delete(s.activity, name)
 	// A Bot made again under the same name is another one, with new workspaces (interface 7's WS-1).
-	delete(s.botUIDs, name)
+	s.forgetUIDLocked(name)
 	delete(s.egress, name)
 	delete(s.egressRemade, name)
+	delete(s.loginWaiters, name)
+	delete(s.wakes, name)
 	s.dropMessagesLocked(name)
 	s.pruneToolsLocked(name)
 }
@@ -252,6 +357,7 @@ func (s *service) ageLocked() {
 			s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
 		}
 	}
+	s.sweepStepsLocked()
 }
 
 // clock is the time a task is recorded at.
@@ -270,12 +376,16 @@ func (s *service) availableLocked(bot *declaration.Bot) metav1.Condition {
 	switch {
 	case s.stops[bot.Name] == stopDone:
 		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "stopped through the daemon's local API"
+	case s.lacksSandboxLocked(bot):
+		condition.Reason, condition.Message = v1alpha1.ReasonSandboxRequired, noSandbox
 	case s.hostEnded:
 		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "the host child stopped"
 		if s.hostReason != "" {
 			condition.Reason, condition.Message = s.hostReason, s.host.Message
 		}
 	case s.accountsExhausted(bot, &condition):
+	case s.homelessLocked(bot) != "":
+		condition.Reason, condition.Message = reasonNoWorkspace, s.homelessLocked(bot)
 	case !reported:
 	default:
 		if latest.body.ObservedGeneration > 0 {
@@ -294,26 +404,32 @@ func (s *service) availableLocked(bot *declaration.Bot) metav1.Condition {
 }
 
 // hasWorkspaceLocked reports whether the daemon gives the Bot a workspace: the first attachment, the
-// one the driver drives, is a template of the Bot lifetime whose class names a linked provider, which
+// one the driver drives, is a template of the Bot lifetime whose home is a linked provider, which
 // has an image for the Bot's harness. s.mu is held.
 func (s *service) hasWorkspaceLocked(bot *declaration.Bot) bool {
-	if len(bot.Spec.Workspaces) == 0 {
-		return false
-	}
-	template := bot.Spec.Workspaces[0].Template
-	if template == nil || template.Lifetime != declaration.LifetimeBot {
-		return false
-	}
-	o, ok := s.objects[v1alpha1.KindWorkspaceClass+"/"+template.Class]
-	if !ok {
-		return false
-	}
-	class, ok := o.value.(*declaration.WorkspaceClass)
-	if !ok {
-		return false
-	}
-	_, ok = s.opts.WorkspaceProviders[class.Spec.Provider][bot.Spec.Agent.Harness]
+	_, ok := s.opts.WorkspaceProviders[s.providerOfLocked(bot)][bot.Spec.Agent.Harness]
 	return ok
+}
+
+// providerOfLocked is the provider of the workspace of the Bot's first attachment, linked or not, and
+// empty where the daemon serves no such attachment or cannot tell it. s.mu is held.
+func (s *service) providerOfLocked(bot *declaration.Bot) string {
+	if len(bot.Spec.Workspaces) == 0 {
+		return ""
+	}
+	first := bot.Spec.Workspaces[0]
+	if first.Template == nil || first.Template.Lifetime != declaration.LifetimeBot {
+		return ""
+	}
+	home, _ := s.homeLocked(bot, first)
+
+	return home.Provider
+}
+
+// lacksSandboxLocked reports whether the Bot requires a sandbox and its provider runs its workspaces with
+// none. s.mu is held.
+func (s *service) lacksSandboxLocked(bot *declaration.Bot) bool {
+	return s.opts.UnsandboxedProvider != "" && sandboxRequired(bot) && s.providerOfLocked(bot) == s.opts.UnsandboxedProvider
 }
 
 // refreshLocked writes a Bot's status where its Available condition is no longer what it holds, so a
@@ -335,6 +451,10 @@ func (s *service) refreshLocked(o *object) {
 // accountsExhausted sets the condition of a Bot whose engine has no account usable now, and reports
 // whether it did (bot ADR 0070). s.mu is held.
 func (s *service) accountsExhausted(bot *declaration.Bot, condition *metav1.Condition) bool {
+	if why := s.confinedReasonLocked(bot); why != "" && !confinedPasses(why) {
+		condition.Reason, condition.Message = reasonAuthExhausted, confinedMessages[why]
+		return true
+	}
 	message, ok := s.authExhaustedLocked(bot)
 	if ok {
 		condition.Reason, condition.Message = reasonAuthExhausted, message

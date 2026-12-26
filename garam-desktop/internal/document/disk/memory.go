@@ -2,15 +2,12 @@ package disk
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
-	"github.com/garamsh/garam/lib/errorx"
 )
 
 // The bots' memory on this PC (ADR-0295): each bot keeps its own drawer
@@ -43,7 +40,6 @@ func (s *Store) ensureMemory(bot, reach string) error {
 	if err := s.keepVersion(n, document.VersionCreate); err != nil {
 		return err
 	}
-	s.index[n.ID] = reach
 	return nil
 }
 
@@ -70,6 +66,9 @@ func inMemory(reach, p string) (string, error) {
 func (s *Store) Memory(_ context.Context, bot, parent, query string) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	reach, err := s.reachOf(bot)
 	if err != nil {
 		return nil, err
@@ -102,6 +101,9 @@ func (s *Store) Memory(_ context.Context, bot, parent, query string) ([]document
 func (s *Store) MemoryNode(_ context.Context, bot, id string) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	return s.memoryNode(bot, id)
 }
 
@@ -124,6 +126,9 @@ func (s *Store) memoryNode(bot, id string) (document.Node, error) {
 func (s *Store) Remember(_ context.Context, bot string, d document.NodeDraft) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	reach, err := s.reachOf(bot)
 	if err != nil {
 		return document.Node{}, err
@@ -138,6 +143,9 @@ func (s *Store) Remember(_ context.Context, bot string, d document.NodeDraft) (d
 func (s *Store) ChangeMemory(_ context.Context, bot, id string, c document.NodeChange) (document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return document.Node{}, err
+	}
 	if _, err := s.memoryNode(bot, id); err != nil {
 		return document.Node{}, err
 	}
@@ -146,9 +154,12 @@ func (s *Store) ChangeMemory(_ context.Context, bot, id string, c document.NodeC
 
 // Forget implements document.MemoryStore: the node's files, what it
 // holds and the history of each go.
-func (s *Store) Forget(_ context.Context, bot, id string) error {
+func (s *Store) Forget(ctx context.Context, bot, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return err
+	}
 	cur, err := s.memoryNode(bot, id)
 	if err != nil {
 		return err
@@ -156,36 +167,16 @@ func (s *Store) Forget(_ context.Context, bot, id string) error {
 	if cur.Path == document.MemoryOf(bot) {
 		return document.ErrReserved
 	}
-	return s.remove(cur)
-}
-
-// remove deletes cur, what it holds and the history of each.
-func (s *Store) remove(cur document.Node) error {
-	ids := []string{cur.ID}
-	if cur.Type == document.NodeDrawer {
-		if err := s.walk(cur.Path, func(n document.Node) error { ids = append(ids, n.ID); return nil }); err != nil {
-			return err
-		}
-	}
-	if err := os.Remove(s.file(cur.Path)); err != nil {
-		return errorx.Wrap(err, "delete a node")
-	}
-	if err := os.RemoveAll(s.place(cur.Path)); err != nil {
-		return errorx.Wrap(err, "delete a node")
-	}
-	for _, gone := range ids {
-		if err := os.RemoveAll(filepath.Join(s.root, historyDir, gone)); err != nil {
-			return errorx.Wrap(err, "delete a node's history")
-		}
-		delete(s.index, gone)
-	}
-	return nil
+	return s.remove(ctx, cur)
 }
 
 // Backlinks implements document.NodeStore.
 func (s *Store) Backlinks(_ context.Context, id string) ([]document.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
 	if _, err := s.find(id); err != nil {
 		return nil, err
 	}

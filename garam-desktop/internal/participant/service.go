@@ -38,6 +38,10 @@ type Service interface {
 	// task, and answers the bot. An empty kind has it follow the
 	// default. A person is ErrNotBot.
 	SetWorkspaceKind(ctx context.Context, id string, kind WorkspaceKind) (Participant, error)
+	// Rename changes the display name of the bot id, which keeps its
+	// identifier. No participant is ErrUnknown, and a person is
+	// ErrNotBot.
+	Rename(ctx context.Context, id, name string) error
 	// SetLook changes how the bot id is drawn. No participant is
 	// ErrUnknown, and a person is ErrNotBot.
 	SetLook(ctx context.Context, id, look string) error

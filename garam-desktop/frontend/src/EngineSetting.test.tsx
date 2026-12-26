@@ -51,6 +51,8 @@ const busy: Bot = {
   origin: Origin.OriginAPI,
   revision: "1",
   role: "Reviews pull requests",
+  harness: "claude-code",
+  model: "",
   stopped: false,
   stopping: false,
   available: { status: "True", reason: "Available", since: AT },
@@ -158,7 +160,10 @@ test("tells how the chosen engine signs in", async () => {
 
   await pick("codex");
 
-  expect(dialog().textContent).toContain("codex login");
+  expect(dialog().textContent).toContain(
+    "Sign in to Codex first, under AI accounts in Settings.",
+  );
+  expect(dialog().textContent).not.toContain("codex login");
 });
 
 test("tells to sign in to Claude Code where the place has no login", async () => {
@@ -171,6 +176,22 @@ test("tells to sign in to Claude Code where the place has no login", async () =>
   await pick("claude-code");
 
   expect(dialog().textContent).toContain("Sign in to Claude Code first");
+});
+
+test("says that opencode runs on a model key, and names no sign-in", async () => {
+  await open(
+    fake(botSettings(), {
+      engines: async () =>
+        catalog.map((each) => ({ ...each, installed: true })),
+    }).core,
+  );
+
+  await pick("opencode");
+
+  expect(dialog().textContent).toContain(
+    "opencode runs on a model key, not on your login.",
+  );
+  expect(dialog().textContent).not.toContain("Sign in");
 });
 
 test("gives no sign-in hint for Claude Code where the place is signed in", async () => {

@@ -3,7 +3,8 @@
 
 /**
  * UpdateService checks garam.sh for a release newer than the running
- * app. It sends nothing but the request for the list.
+ * app, and brings one to this PC. It sends nothing but the requests for
+ * the list and the files of a release.
  * @module
  */
 
@@ -22,4 +23,55 @@ import * as $models from "./models.js";
  */
 export function CheckUpdate(): $CancellablePromise<$models.Update> {
     return $Call.ByID(2593256265);
+}
+
+/**
+ * DaemonWentBackFrom is WentBackFrom of the daemon.
+ */
+export function DaemonWentBackFrom(): $CancellablePromise<string> {
+    return $Call.ByID(612212677);
+}
+
+/**
+ * InstallUpdate installs the package of a version that PrepareUpdate
+ * answered AsksPassword for. The package's scripts start the daemon
+ * again, and the app stays as it is until ChangeService changes it. It
+ * is what a person's press calls.
+ */
+export function InstallUpdate(version: string): $CancellablePromise<void> {
+    return $Call.ByID(2755890002, version);
+}
+
+/**
+ * PrepareUpdate brings the newest release this app may be followed by
+ * to this PC, and answers once it lies there whole and has run. Where
+ * the newest needs one between first, that one is brought. It turns
+ * nothing on. A download that was cut short goes on at the next call.
+ */
+export function PrepareUpdate(): $CancellablePromise<$models.PreparedUpdate> {
+    return $Call.ByID(3287504738);
+}
+
+/**
+ * TryAgain has the next start of the app run that version once more. It
+ * is what a person's press calls.
+ */
+export function TryAgain(version: string): $CancellablePromise<void> {
+    return $Call.ByID(304713579, version);
+}
+
+/**
+ * TryDaemonAgain has the daemon run that version once more, now. It is
+ * what a person's press calls.
+ */
+export function TryDaemonAgain(version: string): $CancellablePromise<void> {
+    return $Call.ByID(456465619, version);
+}
+
+/**
+ * WentBackFrom answers the version that did not start on this PC and in
+ * whose place this app runs, or "" where that is not so.
+ */
+export function WentBackFrom(): $CancellablePromise<string> {
+    return $Call.ByID(3471782561);
 }

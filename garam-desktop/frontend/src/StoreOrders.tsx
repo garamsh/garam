@@ -1,3 +1,4 @@
+import { useHeld, useHeldAct } from "@garam/design/hooks/use-held";
 import { Badge } from "@garam/design/ui/badge";
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
@@ -87,7 +88,7 @@ export function StoreOrders({
                 type="button"
                 onClick={() => open(order.id)}
                 aria-current={order.id === selected || undefined}
-                className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted/50 ${order.id === selected ? "bg-muted" : ""}`}
+                className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${order.id === selected ? "bg-sidebar-accent font-medium" : ""}`}
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-semibold">
@@ -131,10 +132,18 @@ export function StoreOrder({
   const stateWord = useOrdererState();
   const [detail, setDetail] = useState<OrderDetail>();
   const [failure, setFailure] = useState<string>();
-  const [writing, setWriting] = useState<Writing>();
-  const [body, setBody] = useState("");
+  const about = { org: "", screen: "myOrder" };
+  const [writing, setWriting] = useHeld<Writing | undefined>(
+    { ...about, id: `${id}/writing` },
+    undefined,
+  );
+  const [body, setBody, dropBody] = useHeld({ ...about, id: `${id}/body` }, "");
+  // A question to confirm is not held: come back to, nothing asks.
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [{ busy = false, failure: actFailure }, run] = useHeldAct({
+    ...about,
+    id: `${id}/act`,
+  });
 
   const read = useCallback(
     () =>
@@ -154,26 +163,21 @@ export function StoreOrder({
     return () => {
       current = false;
     };
-  }, [core, id, t]);
+    // An act that ended, here or on a screen since left, is read back.
+  }, [core, id, t, busy]);
 
   // Does one act, then reads the order again, which is what garam now holds.
-  const act = (send: () => Promise<void>) => {
-    setBusy(true);
-    setFailure(undefined);
-    send().then(
+  const act = (send: () => Promise<void>) =>
+    run(
       async () => {
+        await send();
         setWriting(undefined);
         setAsking(false);
-        setBody("");
+        dropBody();
         await read();
-        setBusy(false);
       },
-      (error) => {
-        setFailure(t("shop.order.actFailed", { reason: message(error) }));
-        setBusy(false);
-      },
+      (error) => t("shop.order.actFailed", { reason: message(error) }),
     );
-  };
 
   if (!detail)
     return failure ? (
@@ -201,9 +205,9 @@ export function StoreOrder({
           <span>{when(order.placedAt)}</span>
         </div>
       </header>
-      {failure && (
+      {(actFailure ?? failure) && (
         <p role="alert" className="text-xs text-danger">
-          {failure}
+          {actFailure ?? failure}
         </p>
       )}
       {order.request && (
@@ -276,9 +280,9 @@ export function StoreOrder({
                 <div className="text-xs text-muted-foreground">
                   {one.side === "orderer"
                     ? t("shop.order.you.said")
-                    : order.maker}{" "}
-                  · {when(one.at)}
-                  {one.kind === "change" && ` · ${t("shop.order.change")}`}
+                    : order.maker}
+                  , {when(one.at)}
+                  {one.kind === "change" && `, ${t("shop.order.change")}`}
                 </div>
                 <p className="whitespace-pre-wrap">{one.body}</p>
               </li>
@@ -298,6 +302,7 @@ export function StoreOrder({
                 </span>
                 <Textarea
                   rows={4}
+                  readOnly={busy}
                   value={body}
                   onChange={(event) => setBody(event.target.value)}
                 />

@@ -1,6 +1,7 @@
 package place_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -30,24 +31,28 @@ func settings(role string) place.Settings {
 	}
 }
 
-// rawBot reads the Bot as the daemon holds it, to see fields a form
-// does not edit.
-func rawBot(t *testing.T, name string) declared.Bot {
-	t.Helper()
+// overSocket calls the daemon by its socket, without the client.
+func overSocket() *http.Client {
 	socket := v1alpha1.SocketPath()
-	client := &http.Client{Transport: &http.Transport{
+	return &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
 		},
 	}}
-	response, err := client.Get("http://daemon" + v1alpha1.Prefix + "/objects/Bot/" + name)
+}
+
+// rawBot reads the Bot as the daemon holds it, to see fields a form
+// does not edit.
+func rawBot(t *testing.T, name string) v1alpha1.Bot {
+	t.Helper()
+	response, err := overSocket().Get("http://daemon" + v1alpha1.Prefix + "/objects/Bot/" + name)
 	require.NoError(t, err)
 	defer func() { _ = response.Body.Close() }()
 	body, err := io.ReadAll(response.Body)
 	require.NoError(t, err)
 	var entry v1alpha1.Entry
 	require.NoError(t, json.Unmarshal(body, &entry))
-	var bot declared.Bot
+	var bot v1alpha1.Bot
 	require.NoError(t, json.Unmarshal(entry.Object, &bot))
 	return bot
 }
@@ -261,7 +266,7 @@ func TestUpdateBot_ChangesOfOneBotRunOneAfterAnother(t *testing.T) {
 }
 
 func TestUpdateBot_DuringADeleteIsRefusedAndTheDeleteGoesOn(t *testing.T) {
-	daemon := serve(t)
+	daemon := serveOwned(t)
 	waiting, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	client := place.New(func(_ context.Context, _ time.Duration) error {
@@ -279,7 +284,7 @@ func TestUpdateBot_DuringADeleteIsRefusedAndTheDeleteGoesOn(t *testing.T) {
 	deleted := make(chan place.Deletion, 1)
 	deleteErr := make(chan error, 1)
 	go func() {
-		outcome, err := client.DeleteAfterTask(t.Context(), "mira")
+		outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 		deleted <- outcome
 		deleteErr <- err
 	}()
@@ -417,12 +422,12 @@ func TestDeclareHub_RefusesABotReadFromAFile(t *testing.T) {
 }
 
 func TestDeleteAfterTask_DeletesAnIdleBotAtOnce(t *testing.T) {
-	serve(t)
+	serveOwned(t)
 	client := place.New(nil)
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
 
-	outcome, err := client.DeleteAfterTask(t.Context(), "mira")
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, place.Deleted, outcome)
@@ -431,7 +436,7 @@ func TestDeleteAfterTask_DeletesAnIdleBotAtOnce(t *testing.T) {
 }
 
 func TestDeleteAfterTask_WaitsForTheTaskToEndAndNotLonger(t *testing.T) {
-	daemon := serve(t)
+	daemon := serveOwned(t)
 	var waits int
 	client := place.New(func(_ context.Context, _ time.Duration) error {
 		waits++
@@ -444,7 +449,7 @@ func TestDeleteAfterTask_WaitsForTheTaskToEndAndNotLonger(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
 
-	outcome, err := client.DeleteAfterTask(t.Context(), "mira")
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, place.Deleted, outcome)
@@ -454,7 +459,7 @@ func TestDeleteAfterTask_WaitsForTheTaskToEndAndNotLonger(t *testing.T) {
 }
 
 func TestDeleteAfterTask_IsUndoneByAStart(t *testing.T) {
-	daemon := serve(t)
+	daemon := serveOwned(t)
 	var client *place.Client
 	client = place.New(func(ctx context.Context, _ time.Duration) error {
 		_, err := client.Start(ctx, "mira")
@@ -464,7 +469,7 @@ func TestDeleteAfterTask_IsUndoneByAStart(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
 
-	outcome, err := client.DeleteAfterTask(t.Context(), "mira")
+	outcome, err := client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, place.Undone, outcome)
@@ -475,13 +480,13 @@ func TestDeleteAfterTask_IsUndoneByAStart(t *testing.T) {
 }
 
 func TestDeleteAfterTask_LeavesTheBotPausedWhereTheAppQuitsFirst(t *testing.T) {
-	daemon := serve(t)
+	daemon := serveOwned(t)
 	client := place.New(func(context.Context, time.Duration) error { return context.Canceled })
 	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
 	require.NoError(t, err)
 	require.NoError(t, daemon.StartTask("mira", "Write the plan"))
 
-	_, err = client.DeleteAfterTask(t.Context(), "mira")
+	_, err = client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{}, nil)
 
 	require.ErrorIs(t, err, context.Canceled)
 	kept, err := client.Describe(t.Context(), "mira")
@@ -490,12 +495,12 @@ func TestDeleteAfterTask_LeavesTheBotPausedWhereTheAppQuitsFirst(t *testing.T) {
 }
 
 func TestDeleteAfterTask_RefusesABotReadFromAFile(t *testing.T) {
-	daemon := serve(t)
+	daemon := serveOwned(t)
 	addBot(t, daemon, "kai", "Engineer")
 	before, err := place.New(nil).Describe(t.Context(), "kai")
 	require.NoError(t, err)
 
-	_, err = place.New(nil).DeleteAfterTask(t.Context(), "kai")
+	_, err = place.New(nil).DeleteAfterTask(t.Context(), "kai", place.FolderRemoval{}, nil)
 
 	require.ErrorIs(t, err, place.ErrReadOnly)
 	after, err := place.New(nil).Describe(t.Context(), "kai")
@@ -679,4 +684,32 @@ func TestDefinitionApart_ReadsAnEarlierBotsInstructionsAsItsSoulAndTheNote(t *te
 			assert.Equal(t, c.want, c.given.Apart(note))
 		})
 	}
+}
+
+func TestFollowAccountInUse_EmptiesTheBotsOwnListAlone(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	bot := rawBot(t, "mira")
+	bot.Spec.Agent.Accounts = []string{"second"}
+	raw, err := json.Marshal(bot)
+	require.NoError(t, err)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPut, "http://daemon"+v1alpha1.Prefix+"/objects/Bot/mira", bytes.NewReader(raw))
+	require.NoError(t, err)
+	response, err := overSocket().Do(request)
+	require.NoError(t, err)
+	require.NoError(t, response.Body.Close())
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	kept, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	require.Equal(t, []string{"second"}, kept.Accounts)
+
+	require.NoError(t, client.FollowAccountInUse(t.Context(), "mira"))
+
+	follows, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Empty(t, follows.Accounts)
+	assert.Equal(t, kept.Settings, follows.Settings)
+	assert.False(t, follows.Stopped)
 }

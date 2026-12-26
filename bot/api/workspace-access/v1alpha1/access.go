@@ -59,6 +59,11 @@ type Workspace struct {
 	Reason string `json:"reason,omitempty"`
 	Model  Model  `json:"model"`
 	Tools  []Tool `json:"tools"`
+	// Services is the placeholder the workspace's client of each service sends where it takes a token,
+	// by the service's name, which the place's egress gateway replaces with the token its broker
+	// obtains for the bot. A service the place cannot reach is absent: the workspace has no token for
+	// it and the runtime holds it unavailable (WS-1, release 0.14.0, bot ADR 0108).
+	Services map[string]string `json:"services,omitempty"`
 }
 
 // Model is the LLM listener of the place's egress gateway the workspace reaches its model at, zero

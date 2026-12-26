@@ -10,7 +10,7 @@ import {
 import { afterEach, expect, test } from "vitest";
 
 import { Cowork } from "./Cowork";
-import { type CoworkSpace, NodeType } from "./cowork";
+import { type CoworkSpace, NodeType } from "./coworkCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 
 afterEach(() => {
@@ -38,13 +38,21 @@ const sample = () =>
 
 const show = (space: CoworkSpace) =>
   render(
-    <Cowork core={{ coworkSpace: () => space }} space="acme" title="Acme" />,
+    <Cowork
+      openLink={() => {}}
+      core={{ coworkSpace: () => space }}
+      space="acme"
+      account="grn:user:sam"
+      title="Acme"
+    />,
   );
 
 const openRoom = async () => {
-  const tree = within(screen.getByRole("navigation", { name: "Acme" }));
-  fireEvent.click(await tree.findByRole("button", { name: "Team" }));
-  fireEvent.click(await tree.findByRole("button", { name: "Launch room" }));
+  const tree = within(await screen.findByRole("tree"));
+  fireEvent.keyDown(await tree.findByRole("treeitem", { name: /^Team/ }), {
+    key: "ArrowRight",
+  });
+  fireEvent.click(await tree.findByRole("treeitem", { name: /^Launch room/ }));
   return screen.findByRole("region", { name: "Launch room" });
 };
 
@@ -70,13 +78,13 @@ test("people and bots talk in one room, with page links and mentions drawn as ch
   const box = region.getByRole("combobox", { name: "Message #Launch room" });
   fireEvent.change(box, { target: { value: "See #Lau" } });
   const pages = within(
-    region.getByRole("listbox", { name: "Link a page · #" }),
+    region.getByRole("listbox", { name: "Link a page (#)" }),
   );
   fireEvent.click(pages.getByRole("option", { name: /Launch plan/ }));
   const link = `See ${linkTo(plan.name, plan.id)} `;
   expect((box as HTMLTextAreaElement).value).toBe(link);
   fireEvent.change(box, { target: { value: `${link}@Scr` } });
-  const named = within(region.getByRole("listbox", { name: "Mention · @" }));
+  const named = within(region.getByRole("listbox", { name: "Mention (@)" }));
   fireEvent.click(named.getByRole("option", { name: /Scribe/ }));
   fireEvent.keyDown(box, { key: "Enter" });
 
@@ -87,6 +95,34 @@ test("people and bots talk in one room, with page links and mentions drawn as ch
   );
   // Whoever posts joins the room.
   expect(space.rooms.get(room.id)?.members).toContain(people[0].id);
+});
+
+test("a bot in the room is drawn with the look garam answers", async () => {
+  const space = fakeCowork(
+    [
+      coworkNode("Team", NodeType.NodeDrawer),
+      coworkNode("Team/Launch room", NodeType.NodeChatRoom),
+    ],
+    "server",
+    [],
+    [people[0], { ...people[2], look: { color: "lime", head: "hardhat" } }],
+  );
+  const room = space.nodes.find((n) => n.name === "Launch room");
+  if (!room) throw new Error("no room");
+  await space.setRoomMembers(room.id, [people[2].id]);
+  show(space);
+  const region = await openRoom();
+  const members = () =>
+    [
+      ...within(region)
+        .getByRole("button", { name: "Who is in the room" })
+        .querySelectorAll("img"),
+    ]
+      .map((image) => image.src)
+      .join(" ");
+
+  await waitFor(() => expect(members()).toContain("body-lime"));
+  expect(members()).toContain("head-hardhat");
 });
 
 test("a meeting started in the room keeps its notes in its page, and its action items become to-dos", async () => {
@@ -107,8 +143,13 @@ test("a meeting started in the room keeps its notes in its page, and its action 
   });
   fireEvent.click(dialog.getByRole("button", { name: "Start" }));
 
-  expect(await screen.findByText(/Meeting on now · Launch sync/)).toBeTruthy();
+  expect(await screen.findByText(/Meeting on now: Launch sync/)).toBeTruthy();
   expect(await panel().findByText("@Scribe")).toBeTruthy();
+  expect(
+    panel().getByText(
+      "A bot signed in with a subscription is not woken when a meeting starts.",
+    ),
+  ).toBeTruthy();
   expect(await panel().findByRole("heading", { name: "Agenda" })).toBeTruthy();
   const page = space.nodes.find((n) => n.name === "Launch sync");
   expect(page?.parent).toBe("Team");
@@ -139,4 +180,22 @@ test("a meeting started in the room keeps its notes in its page, and its action 
   ).toBeTruthy();
   expect(panel().getByText("Launch sync")).toBeTruthy();
   expect(screen.queryByText(/Meeting on now/)).toBeNull();
+});
+
+test("a message of somebody who left is said to be a former member's", async () => {
+  const space = sample();
+  const room = space.nodes.find((n) => n.name === "Launch room")!;
+  await space.setRoomMembers(room.id, [people[1].id]);
+  space.rooms.get(room.id)?.messages.push({
+    id: "m-0",
+    sender: "grn:root/iam/user/u-left",
+    body: "See you",
+    sentAt: "2026-12-15T10:01:00Z",
+  });
+  show(space);
+
+  const region = within(await openRoom());
+
+  expect(await region.findByText("Former member")).toBeTruthy();
+  expect(region.queryByText("u-left")).toBeNull();
 });

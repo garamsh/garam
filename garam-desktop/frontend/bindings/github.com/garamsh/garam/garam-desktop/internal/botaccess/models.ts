@@ -148,7 +148,8 @@ export enum Subject {
 
     /**
      * SubjectEndedBot is a bot whose registration ended. It is in no row
-     * of the table, so it opens nothing, and it is removed from the PC.
+     * of the table, so it opens nothing, its own included: it stays on
+     * the PC with what it learned at the organization.
      */
     SubjectEndedBot = "ended_bot",
 };

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -77,7 +78,7 @@ type controllerRig struct {
 	server *httptest.Server
 }
 
-func newControllerRig(t *testing.T) *controllerRig {
+func newControllerRig(t *testing.T, alwaysLoaded ...string) *controllerRig {
 	t.Helper()
 	sink := &memorySink{
 		bot: toolproxy.Bot{Name: "ada", UID: "uid-ada"},
@@ -91,11 +92,22 @@ func newControllerRig(t *testing.T) *controllerRig {
 			InputSchema: json.RawMessage(`{"type":"object"}`),
 		}},
 	}
-	mode, err := toolproxy.NewController(toolproxy.ControllerConfig{Sink: sink, SigningKey: newKey(t)})
+	mode, err := toolproxy.NewController(toolproxy.ControllerConfig{Sink: sink, SigningKey: newKey(t), AlwaysLoaded: alwaysLoaded})
 	require.NoError(t, err)
 	server := httptest.NewServer(mode.Surface())
 	t.Cleanup(server.Close)
 	return &controllerRig{sink: sink, mode: mode, server: server}
+}
+
+// instructedSink is a memorySink that also has words about its entries.
+type instructedSink struct {
+	*memorySink
+	said string
+	err  error
+}
+
+func (s instructedSink) ControllerInstructions(context.Context, toolproxy.Bot, string) (string, error) {
+	return s.said, s.err
 }
 
 // bearer adds a tool token to each request it sends.
@@ -223,6 +235,22 @@ func TestController_ListsTheSinksToolsAndHandsACallToItAsTheTokensBot(t *testing
 	assert.JSONEq(t, `{"text":"hi"}`, string(taken[0].arguments))
 }
 
+// A tool named as always loaded carries the _meta Claude Code reads, and no other does.
+func TestController_AsksForTheAlwaysLoadedToolsToBeSentWithEveryRequest(t *testing.T) {
+	g := newControllerRig(t, "echo")
+	token, _, err := g.mode.Issue(t.Context(), g.sink.bot, "hub")
+	require.NoError(t, err)
+	session, err := g.connect(t, "hub", token)
+	require.NoError(t, err)
+
+	listed, err := session.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+
+	require.Len(t, listed.Tools, 2)
+	assert.Equal(t, true, listed.Tools[0].Meta["anthropic/alwaysLoad"])
+	assert.NotContains(t, listed.Tools[1].Meta, "anthropic/alwaysLoad")
+}
+
 func TestController_AnswersAToolAbsentFromTheListAsMCPAnswersAnUnknownTool(t *testing.T) {
 	g := newControllerRig(t)
 	token, _, err := g.mode.Issue(t.Context(), g.sink.bot, "hub")
@@ -249,4 +277,72 @@ func TestController_AnswersAListedToolTheClientNoLongerHoldsAsAnUnknownTool(t *t
 	require.True(t, errors.As(err, &rpc), "a JSON-RPC error, got %v", err)
 	assert.Equal(t, int64(toolproxy.UnknownToolCode), rpc.Code)
 	assert.Empty(t, g.sink.taken())
+}
+
+// A place that signs with a new key at each start says to try again while it issues its bots new
+// tokens, and takes a new token at once.
+func TestController_AsksATokenFromBeforeAStartToTryAgainWhileWarming(t *testing.T) {
+	sink := &memorySink{bot: toolproxy.Bot{Name: "ada", UID: "uid-ada"}}
+	now := time.Now()
+	clock := func() time.Time { return now }
+	start := func() *controllerRig {
+		mode, err := toolproxy.NewController(toolproxy.ControllerConfig{
+			Sink: sink, SigningKey: newKey(t), Now: clock, Warming: 10 * time.Minute,
+		})
+		require.NoError(t, err)
+		server := httptest.NewServer(mode.Surface())
+		t.Cleanup(server.Close)
+		return &controllerRig{sink: sink, mode: mode, server: server}
+	}
+	old, _, err := start().mode.Issue(t.Context(), sink.bot, "hub")
+	require.NoError(t, err)
+	restarted := start()
+
+	status, code := restarted.post(t, "hub", old)
+	assert.Equal(t, http.StatusServiceUnavailable, status)
+	assert.Equal(t, toolproxyapi.CodeTemporarilyUnavailable, code)
+	status, _ = restarted.post(t, "hub", "")
+	assert.Equal(t, http.StatusUnauthorized, status, "a request with no token is not one from before the start")
+	token, _, err := restarted.mode.Issue(t.Context(), sink.bot, "hub")
+	require.NoError(t, err)
+	_, err = restarted.connect(t, "hub", token)
+	require.NoError(t, err)
+
+	now = now.Add(10 * time.Minute)
+	status, code = restarted.post(t, "hub", old)
+	assert.Equal(t, http.StatusUnauthorized, status)
+	assert.Equal(t, toolproxyapi.CodeInvalidToken, code)
+}
+
+// DMN-9 and CTRL-3: initialize answers what the sink says of the entry, and a sink that fails to say it
+// still has its tools served.
+func TestController_AnswersInitializeWithTheSinksInstructions(t *testing.T) {
+	for name, c := range map[string]struct {
+		said, want string
+		err        error
+	}{
+		"said":   {said: "You are kim.", want: "You are kim."},
+		"failed": {said: "half", err: errors.New("not read"), want: ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newControllerRig(t)
+			mode, err := toolproxy.NewController(toolproxy.ControllerConfig{
+				Sink: instructedSink{memorySink: g.sink, said: c.said, err: c.err}, SigningKey: newKey(t),
+			})
+			require.NoError(t, err)
+			server := httptest.NewServer(mode.Surface())
+			t.Cleanup(server.Close)
+			g.mode, g.server = mode, server
+			token, _, err := mode.Issue(t.Context(), g.sink.bot, "hub")
+			require.NoError(t, err)
+
+			session, err := g.connect(t, "hub", token)
+
+			require.NoError(t, err)
+			assert.Equal(t, c.want, session.InitializeResult().Instructions)
+			listed, err := session.ListTools(t.Context(), nil)
+			require.NoError(t, err)
+			assert.NotEmpty(t, listed.Tools)
+		})
+	}
 }

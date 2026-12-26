@@ -9,7 +9,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { BotConnectors } from "./BotConnectors";
-import { BotScreen } from "./BotScreen";
+import { BotProfile } from "./BotProfile";
 import { BotInstructions } from "./BotInstructions";
 import { Automations } from "./Automations";
 import { type Automation, Every, type Connector, Kind } from "./hub";
@@ -26,6 +26,8 @@ const bot: Bot = {
   origin: Origin.OriginAPI,
   revision: "1",
   role: "",
+  harness: "claude-code",
+  model: "",
   stopped: false,
   stopping: false,
   activity: { finished: [] },
@@ -130,7 +132,17 @@ test("lists only the bot's own automations", async () => {
       allow: { tools: null, outputs: null },
     },
     instruction: `${who}'s task`,
-    status: { lastFiredAt: null, nextAt: null, error: "" },
+    status: {
+      lastFiredAt: null,
+      nextAt: null,
+      error: "",
+      held: false,
+      unchecked: false,
+      restart: false,
+      checkKey: false,
+      address: "",
+      waiting: "",
+    },
   });
   const core = {
     ...stubCore(),
@@ -202,16 +214,16 @@ test("keeps the edit and says why where saving fails", async () => {
 test("keeps an unsaved edit while another section is open", async () => {
   const core: Core = { ...stubCore(), readBot: async () => botSettings() };
   render(
-    <BotScreen
+    <BotProfile
       name="ada"
       bot={bot}
       now={0}
       core={core}
       changed={() => {}}
       paused={() => {}}
+      close={() => {}}
     />,
   );
-  fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
   const open = (name: string) =>
     fireEvent.click(screen.getByRole("button", { name }));
 

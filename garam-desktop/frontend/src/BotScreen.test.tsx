@@ -1,655 +1,152 @@
 import {
-  act,
   cleanup,
   fireEvent,
   render,
   screen,
-  within,
+  waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
-import { App } from "./App";
 import { BotScreen } from "./BotScreen";
-import { LanguageProvider } from "./i18n";
-import { stubAccount } from "./stubAccount";
-import { stubLogin } from "./stubLogin";
-import { stubSettings } from "./stubSettings";
-import { stubHub } from "./stubHub";
-import { stubWorkspace } from "./workspaceKind";
-import { organizationsOf, stubOrganization } from "./stubOrganization";
-import { stubCowork } from "./stubCowork";
-import { registrationOf, stubRegisteredBots } from "./stubRegisteredBots";
-import { RegistrationState } from "./registeredBots";
-import {
-  AdmitOutcome,
-  DeveloperOutcome,
-  type Bot,
-  type Core,
-  Fault,
-  ListingState,
-  MemoryState,
-  StartOutcome,
-  StopMode,
-} from "./place";
-
-// jsdom implements neither, and the menu calls both while opening.
-Element.prototype.hasPointerCapture = () => false;
-Element.prototype.scrollIntoView = () => {};
+import type { Core, ScreenTarget } from "./place";
 
 afterEach(cleanup);
 
-const AT = "2026-12-05T14:02:00";
-
-const busy: Bot = {
-  name: "reviewer",
-  owner: "",
-  origin: Origin.OriginFile,
-  revision: "",
-  role: "Reviews pull requests",
-  stopped: false,
-  stopping: false,
-  available: { status: "True", reason: "Available", since: AT },
-  fault: Fault.NoFault,
-  activity: {
-    current: { summary: "Reviewing PR #412", startedAt: AT },
-    finished: [
-      {
-        summary: "Approved PR #409",
-        finishedAt: "2026-12-05T13:40:00",
-        outcome: "done",
-        links: [{ url: "https://example.test/409", title: "PR #409" }],
-      },
-      {
-        summary: "Ran the tests",
-        finishedAt: "2026-12-05T11:12:00",
-        outcome: "failed",
-      },
-    ],
-  },
-};
-
-const stopped: Bot = {
-  ...busy,
-  stopped: true,
-  activity: { finished: [] },
-  available: { status: "False", reason: "Stopped", since: AT },
-};
-
-// A core holding one Bot, whose stop and start change it as the
-// daemon's do. tooOld answers as a 0.1 daemon does.
-function fake(first: Bot, { tooOld = false, pending = false } = {}) {
-  let bot = first;
-  let waiting = pending;
-  const core = {
-    ...stubAccount,
-    ...stubLogin,
-    ...stubSettings,
-    ...stubHub,
-    ...stubWorkspace,
-    ...stubOrganization,
-    ...stubCowork,
-    ...stubRegisteredBots,
-    listBots: vi.fn(async () => ({
-      state: ListingState.ListingRead,
-      bots: [bot],
-      detail: "",
-      user: "",
-      daemonOlder: false,
-    })),
-    daemonStatus: async () => ({
-      state: ListingState.ListingRead,
-      status: {
-        version: "0.1.0",
-        kind: "pc",
-        providers: [],
-        developerModeKnown: true,
-        developerMode: false,
-      },
-      detail: "",
-      user: "",
-      daemonOlder: false,
-    }),
-    startService: vi.fn(async () => ({
-      outcome: StartOutcome.Started,
-      detail: "",
-    })),
-    moveSystemState: vi.fn(async () => ({
-      outcome: StartOutcome.Started,
-      detail: "",
-    })),
-    startLeavingSystemState: vi.fn(async () => ({
-      outcome: StartOutcome.Started,
-      detail: "",
-    })),
-    admit: vi.fn(async () => ({ outcome: AdmitOutcome.Admitted, detail: "" })),
-    setDeveloperMode: async () => ({
-      outcome: DeveloperOutcome.DeveloperChanged,
-      detail: "",
-    }),
-    onOpenBot: () => () => {},
-    onAccessNotice: () => () => {},
-    onRegistrationEnded: () => () => {},
-    accessTrouble: async () => [],
-    onOpenChat: () => () => {},
-    copy: vi.fn(async () => {}),
-    stop: vi.fn(async (_: string, mode: StopMode) => {
-      if (tooOld && mode === StopMode.StopAfterCurrent) {
-        return { afterCurrentUnsupported: true };
-      }
-      bot =
-        mode === StopMode.StopNow
-          ? stopped
-          : { ...bot, stopping: true, stopped: false };
-      return { afterCurrentUnsupported: false };
-    }),
-    start: vi.fn(async () => {
-      bot = busy;
-    }),
-    restart: vi.fn(async () => {}),
-    deleteBot: vi.fn(async () => ({
-      deleted: true,
-      afterCurrentUnsupported: false,
-    })),
-    memory: async () => ({
-      state: MemoryState.MemoryRead,
-      lines: [],
-      files: [],
-    }),
-    forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
-    changePending: vi.fn(async () => waiting),
-    cancelChange: vi.fn(async () => {
-      waiting = false;
-      bot = busy;
-    }),
-    openLink: vi.fn(),
-  } satisfies Core;
-  return core;
-}
-
-async function openBot(core: Core) {
-  render(<App core={core} />);
-  fireEvent.click(screen.getByRole("button", { name: "Bots" }));
-  fireEvent.click(await screen.findByRole("button", { name: /^reviewer/ }));
-}
-
-// Opens one section of the Settings tab.
-async function settings(section: string) {
-  fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
-  fireEvent.click(screen.getByRole("button", { name: section }));
-}
-
-// Pauses from the header, or restarts from the Settings tab.
-async function choose(item: string) {
-  if (item === "Pause…") {
-    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    return;
-  }
-  await settings("Pause or remove");
-  fireEvent.click(screen.getByRole("button", { name: item }));
-}
-
-const press = (name: string) =>
-  act(async () => {
-    fireEvent.click(screen.getByRole("button", { name }));
-  });
-
-const row = () => screen.getByRole("navigation", { name: "Bots" }).textContent;
-
-test("shows the task in hand and the finished ones with outcomes", async () => {
-  const core = fake(busy);
-  await openBot(core);
-
-  expect(row()).toContain("Working");
-  const progress = screen.getByRole("region", { name: "In progress" });
-  expect(progress.textContent).toContain("Reviewing PR #412");
-  const done = within(screen.getByRole("region", { name: "Done" }))
-    .getAllByRole("listitem")
-    .map((item) => item.textContent);
-  expect(done).toEqual(["Approved PR #40913:40", "Ran the testsFailed11:12"]);
-  fireEvent.click(screen.getByRole("link", { name: "PR #409" }));
-  expect(core.openLink).toHaveBeenCalledWith("https://example.test/409");
-});
-
-test("links the words a title already says, and appends only others", async () => {
-  const link = (title: string, n: string) => ({
-    url: `https://example.test/${n}`,
-    title,
-  });
-  const task = (summary: string, links: ReturnType<typeof link>[]) => ({
-    summary,
-    links,
-    finishedAt: AT,
-    outcome: "done" as const,
-  });
-  await openBot(
-    fake({
-      ...busy,
-      activity: {
-        finished: [
-          task("Merged pr #409 and closed #41", [
-            link("PR #409", "409"),
-            link("#41", "41"),
-          ]),
-          task("Closed PR #409", [link("PR #40", "40")]),
-          task("Wrote notes", [link("Wrote notes", "notes")]),
-        ],
-      },
-    }),
-  );
-
-  const done = within(screen.getByRole("region", { name: "Done" }));
-  expect(done.getAllByRole("link").map((a) => a.textContent)).toEqual([
-    "pr #409",
-    "#41",
-    "PR #40",
-    "Wrote notes",
-  ]);
-  expect(done.getAllByRole("listitem").map((item) => item.textContent)).toEqual(
-    [
-      "Merged pr #409 and closed #4114:02",
-      "Closed PR #409PR #4014:02",
-      "Wrote notes14:02",
-    ],
-  );
-});
-
-test("shows the bot's engine", async () => {
-  await openBot(fake(busy));
-  await settings("Model");
-
-  expect(
-    (await screen.findByRole<HTMLSelectElement>("combobox", { name: "Engine" }))
-      .value,
-  ).toBe("claude-code");
-});
-
-test("offers restart and delete in Settings, and pause in the header", async () => {
-  await openBot(fake(busy));
-
-  await settings("Pause or remove");
-
-  expect(screen.getByRole("button", { name: "Restart…" })).toBeDefined();
-  expect(screen.getByRole("button", { name: "Delete…" })).toBeDefined();
-});
-
-test("pauses after the task by default, and undoes it", async () => {
-  const core = fake(busy);
-  await openBot(core);
-  await choose("Pause…");
-
-  expect(document.activeElement?.textContent).toBe("Cancel");
-  expect(core.stop).not.toHaveBeenCalled();
-  await press("Pause after this task");
-
-  expect(core.stop).toHaveBeenCalledWith("reviewer", "after-current");
-  expect(screen.getByRole("status").textContent).toBe(
-    "reviewer will pause after this taskUndo",
-  );
-  expect(row()).toContain("Pausing");
-
-  await press("Undo");
-
-  expect(core.start).toHaveBeenCalledWith("reviewer");
-  expect(screen.queryByRole("status")).toBeNull();
-  expect(row()).toContain("Working");
-});
-
-test("pauses a registered bot from its organization's Bots, and the shell undoes it", async () => {
-  const core = {
-    ...fake(busy),
-    ...organizationsOf([{ id: "o1", name: "Acme" }], "o1"),
-    registrations: async () => [
-      registrationOf({
-        id: "a",
-        name: "Reviewer",
-        state: RegistrationState.StateActive,
-        bot: "reviewer",
-      }),
-    ],
+// A daemon fake: holds the target as take over and hand back say, and
+// gives a watch one frame.
+function daemon() {
+  const target: ScreenTarget = {
+    target: "browser",
+    state: "ready",
+    held: false,
   };
-  const stop = core.stop;
-  const start = core.start;
-  render(<App core={core} />);
-  const rail = await screen.findByRole("navigation", { name: "Main" });
-  fireEvent.click(await within(rail).findByRole("button", { name: "Acme" }));
-  fireEvent.click(
-    await within(
-      await screen.findByRole("list", { name: "Acme menu" }),
-    ).findByRole("button", { name: "Bots" }),
-  );
+  const stop = vi.fn();
+  const core = {
+    screenTargets: vi.fn(async () => [{ ...target }]),
+    takeOver: vi.fn(async () => {
+      target.held = true;
+    }),
+    handBack: vi.fn(async () => {
+      target.held = false;
+    }),
+    screenInput: vi.fn(async () => {}),
+    clearProfile: vi.fn(async () => {}),
+    watchScreen: vi.fn(
+      async (_bot: string, _target: string, frame: (png: string) => void) => {
+        frame("data:image/png;base64,AAAA");
+        return stop;
+      },
+    ),
+  } satisfies Pick<
+    Core,
+    | "screenTargets"
+    | "takeOver"
+    | "handBack"
+    | "screenInput"
+    | "clearProfile"
+    | "watchScreen"
+  >;
+  return { core, stop };
+}
 
-  expect(await screen.findByRole("tab", { name: "Work" })).toBeDefined();
-  await choose("Pause…");
-  await press("Pause after this task");
+test("shows the frames of a watch and stops the watch", async () => {
+  const { core, stop } = daemon();
+  render(<BotScreen core={core} bot="mira" />);
 
-  expect(stop).toHaveBeenCalledWith("reviewer", "after-current");
-  expect((await screen.findByRole("status")).textContent).toBe(
-    "reviewer will pause after this taskUndo",
-  );
-  await press("Undo");
+  fireEvent.click(await screen.findByRole("button", { name: "Watch" }));
 
-  expect(start).toHaveBeenCalledWith("reviewer");
-  expect(screen.queryByRole("status")).toBeNull();
-});
-
-test("says a change waits only while one is pending, and offers to cancel it", async () => {
-  const core = fake({ ...busy, stopping: true }, { pending: true });
-  await openBot(core);
-
-  expect(await screen.findByText(/waits for this task to end/)).toBeTruthy();
-  await press("Cancel the change");
-
-  expect(core.cancelChange).toHaveBeenCalledWith("reviewer");
-  expect(core.stop).not.toHaveBeenCalled();
-  expect(screen.queryByText(/waits for this task to end/)).toBeNull();
-  expect(
-    screen.queryByRole("button", { name: "Cancel the change" }),
-  ).toBeNull();
-  expect(row()).toContain("Working");
-});
-
-test("says nothing of a change for a pause nobody's change waits on", async () => {
-  await openBot(fake({ ...busy, stopping: true }));
-
-  await screen.findByRole("button", { name: "Stop the task now…" });
-  expect(screen.queryByText(/waits for this task to end/)).toBeNull();
-  expect(
-    screen.queryByRole("button", { name: "Cancel the change" }),
-  ).toBeNull();
-});
-
-test("shows where cancelling the change failed", async () => {
-  const core = fake({ ...busy, stopping: true }, { pending: true });
-  core.cancelChange.mockRejectedValueOnce(
-    new Error("the bot has no change waiting"),
-  );
-  await openBot(core);
-
-  await screen.findByText(/waits for this task to end/);
-  await press("Cancel the change");
-
-  expect(screen.getByRole("alert").textContent).toContain("no change waiting");
-});
-
-test("offers to stop a task that a pause or a change waits for", async () => {
-  const core = fake({ ...busy, stopping: true }, { pending: true });
-  await openBot(core);
-
-  expect(await screen.findByText(/waits for this task to end/)).toBeTruthy();
-  await press("Stop the task now…");
-  expect(core.stop).not.toHaveBeenCalled();
-  await press("Pause now");
-
-  expect(core.stop).toHaveBeenCalledWith("reviewer", "now");
-});
-
-test("pauses now when chosen", async () => {
-  const core = fake(busy);
-  await openBot(core);
-  await choose("Pause…");
-  fireEvent.click(screen.getByRole("radio", { name: /^Now/ }));
-  await press("Pause now");
-
-  expect(core.stop).toHaveBeenCalledWith("reviewer", "now");
-  expect(screen.getByRole("status").textContent).toBe("reviewer is pausedUndo");
-  expect(row()).toContain("Paused");
-});
-
-test("says an old daemon cannot wait, and offers only now", async () => {
-  const core = fake(busy, { tooOld: true });
-  await openBot(core);
-  await choose("Pause…");
-  await press("Pause after this task");
-
-  expect(screen.getByRole("alert").textContent).toContain(
-    "too old to pause after a task",
-  );
-  const after = screen.getByRole<HTMLInputElement>("radio", {
-    name: /^After this task/,
+  const frame = await screen.findByRole("img", {
+    name: "The screen of browser",
   });
-  expect(after.disabled).toBe(true);
-  expect(screen.queryByRole("status")).toBeNull();
-
-  await press("Pause now");
-
-  expect(core.stop).toHaveBeenLastCalledWith("reviewer", "now");
+  expect(frame.getAttribute("src")).toBe("data:image/png;base64,AAAA");
+  fireEvent.click(screen.getByRole("button", { name: "Stop watching" }));
+  expect(stop).toHaveBeenCalledOnce();
 });
 
-test("keeps the dialog and says why where a pause fails", async () => {
-  const core = fake(busy);
-  core.stop.mockRejectedValueOnce(new Error("the daemon cannot be reached"));
-  await openBot(core);
-  await choose("Pause…");
-  await press("Pause after this task");
+test("takes over and hands back, and says a sign-in made while holding becomes the bot's", async () => {
+  const { core } = daemon();
+  render(<BotScreen core={core} bot="mira" />);
 
-  expect(screen.getByRole("alert").textContent).toBe(
-    "the daemon cannot be reached",
+  fireEvent.click(await screen.findByRole("button", { name: "Take over" }));
+
+  expect(await screen.findByText("You hold it")).toBeDefined();
+  expect(
+    screen.getByText(
+      "A sign-in you make while you hold the screen becomes the bot’s.",
+    ),
+  ).toBeDefined();
+  expect(core.takeOver).toHaveBeenCalledWith("mira", "browser");
+  fireEvent.click(screen.getByRole("button", { name: "Hand back" }));
+  await waitFor(() => expect(screen.queryByText("You hold it")).toBeNull());
+  expect(core.handBack).toHaveBeenCalledWith("mira", "browser");
+  expect(screen.getByRole("button", { name: "Take over" })).toBeDefined();
+});
+
+test("sends the text typed while holding, and none while the bot has the screen", async () => {
+  const { core } = daemon();
+  render(<BotScreen core={core} bot="mira" />);
+  await screen.findByRole("button", { name: "Take over" });
+  expect(screen.queryByLabelText("Text to type")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Take over" }));
+  fireEvent.change(await screen.findByLabelText("Text to type"), {
+    target: { value: "hello" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  await waitFor(() =>
+    expect(core.screenInput).toHaveBeenCalledWith("mira", "browser", {
+      type: "text",
+      text: "hello",
+    }),
   );
-  expect(screen.getByRole("alertdialog")).toBeDefined();
 });
 
-test("resumes a stopped bot", async () => {
-  const core = fake(stopped);
-  await openBot(core);
-  expect(row()).toContain("Paused");
-  expect(screen.queryByRole("button", { name: /Reviewing/ })).toBeNull();
+test("asks before it clears the profile, and clears nothing when kept", async () => {
+  const { core } = daemon();
+  render(<BotScreen core={core} bot="mira" />);
 
-  expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
-  await press("Resume");
-
-  expect(core.start).toHaveBeenCalledWith("reviewer");
-  expect(row()).toContain("Working");
-});
-
-test("cancels a pending stop from the bot's screen", async () => {
-  const core = fake({ ...busy, stopping: true });
-  await openBot(core);
-
-  await press("Don’t pause");
-
-  expect(core.start).toHaveBeenCalledWith("reviewer");
-});
-
-test("restarts only after asking, saying the task starts over", async () => {
-  const core = fake(busy);
-  await openBot(core);
-  await choose("Restart…");
-
-  expect(screen.getByRole("alertdialog").textContent).toContain(
-    "It starts over",
-  );
-  expect(core.restart).not.toHaveBeenCalled();
-  await press("Restart reviewer");
-
-  expect(core.restart).toHaveBeenCalledWith("reviewer");
+  fireEvent.click(await screen.findByRole("button", { name: "Clear profile" }));
+  expect(core.clearProfile).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Keep" }));
   expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(core.clearProfile).not.toHaveBeenCalled();
 });
 
-// Renders the screen in Korean, where the account keeps it.
-function inKorean(bot: Bot | undefined, core: Core) {
-  const language = {
-    language: vi.fn(async () => "ko"),
-    setLanguage: vi.fn(async (kept: string) => kept),
-  };
-  render(
-    <LanguageProvider core={language as never}>
-      <BotScreen
-        name="reviewer"
-        bot={bot}
-        now={Date.parse("2026-12-05T14:10:00")}
-        core={core}
-        changed={() => {}}
-        paused={() => {}}
-      />
-    </LanguageProvider>,
+test("clears the profile once confirmed and says why a refusal came", async () => {
+  const { core } = daemon();
+  render(<BotScreen core={core} bot="mira" />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Clear profile" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  expect(await screen.findByRole("status")).toBeDefined();
+  expect(core.clearProfile).toHaveBeenCalledWith("mira", "browser");
+
+  core.clearProfile.mockRejectedValueOnce(new Error("the bot holds a task"));
+  fireEvent.click(screen.getByRole("button", { name: "Clear profile" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "the bot holds a task",
   );
-}
-
-test("says the state, the sections and the outcomes in Korean", async () => {
-  inKorean(busy, fake(busy));
-
-  expect(await screen.findByText("작업 중")).toBeDefined();
-  expect(screen.getByRole("region", { name: "진행 중" })).toBeDefined();
-  expect(
-    within(screen.getByRole("region", { name: "완료" }))
-      .getAllByRole("listitem")
-      .map((item) => item.textContent),
-  ).toEqual(["Approved PR #40913:40", "Ran the tests실패11:12"]);
-  for (const tab of ["작업", "설정"]) {
-    expect(screen.getByRole("tab", { name: tab })).toBeDefined();
-  }
 });
 
-test("says a paused bot and Resume in Korean", async () => {
-  inKorean(stopped, fake(stopped));
+test("hides what is typed where the person says it is a password", async () => {
+  const { core } = daemon();
+  render(<BotScreen core={core} bot="mira" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Take over" }));
+  const field = await screen.findByLabelText("Text to type");
+  expect(field.getAttribute("type")).toBe("text");
 
-  expect(await screen.findByText("일시 중지됨")).toBeDefined();
-  expect(screen.getByRole("button", { name: "다시 시작" })).toBeDefined();
+  fireEvent.click(screen.getByLabelText("Hide what I type (a password)"));
+
+  expect(field.getAttribute("type")).toBe("password");
 });
 
-test("says a bot that left the PC in Korean", async () => {
-  inKorean(undefined, fake(busy));
+test("draws no part for a bot with no browser target", async () => {
+  const { core } = daemon();
+  core.screenTargets.mockResolvedValue([]);
+  render(<BotScreen core={core} bot="mira" />);
 
-  expect(
-    await screen.findByText("이 봇은 더 이상 이 PC에 없습니다."),
-  ).toBeDefined();
-});
-
-test("moves between the tabs by arrow keys and names the panel by its tab", async () => {
-  await openBot(fake(busy));
-  const work = screen.getByRole("tab", { name: "Work" });
-  const settings = screen.getByRole("tab", { name: "Settings" });
-  expect(work.getAttribute("tabindex")).toBe("0");
-  expect(settings.getAttribute("tabindex")).toBe("-1");
-  expect(
-    screen.getByRole("complementary", {
-      name: "Work and settings of reviewer",
-    }),
-  ).toBeDefined();
-
-  fireEvent.keyDown(work, { key: "ArrowRight" });
-
-  expect(settings.getAttribute("aria-selected")).toBe("true");
-  expect(document.activeElement).toBe(settings);
-  const panel = document.getElementById("reviewer-panel");
-  expect(panel?.getAttribute("role")).toBe("tabpanel");
-  expect(panel?.getAttribute("aria-labelledby")).toBe(settings.id);
-  expect(settings.getAttribute("aria-controls")).toBe("reviewer-panel");
-  fireEvent.keyDown(settings, { key: "Home" });
-  expect(work.getAttribute("aria-selected")).toBe("true");
-});
-
-test("quoting an item moves focus to the box with the words in it", async () => {
-  await openBot(fake(busy));
-
-  fireEvent.click(
-    screen.getByRole("button", {
-      name: "Quote in the chat: Reviewing PR #412",
-    }),
-  );
-
-  const box = screen.getByRole<HTMLTextAreaElement>("textbox", {
-    name: "Message reviewer",
-  });
-  expect(box.value).toBe("> Reviewing PR #412\n\n");
-  expect(document.activeElement).toBe(box);
-});
-
-// A Bot garam applied whose place stopped its workspace for its network
-// use.
-const overEgress: Bot = {
-  ...busy,
-  activity: { finished: [] },
-  available: { status: "False", reason: "EgressLimit", since: AT },
-  garam: { org: "acme", id: "d-7" },
-};
-
-test("starts a workspace its place stopped again for one who administers the organization", async () => {
-  const startWorkspace = vi.fn(async () => {});
-  const organizationRole = vi.fn(async () => "admin");
-  const core = { ...fake(overEgress), organizationRole, startWorkspace };
-  await openBot(core);
-
-  await press(
-    (await screen.findByRole("button", { name: "Start workspace again" }))
-      .textContent!,
-  );
-
-  expect(organizationRole).toHaveBeenCalledWith("acme");
-  expect(startWorkspace).toHaveBeenCalledWith("acme", "d-7");
-  expect(screen.getByRole("status").textContent).toBe(
-    "Asked garam to start the workspace again. It starts once its place reads that.",
-  );
-  expect(
-    screen.queryByRole("button", { name: "Start workspace again" }),
-  ).toBeNull();
-});
-
-test("offers no start of the workspace to a member, nor for the PC's own bot or another reason", async () => {
-  for (const [bot, role] of [
-    [overEgress, "member"],
-    [{ ...overEgress, garam: undefined }, "owner"],
-    [
-      {
-        ...overEgress,
-        available: { status: "False", reason: "AuthExhausted", since: AT },
-      },
-      "owner",
-    ],
-  ] as const) {
-    const core = {
-      ...fake(bot),
-      organizationRole: vi.fn(async () => role),
-      startWorkspace: vi.fn(async () => {}),
-    };
-    await openBot(core);
-    await act(async () => {});
-
-    expect(
-      screen.queryByRole("button", { name: "Start workspace again" }),
-    ).toBeNull();
-    // Control: the screen is the bot's.
-    expect(screen.getByRole("heading", { name: "reviewer" })).toBeTruthy();
-    cleanup();
-  }
-});
-
-test("says the start of a workspace where garam refuses it", async () => {
-  const core = {
-    ...fake(overEgress),
-    organizationRole: async () => "owner",
-    startWorkspace: vi.fn(async () => {
-      throw new Error("the bot's workspace was not stopped by its place");
-    }),
-  };
-  await openBot(core);
-
-  await press(
-    (await screen.findByRole("button", { name: "Start workspace again" }))
-      .textContent!,
-  );
-
-  expect(screen.getByRole("alert").textContent).not.toBe("");
-  expect(screen.queryByRole("status")).toBeNull();
-});
-
-test("starts again a workspace stopped for a full disk, as for its network use", async () => {
-  const startWorkspace = vi.fn(async () => {});
-  const core = {
-    ...fake({
-      ...overEgress,
-      available: { status: "False", reason: "DiskFull", since: AT },
-    }),
-    organizationRole: async () => "admin",
-    startWorkspace,
-  };
-  await openBot(core);
-
-  await press(
-    (await screen.findByRole("button", { name: "Start workspace again" }))
-      .textContent!,
-  );
-
-  expect(startWorkspace).toHaveBeenCalledWith("acme", "d-7");
+  await waitFor(() => expect(core.screenTargets).toHaveBeenCalled());
+  expect(screen.queryByRole("region", { name: "Screen" })).toBeNull();
 });

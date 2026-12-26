@@ -18,7 +18,6 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
-	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
 	"github.com/garamsh/garam/bot/pkg/containerworkspace"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -41,12 +40,15 @@ type daemonConfig struct {
 	workspaceImages map[string]string
 	// Off unless the place's operator turns it on (ADR 0055).
 	workspaceNetwork bool
-	// The PC's own Claude Code configuration folder, the default Claude account; the daemon reads and
-	// writes nothing in it (ADR 0077). Empty, the place has no default Claude account.
+	// The PC's own Claude Code configuration folder, which every Bot was shown before the login folders
+	// and its records are copied from (bot ADR 0109). It is shown to no workspace.
 	userLoginDir string
-	// The host folder of the further Claude accounts, one Claude Code configuration folder each,
-	// which the person signs in to (ADR 0077); it needs no userLoginDir.
+	// The host folder of the whole Claude Code folders an earlier daemon kept, one for each further
+	// account, which are taken over to login folders (bot ADR 0109); it needs no userLoginDir.
 	claudeAccountsDir string
+	// The folder of the engine accounts' login folders, below the state folder, which turns the place to
+	// them (bot ADR 0109). Empty, no Bot of the place has a login. No flag sets it (loginFolders).
+	loginsDir string
 	// The folder of the PC's egress gateway, which the desktop app runs (bot ADR 0096 decision 5);
 	// at a PC, empty is egresssocket.DefaultDir().
 	egressGatewayDir string
@@ -54,6 +56,12 @@ type daemonConfig struct {
 	loginUIDs []int
 	// A file whose presence turns developer mode on, read once at the start (ADR 0078).
 	developerModeFile string
+	// The browser target's signed pin and where its build is kept (bot ADR 0106 decision 4).
+	browser browserConfig
+	// progress is told of each step of the start that is finished. No flag sets it (runDaemon).
+	progress func()
+	// launched is what garam's launcher said of this run (runDaemon).
+	launched *launched
 }
 
 // loginHarness is the one harness whose workspaces get the user's login folder, which holds a
@@ -62,8 +70,10 @@ const loginHarness = "claude-code"
 
 // newDaemonCommand returns the "garam-bot daemon" subcommand: it serves one place's local API,
 // interface 12, on its socket (ADR 0051).
-func newDaemonCommand() *cobra.Command {
-	var cfg daemonConfig
+func newDaemonCommand() *cobra.Command { return daemonCommand(&daemonConfig{}) }
+
+// daemonCommand is newDaemonCommand, which reads its flags into cfg.
+func daemonCommand(cfg *daemonConfig) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "daemon",
 		Short: "Serve one place's local API on its socket, and run its Bots in one host child \"garam-bot run\"",
@@ -72,7 +82,7 @@ func newDaemonCommand() *cobra.Command {
 			ctx, stop := signal.NotifyContext(command.Context(), syscall.SIGTERM, syscall.SIGINT)
 			defer stop()
 			cfg.options.Logger = slog.New(slog.NewJSONHandler(os.Stderr, nil))
-			return runDaemon(ctx, cfg)
+			return runDaemon(ctx, *cfg)
 		},
 	}
 	flags := command.Flags()
@@ -92,18 +102,27 @@ func newDaemonCommand() *cobra.Command {
 	flags.StringVar(&cfg.helperImage, "workspace-helper-image", "", "the workspace file helper's image, repository@sha256:<digest>")
 	flags.StringToStringVar(&cfg.workspaceImages, "workspace-image", nil, "the image of a harness's workspaces, harness=image, repeated for each; with --container-host and --workspace-helper-image, or none of the three, and then the daemon serves no workspaces")
 
+	flags.StringVar(&cfg.options.DefaultProvider, "workspace-provider", hostProvider, "the provider a new Bot's workspace is made at where nothing names one: "+hostProvider+" or "+containerProvider)
 	flags.BoolVar(&cfg.sandbox.off, "no-host-sandbox", false, "link no host sandbox: at a pc the daemon runs a Bot's workspace on the host in a bubblewrap and Landlock sandbox, provider "+hostProvider+", unless this is given")
-	flags.StringVar(&cfg.sandbox.entrypoint, "sandbox-entrypoint", defaultSandboxEntrypoint, "the claude-code adapter each host sandbox workspace starts, which runs the claude command it finds on the host")
-	flags.StringVar(&cfg.sandbox.acpEntrypoint, "sandbox-acp-entrypoint", defaultSandboxACPEntrypoint, "the ACP adapter each host sandbox workspace of the codex, opencode and antigravity harnesses starts, run with the harness's name")
+	flags.StringVar(&cfg.sandbox.entrypoint, "sandbox-entrypoint", installedBeside(defaultSandboxEntrypoint), "the claude-code adapter each host sandbox workspace starts, which runs the claude command it finds on the host")
+	flags.StringVar(&cfg.sandbox.acpEntrypoint, "sandbox-acp-entrypoint", installedBeside(defaultSandboxACPEntrypoint), "the ACP adapter each host sandbox workspace of the codex, opencode and antigravity harnesses starts, run with the harness's name")
+	flags.StringVar(&cfg.sandbox.bwrap, "sandbox-bwrap", "", "the bubblewrap program the host sandbox runs, such as /usr/lib/garam/bwrap, the copy the .deb's AppArmor profile is attached to (garam ADR 0361); empty, bwrap is looked up on PATH")
 	flags.StringSliceVar(&cfg.sandbox.readOnly, "sandbox-read-only", nil, "a host path each host sandbox workspace sees read-only at the same path beside the system's, such as the folder claude is installed in, repeated for each")
 	flags.StringVar(&cfg.sandbox.runtimeDir, "sandbox-runtime-dir", filepath.Join(paths.runtime, "sandbox"), "the folder of the host sandbox's sockets, the daemon's account's alone, short enough for a socket's path")
+	flags.StringVar(&cfg.sandbox.runnerUnit, "sandbox-runner-unit", "", "the template unit of the person's service manager, such as garam-bot-runner@.service, that runs \"garam-bot workspace-runner\" on the folder of --sandbox-runners-dir its instance names: each host sandbox workspace then outlives the daemon, which takes it over at its next start (garam ADR-0395); empty, each ends with the daemon")
+	flags.StringVar(&cfg.sandbox.runnersDir, "sandbox-runners-dir", "", "the folder of the host sandbox's runners, given with --sandbox-runner-unit: the daemon's account's alone, short enough for a socket's path, and none that ends with the daemon, as its runtime folder does")
+	flags.StringVar(&cfg.sandbox.daemonUnitFile, "daemon-unit-file", "", "the file of the unit that starts the daemon, which a package replaces: where it gives no --sandbox-runner-unit as the daemon stops, the next daemon takes no workspace over, and each ends before this one does; empty, each is left to it")
 	flags.StringVar(&cfg.developerModeFile, "developer-mode-file", "", "a file whose presence starts the daemon in developer mode as --sandbox-developer-mode does, read once at the start; the package names the one `garam-bot developer-mode on` writes as root (ADR 0078)")
 	flags.BoolVar(&cfg.sandbox.developerMode, "sandbox-developer-mode", false, "developer mode: run the host sandbox's workspaces on the host with no sandbox, every file and address the daemon's account reaches open to them; off by default, and no declaration turns it on")
 	flags.BoolVar(&cfg.workspaceNetwork, "workspace-network", false, "give each workspace made from then on the public IPv4 internet, and no private, link-local or host address; off, a workspace has no network")
-	flags.StringVar(&cfg.claudeAccountsDir, "claude-accounts-dir", "", "the folder of the further Claude accounts, one Claude Code configuration folder each that the person signs in to with `claude auth login`; a claude-code workspace of the host sandbox sees the folder of the account the daemon chose, read-write, and a Bot can move between accounts at its next start; the daemon reads, copies and renames no file in them (ADR 0070, ADR 0077); needs no --user-login-dir")
+	flags.StringVar(&cfg.claudeAccountsDir, "claude-accounts-dir", "", "the folder where an earlier daemon kept a whole Claude Code folder for each further account; its accounts and their logins are taken over to login folders, and no workspace is shown it (bot ADR 0109); needs no --user-login-dir")
 	flags.StringVar(&cfg.egressGatewayDir, "egress-gateway-dir", "", "the folder of the PC's egress gateway, sluice run by the desktop app: a host sandbox workspace sends each destination the gateway serves for its Bot through the Bot's socket there (bot ADR 0096); at a pc, empty is $XDG_STATE_HOME/garam/egress; only at a pc")
-	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the PC's own Claude Code configuration folder, the default Claude account; a claude-code workspace of the host sandbox that the daemon gave this account sees it read-write, and the daemon reads and writes nothing in it (ADR 0077); only at a pc")
-	flags.IntSliceVar(&cfg.loginUIDs, "login-uid", nil, "a uid the place names as its login's, repeated for each (T-5); a login is served to these uids alone, and the connector's own uid is refused")
+	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the Claude Code configuration folder an earlier daemon gave the Bots, whose records of their runs are copied from it; no workspace is shown it and no login in it is used (bot ADR 0109); only at a pc; unset, a daemon whose socket is its account's alone takes the person's own ~/.claude where no --claude-accounts-dir is given")
+	flags.IntSliceVar(&cfg.loginUIDs, "login-uid", nil, "a uid the place names as its login's, repeated for each (T-5); a login is served to these uids alone, and the connector's own uid is refused; unset, a daemon whose socket is its account's alone takes its own uid (ADR 0100)")
+
+	flags.StringVar(&cfg.browser.pinURL, "browser-pin-url", defaultBrowserPinURL, "the address of browser-pin.json in garam's release storage, whose signature is at the same address plus .sig; the daemon reads it daily while a Bot declares an enabled browser target and installs the chrome-headless-shell it names (bot ADR 0106); empty, it reads none and a browser target has no browser")
+	flags.StringVar(&cfg.browser.keysFile, "browser-pin-keys", defaultBrowserPinKeys, "the file of armored OpenPGP public keys, the garam packages key, a pin's signature must be one of; where it is missing the daemon reads no pin")
+	flags.StringVar(&cfg.browser.dir, "browser-dir", filepath.Join(paths.state, "browser"), "the folder the browser is unpacked under and the pin last read is kept in, the daemon's account's alone")
 
 	return command
 }
@@ -129,8 +148,8 @@ func cutOff(ctx context.Context, provider *containerworkspace.Provider, logger *
 	}
 }
 
-// checkUserLoginDir refuses --user-login-dir where the place is not a PC: a subscription login is
-// accepted at a PC alone (interface 2's MODEL-1).
+// checkUserLoginDir refuses --user-login-dir where the place is not a PC, since a subscription login
+// was never accepted elsewhere (interface 2's MODEL-1).
 func checkUserLoginDir(cfg daemonConfig) error {
 	if cfg.userLoginDir != "" && cfg.options.Kind != v1alpha1.PlacePC {
 		return errors.New("--user-login-dir is a pc's alone")
@@ -186,6 +205,9 @@ func workspacesOf(ctx context.Context, cfg daemonConfig, place string) (linked [
 		return errors.Join(errs...)
 	}
 	if sandbox {
+		if why := loginless(cfg); why != "" {
+			cfg.options.Logger.Warn(why)
+		}
 		host, closeHost, err := linkHostSandbox(cfg, place)
 		if err != nil {
 			why = err.Error()
@@ -250,6 +272,9 @@ const isolatedPlaceSuffix = "-isolated"
 // daemonOptions is the place's options from cfg: its workspace provider, and the login it keeps. A
 // login the place keeps is verified at the daemon's start and checked as LOGIN-2 says.
 func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
+	if p := cfg.options.DefaultProvider; p != "" && p != hostProvider && p != containerProvider {
+		return daemon.Options{}, fmt.Errorf("--workspace-provider %q: want %s or %s", p, hostProvider, containerProvider)
+	}
 	opts := cfg.options
 	opts.Version = version
 	opts.WorkspaceNetwork = cfg.workspaceNetwork
@@ -263,7 +288,9 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 	}
 	if sandbox {
 		opts.WorkspaceProviders[hostProvider] = hostImages()
-		opts.DeveloperMode = cfg.sandbox.developerMode
+		if cfg.sandbox.developerMode {
+			opts.UnsandboxedProvider = hostProvider
+		}
 	}
 	// A login is the place owner's, and the connector that reaches everything else is refused it
 	// (T-5, CLI-11).
@@ -271,17 +298,17 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 		return daemon.Options{}, err
 	}
 	opts.LoginOwners = cfg.loginUIDs
-	// Another engine runs on the PC's own login folder, which it renews itself (ADR 0099): the
-	// daemon signs none in and keeps no account of it.
 	if cfg.claudeAccountsDir != "" {
 		if err := checkClaudeAccountsDir(cfg.claudeAccountsDir); err != nil {
 			return daemon.Options{}, err
 		}
 	}
-	if cfg.claudeAccountsDir != "" {
-		opts.Accounts = accounts.Open(nil).WithClaude(cfg.userLoginDir, cfg.claudeAccountsDir)
-		if opts.Accounts.Keeps(hostworkspace.ClaudeHarness) {
-			opts.ClaudeSigner = loginrun.NewClaude(loginrun.ClaudeConfig{})
+	if cfg.loginsDir != "" {
+		opts.Accounts = accounts.Open(nil).WithLogins(daemon.AccountsDir(opts.StateDir), cfg.loginsDir)
+		if cfg.claudeAccountsDir != "" {
+			if err := opts.Accounts.Adopt(cfg.claudeAccountsDir); err != nil {
+				return daemon.Options{}, fmt.Errorf("take the Claude accounts over to login folders: %w", err)
+			}
 		}
 	}
 	return opts, nil
@@ -291,6 +318,14 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 // made, so that a client never reaches a socket whose place is not read yet. It returns once the host
 // child has ended too.
 func runDaemon(ctx context.Context, cfg daemonConfig) error {
+	manager := newServiceManager(cfg.options.Logger)
+	cfg.launched = newLaunched(cfg.options.Logger)
+	defer context.AfterFunc(ctx, func() {
+		cfg.launched.ends()
+		manager.tell("STOPPING=1")
+	})()
+	cfg = loginFolders(personsOwn(cfg, os.Getuid()))
+	cfg.progress = manager.progress
 	on, err := developerModeFromFile(cfg.developerModeFile)
 	if err != nil {
 		return err
@@ -304,10 +339,19 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		return err
 	}
 	cfg.options = opts
+	cfg.progress()
 	svc, err := daemon.NewService(cfg.options)
 	if err != nil {
 		return fmt.Errorf("start the place: %w", err)
 	}
+	cfg.progress()
+	// Before the socket, through which a Bot could be made: only the Bots the place already holds
+	// take the browser folders named after theirs.
+	launcher := newBrowserLauncher(cfg)
+	if err := launcher.Adopt(svc.Identities()); err != nil {
+		return fmt.Errorf("take over the Bots' browser folders: %w", err)
+	}
+	cfg.progress()
 	if cfg.admitDir != "" {
 		if err := daemon.UnshareSocketDir(cfg.apiSocket, cfg.socketGroup >= 0); err != nil {
 			return err
@@ -327,8 +371,28 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
-	defer func() { _ = closeProvider() }()
+	cfg.progress()
+	serving := make(chan daemon.HostRunner, 1)
+	ctx, renewed := afterRenewals(ctx, workspaces, func(ctx context.Context) {
+		select {
+		case host := <-serving:
+			host.FinishToolCalls(ctx)
+		default: // it stops before it serves a tool
+		}
+	}, cfg.options.Logger)
+	defer func() {
+		renewed()
+		_ = closeProvider()
+	}()
 	svc.SetAccountSwitchers(switchersOf(workspaces))
+	for _, p := range workspaces {
+		if p.Guard != nil {
+			svc.SetLoginFolders(&p)
+		}
+		if p.Loginless {
+			svc.SetLoginless(&p)
+		}
+	}
 	// A Bot of a container provider signs Claude Code in inside its workspace (LOGIN-11); the
 	// host sandbox's Bots use the place's own login and have no such sign-in.
 	if inBot := slices.DeleteFunc(slices.Clone(workspaces), func(p daemon.WorkspaceProvider) bool { return p.Name == hostProvider }); len(inBot) > 0 {
@@ -338,21 +402,36 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		// The place names the host sandbox as its default, so it says why it does not answer.
 		svc.SetProvider(v1alpha1.Provider{Name: hostProvider, Message: unlinked})
 	}
+	// The browser of a Bot's screen target runs in a sandbox of the host sandbox's own kind, so it is
+	// offered where that provider is linked; the pin's manager is given it once the pin is read.
+	var screens *daemon.ScreenHub
+	if slices.ContainsFunc(workspaces, func(p daemon.WorkspaceProvider) bool { return p.Name == hostProvider }) {
+		screens = daemon.NewScreenHub(launcher, daemon.DefaultScreenRound)
+		defer screens.Close()
+		screens.Resume(ctx, svc, cfg.progress)
+	}
 	host, err := daemon.NewHostRunner(svc, daemon.HostRunnerOptions{
+		Screens:     screens,
 		Workspaces:  workspaces,
 		ToolSockets: cfg.toolSocketDir,
 		Executable:  executable,
 		Dir:         cfg.hostDir,
 		// Messages waiting for a Bot outlive a restart, so they are not among the runtime files.
-		InboxDir:    daemon.InboxDir(cfg.options.StateDir),
-		MessagesDir: daemon.MessagesDir(cfg.options.StateDir),
-		Output:      os.Stderr,
-		Logger:      cfg.options.Logger,
+		InboxDir:     daemon.InboxDir(cfg.options.StateDir),
+		MessagesDir:  daemon.MessagesDir(cfg.options.StateDir),
+		LoginFolders: cfg.loginsDir != "",
+		Output:       os.Stderr,
+		Logger:       cfg.options.Logger,
 	})
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
+	serving <- host
 	ctx, cancel := context.WithCancel(ctx)
+	if err := cfg.launched.ready(ctx); err != nil {
+		cancel()
+		return errors.Join(err, listener.Close())
+	}
 	hosted := make(chan struct{})
 	go func() {
 		defer close(hosted)
@@ -363,6 +442,9 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		<-hosted
 	}()
 	go svc.Run(ctx)
+	if err := startBrowserPin(ctx, launcher, svc); err != nil {
+		return errors.Join(err, listener.Close())
+	}
 	admission := daemon.NewAdmission(daemon.AdmissionOptions{
 		Dir:         cfg.admitDir,
 		Static:      append([]int{os.Geteuid()}, cfg.admitUIDs...),
@@ -373,8 +455,52 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	// Read before the first request, so that a restart admits as the directory does.
 	admission.Refresh()
 	go admission.Run(ctx)
+	go manager.follow(ctx, cfg.apiSocket)
 	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
-		daemon.WithMemory(daemon.NewMemory(svc, workspaces))))
+		daemon.WithMemory(daemon.NewMemory(svc, workspaces)),
+		daemon.WithRunRecords(daemon.NewRunRecords(svc, workspaces)), daemon.WithScreens(screens),
+		daemon.WithFolders(daemon.NewFolders(svc, workspaces, launcher, screens))))
+}
+
+// stopCalls is how long a stop waits for the tool calls in hand, each of which ends by then.
+const stopCalls = v1alpha1.ToolCallTimeout
+
+// stopRenewals is how long a stop waits for a login that is being renewed, longer than any engine takes to
+// give a renewal up. The unit's TimeoutStopSec= leaves room for both waits and what is ended between.
+const stopRenewals = hostworkspace.EnoughWaits
+
+// afterRenewals is ctx for what the daemon runs: it ends once ctx did and no engine is renewing its login,
+// since an engine ended meanwhile loses it. The first time it also waits for finish. The function waits so again: what ctx ended took a while.
+func afterRenewals(ctx context.Context, workspaces []daemon.WorkspaceProvider, finish func(context.Context), log *slog.Logger) (context.Context, func()) {
+	renewed := func() {
+		limit, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopRenewals)
+		defer cancel()
+		began := time.Now()
+		for _, w := range workspaces {
+			for _, p := range []any{w.Provider, w.Isolated} {
+				if r, ok := p.(interface{ Renewed(context.Context) }); ok {
+					r.Renewed(limit)
+				}
+			}
+		}
+		if limit.Err() != nil {
+			log.Warn("the daemon stops while an engine may be renewing its login")
+		} else if waited := time.Since(began); waited > time.Second {
+			log.Info("the daemon stops after an engine renewed its login", "waited", waited)
+		}
+	}
+	runs, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	context.AfterFunc(ctx, func() {
+		limit, stop := context.WithTimeout(runs, stopCalls)
+		defer stop()
+		var ending sync.WaitGroup
+		ending.Go(func() { finish(limit) })
+		ending.Go(renewed)
+		ending.Wait()
+		cancel()
+	})
+
+	return runs, renewed
 }
 
 // switchersOf is each linked provider that seeds a running workspace from another engine account, the

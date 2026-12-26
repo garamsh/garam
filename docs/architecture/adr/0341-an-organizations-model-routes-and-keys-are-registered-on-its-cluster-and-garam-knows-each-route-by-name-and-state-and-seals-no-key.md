@@ -1,6 +1,9 @@
 # ADR 0341: An organization's model routes and keys are registered on its cluster, and garam knows each route by name and state and seals no key
 
-> Status: accepted; supersedes
+> Status: accepted; superseded in part by
+> [ADR-0442](./0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)
+> (decisions 2 and 6 where they name the `EgressRoute`, and decision 5's
+> last sentence); supersedes
 > [ADR-0307](./0307-the-platform-seals-an-organizations-model-key-for-a-garam-run-clusters-gateway-and-the-default-cluster-connector-binds-each-bot-to-its-own-organizations-key.md),
 > [ADR-0312](./0312-the-default-cluster-manager-binds-a-bots-machine-to-its-organizations-model-key-under-a-token-it-draws-for-that-machine-and-leaves-the-gateway-address-to-the-runtime-inside.md),
 > [ADR-0247](./0247-the-default-cluster-runs-on-plan-settings-keeps-the-home-ip-and-the-hosts-clean-and-holds-an-organizations-ai-key-sealed-for-its-gateway.md)

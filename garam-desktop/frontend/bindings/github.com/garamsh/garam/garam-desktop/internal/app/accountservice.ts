@@ -15,6 +15,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as account$0 from "../account/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * Availability reads whether bot can take a message. A nil after reads
  * at once; the version a caller holds waits for a change.
@@ -31,10 +35,27 @@ export function Bots(place: account$0.Place): $CancellablePromise<account$0.Bot[
 }
 
 /**
+ * DisconnectDevice ends this device's session and deletes the session
+ * and the device key from the keychain. The person signs in again to
+ * use garam from it.
+ */
+export function DisconnectDevice(): $CancellablePromise<$models.Disconnected> {
+    return $Call.ByID(1276591906);
+}
+
+/**
  * FinishSignIn waits for the browser to come back from the sign-in.
  */
 export function FinishSignIn(): $CancellablePromise<void> {
     return $Call.ByID(3547071519);
+}
+
+/**
+ * KeyringLocked reports whether the keyring is locked now, which shows
+ * no prompt. A keyring that cannot be read is not said locked.
+ */
+export function KeyringLocked(): $CancellablePromise<boolean> {
+    return $Call.ByID(1361517213);
 }
 
 /**
@@ -99,7 +120,8 @@ export function SignOut(): $CancellablePromise<void> {
 }
 
 /**
- * SignedIn reports whether the app holds a live session.
+ * SignedIn reports whether the app holds a live session. It fails
+ * where a locked keyring holds the answer.
  */
 export function SignedIn(): $CancellablePromise<boolean> {
     return $Call.ByID(3009793981);
@@ -118,6 +140,14 @@ export function StartSignIn(): $CancellablePromise<account$0.SignIn> {
  */
 export function StartWorkspace(org: string, id: string): $CancellablePromise<void> {
     return $Call.ByID(817323335, org, id);
+}
+
+/**
+ * UnlockKeyring has the person unlock a locked keyring, and fails where
+ * it stays locked.
+ */
+export function UnlockKeyring(): $CancellablePromise<void> {
+    return $Call.ByID(2865530815);
 }
 
 /**

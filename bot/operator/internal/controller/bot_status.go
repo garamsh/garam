@@ -27,11 +27,15 @@ const (
 var conditionReason = regexp.MustCompile(`^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$`)
 
 // setRunning writes bot's Running condition from pod, the Pod of its StatefulSet, nil where there is
-// none: True while the runtime's container is ready, and False otherwise (interface 1 STA-1).
-func setRunning(bot *botv1.Bot, pod *corev1.Pod) {
+// none: True while the runtime's container is ready and the Pod was made with digest, the template's
+// botDigest, and False otherwise (interface 1 STA-1). A ready Pod of another digest still runs an
+// earlier declaration.
+func setRunning(bot *botv1.Bot, pod *corev1.Pod, digest string) {
 	status, reason, message := metav1.ConditionFalse, reasonStarting, "The runtime has not reported ready yet."
 	if container := runtimeStatus(pod); container != nil {
 		switch terminated := lastTermination(container); {
+		case container.Ready && pod.Annotations[annotationBotDigest] != digest:
+			message = "The Pod of this declaration has not replaced the earlier one yet."
 		case container.Ready:
 			status, reason, message = metav1.ConditionTrue, reasonBotRunning, "The runtime reports the bot running."
 		case terminated != nil:

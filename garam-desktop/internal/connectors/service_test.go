@@ -86,7 +86,7 @@ type daemon struct{}
 func (daemon) Fits(string) bool { return true }
 
 func (daemon) Carries(context.Context) error { return nil }
-func (daemon) Give(context.Context, string, string, string, []message.Upload) error {
+func (daemon) Give(context.Context, string, string, string, []message.Upload, bool) error {
 	return message.ErrGone
 }
 
@@ -95,6 +95,14 @@ func (daemon) Read(context.Context, string, string) (message.Result, error) {
 }
 
 func (daemon) Take(context.Context, string, string) error { return nil }
+
+func (daemon) Steps(context.Context, string, string, int64) (message.StepChanges, error) {
+	return message.StepChanges{}, nil
+}
+
+func (daemon) Stop(context.Context, string, string) error { return message.ErrGone }
+
+func (daemon) Forget(context.Context, string, []string) (string, error) { return "", message.ErrGone }
 
 // client is a connector's server that notes what it is asked, and
 // refuses the tokens in refused.

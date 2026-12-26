@@ -1,6 +1,16 @@
+import { useHanded } from "@garam/design/hooks/use-handed";
+import { useName } from "@garam/design/cowork/env/env";
+import { DateField } from "@garam/design/ui/date-field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@garam/design/ui/select";
 import { Button } from "@garam/design/ui/button";
-import { XIcon } from "lucide-react";
-import { useState } from "react";
+import { CheckIcon, XIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import {
   type CoworkNode,
@@ -10,8 +20,8 @@ import {
   type Schedule,
   type Todo,
   TodoStatus,
-} from "./cowork";
-import { useFormat, useT } from "./i18n";
+} from "./coworkCore";
+import { useFormat, useLanguage, useT } from "./i18n";
 import type { Word } from "./messages.en";
 
 // A schedule's and a to-do's own fields (ADR-0294): what the views show
@@ -21,6 +31,7 @@ export const STATUSES = [
   TodoStatus.TodoPlanned,
   TodoStatus.TodoDoing,
   TodoStatus.TodoWaiting,
+  TodoStatus.TodoReview,
   TodoStatus.TodoDone,
 ];
 
@@ -28,13 +39,15 @@ export const statusWord = (status: TodoStatus) =>
   `cowork.status.${status}` as Word;
 
 // Names the one an ID is: "You" for the person reading, the name the
-// space gives them, or the ID where it lists no one by it.
+// space gives them, or what the shared screens say of an ID the space
+// lists no one by.
 export function usePersonName(people: Person[]) {
   const t = useT();
+  const other = useName();
   return (id: string) => {
     const one = people.find((p) => p.id === id);
     if (one?.you) return t("cowork.you");
-    return one?.name || id;
+    return one?.name || other(id);
   };
 }
 
@@ -95,6 +108,50 @@ export function useDue() {
       : "";
 }
 
+// The items whose fields were just saved. A save draws the page anew,
+// so what it says is kept here rather than in the fields' state, and
+// for a few seconds or until a field changes.
+const savedItems = new Set<string>();
+const SAVED_SHOWN_MS = 4000;
+
+// Whether the item's fields were just saved, said beside Save, and
+// what a save and a change tell it.
+function useSaved(id: string) {
+  const [saved, setSaved] = useState(() => savedItems.has(id));
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => {
+      savedItems.delete(id);
+      setSaved(false);
+    }, SAVED_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [id, saved]);
+  return {
+    saved,
+    done: () => {
+      savedItems.add(id);
+      setSaved(true);
+    },
+    changed: () => {
+      savedItems.delete(id);
+      setSaved(false);
+    },
+  };
+}
+
+function Saved() {
+  const t = useT();
+  return (
+    <span
+      role="status"
+      className="flex items-center gap-1 self-center text-xs text-muted-foreground"
+    >
+      <CheckIcon aria-hidden className="size-3.5 text-ok" />
+      {t("cowork.saved")}
+    </span>
+  );
+}
+
 // The fields of a schedule or a to-do, changed whole on Save; a to-do
 // is also marked done in one press. Anything else has none.
 export function ItemFields({
@@ -112,6 +169,7 @@ export function ItemFields({
   if (node.type === NodeType.NodeSchedule && node.schedule)
     return (
       <ScheduleFields
+        id={node.id}
         schedule={node.schedule}
         people={people}
         rooms={rooms}
@@ -121,6 +179,9 @@ export function ItemFields({
   if (node.type === NodeType.NodeTodo && node.todo)
     return (
       <TodoFields
+        // Fields read before the to-do changed are not saved over it.
+        key={`${node.todo.assignee}|${node.todo.status}|${node.todo.due}`}
+        id={node.id}
         todo={node.todo}
         people={people}
         save={(todo) => change({ todo })}
@@ -130,15 +191,19 @@ export function ItemFields({
 }
 
 const label = "text-muted-foreground";
+// A pick of nobody, which the select cannot hold as an empty value.
+const NOBODY = "nobody";
 const input =
   "h-8 rounded-md border bg-background px-2 text-sm disabled:opacity-50";
 
 function ScheduleFields({
+  id,
   schedule,
   people,
   rooms,
   save,
 }: {
+  id: string;
   schedule: Schedule;
   people: Person[];
   rooms: CoworkNode[];
@@ -146,16 +211,27 @@ function ScheduleFields({
 }) {
   const t = useT();
   const nameOf = usePersonName(people);
-  const [start, setStart] = useState(localInput(schedule.start));
-  const [end, setEnd] = useState(localInput(schedule.end));
-  const [attendees, setAttendees] = useState(schedule.attendees ?? []);
-  const [room, setRoom] = useState(schedule.room ?? "");
+  const [start, setStart] = useHanded(
+    `schedule.start ${id}`,
+    localInput(schedule.start),
+  );
+  const [end, setEnd] = useHanded(
+    `schedule.end ${id}`,
+    localInput(schedule.end),
+  );
+  const [attendees, setAttendees] = useHanded(
+    `schedule.attendees ${id}`,
+    schedule.attendees ?? [],
+  );
+  const [room, setRoom] = useHanded(`schedule.room ${id}`, schedule.room ?? "");
   const [saving, setSaving] = useState(false);
+  const saved = useSaved(id);
   const others = people.filter((p) => !attendees.includes(p.id));
   return (
     <form
       aria-label={t("cowork.type.schedule")}
       className="grid grid-cols-[10rem_1fr] items-center gap-x-4 gap-y-2 text-sm"
+      onChange={saved.changed}
       onSubmit={(e) => {
         e.preventDefault();
         if (!start) return;
@@ -166,7 +242,7 @@ function ScheduleFields({
           attendees,
           room,
         })
-          .catch(() => undefined)
+          .then(saved.done, () => undefined)
           .finally(() => setSaving(false));
       }}
     >
@@ -246,31 +322,39 @@ function ScheduleFields({
         ))}
       </select>
       <span />
-      <div>
+      <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={saving}>
           {t("cowork.save")}
         </Button>
+        {saved.saved && <Saved />}
       </div>
     </form>
   );
 }
 
 function TodoFields({
+  id,
   todo,
   people,
   save,
 }: {
+  id: string;
   todo: Todo;
   people: Person[];
   save: (todo: Todo) => Promise<unknown>;
 }) {
   const t = useT();
   const format = useFormat();
+  const { spoken } = useLanguage();
   const nameOf = usePersonName(people);
-  const [assignee, setAssignee] = useState(todo.assignee ?? "");
-  const [status, setStatus] = useState(todo.status);
-  const [due, setDue] = useState(todo.due ?? "");
+  const [assignee, setAssignee] = useHanded(
+    `todo.assignee ${id}`,
+    todo.assignee ?? "",
+  );
+  const [status, setStatus] = useHanded(`todo.status ${id}`, todo.status);
+  const [due, setDue] = useHanded(`todo.due ${id}`, todo.due ?? "");
   const [saving, setSaving] = useState(false);
+  const saved = useSaved(id);
   // The one it is assigned to answers for it, a person or a bot alike
   // (ADR-0336). A write names no accountable, so the store fills that
   // default, as each store's own rule has it.
@@ -286,7 +370,7 @@ function TodoFields({
       runs: null,
       ...next,
     })
-      .catch(() => undefined)
+      .then(saved.done, () => undefined)
       .finally(() => setSaving(false));
   };
   const runs = todo.runs ?? [];
@@ -295,6 +379,7 @@ function TodoFields({
       <form
         aria-label={t("cowork.type.todo")}
         className="grid grid-cols-[10rem_1fr] items-center gap-x-4 gap-y-2 text-sm"
+        onChange={saved.changed}
         onSubmit={(e) => {
           e.preventDefault();
           write({});
@@ -303,19 +388,25 @@ function TodoFields({
         <label htmlFor="cowork-assignee" className={label}>
           {t("cowork.column.assignee")}
         </label>
-        <select
-          id="cowork-assignee"
-          value={assignee}
-          onChange={(e) => setAssignee(e.target.value)}
-          className={input}
+        <Select
+          value={assignee || NOBODY}
+          onValueChange={(one) => {
+            setAssignee(one === NOBODY ? "" : one);
+            saved.changed();
+          }}
         >
-          <option value="">{t("cowork.nobody")}</option>
-          {people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {nameOf(p.id)}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger id="cowork-assignee" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            <SelectItem value={NOBODY}>{t("cowork.nobody")}</SelectItem>
+            {people.map((p) => (
+              <SelectItem key={p.id} value={p.id}>
+                {nameOf(p.id)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <span className={label}>{t("cowork.accountable")}</span>
         <span title={t("cowork.accountableHint")}>
           {accountable ? nameOf(accountable) : t("cowork.accountableUnset")}
@@ -323,27 +414,42 @@ function TodoFields({
         <label htmlFor="cowork-status" className={label}>
           {t("cowork.column.status")}
         </label>
-        <select
-          id="cowork-status"
+        <Select
           value={status}
-          onChange={(e) => setStatus(e.target.value as TodoStatus)}
-          className={input}
+          onValueChange={(one) => {
+            setStatus(one as TodoStatus);
+            saved.changed();
+          }}
         >
-          {STATUSES.map((one) => (
-            <option key={one} value={one}>
-              {t(statusWord(one))}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger id="cowork-status" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            {STATUSES.map((one) => (
+              <SelectItem key={one} value={one}>
+                {t(statusWord(one))}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <label htmlFor="cowork-due" className={label}>
           {t("cowork.column.due")}
         </label>
-        <input
+        <DateField
           id="cowork-due"
-          type="date"
           value={due}
-          onChange={(e) => setDue(e.target.value)}
-          className={input}
+          onChange={(day) => {
+            setDue(day);
+            saved.changed();
+          }}
+          language={spoken}
+          words={{
+            none: t("cowork.noDue"),
+            prevMonth: t("cowork.prevMonth"),
+            nextMonth: t("cowork.nextMonth"),
+            clear: t("cowork.clearDue"),
+          }}
+          className="w-full"
         />
         <span />
         <div className="flex gap-2">
@@ -361,6 +467,7 @@ function TodoFields({
               {t("cowork.complete")}
             </Button>
           )}
+          {saved.saved && <Saved />}
         </div>
       </form>
       <section className="flex flex-col gap-1 text-sm">

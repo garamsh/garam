@@ -50,6 +50,13 @@ export interface Bot {
      */
     "revision": string;
     "role": string;
+
+    /**
+     * Harness is the engine the Bot declares, and Model its model, empty
+     * where the engine chooses.
+     */
+    "harness": string;
+    "model": string;
     "stopped": boolean;
 
     /**
@@ -72,6 +79,12 @@ export interface Bot {
      * Fault is read from Stopped and Available.
      */
     "fault": Fault;
+
+    /**
+     * KeySpent says the Bot has no tokens of its model key left for the
+     * day, which the hub knows and the daemon does not.
+     */
+    "keySpent"?: boolean;
 
     /**
      * Garam names the garam declaration a Bot garam applied comes from,
@@ -111,6 +124,13 @@ export interface DaemonStatus {
      * no sandbox (PLACE-2), where DeveloperModeKnown.
      */
     "developerMode": boolean;
+
+    /**
+     * Behind are the Bots whose workspaces another version than the
+     * daemon's still runs, in order: each moves once its task has ended
+     * (WS-3).
+     */
+    "behind"?: string[] | null;
 }
 
 /**
@@ -145,6 +165,23 @@ export interface Definition {
 }
 
 /**
+ * DeleteStep is the step a delete ended in, once the Bot had stopped.
+ */
+export enum DeleteStep {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The steps of a delete after the stop, in their order.
+     */
+    StepFolders = "folders",
+    StepChat = "chat",
+    StepBot = "bot",
+};
+
+/**
  * Described is a Bot the place holds, with the whole of what a form
  * edits. A list's Bot carries no spec, so a form reads this first.
  */
@@ -169,6 +206,12 @@ export interface Described {
     "settings": Settings;
     "stopped": boolean;
     "stopping": boolean;
+
+    /**
+     * Accounts are the engine accounts the Bot may use, by their ids,
+     * empty for every one the place holds.
+     */
+    "accounts"?: string[] | null;
 }
 
 /**
@@ -194,13 +237,16 @@ export interface Environment {
     "files": v1alpha1$1.Lifetime;
 
     /**
-     * Size is the WorkspaceClass the bot works in.
+     * Size is the WorkspaceClass the bot works in, empty for a bot that
+     * names none.
      */
     "size": string;
 
     /**
      * Kind is where the work runs, read from the class: empty for a
-     * class the app did not make.
+     * class the app did not make. A bot that names no class has the one
+     * the daemon answers its workspace is made in, and none before it
+     * has a workspace.
      */
     "kind": WorkspaceKind;
     "image": string;
@@ -223,6 +269,23 @@ export enum Fault {
     Unresponsive = "unresponsive",
     FailedStart = "failed",
 };
+
+/**
+ * FolderRemoval says how a Bot's folders are removed. The zero value
+ * moves them to the trash.
+ */
+export interface FolderRemoval {
+    /**
+     * Conversations removes the engines' records of its conversations
+     * first, so that the trash holds none.
+     */
+    "conversations": boolean;
+
+    /**
+     * Permanent removes the folders for good.
+     */
+    "permanent": boolean;
+}
 
 /**
  * Gap is a way a bot's workspace can still reach what belongs to
@@ -251,9 +314,8 @@ export enum Gap {
 
     /**
      * GapShellReadsLogin is the host sandbox's engine, whose shell shares
-     * the engine's sandbox: neither Claude Code's Bash sandbox nor
-     * opencode's can run inside it, so the shell reads the PC's login
-     * folder (bot ADR 0099).
+     * the engine's sandbox: Claude Code's Bash sandbox cannot run inside
+     * it, so the shell reads the PC's login folder (bot ADR 0099).
      */
     GapShellReadsLogin = "shell-reads-login",
 
@@ -304,10 +366,39 @@ export interface Isolation {
 }
 
 /**
+ * LeftFolder is what the PC keeps of a Bot the place no longer holds.
+ */
+export interface LeftFolder {
+    /**
+     * Bot is the name the Bot had, and UID its identity.
+     */
+    "bot": string;
+    "uid": string;
+}
+
+/**
+ * LeftRecords is a folder that records of runs before the login folders
+ * stayed in (ACCT-8).
+ */
+export type LeftRecords = v1alpha1$0.LeftRecords;
+
+/**
  * Login is the harness's login at the place, read through
  * v1alpha1.Login, which holds no credential (LOGIN-7).
  */
 export type Login = v1alpha1$0.Login;
+
+/**
+ * ScreenSetting is the settings entry of the browser target, which a
+ * plugin's install declares and the owner turns on and gives hosts
+ * (bot ADR 0106): whether the target is on, and the hosts the owner
+ * chose for it. Where an organization has narrowed the Bot, Hosts are
+ * the owner's and the daemon is declared the narrowed ones.
+ */
+export interface ScreenSetting {
+    "enabled": boolean;
+    "hosts": string[] | null;
+}
 
 /**
  * Settings is what the New bot and Settings forms edit.
@@ -315,6 +406,13 @@ export type Login = v1alpha1$0.Login;
 export interface Settings {
     "definition": Definition;
     "environment": Environment;
+
+    /**
+     * Screen is the browser target's settings entry. Nil on a write
+     * leaves the Bot's screen targets as they are; on a read it is nil
+     * where the Bot declares no browser target.
+     */
+    "screen"?: ScreenSetting | null;
 }
 
 /**

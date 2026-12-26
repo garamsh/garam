@@ -16,6 +16,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT INT TERM
 
 repo=$scratch/repo
+export AFFECTED_OWN_JOB=web
 mkdir -p "$repo/tooling/ci" "$repo/lib" "$repo/app" "$repo/web" "$repo/docs" "$repo/bot/api"
 cp tooling/ci/affected.sh "$repo/tooling/ci/"
 cat >"$repo/tooling/ci/modules" <<'TABLE'
@@ -32,9 +33,9 @@ printf 'module example.com/lib\n\ngo 1.27\n' >"$repo/lib/go.mod"
 printf 'module example.com/app\n\ngo 1.27\n\nrequire example.com/lib v0.0.0\nrequire github.com/garamsh/garam/bot/api v0.0.0\n' >"$repo/app/go.mod"
 printf 'module example.com/bot\n\ngo 1.27\n' >"$repo/bot/go.mod"
 printf '{\n  "name": "web",\n  "private": true\n}\n' >"$repo/web/package.json"
-printf 'ci:\nsuites:\n' >"$repo/lib/Makefile"
+printf 'ci:\n' >"$repo/lib/Makefile"
 printf 'ci:\n' >"$repo/app/Makefile"
-printf 'ci:\nsuites:\n' >"$repo/web/Makefile"
+printf 'ci:\n' >"$repo/web/Makefile"
 printf 'ci:\n' >"$repo/tooling/Makefile"
 printf 'package lib\n' >"$repo/lib/lib.go"
 printf 'package main\n' >"$repo/app/main.go"
@@ -77,9 +78,10 @@ rm -f "$scratch/github-output"
 change app/main.go
 has '  app: changed (app/main.go)'
 has 'affected: 1 of 4 modules'
-has 'affected: ci=["app"] suites=[] written to '"$scratch/github-output"
-printf 'ci=["app"]\nsuites=[]\n' | cmp -s - "$scratch/github-output" \
-	|| fail "the output file holds other lines than ci=[\"app\"] and suites=[]: $(cat "$scratch/github-output")"
+has 'affected: ci=["app"] written to '"$scratch/github-output"
+has 'affected: package — changed (app/main.go)'
+printf 'ci=["app"]\npackage=true\n' | cmp -s - "$scratch/github-output" \
+	|| fail "the output file holds other lines than ci=[\"app\"] and package=true: $(cat "$scratch/github-output")"
 
 cases=$((cases + 1))
 change lib/lib.go
@@ -87,6 +89,7 @@ has '  lib: changed (lib/lib.go)'
 has '  app: depends on lib'
 has '  web: depends on lib'
 has 'affected: 3 of 4 modules'
+has 'affected: ci=["web","lib app"] written to '"$scratch/github-output"
 grep -q '^  tooling:' "$out" && fail "tooling was selected by a change to lib: $(cat "$out")"
 
 cases=$((cases + 1))
@@ -126,6 +129,60 @@ change docs/README.md
 	|| fail "the script failed on AFFECTED_EVERY: $(cat "$out")"
 has '  app: a promotion into main'
 has 'affected: 4 of 4 modules'
+has 'affected: package — a promotion into main'
+
+# Only documents, tests and test data skip the package jobs
+# (ADR-0392). The output file says so, which is what the workflow reads.
+cases=$((cases + 1))
+mkdir -p "$repo/app/testdata" "$repo/web/src"
+rm -f "$scratch/github-output"
+change docs/README.md app/main_test.go app/testdata/case.json web/src/App.test.tsx web/index.test.ts web/README.md
+has 'affected: no package — only documents, tests or test data changed'
+grep -qxF 'package=false' "$scratch/github-output" \
+	|| fail "the output file does not say package=false: $(cat "$scratch/github-output")"
+
+# Any other file packages, one no list names included; those under bot/
+# select no module and package all the same.
+mkdir -p "$repo/web/frontend" "$repo/bot/cmd/garam-bot" "$repo/bot/packaging"
+for input in web/frontend/Makefile web/frontend/index.html bot/cmd/garam-bot/main.go \
+	app/assets_production.go bot/packaging/unit.service lib/go.mod an-unknown-file; do
+	cases=$((cases + 1))
+	change "$input"
+	has "affected: package — changed ($input)"
+done
+
+# Outside every module, a file that is no document and not under bot/
+# runs every module's check too.
+cases=$((cases + 1))
+change an-unknown-file
+has '  lib: unknown file an-unknown-file'
+has '  tooling: unknown file an-unknown-file'
+has 'affected: 4 of 4 modules'
+
+# A file moved out of a packaging folder is still a change to it.
+cases=$((cases + 1))
+git mv bot/packaging/unit.service docs/unit.service
+git commit -qm move
+(cd "$repo" && tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 || fail "the script failed on a move: $(cat "$out")"
+has 'affected: package — changed (bot/packaging/unit.service)'
+
+# The public skills are no module: tooling checks them, and no package
+# holds them.
+cases=$((cases + 1))
+mkdir -p "$repo/skills/catalog/one"
+change skills/catalog/one/entry.yaml
+has '  tooling: the public skills, changed (skills/catalog/one/entry.yaml)'
+has 'affected: 1 of 4 modules'
+has 'affected: no package — only documents, tests or test data changed'
+
+# A module given a job of its own that the table does not list is
+# refused, so one renamed there does not join the others unseen.
+cases=$((cases + 1))
+if (cd "$repo" && AFFECTED_OWN_JOB=gone tooling/ci/affected.sh HEAD) >"$out" 2>&1; then
+	fail "an unlisted module was given a job of its own: $(cat "$out")"
+else
+	has 'affected: AFFECTED_OWN_JOB names gone, and tooling/ci/modules lists no such module'
+fi
 
 # A workspace module the table leaves out fails rather than going
 # unselected; the control above is the same tree with it listed.

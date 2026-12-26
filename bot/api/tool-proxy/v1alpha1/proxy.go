@@ -183,14 +183,15 @@ func isLetter(c byte) bool { return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
 
 // RefusedPrefixes are the ranges SEC-4 refuses a connection to: those no public server is at, of
 // which what is not global unicast or is private is a part, and the 6to4 and Teredo relays, whose
-// IPv4 end the proxy cannot check. They are publicaddr.Refused, the one list every enforcement
+// IPv4 end the proxy cannot check. NAT64's well-known prefix is in one of them, and CheckDialAddress
+// reads it as the IPv4 address it carries. They are publicaddr.Refused, the one list every enforcement
 // point of this repository decides a public destination by.
 var RefusedPrefixes = publicaddr.Refused
 
 // CheckDialAddress refuses an address SEC-4 refuses a connection to, unless allowed holds it: one
 // that publicaddr.Is does not hold public, or that is in own, the place's own ranges. An IPv4 address
-// mapped into IPv6 is read as the IPv4 address it maps, one embedded in NAT64's ranges or an
-// IPv4-compatible address is checked as the IPv4 address it embeds as well, and a zone is ignored.
+// mapped into IPv6 or carried under NAT64's well-known prefix is read as that IPv4 address, and a zone
+// is ignored.
 func CheckDialAddress(address netip.Addr, own, allowed []netip.Prefix) error {
 	address = address.WithZone("").Unmap()
 	if !address.IsValid() {

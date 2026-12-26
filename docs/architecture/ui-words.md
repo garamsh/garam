@@ -38,6 +38,20 @@ it showed before.
 | Bot hosting | Can run bots |
 | Mail, a message that wakes nobody | Message; the desktop's screens never say "mail" ([ADR-0289](./adr/0289-the-desktop-inbox-holds-messages-in-a-thread-for-each-counterpart-and-notifications-and-chat-lists-only-the-bots-i-run.md)) |
 | Mailbox | Inbox |
+| Grant, permission of a bot | "What this bot can do", a section of its profile ([ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md), not built) |
+| Management switches | "Make bots", "Change other bots", "Start and stop", "Give connectors and secrets", "Change permissions", "Delete bots", "Manage bots with more rights than this one", and "Turn all on" above them (not built) |
+| Registration of a personal bot | Seat; "Add" for making or filling one, "Remove" for its end; never "register" ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md), not built) |
+| What a seat does | "Job"; never "role", which is IAM's (ADR-0394, not built) |
+| A seat with no bot | "Empty", with who is responsible for it (ADR-0394, not built) |
+| `member_pc`, a declared bot's instance | "Personal PC", "Organization cluster" (ADR-0394, not built) |
+| Directory of people, bots and teams | Contacts ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md), not built) |
+| Whoever receives a team's mail | Team contact (not built) |
+| The team a team stands under | Parent team (not built) |
+| Errand, a task its assignee has their own bot do | "Assign to my bot", "내 봇에게 할당", and the bot's name once picked ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)) |
+| Presence of a person or a bot | "Online", "Working", "Offline": "온라인", "작업 중", "오프라인" (not built) |
+| What a bot does for one message, and one tool call of it | "Work", "Step": "작업", "단계"; the record of them "작업 기록", "Work record"; a step in the words of [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)'s table (not built) |
+| Somebody a kept record names who is no member | "Former member", "나간 사람", and never an identifier ([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)) |
+| Closing an account | "Delete account", "계정 삭제"; taking it back is "Keep account", "계정 유지" (ADR-0420) |
 
 ## Bot state
 
@@ -49,4 +63,30 @@ answers for it — a bot record's two reports, or a declared bot's
 availability and its place's report (`api/openapi.yaml`, tag `bot`).
 The console's derivation, the one sentence it shows under the state
 and the states only it derives ("Place offline", "Stopped", "No report
-yet") are garam-server's.
+yet") are garam-server's; the desktop's organization Bots derives the
+same states for a bot on a cluster from its availability as the
+console does, and says them in `BOT_STATUS`'s words (ADR-0303).
+
+## Model names
+
+`lib/design/src/lib/models.ts` is authoritative for the name and maker a
+model ID is shown by, the models known for an engine that lists none,
+and the one chosen ahead. An ID it does not hold is shown as the ID and
+can be picked. Which models may be used is not decided there: the screen
+takes them from a cluster's model route or from the engine, and
+`lib/design/src/components/model-picker.tsx` draws the choice. No
+maker's logo is drawn.
+
+## Notices
+
+A problem shows where it is: a screen's own stays on that screen. Only
+a problem of the whole app, or news of it, shows above the screens, as
+one line with the others behind a count, and news of an organization
+only in its space and the person's own.
+
+A notice says what did not work and what the person can do, and where
+there is nothing to do and nothing to know, nothing is shown. A failure
+the app is already retrying is said only once it lasts, and goes when it
+recovers; one that could lose what the person wrote is never held back.
+Every notice can be dismissed. The error as returned and internal IDs
+are under "Details", with secrets taken out.

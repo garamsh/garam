@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "고객 답장 쓰기"
+  en: "Customer replies"
+summary:
+  ko: "상황과 관계에 맞는 정중한 고객 답장을 씁니다"
+  en: "Drafts a professional reply to a customer that fits the situation"
+categories: [support, mail]
+author: Anthropic
+repository: https://github.com/anthropics/knowledge-work-plugins
+path: customer-support/skills/draft-response
+commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+license: Apache-2.0
+left: 0

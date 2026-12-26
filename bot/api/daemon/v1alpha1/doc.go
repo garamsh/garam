@@ -2,12 +2,17 @@
 // the same computer reads and drives garam-bot daemon's place over a Unix socket. These are its names,
 // its wire types and the socket rules every server applies (Listen, PeerUID). README.md beside this
 // file is the normative specification.
+//
+// The package declares no custom resource: the old form's WorkspaceClass here is read by the daemon
+// alone, so controller-gen is told to pass the package by.
+//
+// +kubebuilder:skip
 package v1alpha1
 
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.24.0"
+const SpecRelease = "0.43.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -36,12 +41,10 @@ const (
 	MaxWait = 50
 )
 
-// The kinds of interface 1 the objects routes take.
+// The kinds of interface 1 the objects routes take, beside the old form's.
 const (
-	KindBot            = "Bot"
-	KindWorkspace      = "Workspace"
-	KindWorkspaceClass = "WorkspaceClass"
-	KindBotPool        = "BotPool"
+	KindBot       = "Bot"
+	KindWorkspace = "Workspace"
 )
 
 // Kinds are the kinds the objects routes take, in the order a list sorts them.
@@ -88,13 +91,37 @@ const (
 	ErrMemoryTooLarge         = "memory_too_large"
 	ErrMemoryForbidden        = "memory_forbidden"
 	ErrMemoryChanged          = "memory_changed"
+	ErrScreenForbidden        = "screen_forbidden"
+	ErrScreenHeld             = "screen_held"
+	ErrScreenNotHeld          = "screen_not_held"
+	ErrScreenStopped          = "screen_stopped"
+	ErrBotBusy                = "bot_busy"
+	ErrFoldersForbidden       = "folders_forbidden"
+	ErrStepsForbidden         = "steps_forbidden"
+	ErrTrashUnavailable       = "trash_unavailable"
+	// ErrFolderMounted is a folder with something mounted inside it (DIR-4).
+	ErrFolderMounted = "folder_mounted"
 )
 
-// ConditionAvailable is a Bot's condition that STA-2 of interface 1 sets, and ReasonStopped the reason
-// a stopped Bot carries (STOP-3).
+// ForbidAnnotation is the annotation of a Bot's declaration that lists, comma separated, the connectors
+// the place's tool-call decision forbids it, and ScreenConnector the one the browser target is decided by
+// (SCREEN-11). The desktop writes it as it narrows the declaration.
 const (
-	ConditionAvailable = "Available"
-	ReasonStopped      = "Stopped"
+	ForbidAnnotation = "bot.garam.sh/tool-call-forbidden"
+	ScreenConnector  = "screen-browser"
+)
+
+// SandboxAnnotation is the annotation of a Bot's declaration that says, by any value but "false", that
+// the Bot has no workspace a provider runs with no sandbox (OBJ-10). Since 0.29.0.
+const SandboxAnnotation = "bot.garam.sh/sandbox-required"
+
+// ConditionAvailable is a Bot's condition that STA-2 of interface 1 sets, and ReasonStopped the reason
+// a stopped Bot carries (STOP-3). ReasonSandboxRequired is that of a Bot whose workspace would run with
+// no sandbox (OBJ-10), since 0.29.0.
+const (
+	ConditionAvailable    = "Available"
+	ReasonStopped         = "Stopped"
+	ReasonSandboxRequired = "SandboxRequired"
 )
 
 // A finished task's outcomes (ACT-4). The enumeration is open (VER-5).
@@ -111,14 +138,18 @@ const (
 	MaxResult      = 1 << 20
 )
 
-// The bounds of the tools a client serves a Bot (TOOLS-1, CALL-3, CALL-5 to CALL-9).
+// The bounds of the tools a client serves a Bot (TOOLS-1, CALL-3, CALL-5 to CALL-9, CALL-11).
 const (
-	MaxTools         = 128
+	MaxTools = 128
+	// MaxInstructions is the most bytes of a list's instructions (TOOLS-6).
+	MaxInstructions  = 8 << 10
 	MaxToolPayload   = 1 << 20
 	MaxOpenToolCalls = 16
 	ToolClaimWindow  = 5 * time.Second
-	ToolCallTimeout  = 2 * time.Minute
-	MaxToolCallsWait = 50
+	// ToolHandoverWindow is how long a call waits for the client that serves next (CALL-11).
+	ToolHandoverWindow = time.Minute
+	ToolCallTimeout    = 2 * time.Minute
+	MaxToolCallsWait   = 50
 )
 
 // The codes of a tool error the harness is answered (CALL-8). The enumeration is open (VER-5).
@@ -133,6 +164,9 @@ const (
 
 // ToolCallsPath is the path, below Prefix, a client polls for calls (CALL-3).
 const ToolCallsPath = "/toolcalls"
+
+// ToolHandoverPath is the path, below Prefix, a client says at that another serves the tools next (CALL-11).
+const ToolHandoverPath = ToolCallsPath + "/handover"
 
 // The modes of a stop (STOP-5).
 const (
@@ -155,6 +189,15 @@ const (
 	MaxItems     = 200
 	MaxItemSteps = 50
 	MaxStep      = 128
+)
+
+// The windows of an account's usage limits (ACCT-9), an open enumeration (VER-5), and the most limits an
+// account's usage names. Since 0.31.0.
+const (
+	UsageFiveHour = "fiveHour"
+	UsageWeek     = "week"
+
+	MaxUsageLimits = 16
 )
 
 // ItemRunning is the state of an item that has not ended (ACT-9); an ended item's state is its
@@ -187,6 +230,56 @@ const (
 	LoginMissing  = "missing"
 	LoginExpired  = "expired"
 	LoginUnknown  = "unknown"
+	// LoginNotInstalled is a place where the engine's own command is not found. Since 0.26.0.
+	LoginNotInstalled = "notInstalled"
+	// LoginUnsupported is an engine whose installed version takes no login the place keeps for it.
+	// Since 0.29.0.
+	LoginUnsupported = "unsupported"
+	// AccountMissing is an account whose engine reports no login in it (ACCT-1). Since 0.26.0.
+	AccountMissing = "missing"
+)
+
+// What the person is asked about an account's login (ACCT-6). The enumeration is open (VER-5). Since
+// 0.28.0.
+const (
+	SignInNeeded      = "needed"
+	SignInMayBeNeeded = "mayBeNeeded"
+)
+
+// The kinds of a login's change (ACCT-7). The enumeration is open (VER-5). Since 0.28.0.
+const (
+	LoginChangeSignedIn = "signedIn"
+	LoginChangeRenewed  = "renewed"
+	LoginChangeGone     = "gone"
+	LoginChangeReplaced = "replaced"
+)
+
+// The reasons of a message (MSG-12). The enumeration is open (VER-5). Since 0.28.0.
+const (
+	ReasonSignInNeeded = "signInNeeded"
+	ReasonSignInLost   = "signInLost"
+	// ReasonModelKeysUnlisted, ReasonModelKeyMissing and ReasonModelKeyRefused are those of a Bot that
+	// waits for its model key. Since 0.29.0.
+	ReasonModelKeysUnlisted = "modelKeysUnlisted"
+	ReasonModelKeyMissing   = "modelKeyMissing"
+	ReasonModelKeyRefused   = "modelKeyRefused"
+	// ReasonNoModelKey is that of a Bot that was given no model key and has no login to run on in its
+	// place. Since 0.30.0.
+	ReasonNoModelKey = "noModelKey"
+	// ReasonEngineUnanswered is that of a Bot that waits for its engine, which has not said for long whose
+	// the login is. Since 0.30.0.
+	ReasonEngineUnanswered = "engineUnanswered"
+	// ReasonUsageLimit is that of a Bot whose accounts all rest at a usage limit. Since 0.33.0.
+	ReasonUsageLimit = "usageLimit"
+	// ReasonBalanceEmpty is that of a task that failed as its engine said the key's balance is spent.
+	// Since 0.42.0.
+	ReasonBalanceEmpty = "balanceEmpty"
+	// ReasonPlanNotPersonal is that of a confined Bot none of whose accounts is on a personal plan, and
+	// ReasonEngineManaged that of one at a PC whose administrator set its engine up. Since 0.36.0.
+	ReasonPlanNotPersonal = "planNotPersonal"
+	ReasonEngineManaged   = "engineManaged"
+	// ReasonEngineNotConfined is that of a confined Bot whose engine confines none. Since 0.36.0.
+	ReasonEngineNotConfined = "engineNotConfined"
 )
 
 // The auth kinds of a Bot (OBJ-9). The enumeration is open (VER-5).
@@ -204,6 +297,12 @@ const (
 	SessionFailed         = "failed"
 	SessionCancelled      = "cancelled"
 	SessionExpired        = "expired"
+)
+
+// The reasons of a login session that failed (LOGIN-3). The enumeration is open (VER-5). Since 0.30.0.
+const (
+	SessionCodeRefused = "codeRefused"
+	SessionTimedOut    = "timedOut"
 )
 
 // The bounds of a login session (LOGIN-4 to LOGIN-8).

@@ -63,7 +63,7 @@ test("Connectors is in Korean", async () => {
     />,
   );
 
-  expect(screen.getByRole("heading", { name: "커넥터" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "서비스" })).toBeTruthy();
   expect(await screen.findByText("아직 커넥터가 없습니다.")).toBeTruthy();
   expect(
     screen.getByRole("button", { name: "고급: MCP 서버를 직접 추가" }),
@@ -92,7 +92,15 @@ test("Automations is in Korean, with its schedule in Korean words", async () => 
                 allow: { tools: null, outputs: null },
               },
               instruction: "Hi",
-              status: { lastFiredAt: "", nextAt: "", error: "" },
+              status: {
+                lastFiredAt: "",
+                nextAt: "",
+                error: "",
+                held: false,
+                unchecked: false,
+                restart: false,
+                checkKey: false,
+              },
             },
           ],
           automationFolder: async () => "/자동화",
@@ -105,11 +113,6 @@ test("Automations is in Korean, with its schedule in Korean words", async () => 
   expect(await screen.findByText("매주 월요일 및 금요일 09:00")).toBeTruthy();
   expect(screen.getByRole("button", { name: "끄기" })).toBeTruthy();
   expect(screen.getByText("없음")).toBeTruthy();
-  expect(
-    await screen.findByText(
-      "자동화는 하나하나 /자동화 안의 마크다운 파일입니다.",
-    ),
-  ).toBeTruthy();
 });
 
 test("Bot-to-bot limits is in Korean", async () => {
@@ -140,7 +143,6 @@ test("the Claude login is in Korean", async () => {
   korean(
     <ClaudeLogin
       always
-      waiting={false}
       core={
         {
           login: async () => ({ state: "read", login: { state: "missing" } }),
@@ -154,6 +156,7 @@ test("the Claude login is in Korean", async () => {
 });
 
 const settingsCore = {
+  secrets: async () => [],
   readBot: async () => ({
     owner: "cluster",
     origin: "",
@@ -196,7 +199,7 @@ test("the model and engine settings are in Korean", async () => {
     </>,
   );
 
-  expect(await screen.findByText("모델")).toBeTruthy();
+  expect(await screen.findByRole("combobox", { name: "모델" })).toBeTruthy();
   expect(screen.getByText("변경하면 봇이 다시 시작됩니다.")).toBeTruthy();
   expect(screen.getByText("엔진")).toBeTruthy();
   expect(
@@ -219,9 +222,11 @@ test("the default workspace is in Korean", async () => {
 test("the automation form is in Korean", () => {
   korean(
     <AutomationForm
+      about={{ org: "", screen: "automationForm" }}
       bots={[{ id: "b", name: "Ada" } as never]}
       save={async () => {}}
       cancel={() => {}}
+      unusable={async () => ""}
     />,
   );
 

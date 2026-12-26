@@ -1,23 +1,35 @@
-import { Button } from "@garam/design/ui/button";
-import { useCallback, useEffect, useState } from "react";
+import {
+  SettingsButton,
+  SettingsFailure,
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
+} from "@garam/design/settings/frame";
+import { useCallback, useContext, useEffect, useState } from "react";
 
 import { useT } from "./i18n";
 import { message } from "./message";
+import { type Names, useNames } from "./names";
 import { type Core, type DaemonStatus, ListingState } from "./place";
 import { DeveloperMode } from "./DeveloperMode";
-import { whyNot } from "./PlaceState";
+import { PlaceStateContext, whyNot } from "./PlaceState";
 
 const START_READS = 6;
 const START_READ_GAP = 1000;
 
-// Settings › This PC › Advanced › Daemon: what the PC's daemon says of
+// Settings › This computer › Daemon: what the PC's daemon says of
 // itself, and a way to start it where it is down.
 export function DaemonSection({
   core,
 }: {
-  core: Pick<Core, "daemonStatus" | "startService" | "setDeveloperMode">;
+  core: Pick<
+    Core,
+    "daemonStatus" | "startService" | "setDeveloperMode" | "participants"
+  >;
 }) {
   const t = useT();
+  const place = useContext(PlaceStateContext);
+  const names = useNames(core);
   // Absent until the core answers.
   const [status, setStatus] = useState<DaemonStatus>();
   const [failure, setFailure] = useState<string>();
@@ -28,9 +40,9 @@ export function DaemonSection({
     setFailure(undefined);
     core
       .daemonStatus()
-      .then(setStatus, (error: unknown) => setFailure(message(error)));
-  }, [core]);
-  useEffect(read, [read]);
+      .then(setStatus, (error: unknown) => setFailure(message(error, t)));
+  }, [core, t]);
+  useEffect(read, [read, place]);
 
   // A started unit takes a moment to open its socket, so after a start
   // that worked the daemon is read until it answers or the wait ends.
@@ -50,75 +62,86 @@ export function DaemonSection({
         if (answer.state !== ListingState.ListingDown) return;
       }
     } catch (error) {
-      setStartFailure(message(error));
+      setStartFailure(message(error, t));
     } finally {
       setStarting(false);
     }
   };
 
   return (
-    <section
-      aria-label={t("advanced.daemon")}
-      className="flex flex-col items-start gap-2"
-    >
-      <h2 className="text-sm font-semibold">{t("advanced.daemon")}</h2>
-      {failure !== undefined ? (
-        <p role="alert" className="text-xs text-danger">
-          {t("advanced.daemonDown", { reason: failure })}
-        </p>
-      ) : status === undefined ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("advanced.daemonReading")}
-        </p>
-      ) : (
-        <Answer status={status} />
-      )}
-      {status?.state === ListingState.ListingRead && (
-        <DeveloperMode
-          known={status.status.developerModeKnown}
-          on={status.status.developerMode}
-          core={core}
-          read={setStatus}
-        />
-      )}
-      {status?.state === ListingState.ListingDown && !starting && (
-        <Button disabled={starting} onClick={() => void start()}>
-          {t("advanced.daemonStart")}
-        </Button>
-      )}
-      {starting && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("advanced.daemonStarting")}
-        </p>
-      )}
+    <SettingsSection title={t("advanced.daemon")}>
+      <SettingsGroup>
+        <SettingsRow
+          id="daemon"
+          title={
+            <div className="flex flex-col gap-1">
+              {failure !== undefined ? (
+                <p role="alert" className="text-xs text-danger">
+                  {t("advanced.daemonDown", { reason: failure })}
+                </p>
+              ) : status === undefined ? (
+                <p role="status" className="text-muted-foreground">
+                  {t("advanced.daemonReading")}
+                </p>
+              ) : (
+                <Answer status={status} names={names} />
+              )}
+              {starting && (
+                <p role="status" className="text-muted-foreground">
+                  {t("advanced.daemonStarting")}
+                </p>
+              )}
+            </div>
+          }
+        >
+          <div className="flex gap-2">
+            {status?.state === ListingState.ListingDown && !starting && (
+              <SettingsButton variant="default" onClick={() => void start()}>
+                {t("advanced.daemonStart")}
+              </SettingsButton>
+            )}
+            <SettingsButton onClick={read}>
+              {t("advanced.daemonRefresh")}
+            </SettingsButton>
+          </div>
+        </SettingsRow>
+        {status?.state === ListingState.ListingRead && (
+          <DeveloperMode
+            known={status.status.developerModeKnown}
+            on={status.status.developerMode}
+            core={core}
+            read={setStatus}
+          />
+        )}
+      </SettingsGroup>
       {startFailure && (
-        <p role="alert" className="text-xs text-danger">
+        <SettingsFailure>
           {t("advanced.daemonStartFailed", { reason: startFailure })}
-        </p>
+        </SettingsFailure>
       )}
-      <Button variant="outline" onClick={read}>
-        {t("advanced.daemonRefresh")}
-      </Button>
-    </section>
+    </SettingsSection>
   );
 }
 
-function Answer({ status }: { status: DaemonStatus }) {
+function Answer({ status, names }: { status: DaemonStatus; names: Names }) {
   const t = useT();
   switch (status.state) {
     case ListingState.ListingRead: {
       const providers = status.status.providers ?? [];
+      const behind = status.status.behind ?? [];
       return (
         <div className="flex flex-col gap-1 text-sm">
           <p role="status">
-            {t("advanced.daemonVersion", {
-              version: status.status.version,
-              kind: status.status.kind,
-            })}
+            {t("advanced.daemonVersion", { version: status.status.version })}
           </p>
-          {providers.length === 0 ? (
-            <p className="text-muted-foreground">{t("advanced.noProviders")}</p>
-          ) : (
+          {behind.length > 0 && (
+            <p>
+              {t("advanced.daemonBehind", {
+                names: behind.map(names).join(", "),
+              })}
+            </p>
+          )}
+          {providers.length > 0 && (
             <ul>
               {providers.map((one) => (
                 <li key={one.name}>
@@ -140,7 +163,7 @@ function Answer({ status }: { status: DaemonStatus }) {
     case ListingState.ListingDown:
       return (
         <p role="alert" className="text-xs text-danger">
-          {t("advanced.daemonDown", { reason: status.detail })}
+          {t("error.place.unreachable")}
         </p>
       );
     case ListingState.ListingNotAdmitted:

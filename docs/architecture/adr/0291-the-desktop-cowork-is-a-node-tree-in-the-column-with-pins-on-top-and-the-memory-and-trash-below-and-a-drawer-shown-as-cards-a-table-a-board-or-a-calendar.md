@@ -1,6 +1,6 @@
 # ADR 0291: The desktop Cowork is a node tree in the column, with pins on top and the memory and trash below, and a drawer shown as cards, a table, a board or a calendar
 
-> Status: accepted
+> Status: accepted; its column's memory and trash, and decision 9, superseded by [ADR-0390](./0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
 > Date: 2026-12-13
 
 Drafted for #2883, under #2460 and the owner's mockup 14 (screens `03`,

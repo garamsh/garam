@@ -38,8 +38,9 @@ func TestAdapter_LimitsAreTheArgumentsOfTheOneRun(t *testing.T) {
 
 // TestAdapter_SettingsFileCarriesTheRulesAndDeniesTheUsersClaudeFolder checks the Bot's own
 // settings file (garam#3004): it allows the built-in tools and the session's tool servers, and
-// denies the file tools the user's Claude folder, where a login lives.
+// denies the file tools the user's Claude folder and the place's login folder, where a login lives.
 func TestAdapter_SettingsFileCarriesTheRulesAndDeniesTheUsersClaudeFolder(t *testing.T) {
+	t.Setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", "/run/login")
 	r := newRig(t)
 	r.start("s")
 
@@ -55,7 +56,10 @@ func TestAdapter_SettingsFileCarriesTheRulesAndDeniesTheUsersClaudeFolder(t *tes
 
 	assert.Contains(t, settings.Permissions.Allow, "Bash", "the allowed built-ins are allowed without asking, for dontAsk")
 	assert.Contains(t, settings.Permissions.Allow, "mcp__stub", "the session's tool server is allowed for the harness")
-	assert.Equal(t, []string{"Read(~/.claude/**)", "Edit(~/.claude/**)", "Write(~/.claude/**)"}, settings.Permissions.Deny, "the user's Claude folder is denied to the file tools")
+	assert.Equal(t, []string{
+		"Read(~/.claude/**)", "Edit(~/.claude/**)", "Write(~/.claude/**)",
+		"Read(//run/login/**)", "Edit(//run/login/**)", "Write(//run/login/**)",
+	}, settings.Permissions.Deny, "the user's Claude folder and the login folder are denied to the file tools")
 }
 
 // TestAdapter_AHookInTheWorkFolderDoesNotRun sets the scenario of garam#3004: a hook in the work

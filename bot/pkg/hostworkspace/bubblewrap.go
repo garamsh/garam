@@ -113,6 +113,9 @@ type sandboxSpec struct {
 	folders []string
 	// binds are laid over everything else, after the egress proxy's folder.
 	binds []string
+	// login is the host's login folder it shows at loginMount, empty for none. Every workspace of the
+	// account writes there, so no link in it is followed.
+	login string
 	// workdir is the folder its command starts in, and stage the helper's stage, serve or run, with
 	// the stage's own flags; writable are the folders Landlock lets it write under.
 	workdir  string
@@ -167,16 +170,36 @@ func (s sandboxSpec) environment() map[string]string {
 
 // args is the sandbox's command line.
 func (b bubblewrap) args(s sandboxSpec) []string {
-	outer := []string{
+	outer, options, stage := b.parts(s)
+
+	return slices.Concat(outer, options, stage)
+}
+
+// unseen is the sandbox's command line with the inner bubblewrap's options left out, and those, which it
+// reads at the descriptor fd: the command line shows none of the environment.
+func (b bubblewrap) unseen(s sandboxSpec, fd int) (argv, options []string) {
+	outer, options, stage := b.parts(s)
+
+	return slices.Concat(outer, []string{"--args", strconv.Itoa(fd)}, stage), options
+}
+
+// parts are the sandbox's command line: the outer bubblewrap's up to the inner one's name, the inner one's
+// options, and the helper's stage it runs.
+func (b bubblewrap) parts(s sandboxSpec) (outer, inner, stage []string) {
+	outer = []string{
 		b.path,
 		"--unshare-user", "--unshare-net", "--uid", "0", "--gid", "0", "--cap-add", "ALL",
 		"--die-with-parent", "--bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
 		"--", b.helper,
 	}
 	outer = append(outer, b.helperArgs...)
-	outer = append(outer, "net", "--", b.path)
+	outer = append(outer, "net")
+	if s.login != "" {
+		outer = append(outer, "--no-links", s.login)
+	}
+	outer = append(outer, "--", b.path)
 
-	inner := []string{
+	inner = []string{
 		"--unshare-user", "--uid", strconv.Itoa(os.Getuid()), "--gid", strconv.Itoa(os.Getgid()),
 		"--die-with-parent", "--clearenv",
 	}
@@ -198,23 +221,28 @@ func (b bubblewrap) args(s sandboxSpec) []string {
 	if s.egressDir != "" {
 		inner = append(inner, "--ro-bind", s.egressDir, egressMount)
 	}
+	if s.login != "" {
+		inner = append(inner, "--bind", s.login, loginMount)
+	}
 	inner = append(inner, s.binds...)
-	inner = append(inner, "--ro-bind", b.helper, guestHelperPath, "--chdir", s.workdir, "--", guestHelperPath)
-	inner = append(inner, b.helperArgs...)
-	inner = append(inner, s.stage...)
+	inner = append(inner, "--ro-bind", b.helper, guestHelperPath, "--chdir", s.workdir)
+	stage = slices.Concat([]string{"--", guestHelperPath}, b.helperArgs, s.stage)
 	for _, path := range s.writable {
-		inner = append(inner, "--writable", path)
+		stage = append(stage, "--writable", path)
+	}
+	if s.login != "" {
+		stage = append(stage, "--no-links", loginMount)
 	}
 	if s.noLandlock {
-		inner = append(inner, "--landlock=false")
+		stage = append(stage, "--landlock=false")
 	}
 	if s.egressDir != "" {
-		inner = append(inner, "--egress", egressMount+"/"+egressSocketName)
+		stage = append(stage, "--egress", egressMount+"/"+egressSocketName)
 	}
-	inner = append(inner, "--")
-	inner = append(inner, s.argv...)
+	stage = append(stage, "--")
+	stage = append(stage, s.argv...)
 
-	return append(outer, inner...)
+	return outer, inner, stage
 }
 
 // systemMounts binds the host's system paths read-only, and makes each that is a link, such as

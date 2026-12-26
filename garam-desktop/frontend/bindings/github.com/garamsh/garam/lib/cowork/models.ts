@@ -344,8 +344,16 @@ export interface Sheet {
     "template"?: string;
 
     /**
-     * Drawer marks the page a drawer (ADR-0388). A write that leaves it
-     * out says nothing of the mark: see [Sheet.Keep].
+     * Folder marks the page a folder (ADR-0388, ADR-0439). A write that
+     * leaves the mark out says nothing of it: see [Sheet.Keep].
+     */
+    "folder"?: boolean | null;
+
+    /**
+     * Drawer is the mark under the name it had before ADR-0439, written
+     * with the value of Folder so that a reader from before keeps it.
+     * 
+     * Deprecated: read [Sheet.Marked] and write [Sheet.SetMark].
      */
     "drawer"?: boolean | null;
 

@@ -1,8 +1,8 @@
 import {
-  ArchiveIcon,
   BookOpenIcon,
   ChevronRightIcon,
   FileTextIcon,
+  FolderIcon,
   MoreHorizontalIcon,
   PlusIcon,
   TriangleAlertIcon,
@@ -23,7 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu";
 import { cn } from "../../lib/utils";
-import { droppedFiles } from "../files/drawer-uploads";
+import { droppedFiles } from "../files/folder-uploads";
 import { useKeeps } from "../files/use-keeps";
 import { useUploads } from "../files/upload";
 import { useLongPress } from "../../hooks/use-long-press";
@@ -52,8 +52,8 @@ export interface TreeMove {
   parent: string | null;
   before: string | null;
   changesAccess: boolean;
-  // A drawer went under a page, where it is drawn as a page (ADR-0388).
-  drawerNested: boolean;
+  // A folder went under a page, where it is drawn as a page (ADR-0388).
+  folderNested: boolean;
 }
 
 // Cowork's tree of pages (ADR-0362): a page dragged onto another's
@@ -71,8 +71,8 @@ export function PageTree({
   onOpen,
   onNewPage,
   onMove,
-  onDrawer,
-  mayBeDrawer = () => true,
+  onFolder,
+  mayBeFolder = () => true,
   onTrash,
   mayTrash,
   onFiles,
@@ -89,21 +89,21 @@ export function PageTree({
   onOpen: (id: string) => void;
   onNewPage: (parent: string) => void;
   onMove: (move: TreeMove) => void;
-  // Where the app makes drawers, a top row's menu makes a page a drawer
+  // Where the app makes folders, a top row's menu makes a page a folder
   // or back. Making a new one is the app's menu and palette.
-  onDrawer?: (id: string, on: boolean) => void;
+  onFolder?: (id: string, on: boolean) => void;
   // Whether a top page may be marked: a page's kind is the app's to
-  // know, and a file, a canvas or a room is no drawer.
-  mayBeDrawer?: (page: Page) => boolean;
+  // know, and a file, a canvas or a room is no folder.
+  mayBeFolder?: (page: Page) => boolean;
   // Where given, a row's menu puts its page in the trash, with the pages
   // inside it; the app says so, with the way back.
   onTrash?: (id: string) => void;
   // Whether this person may: whoever may edit the page, unless the app
   // knows better.
   mayTrash?: (page: Page) => boolean;
-  // Files let go on a drawer's row, and whether a folder, which is not
+  // Files let go on a folder's row, and whether a directory, which is not
   // taken, was among them.
-  onFiles?: (id: string, files: File[], folder: boolean) => void;
+  onFiles?: (id: string, files: File[], directory: boolean) => void;
   // The icon a row's kind has elsewhere in the app: a room, a file and a
   // canvas are pages of the tree too.
   iconOf?: (page: Page) => ComponentType<{ className?: string }>;
@@ -128,7 +128,7 @@ export function PageTree({
       id,
       parent,
       before,
-      drawerNested: !!pages[id]?.drawer && parent !== null,
+      folderNested: !!pages[id]?.folder && parent !== null,
       changesAccess: moveChangesAccess(
         pages,
         id,
@@ -186,9 +186,9 @@ export function PageTree({
     return false;
   };
 
-  // What is on its way into each drawer, and what could not be sent:
-  // the lines themselves stand on the drawer's own page.
-  const sendings = useUploads(files).filter((s) => s.drawer);
+  // What is on its way into each folder, and what could not be sent:
+  // the lines themselves stand on the folder's own page.
+  const sendings = useUploads(files).filter((s) => s.folder);
   const sendingInto = (id: string) => {
     const into = sendings.filter((s) => s.host === id && s.state !== "done");
     if (into.some((s) => s.state === "failed" || s.state === "cancelFailed"))
@@ -217,9 +217,9 @@ export function PageTree({
     const movable = editable && !kept;
     const trashable = !kept && !!onTrash && (mayTrash ? mayTrash(p) : editable);
     const controls = editable || trashable;
-    const Icon = kept ? BookOpenIcon : p.drawer ? ArchiveIcon : iconOf(p);
-    const takesFiles = !!p.drawer && !!onFiles && editable && keeps;
-    const into = p.drawer ? sendingInto(p.id) : null;
+    const Icon = kept ? BookOpenIcon : p.folder ? FolderIcon : iconOf(p);
+    const takesFiles = !!p.folder && !!onFiles && editable && keeps;
+    const into = p.folder ? sendingInto(p.id) : null;
     return (
       // A tree owns items and groups, so the list item says nothing.
       <li key={p.id} role="none">
@@ -254,7 +254,7 @@ export function PageTree({
               return finish();
             e.preventDefault();
             const dropped = droppedFiles(e.dataTransfer);
-            onFiles(p.id, dropped.files, dropped.folder);
+            onFiles(p.id, dropped.files, dropped.directory);
           }}
           onDragEnd={() => {
             setDragging(null);
@@ -361,7 +361,7 @@ export function PageTree({
               !p.title && !kept && "text-muted-foreground",
             )}
           >
-            {p.drawer && !p.title ? t("untitledDrawer") : pageTitle(p, t)}
+            {p.folder && !p.title ? t("untitledFolder") : pageTitle(p, t)}
           </span>
           {into && (
             <span
@@ -472,14 +472,14 @@ export function PageTree({
                           }))
                         : []),
                       ...(movable &&
-                      onDrawer &&
+                      onFolder &&
                       p.parent === null &&
-                      (p.drawer || mayBeDrawer(p))
+                      (p.folder || mayBeFolder(p))
                         ? [
                             {
-                              id: "drawer",
-                              label: t(p.drawer ? "makePage" : "makeDrawer"),
-                              run: () => onDrawer(p.id, !p.drawer),
+                              id: "folder",
+                              label: t(p.folder ? "makePage" : "makeFolder"),
+                              run: () => onFolder(p.id, !p.folder),
                             },
                           ]
                         : []),

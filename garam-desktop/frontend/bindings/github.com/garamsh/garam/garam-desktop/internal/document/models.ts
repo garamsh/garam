@@ -343,10 +343,10 @@ export interface CoworkPageList {
     "pages": CoworkPage[] | null;
 
     /**
-     * Drawers says the space is known to keep drawers: this PC's always,
+     * Folders says the space is known to keep folders: this PC's always,
      * an organization's where its server says so.
      */
-    "drawers": boolean;
+    "folders": boolean;
 }
 
 /**

@@ -15,12 +15,12 @@ import type { CollectionActions } from "../../collection/actions";
 import { Collection } from "../../collection/collection";
 import { listed } from "../../collection/listed";
 import { PageView, type PageActions } from "../../page/page-view";
-import { droppedFiles, sendToDrawer } from "../drawer-uploads";
+import { droppedFiles, sendToFolder } from "../folder-uploads";
 import type { FilePort } from "../port";
 import { nextMove, uploadsOf } from "../upload";
 
-const drawer = (over = {}) =>
-  makePage("d", { drawer: true, collection: true, view: "list", ...over });
+const folder = (over = {}) =>
+  makePage("d", { folder: true, collection: true, view: "list", ...over });
 const inside = (id: string, over = {}) =>
   makePage(id, { parent: "d", title: id, ...over });
 const chosen = (...names: string[]) =>
@@ -43,7 +43,7 @@ const list = (
 ) =>
   mount(
     <Collection
-      page={drawer()}
+      page={folder()}
       items={[]}
       counts={{}}
       readOnly={false}
@@ -53,7 +53,7 @@ const list = (
     { files: port },
   );
 
-describe("files sent into a drawer", () => {
+describe("files sent into a folder", () => {
   // A port whose files are sent only as each is let go.
   const gated = () => {
     const files = memoryFiles();
@@ -74,7 +74,7 @@ describe("files sent into a drawer", () => {
     return { port, row: files.row, started, release, fail };
   };
   const send = (port: FilePort, ...names: string[]) =>
-    act(() => sendToDrawer({ files: port }, "d", chosen(...names)));
+    act(() => sendToFolder({ files: port }, "d", chosen(...names)));
   const over = (port: FilePort, left = 0) =>
     waitFor(() => expect(uploadsOf(port).list()).toHaveLength(left));
 
@@ -112,7 +112,7 @@ describe("files sent into a drawer", () => {
     ]);
   });
 
-  it("leaves alone what a person moved and what left the drawer", async () => {
+  it("leaves alone what a person moved and what left the folder", async () => {
     const { port, row, started, release } = gated();
     row("d").push("old");
     send(port, "a", "b", "c", "e");
@@ -131,7 +131,7 @@ describe("files sent into a drawer", () => {
     expect(row("d")).toEqual(["page-u4", "old", "page-u1", "page-u2"]);
   });
 
-  it("reads the drawer again before each move", async () => {
+  it("reads the folder again before each move", async () => {
     const { port, row, started, release } = gated();
     const asked: string[] = [];
     const first = held();
@@ -188,16 +188,16 @@ describe("files sent into a drawer", () => {
         items: [item(true), item(false)],
         files: [],
       } as unknown as DataTransfer),
-    ).toEqual({ files: [file], folder: true });
+    ).toEqual({ files: [file], directory: true });
   });
 });
 
-describe("a drawer's list", () => {
+describe("a folder's list", () => {
   it("says it is empty and offers both ways of adding, to a writer alone", async () => {
     const { port } = memoryFiles();
     const a = actions();
     const { container, unmount } = list(port, a);
-    expect(screen.getByText("drawer.empty")).toBeVisible();
+    expect(screen.getByText("folder.empty")).toBeVisible();
     expect(screen.getAllByRole("button", { name: "newPage" })).toHaveLength(1);
     expectTouchSized(container);
     const input =
@@ -207,7 +207,7 @@ describe("a drawer's list", () => {
     unmount();
     list(port, actions(), { readOnly: true });
     expect(
-      screen.queryByRole("button", { name: "drawer.addFiles" }),
+      screen.queryByRole("button", { name: "folder.addFiles" }),
     ).toBeNull();
   });
 
@@ -254,24 +254,24 @@ describe("a drawer's list", () => {
     expect(container.querySelector("[draggable]")).toBeNull();
     await userEvent.click(
       screen.getByRole("button", {
-        name: /^drawer\.sort\.title ?drawer\.way\.asc$/,
+        name: /^folder\.sort\.title ?folder\.way\.asc$/,
       }),
     );
     await userEvent.click(
       screen.getByRole("menuitem", {
-        name: /^drawer\.sort\.title ?drawer\.way\.asc$/,
+        name: /^folder\.sort\.title ?folder\.way\.asc$/,
       }),
     );
     expect(a.sortBy).toHaveBeenCalledWith({ by: "title", desc: true });
     await userEvent.click(
-      screen.getByRole("button", { name: "drawer.showMore" }),
+      screen.getByRole("button", { name: "folder.showMore" }),
     );
     expect(a.showMore).toHaveBeenCalled();
   });
 
   it("counts a board's column as the least it holds while more is unread", () => {
     const { port } = memoryFiles();
-    const board = drawer({
+    const board = folder({
       view: "board",
       sheet: [{ id: "s", name: "Status", kind: "status" }],
       groupBy: "s",
@@ -295,11 +295,11 @@ describe("a drawer's list", () => {
   });
 });
 
-describe("a drawer's page", () => {
+describe("a folder's page", () => {
   const view = (
     port: FilePort,
     role: "edit" | "view" = "edit",
-    page = drawer({ title: "" }),
+    page = folder({ title: "" }),
   ) =>
     mount(
       <PageView
@@ -336,18 +336,18 @@ describe("a drawer's page", () => {
     const { unmount } = view(port);
     expect(screen.getByRole("textbox", { name: "title" })).toHaveAttribute(
       "data-placeholder",
-      "untitledDrawer",
+      "untitledFolder",
     );
     expect(screen.queryByTestId("words")).toBeNull();
     await userEvent.click(
-      screen.getByRole("button", { name: "drawer.writeAbout" }),
+      screen.getByRole("button", { name: "folder.writeAbout" }),
     );
     expect(screen.getByTestId("words")).toBeVisible();
     unmount();
     view(port, "view");
     expect(screen.queryByTestId("words")).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "drawer.writeAbout" }),
+      screen.queryByRole("button", { name: "folder.writeAbout" }),
     ).toBeNull();
     expect(screen.getByText("inside")).toBeVisible();
   });
@@ -362,7 +362,7 @@ describe("a drawer's page", () => {
     });
     expect(event.defaultPrevented).toBe(true);
     expect(uploadsOf(port).list()).toMatchObject([
-      { name: "a.txt", host: "d", drawer: true },
+      { name: "a.txt", host: "d", folder: true },
     ]);
   });
 
@@ -413,12 +413,12 @@ describe("an upload the server refuses", () => {
       throw refusal(code, { status: 429 });
     };
     list(port);
-    await act(() => sendToDrawer({ files: port }, "d", chosen("a")));
+    await act(() => sendToFolder({ files: port }, "d", chosen("a")));
     expect(await screen.findByText(word)).toBeVisible();
   });
 });
 
-describe("a drawer where no file can be kept", () => {
+describe("a folder where no file can be kept", () => {
   it("draws no button to send one", async () => {
     const { port } = memoryFiles();
     const room = vi.spyOn(port, "room").mockResolvedValue({
@@ -448,7 +448,7 @@ describe("closing the window", () => {
       await gate.promise;
       await put(id, n, blob, signal);
     };
-    await act(() => sendToDrawer({ files: port }, "d", chosen("a")));
+    await act(() => sendToFolder({ files: port }, "d", chosen("a")));
     const ask = add.mock.calls.find(([type]) => type === "beforeunload")![1];
     const event = new Event("beforeunload", { cancelable: true });
     (ask as EventListener)(event);

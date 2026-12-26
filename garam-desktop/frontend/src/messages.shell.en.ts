@@ -241,15 +241,15 @@ export const shellEn = {
   "error.cowork.name":
     "A name is 1 to {max} characters on one line, holds no slash and does not start with a dot.",
   "error.cowork.type":
-    "Choose a drawer, page, chat room, schedule, to-do, file or canvas.",
+    "Choose a folder, page, chat room, schedule, to-do, file or canvas.",
   "error.cowork.body": "This type of item keeps no text.",
   "error.cowork.path": "This is not a place in Cowork.",
-  "error.cowork.not_drawer": "Only a drawer holds other items.",
-  "error.cowork.depth": "Drawers nest at most {max} deep.",
+  "error.cowork.not_drawer": "Only a folder holds other items.",
+  "error.cowork.depth": "Folders nest at most {max} deep.",
   "error.cowork.into_itself":
-    "A drawer cannot move into itself or into what it holds.",
+    "A folder cannot move into itself or into what it holds.",
   "error.cowork.field":
-    "A drawer has at most 30 fields, each with its own name and a kind; a choice field needs its options.",
+    "A folder has at most 30 fields, each with its own name and a kind; a choice field needs its options.",
   "error.cowork.stale": "This page changed since you read it.",
   "error.cowork.schedule":
     "A schedule has a start, an end not before it and at most {max} attendees, each once.",
@@ -293,16 +293,16 @@ export const shellEn = {
   "error.cowork.run": "A run is done or failed, with a short note.",
   "error.cowork.view": "Choose a table, board, calendar or list.",
   "error.cowork.property":
-    "A value belongs to one of the drawer's fields and holds what that field takes.",
+    "A value belongs to one of the folder's fields and holds what that field takes.",
   "error.cowork.query": "Search for 1 to 200 characters.",
   "error.cowork.trashed":
     "A page in the trash is restored before it is changed.",
   "error.cowork.reserved":
     "The trash and the bots' memory are kept by garam. Restore an item from the trash before you change it.",
   "error.cowork.unknown": "There is no such item.",
-  "error.cowork.unknown_parent": "There is no drawer there.",
+  "error.cowork.unknown_parent": "There is no folder there.",
   "error.cowork.taken":
-    "This drawer already holds an item with that name. Choose another name.",
+    "This folder already holds an item with that name. Choose another name.",
   "error.cowork.not_trashed":
     "Only an item in the trash is restored or deleted for good.",
   "error.cowork.export_format": "A page is exported to Markdown, PDF or HTML.",

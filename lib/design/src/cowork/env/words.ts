@@ -101,17 +101,17 @@ export type Word =
   | "moveIn"
   | "moveOut"
   | "moveChangesAccess"
-  | "newDrawer"
-  | "makeDrawer"
+  | "newFolder"
+  | "makeFolder"
   | "makePage"
-  | "untitledDrawer"
+  | "untitledFolder"
   | "moved.access"
   | "moved.manager"
   | "moved.nested"
-  | `drawer.${"empty" | "addFiles" | "writeAbout" | "find" | "noFolders"}`
-  | `drawer.${"shareNote" | "showMore" | "new"}`
-  | `drawer.sort.${"order" | "title" | "changed" | "type" | "size"}`
-  | `drawer.way.${"asc" | "desc"}`
+  | `folder.${"empty" | "addFiles" | "writeAbout" | "find" | "noDirectories"}`
+  | `folder.${"shareNote" | "showMore" | "new"}`
+  | `folder.sort.${"order" | "title" | "changed" | "type" | "size"}`
+  | `folder.way.${"asc" | "desc"}`
   | `tree.${"sending" | "notSent"}`
   | `row.${"more" | "move" | "moveTo" | "top"}`
   | "viewAs"

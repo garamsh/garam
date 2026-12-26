@@ -1121,19 +1121,22 @@ keyring, and calls the connectors' servers itself.
   answers no more. A frame of the app reaches no bound call: a runtime
   call needs a key the core hands the top page as it loads, and the
   page's `frame-src` is the file port alone.
-- The app makes and shows drawers
+- The app makes and shows folders
   ([ADR-0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)):
-  the core marks, keeps and orders them in both spaces, the tree makes
+  called drawers until
+  ([ADR-0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)),
+  whose folders at any depth and as the menu's sections are decided and
+  not built: the core marks, keeps and orders them in both spaces, the tree makes
   one and takes files let go on its row, a file under a page is no row,
   "Move…" and the trash stand in a list's rows, and a move says what it
   changed. An organization's pages are read as one tree, a level at a
   time where the server answers none or a tree at its bound, and the two
-  controls that make a drawer are drawn only where the listing says the
-  server knows drawers. The pages are read once more after files sent
-  into a drawer are all kept. The order picked for a list is kept on
+  controls that make a folder are drawn only where the listing says the
+  server knows folders. The pages are read once more after files sent
+  into a folder are all kept. The order picked for a list is kept on
   this PC; a list picked as a page's view is written on its sheet. In
-  the Cowork the palette offers to make a drawer and to make the open
-  page one or a page again, and a drawer's find button opens it on the
+  the Cowork the palette offers to make a folder and to make the open
+  page one or a page again, and a folder's find button opens it on the
   pages below that one, matched by title or body: the core reads its
   own, and an organization's server is asked under that page. No mark
   is offered on a to-do, a schedule or a page in the trash

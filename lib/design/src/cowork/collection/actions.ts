@@ -51,7 +51,7 @@ export interface CollectionActions {
   // less than the page listing it; every one where the app does not
   // say.
   mayWrite?: (page: Page) => boolean;
-  // What a drawer's list has beside (ADR-0388 decision 5): a file sent
+  // What a folder's list has beside (ADR-0388 decision 5): a file sent
   // into it was made; its order picked; the pages after those shown
   // asked for, where there are more; and a search inside it.
   kept?: () => void;
@@ -82,7 +82,7 @@ export interface ViewProps {
   // The list is in another order than the one people drag it into, so
   // no row is dragged.
   sorted: boolean;
-  // Whether the view ends in its own "New page", which a drawer's does
+  // Whether the view ends in its own "New page", which a folder's does
   // not.
   ends: boolean;
 }

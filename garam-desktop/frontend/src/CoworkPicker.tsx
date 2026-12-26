@@ -1,5 +1,5 @@
 import {
-  ArchiveIcon,
+  FolderIcon,
   CalendarIcon,
   FileTextIcon,
   MessagesSquareIcon,
@@ -35,7 +35,7 @@ export const TYPES = [
 
 export const TYPE_ICONS: Record<NodeType, LucideIcon> = {
   [NodeType.$zero]: FileTextIcon,
-  [NodeType.NodeDrawer]: ArchiveIcon,
+  [NodeType.NodeDrawer]: FolderIcon,
   [NodeType.NodePage]: FileTextIcon,
   [NodeType.NodeChatRoom]: MessagesSquareIcon,
   [NodeType.NodeSchedule]: CalendarIcon,

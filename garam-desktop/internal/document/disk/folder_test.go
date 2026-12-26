@@ -12,10 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCreateDrawer_MarksATopPageWithAListFirst(t *testing.T) {
+func TestCreateFolder_MarksATopPageWithAListFirst(t *testing.T) {
 	s, root := open(t)
 
-	d, err := s.CreateDrawer(t.Context(), "owner", "")
+	d, err := s.CreateFolder(t.Context(), "owner", "")
 	require.NoError(t, err)
 
 	assert.True(t, d.Sheet.Marked())
@@ -26,9 +26,9 @@ func TestCreateDrawer_MarksATopPageWithAListFirst(t *testing.T) {
 	assert.True(t, kept.Sheet.Marked())
 }
 
-func TestSetPageSheet_KeepsTheDrawerMarkAWriteLeavesOut(t *testing.T) {
+func TestSetPageSheet_KeepsTheFolderMarkAWriteLeavesOut(t *testing.T) {
 	s, _ := open(t)
-	d, err := s.CreateDrawer(t.Context(), "owner", "")
+	d, err := s.CreateFolder(t.Context(), "owner", "")
 	require.NoError(t, err)
 
 	got, err := s.SetPageSheet(t.Context(), "owner", d.ID, cowork.NewSheet(), d.Version)
@@ -44,14 +44,14 @@ func TestSetPageSheet_RefusesToMarkAPageUnderAnother(t *testing.T) {
 	now, err := s.Page(t.Context(), child.ID)
 	require.NoError(t, err)
 
-	_, err = s.SetPageSheet(t.Context(), "owner", child.ID, cowork.NewDrawer(), now.Version)
+	_, err = s.SetPageSheet(t.Context(), "owner", child.ID, cowork.NewFolder(), now.Version)
 
-	assert.ErrorIs(t, err, cowork.ErrDrawer)
+	assert.ErrorIs(t, err, cowork.ErrFolder)
 }
 
 func TestQueryPageView_OrdersByAFactOfEachPage(t *testing.T) {
 	s, _ := open(t)
-	d, err := s.CreateDrawer(t.Context(), "owner", "")
+	d, err := s.CreateFolder(t.Context(), "owner", "")
 	require.NoError(t, err)
 	b := createPage(t, s, d.ID, "", "b")
 	createPage(t, s, d.ID, b.ID, "a")
@@ -64,11 +64,11 @@ func TestQueryPageView_OrdersByAFactOfEachPage(t *testing.T) {
 	assert.Equal(t, []string{"a", "b"}, []string{rows[0].Title, rows[1].Title})
 }
 
-// What a person does with a drawer holds over a restart and a bot's write
+// What a person does with a folder holds over a restart and a bot's write
 // by path, and its files say neither its title nor what it is.
-func TestDrawer_IsStillOneAfterAWriteByPathAndARestartWithNothingInPlaintext(t *testing.T) {
+func TestFolder_IsStillOneAfterAWriteByPathAndARestartWithNothingInPlaintext(t *testing.T) {
 	s, root := open(t)
-	d, err := s.CreateDrawer(t.Context(), "owner", "")
+	d, err := s.CreateFolder(t.Context(), "owner", "")
 	require.NoError(t, err)
 	title := "Quokka ledger"
 	_, err = s.ChangePage(t.Context(), "owner", d.ID, document.CoworkPageEdit{Title: &title, Version: d.Version})
@@ -83,7 +83,7 @@ func TestDrawer_IsStillOneAfterAWriteByPathAndARestartWithNothingInPlaintext(t *
 	kept, err := reopen(t, root).Page(t.Context(), d.ID)
 	require.NoError(t, err)
 	assert.True(t, kept.Sheet.Marked())
-	for _, word := range []string{"Quokka", "drawer"} {
+	for _, word := range []string{"Quokka", "drawer", "folder"} {
 		for _, dir := range []string{root, filepath.Dir(root)} {
 			assert.Empty(t, plaintextIn(t, dir, word), "a file holds %q", word)
 		}
@@ -102,11 +102,11 @@ func mark(t *testing.T, s *disk.Store, id string, on bool) (document.CoworkPage,
 	p, err := s.Page(t.Context(), id)
 	require.NoError(t, err)
 	sheet := p.Sheet
-	sheet.Drawer = &on
+	sheet.SetMark(&on)
 	return s.SetPageSheet(t.Context(), "owner", id, sheet, p.Version)
 }
 
-func TestSetPageSheet_ADrawerTurnedBackIsAPageAgain(t *testing.T) {
+func TestSetPageSheet_AFolderTurnedBackIsAPageAgain(t *testing.T) {
 	s, _ := open(t)
 	p := createPage(t, s, "", "", "Plans")
 	require.Equal(t, document.NodePage, nodeType(t, s, p.ID))
@@ -138,22 +138,22 @@ func TestSetPageSheet_AToDoStaysOneByItsViewsAndIsNotMarked(t *testing.T) {
 	assert.Equal(t, document.NodeTodo, nodeType(t, s, p.ID))
 
 	_, err = mark(t, s, p.ID, true)
-	assert.ErrorIs(t, err, cowork.ErrDrawer)
+	assert.ErrorIs(t, err, cowork.ErrFolder)
 	assert.Equal(t, document.NodeTodo, nodeType(t, s, p.ID))
 }
 
 func TestSetPageSheet_APageInTheTrashIsTurnedNeitherWay(t *testing.T) {
 	s, _ := open(t)
 	plain := createPage(t, s, "", "", "plain")
-	d, err := s.CreateDrawer(t.Context(), "owner", "")
+	d, err := s.CreateFolder(t.Context(), "owner", "")
 	require.NoError(t, err)
 	require.NoError(t, s.TrashPage(t.Context(), "owner", plain.ID))
 	require.NoError(t, s.TrashPage(t.Context(), "owner", d.ID))
 
 	_, err = mark(t, s, plain.ID, true)
-	assert.ErrorIs(t, err, cowork.ErrDrawer)
+	assert.ErrorIs(t, err, cowork.ErrFolder)
 	_, err = mark(t, s, d.ID, false)
-	assert.ErrorIs(t, err, cowork.ErrDrawer)
+	assert.ErrorIs(t, err, cowork.ErrFolder)
 }
 
 func TestCreateNode_ADrawerWithNoFieldStaysOneAfterItsViewsAreWritten(t *testing.T) {
@@ -166,4 +166,23 @@ func TestCreateNode_ADrawerWithNoFieldStaysOneAfterItsViewsAreWritten(t *testing
 	require.NoError(t, err)
 
 	assert.Equal(t, document.NodeDrawer, nodeType(t, s, n.ID))
+}
+
+func TestRevertPage_BringsTheFolderMarkBackUnderBothNames(t *testing.T) {
+	s, root := open(t)
+	d, err := s.CreateFolder(t.Context(), "owner", "")
+	require.NoError(t, err)
+	off, err := mark(t, s, d.ID, false)
+	require.NoError(t, err)
+	require.False(t, off.Sheet.Marked())
+
+	_, err = s.RevertPage(t.Context(), "owner", d.ID, d.Version, false)
+	require.NoError(t, err)
+
+	kept, err := reopen(t, root).Page(t.Context(), d.ID)
+	require.NoError(t, err)
+	require.True(t, kept.Sheet.Marked())
+	b, err := json.Marshal(kept.Sheet)
+	require.NoError(t, err)
+	assert.Contains(t, string(b), `"folder":true,"drawer":true`)
 }

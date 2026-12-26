@@ -239,15 +239,15 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.cowork.name":
     "이름은 한 줄에 1~{max}자이며 빗금을 담지 않고 점으로 시작하지 않습니다.",
   "error.cowork.type":
-    "서랍, 페이지, 채팅방, 일정, 할 일, 파일, 캔버스 중에서 고르세요.",
+    "폴더, 페이지, 채팅방, 일정, 할 일, 파일, 캔버스 중에서 고르세요.",
   "error.cowork.body": "이 종류의 항목은 본문을 두지 않습니다.",
   "error.cowork.path": "Cowork 안의 자리가 아닙니다.",
-  "error.cowork.not_drawer": "서랍만 다른 항목을 담습니다.",
-  "error.cowork.depth": "서랍은 {max}단계까지만 겹칩니다.",
+  "error.cowork.not_drawer": "폴더만 다른 항목을 담습니다.",
+  "error.cowork.depth": "폴더는 {max}단계까지만 겹칩니다.",
   "error.cowork.into_itself":
-    "서랍은 자기 자신이나 자기가 담은 곳으로 옮길 수 없습니다.",
+    "폴더는 자기 자신이나 자기가 담은 곳으로 옮길 수 없습니다.",
   "error.cowork.field":
-    "서랍의 필드는 30개까지이며, 저마다 이름과 종류가 있고, 선택 필드에는 선택지가 있어야 합니다.",
+    "폴더의 필드는 30개까지이며, 저마다 이름과 종류가 있고, 선택 필드에는 선택지가 있어야 합니다.",
   "error.cowork.stale": "읽은 뒤에 페이지가 바뀌었습니다.",
   "error.cowork.schedule":
     "일정에는 시작, 그보다 이르지 않은 끝, 많아야 {max}명의 참석자가 한 번씩 있어야 합니다.",
@@ -287,16 +287,16 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.cowork.run": "실행은 마침이나 실패이고, 짧은 메모를 남길 수 있습니다.",
   "error.cowork.view": "표, 보드, 캘린더, 목록 중에서 고르세요.",
   "error.cowork.property":
-    "값은 서랍의 필드 하나에 속하고 그 필드가 받는 값이어야 합니다.",
+    "값은 폴더의 필드 하나에 속하고 그 필드가 받는 값이어야 합니다.",
   "error.cowork.query": "1~200자로 검색하세요.",
   "error.cowork.trashed":
     "휴지통에 있는 페이지는 복원한 뒤에 바꿀 수 있습니다.",
   "error.cowork.reserved":
     "휴지통과 봇 메모리는 garam이 관리합니다. 휴지통의 항목은 복원한 뒤에 바꾸세요.",
   "error.cowork.unknown": "그런 항목이 없습니다.",
-  "error.cowork.unknown_parent": "그 자리에 서랍이 없습니다.",
+  "error.cowork.unknown_parent": "그 자리에 폴더가 없습니다.",
   "error.cowork.taken":
-    "이 서랍에 같은 이름의 항목이 이미 있습니다. 다른 이름을 고르세요.",
+    "이 폴더에 같은 이름의 항목이 이미 있습니다. 다른 이름을 고르세요.",
   "error.cowork.not_trashed":
     "휴지통에 있는 항목만 복원하거나 영구히 지웁니다.",
   "error.cowork.export_format": "페이지는 Markdown, PDF, HTML로 내보냅니다.",

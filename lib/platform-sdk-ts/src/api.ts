@@ -4111,6 +4111,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/iam-policies/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a guardrail or a permit without saving it, and read it into choices.
+         * @description Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+         */
+        post: operations["checkIamPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/iam-policies/{iamPolicy}": {
         parameters: {
             query?: never;
@@ -5484,7 +5504,7 @@ export interface paths {
         put?: never;
         /**
          * Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
-         * @description The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+         * @description The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
          */
         post: operations["createCoworkPage"];
         delete?: never;
@@ -5591,7 +5611,7 @@ export interface paths {
         get?: never;
         /**
          * Replace the sheet a page's children follow. Requires `iam:document.write`.
-         * @description Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+         * @description Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
          */
         put: operations["changeCoworkPageSheet"];
         post?: never;
@@ -8670,6 +8690,55 @@ export interface components {
         };
         IamPolicyVersionCreate: {
             body: components["schemas"]["IamPolicyBody"];
+        };
+        IamPolicyEntity: {
+            /** @description The entity's type as the policy names it, as `Iam::User` or `Iam::OrgMembers`. */
+            type: string;
+            grn: string;
+        };
+        /** @description One item of who or of where: `entity` alone is that one, `within` alone is all that are in it, `kind` alone is all of that type, and `kind` with `within` is all of that type in it. No other combination is one. */
+        IamPolicyTarget: {
+            entity?: components["schemas"]["IamPolicyEntity"];
+            within?: components["schemas"]["IamPolicyEntity"];
+            /** @description An entity type, as `Iam::User`. */
+            kind?: string;
+        };
+        IamPolicyCondition: {
+            /** @description A context key the manifests declare, as `tool`. */
+            key: string;
+            /** @description What the key equals. */
+            value: string;
+        };
+        /** @description What a policy says, as choices. Within `who`, `actions` and `where` any one suffices, every entry of `when` must hold, and the four lists all hold. An empty list leaves its part open. A permit's `where` is never empty. */
+        IamPolicyChoices: {
+            who: components["schemas"]["IamPolicyTarget"][];
+            actions: string[];
+            where: components["schemas"]["IamPolicyTarget"][];
+            when: components["schemas"]["IamPolicyCondition"][];
+        };
+        /** @description A draft to check, with `text` or `choices` and not both. */
+        IamPolicyCheck: {
+            kind: components["schemas"]["IamPolicyKind"];
+            text?: string;
+            choices?: components["schemas"]["IamPolicyChoices"];
+        };
+        IamPolicyProblem: {
+            /** @description The words a save refuses with. */
+            message: string;
+            /**
+             * Format: int32
+             * @description Present with `column` where the fault has a place in `text`.
+             */
+            line?: number;
+            /** Format: int32 */
+            column?: number;
+        };
+        IamPolicyCheckResult: {
+            /** @description With any, `choices` and `text` are absent. */
+            problems: components["schemas"]["IamPolicyProblem"][];
+            choices?: components["schemas"]["IamPolicyChoices"];
+            /** @description The policy laid out, or written from the choices. */
+            text?: string;
         };
         IamPolicyVersionNumber: {
             /** Format: int32 */
@@ -12154,7 +12223,12 @@ export interface components {
             views: components["schemas"]["CoworkPageView"][];
             /** @description The body a new child starts with. */
             template?: string;
-            /** @description Marks the page a drawer, which a page at the top is drawn as (ADR-0388). A sheet written without the field leaves the mark as it is; `false` clears it. */
+            /** @description Marks the page a folder, which a page at the top is drawn as (ADR-0388). A sheet written without the mark, under this name or `drawer`, leaves it as it is; `false` clears it. */
+            folder?: boolean;
+            /**
+             * @deprecated
+             * @description The name `folder` had before ADR-0439. Answered with the value of `folder` and read where `folder` is absent; a sheet whose two differ is refused with 400 `cowork.folder`.
+             */
             drawer?: boolean;
         };
         /** @description A registered bot's run on a page assigned to it. */
@@ -12228,7 +12302,12 @@ export interface components {
             pages: components["schemas"]["CoworkPage"][];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
-            /** @description Sent `true` by a server that knows drawers (ADR-0388). Absent means it is not known whether the server does. */
+            /** @description Sent `true` by a server that knows folders (ADR-0388). Absent, with `drawers` absent too, means it is not known whether the server does. */
+            folders?: boolean;
+            /**
+             * @deprecated
+             * @description The name `folders` had before ADR-0439, sent with its value.
+             */
             drawers?: boolean;
             /** @description Sent `true` where `recent` stopped before it saw every page, so that an empty or short list does not say there is no other. */
             partial?: boolean;
@@ -12243,7 +12322,12 @@ export interface components {
             title?: string;
             body?: string;
             properties?: components["schemas"]["CoworkPropertyValues"];
-            /** @description Makes the page a drawer: its sheet is marked and has a list as its first view. Refused with 400 `cowork.drawer` under a `parent` or with a `kind` other than `page` (ADR-0388). */
+            /** @description Makes the page a folder: its sheet is marked and has a list as its first view. Refused with 400 `cowork.folder` under a `parent` or with a `kind` other than `page` (ADR-0388). */
+            folder?: boolean;
+            /**
+             * @deprecated
+             * @description The name `folder` had before ADR-0439, read where `folder` is absent; its refusal is `cowork.drawer`. A draft whose two differ is refused with 400 `cowork.folder`.
+             */
             drawer?: boolean;
         };
         CoworkPageChange: {
@@ -20972,6 +21056,39 @@ export interface operations {
             504: components["responses"]["Error"];
         };
     };
+    checkIamPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IamPolicyCheck"];
+            };
+        };
+        responses: {
+            /** @description The problems, or else the policy laid out and as choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IamPolicyCheckResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
     getIamPolicy: {
         parameters: {
             query?: never;
@@ -23584,7 +23701,7 @@ export interface operations {
                 parent?: string;
                 /** @description List the trash rather than a page's children. */
                 trashed?: boolean;
-                /** @description List the organization's pages that changed last, the latest first, rather than a page's children: no drawer, task, file under a page or page in the trash, and `parentTitle` where the caller may read the page above. Answered in one page of at most `pageSize` (20 where absent, at most 50) with no token; a caller who may read few of the latest is answered fewer, marked `partial` (ADR-0415). Not with `parent`, `trashed` or `files`. */
+                /** @description List the organization's pages that changed last, the latest first, rather than a page's children: no folder, task, file under a page or page in the trash, and `parentTitle` where the caller may read the page above. Answered in one page of at most `pageSize` (20 where absent, at most 50) with no token; a caller who may read few of the latest is answered fewer, marked `partial` (ADR-0415). Not with `parent`, `trashed` or `files`. */
                 recent?: boolean;
                 /** @description List the organization's pages that keep a file, wherever they lie, rather than a page's children: the latest changed first and those changed at one time by id, with no page in the trash and none of a bot's memory, and `parentTitle` where the caller may read the page above. Read on with `nextPageToken` until it is absent: a page the caller may not read is left out, so an answer may hold fewer than `pageSize`, even none, and still carry a token. A file changed while the list is read on moves ahead of where it is, and is met by reading from the start again. Not with `parent`, `trashed`, `recent` or `withoutFiles`. */
                 files?: boolean;

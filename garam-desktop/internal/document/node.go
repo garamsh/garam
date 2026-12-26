@@ -120,18 +120,18 @@ var (
 	ErrNodeName = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.name",
 		fmt.Sprintf("a name is 1 to %d characters on one line, with no \"/\", and does not start with \".\"", MaxNameRunes),
 		map[string]string{"max": strconv.Itoa(MaxNameRunes)})
-	ErrNodeType  = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.type", "a node is a drawer, page, chat_room, schedule, todo, file or canvas", nil)
+	ErrNodeType  = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.type", "a node is a drawer (a folder), page, chat_room, schedule, todo, file or canvas", nil)
 	ErrNodeBody  = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.body", "this type of node keeps no body", nil)
 	ErrPath      = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.path", "a path is names joined by \"/\"", nil)
-	ErrNotDrawer = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.not_drawer", "only a drawer holds other nodes", nil)
+	ErrNotDrawer = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.not_drawer", "only a folder holds other nodes", nil)
 	ErrDepth     = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.depth",
-		fmt.Sprintf("drawers nest at most %d deep", MaxDrawerDepth), map[string]string{"max": strconv.Itoa(MaxDrawerDepth)})
-	ErrIntoItself = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.into_itself", "a drawer does not move into itself or what it holds", nil)
+		fmt.Sprintf("folders nest at most %d deep", MaxDrawerDepth), map[string]string{"max": strconv.Itoa(MaxDrawerDepth)})
+	ErrIntoItself = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.into_itself", "a folder does not move into itself or what it holds", nil)
 	ErrField      = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.field",
-		fmt.Sprintf("a drawer has at most %d fields, each with a name of 1 to %d characters unique in the drawer and a kind of text, number, date, person, select or checkbox; a select has 1 to %d options", MaxFields, MaxFieldRunes, MaxOptions), nil)
-	ErrView     = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.view", "a drawer's view is list, table, board or calendar", nil)
+		fmt.Sprintf("a folder has at most %d fields, each with a name of 1 to %d characters unique in the folder and a kind of text, number, date, person, select or checkbox; a select has 1 to %d options", MaxFields, MaxFieldRunes, MaxOptions), nil)
+	ErrView     = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.view", "a folder's view is list, table, board or calendar", nil)
 	ErrProperty = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.property",
-		"a property is one of the drawer's fields and holds what its kind holds", nil)
+		"a property is one of the folder's fields and holds what its kind holds", nil)
 	ErrQuery    = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.query", fmt.Sprintf("a search is 1 to %d characters", MaxSearchRunes), nil)
 	ErrReserved = errorx.NewWithCode(errorx.KindPermissionDenied, "cowork.reserved",
 		"the trash and the bots' memory are kept by garam: they are not made, moved, renamed or deleted, "+
@@ -140,8 +140,8 @@ var (
 	// trash.
 	ErrTrashed     = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.trashed", "a page in the trash is restored before it is changed", nil)
 	ErrUnknownNode = errorx.NewWithCode(errorx.KindNotFound, "cowork.unknown", "no such node", nil)
-	ErrUnknownPath = errorx.NewWithCode(errorx.KindNotFound, "cowork.unknown_parent", "no drawer at this path", nil)
-	ErrTaken       = errorx.NewWithCode(errorx.KindAlreadyExists, "cowork.taken", "the drawer holds a node of this name", nil)
+	ErrUnknownPath = errorx.NewWithCode(errorx.KindNotFound, "cowork.unknown_parent", "no folder at this path", nil)
+	ErrTaken       = errorx.NewWithCode(errorx.KindAlreadyExists, "cowork.taken", "the folder holds a node of this name", nil)
 	ErrNotTrashed  = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.not_trashed", "only a node in the trash is restored or deleted for good", nil)
 	ErrNotFile     = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.not_file", "only a file node keeps a file", nil)
 	ErrFileSize    = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.file_size",

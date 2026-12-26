@@ -91,26 +91,26 @@ describe("the Share dialog", () => {
     expect(await screen.findByText("Me")).toBeTruthy();
   });
 
-  it("says a drawer shows its words alone where only those are shown", () => {
-    const drawer = makePage("d", { title: "Box", drawer: true });
-    dialog({ page: drawer });
-    const note = screen.getByText("drawer.shareNote");
+  it("says a folder shows its words alone where only those are shown", () => {
+    const folder = makePage("d", { title: "Box", folder: true });
+    dialog({ page: folder });
+    const note = screen.getByText("folder.shareNote");
     const link = screen.getByRole("checkbox", { name: "share.publicLink" });
     expect(link.compareDocumentPosition(note)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
   });
 
-  it("does not say it to a member who shares a drawer and has no link", () => {
-    const drawer = makePage("d", { title: "Box", drawer: true });
-    dialog({ page: drawer, role: "edit" });
-    expect(screen.queryByText("drawer.shareNote")).toBeNull();
+  it("does not say it to a member who shares a folder and has no link", () => {
+    const folder = makePage("d", { title: "Box", folder: true });
+    dialog({ page: folder, role: "edit" });
+    expect(screen.queryByText("folder.shareNote")).toBeNull();
   });
 
-  it("says it of a drawer in a person's own Cowork", () => {
-    const drawer = makePage("d", { title: "Box", drawer: true });
-    dialog({ page: drawer, without: ["orgDefault", "setOrgRole"] });
-    expect(screen.getByText("drawer.shareNote")).toBeVisible();
+  it("says it of a folder in a person's own Cowork", () => {
+    const folder = makePage("d", { title: "Box", folder: true });
+    dialog({ page: folder, without: ["orgDefault", "setOrgRole"] });
+    expect(screen.getByText("folder.shareNote")).toBeVisible();
   });
 
   it("lists the owner, each grant by name and the organization's own line", () => {

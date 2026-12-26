@@ -89,7 +89,7 @@ test("# offers pages by title, telling two of one name apart, and @ offers peopl
   });
 });
 
-test("what is found below a drawer says which is a file", async () => {
+test("what is found below a folder says which is a file", async () => {
   const space = fakeCowork([
     coworkNode("Work", NodeType.NodeDrawer),
     coworkNode("Work/Scan", NodeType.NodeFile),
@@ -316,21 +316,21 @@ test("an open page is not asked again while the read before is out", async () =>
   }
 });
 
-test("a drawer is a marked top page, and a server that drops the mark is told of", async () => {
+test("a folder is a marked top page, and a server that drops the mark is told of", async () => {
   const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
   const stored = await space.pages.get("n-Readme");
-  const marked = { ...stored, sheet: { ...stored.sheet, drawer: true } };
-  space.pages.createDrawer = vi.fn(async () => marked);
+  const marked = { ...stored, sheet: { ...stored.sheet, folder: true } };
+  space.pages.createFolder = vi.fn(async () => marked);
   const p = port(space);
 
-  expect((await p.createPage(null, undefined, { drawer: true })).drawer).toBe(
+  expect((await p.createPage(null, undefined, { folder: true })).folder).toBe(
     true,
   );
 
-  space.pages.createDrawer = vi.fn(async () => stored);
+  space.pages.createFolder = vi.fn(async () => stored);
   await expect(
-    p.createPage(null, undefined, { drawer: true }),
-  ).rejects.toMatchObject({ code: "cowork.drawer_unknown" });
+    p.createPage(null, undefined, { folder: true }),
+  ).rejects.toMatchObject({ code: "cowork.folder_unknown" });
 });
 
 test("a list in an order of its own is asked of the core", async () => {
@@ -357,7 +357,7 @@ test("a list view on the sheet takes the place of the one kept here and of no ot
   await space.pages.setSheet(
     "n-Papers",
     {
-      drawer: true,
+      folder: true,
       properties: [],
       views: [{ id: "list", name: "list", layout: "list" }],
     } as never,

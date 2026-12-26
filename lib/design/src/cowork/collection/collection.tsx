@@ -17,7 +17,7 @@ import {
 } from "../../ui/dropdown-menu";
 import { VIEW_KEYS, VIEWS } from "../editor/keys";
 import { useEnv } from "../env/env";
-import { sendToDrawer, useDrawerUploads } from "../files/drawer-uploads";
+import { sendToFolder, useFolderUploads } from "../files/folder-uploads";
 import { SendingLine } from "../files/sending-line";
 import { uploadsOf } from "../files/upload";
 import { useKeeps } from "../files/use-keeps";
@@ -57,7 +57,7 @@ export function Collection({
   counts: Record<string, number>;
   readOnly: boolean;
   actions: CollectionActions;
-  // The order the app asked for the pages of a drawer in.
+  // The order the app asked for the pages of a folder in.
   sort?: ViewSort;
 }) {
   const env = useEnv();
@@ -65,11 +65,11 @@ export function Collection({
   const [fresh, setFresh] = useState<string>();
   const [drag, setDrag] = useState<Drag | null>(null);
 
-  const drawer = !!page.drawer;
-  const sendings = useDrawerUploads(drawer ? page.id : null, actions.kept);
+  const folder = !!page.folder;
+  const sendings = useFolderUploads(folder ? page.id : null, actions.kept);
   const keeps = useKeeps(port);
   const picker = useRef<HTMLInputElement>(null);
-  const shown = drawer ? items : listed(items, page.blocks);
+  const shown = folder ? items : listed(items, page.blocks);
 
   const create = async (values: Record<string, Value> = {}) => {
     setFresh(await actions.create(values));
@@ -87,8 +87,8 @@ export function Collection({
     create,
     drag,
     setDrag,
-    sorted: drawer && sort.by !== "order",
-    ends: !drawer,
+    sorted: folder && sort.by !== "order",
+    ends: !folder,
   };
 
   return (
@@ -123,16 +123,16 @@ export function Collection({
             </button>
           ))}
         </div>
-        {drawer && (
+        {folder && (
           <span className="ml-auto flex items-center gap-1">
             {actions.sortBy && (
               <DropdownMenu>
                 <DropdownMenuTrigger className={BUTTON}>
                   <ArrowUpDownIcon aria-hidden className="size-4" />
-                  {t(`drawer.sort.${sort.by}`)}
+                  {t(`folder.sort.${sort.by}`)}
                   {sort.by !== "order" && (
                     <span className="sr-only">
-                      {t(`drawer.way.${sort.desc ? "desc" : "asc"}`)}
+                      {t(`folder.way.${sort.desc ? "desc" : "asc"}`)}
                     </span>
                   )}
                 </DropdownMenuTrigger>
@@ -152,11 +152,11 @@ export function Collection({
                           })
                         }
                       >
-                        <span className="flex-1">{t(`drawer.sort.${by}`)}</span>
+                        <span className="flex-1">{t(`folder.sort.${by}`)}</span>
                         {on && by !== "order" && (
                           <>
                             <span className="sr-only">
-                              {t(`drawer.way.${sort.desc ? "desc" : "asc"}`)}
+                              {t(`folder.way.${sort.desc ? "desc" : "asc"}`)}
                             </span>
                             <Way aria-hidden />
                           </>
@@ -170,8 +170,8 @@ export function Collection({
             {actions.find && (
               <button
                 type="button"
-                aria-label={t("drawer.find")}
-                title={t("drawer.find")}
+                aria-label={t("folder.find")}
+                title={t("folder.find")}
                 onClick={actions.find}
                 className={BUTTON}
               >
@@ -202,9 +202,9 @@ export function Collection({
         {view === "board" && <BoardView {...props} />}
         {view === "calendar" && <CalendarView {...props} />}
       </div>
-      {drawer && shown.length === 0 && sendings.length === 0 && (
+      {folder && shown.length === 0 && sendings.length === 0 && (
         <p className="px-1.5 py-2 text-sm text-muted-foreground">
-          {t("drawer.empty")}
+          {t("folder.empty")}
         </p>
       )}
       {port &&
@@ -213,10 +213,10 @@ export function Collection({
         ))}
       {actions.showMore && (
         <button type="button" onClick={actions.showMore} className={BUTTON}>
-          {t("drawer.showMore")}
+          {t("folder.showMore")}
         </button>
       )}
-      {drawer && !readOnly && (
+      {folder && !readOnly && (
         <div className="mt-1 flex flex-wrap items-center gap-1">
           <NewRow onClick={() => create()} className="w-auto" />
           {port && keeps && (
@@ -230,7 +230,7 @@ export function Collection({
                   const chosen = [...(e.target.files ?? [])];
                   // The same one may be chosen again.
                   e.target.value = "";
-                  sendToDrawer(env, page.id, chosen);
+                  sendToFolder(env, page.id, chosen);
                 }}
               />
               <button
@@ -239,7 +239,7 @@ export function Collection({
                 className={BUTTON}
               >
                 <UploadIcon aria-hidden className="size-4" />
-                {t("drawer.addFiles")}
+                {t("folder.addFiles")}
               </button>
             </>
           )}

@@ -52,9 +52,9 @@ type CoworkPage struct {
 // space with them.
 type CoworkPageList struct {
 	Pages []CoworkPage `json:"pages"`
-	// Drawers says the space is known to keep drawers: this PC's always,
+	// Folders says the space is known to keep folders: this PC's always,
 	// an organization's where its server says so.
-	Drawers bool `json:"drawers"`
+	Folders bool `json:"folders"`
 }
 
 // CoworkPageFile is what a list tells of a file page's file.

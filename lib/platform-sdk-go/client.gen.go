@@ -6390,8 +6390,12 @@ type CoworkPageDraft struct {
 	After *string `json:"after,omitempty"`
 	Body  *string `json:"body,omitempty"`
 
-	// Drawer Makes the page a drawer: its sheet is marked and has a list as its first view. Refused with 400 `cowork.drawer` under a `parent` or with a `kind` other than `page` (ADR-0388).
+	// Drawer The name `folder` had before ADR-0439, read where `folder` is absent; its refusal is `cowork.drawer`. A draft whose two differ is refused with 400 `cowork.folder`.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Drawer *bool `json:"drawer,omitempty"`
+
+	// Folder Makes the page a folder: its sheet is marked and has a list as its first view. Refused with 400 `cowork.folder` under a `parent` or with a `kind` other than `page` (ADR-0388).
+	Folder *bool `json:"folder,omitempty"`
 
 	// Kind What a page's body is. Any kind holds children, values and a sheet (ADR-0356).
 	Kind *CoworkPageKind `json:"kind,omitempty"`
@@ -6445,8 +6449,12 @@ type CoworkPageKind string
 
 // CoworkPageList defines model for CoworkPageList.
 type CoworkPageList struct {
-	// Drawers Sent `true` by a server that knows drawers (ADR-0388). Absent means it is not known whether the server does.
+	// Drawers The name `folders` had before ADR-0439, sent with its value.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Drawers *bool `json:"drawers,omitempty"`
+
+	// Folders Sent `true` by a server that knows folders (ADR-0388). Absent, with `drawers` absent too, means it is not known whether the server does.
+	Folders *bool `json:"folders,omitempty"`
 
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string      `json:"nextPageToken,omitempty"`
@@ -6999,8 +7007,12 @@ type CoworkSharing struct {
 
 // CoworkSheet What a page says of its children (ADR-0356 decision 2), and the properties it has of its own (ADR-0409).
 type CoworkSheet struct {
-	// Drawer Marks the page a drawer, which a page at the top is drawn as (ADR-0388). A sheet written without the field leaves the mark as it is; `false` clears it.
+	// Drawer The name `folder` had before ADR-0439. Answered with the value of `folder` and read where `folder` is absent; a sheet whose two differ is refused with 400 `cowork.folder`.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Drawer *bool `json:"drawer,omitempty"`
+
+	// Folder Marks the page a folder, which a page at the top is drawn as (ADR-0388). A sheet written without the mark, under this name or `drawer`, leaves it as it is; `false` clears it.
+	Folder *bool `json:"folder,omitempty"`
 
 	// OwnProperties The properties this page alone has, which its children do not. A sheet written without the field keeps them; an empty list takes them away. A page's sheet is always answered with the list, empty where it has none, and a screen offers a page at the top a property only where the answer carries it (ADR-0409).
 	OwnProperties *[]CoworkPropertyDefinition `json:"ownProperties,omitempty"`
@@ -7976,6 +7988,43 @@ type IamPolicyBody struct {
 	Text     *string       `json:"text,omitempty"`
 }
 
+// IamPolicyCheck A draft to check, with `text` or `choices` and not both.
+type IamPolicyCheck struct {
+	// Choices What a policy says, as choices. Within `who`, `actions` and `where` any one suffices, every entry of `when` must hold, and the four lists all hold. An empty list leaves its part open. A permit's `where` is never empty.
+	Choices *IamPolicyChoices `json:"choices,omitempty"`
+	Kind    IamPolicyKind     `json:"kind"`
+	Text    *string           `json:"text,omitempty"`
+}
+
+// IamPolicyCheckResult defines model for IamPolicyCheckResult.
+type IamPolicyCheckResult struct {
+	// Choices What a policy says, as choices. Within `who`, `actions` and `where` any one suffices, every entry of `when` must hold, and the four lists all hold. An empty list leaves its part open. A permit's `where` is never empty.
+	Choices *IamPolicyChoices `json:"choices,omitempty"`
+
+	// Problems With any, `choices` and `text` are absent.
+	Problems []IamPolicyProblem `json:"problems"`
+
+	// Text The policy laid out, or written from the choices.
+	Text *string `json:"text,omitempty"`
+}
+
+// IamPolicyChoices What a policy says, as choices. Within `who`, `actions` and `where` any one suffices, every entry of `when` must hold, and the four lists all hold. An empty list leaves its part open. A permit's `where` is never empty.
+type IamPolicyChoices struct {
+	Actions []string             `json:"actions"`
+	When    []IamPolicyCondition `json:"when"`
+	Where   []IamPolicyTarget    `json:"where"`
+	Who     []IamPolicyTarget    `json:"who"`
+}
+
+// IamPolicyCondition defines model for IamPolicyCondition.
+type IamPolicyCondition struct {
+	// Key A context key the manifests declare, as `tool`.
+	Key string `json:"key"`
+
+	// Value What the key equals.
+	Value string `json:"value"`
+}
+
 // IamPolicyCreate defines model for IamPolicyCreate.
 type IamPolicyCreate struct {
 	// Body What one version says: `text` for a guardrail (one Cedar `forbid`) or a permit (one Cedar `permit`), `roleLink` for a role link. The service validates the Cedar text; the platform refuses only the role links it derives from a membership.
@@ -7991,8 +8040,36 @@ type IamPolicyDetail struct {
 	Versions []IamPolicyVersion `json:"versions"`
 }
 
+// IamPolicyEntity defines model for IamPolicyEntity.
+type IamPolicyEntity struct {
+	Grn string `json:"grn"`
+
+	// Type The entity's type as the policy names it, as `Iam::User` or `Iam::OrgMembers`.
+	Type string `json:"type"`
+}
+
 // IamPolicyKind defines model for IamPolicyKind.
 type IamPolicyKind string
+
+// IamPolicyProblem defines model for IamPolicyProblem.
+type IamPolicyProblem struct {
+	Column *int32 `json:"column,omitempty"`
+
+	// Line Present with `column` where the fault has a place in `text`.
+	Line *int32 `json:"line,omitempty"`
+
+	// Message The words a save refuses with.
+	Message string `json:"message"`
+}
+
+// IamPolicyTarget One item of who or of where: `entity` alone is that one, `within` alone is all that are in it, `kind` alone is all of that type, and `kind` with `within` is all of that type in it. No other combination is one.
+type IamPolicyTarget struct {
+	Entity *IamPolicyEntity `json:"entity,omitempty"`
+
+	// Kind An entity type, as `Iam::User`.
+	Kind   *string          `json:"kind,omitempty"`
+	Within *IamPolicyEntity `json:"within,omitempty"`
+}
 
 // IamPolicyVersion defines model for IamPolicyVersion.
 type IamPolicyVersion struct {
@@ -11638,7 +11715,7 @@ type ListCoworkPagesParams struct {
 	// Trashed List the trash rather than a page's children.
 	Trashed *bool `form:"trashed,omitempty" json:"trashed,omitempty"`
 
-	// Recent List the organization's pages that changed last, the latest first, rather than a page's children: no drawer, task, file under a page or page in the trash, and `parentTitle` where the caller may read the page above. Answered in one page of at most `pageSize` (20 where absent, at most 50) with no token; a caller who may read few of the latest is answered fewer, marked `partial` (ADR-0415). Not with `parent`, `trashed` or `files`.
+	// Recent List the organization's pages that changed last, the latest first, rather than a page's children: no folder, task, file under a page or page in the trash, and `parentTitle` where the caller may read the page above. Answered in one page of at most `pageSize` (20 where absent, at most 50) with no token; a caller who may read few of the latest is answered fewer, marked `partial` (ADR-0415). Not with `parent`, `trashed` or `files`.
 	Recent *bool `form:"recent,omitempty" json:"recent,omitempty"`
 
 	// Files List the organization's pages that keep a file, wherever they lie, rather than a page's children: the latest changed first and those changed at one time by id, with no page in the trash and none of a bot's memory, and `parentTitle` where the caller may read the page above. Read on with `nextPageToken` until it is absent: a page the caller may not read is left out, so an answer may hold fewer than `pageSize`, even none, and still carry a token. A file changed while the list is read on moves ahead of where it is, and is met by reading from the start again. Not with `parent`, `trashed`, `recent` or `withoutFiles`.
@@ -12331,6 +12408,9 @@ type AddGroupMemberJSONRequestBody = MemberRef
 
 // CreateIamPolicyJSONRequestBody defines body for CreateIamPolicy for application/json ContentType.
 type CreateIamPolicyJSONRequestBody = IamPolicyCreate
+
+// CheckIamPolicyJSONRequestBody defines body for CheckIamPolicy for application/json ContentType.
+type CheckIamPolicyJSONRequestBody = IamPolicyCheck
 
 // RollbackIamPolicyJSONRequestBody defines body for RollbackIamPolicy for application/json ContentType.
 type RollbackIamPolicyJSONRequestBody = PolicyRollback
@@ -15159,7 +15239,7 @@ type ClientInterface interface {
 
 	// CreateCoworkPageWithBody Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 	//
-	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15168,7 +15248,7 @@ type ClientInterface interface {
 
 	// CreateCoworkPage Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 	//
-	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15404,7 +15484,7 @@ type ClientInterface interface {
 
 	// ChangeCoworkPageSheetWithBody Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
-	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15413,7 +15493,7 @@ type ClientInterface interface {
 
 	// ChangeCoworkPageSheet Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
-	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15898,6 +15978,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/iam-policies (the `CreateIamPolicy` operationId).
 	CreateIamPolicy(ctx context.Context, org Org, body CreateIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckIamPolicyWithBody Check a guardrail or a permit without saving it, and read it into choices.
+	//
+	// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+	CheckIamPolicyWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckIamPolicy Check a guardrail or a permit without saving it, and read it into choices.
+	//
+	// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+	CheckIamPolicy(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteIamPolicy Delete a role link, guardrail or permit.
 	//
@@ -23317,7 +23415,7 @@ func (c *Client) ListCoworkPages(ctx context.Context, org Org, params *ListCowor
 
 // CreateCoworkPageWithBody Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 //
-// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 //
 // Takes any type of body and a specified content type.
 //
@@ -23336,7 +23434,7 @@ func (c *Client) CreateCoworkPageWithBody(ctx context.Context, org Org, contentT
 
 // CreateCoworkPage Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 //
-// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -23852,7 +23950,7 @@ func (c *Client) AddCoworkPageActionItem(ctx context.Context, org Org, coworkPag
 
 // ChangeCoworkPageSheetWithBody Replace the sheet a page's children follow. Requires `iam:document.write`.
 //
-// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 //
 // Takes any type of body and a specified content type.
 //
@@ -23871,7 +23969,7 @@ func (c *Client) ChangeCoworkPageSheetWithBody(ctx context.Context, org Org, cow
 
 // ChangeCoworkPageSheet Replace the sheet a page's children follow. Requires `iam:document.write`.
 //
-// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24894,6 +24992,44 @@ func (c *Client) CreateIamPolicyWithBody(ctx context.Context, org Org, contentTy
 // Corresponds with POST /v1/orgs/{org}/iam-policies (the `CreateIamPolicy` operationId).
 func (c *Client) CreateIamPolicy(ctx context.Context, org Org, body CreateIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateIamPolicyRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckIamPolicyWithBody Check a guardrail or a permit without saving it, and read it into choices.
+//
+// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+func (c *Client) CheckIamPolicyWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckIamPolicyRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckIamPolicy Check a guardrail or a permit without saving it, and read it into choices.
+//
+// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+func (c *Client) CheckIamPolicy(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckIamPolicyRequest(c.Server, org, body)
 	if err != nil {
 		return nil, err
 	}
@@ -43450,6 +43586,53 @@ func NewCreateIamPolicyRequestWithBody(server string, org Org, contentType strin
 	return req, nil
 }
 
+// NewCheckIamPolicyRequest calls the generic CheckIamPolicy builder with application/json body
+func NewCheckIamPolicyRequest(server string, org Org, body CheckIamPolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCheckIamPolicyRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCheckIamPolicyRequestWithBody constructs an http.Request for the CheckIamPolicy method, with any body, and a specified content type
+func NewCheckIamPolicyRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/iam-policies/check"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeleteIamPolicyRequest constructs an http.Request for the DeleteIamPolicy method
 func NewDeleteIamPolicyRequest(server string, org Org, iamPolicyId IamPolicyId) (*http.Request, error) {
 	var err error
@@ -56296,7 +56479,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateCoworkPageWithBodyWithResponse Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 	//
-	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -56305,7 +56488,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateCoworkPageWithResponse Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 	//
-	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+	// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -56557,7 +56740,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeCoworkPageSheetWithBodyWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
-	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -56566,7 +56749,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeCoworkPageSheetWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
-	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -57101,6 +57284,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/iam-policies (the `CreateIamPolicy` operationId).
 	CreateIamPolicyWithResponse(ctx context.Context, org Org, body CreateIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateIamPolicyResponse, error)
+
+	// CheckIamPolicyWithBodyWithResponse Check a guardrail or a permit without saving it, and read it into choices.
+	//
+	// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+	CheckIamPolicyWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckIamPolicyResponse, error)
+
+	// CheckIamPolicyWithResponse Check a guardrail or a permit without saving it, and read it into choices.
+	//
+	// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+	CheckIamPolicyWithResponse(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckIamPolicyResponse, error)
 
 	// DeleteIamPolicyWithResponse Delete a role link, guardrail or permit.
 	//
@@ -78334,6 +78535,89 @@ func (r CreateIamPolicyResponse) ContentType() string {
 	return ""
 }
 
+type CheckIamPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IamPolicyCheckResult
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// ApplicationproblemJSON504 the response for an HTTP 504 `application/problem+json` response
+	ApplicationproblemJSON504 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckIamPolicyResponse) GetJSON200() *IamPolicyCheckResult {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CheckIamPolicyResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CheckIamPolicyResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CheckIamPolicyResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CheckIamPolicyResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CheckIamPolicyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetApplicationproblemJSON504 returns the response for an HTTP 504 `application/problem+json` response
+func (r CheckIamPolicyResponse) GetApplicationproblemJSON504() *Error {
+	return r.ApplicationproblemJSON504
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckIamPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckIamPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckIamPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckIamPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteIamPolicyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -97038,7 +97322,7 @@ func (c *ClientWithResponses) ListCoworkPagesWithResponse(ctx context.Context, o
 
 // CreateCoworkPageWithBodyWithResponse Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 //
-// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -97053,7 +97337,7 @@ func (c *ClientWithResponses) CreateCoworkPageWithBodyWithResponse(ctx context.C
 
 // CreateCoworkPageWithResponse Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
 //
-// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+// The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `folder` a list before them (400 `cowork.folder` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -97473,7 +97757,7 @@ func (c *ClientWithResponses) AddCoworkPageActionItemWithResponse(ctx context.Co
 
 // ChangeCoworkPageSheetWithBodyWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
 //
-// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -97488,7 +97772,7 @@ func (c *ClientWithResponses) ChangeCoworkPageSheetWithBodyWithResponse(ctx cont
 
 // ChangeCoworkPageSheetWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
 //
-// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `folder` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.folder`; a page already marked is not (ADR-0388). Where the sheet says `drawer` alone the refusal is `cowork.drawer` (ADR-0439).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -98352,6 +98636,36 @@ func (c *ClientWithResponses) CreateIamPolicyWithResponse(ctx context.Context, o
 		return nil, err
 	}
 	return ParseCreateIamPolicyResponse(rsp)
+}
+
+// CheckIamPolicyWithBodyWithResponse Check a guardrail or a permit without saving it, and read it into choices.
+//
+// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+func (c *ClientWithResponses) CheckIamPolicyWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckIamPolicyResponse, error) {
+	rsp, err := c.CheckIamPolicyWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckIamPolicyResponse(rsp)
+}
+
+// CheckIamPolicyWithResponse Check a guardrail or a permit without saving it, and read it into choices.
+//
+// Relayed to the policy service as the caller (ADR-0438). It takes a `text` or `choices`, never both, and stores and records nothing. It answers what a save would refuse, in the save's words, and a problem naming another organization's entity says nothing about whether that entity exists. A caller asks by the right a save of the kind asks, read current. The text is bounded as a save bounds it, and one person is answered 60 checks a minute, past which the answer is 429. A role link is not text and is refused with 400.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
+func (c *ClientWithResponses) CheckIamPolicyWithResponse(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckIamPolicyResponse, error) {
+	rsp, err := c.CheckIamPolicy(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckIamPolicyResponse(rsp)
 }
 
 // DeleteIamPolicyWithResponse Delete a role link, guardrail or permit.
@@ -117584,6 +117898,74 @@ func ParseCreateIamPolicyResponse(rsp *http.Response) (*CreateIamPolicyResponse,
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckIamPolicyResponse parses an HTTP response from a CheckIamPolicyWithResponse call
+func ParseCheckIamPolicyResponse(rsp *http.Response) (*CheckIamPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckIamPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IamPolicyCheckResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

@@ -86,7 +86,7 @@ test("the key of an upload not finished is kept until dropped", async () => {
   expect(await port.readReply("k")).toBe("");
 });
 
-test("a drawer's pages are read from the space, in their order", async () => {
+test("a folder's pages are read from the space, in their order", async () => {
   vi.mocked(CoworkPageService.Children).mockResolvedValue([
     { id: "b", parent: "d" },
     { id: "a", parent: "d" },

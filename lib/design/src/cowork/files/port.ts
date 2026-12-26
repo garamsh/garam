@@ -71,7 +71,7 @@ export interface FilePort extends ReplyStore {
   download(page: string): Promise<void>;
   room(): Promise<FileRoom>;
   // The pages under `parent`, its files among them, in their order: read
-  // before the order of files sent into a drawer is mended.
+  // before the order of files sent into a folder is mended.
   listChildren(parent: string): Promise<string[]>;
   // Puts the page under `parent` right after `after`, one of its pages,
   // or first where `after` is empty: what mends that order.

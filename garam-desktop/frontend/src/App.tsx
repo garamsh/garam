@@ -25,7 +25,7 @@ import {
   PlusIcon,
   SettingsIcon,
   Trash2Icon,
-  ArchiveIcon,
+  FolderIcon,
   BotIcon,
   StoreIcon,
   UserIcon,
@@ -805,7 +805,7 @@ function Screens({ core }: { core: Core }) {
     setOpening({ ask });
   };
   // The chosen organization's Cowork, from its row in the menu.
-  const askOrgCowork = (ask: "drawer" | "trash") => {
+  const askOrgCowork = (ask: "folder" | "trash") => {
     if (!orgId) return;
     enter(coworkOf(orgId));
     setOpening({ ask });
@@ -932,7 +932,7 @@ function Screens({ core }: { core: Core }) {
       key: `cowork:${one.id}`,
       label: one.label,
       group: "commands",
-      icon: <ArchiveIcon />,
+      icon: <FolderIcon />,
       where: wordOf(coworkOf(coworkAt).menu),
       run: one.run,
     })),
@@ -1175,9 +1175,9 @@ function Screens({ core }: { core: Core }) {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="start" className="w-auto">
                             <DropdownMenuItem
-                              onSelect={() => askOrgCowork("drawer")}
+                              onSelect={() => askOrgCowork("folder")}
                             >
-                              {t("cowork.ui.newDrawer")}
+                              {t("cowork.ui.newFolder")}
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onSelect={() => askOrgCowork("trash")}
@@ -1250,9 +1250,9 @@ function Screens({ core }: { core: Core }) {
                                 className="w-auto"
                               >
                                 <DropdownMenuItem
-                                  onSelect={() => askCowork("drawer")}
+                                  onSelect={() => askCowork("folder")}
                                 >
-                                  {t("cowork.ui.newDrawer")}
+                                  {t("cowork.ui.newFolder")}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                   onSelect={() => askCowork("home")}

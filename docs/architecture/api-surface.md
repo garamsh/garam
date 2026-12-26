@@ -548,10 +548,11 @@ and not in the same place on every surface.
   and the store and tables behind them wait for round 14 of #1796
   ([ADR-0169](./adr/0169-the-platform-relays-an-organizations-role-links-guardrails-and-permits-to-the-policy-service.md),
   garam-server's `authz.md` §Managing policies over HTTP).
-- **A permit or a guardrail is checked without being stored.** Decided
-  and not yet served: `checkIamPolicy` answers what a save would refuse
-  by line and column, the text laid out, and the choices it says where
-  they say all of it, for a caller who may write that kind
+- **A permit or a guardrail is checked without being stored.**
+  `checkIamPolicy` is specified, and garam-server does not serve it yet.
+  It answers what a save would refuse by line and column, the text laid
+  out, and the choices it says where they say all of it, for a caller
+  who may write that kind
   ([ADR-0438](./adr/0438-an-organizations-permit-or-guardrail-is-checked-before-it-is-saved-and-the-policy-service-alone-reads-it-into-choices.md)).
 - **Every list pages one way.** A paged list takes `pageSize` (absent
   or 0 is the list's bound, 100 unless the list names its own; negative
@@ -965,10 +966,22 @@ The browser listener's contract is versioned by its paths
   `ownProperties`, which a write that leaves it out keeps. Not built in
   garam-server until it pins the revision that carries the field.
 - **A sheet's views do not change what its page is, and a to-do or a
-  schedule is not marked a drawer**
+  schedule is not marked a folder**
   ([ADR-0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)). Not
   built in garam-server until it pins the revision that carries the
   rule.
+- **A drawer is called a folder**
+  ([ADR-0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)):
+  `folder`, `folders` and `cowork.folder`, with `drawer`, `drawers` and
+  `cowork.drawer` still taken and answered, deprecated. A sealed sheet
+  holds the mark under both. A folder at any depth, and whether a move
+  changes who can see, asked before it, are decided and not built.
+- **A page's layout is in its body's lines**
+  ([ADR-0437](./adr/0437-a-cowork-pages-columns-notes-and-collection-place-are-lines-of-its-markdown-and-a-broken-mark-loses-no-words.md)):
+  `listCoworkPageBlocks` answers a mark line as any line,
+  `editCoworkPage` refuses no edit for what it does to a group, and the
+  Markdown export keeps the marks. No operation changes. The note a
+  published page and the HTML export draw is not built.
 - **Tasks and the Inbox over Cowork pages are specified and not
   built**
   ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).

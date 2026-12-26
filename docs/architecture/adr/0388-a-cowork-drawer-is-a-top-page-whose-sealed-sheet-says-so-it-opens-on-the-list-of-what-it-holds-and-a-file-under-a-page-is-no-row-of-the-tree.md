@@ -1,6 +1,8 @@
 # ADR 0388: A Cowork drawer is a top page whose sealed sheet says so, it opens on the list of what it holds, and a file under a page is no row of the tree
 
-> Status: accepted; supersedes
+> Status: accepted; superseded in part by
+> [ADR-0439](./0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md);
+> supersedes
 > [ADR-0363](./0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)
 > in part (decision 9, Undo after every move that changes access) and
 > extends it (decision 8, how a page is made and its views);

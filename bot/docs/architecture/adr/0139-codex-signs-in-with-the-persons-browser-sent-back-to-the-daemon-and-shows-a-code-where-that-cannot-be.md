@@ -25,4 +25,5 @@ It changes ADR 0109 decision 15 for Codex.
 - A person signs in without typing a code, on a free account too.
 - Another program of the person's that holds the port, such as the person's own `codex login`, leaves the place with the device sign-in.
 - While a sign-in runs, any program of this computer can call the port. A call without the sign-in's `state` is refused by the engine.
+- The engine's result page reads its query from the address bar, which holds the callback's and not the redirect's. It says that the person is signed in; where codex would have sent an API organization on to finish its setup, it does not.
 - A daemon on another computer than the browser is signed in with the code, as before.

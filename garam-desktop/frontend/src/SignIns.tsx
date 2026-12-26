@@ -124,11 +124,11 @@ export function AccountsProvider({
   // up is not taken back.
   const attempts = useRef<Record<string, number>>({});
   const start = useCallback(
-    (harness: string, account: string, wrong: boolean) => {
+    (harness: string, account: string, wrong: boolean, byCode = false) => {
       const attempt = (attempts.current[harness] ?? 0) + 1;
       attempts.current[harness] = attempt;
       const given = () => attempts.current[harness] !== attempt;
-      const fresh = { account, sent: false, wrong, failed: false };
+      const fresh = { account, sent: false, wrong, failed: false, byCode };
       const running = latest.current[harness];
       put(harness, {
         ...fresh,
@@ -136,7 +136,10 @@ export function AccountsProvider({
         renewing: wrong,
       });
       const cancelRunning = () => core.cancelAccountLogin(harness);
-      const begin = () => core.startAccountLogin(harness, account);
+      const begin = () =>
+        byCode
+          ? core.startAccountLogin(harness, account, true)
+          : core.startAccountLogin(harness, account);
       // The daemon runs one sign-in of an engine (LOGIN-4).
       const freed: Promise<unknown> =
         !wrong && RUNNING.includes(running?.session?.state ?? "")
@@ -291,6 +294,14 @@ export function AccountsProvider({
     [core],
   );
 
+  const signInByCode = useCallback(
+    (harness: string) => {
+      const current = latest.current[harness];
+      if (current) start(harness, current.account, false, true);
+    },
+    [start],
+  );
+
   const waiting = new Map(
     ENGINES.flatMap(({ harness }) =>
       (engines[harness]?.answer?.accounts ?? [])
@@ -312,6 +323,7 @@ export function AccountsProvider({
         answerCode,
         cancel,
         openAgain,
+        signInByCode,
         change,
         refresh,
       }}
@@ -358,7 +370,8 @@ export function SignInStep({
   className?: string;
 }) {
   const t = useT();
-  const { signing, answerCode, openAgain, cancel } = useAccounts();
+  const { signing, answerCode, openAgain, signInByCode, cancel } =
+    useAccounts();
   const [code, setCode] = useState("");
   // It is typed into this window alone, and is given to no other.
   useBusyHands(code !== "");
@@ -437,6 +450,16 @@ export function SignInStep({
               onClick={() => openAgain(harness)}
             >
               {t("aiAccounts.openAgain")}
+            </Button>
+          )}
+          {/* Codex's sign-in in the browser shows no code and takes none. */}
+          {harness === "codex" && !session.userCode && !session.takesCode && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => signInByCode(harness)}
+            >
+              {t("aiAccounts.useCode")}
             </Button>
           )}
           {giveUp}

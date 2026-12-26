@@ -65,6 +65,7 @@ export const ko: Record<Word, string> = {
   "aiAccounts.signInAgain": "다시 로그인",
   "aiAccounts.code": "코드 붙여넣기",
   "aiAccounts.openAgain": "브라우저 다시 열기",
+  "aiAccounts.useCode": "안 되면 코드로 로그인",
   "aiAccounts.codeNotSent": "코드를 보내지 못했습니다. 다시 보내 주세요.",
   "aiAccounts.wrongCode": "코드가 맞지 않습니다",
   "aiAccounts.signInFailed": "로그인하지 못했습니다",

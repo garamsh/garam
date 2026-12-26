@@ -345,8 +345,8 @@ const calls = {
   // an account signed in again (its id), over the harness's one session.
   accountLogin: async (harness: string) =>
     await LoginService.AccountLogin(harness),
-  startAccountLogin: async (harness: string, account: string) =>
-    await LoginService.StartAccountLogin(harness, account),
+  startAccountLogin: async (harness: string, account: string, byCode = false) =>
+    await LoginService.StartAccountLogin(harness, account, byCode),
   answerAccountLogin: async (harness: string, id: string, code: string) =>
     await LoginService.AnswerAccountLogin(harness, id, code),
   cancelAccountLogin: async (harness: string) =>

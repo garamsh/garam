@@ -190,10 +190,10 @@ func TestLogin_StartsASessionThatAddsAFurtherAccountOrSignsOneInAgain(t *testing
 	bodies := recordingStarts(t)
 	client := place.New(nil)
 
-	added, err := client.StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount)
+	added, err := client.StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, false)
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.NewAccount, added.Session.Account)
-	_, err = client.StartAccountLogin(t.Context(), place.ClaudeCode, "work-1")
+	_, err = client.StartAccountLogin(t.Context(), place.ClaudeCode, "work-1", false)
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{`{"account":"new"}`, `{"account":"work-1"}`}, *bodies)
@@ -205,7 +205,7 @@ func TestLogin_AnAccountSessionNeedsADaemonOfTheAccountsRelease(t *testing.T) {
 		_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"0.10.0"}]}`))
 	}))
 
-	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount)
+	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, false)
 
 	require.ErrorIs(t, err, place.ErrUnsupported)
 }
@@ -213,7 +213,7 @@ func TestLogin_AnAccountSessionNeedsADaemonOfTheAccountsRelease(t *testing.T) {
 func TestLogin_AHarnessWithoutAccountsRefusesAnAccountSession(t *testing.T) {
 	serveOwned(t)
 
-	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount)
+	_, err := place.New(nil).StartAccountLogin(t.Context(), place.ClaudeCode, v1alpha1.NewAccount, false)
 
 	require.ErrorIs(t, err, place.ErrNoLogin)
 }
@@ -276,4 +276,28 @@ func TestLogin_ABotCancelNeedsADaemonOfTheSessionsRelease(t *testing.T) {
 
 	require.ErrorIs(t, err, place.ErrUnsupported)
 	assert.False(t, asked, "an older daemon would end the place's session, not the Bot's")
+}
+
+func TestLogin_ADaemonOfNoBrowserSignInsIsNotAskedForOne(t *testing.T) {
+	for release, body := range map[string]string{"0.46.0": `{"account":"default"}`, "0.47.0": `{"account":"default","browser":true}`} {
+		t.Run(release, func(t *testing.T) {
+			var sent string
+			serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.Method != http.MethodPost {
+					_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"` + release + `"}]}`))
+					return
+				}
+				raw, _ := io.ReadAll(r.Body)
+				sent = string(raw)
+				w.WriteHeader(http.StatusCreated)
+				_, _ = w.Write([]byte(`{"harness":"codex","state":"missing"}`))
+			}))
+
+			_, err := place.New(nil).StartAccountLogin(t.Context(), "codex", "default", true)
+
+			require.NoError(t, err)
+			assert.Equal(t, body, sent)
+		})
+	}
 }

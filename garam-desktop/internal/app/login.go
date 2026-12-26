@@ -128,9 +128,11 @@ func (s *LoginService) AccountLogin(ctx context.Context, harness string) (LoginA
 
 // StartAccountLogin starts a sign-in of harness that adds a further
 // account (account is "new") or signs the account of that id in again.
-func (s *LoginService) StartAccountLogin(ctx context.Context, harness, account string) (LoginAnswer, error) {
+// The person's browser comes back to this PC's daemon, which the sign-in
+// by a code, asked for with byCode, does not need.
+func (s *LoginService) StartAccountLogin(ctx context.Context, harness, account string, byCode bool) (LoginAnswer, error) {
 	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
-		return s.client.StartAccountLogin(ctx, harness, account)
+		return s.client.StartAccountLogin(ctx, harness, account, !byCode)
 	})
 }
 

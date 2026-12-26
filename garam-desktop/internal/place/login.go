@@ -29,6 +29,10 @@ const botLoginsSince = "0.15.0"
 // session it ends (LOGIN-12).
 const botSessionsSince = "0.16.0"
 
+// browserLoginsSince is the release whose sessions may have the
+// person's browser sent back to this PC (LOGIN-13).
+const browserLoginsSince = "0.47.0"
+
 // ClaudeCode is the harness whose login the owner signs in to Claude.
 const ClaudeCode = "claude-code"
 
@@ -87,9 +91,19 @@ func (c *Client) StartLogin(ctx context.Context, harness string) (Login, error) 
 // that account in again (ACCT-5). A daemon older than accountLoginsSince
 // is ErrUnsupported, an id the place does not hold, or a harness it
 // keeps no accounts of, is ErrNoLogin, and a harness whose sign-in
-// cannot add one is ErrInvalid.
-func (c *Client) StartAccountLogin(ctx context.Context, harness, account string) (Login, error) {
-	body, err := json.Marshal(v1alpha1.LoginSessionStart{Account: account})
+// cannot add one is ErrInvalid. browser says that the person's browser
+// may be sent back to the daemon (LOGIN-13), which a daemon older than
+// browserLoginsSince is not told.
+func (c *Client) StartAccountLogin(ctx context.Context, harness, account string, browser bool) (Login, error) {
+	if browser {
+		switch err := c.requires(ctx, browserLoginsSince); {
+		case errors.Is(err, ErrUnsupported):
+			browser = false
+		case err != nil:
+			return Login{}, err
+		}
+	}
+	body, err := json.Marshal(v1alpha1.LoginSessionStart{Account: account, Browser: browser})
 	if err != nil {
 		return Login{}, errorx.Wrap(err, "write the sign-in's request", errorx.KindInternal)
 	}

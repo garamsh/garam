@@ -131,6 +131,8 @@ export interface SigningIn {
   unsent?: boolean;
   // A wrong code's session is being replaced, so its address is stale.
   renewing?: boolean;
+  // The person asked for the sign-in by a code.
+  byCode?: boolean;
 }
 
 export interface Accounts {
@@ -144,6 +146,9 @@ export interface Accounts {
   // Gives the sign-in up.
   cancel: (harness: string) => void;
   openAgain: (harness: string) => void;
+  // Starts the sign-in over with a code, where the browser did not
+  // open or did not come back.
+  signInByCode: (harness: string) => void;
   // Runs a change that answers the accounts and keeps the answer.
   change: (
     harness: string,
@@ -160,6 +165,7 @@ export const AccountsContext = createContext<Accounts>({
   answerCode: async () => true,
   cancel: () => {},
   openAgain: () => {},
+  signInByCode: () => {},
   change: async () => {},
   refresh: () => {},
 });

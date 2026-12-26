@@ -64,6 +64,7 @@ export const en = {
   "aiAccounts.signInAgain": "Sign in again",
   "aiAccounts.code": "Paste the code",
   "aiAccounts.openAgain": "Open the browser again",
+  "aiAccounts.useCode": "Use a code instead",
   "aiAccounts.codeNotSent": "The code did not get through. Send it again.",
   "aiAccounts.wrongCode": "That code did not work",
   "aiAccounts.signInFailed": "Could not sign in",

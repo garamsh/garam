@@ -1059,3 +1059,37 @@ test("says it is checking while Claude Code is being looked for", async () => {
   await act(async () => answer(missing));
   expect(screen.getByRole("button", { name: "Check again" })).toBeDefined();
 });
+
+test("a sign-in in the browser offers the code where the browser does not do it", async () => {
+  const browser = session("waitingForCode", { url: "https://auth.example/c" });
+  const startAccountLogin = vi.fn(async () => browser);
+  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
+  await show(
+    stubCore({
+      listAccounts: async (harness: string) =>
+        harness === "codex" ? read([account({ state: "missing" })]) : none,
+      startAccountLogin,
+      cancelAccountLogin,
+    }),
+  );
+
+  await click("Sign in");
+  await click("Use a code instead");
+
+  expect(cancelAccountLogin).toHaveBeenCalledWith("codex");
+  expect(startAccountLogin).toHaveBeenLastCalledWith("codex", "default", true);
+});
+
+test("Claude's sign-in offers no code in its place", async () => {
+  await show(
+    core([account({ state: "missing" })], {
+      startAccountLogin: async () => pasting,
+    }),
+  );
+
+  await click("Sign in");
+
+  expect(
+    screen.queryByRole("button", { name: "Use a code instead" }),
+  ).toBeNull();
+});

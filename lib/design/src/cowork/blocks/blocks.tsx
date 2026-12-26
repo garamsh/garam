@@ -1,6 +1,7 @@
 import {
   Fragment,
   type KeyboardEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -23,6 +24,16 @@ import {
   textLength,
 } from "../editor/caret";
 import { block, newId, plain } from "../editor/blocks";
+import {
+  addColumns,
+  columnOf,
+  columnsOf,
+  drawnLines,
+  groupsOf,
+  isMark,
+  settle as settleLines,
+  toColumn,
+} from "../editor/columns";
 import { composing } from "../editor/composing";
 import { FormatBubble } from "../editor/format-bubble";
 import { useReferences } from "../editor/reference-menu";
@@ -138,7 +149,7 @@ export function Blocks({
   const [noFiles, setNoFiles] = useState<{ after?: string } | null>(null);
   // The line whose menu is open from the keyboard (Ctrl+/).
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const blocks = page.blocks;
+  const blocks = drawnLines(page.blocks);
   const {
     tasks,
     whole,
@@ -193,15 +204,19 @@ export function Blocks({
   }, [known, tasks, goTo]);
   // The task, or the draft of one, whose window is open, by its line.
   const [opened, setOpened] = useState<string | null>(null);
-  // The lines a reader sees: a hidden one, and one of a question the
-  // page does not have, keep their place among them.
+  // The lines a reader sees: a hidden one, a mark of columns and one of
+  // a question the page does not have keep their place among them.
   const drawn = (b: Block) =>
     b.type !== "hidden" &&
+    !isMark(b.type) &&
     (b.type !== "question" || !!questions?.has(b.ref ?? ""));
   const seen = blocks.filter(drawn);
+  // The places a line is moved through: a mark is one, so that a line
+  // goes into a column and out of it.
+  const places = blocks.filter((b) => drawn(b) || isMark(b.type));
   const set = (next: Block[]) =>
     actions.setBlocks(
-      next.map((b) =>
+      settleLines(latest.current, next).map((b) =>
         b.type === "page" && !b.task && tasks.has(b.ref ?? "")
           ? { ...b, task: true }
           : b,
@@ -248,7 +263,7 @@ export function Blocks({
   const root = useRef<HTMLDivElement>(null);
   const drag = useDrag({
     root,
-    page,
+    page: blocks === page.blocks ? page : { ...page, blocks },
     readOnly,
     viewer,
     setBlocks: set,
@@ -606,6 +621,12 @@ export function Blocks({
         focus(id, "start");
         return;
       }
+      case "columns": {
+        const made = addColumns(base, b.id, choice.count, viewer);
+        set(made.blocks);
+        focus(made.first, "start");
+        return;
+      }
       case "view": {
         set(
           emptyLine && base.length > 1
@@ -754,6 +775,15 @@ export function Blocks({
       const prev = seen[seen.indexOf(b) - 1];
       if (!prev) return;
       e.preventDefault();
+      // At a column's edge nothing is joined and no mark goes: an empty
+      // line leaves, and the caret goes up.
+      if (
+        blocks.slice(blocks.indexOf(prev), index).some((x) => isMark(x.type))
+      ) {
+        if (b.text === "") set(blocks.filter((x) => x.id !== b.id));
+        focus(prev.id, "end");
+        return;
+      }
       if (!TEXTUAL.includes(prev.type)) {
         set(blocks.filter((x) => x.id !== prev.id));
         focus(b.id, "start");
@@ -808,8 +838,8 @@ export function Blocks({
   // Moves a line one place up or down: the keyboard's way to do what a
   // drag does (Alt+↑, Alt+↓, or the handle's menu).
   const move = (id: string, by: -1 | 1) => {
-    const line = seen.find((x) => x.id === id);
-    const near = line && seen[seen.indexOf(line) + by];
+    const line = places.find((x) => x.id === id);
+    const near = line && places[places.indexOf(line) + by];
     if (!near) return;
     const next = blocks.filter((x) => x !== line);
     next.splice(next.indexOf(near) + (by > 0 ? 1 : 0), 0, line);
@@ -908,6 +938,255 @@ export function Blocks({
   const sendingLine = (s: Sending) => (
     <SendingLine key={s.key} s={s} uploads={uploadsOf(filePort!)} />
   );
+  const rows = blocks.map((b, index) => {
+    const written = (readOnly ? [] : drafts.drafts)
+      .filter((d) => !d.sent && standsAfter(d, blocks) === b)
+      .map((d) => (
+        <DraftLine
+          key={d.id}
+          draft={d}
+          open={opened === d.id}
+          setOpen={(on) => setOpened(on ? d.id : null)}
+          keep={(next) =>
+            drafts.keep({
+              ...next,
+              after: placeOf(b),
+            })
+          }
+          discard={() => {
+            setOpened(null);
+            drafts.drop(d.id);
+            if (refs.current.get(b.id)) focus(b.id, "end");
+          }}
+          send={sendTask}
+          sending={drafts.sending.has(d.id)}
+          failed={
+            drafts.refused.get(d.id) ??
+            (d.tried && !drafts.sending.has(d.id) ? "offline" : undefined)
+          }
+          unkept={drafts.unkept.has(d.id)}
+        />
+      ));
+    if (!drawn(b)) return <Fragment key={b.id}>{written}</Fragment>;
+    const task = b.type === "page" ? tasks.get(b.ref ?? "") : undefined;
+    const question =
+      b.type === "question" ? questions?.get(b.ref ?? "") : undefined;
+    const { number, line: lineNo } = counts[index];
+    const cell = ty.cells[b.id];
+    const line = task ? (
+      <TaskLine
+        task={task}
+        open={opened === b.id}
+        setOpen={(on) => setOpened(on ? b.id : null)}
+        changed={taskChanged}
+      />
+    ) : question ? (
+      <div className="my-2 max-w-md rounded-lg border p-3 text-sm">
+        <QuestionCard
+          page={page.id}
+          question={question}
+          changed={() => void reread()}
+        />
+      </div>
+    ) : (
+      <BlockLine
+        file={files.get(b.ref ?? "") ?? undefined}
+        shut={read.get(b.ref ?? "") === null}
+        close={() => closeAsk(b)}
+        titleOf={(ref) => titleOf(ref) ?? read.get(ref) ?? undefined}
+        actions={
+          b.type !== "page" || known
+            ? actions
+            : {
+                ...actions,
+                go: (ref) => {
+                  waiting.current = ref;
+                  setOpened(b.id);
+                },
+              }
+        }
+        botActions={botActions}
+        b={
+          cell && b.rows
+            ? {
+                ...b,
+                // Rows above the cursor's are whole; in its row the
+                // cells before it are whole and those after empty.
+                rows: b.rows
+                  .slice(0, cell.row + 1)
+                  .map((r, i) =>
+                    i < cell.row
+                      ? r
+                      : r.map((c, j) =>
+                          j < cell.col
+                            ? c
+                            : j === cell.col
+                              ? c.slice(0, cell.chars)
+                              : "",
+                        ),
+                  ),
+              }
+            : ty.shown[b.id] === undefined
+              ? b
+              : {
+                  ...b,
+                  text: escapeHtml(plain(b.text).slice(0, ty.shown[b.id])),
+                }
+        }
+        number={number}
+        readOnly={readOnly || ty.shown[b.id] !== undefined}
+        setRef={(el) => refs.current.set(b.id, el)}
+        onInput={(html) => {
+          typing.release(b.id);
+          onInput(b, html);
+        }}
+        onKey={(e) => onKey(b, index, e)}
+        onPasteLines={(lines) => pasteLines(index, lines)}
+        onPasteFiles={
+          takesFiles ? (chosen) => addFiles(chosen, b.id) : undefined
+        }
+        onRefuseFiles={() => setNoFiles({ after: b.id })}
+        patch={(change) => replace(b.id, change)}
+        toggle={() => replace(b.id, { checked: !b.checked })}
+        placeholder={seen.length === 1 ? t("emptyLine") : t("typeSlash")}
+        alwaysHint={seen.length === 1 && b.text === "" && b.type === "p"}
+      />
+    );
+    return (
+      <Fragment key={b.id}>
+        <div
+          data-block={b.id}
+          onDragOver={(e) => drag.over(e, b)}
+          onDrop={(e) => drag.drop(e, b)}
+          className={cn(
+            "group/row relative -mx-1 rounded px-1 touch:pr-12",
+            b.writing && "bot-line-in",
+            drag.line?.id === b.id && "opacity-40",
+            drag.line?.over === b.id &&
+              (drag.line.side === "left"
+                ? "shadow-[-2px_0_0_0_var(--color-primary)]"
+                : drag.line.side === "right"
+                  ? "shadow-[2px_0_0_0_var(--color-primary)]"
+                  : drag.line.after
+                    ? "shadow-[0_2px_0_0_var(--color-primary)]"
+                    : "shadow-[0_-2px_0_0_var(--color-primary)]"),
+          )}
+        >
+          {!readOnly && (
+            <RowHandles
+              b={b}
+              menuOpen={menuFor === b.id}
+              setMenuOpen={(on) => setMenuFor(on ? b.id : null)}
+              backToLine={() => {
+                const el = refs.current.get(b.id);
+                if (el && document.contains(el)) placeCaret(el, "end");
+              }}
+              first={places[0] === b}
+              last={places.at(-1) === b}
+              move={(by) => move(b.id, by)}
+              column={columnOf(blocks, b.id)}
+              toColumn={(by) => {
+                const next = toColumn(blocks, b.id, by);
+                if (next) set(next);
+                focus(b.id, "end");
+              }}
+              turn={(type, tick) => {
+                replace(b.id, tick ? { checked: !b.checked } : { type });
+                focus(b.id, "end");
+              }}
+              remove={() => {
+                // The caret goes to the end of the line above, or of
+                // the one below where this was the first.
+                const keep =
+                  seen.length > 1 ? blocks : [...blocks, block("p", viewer)];
+                const left = keep.filter((x) => x.id !== b.id);
+                const near = [
+                  ...blocks.slice(0, index).reverse(),
+                  ...blocks.slice(index + 1),
+                ].find((x) => TEXTUAL.includes(x.type));
+                set(left);
+                if (seen.length === 1) focus(left.at(-1)!.id, "end");
+                else if (near) focus(near.id, "end");
+              }}
+              onDragStart={(e) => drag.start(b.id, e)}
+              top={
+                b.type === "h1"
+                  ? "mt-7"
+                  : b.type === "h2"
+                    ? "mt-5"
+                    : b.type === "h3"
+                      ? "mt-3"
+                      : ""
+              }
+            />
+          )}
+          {line}
+          <AuthorMark by={b.by} />
+          {(b.writing || ty.trail[b.id]) && (
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute inset-y-0.5 -left-2 w-[3px] rounded bg-violet-500 transition-opacity duration-[600ms]",
+                !b.writing && "opacity-40",
+                ty.trail[b.id] === "fade" && "opacity-0",
+              )}
+            />
+          )}
+          {(ty.cursor === b.id || ty.leaving === b.id) && (
+            <BotCursorTag
+              who={b.writing ?? b.by}
+              n={lineNo}
+              at={() => refs.current.get(b.id) ?? null}
+              typed={
+                cell
+                  ? cell.row * 1e6 + cell.col * 1e3 + cell.chars
+                  : ty.shown[b.id]
+              }
+              leaving={ty.leaving === b.id}
+              table={b.type === "table"}
+            />
+          )}
+        </div>
+        {sendings.filter((s) => s.after === b.id).map(sendingLine)}
+        {noFiles?.after === b.id && refusal}
+        {written}
+      </Fragment>
+    );
+  });
+  // The rows of a group of columns stand side by side, and one under
+  // another where the page is narrow.
+  const laid = (rows: ReactNode[]) => {
+    const out: ReactNode[] = [];
+    let at = 0;
+    for (const group of groupsOf(blocks)) {
+      let from = group.open + 1;
+      out.push(
+        ...rows.slice(at, from),
+        <div key={`columns-${blocks[group.open].id}`} className="@container">
+          <div className="flex flex-col gap-y-0.5 @lg:flex-row @lg:gap-x-7">
+            {columnsOf(blocks, group).map((lines) => {
+              // With the mark after them, where a draft may stand too.
+              const own = rows.slice(from, (from += lines.length + 1));
+              return lines.some(drawn) ? (
+                <div
+                  key={lines[0].id}
+                  data-column
+                  className="flex min-w-0 flex-1 flex-col gap-0.5"
+                >
+                  {own}
+                </div>
+              ) : (
+                own
+              );
+            })}
+          </div>
+        </div>,
+      );
+      at = group.close + 1;
+    }
+    out.push(...rows.slice(at));
+    return out;
+  };
   return (
     <div
       ref={root}
@@ -923,213 +1202,7 @@ export function Blocks({
       }}
       onBlur={references.close}
     >
-      {blocks.map((b, index) => {
-        const written = (readOnly ? [] : drafts.drafts)
-          .filter((d) => !d.sent && standsAfter(d, blocks) === b)
-          .map((d) => (
-            <DraftLine
-              key={d.id}
-              draft={d}
-              open={opened === d.id}
-              setOpen={(on) => setOpened(on ? d.id : null)}
-              keep={(next) =>
-                drafts.keep({
-                  ...next,
-                  after: placeOf(b),
-                })
-              }
-              discard={() => {
-                setOpened(null);
-                drafts.drop(d.id);
-                if (refs.current.get(b.id)) focus(b.id, "end");
-              }}
-              send={sendTask}
-              sending={drafts.sending.has(d.id)}
-              failed={
-                drafts.refused.get(d.id) ??
-                (d.tried && !drafts.sending.has(d.id) ? "offline" : undefined)
-              }
-              unkept={drafts.unkept.has(d.id)}
-            />
-          ));
-        if (!drawn(b)) return <Fragment key={b.id}>{written}</Fragment>;
-        const task = b.type === "page" ? tasks.get(b.ref ?? "") : undefined;
-        const question =
-          b.type === "question" ? questions?.get(b.ref ?? "") : undefined;
-        const { number, line: lineNo } = counts[index];
-        const cell = ty.cells[b.id];
-        const line = task ? (
-          <TaskLine
-            task={task}
-            open={opened === b.id}
-            setOpen={(on) => setOpened(on ? b.id : null)}
-            changed={taskChanged}
-          />
-        ) : question ? (
-          <div className="my-2 max-w-md rounded-lg border p-3 text-sm">
-            <QuestionCard
-              page={page.id}
-              question={question}
-              changed={() => void reread()}
-            />
-          </div>
-        ) : (
-          <BlockLine
-            file={files.get(b.ref ?? "") ?? undefined}
-            shut={read.get(b.ref ?? "") === null}
-            close={() => closeAsk(b)}
-            titleOf={(ref) => titleOf(ref) ?? read.get(ref) ?? undefined}
-            actions={
-              b.type !== "page" || known
-                ? actions
-                : {
-                    ...actions,
-                    go: (ref) => {
-                      waiting.current = ref;
-                      setOpened(b.id);
-                    },
-                  }
-            }
-            botActions={botActions}
-            b={
-              cell && b.rows
-                ? {
-                    ...b,
-                    // Rows above the cursor's are whole; in its row the
-                    // cells before it are whole and those after empty.
-                    rows: b.rows
-                      .slice(0, cell.row + 1)
-                      .map((r, i) =>
-                        i < cell.row
-                          ? r
-                          : r.map((c, j) =>
-                              j < cell.col
-                                ? c
-                                : j === cell.col
-                                  ? c.slice(0, cell.chars)
-                                  : "",
-                            ),
-                      ),
-                  }
-                : ty.shown[b.id] === undefined
-                  ? b
-                  : {
-                      ...b,
-                      text: escapeHtml(plain(b.text).slice(0, ty.shown[b.id])),
-                    }
-            }
-            number={number}
-            readOnly={readOnly || ty.shown[b.id] !== undefined}
-            setRef={(el) => refs.current.set(b.id, el)}
-            onInput={(html) => {
-              typing.release(b.id);
-              onInput(b, html);
-            }}
-            onKey={(e) => onKey(b, index, e)}
-            onPasteLines={(lines) => pasteLines(index, lines)}
-            onPasteFiles={
-              takesFiles ? (chosen) => addFiles(chosen, b.id) : undefined
-            }
-            onRefuseFiles={() => setNoFiles({ after: b.id })}
-            patch={(change) => replace(b.id, change)}
-            toggle={() => replace(b.id, { checked: !b.checked })}
-            placeholder={seen.length === 1 ? t("emptyLine") : t("typeSlash")}
-            alwaysHint={seen.length === 1 && b.text === "" && b.type === "p"}
-          />
-        );
-        return (
-          <Fragment key={b.id}>
-            <div
-              data-block={b.id}
-              onDragOver={(e) => drag.over(e, b)}
-              onDrop={(e) => drag.drop(e, b)}
-              className={cn(
-                "group/row relative -mx-1 rounded px-1 touch:pr-12",
-                b.writing && "bot-line-in",
-                drag.line?.id === b.id && "opacity-40",
-                drag.line?.over === b.id &&
-                  (drag.line.after
-                    ? "shadow-[0_2px_0_0_var(--color-primary)]"
-                    : "shadow-[0_-2px_0_0_var(--color-primary)]"),
-              )}
-            >
-              {!readOnly && (
-                <RowHandles
-                  b={b}
-                  menuOpen={menuFor === b.id}
-                  setMenuOpen={(on) => setMenuFor(on ? b.id : null)}
-                  backToLine={() => {
-                    const el = refs.current.get(b.id);
-                    if (el && document.contains(el)) placeCaret(el, "end");
-                  }}
-                  first={seen[0] === b}
-                  last={seen.at(-1) === b}
-                  move={(by) => move(b.id, by)}
-                  turn={(type, tick) => {
-                    replace(b.id, tick ? { checked: !b.checked } : { type });
-                    focus(b.id, "end");
-                  }}
-                  remove={() => {
-                    // The caret goes to the end of the line above, or of
-                    // the one below where this was the first.
-                    const keep =
-                      seen.length > 1
-                        ? blocks
-                        : [...blocks, block("p", viewer)];
-                    const left = keep.filter((x) => x.id !== b.id);
-                    const near = [
-                      ...blocks.slice(0, index).reverse(),
-                      ...blocks.slice(index + 1),
-                    ].find((x) => TEXTUAL.includes(x.type));
-                    set(left);
-                    if (seen.length === 1) focus(left.at(-1)!.id, "end");
-                    else if (near) focus(near.id, "end");
-                  }}
-                  onDragStart={(e) => drag.start(b.id, e)}
-                  top={
-                    b.type === "h1"
-                      ? "mt-7"
-                      : b.type === "h2"
-                        ? "mt-5"
-                        : b.type === "h3"
-                          ? "mt-3"
-                          : ""
-                  }
-                />
-              )}
-              {line}
-              <AuthorMark by={b.by} />
-              {(b.writing || ty.trail[b.id]) && (
-                <span
-                  aria-hidden
-                  className={cn(
-                    "pointer-events-none absolute inset-y-0.5 -left-2 w-[3px] rounded bg-violet-500 transition-opacity duration-[600ms]",
-                    !b.writing && "opacity-40",
-                    ty.trail[b.id] === "fade" && "opacity-0",
-                  )}
-                />
-              )}
-              {(ty.cursor === b.id || ty.leaving === b.id) && (
-                <BotCursorTag
-                  who={b.writing ?? b.by}
-                  n={lineNo}
-                  at={() => refs.current.get(b.id) ?? null}
-                  typed={
-                    cell
-                      ? cell.row * 1e6 + cell.col * 1e3 + cell.chars
-                      : ty.shown[b.id]
-                  }
-                  leaving={ty.leaving === b.id}
-                  table={b.type === "table"}
-                />
-              )}
-            </div>
-            {sendings.filter((s) => s.after === b.id).map(sendingLine)}
-            {noFiles?.after === b.id && refusal}
-            {written}
-          </Fragment>
-        );
-      })}
+      {laid(rows)}
       {sendings
         .filter((s) => !seen.some((b) => b.id === s.after))
         .map(sendingLine)}
@@ -1173,6 +1246,7 @@ export function Blocks({
         <SlashMenu
           omit={omit}
           files={takesFiles}
+          inColumn={!!columnOf(blocks, slash.blockId)}
           extras={extras}
           query={slash.query}
           rect={slash.rect}

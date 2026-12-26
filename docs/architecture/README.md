@@ -3160,7 +3160,7 @@ ADRs:
   — a Cowork page's columns, note and collection place are marked lines
   of its one Markdown body; a mark that is part of no group is an
   ordinary line, and a change of layout moves the line taken alone;
-  accepted, not built
+  accepted, built in part
 - [0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)
   — a Cowork drawer is called a folder, with the old names still taken,
   answered and kept in the sealed sheet; a folder is one at any depth,

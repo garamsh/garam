@@ -1,9 +1,11 @@
+import { LightbulbIcon } from "lucide-react";
 import { useLayoutEffect, useRef, type MouseEvent } from "react";
 
 import { cn } from "../../../lib/utils";
 import { STYLE } from "../../blocks/kinds";
 import { plain } from "../../editor/blocks";
 import { safeHref } from "../../editor/caret";
+import { drawnLines, isMark } from "../../editor/columns";
 import { fromMarkdown } from "../../editor/markdown";
 import { drawLine } from "../../editor/safe-html";
 import { useEnv } from "../../env/env";
@@ -55,8 +57,15 @@ function Line({ b, number }: { b: Block; number: number }) {
         "flex gap-2",
         STYLE[b.type],
         b.type === "quote" && "border-l-[3px] border-foreground/70 pl-3",
+        b.type === "note" && "rounded-row bg-brand/10 px-4 py-3.5",
       )}
     >
+      {b.type === "note" && (
+        <LightbulbIcon
+          aria-hidden
+          className="mt-1 size-4.5 shrink-0 text-brand"
+        />
+      )}
       {mark && <span className="w-5 shrink-0 text-center">{mark}</span>}
       {b.type === "todo" && <Box b={b} />}
       <Words html={b.text} />
@@ -92,9 +101,11 @@ export function Markdown({ file, port, large, fail }: FileViewProps) {
           large ? "max-h-[70vh]" : "max-h-80",
         )}
       >
-        {numbered(fromMarkdown(start.text, "")).map(({ b, number }) => (
-          <Line key={b.id} b={b} number={number} />
-        ))}
+        {/* A file's columns are read one under another. */}
+        {numbered(drawnLines(fromMarkdown(start.text, ""))).map(
+          ({ b, number }) =>
+            !isMark(b.type) && <Line key={b.id} b={b} number={number} />,
+        )}
       </div>
       <Rest cut={start.cut} />
     </>

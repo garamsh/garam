@@ -1,4 +1,4 @@
-import { FileTextIcon, LockIcon } from "lucide-react";
+import { FileTextIcon, LightbulbIcon, LockIcon } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 
 import { cn } from "../../lib/utils";
@@ -236,6 +236,16 @@ export function BlockLine({
     case "quote":
       return (
         <div className="flex border-l-[3px] border-foreground/70 pl-3">
+          {text}
+        </div>
+      );
+    case "note":
+      return (
+        <div className="my-1 flex gap-3 rounded-row bg-brand/10 px-4 py-3.5">
+          <LightbulbIcon
+            aria-hidden
+            className="mt-1 size-4.5 shrink-0 text-brand"
+          />
           {text}
         </div>
       );

@@ -42,7 +42,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.requestsLimit": "분당 요청 {count}개",
   "secrets.tokensLimit": "하루 토큰 {count}개",
   "secrets.changeOptions": "모델과 한도 변경",
-  "secrets.editOptions": "모델·한도 편집",
+  "secrets.editOptions": "모델과 한도 편집",
   "secrets.optionsFailed": "모델과 한도를 바꾸지 못했습니다: {reason}",
   "secrets.usage": "{bot}의 모델 사용량",
   "secrets.usageLine":

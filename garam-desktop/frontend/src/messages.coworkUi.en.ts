@@ -57,7 +57,7 @@ export const coworkWordsEn: Record<Word, string> = {
   "template.project": "Project",
   "template.weekly": "Weekly report",
   "template.decisions": "Decisions",
-  "template.meeting.who": "Date: · Attendees:",
+  "template.meeting.who": "Date: / Attendees:",
   "template.meeting.agenda": "Agenda",
   "template.meeting.todos": "To-dos",
   "template.project.goals": "Goals",

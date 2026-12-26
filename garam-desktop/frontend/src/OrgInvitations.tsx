@@ -22,7 +22,8 @@ import {
 import { useCallback, useState } from "react";
 
 import type { Invitation, Invited } from "./administration";
-import { useFormat, useT } from "./i18n";
+import { useFormat, useLanguage, useT } from "./i18n";
+import { subjectParticle } from "./josa";
 import { InSettings } from "./InSettings";
 import { message } from "./message";
 import type { Word } from "./messages.en";
@@ -103,7 +104,7 @@ export function InviteMember({
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" className="h-9 px-3.5">
+        <Button variant="outline" className="h-9 px-3.5 font-choice">
           {t("invitations.open")}
         </Button>
       </DialogTrigger>
@@ -171,6 +172,9 @@ export function OrgInvitations({
   org: string;
 }) {
   const t = useT();
+  const { spoken } = useLanguage();
+  const subject = (name: string) =>
+    spoken === "ko" ? name + subjectParticle(name) : name;
   const { date, dateTime } = useFormat();
   // Who invited is told by name, and as a former member once they left.
   const people = useRead(useCallback(() => core.members(org), [core, org]));
@@ -212,7 +216,9 @@ export function OrgInvitations({
           detail: t(
             inviter(i.createdBy) ? "invitations.row" : "invitations.rowNoBy",
             {
-              by: inviter(i.createdBy) ?? "",
+              // Korean marks the sender as the subject, by how the
+              // name ends.
+              by: subject(inviter(i.createdBy) ?? ""),
               sent: day(t, i.createdAt),
               expires: day(t, i.expiresAt),
             },

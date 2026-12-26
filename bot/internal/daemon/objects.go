@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"k8s.io/apimachinery/pkg/api/meta"
+	"sigs.k8s.io/yaml"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -37,7 +38,7 @@ func (s *service) Object(kind, name string) (v1alpha1.Entry, error) {
 
 // entry is an object's answer (OBJ-1). s.mu is held.
 func (s *service) entry(o *object) v1alpha1.Entry {
-	value, err := json.Marshal(o.value)
+	value, err := json.Marshal(answered(o.value))
 	if err != nil {
 		// An object manifest.Parse returned always encodes.
 		panic(err)
@@ -78,7 +79,7 @@ func (s *service) admit(data []byte) (*object, error) {
 	if ns := head.Metadata.Namespace; ns != "" && ns != s.opts.Namespace {
 		return nil, fmt.Errorf("%w: the place's namespace is %s, not %s", ErrNamespaceMismatch, s.opts.Namespace, ns)
 	}
-	value, err := manifest.Parse(data)
+	value, err := parse(data)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidObject, err)
 	}
@@ -89,6 +90,11 @@ func (s *service) admit(data []byte) (*object, error) {
 	if _, bound := s.bindings[owner]; owner != v1alpha1.OwnerCluster && !bound {
 		return nil, fmt.Errorf("%w: no binding is named %s", ErrUnknownBinding, owner)
 	}
+	o := &object{
+		kind: value.GetObjectKind().GroupVersionKind().Kind, name: value.GetName(), value: value,
+		source: data, owner: owner,
+	}
+	s.nameClassesLocked(o)
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		return nil, err
@@ -99,11 +105,24 @@ func (s *service) admit(data []byte) (*object, error) {
 	if err := json.Unmarshal(encoded, &whole); err != nil {
 		return nil, err
 	}
+	o.spec = whole.Spec
 	value.SetNamespace(s.opts.Namespace)
-	return &object{
-		kind: value.GetObjectKind().GroupVersionKind().Kind, name: value.GetName(), value: value,
-		spec: whole.Spec, source: data, owner: owner,
-	}, nil
+	return o, nil
+}
+
+// parse reads data as one object of interface 1: a WorkspaceClass of the old form, or one of a
+// declared kind.
+func parse(data []byte) (manifest.Object, error) {
+	var head struct {
+		Kind string `json:"kind"`
+	}
+	// What is not YAML is manifest.Parse's to refuse.
+	_ = yaml.Unmarshal(data, &head)
+	if head.Kind == v1alpha1.KindWorkspaceClass {
+		return v1alpha1.ParseWorkspaceClass(data)
+	}
+
+	return manifest.Parse(data)
 }
 
 // put puts o at its key in the place of old, which may be nil, carrying old's generation on and
@@ -118,9 +137,11 @@ func (s *service) put(o, old *object) {
 	}
 	o.value.SetGeneration(generation)
 	s.objects[o.key()] = o
+	s.holdDefaultsLocked(o)
 	if o.kind == v1alpha1.KindBot {
 		s.pruneToolsLocked(o.name)
 	}
+	s.holdHomesLocked()
 }
 
 // restore puts old back at key, or removes key where old is nil. s.mu is held.
@@ -199,9 +220,11 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition) (v
 		return v1alpha1.Entry{}, false, fmt.Errorf("%w: %w", ErrInvalidObject, errConfinedOtherwise)
 	}
 	o.origin = v1alpha1.OriginAPI
+	homes := maps.Clone(s.homes)
 	s.put(o, old)
 	if err := s.saveLocked(); err != nil {
 		s.restore(o.key(), old)
+		s.homes = homes
 		return v1alpha1.Entry{}, false, err
 	}
 	s.writeStatus(o)

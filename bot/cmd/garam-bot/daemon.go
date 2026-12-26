@@ -102,6 +102,7 @@ func daemonCommand(cfg *daemonConfig) *cobra.Command {
 	flags.StringVar(&cfg.helperImage, "workspace-helper-image", "", "the workspace file helper's image, repository@sha256:<digest>")
 	flags.StringToStringVar(&cfg.workspaceImages, "workspace-image", nil, "the image of a harness's workspaces, harness=image, repeated for each; with --container-host and --workspace-helper-image, or none of the three, and then the daemon serves no workspaces")
 
+	flags.StringVar(&cfg.options.DefaultProvider, "workspace-provider", hostProvider, "the provider a new Bot's workspace is made at where nothing names one: "+hostProvider+" or "+containerProvider)
 	flags.BoolVar(&cfg.sandbox.off, "no-host-sandbox", false, "link no host sandbox: at a pc the daemon runs a Bot's workspace on the host in a bubblewrap and Landlock sandbox, provider "+hostProvider+", unless this is given")
 	flags.StringVar(&cfg.sandbox.entrypoint, "sandbox-entrypoint", installedBeside(defaultSandboxEntrypoint), "the claude-code adapter each host sandbox workspace starts, which runs the claude command it finds on the host")
 	flags.StringVar(&cfg.sandbox.acpEntrypoint, "sandbox-acp-entrypoint", installedBeside(defaultSandboxACPEntrypoint), "the ACP adapter each host sandbox workspace of the codex, opencode and antigravity harnesses starts, run with the harness's name")
@@ -271,6 +272,9 @@ const isolatedPlaceSuffix = "-isolated"
 // daemonOptions is the place's options from cfg: its workspace provider, and the login it keeps. A
 // login the place keeps is verified at the daemon's start and checked as LOGIN-2 says.
 func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
+	if p := cfg.options.DefaultProvider; p != "" && p != hostProvider && p != containerProvider {
+		return daemon.Options{}, fmt.Errorf("--workspace-provider %q: want %s or %s", p, hostProvider, containerProvider)
+	}
 	opts := cfg.options
 	opts.Version = version
 	opts.WorkspaceNetwork = cfg.workspaceNetwork

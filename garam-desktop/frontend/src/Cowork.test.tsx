@@ -488,6 +488,37 @@ const agendaSample = () =>
     }),
   ]);
 
+// Opens one of an item's selects and takes an option of it.
+const choose = async (label: string, option: string) => {
+  fireEvent.keyDown(await screen.findByLabelText(label), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+};
+
+test("a to-do's due date is picked from a month in the app's language", async () => {
+  const space = agendaSample();
+  show(space);
+
+  await unfold("Work");
+  fireEvent.click(await row("Ship"));
+  const due = () => screen.getByLabelText("Due");
+  fireEvent.click(await screen.findByLabelText("Due"));
+  fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+  const day = screen
+    .getAllByRole("button", { pressed: false })
+    .filter((one) => /day, .* 15, /.test(one.getAttribute("aria-label") ?? ""));
+  fireEvent.click(day[0]!);
+  expect(due().textContent).toMatch(/15, \d{4}/);
+  button("Save");
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.name === "Ship")?.todo?.due).toMatch(
+      /^\d{4}-\d{2}-15$/,
+    ),
+  );
+  fireEvent.click(due());
+  fireEvent.click(screen.getByRole("button", { name: "Clear due date" }));
+  expect(due().textContent).toBe("No due date");
+});
+
 test("a to-do given to a bot keeps the bot accountable, shows its runs and is marked done", async () => {
   const space = agendaSample();
   show(space);
@@ -497,9 +528,7 @@ test("a to-do given to a bot keeps the bot accountable, shows its runs and is ma
   expect(await screen.findByText("No bot has run it yet")).toBeTruthy();
   const fields = () =>
     within(screen.getByLabelText("Assignee").closest("form")!);
-  fireEvent.change(screen.getByLabelText("Assignee"), {
-    target: { value: "loa" },
-  });
+  await choose("Assignee", "Loa");
   expect(screen.getByText("Accountable").nextSibling?.textContent).toBe("Loa");
   button("Save");
   await waitFor(() =>
@@ -514,13 +543,9 @@ test("a to-do given to a bot keeps the bot accountable, shows its runs and is ma
     await fields().findByText("Saved"),
     "a save says it was saved",
   ).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Assignee"), {
-    target: { value: "" },
-  });
+  await choose("Assignee", "Unassigned");
   expect(fields().queryByText("Saved"), "a change takes it back").toBeNull();
-  fireEvent.change(screen.getByLabelText("Assignee"), {
-    target: { value: "loa" },
-  });
+  await choose("Assignee", "Loa");
 
   fireEvent.click(await screen.findByRole("button", { name: "Mark done" }));
   await waitFor(() =>
@@ -561,22 +586,16 @@ test("a to-do changed under its screen is read again and saved over that", async
 
   await unfold("Work");
   fireEvent.click(await row("Ship"));
-  fireEvent.change(await screen.findByLabelText("Assignee"), {
-    target: { value: "loa" },
-  });
+  await choose("Assignee", "Loa");
   button("Save");
 
   expect((await screen.findByRole("alert")).textContent).toContain(
     "make your change again",
   );
   await waitFor(() =>
-    expect((screen.getByLabelText("Status") as HTMLSelectElement).value).toBe(
-      TodoStatus.TodoWaiting,
-    ),
+    expect(screen.getByLabelText("Status").textContent).toBe("Waiting"),
   );
-  fireEvent.change(screen.getByLabelText("Assignee"), {
-    target: { value: "loa" },
-  });
+  await choose("Assignee", "Loa");
   button("Save");
   await waitFor(() =>
     expect(space.nodes.find((n) => n.name === "Ship")?.todo?.assignee).toBe(

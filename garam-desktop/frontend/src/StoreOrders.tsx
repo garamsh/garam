@@ -280,9 +280,9 @@ export function StoreOrder({
                 <div className="text-xs text-muted-foreground">
                   {one.side === "orderer"
                     ? t("shop.order.you.said")
-                    : order.maker}{" "}
-                  · {when(one.at)}
-                  {one.kind === "change" && ` · ${t("shop.order.change")}`}
+                    : order.maker}
+                  , {when(one.at)}
+                  {one.kind === "change" && `, ${t("shop.order.change")}`}
                 </div>
                 <p className="whitespace-pre-wrap">{one.body}</p>
               </li>

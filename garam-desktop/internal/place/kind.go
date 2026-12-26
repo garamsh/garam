@@ -126,7 +126,7 @@ func (c *Client) SetKind(ctx context.Context, name string, kind WorkspaceKind) e
 		}
 	}
 	return c.editUnless(ctx, name, func() error { return c.ensureClass(ctx, kind.Class()) },
-		func(bot Described) bool { return bot.Settings.Environment.Size == kind.Class() },
+		func(bot Described) bool { return bot.Settings.Environment.Kind == kind },
 		func(spec *declared.BotSpec) { moveHome(spec, kind.Class()) })
 }
 
@@ -153,5 +153,5 @@ func (c *Client) ThroughGateway(ctx context.Context, name string) (bool, error) 
 	if err != nil {
 		return false, err
 	}
-	return KindOfClass(bot.Settings.Environment.Size) == KindHostSandbox, nil
+	return bot.Settings.Environment.Kind == KindHostSandbox, nil
 }

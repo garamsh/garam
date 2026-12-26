@@ -57,7 +57,7 @@ export const coworkWordsKo: Record<Word, string> = {
   "template.project": "프로젝트",
   "template.weekly": "주간 보고",
   "template.decisions": "결정",
-  "template.meeting.who": "날짜: · 참석자:",
+  "template.meeting.who": "날짜: / 참석자:",
   "template.meeting.agenda": "안건",
   "template.meeting.todos": "할 일",
   "template.project.goals": "목표",

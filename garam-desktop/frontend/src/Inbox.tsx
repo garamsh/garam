@@ -20,6 +20,7 @@ import {
   ChevronUpIcon,
   ExternalLinkIcon,
   MessageCircleIcon,
+  PencilIcon,
 } from "lucide-react";
 import { useHeld } from "@garam/design/hooks/use-held";
 import { NEW_MESSAGE, NEW_RECIPIENT } from "./drafts";
@@ -1398,7 +1399,18 @@ function InboxOf({
             ]
           : []
       }
-    />
+    >
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        aria-label={t("inbox.newMessage")}
+        title={t("inbox.newMessage")}
+        aria-pressed={composing}
+        onClick={() => setComposing(!composing)}
+      >
+        <PencilIcon aria-hidden />
+      </Button>
+    </InboxTabs>
   );
 
   if (empty)

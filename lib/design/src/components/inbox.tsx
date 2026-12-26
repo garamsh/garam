@@ -32,11 +32,12 @@ export function InboxHeading({
 }
 
 // The classes of the two-part switch beside the heading, for the app's
-// own tab list and tabs.
+// own tab list and tabs. On a touch screen a tab is pressed past what it
+// draws, so the switch stands clear inside the bar.
 export const inboxSegments =
   "flex shrink-0 gap-0 rounded-row bg-muted p-1 group-data-horizontal/tabs:h-auto";
 export const inboxSegment =
-  "flex items-center justify-center gap-1 rounded-lg px-3 py-1 text-xs leading-4.75 font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:bg-background aria-selected:text-foreground dark:aria-selected:bg-foreground/14 touch:min-h-11";
+  "relative flex items-center justify-center gap-1 rounded-lg px-3 py-1 text-xs leading-4.75 font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:bg-background aria-selected:text-foreground dark:aria-selected:bg-foreground/14 touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-2.5";
 // A group's heading: its icon and name, and how many it holds at the
 // column's end. The person's own turn stands out.
 export function InboxGroupHeading({

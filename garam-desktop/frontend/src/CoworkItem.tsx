@@ -1,5 +1,13 @@
 import { useHanded } from "@garam/design/hooks/use-handed";
 import { useName } from "@garam/design/cowork/env/env";
+import { DateField } from "@garam/design/ui/date-field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@garam/design/ui/select";
 import { Button } from "@garam/design/ui/button";
 import { CheckIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -13,7 +21,7 @@ import {
   type Todo,
   TodoStatus,
 } from "./coworkCore";
-import { useFormat, useT } from "./i18n";
+import { useFormat, useLanguage, useT } from "./i18n";
 import type { Word } from "./messages.en";
 
 // A schedule's and a to-do's own fields (ADR-0294): what the views show
@@ -183,6 +191,8 @@ export function ItemFields({
 }
 
 const label = "text-muted-foreground";
+// A pick of nobody, which the select cannot hold as an empty value.
+const NOBODY = "nobody";
 const input =
   "h-8 rounded-md border bg-background px-2 text-sm disabled:opacity-50";
 
@@ -335,6 +345,7 @@ function TodoFields({
 }) {
   const t = useT();
   const format = useFormat();
+  const { spoken } = useLanguage();
   const nameOf = usePersonName(people);
   const [assignee, setAssignee] = useHanded(
     `todo.assignee ${id}`,
@@ -377,19 +388,25 @@ function TodoFields({
         <label htmlFor="cowork-assignee" className={label}>
           {t("cowork.column.assignee")}
         </label>
-        <select
-          id="cowork-assignee"
-          value={assignee}
-          onChange={(e) => setAssignee(e.target.value)}
-          className={input}
+        <Select
+          value={assignee || NOBODY}
+          onValueChange={(one) => {
+            setAssignee(one === NOBODY ? "" : one);
+            saved.changed();
+          }}
         >
-          <option value="">{t("cowork.nobody")}</option>
-          {people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {nameOf(p.id)}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger id="cowork-assignee" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            <SelectItem value={NOBODY}>{t("cowork.nobody")}</SelectItem>
+            {people.map((p) => (
+              <SelectItem key={p.id} value={p.id}>
+                {nameOf(p.id)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <span className={label}>{t("cowork.accountable")}</span>
         <span title={t("cowork.accountableHint")}>
           {accountable ? nameOf(accountable) : t("cowork.accountableUnset")}
@@ -397,27 +414,42 @@ function TodoFields({
         <label htmlFor="cowork-status" className={label}>
           {t("cowork.column.status")}
         </label>
-        <select
-          id="cowork-status"
+        <Select
           value={status}
-          onChange={(e) => setStatus(e.target.value as TodoStatus)}
-          className={input}
+          onValueChange={(one) => {
+            setStatus(one as TodoStatus);
+            saved.changed();
+          }}
         >
-          {STATUSES.map((one) => (
-            <option key={one} value={one}>
-              {t(statusWord(one))}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger id="cowork-status" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            {STATUSES.map((one) => (
+              <SelectItem key={one} value={one}>
+                {t(statusWord(one))}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <label htmlFor="cowork-due" className={label}>
           {t("cowork.column.due")}
         </label>
-        <input
+        <DateField
           id="cowork-due"
-          type="date"
           value={due}
-          onChange={(e) => setDue(e.target.value)}
-          className={input}
+          onChange={(day) => {
+            setDue(day);
+            saved.changed();
+          }}
+          language={spoken}
+          words={{
+            none: t("cowork.noDue"),
+            prevMonth: t("cowork.prevMonth"),
+            nextMonth: t("cowork.nextMonth"),
+            clear: t("cowork.clearDue"),
+          }}
+          className="w-full"
         />
         <span />
         <div className="flex gap-2">

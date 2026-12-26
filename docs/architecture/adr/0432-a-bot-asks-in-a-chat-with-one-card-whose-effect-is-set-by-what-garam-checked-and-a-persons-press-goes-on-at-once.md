@@ -90,8 +90,10 @@
    - The new turn is held to what the turn that asked was held to: the
      same automation's allow list, and the same rule for what is held
      before it is sent. A press gives the bot no more than that, but for
-     what the card itself says it does. A chosen contact may be written
-     to once in that turn without being held.
+     what the card itself says it does.
+   - Choosing a contact lifts no hold: who chose has not seen what will
+     be sent. Where the bot's sends are held, the one that follows is
+     held too, and its `send` card shows the whole of it.
    - The first answer stands. A second device is shown it.
 6. **A person's press is not the bot acting by itself.** It starts one
    turn of the person's, as a sent message does, so it works for a bot

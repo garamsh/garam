@@ -148,6 +148,11 @@ type egressHost struct {
 	err  error
 }
 
+// Labels answers none, as no pass runs over it.
+func (e *egressHost) Labels(context.Context) (map[workspace.Name]map[string]string, error) {
+	return nil, nil
+}
+
 // CloseInternet closes a workspace whatever err is, as it reads and writes nothing else.
 func (e *egressHost) CloseInternet(_ context.Context, name workspace.Name) error {
 	e.mu.Lock()

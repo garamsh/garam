@@ -402,7 +402,7 @@ func TestSetEgress_APolicyThatNamesNothingIsDeletedAtTheVersionItWasReadAt(t *te
 	assert.Equal(t, "41", *deleted[0].DeleteOptions.Preconditions.ResourceVersion)
 }
 
-func TestSetEgress_ARouteOfAConnectionsNameIsTakenOff(t *testing.T) {
+func TestSetEgress_ARouteOfAConnectionsNameIsLeftOutWhileTheConnectionIsThere(t *testing.T) {
 	p, f := newTestProvider(t)
 	_, _, err := p.Create(t.Context(), "ws", boundTo("anthropic", codehub.Name))
 	require.NoError(t, err)
@@ -410,6 +410,10 @@ func TestSetEgress_ARouteOfAConnectionsNameIsTakenOff(t *testing.T) {
 	require.NoError(t, p.SetEgress(t.Context(), "ws", Egress{Connections: []Connection{codehub}}))
 
 	assert.Equal(t, []string{"anthropic"}, routesOf(t, policyOf(t, f, "ws")))
+
+	require.NoError(t, p.SetEgress(t.Context(), "ws", Egress{}))
+	assert.Equal(t, []string{"anthropic", codehub.Name}, routesOf(t, policyOf(t, f, "ws")),
+		"the route is named again once no connection has its name")
 }
 
 func TestNamesHost_TakesWhatThePolicysDefinitionTakes(t *testing.T) {
@@ -443,4 +447,9 @@ func TestList_LeavesOutASandboxWhoseRecordCannotBeReadAndSaysSo(t *testing.T) {
 	require.Len(t, all, 1)
 	assert.Equal(t, v1alpha1.Name("ws"), all[0].Name)
 	assert.Contains(t, log.String(), "sandbox=broken")
+
+	labels, err := p.Labels(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, labels, 2, "its labels are read without its record")
+	assert.Equal(t, f.sandbox(t, "broken").GetLabels(), labels["broken"])
 }

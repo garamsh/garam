@@ -429,6 +429,23 @@ func (p *Provider) List(ctx context.Context) ([]v1alpha1.Workspace, error) {
 	return out, nil
 }
 
+// Labels returns the labels of every workspace of the provider's namespace, by name. It reads no record, so
+// a workspace List leaves out is among them.
+func (p *Provider) Labels(ctx context.Context) (map[v1alpha1.Name]map[string]string, error) {
+	list, err := p.resource().List(ctx, metav1.ListOptions{LabelSelector: labelWorkspace})
+	if err != nil {
+		return nil, fmt.Errorf("list sandboxes: %w", err)
+	}
+	out := make(map[v1alpha1.Name]map[string]string, len(list.Items))
+	for i := range list.Items {
+		if labels := list.Items[i].GetLabels(); labels[labelWorkspace] == list.Items[i].GetName() {
+			out[v1alpha1.Name(list.Items[i].GetName())] = labels
+		}
+	}
+
+	return out, nil
+}
+
 // workspaceOf is the workspace as a read answers it, each env value redacted (LIFE-2).
 func workspaceOf(name v1alpha1.Name, spec v1alpha1.Spec, sandbox *unstructured.Unstructured) v1alpha1.Workspace {
 	for k := range spec.Env {

@@ -140,9 +140,9 @@ func (p *Provider) CloseInternet(ctx context.Context, name v1alpha1.Name) error 
 }
 
 // SetEgress has the workspace's EgressPolicy name egress beside the routes and the gateway hosts of the
-// workspace's spec, and writes nothing where it already does. A route of a connection's name is taken off,
-// since a name that is both has nothing put in. The running workload is left as it is: the gateway reads the
-// policy again.
+// workspace's spec, and writes nothing where it already does. A route of a connection's name is left out,
+// since a name that is both has nothing put in, and is named again once no connection has the name. The
+// running workload is left as it is: the gateway reads the policy again.
 func (p *Provider) SetEgress(ctx context.Context, name v1alpha1.Name, egress Egress) error {
 	sandbox, spec, err := p.record(ctx, name)
 	if err != nil {
@@ -150,6 +150,9 @@ func (p *Provider) SetEgress(ctx context.Context, name v1alpha1.Name, egress Egr
 	}
 
 	return p.editPolicy(ctx, sandbox, func(policy map[string]any) {
+		setList(policy, fieldRoutes, slices.DeleteFunc(boundRoutes(spec), func(route string) bool {
+			return slices.ContainsFunc(egress.Connections, func(c Connection) bool { return c.Name == route })
+		}))
 		setList(policy, fieldHosts, union(spec.GatewayHosts, egress.Hosts))
 		switch egress.Internet {
 		case InternetHeld:
@@ -171,10 +174,6 @@ func (p *Provider) SetEgress(ctx context.Context, name v1alpha1.Name, egress Egr
 			return
 		}
 		policy[fieldConnections] = connections
-		routes, _, _ := unstructured.NestedStringSlice(policy, fieldRoutes)
-		setList(policy, fieldRoutes, slices.DeleteFunc(routes, func(route string) bool {
-			return slices.ContainsFunc(egress.Connections, func(c Connection) bool { return c.Name == route })
-		}))
 	})
 }
 

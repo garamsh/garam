@@ -87,7 +87,7 @@ connector:
   # On by default with garam on. Set false and the chart renders no cluster right for it, the reports
   # name no release, and garam takes the cluster's release as unknown.
   readDefinitions: true
-  # readModelProviders gives the connector get, list and watch on the cluster's ModelProviders, a right
+  # readModelProviders gives the connector list on the cluster's ModelProviders, a right
   # cluster-wide, so its reports name each model API of the cluster, its host, models and state, and never
   # its key, and an agent-sandbox workspace binds the ones its Bot names (operator ADR 0120,
   # cluster-connection REP-15). On by default, and it renders the right where workspaces.agentSandbox.namespace

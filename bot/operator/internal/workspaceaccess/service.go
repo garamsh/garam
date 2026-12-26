@@ -189,6 +189,7 @@ type service struct {
 	dials       *dials
 	reads       *reads
 	sweeper     *sweeper
+	unnamed     *unnamed
 	// pinsFailed is whether the last recheck of the pins failed.
 	pinsFailed atomic.Bool
 }
@@ -256,6 +257,7 @@ func NewService(cfg Config) (Service, error) {
 		dials:       newDials(cfg.MaxDials, cfg.Now),
 		reads:       newReads(),
 		sweeper:     newSweeper(),
+		unnamed:     newUnnamed(),
 	}, nil
 }
 

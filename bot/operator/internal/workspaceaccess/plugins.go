@@ -134,7 +134,7 @@ func (s *service) syncPlugins(ctx context.Context) {
 			continue
 		}
 		for _, ws := range all {
-			o, ok := s.ownerOf(ws)
+			o, ok := s.ownerOf(ws.Name, ws.Spec.Labels)
 			if !ok || !s.stillServed(ctx, o.bot) {
 				continue
 			}

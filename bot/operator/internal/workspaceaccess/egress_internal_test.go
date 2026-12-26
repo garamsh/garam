@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -54,12 +56,33 @@ type policies struct {
 	// err is the answer to every write but a close, and calls the writes asked, in their order.
 	err   error
 	calls []string
+	// provider holds the workspaces whose labels are answered, and unread labels of ones it does not list.
+	provider workspace.Provider
+	unread   map[workspace.Name]map[string]string
+	// refused is the workspace whose close is refused.
+	refused workspace.Name
+}
+
+func (p *policies) Labels(ctx context.Context) (map[workspace.Name]map[string]string, error) {
+	all, err := p.provider.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	labels := map[workspace.Name]map[string]string{}
+	maps.Copy(labels, p.unread)
+	for _, ws := range all {
+		labels[ws.Name] = ws.Spec.Labels
+	}
+	return labels, nil
 }
 
 func (p *policies) CloseInternet(_ context.Context, name workspace.Name) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.calls = append(p.calls, "close "+string(name))
+	if p.refused == name {
+		return errors.New("the close is refused")
+	}
 	if egress, ok := p.held[name]; ok {
 		egress.Internet = sandboxworkspace.InternetOff
 		p.held[name] = egress
@@ -167,8 +190,8 @@ func TestConnectionOf_EndsThePrefixAtASegmentAndRefusesAServerNoConnectionCanNam
 
 // withPolicies is h with an egress host of its own at its place.
 func (h *pluginHarness) withPolicies(change func(*Place)) *policies {
-	held := &policies{}
 	place := h.service.cfg.Places[sandboxworkspace.Name]
+	held := &policies{provider: place.Provider}
 	place.EgressHost, place.AnnouncedInternet = held, announcing(true, true)
 	if change != nil {
 		change(&place)
@@ -289,9 +312,70 @@ func TestSyncEgress_AHostNoPolicyCanNameIsLeftOutAndSaidAndTheOthersAreGiven(t *
 	assert.Equal(t, sandboxworkspace.Egress{
 		Hosts: []string{namedHost}, Connections: []sandboxworkspace.Connection{wikiConnection},
 	}, held.held[h.name])
-	assert.Contains(t, log.String(), "host="+long)
+	assert.Equal(t, 1, strings.Count(log.String(), long), log.String())
 	h.service.syncPlugins(t.Context())
 	assert.Equal(t, []string{codehubService}, h.bots.last(t).Services.Unavailable, "the Bot's condition names the service")
+}
+
+func TestSyncEgress_TheHostsNoPolicyCanNameAreLoggedOnlyWhereTheyChanged(t *testing.T) {
+	h := newPluginHarness(t)
+	h.withPolicies(nil)
+	h.another(t, "second")
+	log := &bytes.Buffer{}
+	h.service.cfg.Log = slog.New(slog.NewTextHandler(log, nil))
+	const first, second = "First.example", "Second.example"
+	for _, step := range []struct {
+		hosts []string
+		lines int
+	}{
+		{hosts: []string{first}, lines: 1},
+		{hosts: []string{first}},
+		{hosts: []string{first, second}, lines: 1},
+		{hosts: []string{second, namedHost, first}},
+		{hosts: []string{namedHost}},
+		{hosts: []string{first, second}, lines: 1},
+	} {
+		log.Reset()
+		h.bots.set(func(d *Declared) { d.Hosts = step.hosts })
+
+		h.service.syncEgress(t.Context())
+
+		assert.Equal(t, step.lines, strings.Count(log.String(), "are not reached"), "%v: %s", step.hosts, log)
+	}
+	assert.Equal(t, []string{first}, h.service.unnamed.note(mira, Declared{UID: "another", Hosts: []string{first}}),
+		"a Bot made again is another")
+}
+
+func TestSyncEgress_AWorkspaceWhoseSpecCannotBeReadIsClosedByItsLabels(t *testing.T) {
+	h := newPluginHarness(t)
+	held := h.withPolicies(nil)
+	name := workspaceName(sweepRelease, mira, miraUID, "unread")
+	held.unread = map[workspace.Name]map[string]string{name: labelsOf(sweepRelease, mira, miraUID, "unread")}
+	held.held = map[workspace.Name]sandboxworkspace.Egress{name: {Internet: sandboxworkspace.InternetOn}}
+	held.err = errors.New("the record is not read")
+	h.bots.set(func(d *Declared) { d.HostsAlone = true })
+
+	h.service.syncEgress(t.Context())
+
+	assert.Equal(t, sandboxworkspace.InternetOff, held.held[name].Internet)
+}
+
+func TestSyncEgress_AWorkspaceThatCannotBeClosedKeepsNoOtherOpen(t *testing.T) {
+	h := newPluginHarness(t)
+	held := h.withPolicies(nil)
+	names := []workspace.Name{h.name, h.another(t, "second"), h.another(t, "third")}
+	slices.Sort(names)
+	h.service.syncEgress(t.Context())
+	// Only the close can close them now.
+	held.refused, held.err = names[0], errors.New("the policy is refused")
+	h.bots.set(func(d *Declared) { d.HostsAlone = true })
+
+	h.service.syncEgress(t.Context())
+
+	assert.Equal(t, sandboxworkspace.InternetOn, held.held[names[0]].Internet, "control: its close is refused")
+	for _, name := range names[1:] {
+		assert.Equal(t, sandboxworkspace.InternetOff, held.held[name].Internet)
+	}
 }
 
 func TestSyncEgress_ABotMadeAgainGivesTheOldOnesWorkspaceNothing(t *testing.T) {

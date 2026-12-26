@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/pkg/sandboxworkspace"
@@ -17,6 +18,8 @@ import (
 // the agent-sandbox provider, in the workspace's EgressPolicy (specs/sandbox-capabilities). What it is
 // given reaches a running workspace, whose workload stays.
 type EgressHost interface {
+	// Labels reads the labels of every workspace of the place, one whose spec cannot be read among them.
+	Labels(ctx context.Context) (map[workspace.Name]map[string]string, error)
 	// CloseInternet takes the internet off what the workspace may reach, and changes nothing else.
 	CloseInternet(ctx context.Context, name workspace.Name) error
 	// SetEgress has the workspace reach egress beside its spec's routes and gateway hosts.
@@ -24,6 +27,8 @@ type EgressHost interface {
 	// Connections reads the app connections the workspace may use now.
 	Connections(ctx context.Context, name workspace.Name) ([]sandboxworkspace.Connection, error)
 }
+
+var _ EgressHost = (*sandboxworkspace.Provider)(nil)
 
 // ProviderNames reads the names of the cluster's model providers. An app connection and a model provider
 // share one form of placeholder, and one policy that names both has nothing put in for the name, so a
@@ -170,18 +175,49 @@ func closeInternet(ctx context.Context, t target, declared Declared) error {
 	return t.place.EgressHost.CloseInternet(ctx, t.name)
 }
 
+// unnamed holds, for each Bot that names hosts no EgressPolicy can name, the ones last logged, so a pass
+// logs them again only where they changed.
+type unnamed struct {
+	mu   sync.Mutex
+	said map[Bot]unnamedHosts
+}
+
+type unnamedHosts struct {
+	uid   string
+	hosts []string
+}
+
+func newUnnamed() *unnamed { return &unnamed{said: map[Bot]unnamedHosts{}} }
+
+// note answers the hosts of declared that no EgressPolicy can name, and none where they are the last ones
+// noted for the Bot.
+func (u *unnamed) note(bot Bot, declared Declared) []string {
+	hosts := slices.DeleteFunc(slices.Clone(declared.Hosts), sandboxworkspace.NamesHost)
+	slices.Sort(hosts)
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	last := u.said[bot]
+	if len(hosts) == 0 {
+		delete(u.said, bot)
+		return nil
+	}
+	if last.uid == declared.UID && slices.Equal(last.hosts, hosts) {
+		return nil
+	}
+	u.said[bot] = unnamedHosts{uid: declared.UID, hosts: hosts}
+	return hosts
+}
+
 // giveEgress writes what the Bot's workspace at t may reach, where its place says it. A host no policy can
-// name is left out and logged, as the API server refuses the whole policy for it. A cluster that holds no
+// name is left out, as the API server refuses the whole policy for it, and logged. A cluster that holds no
 // EgressPolicy definition has no gateway that reads one, so its workspace is given none.
 func (s *service) giveEgress(ctx context.Context, t target, bot Bot, declared Declared) error {
 	if t.place.EgressHost == nil {
 		return nil
 	}
-	for _, host := range declared.Hosts {
-		if !sandboxworkspace.NamesHost(host) {
-			s.cfg.Log.Warn("a host the Bot names is no name an EgressPolicy takes, and is not reached",
-				"namespace", bot.Namespace, "bot", bot.Name, "host", host)
-		}
+	if hosts := s.unnamed.note(bot, declared); len(hosts) > 0 {
+		s.cfg.Log.Warn("hosts the Bot names are no names an EgressPolicy takes, and are not reached",
+			"namespace", bot.Namespace, "bot", bot.Name, "hosts", hosts)
 	}
 	egress, err := egressOf(ctx, t.place, declared)
 	if err != nil {
@@ -198,15 +234,16 @@ func (s *service) giveEgress(ctx context.Context, t target, bot Bot, declared De
 
 // syncEgress gives every served Bot's workspaces what the Bot declares now, so a changed declaration
 // reaches a running workspace without the Bot acquiring it again. The ones to be kept from the internet are
-// closed before any is given anything, so a pass that ends at its deadline has closed them first. A Bot it
-// cannot read, or a workspace it cannot write, is left for the next pass.
+// closed before any is given anything, so a pass that ends at its deadline has closed them first. A workspace
+// is found by its labels alone, so one whose spec cannot be read is closed too. A Bot it cannot read, or a
+// workspace it cannot write, is left for the next pass.
 func (s *service) syncEgress(ctx context.Context) {
 	for _, provider := range slices.Sorted(maps.Keys(s.cfg.Places)) {
 		place := s.cfg.Places[provider].forPass()
 		if place.EgressHost == nil {
 			continue
 		}
-		all, err := place.Provider.List(ctx)
+		all, err := place.EgressHost.Labels(ctx)
 		if err != nil {
 			s.cfg.Log.Warn("the egress pass cannot list a provider's workspaces", "provider", provider, "error", err)
 			continue
@@ -220,10 +257,13 @@ func (s *service) syncEgress(ctx context.Context) {
 	}
 }
 
-// eachDeclared has write act on each workspace of all whose Bot is served, with what the Bot declares now.
-func (s *service) eachDeclared(ctx context.Context, all []workspace.Workspace, write func(workspace.Name, Bot, Declared) error) {
-	for _, ws := range all {
-		o, ok := s.ownerOf(ws)
+// eachDeclared has write act on each workspace of all, which holds each one's labels, whose Bot is served,
+// with what the Bot declares now.
+func (s *service) eachDeclared(ctx context.Context, all map[workspace.Name]map[string]string,
+	write func(workspace.Name, Bot, Declared) error,
+) {
+	for _, name := range slices.Sorted(maps.Keys(all)) {
+		o, ok := s.ownerOf(name, all[name])
 		if !ok || !s.stillServed(ctx, o.bot) {
 			continue
 		}
@@ -236,7 +276,7 @@ func (s *service) eachDeclared(ctx context.Context, all []workspace.Workspace, w
 		if !exists || declared.UID != o.uid || declared.NotFromGaram {
 			continue
 		}
-		if err := write(ws.Name, o.bot, declared); err != nil {
+		if err := write(name, o.bot, declared); err != nil {
 			log.Warn("the egress pass cannot write what a workspace may reach", "error", err)
 		}
 	}

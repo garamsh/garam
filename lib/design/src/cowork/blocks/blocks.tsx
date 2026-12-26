@@ -1,5 +1,4 @@
 import {
-  type DragEvent,
   Fragment,
   type KeyboardEvent,
   useCallback,
@@ -52,6 +51,7 @@ import { usePageTasks } from "../task/use-page-tasks";
 import { AuthorMark, BlockLine } from "./block-line";
 import { CONTINUES, SHORTCUTS, TEXTUAL } from "./kinds";
 import { RowHandles } from "./row-handles";
+import { useDrag } from "./use-drag";
 
 // What the body does to the page around it: each call is one change
 // the app keeps through its port.
@@ -138,12 +138,6 @@ export function Blocks({
   const [noFiles, setNoFiles] = useState<{ after?: string } | null>(null);
   // The line whose menu is open from the keyboard (Ctrl+/).
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const [drag, setDrag] = useState<{
-    id: string;
-    over?: string;
-    after?: boolean;
-  } | null>(null);
-
   const blocks = page.blocks;
   const {
     tasks,
@@ -252,6 +246,14 @@ export function Blocks({
   };
 
   const root = useRef<HTMLDivElement>(null);
+  const drag = useDrag({
+    root,
+    page,
+    readOnly,
+    viewer,
+    setBlocks: set,
+    focus: (id, at) => focus(id, at),
+  });
   // The line of a task just sent, which takes the focus of its draft.
   const focusTask = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -824,26 +826,6 @@ export function Blocks({
     if (made.length) focus(made[made.length - 1].id, "end");
   };
 
-  // A drop puts the dragged line above or below the line it is over.
-  const dragOver = (e: DragEvent, b: Block) => {
-    if (!drag || drag.id === b.id) return;
-    e.preventDefault();
-    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const after = e.clientY > box.top + box.height / 2;
-    if (drag.over !== b.id || drag.after !== after)
-      setDrag({ ...drag, over: b.id, after });
-  };
-  const drop = () => {
-    if (!drag) return;
-    if (!drag.over) return setDrag(null);
-    const moving = blocks.find((x) => x.id === drag.id)!;
-    const rest = blocks.filter((x) => x.id !== drag.id);
-    const at = rest.findIndex((x) => x.id === drag.over) + (drag.after ? 1 : 0);
-    rest.splice(at, 0, moving);
-    set(rest);
-    setDrag(null);
-  };
-
   // Files dropped or pasted are sent, each shown after the line they
   // landed on, or at the end.
   const takesFiles = !readOnly && !!filePort && keeps;
@@ -930,9 +912,15 @@ export function Blocks({
     <div
       ref={root}
       className="flex flex-col gap-0.5"
-      onDragEnd={() => setDrag(null)}
-      onDragOver={filesOver}
-      onDrop={dropFiles}
+      onDragEnd={drag.end}
+      onDragOver={(e) => {
+        drag.overGap(e);
+        filesOver(e);
+      }}
+      onDrop={(e) => {
+        drag.dropGap(e);
+        dropFiles(e);
+      }}
       onBlur={references.close}
     >
       {blocks.map((b, index) => {
@@ -1053,14 +1041,14 @@ export function Blocks({
           <Fragment key={b.id}>
             <div
               data-block={b.id}
-              onDragOver={(e) => dragOver(e, b)}
-              onDrop={drop}
+              onDragOver={(e) => drag.over(e, b)}
+              onDrop={(e) => drag.drop(e, b)}
               className={cn(
                 "group/row relative -mx-1 rounded px-1 touch:pr-12",
                 b.writing && "bot-line-in",
-                drag?.id === b.id && "opacity-40",
-                drag?.over === b.id &&
-                  (drag.after
+                drag.line?.id === b.id && "opacity-40",
+                drag.line?.over === b.id &&
+                  (drag.line.after
                     ? "shadow-[0_2px_0_0_var(--color-primary)]"
                     : "shadow-[0_-2px_0_0_var(--color-primary)]"),
               )}
@@ -1097,11 +1085,7 @@ export function Blocks({
                     if (seen.length === 1) focus(left.at(-1)!.id, "end");
                     else if (near) focus(near.id, "end");
                   }}
-                  onDragStart={(e) => {
-                    e.dataTransfer.effectAllowed = "move";
-                    e.dataTransfer.setData("text/plain", plain(b.text));
-                    setDrag({ id: b.id });
-                  }}
+                  onDragStart={(e) => drag.start(b.id, e)}
                   top={
                     b.type === "h1"
                       ? "mt-7"

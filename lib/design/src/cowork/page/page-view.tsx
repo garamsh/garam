@@ -1,4 +1,5 @@
 import { EyeIcon } from "lucide-react";
+import { TitleContext } from "../blocks/use-drag";
 import { pageTitle } from "../tree/title";
 import {
   type DragEvent,
@@ -537,7 +538,18 @@ export function PageView({
   };
 
   const lines = !offersWords ? (
-    body(preview ? preview.blocks : page.blocks, readOnly)
+    <TitleContext.Provider
+      value={
+        actions.starts && !page.reserved
+          ? {
+              ref: titleRef,
+              write: (words) => actions.starts?.write(() => words),
+            }
+          : undefined
+      }
+    >
+      {body(preview ? preview.blocks : page.blocks, readOnly)}
+    </TitleContext.Provider>
   ) : readOnly ? null : (
     <button
       type="button"

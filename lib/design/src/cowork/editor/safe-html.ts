@@ -24,9 +24,10 @@ const DROPPED = new Set([
   "SELECT",
 ]);
 
-// A document that loads and runs nothing.
+// A document that loads and runs nothing. The body is opened by hand:
+// a parser drops the spaces a line begins with otherwise.
 const parse = (html: string) =>
-  new DOMParser().parseFromString(html, "text/html").body;
+  new DOMParser().parseFromString(`<body>${html}`, "text/html").body;
 
 function shell(from: Element): HTMLElement | null {
   if (KEPT.has(from.tagName)) return document.createElement(from.tagName);

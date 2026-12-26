@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -371,6 +372,41 @@ func TestService_SaysWhatCameOfAWriteAndATokenRefusal(t *testing.T) {
 			}
 		})
 	}
+}
+
+// garam keeps no task at the top for a bot with no person as its owner, and takes one under a page.
+func TestService_SaysWhatToDoWhereATaskNeedsAPageAboveIt(t *testing.T) {
+	var parents []string
+	code := "cowork.no_manager"
+	s := serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var draft struct {
+			Parent string `json:"parent"`
+		}
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&draft))
+		parents = append(parents, draft.Parent)
+		if draft.Parent == "" {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = fmt.Fprintf(w, `{"kind":"invalid_argument","reason":%q}`, code)
+			return
+		}
+		_, _ = io.WriteString(w, `{"page":"p","assignee":{"id":"`+kim+`"},"last":{"id":"m1"}}`)
+	}), both(), &delegation{}, &clock{now: time.Now()})
+
+	text, failed := said(t, s, keeper, tasktool.GiveTask, `{"to":"`+kim+`","title":"Cover"}`)
+
+	assert.True(t, failed)
+	assert.Contains(t, text, "A new task needs parent")
+
+	_, failed = said(t, s, keeper, tasktool.GiveTask, `{"to":"`+kim+`","title":"Cover","parent":"home"}`)
+
+	assert.False(t, failed)
+	assert.Equal(t, []string{"", "home"}, parents)
+
+	code = "cowork.task_unshared"
+	text, failed = said(t, s, keeper, tasktool.GiveTask, `{"to":"`+kim+`","title":"Cover"}`)
+
+	assert.True(t, failed)
+	assert.Contains(t, text, "Name as parent a page they may already open")
 }
 
 func TestService_RefusesAnIdentifierThatNamesAnotherRoute(t *testing.T) {

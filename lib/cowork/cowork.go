@@ -76,11 +76,11 @@ var (
 		"a view is a list, table, board or calendar; a board groups by a status or select "+
 			"property and a calendar places by a date property", nil)
 	ErrFolder = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.folder",
-		"a folder is a page at the top, and not the bots' memory", nil)
+		"a folder is a page, and not under a file, the skills or the bots' memory", nil)
 	// Deprecated: ErrDrawer is [ErrFolder] under its code from before
 	// ADR-0439: see [UnderOldName].
 	ErrDrawer = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.drawer",
-		"a folder is a page at the top, and not the bots' memory", nil)
+		"a folder is a page, and not under a file, the skills or the bots' memory", nil)
 	ErrFilter = errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.filter",
 		fmt.Sprintf("a filter joins at most %d conditions, each on a property of the page "+
 			"with an operator its kind allows and a value it holds", MaxConditions), nil)

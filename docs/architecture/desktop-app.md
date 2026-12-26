@@ -1133,8 +1133,9 @@ keyring, and calls the connectors' servers itself.
   ([ADR-0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)):
   called drawers until
   ([ADR-0439](./adr/0439-a-cowork-drawer-is-called-a-folder-a-folder-may-be-at-any-depth-and-the-top-folders-are-the-menus-sections.md)),
-  whose folders at any depth and as the menu's sections are decided and
-  not built: the core marks, keeps and orders them in both spaces, the tree makes
+  whose folders as the menu's sections are decided and not built: a
+  folder stands at any depth but under a file or a page garam keeps, the
+  core marks, keeps and orders them in both spaces, the tree makes
   one and takes files let go on its row, a file under a page is no row,
   "Move…" and the trash stand in a list's rows, and a move says what it
   changed. An organization's pages are read as one tree, a level at a
@@ -1277,11 +1278,14 @@ builds, so nothing unsigned reaches the storage
 ([ADR-0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)).
 No workflow attaches a package to a GitHub release.
 
-**A release tag is `v0.1.N`, and before it `v0.1.N-dev.M` or
-`v0.1.N-rc.M`** (`tooling/release-version.sh`, which refuses every
-other tag). The package repositories take no pre-release above the
-highest release, so a system update stays on releases
-([ADR-0399](./adr/0399-after-launch-a-release-is-v0-1-n-only-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)).
+**A release tag is `vH.M.L`, and before it `vH.M.L-dev.N` or
+`vH.M.L-rc.N`** (`tooling/release-version.sh`, which refuses every
+other tag). Most releases raise L; M is raised only for a decisive,
+broad change to the product, and H where what exists is replaced. The
+package repositories take no pre-release above the highest release, so a
+system update stays on releases (`tooling/release-order.sh`), and
+`index.json` lists the highest version first
+([ADR-0443](./adr/0443-a-release-is-vh-m-l-most-releases-raise-l-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)).
 Files go under `garam/<version>/` marked immutable for a year, a file
 over 100 MB as a multipart upload, and `index.json` is written last with
 a one-minute lifetime

@@ -23,6 +23,7 @@ import {
   canEdit,
   childrenOf,
   countUnder,
+  holdsFolder,
 } from "@garam/design/cowork/tree/tree";
 import { sendToFolder } from "@garam/design/cowork/files/folder-uploads";
 import { useUploads } from "@garam/design/cowork/files/upload";
@@ -579,7 +580,6 @@ function SpaceCowork({
     const from = pages[id]?.parent ?? null;
     const row = childrenOf(pages, from);
     const after = row[row.findIndex((p) => p.id === id) - 1]?.id;
-    const folderNested = !!pages[id]?.folder && parent !== null;
     void write(
       (async () => {
         const changesAccess =
@@ -591,7 +591,7 @@ function SpaceCowork({
         );
         const notice = movedNotice(
           env.t,
-          { changesAccess, folderNested },
+          { changesAccess },
           (port.stored(id)?.role as Role) || null,
           parent ? pages[parent]?.title || t("cowork.untitled") : title,
         );
@@ -641,7 +641,8 @@ function SpaceCowork({
   const marked =
     shown &&
     !shown.trashed &&
-    (shown.folder || mayBeFolder(shown)) &&
+    (shown.folder ||
+      (holdsFolder(pages, shown.parent) && mayBeFolder(shown))) &&
     canEdit((port.stored(shown.id)?.role as Role) ?? null)
       ? shown
       : null;

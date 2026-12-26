@@ -8,8 +8,10 @@ import {
   childrenOf,
   dropPlacement,
   grantsOf,
+  holdsFolder,
   isWithin,
   moveChangesAccess,
+  moveTargets,
   narrowedAbove,
   type Pages,
   placement,
@@ -243,5 +245,32 @@ describe("a page under a narrowed one", () => {
       own: { ...under.own, parent: "gone", restrictedBy: "top" },
     };
     expect(moveChangesAccess(told, "own", null, rules, ["sena"])).toBe(true);
+  });
+});
+
+describe("where a folder may go", () => {
+  const held: Pages = Object.fromEntries(
+    [
+      page("plain", null),
+      page("file", null, { file: { type: "text/plain", size: 1 } }),
+      page("skills", null, { reserved: "skills" }),
+      page("folder", null, { folder: true }),
+    ].map((p) => [p.id, p]),
+  );
+
+  it("is not under a file or the skills' page", () => {
+    expect(holdsFolder(held, null)).toBe(true);
+    expect(holdsFolder(held, "plain")).toBe(true);
+    expect(holdsFolder(held, "file")).toBe(false);
+    expect(holdsFolder(held, "skills")).toBe(false);
+  });
+
+  it("offers no move there, by the choice or a drag", () => {
+    const into = moveTargets(held, "folder", () => true);
+    expect(into(held.skills)).toBe(false);
+    expect(into(held.plain)).toBe(true);
+    expect(moveTargets(held, "plain", () => true)(held.skills)).toBe(true);
+    expect(dropPlacement(held, "folder", held.skills, "inside")).toBeNull();
+    expect(dropPlacement(held, "plain", held.skills, "inside")).not.toBeNull();
   });
 });

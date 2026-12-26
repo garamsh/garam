@@ -4,33 +4,22 @@ import { movedNotice } from "../moved";
 
 const t = (word: string, vars?: Record<string, string | number>) =>
   vars ? `${word} ${vars.place}` : word;
-const said = (
-  changesAccess: boolean,
-  folderNested: boolean,
-  role: "edit" | "manage",
-) => movedNotice(t, { changesAccess, folderNested }, role, "Plans");
+const said = (changesAccess: boolean, role: "edit" | "manage") =>
+  movedNotice(t, { changesAccess }, role, "Plans");
 
 describe("what is said after a move", () => {
-  it("says nothing where neither access nor a folder changed", () => {
-    expect(said(false, false, "manage")).toBeNull();
+  it("says nothing where access did not change", () => {
+    expect(said(false, "manage")).toBeNull();
   });
 
   it("offers the way back from a change of access to a manager alone", () => {
-    expect(said(true, false, "manage")).toEqual({
+    expect(said(true, "manage")).toEqual({
       text: "moved.access Plans",
       undo: true,
     });
-    expect(said(true, false, "edit")).toEqual({
+    expect(said(true, "edit")).toEqual({
       text: "moved.access Plans. moved.manager",
       undo: false,
     });
-  });
-
-  it("offers anyone the way back where a folder only went under a page", () => {
-    expect(said(false, true, "edit")).toEqual({
-      text: "moved.nested",
-      undo: true,
-    });
-    expect(said(true, true, "edit")?.undo).toBe(false);
   });
 });

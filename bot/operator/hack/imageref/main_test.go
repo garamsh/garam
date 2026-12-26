@@ -66,12 +66,12 @@ func TestCheck_AcceptsEachReleaseFormOnlyInTheReleaseWorkflowsRunForThatVersion(
 
 func TestCheck_RefusesTagsNearTheReleaseFormsEvenInTheirOwnRun(t *testing.T) {
 	for _, version := range []string{
-		"1.2.3", "0.2.0", "0.2.1", "0.1.0-dev.0", "0.1.0-dev.01", "0.1.0-rc.0", "0.1.0-rc",
+		"1.2", "0.02.0", "01.0.0", "0.1.0-dev.0", "0.1.0-dev.01", "0.1.0-rc.0", "0.1.0-rc",
 		"0.1.0-beta.1", "0.1.0-dev.1-x", "0.1.0-dev",
 	} {
 		_, err := check(manager+":"+version, releaseRunFor(version))
 		require.Error(t, err, version)
-		assert.Contains(t, err.Error(), "ADR 0130", version)
+		assert.Contains(t, err.Error(), "ADR 0133", version)
 	}
 
 	// Control: the accepted form beside them is accepted in the identical setup.
@@ -158,7 +158,7 @@ func TestCheck_AcceptsTheChartOnlyAsAReleaseInItsOwnRun(t *testing.T) {
 		"another version's run":  {chart + ":0.1.0-dev.6", releaseRun},
 		"a branch's run":         {chart + ":" + releaseRunVersion, workflows + "operator-release.yml@refs/heads/main"},
 		"a commit hash":          {chart + ":abc123def456", releaseRun},
-		"the chart's own source": {chart + ":0.2.0", releaseRunFor("0.2.0")},
+		"a form no release has":  {chart + ":0.2.0-alpha.1", releaseRunFor("0.2.0-alpha.1")},
 		"no tag":                 {chart, releaseRun},
 	}
 	for name, c := range refused {

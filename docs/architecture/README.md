@@ -1338,7 +1338,8 @@ ADRs:
   so `tooling/image-build.sh` refuses them for a development build;
   from `v0.1.0` the form is `vX.Y.Z` again; accepted, built in
   `release.yml`; supersedes in part 0039's `vX.Y.Z`, 0071's bare
-  `X.Y.Z` and 0134's §Decision 3; superseded in part by 0399
+  `X.Y.Z` and 0134's §Decision 3; superseded in part by 0399, and
+  that one superseded by 0443
 - [0158](./adr/0158-garam-carries-no-gaon-operator-and-a-release-publishes-six-images.md)
   — garam carries no gaon operator and publishes none: a release
   publishes six images, all or none, and `images.yml` builds the six;
@@ -2847,7 +2848,8 @@ ADRs:
   alone; the app's update notice names the system update on a PC
   registered to one; supersedes 0368 decision 3 in part; decision 10
   superseded in part by 0395 and
-  decision 2 by 0399; accepted
+  decision 2 by 0399, itself superseded
+  by 0443; accepted
 - [0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
   — everything said about a Cowork page is a comment, in a conversation
   on some of its words or on the page; no page has a room beside it; the
@@ -2996,7 +2998,7 @@ ADRs:
   — a release is `v0.1.N`, before it `v0.1.N-dev.M` or `v0.1.N-rc.M`,
   and every other tag is refused; only the highest `v0.1.N` is latest;
   the package repositories take no pre-release above the highest
-  release; supersedes 0157 and 0376 decision 2 in part; accepted
+  release; supersedes 0157 and 0376 decision 2 in part; superseded by 0443
 - [0400](./adr/0400-a-personal-bots-record-answers-the-name-its-pc-signed-in-with-which-is-shown-and-decides-nothing.md)
   — a personal bot's record answers the `device_name` of the session
   that last declared it with its PC, to its owner alone, as a label that
@@ -3180,3 +3182,8 @@ ADRs:
   the two ways its administrator opens; an organization may turn on only
   named hosts; supersedes 0341 in part, bot 0047 and 0108 and operator
   0099 and 0120 in part; accepted
+- [0443](./adr/0443-a-release-is-vh-m-l-most-releases-raise-l-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)
+  — a release is `vH.M.L`, before it `vH.M.L-dev.N` or `vH.M.L-rc.N`;
+  most releases raise L; only the highest is latest; the package
+  repositories take no pre-release above it; the download index lists
+  the highest first; supersedes 0399; accepted

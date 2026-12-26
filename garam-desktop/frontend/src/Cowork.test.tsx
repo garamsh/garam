@@ -1303,7 +1303,7 @@ const dropped = (space: ReturnType<typeof fakeCowork>) => {
 // carries the mark the core would give it.
 const withFolder = async (...nodes: ReturnType<typeof coworkNode>[]) => {
   const space = fakeCowork(nodes);
-  const folder = await space.pages.createFolder(nodes.at(-1)?.id ?? "");
+  const folder = await space.pages.createFolder("", nodes.at(-1)?.id ?? "");
   await space.pages.change(folder.id, {
     title: "Papers",
     body: null,

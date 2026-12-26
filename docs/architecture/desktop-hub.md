@@ -53,7 +53,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   each with the program it runs as, whether `PATH` holds that program,
   how it signs in, and the hosts it reaches its model at, which
   Claude Code's and opencode's name yet. `internal/app/`'s
-  `EngineService` binds it.
+  `EngineService` binds it. The models of opencode that need no key are
+  the ones the installed opencode lists when it is asked with an empty
+  home and no key (`internal/engine/opencode/`): once an hour at most,
+  a page waits three seconds for the first answer, and until there is
+  one `opencode/big-pickle` alone is listed. `keylessKnown` says whether
+  there was an answer.
   A participant keeps its bot's engine, which the Bot declares as
   `spec.agent.harness`; an engine the catalog does not hold is refused,
   and so is a bot given no hosts whose engine names none. Bots kept

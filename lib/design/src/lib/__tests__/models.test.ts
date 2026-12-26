@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   engineModels,
+  isFree,
   modelGroups,
   modelLabel,
   preferredModel,
@@ -16,6 +17,15 @@ describe("modelLabel", () => {
       name: "GLM 5.3",
       company: "Z.ai",
     });
+  });
+
+  it("names a free model of opencode's under opencode", () => {
+    expect(modelLabel("opencode/big-pickle")).toEqual({
+      name: "big-pickle",
+      company: "opencode",
+    });
+    expect(isFree("opencode/big-pickle")).toBe(true);
+    expect(isFree("anthropic/claude-sonnet-5-6")).toBe(false);
   });
 
   it("shows an unknown ID as the ID", () => {

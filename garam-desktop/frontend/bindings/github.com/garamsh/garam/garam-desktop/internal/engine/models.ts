@@ -38,11 +38,17 @@ export interface Engine {
 
     /**
      * Models are the models a bot on the engine may be given, the
-     * first the largest. Empty is an engine whose model depends on the
+     * first the largest, and after them those that need no key. Empty is an engine whose model depends on the
      * account its owner signs in with, which a bot of it leaves to the
      * engine.
      */
     "models": Model[] | null;
+
+    /**
+     * KeylessKnown reports whether opencode itself said which of Models
+     * need no key. Where it did not, a model it has may be missing.
+     */
+    "keylessKnown": boolean;
 }
 
 /**

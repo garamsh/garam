@@ -551,7 +551,7 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 		}
 		open, cancel := context.WithTimeout(ctx, s.cfg.StartTimeout)
 		if task.Conversation != "" {
-			task.Input, err = s.openConversation(open, a, task, made, model, emit)
+			task.Input, emit, err = s.openConversation(open, a, task, made, model, emit)
 		} else {
 			err = s.newSession(open, a, made.Dir, made.Prompt, model)
 		}

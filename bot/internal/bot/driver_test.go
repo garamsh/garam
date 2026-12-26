@@ -1477,3 +1477,35 @@ func TestDriver_GivesAMessagesConversationAndWhatWasSaidEarlier_MSG16(t *testing
 		})
 	}
 }
+
+// forgetsMeanwhile has forget run while the place is asked for the environment of a message.
+type forgetsMeanwhile func()
+
+func (f forgetsMeanwhile) Environment(context.Context, string) (map[string]string, error) {
+	f()
+	return nil, nil
+}
+
+func TestDriver_GivesNothingOfAConversationForgottenWhileThePlaceWasAsked_MSG16(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	records := bot.NewMessageRecords(t.TempDir())
+	require.NoError(t, records.Create("task-1", time.Now()))
+	require.NoError(t, records.TurnOf("task-1", "KRUGKIDROVUWG2ZAMJZG653OEB", "the word was plum"))
+	writeFile(t, filepath.Join(inbox, "task-1"), "work")
+	waits := &sleeps{}
+	logger := slog.New(slog.NewTextHandler(&logs{}, nil))
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: p, Records: records, Sleep: waits.sleep, Logger: logger,
+		Environments: forgetsMeanwhile(func() { assert.NoError(t, records.DropEarlier("task-1")) }),
+		Messages:     bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, driver)
+	require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, 5*time.Second, time.Millisecond)
+
+	given := p.tasksGiven()
+	require.Len(t, given, 1)
+	assert.Equal(t, "KRUGKIDROVUWG2ZAMJZG653OEB", given[0].Conversation)
+	assert.Empty(t, given[0].Earlier)
+}

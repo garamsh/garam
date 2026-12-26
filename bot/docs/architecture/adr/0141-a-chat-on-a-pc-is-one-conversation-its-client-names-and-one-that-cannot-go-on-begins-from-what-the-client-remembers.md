@@ -35,7 +35,7 @@ Adds to ADR 0110, whose rules a daemon's Bot now follows too, and to ADR 0113. I
 
 - A turn costs more model input as its conversation grows, most of it read from the provider's cache. The Bot's memory stands in the instructions, before the conversation, so a turn after `MEMORY.md` changed, or after the cache's time ran out, writes the conversation to the cache again.
 - An ACP engine takes no system prompt with `session/load`, so each turn carries the Bot's instructions once more, about 3 KB, until the engine sums the conversation up.
-- A Claude Code Bot suggests what to say next after a plain answer too, from the second turn on (ADR 0118 had none for a daemon's Bot, whose tasks were a session each).
+- A Claude Code Bot suggests what to say next after a plain answer too, from the second turn on (ADR 0118 had none for a daemon's Bot, whose tasks were a session each). The request that makes the suggestion is not in the conversation's record, and a tool the model asks for in it does not run (`TestEngine_ASuggestionLeavesNothingInTheConversationAndUsesNoTool`).
 - opencode's records stay where ADR 0113 says the daemon cannot remove them, and the answer names it.
 - A conversation nobody deletes keeps its folder and records on the PC.
 

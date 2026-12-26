@@ -8,10 +8,12 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
-// ChatConversation implements message.Repository.
+// ChatConversation implements message.Repository. An app of before the
+// name was kept deletes a chat and leaves its name.
 func (r *Repository) ChatConversation(ctx context.Context, bot, fresh string) (name string, err error) {
 	if _, err := r.db.ExecContext(ctx,
-		"INSERT INTO chat_conversations (bot, name) VALUES (?, ?) ON CONFLICT (bot) DO NOTHING", bot, fresh); err != nil {
+		"INSERT INTO chat_conversations (bot, name) VALUES (?, ?) ON CONFLICT (bot) DO UPDATE SET name = excluded.name "+
+			"WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE conversation = chat_conversations.name)", bot, fresh); err != nil {
 		return "", fmt.Errorf("name the chat's conversation: %w", err)
 	}
 	if err := r.db.QueryRowContext(ctx, "SELECT name FROM chat_conversations WHERE bot = ?", bot).Scan(&name); err != nil {

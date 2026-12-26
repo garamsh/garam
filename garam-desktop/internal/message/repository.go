@@ -63,7 +63,8 @@ type Repository interface {
 	// of it.
 	ForgetChat(ctx context.Context, with string) error
 	// ChatConversation answers the name of the conversation the owner's
-	// chat with bot is, which is fresh where it has none yet.
+	// chat with bot is, which is fresh where it has none yet and where no
+	// message of the chat was given under the one it has.
 	ChatConversation(ctx context.Context, bot, fresh string) (string, error)
 	// Turns answers the latest messages of the owner's chat with bot
 	// before the message before, at most limit, the latest first: what

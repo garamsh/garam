@@ -92,6 +92,21 @@ func TestDeliver_ADeletedChatsNextMessageBeginsAnotherConversation(t *testing.T)
 	assert.Empty(t, second.Earlier)
 }
 
+func TestDeliver_AChatAnEarlierAppDeletedIsNotGoneOnWith(t *testing.T) {
+	h := newHub(t)
+	first := h.send(t, "The word is plum.")
+	given := h.answer(t, first, "Kept.")
+	require.NoError(t, h.kept.DeleteMessages(t.Context(), []string{first.ID}))
+	_, err := h.kept.ChatConversation(t.Context(), "mira", "never given")
+	require.NoError(t, err)
+
+	second := h.turn(t, "mira", "Which word?", "None.")
+	third := h.turn(t, "mira", "And now?", "None.")
+
+	assert.NotContains(t, []string{given.Conversation, "never given"}, second.Conversation)
+	assert.Equal(t, second.Conversation, third.Conversation)
+}
+
 func TestDeliver_NamesNoConversationToADaemonThatContinuesNone(t *testing.T) {
 	h := newHub(t)
 	h.forgetful = true

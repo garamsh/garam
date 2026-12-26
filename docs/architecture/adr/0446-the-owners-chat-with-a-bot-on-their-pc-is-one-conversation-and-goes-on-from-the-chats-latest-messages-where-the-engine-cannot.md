@@ -42,7 +42,9 @@ engines load none.
 5. **Deleting words deletes the engine's record of the whole
    conversation**, since an engine keeps it as one. The next turn begins
    a conversation from what is left in the chat. A deleted chat takes
-   the conversation's name with it. The files the bot made stay.
+   the conversation's name with it, and a name no message left was given
+   under is drawn anew, so a chat an earlier app deleted is not gone on
+   with. The files the bot made stay.
 6. **With a daemon before release 0.46.0 each message is a conversation
    of its own**, as it was, and nothing says otherwise.
 

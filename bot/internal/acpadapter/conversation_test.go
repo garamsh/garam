@@ -61,6 +61,23 @@ func TestAdapter_AConversationTheAgentCannotLoadStartsAnew(t *testing.T) {
 	assert.Empty(t, second.Loaded)
 }
 
+func TestAdapter_AConversationWhoseFirstTurnFailedBeginsWithTheNext(t *testing.T) {
+	root := t.TempDir()
+	r := homeRig(t, root)
+	r.start("s", r.spec)
+	failed := r.runWith("s", v1alpha1.TaskRequest{ID: "one", Conversation: oneChat, Earlier: "earlier: plum", Input: []v1alpha1.Input{{Text: askError}}})
+	require.Equal(t, v1alpha1.OutcomeFailed, done(t, failed).Outcome)
+	assert.NotEqual(t, v1alpha1.EventConversationStarted, failed[0].Type)
+
+	events := r.runWith("s", v1alpha1.TaskRequest{ID: "two", Conversation: oneChat, Earlier: "earlier: plum", Input: []v1alpha1.Input{{Text: askEnv}}})
+
+	assert.Equal(t, v1alpha1.EventConversationStarted, events[0].Type)
+	var seen agentSeen
+	require.NoError(t, json.Unmarshal([]byte(said(t, events)), &seen))
+	assert.Empty(t, seen.Loaded)
+	assert.Equal(t, []string{"earlier: plum", askEnv}, seen.Prompt)
+}
+
 func TestAdapter_ForgettingAConversationDeletesTheAgentsSession(t *testing.T) {
 	root := t.TempDir()
 	r := homeRig(t, root)

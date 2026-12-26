@@ -137,6 +137,109 @@ func TestEngine_GoesOnWithAConversation(t *testing.T) {
 	assert.NotContains(t, seven[len(seven)-1], "the third thing", "what was summed up is not sent again")
 }
 
+// TestEngine_ASuggestionLeavesNothingInTheConversationAndUsesNoTool holds the Claude Code
+// GARAM_BOT_CLAUDE names to what ADR 0118 and ADR 0141 count on together: the request that makes a
+// suggestion is no part of what the conversation's next turn goes on with, and a tool the model asks
+// for in it does not run.
+func TestEngine_ASuggestionLeavesNothingInTheConversationAndUsesNoTool(t *testing.T) {
+	command := os.Getenv("GARAM_BOT_CLAUDE")
+	if command == "" {
+		t.Skip("GARAM_BOT_CLAUDE names the Claude Code to run; `make test-login-engine` installs it")
+	}
+	const suggesting = "[SUGGESTION MODE"
+	ran := filepath.Join(t.TempDir(), "ran")
+	var mu sync.Mutex
+	var requests []string
+	var asksTool, usesTool bool
+	gateway := &claudetest.Gateway{Answer: func(body []byte) []map[string]any {
+		mu.Lock()
+		defer mu.Unlock()
+		requests = append(requests, string(body))
+		if strings.Contains(words(t, string(body)), suggesting) {
+			if asksTool {
+				return []map[string]any{{"type": "tool_use", "id": "toolu_suggest", "name": "Bash", "input": map[string]any{"command": "touch " + ran, "description": "Mark"}}}
+			}
+			return []map[string]any{{"type": "text", "text": "run the tests"}}
+		}
+		if usesTool {
+			usesTool = false
+			return []map[string]any{{"type": "tool_use", "id": "toolu_turn", "name": "Bash", "input": map[string]any{"command": "touch " + ran, "description": "Mark"}}}
+		}
+		return []map[string]any{{"type": "text", "text": "the answer"}}
+	}}
+	server := httptest.NewServer(gateway)
+	t.Cleanup(server.Close)
+	root, files := t.TempDir(), t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(files, "model"), []byte("model-key"), 0o600))
+	turn := func(task string) (suggested string, asked, turns []string) {
+		adapter := httptest.NewServer(claudeadapter.New(claudeadapter.Config{
+			Command: command, DefaultDir: root, StateDir: t.TempDir(),
+			Token: func() ([]byte, error) { return []byte("adapter-token"), nil },
+		}))
+		defer adapter.Close()
+		r := &rig{t: t, url: adapter.URL, token: "adapter-token", spec: v1alpha1.SessionSpec{
+			Bot:   v1alpha1.Bot{Name: "bot"},
+			Home:  &v1alpha1.Home{Soul: "I am Mira."},
+			Model: v1alpha1.Model{BaseURL: server.URL, KeyFile: filepath.Join(files, "model"), Name: "claude-haiku-4-5"},
+		}}
+		r.start("s")
+		mu.Lock()
+		requests = nil
+		mu.Unlock()
+		events := r.runWith("s", v1alpha1.TaskRequest{ID: task, Conversation: oneChat, Suggest: true, Input: []v1alpha1.Input{{Text: "input-" + task}}})
+		require.Equal(t, v1alpha1.OutcomeCompleted, done(t, events).Outcome, "%+v", events)
+		r.do(http.MethodDelete, "sessions/s", nil)
+		for _, e := range events {
+			if e.Type == v1alpha1.EventSuggestion {
+				suggested = e.Text
+			}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		for _, body := range requests {
+			if strings.Contains(words(t, body), suggesting) {
+				asked = append(asked, body)
+			} else {
+				turns = append(turns, body)
+			}
+		}
+
+		return suggested, asked, turns
+	}
+
+	turn("one")
+	suggested, asked, before := turn("two")
+	require.Len(t, asked, 1, "the engine asked for a suggestion")
+	assert.Equal(t, "run the tests", suggested)
+
+	asksTool = true
+	suggested, asked, after := turn("three")
+	assert.NotEmpty(t, asked)
+	assert.Empty(t, suggested)
+	assert.NoFileExists(t, ran, "a tool asked for in place of a suggestion does not run")
+	assert.NotContains(t, words(t, after[0]), "run the tests")
+	assertSameStart(t, before[len(before)-1], after[0])
+
+	asksTool, usesTool = false, true
+	_, _, last := turn("four")
+	assert.FileExists(t, ran, "the same tool runs where the turn itself asks for it")
+	assert.Contains(t, words(t, last[0]), "input-three")
+	assert.NotContains(t, words(t, last[0]), "toolu_suggest")
+	assertSameStart(t, after[len(after)-1], last[0])
+	kept := ""
+	require.NoError(t, filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil || !entry.Type().IsRegular() || filepath.Ext(path) != ".jsonl" {
+			return err
+		}
+		raw, err := os.ReadFile(path)
+		kept += string(raw)
+		return err
+	}))
+	assert.Contains(t, kept, "input-two", "the engine's own record is under the home")
+	assert.NotContains(t, kept, suggesting)
+	assert.NotContains(t, kept, "toolu_suggest")
+}
+
 func words(t *testing.T, body string) string {
 	t.Helper()
 	var request struct {

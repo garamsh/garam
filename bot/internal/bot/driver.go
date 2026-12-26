@@ -1031,25 +1031,6 @@ func filesNote(files []hosting.MessageFile) string {
 // rejects the message likewise, rather than run the task on another model.
 func (d *Driver) give(ctx context.Context) error {
 	task := agent.TaskRequest{ID: d.run, Input: d.current.Content.input()}
-	record, err := d.record()
-	if err != nil {
-		return err
-	}
-	// A chat turn, a message whose client named its conversation, and every task of a confined Bot (CONF-1) are
-	// of a conversation. An adapter before 0.13.0 refuses the member (WIRE-1), so its turns are each a
-	// conversation of their own, as they were.
-	if releaseAtLeast(d.release, 0, 13) {
-		task.Conversation = record.Conversation
-		if turn, ok := d.current.Content.(Chat); ok {
-			task.Conversation = turn.Conversation
-		}
-	}
-	if d.cfg.Bot.Spec.Agent.Confined {
-		task.Conversation = confinedConversation
-	} else if record.Conversation != "" && task.Conversation == record.Conversation && releaseAtLeast(d.release, 0, 19) {
-		// An adapter before 0.19.0 refuses the member, and begins the conversation without it.
-		task.Earlier = record.Earlier
-	}
 	if releaseAtLeast(d.release, 0, 9) {
 		// Under a home the identifier is also the task's worktree and branch (HOME-3), so one that
 		// is no safe name is rejected as one TASK-1 does not admit is.
@@ -1092,6 +1073,27 @@ func (d *Driver) give(ctx context.Context) error {
 			// The names are single components without a control character, so the note is lines.
 			task.Input = append(slices.Clone(task.Input), agent.Input{Text: filesNote(put)})
 		}
+	}
+	// Read once the place has answered all it is asked for: what the message's client had it forget
+	// meanwhile is in the record no more.
+	record, err := d.record()
+	if err != nil {
+		return err
+	}
+	// A chat turn, a message whose client named its conversation, and every task of a confined Bot (CONF-1) are
+	// of a conversation. An adapter before 0.13.0 refuses the member (WIRE-1), so its turns are each a
+	// conversation of their own, as they were.
+	if releaseAtLeast(d.release, 0, 13) {
+		task.Conversation = record.Conversation
+		if turn, ok := d.current.Content.(Chat); ok {
+			task.Conversation = turn.Conversation
+		}
+	}
+	if d.cfg.Bot.Spec.Agent.Confined {
+		task.Conversation = confinedConversation
+	} else if record.Conversation != "" && task.Conversation == record.Conversation && releaseAtLeast(d.release, 0, 19) {
+		// An adapter before 0.19.0 refuses the member, and begins the conversation without it.
+		task.Earlier = record.Earlier
 	}
 	if model := d.cfg.Bot.Spec.Agent.WorkerModel; model != "" {
 		if !releaseAtLeast(d.release, 0, 8) {

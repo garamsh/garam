@@ -12568,6 +12568,43 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/templates:
+    get:
+      operationId: listCoworkTemplates
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: List the templates of the organization's Cowork. Requires `iam:document.read`.
+      description: >-
+        The templates the caller may read, without their bodies, by title,
+        200 to a page. A page the caller may not read is left out, so an
+        answer may hold fewer than `pageSize`, even none, and still carry a
+        token. A template is in no other list of pages, no search and no
+        live notice; it is read by its ID and found in the trash
+        (ADR-0436).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The templates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/cowork/pages:
     get:
       operationId: listCoworkPages
@@ -12669,7 +12706,9 @@ paths:
         checked by its kind (400 `cowork.property`); its own sheet starts
         with no properties and a table, a board and a calendar, and with
         `folder` a list before them (400 `cowork.folder` under a `parent` or
-        with another `kind`, ADR-0388). A page holds
+        with another `kind`, ADR-0388). With `templateOf` it saves a page as
+        a template, and with `fromTemplate` starts from one; nothing is made
+        under a template (400 `cowork.template`, ADR-0436). A page holds
         at most 5,000 children (409 `cowork.page_full`), nothing is made in
         the bots' memory here, and the organization's Cowork holds at most
         1 GiB (ADR-0356, ADR-0363).
@@ -12861,7 +12900,8 @@ paths:
         children with 409 `cowork.page_full`. The page keeps its built-in
         values and those whose property its new parent defines; the version
         before the move keeps the rest (ADR-0356, ADR-0363). A file page,
-        the bots' memory and what is under it, and the skills' page hold no
+        A template is moved under no page, and no page under one (400
+        `cowork.template`, ADR-0436). the bots' memory and what is under it, and the skills' page hold no
         folder: a move of a folder into one is refused with 400
         `cowork.folder`. A move whose
         `confirmed` no longer holds is refused with 409
@@ -26982,6 +27022,12 @@ components:
             The name `folder` had before ADR-0439. Answered with the value of
             `folder` and read where `folder` is absent; a sheet whose two
             differ is refused with 400 `cowork.folder`.
+        asTemplate:
+          type: boolean
+          readOnly: true
+          description: >-
+            The page is a template (ADR-0436). Said when the page is made; a
+            sheet write neither sets nor clears it.
     CoworkRun:
       type: object
       required: [bot, at, outcome]
@@ -27157,6 +27203,25 @@ components:
             The name `folder` had before ADR-0439, read where `folder` is
             absent; its refusal is `cowork.drawer`. A draft whose two differ
             is refused with 400 `cowork.folder`.
+        templateOf:
+          type: string
+          maxLength: 64
+          description: >-
+            The ID of a page to save as a template: the new page is a top
+            template with that page's title, body and property definitions
+            and nothing else, shared with no one but the caller. Needs
+            read on that page; no other field is taken with it. A file
+            page, the bots' memory and the skills' page are refused with 400
+            `cowork.template`, and a registered bot with 403 (ADR-0436).
+        fromTemplate:
+          type: string
+          maxLength: 64
+          description: >-
+            The ID of a template to start from: the new page takes its
+            title, body and property definitions, under `parent` and after
+            `after`, and is no template. Needs read on the template; `kind`,
+            `title`, `body`, `properties` and `folder` are not taken with it
+            (400 `cowork.template`, ADR-0436).
     CoworkPageChange:
       type: object
       required: [version]

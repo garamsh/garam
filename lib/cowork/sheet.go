@@ -105,6 +105,9 @@ type Sheet struct {
 	//
 	// Deprecated: read [Sheet.Marked] and write [Sheet.SetMark].
 	Drawer *bool `json:"drawer,omitempty"`
+	// AsTemplate marks the page a template (ADR-0436). It is said when the
+	// page is made and no write after changes it: see [Sheet.Keep].
+	AsTemplate bool `json:"asTemplate,omitempty"`
 	// Own are the properties this page alone has, which its children
 	// do not. A write that leaves them out keeps them and an empty list
 	// takes them away: see [Sheet.Keep].
@@ -221,14 +224,15 @@ func MadeForOwn(was bool, cur *Sheet, next Sheet) bool {
 
 // Keep is s as written over cur: where s says nothing of the folder
 // mark or of the page's own properties, cur's stay, so that a writer
-// that does not know a field cannot clear it. A nil cur is a page
-// without a sheet.
+// that does not know a field cannot clear it. The template mark is cur's
+// whatever s says. A nil cur is a page without a sheet.
 func (s Sheet) Keep(cur *Sheet) Sheet {
 	mark := s.mark()
 	if mark == nil && cur != nil {
 		mark = cur.mark()
 	}
 	s.SetMark(mark)
+	s.AsTemplate = cur != nil && cur.AsTemplate
 	if cur == nil {
 		return s
 	}

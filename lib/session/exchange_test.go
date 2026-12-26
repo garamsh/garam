@@ -72,7 +72,7 @@ func TestExchangeForBot_ReportsTheEndpointsRefusalWithItsStatusAndCode(t *testin
 	var refused *session.ExchangeRefusal
 	require.ErrorAs(t, err, &refused, "the issuer takes no exchange without a scope")
 	assert.Equal(t, 400, refused.Status)
-	assert.Equal(t, "invalid_grant", refused.Code)
+	assert.Equal(t, "invalid_request", refused.Code)
 	assert.Empty(t, issuer.Exchanges)
 }
 

@@ -10627,7 +10627,7 @@ type TokenExchangeResponse struct {
 	ExpiresIn       int                                  `json:"expires_in"`
 	IssuedTokenType TokenExchangeResponseIssuedTokenType `json:"issued_token_type"`
 
-	// TokenType Always `Bearer`.
+	// TokenType `DPoP` for a token bound to a key by `cnf.jkt`, which a desktop's exchange for a bot answers (RFC 9449 §5), and `Bearer` for any other.
 	TokenType string `json:"token_type"`
 }
 

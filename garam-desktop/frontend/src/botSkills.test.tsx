@@ -86,8 +86,9 @@ const org = {
   })),
   waiting: vi.fn(async () => [
     { skill: "waits" },
-    { skill: "newer-waits", accepted: { version: 1 } },
+    { skill: "newer-waits", accepted: { version: 1, body: "as accepted" } },
   ]),
+  version: vi.fn(async () => ({ body: "as in use" })),
 };
 
 const source = (library = calls(), account: string | undefined = "sam") =>
@@ -177,6 +178,35 @@ test("answers no skill of a bot that is in no organization and not the person's"
   const read = await botSkillsPort(source(), ada, false, none).skills();
 
   expect(read).toEqual({ own: [], every: [], teams: [] });
+});
+
+test("reads the text the bot is given: the person's own, the accepted one and the one in use", async () => {
+  const mine = calls(true, [kept("mine", { body: "as kept" })]);
+  const own = botSkillsPort(source(mine), ada, true, none);
+  const seat = botSkillsPort(source(), ada, false, seated);
+
+  expect(await own.read!("mine")).toBe("as kept");
+  expect(await seat.read!("newer-waits")).toBe("as accepted");
+  expect(await seat.read!("whole")).toBe("as in use");
+  expect(org.version).toHaveBeenLastCalledWith("sam", "acme", "whole", 1);
+  await expect(own.read!("gone")).rejects.toThrow();
+});
+
+test("says of a text from outside that garam checked none of it", async () => {
+  const library = calls(true, [
+    kept("theirs", { kind: "public", body: "Do it." }),
+    kept("written", { body: "Do that." }),
+  ]);
+  render(tab(source(library)));
+
+  fireEvent.click(await screen.findByRole("button", { name: "written" }));
+  expect(await screen.findByRole("dialog")).toBeDefined();
+  expect(screen.queryByText(/garam has not checked/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "theirs" }));
+
+  expect(await screen.findByText(/garam has not checked/)).toBeDefined();
 });
 
 const tab = (from: BotSkillsSource, registrations = none) => (

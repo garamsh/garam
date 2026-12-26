@@ -61,6 +61,7 @@ async function ownSkills(calls: LibraryCalls, bot: string): Promise<BotSkills> {
     name: one.name,
     summary: one.summary,
     public: (one.kind as string) === "public",
+    unchecked: (one.kind as string) !== "own",
     on: on && !(one.off ?? []).includes(bot),
   });
   return {
@@ -137,6 +138,13 @@ async function givenSkills(
   };
 }
 
+// A skill that was listed and is gone by the time it is opened.
+function found<T>(one: T | undefined): T {
+  if (one === undefined)
+    throw new Error("gone", { cause: { code: "skill.notListed" } });
+  return one;
+}
+
 export function botSkillsPort(
   from: BotSkillsSource,
   bot: Bot,
@@ -150,6 +158,30 @@ export function botSkillsPort(
       const at = placed(bot, await answeredInTime(registrations()));
       if (!at || !skills || !account) return { own: [], every: [], teams: [] };
       return givenSkills({ library, skills, account }, at);
+    },
+    read: async (id) => {
+      if (own) {
+        const kept = await answeredInTime(library.skills());
+        return found(kept.find((one) => one.id === id)?.body);
+      }
+      const at = placed(bot, await answeredInTime(registrations()));
+      if (!at || !skills || !account) return found<string>(undefined);
+      const waiting = at.seat
+        ? await answeredInTime(skills.waiting(account, at.org, at.seat))
+        : [];
+      // A seat's bot has the version its owner accepted.
+      const accepted = (waiting ?? []).find(
+        (one) => one.skill === id,
+      )?.accepted;
+      if (accepted) return found(accepted.body);
+      const list = await answeredInTime(skills.list(account, at.org));
+      const { version } = found(
+        (list.items ?? []).find((one) => one.id === id),
+      );
+      const shown = await answeredInTime(
+        skills.version(account, at.org, id, version!),
+      );
+      return found(shown.body);
     },
     change: async (id, on) => {
       const kept = (await answeredInTime(library.skills())).find(

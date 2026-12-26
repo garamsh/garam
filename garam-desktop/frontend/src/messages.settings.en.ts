@@ -448,6 +448,8 @@ export const settingsEn = {
   "skills.otherTeams": "Other teams",
   "skills.noTeam": "No team gets it",
   "skills.unknownTeam": "A missing team",
+  "skills.unreadable": "Could not be read",
+  "skills.apply.unread": "The version in use could not be read",
   "skills.switch": "Use {name}",
   "skills.open": "Open the page",
   "skills.notApplied": "No bot uses it yet",

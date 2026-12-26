@@ -54,6 +54,8 @@ export function SkillList({
   const failure = read.failure ?? teams.failure;
   const row = (skill: Skill) => {
     const target = words(skill.target);
+    // No name: the version in use could not be read.
+    const name = skill.name || t("skills.unreadable");
     return (
       <li key={skill.id}>
         <SettingsRow
@@ -72,7 +74,7 @@ export function SkillList({
                 onClick={() => show(skill.id)}
                 className="min-w-0 text-left wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
               >
-                {skill.name}
+                {name}
               </button>
               {skill.changed && <Changed />}
             </>
@@ -94,7 +96,7 @@ export function SkillList({
           {may && skill.version !== undefined && (
             <span className="relative flex">
               <SettingsSwitch
-                label={t("skills.switch", { name: skill.name })}
+                label={t("skills.switch", { name })}
                 checked={skill.on}
                 disabled={flip.busy}
                 onChange={(on) => flip.run(skill, on)}

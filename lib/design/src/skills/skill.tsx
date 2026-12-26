@@ -75,6 +75,8 @@ export function SkillPage({
       </SettingsButton>
     </div>
   );
+  // No name: the version in use could not be read.
+  const title = skill ? skill.name || t("skills.unreadable") : "";
   const crumbs = (
     <Breadcrumb className="mb-3.5">
       <BreadcrumbList>
@@ -92,7 +94,7 @@ export function SkillPage({
             <BreadcrumbSeparator />
             <BreadcrumbItem>
               <BreadcrumbPage className="text-muted-foreground wrap-anywhere">
-                {skill.name}
+                {title}
               </BreadcrumbPage>
             </BreadcrumbItem>
           </>
@@ -139,7 +141,7 @@ export function SkillPage({
     <div className="mx-auto w-full max-w-220">
       {crumbs}
       <SettingsPage
-        title={skill.name}
+        title={title}
         action={
           <div className="flex items-center gap-3">
             {skill.page === "here" && draft && (
@@ -149,7 +151,7 @@ export function SkillPage({
             )}
             {may && applied && (
               <SettingsSwitch
-                label={t("skills.switch", { name: skill.name })}
+                label={t("skills.switch", { name: title })}
                 checked={skill.on}
                 disabled={flip.busy}
                 onChange={(on) => flip.run(skill, on)}
@@ -369,7 +371,7 @@ export function SkillPage({
       )}
       {open === "delete" && (
         <SkillDialog
-          title={t("skills.delete.title", { name: skill.name })}
+          title={t("skills.delete.title", { name: title })}
           action={t("skills.delete")}
           destroys
           complete

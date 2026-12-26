@@ -448,6 +448,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "skills.otherTeams": "다른 팀",
   "skills.noTeam": "받는 팀 없음",
   "skills.unknownTeam": "없는 팀",
+  "skills.unreadable": "읽지 못함",
+  "skills.apply.unread": "지금 쓰는 판은 읽지 못함",
   "skills.switch": "{name} 쓰기",
   "skills.open": "페이지 열기",
   "skills.notApplied": "아직 봇이 쓰지 않습니다",

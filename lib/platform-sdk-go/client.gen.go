@@ -4068,7 +4068,7 @@ type BotEventPage struct {
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
-// BotHosts The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. A list sent takes the place of the one before. Absent from a garam that has no such setting.
+// BotHosts The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. `listed` covers every address a bot reaches: a screen target keeps the hosts that are here alone, a tool or service on a server whose host is neither here nor garam's own is left out of what the cluster is given, and a declaration naming one is refused. A list sent takes the place of the one before. Absent from a garam that has no such setting.
 //
 // Example: ["github.com","registry.npmjs.org"]
 type BotHosts = []string
@@ -9597,7 +9597,7 @@ type OrgSkillVersion struct {
 
 // Organization defines model for Organization.
 type Organization struct {
-	// BotHosts The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. A list sent takes the place of the one before. Absent from a garam that has no such setting.
+	// BotHosts The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. `listed` covers every address a bot reaches: a screen target keeps the hosts that are here alone, a tool or service on a server whose host is neither here nor garam's own is left out of what the cluster is given, and a declaration naming one is refused. A list sent takes the place of the one before. Absent from a garam that has no such setting.
 	//
 	// Example: ["github.com","registry.npmjs.org"]
 	BotHosts *BotHosts `json:"botHosts,omitempty"`
@@ -9631,7 +9631,7 @@ type OrganizationPage struct {
 
 // OrganizationPatch defines model for OrganizationPatch.
 type OrganizationPatch struct {
-	// BotHosts The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. A list sent takes the place of the one before. Absent from a garam that has no such setting.
+	// BotHosts The hosts the organization's bots reach while `botInternet` is `listed`, each a DNS name in the form of a Bot's `permissions.egress`. A bot that names hosts of its own reaches those of them that are here, and one that names none reaches them all. Empty under `listed`, no bot reaches any. `listed` covers every address a bot reaches: a screen target keeps the hosts that are here alone, a tool or service on a server whose host is neither here nor garam's own is left out of what the cluster is given, and a declaration naming one is refused. A list sent takes the place of the one before. Absent from a garam that has no such setting.
 	//
 	// Example: ["github.com","registry.npmjs.org"]
 	BotHosts *BotHosts `json:"botHosts,omitempty"`

@@ -1149,6 +1149,7 @@ func TestProvider_AConsoleLoginBesideTheUsualOneIsNoneASignInLeft(t *testing.T) 
 	require.NoError(t, os.MkdirAll(filepath.Join(folder, "credentials"), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(folder, "credentials", "default.json"), nil, 0o000))
 	assert.True(t, p.ConsoleLogin(ClaudeHarness, DefaultAccount))
-	require.NoError(t, os.WriteFile(filepath.Join(folder, ".credentials.json"), nil, 0o000))
+	require.NoError(t, os.MkdirAll(filepath.Join(folder, "login"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(folder, "login", ".credentials.json"), nil, 0o000))
 	assert.False(t, p.ConsoleLogin(ClaudeHarness, DefaultAccount))
 }

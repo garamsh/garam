@@ -1,9 +1,9 @@
 import { BOT_STATUS } from "@garam/design/lib/bot-status";
 import { useHeld } from "@garam/design/hooks/use-held";
 import { Button } from "@garam/design/ui/button";
-import { BotIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { EmptyPane } from "@garam/design/components/empty-pane";
 import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile, ClusterProfile, RegistrationProfile } from "./BotProfile";
 import { OfferForm, RegistrationCard, stateWord } from "./BotRegistration";
@@ -11,7 +11,6 @@ import { type BotRow, BotTable } from "./BotTable";
 import { BotUsage } from "./BotUsage";
 import { availabilityState, type PlacedState, TONE_DOT } from "./placedState";
 import { Dot } from "./Dot";
-import { EmptyPane } from "./EmptyPane";
 import { useFormat, useT } from "./i18n";
 import { RowsLoading } from "./Loading";
 import { BringSeat, runsElsewhere } from "./SeatBring";
@@ -363,10 +362,7 @@ function Bots({
         {reading ? (
           <RowsLoading />
         ) : (
-          !failure &&
-          !placed.failure && (
-            <EmptyPane icon={BotIcon} line={t("orgBots.none")} />
-          )
+          !failure && !placed.failure && <EmptyPane line={t("orgBots.none")} />
         )}
       </div>
     );

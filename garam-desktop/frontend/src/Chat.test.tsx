@@ -2247,13 +2247,8 @@ test("offers to read the chats again where none could be read", async () => {
 });
 
 test("narrows the chats to one organization, and back", async () => {
-  acmeChats({
-    orgChats: async () => ({
-      chats: [clusterChat],
-      orgs: [{ org: "acme", name: "Acme", state: "read" }],
-    }),
-  });
-  const list = await rowsOf(2);
+  acmeAndGlobex();
+  const list = await rowsOf(3);
 
   fireEvent.pointerDown(
     screen.getByRole("button", { name: "All organizations" }),
@@ -2272,7 +2267,16 @@ test("narrows the chats to one organization, and back", async () => {
     await screen.findByRole("menuitemradio", { name: /All organizations/ }),
   );
 
-  expect(list.children).toHaveLength(2);
+  expect(list.children).toHaveLength(3);
+});
+
+test("offers no organization where the chats are of one alone", async () => {
+  acmeChats({ orgChats: async () => acmeRead });
+  await rowsOf(2);
+
+  expect(
+    screen.queryByRole("button", { name: "All organizations" }),
+  ).toBeNull();
 });
 
 test("offers no organization where the chats are all this PC's", async () => {
@@ -2312,6 +2316,49 @@ const acmeRead = {
   chats: [clusterChat],
   orgs: [{ org: "acme", name: "Acme", state: "read" }],
 };
+
+// The filter is offered between two organizations.
+const globexBot = {
+  ...placed,
+  grn: "grn:globex/iam/bot/dx",
+  org: "globex",
+  name: "Dex",
+};
+const twoOrgs = {
+  organizations: [
+    { id: "acme", name: "Acme" },
+    { id: "globex", name: "Globex" },
+  ],
+  chatBots: async (org: string) => (org === "acme" ? [placed] : [globexBot]),
+  orgChats: async () => ({
+    chats: [
+      clusterChat,
+      { ...clusterChat, org: "globex", with: globexBot.grn, unread: 0 },
+    ],
+    orgs: [
+      { org: "acme", name: "Acme", state: "read" },
+      { org: "globex", name: "Globex", state: "read" },
+    ],
+  }),
+};
+
+const acmeAndGlobex = (over: Partial<Core> = {}) =>
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      organizations={twoOrgs.organizations}
+      core={hubOf({
+        conversations: said("ada"),
+        chatBots: twoOrgs.chatBots,
+        orgChats: twoOrgs.orgChats,
+        ...over,
+      })}
+    />,
+  );
 
 const onlyAcme = async () => {
   fireEvent.pointerDown(
@@ -2363,12 +2410,11 @@ test("draws a bot that pauses after its task as still working", async () => {
 });
 
 test("marks the organization choice where a chat it leaves out has unread", async () => {
-  acmeChats({
-    orgChats: async () => acmeRead,
+  acmeAndGlobex({
     conversations: async () =>
       (await said("ada")("owner")).map((one) => ({ ...one, unread: 2 })),
   });
-  await rowsOf(2);
+  await rowsOf(3);
   const choice = () => screen.getByRole("button", { name: /^Acme|^All org/ });
   expect(choice().querySelector("[data-slot=unread-dot]")).toBeNull();
 
@@ -2381,8 +2427,8 @@ test("marks the organization choice where a chat it leaves out has unread", asyn
 test("lists every organization again when a chat outside the choice is asked for", async () => {
   const core = hubOf({
     conversations: said("ada"),
-    chatBots: async () => [placed],
-    orgChats: async () => acmeRead,
+    chatBots: twoOrgs.chatBots,
+    orgChats: twoOrgs.orgChats,
   });
   const chat = (opened?: { participant: string; message: string }) => (
     <Chat
@@ -2391,19 +2437,19 @@ test("lists every organization again when a chat outside the choice is asked for
       profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
-      organizations={[{ id: "acme", name: "Acme" }]}
+      organizations={twoOrgs.organizations}
       opened={opened}
       core={core}
     />
   );
   const { rerender } = render(chat());
-  await rowsOf(2);
+  await rowsOf(3);
   await onlyAcme();
   await rowsOf(1);
 
   rerender(chat({ participant: "ada", message: "" }));
 
-  await rowsOf(2);
+  await rowsOf(3);
   expect(
     screen.getByRole("button", { name: "All organizations" }),
   ).toBeDefined();
@@ -2639,4 +2685,36 @@ test("offers what to say next after the last answer, and Tab puts it in the box 
 
   expect(box.value).toBe("run the tests");
   expect(send).not.toHaveBeenCalled();
+});
+
+test("puts a bot's files under its words, over the time and the actions", async () => {
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({
+        participants: async () => [ada, owner],
+        conversation: async () => [
+          entry({
+            id: "2",
+            sender: "ada",
+            recipient: "owner",
+            body: "Here it is",
+            files: [{ name: "rows.csv" }] as never,
+          }),
+        ],
+      })}
+      opened={{ participant: "ada", message: "" }}
+    />,
+  );
+
+  const file = await screen.findByRole("button", { name: "rows.csv" });
+  const sent = document.querySelector("time")!;
+
+  expect(
+    file.compareDocumentPosition(sent) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
 });

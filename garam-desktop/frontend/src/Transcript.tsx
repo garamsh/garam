@@ -121,6 +121,29 @@ export function Transcript({
     const lost = entry.task === "failed" && entry.reason === "signInLost";
     const spent = entry.task === "failed" && entry.reason === "balanceEmpty";
     const under = below?.(entry);
+    // A bot's files stand with its words, over the time and the
+    // actions; the reader's own stay under the bubble.
+    const files = entry.files && entry.files.length > 0 && (
+      <ul aria-label={t("transcript.files")} className="flex flex-wrap gap-1.5">
+        {entry.files.map((file, index) => (
+          <li key={`${file.name}/${index}`} className="max-w-48">
+            {download ? (
+              <button
+                type="button"
+                className="block max-w-full truncate rounded-md bg-muted px-2 py-0.5 text-xs outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11"
+                onClick={() => download(entry.id, index)}
+              >
+                {file.name}
+              </button>
+            ) : (
+              <span className="block truncate rounded-md bg-muted px-2 py-0.5 text-xs">
+                {file.name}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    );
     return {
       id: entry.id,
       mine: !theirs,
@@ -134,37 +157,22 @@ export function Transcript({
         sent.toDateString() === today
           ? t("transcript.today")
           : format.date(entry.sentAt, { month: "short", day: "numeric" }),
-      body: <Markdown text={entry.body} />,
+      body:
+        theirs && files ? (
+          <div className="flex flex-col gap-2">
+            <Markdown text={entry.body} />
+            {files}
+          </div>
+        ) : (
+          <Markdown text={entry.body} />
+        ),
       quote: quoted(entry),
       current: entry.id === marked,
       above: above?.(entry),
       menu: task?.menu,
       under: (
         <>
-          {entry.files && entry.files.length > 0 && (
-            <ul
-              aria-label={t("transcript.files")}
-              className="flex flex-wrap gap-1.5"
-            >
-              {entry.files.map((file, index) => (
-                <li key={`${file.name}/${index}`} className="max-w-48">
-                  {download ? (
-                    <button
-                      type="button"
-                      className="block max-w-full truncate rounded-md bg-muted px-2 py-0.5 text-xs outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11"
-                      onClick={() => download(entry.id, index)}
-                    >
-                      {file.name}
-                    </button>
-                  ) : (
-                    <span className="block truncate rounded-md bg-muted px-2 py-0.5 text-xs">
-                      {file.name}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+          {!theirs && files}
           {lost && (
             <span className="text-xs text-muted-foreground">
               {t("transcript.signInLost")}

@@ -1314,7 +1314,7 @@ function InboxOf({
                 <button
                   type="button"
                   onClick={() => chooseBox(OWNER)}
-                  className="shrink-0 font-semibold text-primary hover:underline"
+                  className="shrink-0 font-semibold text-brand hover:underline"
                 >
                   {t("inbox.backToYours")}
                 </button>

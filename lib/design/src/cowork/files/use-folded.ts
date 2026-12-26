@@ -5,7 +5,8 @@ const FOLDED = "garam:folded-files";
 const folded = (): string[] => {
   try {
     const kept: unknown = JSON.parse(localStorage.getItem(FOLDED) ?? "[]");
-    return Array.isArray(kept) ? (kept as string[]) : [];
+    if (!Array.isArray(kept)) return [];
+    return kept.filter((id): id is string => typeof id === "string");
   } catch {
     return [];
   }

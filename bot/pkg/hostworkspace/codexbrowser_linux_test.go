@@ -120,6 +120,7 @@ func TestEngines_CodexIsSignedInByTheBrowserComingBackToThisPC(t *testing.T) {
 	engines, address, with, ended := browserSignIn(t, codexReturn)
 	run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, with)
 	require.NoError(t, err)
+	t.Cleanup(run.End)
 	device := signsIn(t, run)
 	assert.Empty(t, device.UserCode())
 	assert.Contains(t, device.URL(), "auth.openai.com/oauth/authorize")
@@ -163,6 +164,7 @@ func TestEngines_CodexShowsACodeWhereTheBrowserCannotComeBack(t *testing.T) {
 			}
 			run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, with)
 			require.NoError(t, err)
+			t.Cleanup(run.End)
 			device := signsIn(t, run)
 			assert.Equal(t, "ABCD-1234", device.UserCode())
 			require.NoError(t, device.Wait(func() {}))

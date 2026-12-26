@@ -211,7 +211,6 @@ This is the whole decision, garam-server's part included.
     | The secret, once | 지금만 보입니다 | Shown only now |
     | A new secret | 비밀 값 바꾸기 | Replace secret |
     | Asked before it | 지금 쓰는 비밀 값은 바로 끊깁니다. | The current secret stops working at once. |
-    | Under a request that was cut | 요청이 길어 앞부분만 봇에게 전했습니다. | The request was long, so the bot got only its beginning. |
 
 ## Consequences
 

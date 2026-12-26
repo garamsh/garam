@@ -257,7 +257,8 @@ open with its address and its secret. The secret is held by that screen
 alone, so once it is left a secret is only replaced, which is asked first.
 In the chat the request is folded under the instruction as plain text,
 such a message has no Send again, and a failed one says its reason. A
-request that was cut says so under it.
+request that was cut says so under it: "요청이 길어 앞부분만 봇에게
+전했습니다." / "The request was long, so the bot got only its beginning."
 
 Inbox is the list beside what is opened from it, under two tabs, Tasks
 and Notifications. Tasks holds the personal space's and the

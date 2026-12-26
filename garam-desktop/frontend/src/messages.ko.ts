@@ -113,6 +113,8 @@ export const ko: Record<Word, string> = {
   "transcript.signInLost": "로그인이 끊겨 멈췄어요",
   "transcript.balanceEmpty":
     "이 키의 잔액이 부족해요. 충전한 뒤 다시 보내 주세요.",
+  "transcript.keyLimit":
+    "이 봇이 쓰는 키의 하루 한도를 다 써서 답하지 못했어요",
   "transcript.keysUnread": "아직 키를 읽지 못해 기다리고 있어요",
   "transcript.keyNotFound": "저장한 키를 찾지 못해 기다리고 있어요",
   "transcript.keyNotUsable": "지금 이 봇이 쓸 수 없는 키라서 기다리고 있어요",

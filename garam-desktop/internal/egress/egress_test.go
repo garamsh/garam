@@ -273,7 +273,7 @@ func TestUsage_ReadsTheModelRecordsOfGaramsSecretsAndForgets(t *testing.T) {
 	minute := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	ref := egressapi.SecretRef{Caller: egress.Caller, Name: "g1"}
 	c.records = egressapi.Records{Epoch: "e1", Records: []egressapi.Record{
-		{Seq: 4, LLMUsage: &egressapi.LLMUsage{Workspace: "w", Secret: ref, Model: "m", Minute: minute, Requests: 2, InputTokens: 10, OutputTokens: 5}},
+		{Seq: 4, LLMUsage: &egressapi.LLMUsage{Workspace: "w", Secret: ref, Model: "m", Minute: minute, Requests: 2, InputTokens: 10, OutputTokens: 5, UnreadRequests: 1}},
 		{Seq: 6, SecretUse: &egressapi.SecretUse{Workspace: "w", Secret: ref, Host: "api.github.com", Minute: minute, Count: 1}},
 		{Seq: 7, LLMUsage: &egressapi.LLMUsage{Workspace: "w", Secret: egressapi.SecretRef{Caller: "other", Name: "g1"}, Model: "m", Requests: 9}},
 	}}
@@ -286,7 +286,7 @@ func TestUsage_ReadsTheModelRecordsOfGaramsSecretsAndForgets(t *testing.T) {
 	assert.Equal(t, int64(7), page.Through)
 	assert.True(t, page.More)
 	assert.Equal(t, []secret.UsageEvent{
-		{Workspace: "w", At: minute, Binding: "g1", Model: "m", Requests: 2, InputTokens: 10, OutputTokens: 5},
+		{Workspace: "w", At: minute, Binding: "g1", Model: "m", Requests: 2, InputTokens: 10, OutputTokens: 5, UnreadRequests: 1},
 	}, page.Events)
 	require.NoError(t, g.Forget(t.Context(), dir, page.Epoch, page.Through))
 	assert.Equal(t, "e1@7", c.forgot)

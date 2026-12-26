@@ -25,17 +25,19 @@ import (
 // alone sees, and names the gateway's program there.
 const envNetwork = "GARAM_TEST_OWN_NETWORK"
 
-// ownNetwork is a network where 10.9.0.0/24 answers and is none of the
-// host's own addresses, and names is its hosts file.
-const ownNetwork = `ip link set lo up && ip route add local 10.9.0.0/24 dev lo && mount --bind "$1" /etc/hosts &&
+// ownNetwork is a network where 10.9.0.0/24 and 198.18.0.0/24 answer and
+// are none of the host's own addresses, and names is its hosts file.
+const ownNetwork = `ip link set lo up && ip route add local 10.9.0.0/24 dev lo && ip route add local 198.18.0.0/24 dev lo && mount --bind "$1" /etc/hosts &&
 	exec "$2" -test.run='^TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt$' -test.v`
 
 const names = `10.9.0.5 written.example standard.example under.wild.example service.example connection.example other.example
 127.0.0.1 loop.example
+198.18.0.5 vpn.wild.example vpn.connection.example vpn.unnamed.example
 `
 
 // The gateway reaches a private address for a site the owner named
-// exactly, and for nothing else that resolves to one.
+// exactly, and for nothing else that resolves to one. An address a VPN
+// answers instead of a public one is reached for any name the bot has.
 func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 	program := os.Getenv(envNetwork)
 	if program == "" {
@@ -54,7 +56,7 @@ func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 		return
 	}
 	var reached atomic.Int32
-	for _, at := range []string{"10.9.0.5:443", "10.9.0.5:8443", "127.0.0.1:8443"} {
+	for _, at := range []string{"10.9.0.5:443", "10.9.0.5:8443", "127.0.0.1:8443", "198.18.0.5:8443"} {
 		l, err := net.Listen("tcp", at)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = l.Close() })
@@ -74,7 +76,7 @@ func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 	g := egress.New(dir)
 	require.NoError(t, g.SetApps(t.Context(), []egress.App{
 		{Bot: "ann", Registration: "R", Organization: "acme", Connection: "codehub", Hosts: []string{"service.example:8443"}, OwnersHosts: true},
-		{Bot: "ann", Registration: "R", Organization: "acme", Connection: "mail", Hosts: []string{"connection.example:8443"}},
+		{Bot: "ann", Registration: "R", Organization: "acme", Connection: "mail", Hosts: []string{"connection.example:8443", "vpn.connection.example:8443"}},
 	}))
 	setAll(t, g, []secret.Copy{
 		httpSecret("written", "ann", "written.example:8443", "standard.example"),
@@ -101,6 +103,10 @@ func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 		"under.wild.example:8443": false,
 		"connection.example:8443": false,
 		"loop.example:8443":       false,
+
+		"vpn.wild.example:8443":       true,
+		"vpn.connection.example:8443": true,
+		"vpn.unnamed.example:8443":    false,
 	} {
 		assert.Equal(t, want, goes("ann", site), site)
 	}

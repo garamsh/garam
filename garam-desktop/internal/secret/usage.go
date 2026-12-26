@@ -26,12 +26,15 @@ type UsageEvent struct {
 	Binding   string
 	Model     string
 	// Requests, InputTokens, OutputTokens and Refused are what the
-	// binding used of the model in the record's minute: the requests
-	// sent, the tokens in and out, and the requests the gateway refused.
-	Requests     int64
-	InputTokens  int64
-	OutputTokens int64
-	Refused      int64
+	// binding used of the model in the record's minute: the requests sent
+	// that run a model, the tokens in and out, and the requests the gateway
+	// refused. UnreadRequests are those of Requests whose tokens the
+	// gateway could not read, so that the tokens are at least what is said.
+	Requests       int64
+	InputTokens    int64
+	OutputTokens   int64
+	Refused        int64
+	UnreadRequests int64
 }
 
 // ModelUsage is what a bot used of one model through one model key, as
@@ -43,6 +46,9 @@ type ModelUsage struct {
 	InputTokens  int64  `json:"inputTokens"`
 	OutputTokens int64  `json:"outputTokens"`
 	Refused      int64  `json:"refused"`
+	// UnreadRequests are those of Requests whose tokens are not among the
+	// tokens, since the gateway could not read them.
+	UnreadRequests int64 `json:"unreadRequests"`
 	// Since is the time of the oldest event counted.
 	Since time.Time `json:"since"`
 }
@@ -76,6 +82,12 @@ type UsageStore interface {
 // dayOf is the day by UTC that at is in, which a limit of a day begins
 // anew with.
 func dayOf(at time.Time) string { return at.UTC().Format(time.DateOnly) }
+
+// dayEnd is when the day by UTC that at is in ends.
+func dayEnd(at time.Time) time.Time {
+	y, m, d := at.UTC().Date()
+	return time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC)
+}
 
 // Ledger counts the model usage the gateway's LLM listener recorded for
 // each binding. The app reads the gateway's records into it and has the
@@ -138,6 +150,7 @@ func (l *Ledger) add(e UsageEvent) {
 	u.InputTokens += max(e.InputTokens, 0)
 	u.OutputTokens += max(e.OutputTokens, 0)
 	u.Refused += max(e.Refused, 0)
+	u.UnreadRequests += max(e.UnreadRequests, 0)
 }
 
 // Counted answers up to where the records of the gateway of epoch are
@@ -203,19 +216,20 @@ func (s *service) eachDayLimit(ctx context.Context, each func(k Secret, bot stri
 }
 
 // spentUses are the uses of a model key whose bot used up the tokens
-// its owner lets it use of the key today.
-func (s *service) spentUses(ctx context.Context) (map[use]bool, error) {
-	spent := map[use]bool{}
+// its owner lets it use of the key today, with when the day ends.
+func (s *service) spentUses(ctx context.Context) (map[use]time.Time, error) {
+	spent := map[use]time.Time{}
 	if s.usage == nil {
 		return spent, nil
 	}
-	used, err := s.usage.store.UsedOn(ctx, dayOf(s.now()))
+	now := s.now()
+	used, err := s.usage.store.UsedOn(ctx, dayOf(now))
 	if err != nil || len(used) == 0 {
 		return spent, err
 	}
 	err = s.eachDayLimit(ctx, func(k Secret, bot string) {
 		if used[GatewayName(k.ID, bot)] >= int64(k.Limits.TokensPerDay) {
-			spent[use{bot: bot, secret: k.ID}] = true
+			spent[use{bot: bot, secret: k.ID}] = dayEnd(now)
 		}
 	})
 	return spent, err

@@ -131,6 +131,29 @@ test("a spent balance is said for why a message failed", () => {
   expect(screen.queryByText(/답하지 못했습니다/)).toBeNull();
 });
 
+test("a key whose limit of the day is used up is said for why a message failed", () => {
+  korean(
+    <Transcript
+      entries={[
+        {
+          id: "1",
+          sender: "me",
+          recipient: "b",
+          body: "hi",
+          task: "failed",
+          reason: "keyLimit",
+        } as never,
+      ]}
+      left="b"
+      names={(id) => (id === "b" ? "Ada" : "나")}
+    />,
+  );
+  expect(
+    screen.getByText("이 봇이 쓰는 키의 하루 한도를 다 써서 답하지 못했어요"),
+  ).toBeTruthy();
+  expect(screen.queryByText(/이 메시지에 답하지/)).toBeNull();
+});
+
 test("a request for a grant is in Korean", () => {
   korean(
     <GrantAsk

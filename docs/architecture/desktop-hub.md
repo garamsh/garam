@@ -450,6 +450,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   too
   ([ADR-0442](./adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)
   decision 13).
+  The app starts the gateway with `--fake-ip-range 198.18.0.0/15`, since
+  a VPN or a proxy on a PC may answer names from that range instead of
+  their addresses. It is taken for a name the workspace has, and for no
+  other. A gateway of another release that still runs is given no
+  table: it may refuse one whole for a field it does not know.
   Each bot binds `secret.StandIn` to each copy, which the bot sends in
   place of the value, and its engine as its model key; a bot in the
   host sandbox or on mvmd gets each HTTP secret's stand-in in its
@@ -531,9 +536,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `True` cannot be used: the organization registers its routes and
   keys on its cluster, and no desktop route takes a key's value
   (ADR-0324, ADR-0341). Under each bot given a model key it shows, by
-  model, the requests, the tokens in and out and the requests refused
-  that the egress gateway recorded for that bot's binding, and since
-  when, as information that never counts toward a plan; a bot with no
+  model, the requests that run a model, the tokens in and out and the
+  requests refused that the egress gateway recorded for that bot's
+  binding, and since when, and how many requests' tokens the gateway
+  could not read, which are not in the count, as information that never counts toward a plan; a bot with no
   report shows nothing (ADR-0304). It says which bot used up the day's
   limit, and where the use could not be read, that the limit may not
   hold.
@@ -550,11 +556,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   records of an epoch are counted, so that none is counted twice.
 - The owner's limit of tokens a day is held against that count
   ([ADR-0444](./adr/0444-the-desktop-holds-a-model-keys-limit-of-a-day-itself-from-the-use-it-keeps-and-the-limit-of-requests-a-minute-goes.md)).
-  `secret.Service.HoldLimits`, after each read, leaves the key of a bot
-  that reached it out of the gateway's table, with the keyring locked
-  too, and puts it back once the day is over or the owner raised the
-  limit; a start gives a table without it. The bot's workspace and list
-  of model keys stay, so the daemon runs the bot on. That is a little
+  `secret.Service.HoldLimits`, after each read, pauses the key of a bot
+  that reached it in the gateway's table until the day ends, with the
+  keyring locked too, and takes the pause back once the owner raised the
+  limit; a start gives a table with it. The gateway answers a paused
+  key's requests 429 with why, and sends none on. The bot's workspace
+  and list of model keys stay, so the daemon runs the bot on. A message
+  whose task fails meanwhile, for no other reason that the daemon knows,
+  says in the chat that the key's limit of the day was used up. That is a little
   over two minutes after the limit is reached at the latest: the gateway
   gives the records of a minute once a minute, after it is over. A
   gateway without an app, two minutes at the most while the app is

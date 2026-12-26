@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -26,6 +27,11 @@ const Binary = "sluice"
 // garam package's holds the program and the app in one folder
 // (ADR-0395).
 const LibDir = "../lib/garam"
+
+// fakeIPs is the range a VPN or a proxy on a PC may answer names from
+// instead of their addresses. The gateway takes one for a name that its
+// table has.
+const fakeIPs = "198.18.0.0/15"
 
 // startTimeout bounds how long Run waits for a gateway it started to
 // answer on its control socket.
@@ -89,9 +95,15 @@ func (p *Process) Run(ctx context.Context) (done <-chan struct{}, err error) {
 		return nil, err
 	}
 	control := egresssocket.Control(p.dir)
+	// One that an app which was killed left behind may listen there still,
+	// of another release perhaps. It would answer until the new one listens,
+	// and be given the table.
+	if err := removeSocket(control); err != nil {
+		return nil, errorOf("remove an old socket of the gateway's", err)
+	}
 	cmd := exec.CommandContext(ctx, p.binary, //nolint:gosec // the app names the program and every argument
 		"--control", control, "--state", p.home, "--keys", filepath.Join(p.home, "keys"), "--create-key",
-		"--token-broker", "unix://"+egresssocket.TokenBroker(p.dir))
+		"--token-broker", "unix://"+egresssocket.TokenBroker(p.dir), "--fake-ip-range", fakeIPs)
 	cmd.Args[0] = Binary
 	cmd.Stdout = logWriter{log: p.log, stream: "stdout"}
 	cmd.Stderr = logWriter{log: p.log, stream: "stderr"}
@@ -125,6 +137,18 @@ func (p *Process) Run(ctx context.Context) (done <-chan struct{}, err error) {
 		case <-tick.C:
 		}
 	}
+}
+
+// removeSocket removes the socket at path, and nothing that is none.
+func removeSocket(path string) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && info.Mode().Type() != fs.ModeSocket {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return os.Remove(path)
 }
 
 // Keep runs the gateway until ctx ends, and starts it again when it

@@ -797,6 +797,8 @@ function UsageList({ bot, usage }: { bot: string; usage: ModelUsage[] }) {
             refused: n(u.refused),
             since: format.date(u.since),
           })}
+          {u.unreadRequests > 0 &&
+            ` ${t("secrets.usageMissing", { requests: n(u.unreadRequests) })}`}
         </li>
       ))}
     </ul>

@@ -77,8 +77,17 @@ func (h *limited) uses(bot, model string, tokens int64) {
 
 // has says whether the gateway puts the key in for bot.
 func (h *limited) has(bot string) bool {
-	_, has := h.gateway.held[secret.GatewayName(h.key.ID, bot)]
-	return has
+	k, has := h.gateway.held[secret.GatewayName(h.key.ID, bot)]
+	require.True(h.t, has, "the gateway knows the key, and answers why it puts it in for no request")
+	return k.paused.IsZero()
+}
+
+// dayAfter is when the day of noon ends.
+var dayAfter = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+
+// until is when the gateway puts the key in for bot again.
+func (h *limited) until(bot string) time.Time {
+	return h.gateway.held[secret.GatewayName(h.key.ID, bot)].paused
 }
 
 func (h *limited) spent() map[string]bool {
@@ -92,8 +101,8 @@ func TestLedger_SumsEachBindingsUsageByModel(t *testing.T) {
 	_, _, repository := restartable(t)
 	l := secret.NewLedger(repository.(secret.UsageStore))
 	require.NoError(t, l.Count(t.Context(), "e", 7, []secret.UsageEvent{
-		{Binding: "b1", Model: "claude-opus", At: noon, Requests: 2, InputTokens: 100, OutputTokens: 40},
-		{Binding: "b1", Model: "claude-opus", At: noon.Add(-time.Hour), Requests: 1, InputTokens: 10, OutputTokens: 4, Refused: 1},
+		{Binding: "b1", Model: "claude-opus", At: noon, Requests: 2, InputTokens: 100, OutputTokens: 40, UnreadRequests: 1},
+		{Binding: "b1", Model: "claude-opus", At: noon.Add(-time.Hour), Requests: 1, InputTokens: 10, OutputTokens: 4, Refused: 1, UnreadRequests: 1},
 		{Binding: "b1", Model: "claude-haiku", At: noon, Requests: 5},
 		{Binding: "b2", Model: "claude-opus", At: noon, Requests: 7},
 		{Binding: "", Model: "claude-opus", Requests: 9},
@@ -101,7 +110,7 @@ func TestLedger_SumsEachBindingsUsageByModel(t *testing.T) {
 	}))
 	assert.Equal(t, []secret.ModelUsage{
 		{Model: "claude-haiku", Requests: 5, Since: noon},
-		{Model: "claude-opus", Requests: 3, InputTokens: 110, OutputTokens: 44, Refused: 1, Since: noon.Add(-time.Hour)},
+		{Model: "claude-opus", Requests: 3, InputTokens: 110, OutputTokens: 44, Refused: 1, UnreadRequests: 2, Since: noon.Add(-time.Hour)},
 	}, l.Of("b1"))
 	assert.Equal(t, []secret.ModelUsage{}, l.Of("b3"), "a binding no event named has no usage")
 }
@@ -127,7 +136,7 @@ func TestList_ShowsEachBotsModelUsageOfAModelKey(t *testing.T) {
 	assert.Equal(t, []secret.Use{{Bot: "ann"}}, byID[http.ID].Uses, "an HTTP secret carries no model usage")
 }
 
-func TestHoldLimits_TakesTheKeyFromABotThatUsedUpItsDay(t *testing.T) {
+func TestHoldLimits_PausesTheKeyOfABotThatUsedUpItsDay(t *testing.T) {
 	h := newLimited(t)
 	h.uses("ann", "claude-opus", 600)
 	assert.True(t, h.has("ann"))
@@ -135,6 +144,7 @@ func TestHoldLimits_TakesTheKeyFromABotThatUsedUpItsDay(t *testing.T) {
 
 	h.uses("ann", "claude-haiku", 400)
 	assert.False(t, h.has("ann"), "the models count together")
+	assert.Equal(t, dayAfter, h.until("ann"))
 	assert.True(t, h.has("bob"), "each bot has a day of its own")
 	assert.Equal(t, map[string]bool{"ann": true}, h.spent())
 
@@ -162,7 +172,7 @@ func TestChange_OfALimitHoldsAgainstWhatWasUsedToday(t *testing.T) {
 	}
 }
 
-// An app that starts again gives its first table without the key.
+// An app that starts again gives its first table with the key paused.
 func TestSyncGateway_HoldsALimitThatWasUsedUpBeforeTheAppStarted(t *testing.T) {
 	h := newLimited(t)
 	h.uses("ann", "claude-opus", 1000)
@@ -172,8 +182,8 @@ func TestSyncGateway_HoldsALimitThatWasUsedUpBeforeTheAppStarted(t *testing.T) {
 	assert.False(t, h.has("ann"))
 }
 
-// Taking a key out reads no value, so a locked keyring leaves none in.
-func TestHoldLimits_WithALockedKeyringTakesTheKeyOut(t *testing.T) {
+// Pausing a key reads no value, so a locked keyring leaves none in.
+func TestHoldLimits_WithALockedKeyringPausesTheKey(t *testing.T) {
 	h := newLimited(t)
 	require.True(t, h.has("ann"))
 	h.keyring.locked = true
@@ -182,7 +192,24 @@ func TestHoldLimits_WithALockedKeyringTakesTheKeyOut(t *testing.T) {
 	require.ErrorIs(t, h.HoldLimits(t.Context()), secret.ErrKeyringLocked)
 
 	assert.False(t, h.has("ann"))
+	assert.Equal(t, dayAfter, h.until("ann"))
 	assert.True(t, h.has("bob"))
+
+	h.now = dayAfter
+	require.ErrorIs(t, h.HoldLimits(t.Context()), secret.ErrKeyringLocked)
+	assert.True(t, h.has("ann"), "the day is over")
+}
+
+// A clock that went ahead and came back has another day end.
+func TestHoldLimits_FollowsTheDayOfAClockThatWasSet(t *testing.T) {
+	h := newLimited(t)
+	h.uses("ann", "claude-opus", 1000)
+	h.now = noon.Add(24 * time.Hour)
+	h.uses("ann", "claude-opus", 1000)
+	require.Equal(t, dayAfter.Add(24*time.Hour), h.until("ann"))
+	h.now = noon
+	require.NoError(t, h.HoldLimits(t.Context()))
+	assert.Equal(t, dayAfter, h.until("ann"))
 }
 
 func TestHoldLimits_KeepsTheGatewayAsItIsWhereWhatWasUsedCannotBeRead(t *testing.T) {

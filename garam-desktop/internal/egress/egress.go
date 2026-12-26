@@ -203,8 +203,31 @@ func (g *Gateway) Drop(ctx context.Context, id, bot string) (bool, error) {
 	return true, err
 }
 
+// Pause implements secret.Gateway. The values are those Set was given.
+func (g *Gateway) Pause(ctx context.Context, spent map[string]time.Time) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.set {
+		return nil
+	}
+	copies, due := slices.Clone(g.copies), len(spent) > 0
+	for i, c := range copies {
+		if until := spent[c.Binding.Gateway]; c.LLM != nil && !until.Equal(c.SpentUntil) {
+			copies[i].SpentUntil, due = until, true
+		}
+	}
+	if !due {
+		return nil
+	}
+	g.copies = copies
+	if err := g.setAgain(ctx, g.apps); !errors.Is(err, ErrNotRunning) {
+		return err
+	}
+	return nil
+}
+
 // Leave implements secret.Gateway.
-func (g *Gateway) Leave(ctx context.Context, names []string) error {
+func (g *Gateway) Leave(ctx context.Context, names []string, spent map[string]time.Time) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.took {
@@ -213,7 +236,7 @@ func (g *Gateway) Leave(ctx context.Context, names []string) error {
 	left := func(grant string) bool {
 		name := secretOf(grant)
 		// The token of an app connection is the app's to answer each time.
-		return slices.Contains(names, name) || strings.HasPrefix(name, appSecret)
+		return slices.Contains(names, name) || strings.HasPrefix(name, appSecret) || pausedUntil(grant, spent[name])
 	}
 	if grantsOnly(g.dir, left) {
 		return endOthers(g.dir, left)
@@ -382,11 +405,12 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 	return left, errors.Join(g.writeFiles(ctx, files), writeGranted(g.dir, grants), endOthers(g.dir, among(grants)))
 }
 
-// wanted says of a grant whether its secret is one of g.copies or apps.
+// wanted says of a grant whether its secret is one of g.copies or apps
+// that is not paused.
 func (g *Gateway) wanted(apps []App) func(grant string) bool {
 	names := map[string]bool{}
 	for _, c := range g.copies {
-		names[c.Binding.Gateway] = c.Missing == "" && !c.Spent
+		names[c.Binding.Gateway] = c.Missing == "" && c.SpentUntil.IsZero()
 	}
 	for _, a := range apps {
 		names[AppSecretName(a.Organization, a.Connection)] = true
@@ -456,13 +480,6 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 			f.models = append(f.models, egresssocket.Model{Provider: string(c.Binding.Model), Missing: missingWord(c.Missing)})
 			continue
 		}
-		if c.Spent {
-			// The bot keeps its workspace, whose listener then knows no such
-			// key, and the daemon runs it as before.
-			workspace(c.Bot)
-			files[c.Bot].models = append(files[c.Bot].models, modelOf(c))
-			continue
-		}
 		s, err := sealedSecret(key, c)
 		if err == nil {
 			err = copyFits(byBot[c.Bot], c, s)
@@ -477,7 +494,7 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 		}
 		table.Secrets = append(table.Secrets, s)
 		w := workspace(c.Bot)
-		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: c.Binding.Placeholder, Secret: s.SecretRef})
+		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: c.Binding.Placeholder, Secret: s.SecretRef, Paused: pauseOf(c)})
 		if c.LLM != nil {
 			// A model key is put in at the LLM listener alone, which refuses
 			// a host the workspace does not have.
@@ -514,6 +531,18 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 		table.Workspaces = append(table.Workspaces, *byBot[bot])
 	}
 	return table, files, left
+}
+
+// spentReason is what the gateway answers a request with a key whose
+// tokens of the day the bot used up. The bot's engine reads it.
+const spentReason = "the bot used up the tokens a day that its owner lets it use of this key"
+
+// pauseOf is the pause of c's binding, nil where the bot has tokens left.
+func pauseOf(c secret.Copy) *egressapi.Pause {
+	if c.LLM == nil || c.SpentUntil.IsZero() {
+		return nil
+	}
+	return &egressapi.Pause{Reason: spentReason, Until: c.SpentUntil}
 }
 
 // modelOf is the model key c as the daemon hands it the bot's engine.

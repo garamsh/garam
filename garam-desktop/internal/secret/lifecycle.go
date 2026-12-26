@@ -110,7 +110,8 @@ func (s *service) uses(ctx context.Context, k Secret) ([]Use, error) {
 	}
 	uses := []Use{}
 	for _, bot := range bots {
-		use := Use{Bot: bot, Spent: spent[use{bot: bot, secret: id}]}
+		_, over := spent[use{bot: bot, secret: id}]
+		use := Use{Bot: bot, Spent: over}
 		if k.Kind == KindModel {
 			use.Usage = []ModelUsage{}
 			if s.usage != nil {

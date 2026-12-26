@@ -605,6 +605,16 @@ test("shows each bot's model usage of a model key as information, and nothing wh
                     inputTokens: 34000,
                     outputTokens: 5600,
                     refused: 2,
+                    unreadRequests: 0,
+                    since: "2026-12-01T09:00:00Z",
+                  },
+                  {
+                    model: "gpt-6",
+                    requests: 3,
+                    inputTokens: 10,
+                    outputTokens: 5,
+                    refused: 0,
+                    unreadRequests: 2,
                     since: "2026-12-01T09:00:00Z",
                   },
                 ],
@@ -629,6 +639,12 @@ test("shows each bot's model usage of a model key as information, and nothing wh
   expect(ada.textContent).toMatch(
     /claude-sonnet-5-5 1,200 requests, 34,000 tokens in, 5,600 tokens out, 2 refused, since /,
   );
+  const missing = /the usage of 2 requests could not be read/;
+  expect(
+    within(ada)
+      .getAllByRole("listitem")
+      .map((line) => missing.test(line.textContent ?? "")),
+  ).toEqual([false, true]);
   expect(within(card).getAllByText("Today’s limit is used up")).toHaveLength(1);
   expect(within(card).queryByRole("status")).toBeNull();
   expect(

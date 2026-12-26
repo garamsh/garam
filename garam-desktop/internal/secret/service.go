@@ -148,8 +148,8 @@ type service struct {
 	// hub reads none.
 	usage *Ledger
 	// spent are the uses whose bot used up its key's tokens of the day,
-	// as the last sync held them. step guards it.
-	spent map[use]bool
+	// with when that day ends, as the last sync held them. step guards it.
+	spent map[use]time.Time
 }
 
 // NewService returns the Service over repository, with values in

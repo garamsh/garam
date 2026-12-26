@@ -86,5 +86,5 @@ func eventOf(rec egressapi.Record) (secret.UsageEvent, bool) {
 	}
 	u := rec.LLMUsage
 	return secret.UsageEvent{Workspace: u.Workspace, At: u.Minute, Binding: u.Secret.Name, Model: u.Model,
-		Requests: u.Requests, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, Refused: u.Refused}, true
+		Requests: u.Requests, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, Refused: u.Refused, UnreadRequests: u.UnreadRequests}, true
 }

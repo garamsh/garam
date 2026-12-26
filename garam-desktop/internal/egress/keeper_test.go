@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -350,12 +351,12 @@ func TestLeave_EndsWhatTheAppBeforeGaveWhereABotMayNotHaveAllOfIt(t *testing.T) 
 			p := newPC(t, soon)
 			now, ann, bob, bots := p.left(release)
 			g := egress.New(now.Dir())
-			require.NoError(t, g.Leave(t.Context(), []string{ann.Binding.Gateway, bob.Binding.Gateway}))
+			require.NoError(t, g.Leave(t.Context(), []string{ann.Binding.Gateway, bob.Binding.Gateway}, nil))
 			said, err := bots[0].asks(ann)
 			require.NoError(t, err)
 			assert.Contains(t, said, carried)
 
-			require.NoError(t, g.Leave(t.Context(), []string{bob.Binding.Gateway}))
+			require.NoError(t, g.Leave(t.Context(), []string{bob.Binding.Gateway}, nil))
 			p.refuses(bots[0], ann)
 		})
 	}
@@ -369,7 +370,7 @@ func TestLeave_CountsNoTableThatTheGatewayDidNotTake(t *testing.T) {
 	end()
 	_, err := g.Set(ended, []secret.Copy{bob}, nil)
 	require.Error(t, err)
-	require.NoError(t, g.Leave(t.Context(), []string{bob.Binding.Gateway}))
+	require.NoError(t, g.Leave(t.Context(), []string{bob.Binding.Gateway}, nil))
 	p.refuses(bots[0], ann)
 }
 
@@ -405,11 +406,144 @@ func TestSet_WhereTheGatewayDoesNotRunLeavesASpentKeyToNone(t *testing.T) {
 	_, err = bots[0].asks(ann)
 	require.NoError(t, err, "control: the one before grants what the bots have")
 
-	ann.Spent = true
+	ann.SpentUntil = tomorrow
 	_, err = g.Set(t.Context(), []secret.Copy{ann, bob}, nil)
 
 	require.Error(t, err)
 	p.refuses(bots[0], ann)
+}
+
+// tomorrow is when a day ends whose tokens are used up.
+var tomorrow = time.Now().UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
+
+// What an app before this one paused stays with the gateway that has it,
+// though the keyring that has the value is locked now.
+func TestLeave_LeavesAKeyThatIsPausedUntilTheDayEnds(t *testing.T) {
+	for name, c := range map[string]struct {
+		until time.Time
+		stays bool
+	}{
+		"the same day":    {tomorrow, true},
+		"another day":     {tomorrow.Add(24 * time.Hour), false},
+		"no longer spent": {time.Time{}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPC(t, soon)
+			ann, bob := modelKey("ann"), modelKey("bob")
+			ann.SpentUntil = tomorrow
+			before := p.kept(0)
+			before.up()
+			before.serves(ann, bob)
+			bot := p.open("bob")
+			before.end()
+			require.NoError(t, before.Leave())
+			now := p.kept(0)
+			now.up()
+
+			require.NoError(t, egress.New(now.Dir()).Leave(t.Context(), []string{bob.Binding.Gateway},
+				map[string]time.Time{ann.Binding.Gateway: c.until}))
+
+			if !c.stays {
+				p.refuses(bot, bob)
+				return
+			}
+			said, err := p.open("bob").asks(bob)
+			require.NoError(t, err)
+			assert.Contains(t, said, carried)
+			said, err = p.open("ann").asks(ann)
+			require.NoError(t, err)
+			assert.Contains(t, said, "used up")
+		})
+	}
+}
+
+// A key is not left paused at a gateway of before beyond what the one in
+// use lets the bot have.
+func TestKeeper_APausedKeyOfBeforeIsLeftWhereTheBotMayHaveItAll(t *testing.T) {
+	for name, c := range map[string]struct {
+		now   func(*secret.Copy)
+		stays bool
+	}{
+		"paused until the same time": {func(*secret.Copy) {}, true},
+		"with tokens left again":     {func(k *secret.Copy) { k.SpentUntil = time.Time{} }, true},
+		"paused for longer":          {func(k *secret.Copy) { k.SpentUntil = tomorrow.Add(24 * time.Hour) }, false},
+		"with other models": {func(k *secret.Copy) {
+			k.SpentUntil = time.Time{}
+			k.LLM = &secret.LLM{Provider: secret.ProviderAnthropic, AllowedModels: []string{"other"}}
+		}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPC(t, soon)
+			key := modelKey("ann")
+			key.SpentUntil = tomorrow
+			before := p.kept(0)
+			before.up()
+			before.serves(key)
+			bot := p.open("ann")
+			said, err := bot.asks(key)
+			require.NoError(t, err)
+			require.Contains(t, said, "used up")
+			before.end()
+			require.NoError(t, before.Leave())
+
+			next := p.kept(1)
+			next.up()
+			c.now(&key)
+			next.serves(key)
+
+			_, err = bot.asks(key)
+			assert.Equal(t, c.stays, err == nil, err)
+		})
+	}
+}
+
+// A gateway of a release before v0.1.0-dev.9 refuses a table whole that
+// pauses a key, and every bot of the PC would be without its secrets.
+func TestSet_GivesNoTableToAGatewayOfAnotherReleaseThatRunsStill(t *testing.T) {
+	old := func(t *testing.T, dir string) *atomic.Int32 {
+		t.Helper()
+		require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+		l, err := net.Listen("unix", egresssocket.Control(dir))
+		require.NoError(t, err)
+		l.(*net.UnixListener).SetUnlinkOnClose(false)
+		tables := &atomic.Int32{}
+		//nolint:gosec // it ends with the test
+		server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPut {
+				tables.Add(1)
+				w.WriteHeader(http.StatusBadRequest)
+			}
+			_, _ = io.WriteString(w, "{}")
+		})}
+		go func() { _ = server.Serve(l) }()
+		t.Cleanup(func() { _ = server.Close() })
+		return tables
+	}
+	spent, bob := modelKey("ann"), modelKey("bob")
+	spent.SpentUntil = tomorrow
+
+	t.Run("in a generation of its own", func(t *testing.T) {
+		p := newPC(t, soon)
+		before := filepath.Join(p.home, "0a1b2c")
+		tables := old(t, before)
+		require.NoError(t, os.Symlink("0a1b2c/"+filepath.Base(egresssocket.Sockets(before)), egresssocket.Sockets(p.home)))
+		next := p.kept(1)
+		next.up()
+		next.serves(spent, bob)
+		said, err := p.open("bob").asks(bob)
+		require.NoError(t, err)
+		assert.Contains(t, said, carried)
+		assert.Zero(t, tables.Load())
+	})
+	t.Run("left by an app that was killed", func(t *testing.T) {
+		dir := gatewayDir(t)
+		tables := old(t, dir)
+		sluiceIn(t, dir)
+		setAll(t, egress.New(dir), []secret.Copy{spent, bob})
+		_, said := ask(t, dir, "bob", bob.Binding.Gateway, bob.Binding.Placeholder)
+		assert.Contains(t, said, carried)
+		assert.Zero(t, tables.Load())
+	})
 }
 
 // A process of a bot's reads the CA it trusts as it starts.
@@ -498,7 +632,7 @@ func TestKeeper_AGatewayOfBeforeThatHoldsALimitIsLeftToItsConnections(t *testing
 	require.NoError(t, err)
 	assert.Equal(t, 2, p.running())
 
-	key.Spent = true
+	key.SpentUntil = tomorrow
 	next.serves(key)
 	_, err = bot.asks(key)
 	require.Error(t, err, "a key that is spent for the day is left to no connection")

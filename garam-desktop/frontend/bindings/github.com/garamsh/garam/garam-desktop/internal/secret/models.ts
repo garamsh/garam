@@ -73,6 +73,12 @@ export interface ModelUsage {
     "refused": number;
 
     /**
+     * UnreadRequests are those of Requests whose tokens are not among the
+     * tokens, since the gateway could not read them.
+     */
+    "unreadRequests": number;
+
+    /**
      * Since is the time of the oldest event counted.
      */
     "since": string;

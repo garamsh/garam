@@ -91,3 +91,17 @@ follows, and no key is taken until it has read it.
 - **Give the daemon a reason of its own for a key that is used up.** The
   daemon would stop the bot and start it again each day, and a daemon of
   before would say that the bot may not use the key.
+
+## Note, 2026-12-27: a spent key is paused, and some use is not in the count
+
+`sluice` `v0.1.0-dev.9` can pause a key in its table. Where decision 1
+leaves a spent key out of what the gateway may put in, the key stays in
+the table, paused until the day ends. The gateway sends none of its
+requests on, as before. It now answers them 429 with why, and no longer
+as a key the bot was not given, which the third consequence says. The
+chat says it too, on a message whose task fails for no other reason that
+the daemon knows.
+
+The gateway also says of how many requests it could not read the tokens.
+Those are not in the count, so the count is the least a bot used, and
+the secrets screen says of how many requests that is.

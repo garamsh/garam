@@ -45,6 +45,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.usage": "{bot}의 모델 사용량",
   "secrets.usageLine":
     "요청 {requests}개, 입력 토큰 {input}개, 출력 토큰 {output}개, 거절 {refused}개 ({since}부터)",
+  "secrets.usageMissing":
+    "사용량을 읽지 못한 요청이 {requests}개 있어 실제 토큰은 더 많을 수 있습니다.",
   "secrets.usageUnread":
     "봇이 쓴 양을 읽지 못해 지금은 하루 한도가 지켜지지 않을 수 있습니다.",
   "secrets.usageNote":

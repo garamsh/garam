@@ -43,6 +43,8 @@ export const settingsEn = {
   "secrets.usage": "{bot}’s model usage",
   "secrets.usageLine":
     "{requests} requests, {input} tokens in, {output} tokens out, {refused} refused, since {since}",
+  "secrets.usageMissing":
+    "More tokens may have been used: the usage of {requests} requests could not be read.",
   "secrets.usageUnread":
     "What the bots used could not be read, so today’s limit may not hold.",
   "secrets.usageNote":

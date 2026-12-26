@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -143,11 +144,13 @@ func TestSluice_PutsInNoModelKeyThatIsSpentForTheDay(t *testing.T) {
 	require.Equal(t, http.StatusBadGateway, as("ann", key), "control: the key is put in")
 	require.Equal(t, http.StatusBadGateway, as("errand-1", key))
 
-	key.Spent = true
+	key.SpentUntil = tomorrow
 	set()
 
-	assert.Equal(t, http.StatusNotFound, as("ann", key))
-	assert.Equal(t, http.StatusNotFound, as("errand-1", key))
+	assert.Equal(t, http.StatusTooManyRequests, as("ann", key))
+	assert.Equal(t, http.StatusTooManyRequests, as("errand-1", key))
+	_, said := ask(t, dir, "ann", key.Binding.Gateway, key.Binding.Placeholder)
+	assert.Contains(t, said, "used up the tokens a day")
 	assert.Equal(t, http.StatusBadGateway, as("bob", others))
 	assert.Equal(t, before, models(), "the daemon runs the bot as before")
 	hosts, err := egresssocket.ReadHosts(dir, "ann")
@@ -156,11 +159,36 @@ func TestSluice_PutsInNoModelKeyThatIsSpentForTheDay(t *testing.T) {
 
 	mail.Bot, mail.Binding = "bob", httpSecret("mail", "bob", "mail.invalid").Binding
 	set()
-	assert.Equal(t, http.StatusNotFound, as("ann", key), "it is all the bot was given")
+	assert.Equal(t, http.StatusTooManyRequests, as("ann", key), "it is all the bot was given")
 
-	key.Spent = false
+	key.SpentUntil = time.Time{}
 	set()
 	assert.Equal(t, http.StatusBadGateway, as("ann", key))
+}
+
+// Pause needs no value, so it holds with the keyring locked.
+func TestSluice_PausesTheKeysThatSetGave(t *testing.T) {
+	dir := sluice(t)
+	g := egress.New(dir)
+	ann, bob := modelKey("ann"), modelKey("bob")
+	require.NoError(t, g.Pause(t.Context(), map[string]time.Time{ann.Binding.Gateway: tomorrow}), "nothing was given yet")
+	setAll(t, g, []secret.Copy{ann, bob})
+	as := func(key secret.Copy) int {
+		status, _ := ask(t, dir, key.Bot, key.Binding.Gateway, key.Binding.Placeholder)
+		return status
+	}
+
+	require.NoError(t, g.Pause(t.Context(), map[string]time.Time{ann.Binding.Gateway: tomorrow}))
+	assert.Equal(t, http.StatusTooManyRequests, as(ann))
+	assert.Equal(t, http.StatusBadGateway, as(bob))
+	listed, err := egresssocket.ReadModels(dir, "ann")
+	require.NoError(t, err)
+	assert.Len(t, listed, 1)
+	require.NoError(t, g.SetApps(t.Context(), nil))
+	assert.Equal(t, http.StatusTooManyRequests, as(ann), "a table of the apps keeps it")
+
+	require.NoError(t, g.Pause(t.Context(), nil))
+	assert.Equal(t, http.StatusBadGateway, as(ann))
 }
 
 func TestSluice_GivesAnErrandItsBotsModelKeyAndNothingElse(t *testing.T) {

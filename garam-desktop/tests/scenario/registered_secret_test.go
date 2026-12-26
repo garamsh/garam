@@ -44,6 +44,21 @@ type control struct {
 	records []egressapi.Record
 }
 
+// paused is until when the gateway puts the bots' keys in for nobody.
+func (c *control) paused() []time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	until := []time.Time{}
+	for _, w := range c.table.Workspaces {
+		for _, b := range w.Bindings {
+			if b.Paused != nil {
+				until = append(until, b.Paused.Until)
+			}
+		}
+	}
+	return until
+}
+
 // puts are the names of the secrets the gateway puts in.
 func (c *control) puts() []string {
 	c.mu.Lock()
@@ -166,7 +181,7 @@ func TestRegisteredBot_ItsModelKeyLeavesTheGatewayWithWhatItsOrganizationAllowed
 
 // What the gateway records of a key's use reaches the limit its owner
 // set of a day, and the day after gives the key back.
-func TestModelKey_LeavesTheGatewayOnceItsLimitOfTheDayIsReached(t *testing.T) {
+func TestModelKey_IsPausedOnceItsLimitOfTheDayIsReached(t *testing.T) {
 	c := newControl(t)
 	s, _, _ := registeredScout(t, func(p *app.HubParts) { p.EgressDir = c.dir })
 	_, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "own"})
@@ -187,10 +202,15 @@ func TestModelKey_LeavesTheGatewayOnceItsLimitOfTheDayIsReached(t *testing.T) {
 	}
 
 	uses(1, 99)
-	assert.Equal(t, []string{name}, c.puts())
+	assert.Empty(t, c.paused())
 	uses(2, 1)
-	assert.Empty(t, c.puts())
+	y, m, d := s.clock.Now().UTC().Date()
+	assert.Equal(t, []time.Time{time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC)}, c.paused())
+	spent, err := s.hub.Secrets.Spent(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, map[string]bool{"own": true}, spent)
 	s.clock.advance(24 * time.Hour)
 	require.NoError(t, s.hub.LLMUsage.Step(t.Context()))
+	assert.Empty(t, c.paused())
 	assert.Equal(t, []string{name}, c.puts())
 }

@@ -263,8 +263,15 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	// after the messages goes into.
 	requestBots := outsidesqlite.New(db)
 	requests := outside.New(messagedaemon.New(parts.Daemon), kept, requestBots, parts.Now)
+	// The secrets are made after the messages, which they need, and before
+	// anything is delivered.
+	var secrets secret.Service
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
 		message.WithRegistrar(applications), message.WithEngines(runs),
+		message.WithKeySpent(func(ctx context.Context, bot string) (bool, error) {
+			spent, err := secrets.Spent(ctx)
+			return spent[bot], err
+		}),
 		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) {
 			return cardask.HasOpen(ctx, cardRepository, bot)
 		}))
@@ -333,7 +340,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		gatewayOpts = append(gatewayOpts, secret.WithGateway(gateway))
 	}
 	workspaces := errandsqlite.New(db)
-	secrets := secret.NewService(secretRepository, parts.Values, permissions, messages, parts.Sites,
+	secrets = secret.NewService(secretRepository, parts.Values, permissions, messages, parts.Sites,
 		append(gatewayOpts,
 			// A bot's copy in the egress gateway follows the permission check,
 			// its organization's decision included (ADR-0296, bot ADR 0096).

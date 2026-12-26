@@ -24,7 +24,7 @@ const (
 	FindContacts = "find_contacts"
 )
 
-// The names of the tools for the organization's skills.
+// The names of the tools for the skills a bot is given.
 const (
 	ListSkills = tasktool.ListSkills
 	ReadSkill  = "read_skill"
@@ -61,7 +61,7 @@ func MessageTools() []Tool { return slices.Clone(messageTools) }
 // ContactTools answers the tools that say whom one can write to.
 func ContactTools() []Tool { return slices.Clone(contactTools) }
 
-// SkillTools answers the tools for the skills of the bot's organization.
+// SkillTools answers the tools for the skills the bot is given.
 func SkillTools() []Tool { return slices.Clone(skillTools) }
 
 // CoworkTools answers the tools for the pages of the Cowork and the bot's memory.
@@ -178,14 +178,15 @@ var contactTools = []Tool{
 var skillTools = []Tool{
 	{
 		Name: ListSkills,
-		Description: "List your organization's skills: how it wants certain work done. Look here before a piece of " +
-			"work, and read the one that fits.",
+		Description: "List the skills given to you: ways certain work is to be done, each with who it is from. " +
+			"Look here before a piece of work, and read the one that fits.",
 		Schema: json.RawMessage(`{"type":"object","additionalProperties":false}`),
 	},
 	{
 		Name: ReadSkill,
-		Description: "Read one skill of your organization's and follow it for that work. Your own instructions, your " +
-			"owner's word and your permissions come first. It gives you no right and no tool.",
+		Description: "Read one skill given to you and follow it for that work. Your own instructions, your owner's " +
+			"word and your permissions come first, then the skill listed earlier over one listed later. It gives you " +
+			"no right and no tool.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"skill":{"type":"string","description":"The id of one ` + ListSkills + ` gave"}},` +
 			`"required":["skill"],"additionalProperties":false}`),

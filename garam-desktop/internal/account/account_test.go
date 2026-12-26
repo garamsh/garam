@@ -198,7 +198,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"notices": []map[string]any{
 				{"kind": "egress-limit", "at": time.Unix(60, 0).UTC(), "bot": "grn:acme/iam/bot/rev"}}})
 	case len(parts) == 3 && parts[2] == "iam-policies":
-		send(w, []map[string]any{{"id": "p1", "name": "admins", "kind": "permit", "status": "active", "defaultVersion": 3}})
+		send(w, []map[string]any{{"id": "p1", "name": "admins", "kind": "permit", "status": "active", "defaultVersion": 3},
+			{"id": "p2", "name": "document listed only", "kind": "guardrail", "status": "active", "defaultVersion": 1,
+				"managedBy": "documents"}})
 	case len(parts) == 3 && parts[2] == "permission-checks" && r.Method == http.MethodPost:
 		var body struct {
 			Checks []struct {
@@ -384,6 +386,35 @@ func TestMembers_ListTheOrganizationsPeopleAndMarkThePerson(t *testing.T) {
 		{ID: "grn:user:u-9", Role: "owner", Since: time.Unix(0, 0).UTC()},
 		{ID: "grn:user:u-1", Role: "admin", Since: time.Unix(0, 0).UTC(), You: true},
 	}, got)
+}
+
+func TestOrgChanges_SendTheOneFieldChanged(t *testing.T) {
+	f := newFake()
+	var sent []string
+	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
+		if path != "/v1/orgs/acme" {
+			return false
+		}
+		body, _ := io.ReadAll(r.Body)
+		sent = append(sent, r.Method+" "+strings.TrimSpace(string(body)))
+		send(w, map[string]any{
+			"grn": "grn:garam/iam/org/acme", "name": "Acme",
+			"createdAt": time.Unix(0, 0).UTC(), "errands": false,
+		})
+		return true
+	}
+	c, _ := signedIn(t, f)
+
+	require.NoError(t, c.RenameOrg(t.Context(), "acme", "Acme Two"))
+	require.NoError(t, c.SetOrgErrands(t.Context(), "acme", false))
+	read, err := c.Org(t.Context(), "acme")
+	require.NoError(t, err)
+
+	off := false
+	assert.Equal(t, account.OrgProfile{Name: "Acme", Errands: &off}, read)
+	assert.Equal(t, []string{
+		`PATCH {"name":"Acme Two"}`, `PATCH {"errands":false}`, "GET ",
+	}, sent)
 }
 
 func TestMemberChanges_AreSentToTheOrganizationsMemberRoutes(t *testing.T) {
@@ -805,7 +836,10 @@ func TestPolicies_AreTheOrganizationsPermissionRules(t *testing.T) {
 	got, err := c.Policies(t.Context(), "acme")
 
 	require.NoError(t, err)
-	assert.Equal(t, []account.Policy{{ID: "p1", Name: "admins", Kind: "permit", Status: "active", Version: 3}}, got)
+	assert.Equal(t, []account.Policy{
+		{ID: "p1", Name: "admins", Kind: "permit", Status: "active", Version: 3},
+		{ID: "p2", Name: "document listed only", Kind: "guardrail", Status: "active", Version: 1, ManagedBy: "documents"},
+	}, got)
 }
 
 func TestCheckPermissions_AnswersEachDecisionInTheOrderAsked(t *testing.T) {

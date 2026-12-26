@@ -76,6 +76,8 @@ function Bots({
   const t = useT();
   const format = useFormat();
   const words = useAIWords(core);
+  // The bot a row asked to delete, until its profile has heard it.
+  const [removing, setRemoving] = useState<string>();
   const read = useCallback(async () => {
     // What the organization last answered, then what is there to read.
     await core.refreshRegistrations().catch(() => {});
@@ -165,7 +167,7 @@ function Bots({
         avatar: bot.name,
         word: botStateWord(kind, t),
         dot: <Dot kind={kind} />,
-        ai: words(declaredAI(bot)),
+        ai: words(declaredAI(bot), "column"),
         bot,
       };
     }),
@@ -175,7 +177,7 @@ function Bots({
       avatar: r.slug,
       word: t(stateWord(r.state)),
       dot: <Dot kind="notReady" />,
-      ai: words(r.ai),
+      ai: words(r.ai, "column"),
     })),
     ...away.map((s): BotRow => ({
       id: `seat:${s.id}`,
@@ -196,7 +198,7 @@ function Bots({
           className={`size-2.5 shrink-0 rounded-full ${state === "notChecked" ? TONE_DOT.neutral : TONE_DOT[BOT_STATUS[state].tone]}`}
         />
       ),
-      ai: words(bot.ai),
+      ai: words(bot.ai, "column"),
       where: bot.instanceName,
     })),
   ];
@@ -233,6 +235,8 @@ function Bots({
           paused={paused}
           close={close}
           chat={() => chat(bot.name)}
+          removing={removing === bot.name}
+          asked={() => setRemoving(undefined)}
         >
           {moveHere(elsewhere.find((s) => s.bot === bot.name))}
           {waitingSkills(bot.name)}
@@ -391,6 +395,11 @@ function Bots({
       core={core}
       changed={botsChanged}
       above={above}
+      remove={(bot) => {
+        setRemoving(bot.name);
+        setOffering(false);
+        setChosen(bot.name);
+      }}
     >
       {profile()}
     </BotTable>

@@ -443,6 +443,55 @@ func (c *Client) LeaveOrg(ctx context.Context, org string) error {
 	return nil
 }
 
+// OrgProfile is what garam says of an organization itself.
+type OrgProfile struct {
+	Name string
+	// Errands is absent from a garam that gives no errands.
+	Errands *bool
+}
+
+// Org reads org.
+func (c *Client) Org(ctx context.Context, org string) (OrgProfile, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return OrgProfile{}, err
+	}
+	resp, err := api.GetOrgWithResponse(ctx, org)
+	if err != nil {
+		return OrgProfile{}, errorx.Wrap(err, "read the organization", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return OrgProfile{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return OrgProfile{Name: resp.JSON200.Name, Errands: resp.JSON200.Errands}, nil
+}
+
+// RenameOrg gives org another name.
+func (c *Client) RenameOrg(ctx context.Context, org, name string) error {
+	return c.updateOrg(ctx, org, platformsdk.OrganizationPatch{Name: &name})
+}
+
+// SetOrgErrands turns on or off whether org's members may give their
+// own bots its tasks.
+func (c *Client) SetOrgErrands(ctx context.Context, org string, on bool) error {
+	return c.updateOrg(ctx, org, platformsdk.OrganizationPatch{Errands: &on})
+}
+
+func (c *Client) updateOrg(ctx context.Context, org string, patch platformsdk.OrganizationPatch) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.UpdateOrgWithResponse(ctx, org, patch)
+	if err != nil {
+		return errorx.Wrap(err, "change the organization", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return refusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
 // Notice is one stop of a bot's workspace an organization was told of.
 type Notice struct {
 	// Kind is egress-limit or disk-full.

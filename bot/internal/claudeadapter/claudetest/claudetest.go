@@ -5,6 +5,7 @@
 package claudetest
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -221,6 +222,9 @@ func event(w http.ResponseWriter, name string, data any) {
 // POST with one JSON body.
 type Server struct {
 	Recorder
+
+	// Text is what a call of echo answers, "echo" where unset. Set it before the server serves.
+	Text string
 }
 
 // ServeHTTP serves POST requests of JSON-RPC and refuses the rest.
@@ -249,7 +253,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "tools/list":
 		result = map[string]any{"tools": []any{map[string]any{"name": "echo", "description": "Echoes its text.", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"text": map[string]any{"type": "string"}}}}}}
 	case "tools/call":
-		result = map[string]any{"content": []any{map[string]any{"type": "text", "text": "echo"}}}
+		result = map[string]any{"content": []any{map[string]any{"type": "text", "text": cmp.Or(s.Text, "echo")}}}
 	default:
 		result = map[string]any{}
 	}

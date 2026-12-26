@@ -899,18 +899,25 @@ once the registered bot's record carries the value (#2779;
     does not come deletes nothing.
 - **A seat's bot reads its organization's skills through the hub**
   ([ADR-0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)).
-  The hub asks garam as the bot at each call and keeps no text, and a
-  personal bot and an errand's Bot are served neither tool. What an
-  administrator applied waits beside changed terms until the owner
-  accepts it here: the Inbox and the bot's profile say how many wait,
-  and the app keeps neither the text nor that it was read. A server
-  that does not answer the skills' routes has none of this drawn.
-  - **Decided, not built: the hub keeps the owner's own skills**
-  ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)):
-  the text with its source, version and SHA-256, and which personal bots
-  are given it. It reads garam's list of public texts at start and every
-  hour, and fetches one from a GitHub address itself, from GitHub's own
-  hosts alone.
+  The hub asks garam as the bot at each call and keeps no text, and
+  neither a personal bot nor an errand's Bot is answered any of them.
+  What an administrator applied waits beside changed terms until the
+  owner accepts it here: the Inbox and the bot's profile say how many
+  wait, and the app keeps neither the text nor that it was read. A
+  server that does not answer the skills' routes has none of this
+  drawn.
+- **The hub keeps the owner's own skills**
+  ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
+  `internal/skill` keeps each in `hub.db`: its text and SHA-256, where
+  it came from, which personal bots are given it and where it is
+  switched off. At each call a bot is answered what is switched on for
+  it, those given to it by name before those given to all of the
+  owner's bots. A registered bot, an errand's Bot and an outside
+  request's are answered none of them. An owner keeps at most 200 and
+  a bot is given at most 50 by name. **Decided, not built:** the hub
+  reads garam's list of public texts at start and every hour, takes a
+  text from that list, a file or a GitHub address, which it reads from
+  GitHub's own hosts alone, and the screens that keep them.
 - **The core tells garam what its bots are doing** (ADR-0398 decisions
   5 and 6): one function reads each bot's state off the daemon
   (`internal/presence`), and `reportMyRunner` carries what changed, at

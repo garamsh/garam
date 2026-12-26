@@ -44,6 +44,7 @@ import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as ShopService from "./shopservice.js";
 import * as SkillAdminService from "./skilladminservice.js";
+import * as SkillService from "./skillservice.js";
 import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
 export {
@@ -90,6 +91,7 @@ export {
     SettingsService,
     ShopService,
     SkillAdminService,
+    SkillService,
     TeamService,
     UpdateService
 };

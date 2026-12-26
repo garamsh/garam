@@ -8682,6 +8682,8 @@ export interface components {
             status: components["schemas"]["PolicyStatus"];
             /** Format: int32 */
             defaultVersion: number;
+            /** @description What the platform wrote this policy for. `documents` is one written by the sharing of a document or a folder. Absent on a policy a person made. A client treats a value it does not know as a policy the platform made. For display only: it changes nothing about what the policy decides or who may change or delete it. */
+            managedBy?: string;
         };
         IamPolicyVersion: {
             /** Format: int32 */

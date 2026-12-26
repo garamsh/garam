@@ -82,7 +82,7 @@ func TestInstructions_CountTheToolsThatDoNotFit(t *testing.T) {
 }
 
 func TestInstructions_SayToLookAtTheSkillsWhereTheyAreListed(t *testing.T) {
-	const line = "Your organization may have skills, its own ways to do certain work: call list_skills before a piece of work."
+	const line = "You may have skills, ways certain work is to be done: call list_skills before a piece of work."
 	who := tasktool.Identity{Name: "kim"}
 
 	assert.Contains(t, tasktool.Instructions(who, []string{tasktool.ListTasks, tasktool.ListSkills}), line)

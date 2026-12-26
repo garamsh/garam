@@ -41,6 +41,7 @@ const table = (rows: BotRow[], choose = vi.fn(), chosen?: string) => (
     choose={choose}
     core={core}
     changed={() => {}}
+    remove={() => {}}
   />
 );
 
@@ -71,6 +72,7 @@ test("Choose all says some are picked, and a new choice drops the last failures"
       choose={() => {}}
       core={{ ...core, stop }}
       changed={() => {}}
+      remove={() => {}}
     />,
   );
   const all = box("Choose all");
@@ -100,6 +102,7 @@ test("says of a bot that started that it was not reconnected", async () => {
       rows={[row("a", true)]}
       choose={() => {}}
       core={{ ...core, start }}
+      remove={() => {}}
       changed={() => {}}
     />,
   );
@@ -130,9 +133,8 @@ test("Tab stops once on each row's name, Space picks and Enter opens", async () 
         "",
     );
   }
-  // The place filter and each column's sort come before the rows.
+  // Each column's sort comes before the rows.
   expect(order).toEqual([
-    "Runs on",
     "Choose all",
     "Name",
     "Doing",
@@ -140,6 +142,7 @@ test("Tab stops once on each row's name, Space picks and Enter opens", async () 
     "Runs on",
     "Choose a",
     "a",
+    "Menu of a",
     "Choose b",
     "b",
   ]);
@@ -164,4 +167,33 @@ test("the row whose profile is open is marked in the table", () => {
     .getAllByRole("button")
     .filter((one) => one.getAttribute("aria-current"));
   expect(marked.map((one) => one.textContent)).toEqual(["b"]);
+});
+
+test("a row's ⋯ and a right click on it open one menu, which pauses or deletes that bot", async () => {
+  const user = userEvent.setup();
+  const stop = vi.fn(async () => ({ afterCurrentUnsupported: false }));
+  const remove = vi.fn();
+  render(
+    <BotTable
+      title="Bots"
+      held={{ org: "", screen: "bots" }}
+      rows={[row("a"), row("b", true)]}
+      choose={() => {}}
+      core={{ ...core, stop }}
+      changed={() => {}}
+      remove={remove}
+    />,
+  );
+  const items = () =>
+    screen.getAllByRole("menuitem").map((item) => item.textContent);
+
+  await user.click(screen.getByRole("button", { name: "Menu of a" }));
+  expect(items()).toEqual(["Pause", "Delete"]);
+  await user.click(screen.getByRole("menuitem", { name: "Pause" }));
+  expect(stop).toHaveBeenCalledWith("a", expect.anything());
+
+  fireEvent.contextMenu(screen.getByRole("row", { name: /^Choose b/ }));
+  expect(items()).toEqual(["Start", "Delete"]);
+  await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+  expect(remove).toHaveBeenCalledWith(expect.objectContaining({ name: "b" }));
 });

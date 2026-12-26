@@ -2,6 +2,7 @@ import { BotsEmpty } from "@garam/design/bots/empty";
 import { listedWorks, useNow } from "@garam/design/chat/work";
 import { ScreenHead } from "@garam/design/components/screen-head";
 import { Button } from "@garam/design/ui/button";
+import { useState } from "react";
 
 import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile } from "./BotProfile";
@@ -49,6 +50,8 @@ export function BotList({
   const names = useNames(core);
   const say = useSay();
   const works = useWorks(core);
+  // The bot a row asked to delete, until its profile has heard it.
+  const [removing, setRemoving] = useState<string>();
   const now = useNow(false, !!works.data?.length);
   // The bots an organization's registration ended for: they stay the
   // owner's (ADR-0394).
@@ -101,7 +104,7 @@ export function BotList({
         open: (id) => chat(bot.name, id),
       },
       dot: <Dot kind={kind} />,
-      ai: words(declaredAI(bot)),
+      ai: words(declaredAI(bot), "column"),
       note: left.has(bot.name) ? t("botList.left") : undefined,
       bot,
     };
@@ -121,6 +124,10 @@ export function BotList({
         core={core}
         changed={changed}
         newBot={newBot}
+        remove={(bot) => {
+          setRemoving(bot.name);
+          open(bot.name);
+        }}
       >
         {selected !== undefined && (
           <BotProfile
@@ -133,6 +140,8 @@ export function BotList({
             paused={paused}
             close={() => open(undefined)}
             chat={() => chat(selected)}
+            removing={removing === selected}
+            asked={() => setRemoving(undefined)}
           >
             {left.has(selected) && (
               <p className="text-xs text-muted-foreground">

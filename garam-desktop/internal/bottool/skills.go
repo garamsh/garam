@@ -6,8 +6,9 @@ import (
 	"github.com/garamsh/garam/bot/api/hubtool"
 )
 
-// Skills is the skills each registered bot is given by its
-// organization, read as the bot itself (ADR-0429). garam decides which.
+// Skills is the skills bots are given, each read as the bot itself. Those
+// of a registered bot are its organization's, which garam decides
+// (ADR-0429).
 type Skills interface {
 	List(ctx context.Context, bot string) ([]hubtool.Skill, error)
 	Read(ctx context.Context, bot, id string) (hubtool.SkillText, error)
@@ -16,6 +17,12 @@ type Skills interface {
 // WithSkills gives the registered bots the skills k answers.
 func WithSkills(k Skills) Option {
 	return func(s *service) { s.skills = k }
+}
+
+// WithOwnSkills gives the owner's bots the skills k answers, which k
+// decides bot by bot (ADR-0431).
+func WithOwnSkills(k Skills) Option {
+	return func(s *service) { s.ownSkills = k }
 }
 
 // skillsAs is Skills as one bot.

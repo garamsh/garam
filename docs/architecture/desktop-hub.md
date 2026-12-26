@@ -440,6 +440,16 @@ The app around them is [desktop-app.md](./desktop-app.md).
   named by `secret.GatewayName`, its value sealed with `sealed` to the
   first key `GET /v1/keys` answers, under every other field of it; a
   model key is an `llm` secret with its model API and models.
+  A workspace's `internal` list holds each site of the owner's HTTP
+  secrets and of the services this PC's settings name, `<host>:<port>`,
+  443 where the site has none. The gateway reaches those on the owner's
+  own network too, and every other destination at a public address
+  alone, whatever the table says. A site written `*.` is not listed,
+  nor is a host an organization's app connection or a model key names,
+  and loopback and the PC's own addresses stay closed to a listed one
+  too
+  ([ADR-0442](./adr/0442-a-clusters-administrator-declares-a-model-provider-and-a-trust-policy-garam-declares-bots-and-workspaces-and-a-cluster-bot-reaches-the-internet-but-never-the-clusters-own-network.md)
+  decision 13).
   Each bot binds `secret.StandIn` to each copy, which the bot sends in
   place of the value, and its engine as its model key; a bot in the
   host sandbox or on mvmd gets each HTTP secret's stand-in in its

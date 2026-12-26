@@ -158,7 +158,7 @@ func TestLinkHostSandbox_BringsAPlaceOfBeforeToLoginFolders(t *testing.T) {
 
 // TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine has a workspace of each engine run in the real
 // sandbox, and the same installation opened again: with and without login folders each finds its own files
-// and none of the person's, but for opencode on the person's login.
+// and none of the person's.
 func TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine(t *testing.T) {
 	folders := map[string]struct{ dir, login, conversation string }{
 		hostworkspace.ClaudeHarness: {".claude", ".credentials.json", "projects/-workspace/s.jsonl"},
@@ -193,13 +193,10 @@ func TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine(t *testing.T) {
 				return linked, closeAll
 			}
 
-			create := func(provider workspace.Provider, id workspace.Name, harness, account string) {
+			create := func(provider workspace.Provider, id workspace.Name, harness string) {
 				labels := map[string]string{hostworkspace.LabelBotName: "ada"}
 				if harness != hostworkspace.ClaudeHarness {
 					labels[hostworkspace.HarnessLabel] = harness
-				}
-				if account != "" {
-					labels[hostworkspace.LabelAccount] = account
 				}
 				_, _, err := provider.Create(t.Context(), id, workspace.Spec{
 					Resources: workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}, Labels: labels,
@@ -234,7 +231,7 @@ func TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine(t *testing.T) {
 
 			before, closeBefore := open()
 			for harness := range folders {
-				create(before.Provider, workspace.Name("gb-"+harness), harness, "")
+				create(before.Provider, workspace.Name("gb-"+harness), harness)
 			}
 			assert.Equal(t, each("none\nnone\nnone\n"), said(before.Provider, look+`; echo work > /workspace/work`))
 			require.NoError(t, closeBefore())
@@ -249,9 +246,6 @@ func TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine(t *testing.T) {
 					require.NoError(t, err)
 				}
 				assert.Equal(t, each("none\nnone\nwork\n"), said(after.Provider, look))
-				create(after.Provider, "gb-own", "opencode", hostworkspace.DefaultAccount)
-				assert.Equal(t, "own\nsaid\nnone\n", answers(after.Provider, "gb-own", "opencode", look),
-					"opencode has no login folder: on the person's login it has their folder")
 			} else {
 				assert.Equal(t, each("none\nnone\nwork\n"), said(after.Provider, look))
 				made, err := os.ReadDir(state)

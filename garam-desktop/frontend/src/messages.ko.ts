@@ -121,6 +121,8 @@ export const ko: Record<Word, string> = {
   "transcript.keyNotFound": "저장한 키를 찾지 못해 기다리고 있습니다",
   "transcript.keyNotUsable": "지금 이 봇이 쓸 수 없는 키라서 기다리고 있습니다",
   "transcript.noKey": "이 봇에게 준 키가 없어 기다리고 있습니다",
+  "transcript.noModelOrKey":
+    "모델 키로만 일하는 봇이라 기다리고 있습니다. 모델을 고르고 그 모델의 키를 주세요",
   "transcript.engineUnanswered": "AI가 답하지 않아 다시 확인하고 있습니다",
   "transcript.restarted": "다시 시작함",
   "transcript.movedTo": "{account} 계정으로 전환했습니다",
@@ -131,6 +133,8 @@ export const ko: Record<Word, string> = {
   "newBot.accountLogin":
     "이 봇은 이 PC의 {engine} 계정으로 일합니다. 아직 로그인하지 않았다면 설정의 AI 계정에서 로그인하세요.",
   "newBot.openAccounts": "AI 계정 열기",
+  "newBot.runsOnKey":
+    "{engine} 봇은 로그인이 아니라 모델 키로 일합니다. 모델을 고른 뒤 설정의 비밀 값에서 그 모델의 키를 봇에게 주세요.",
   "newBot.engineLogin":
     "이 봇은 직접 쓰실 때와 같은 이 PC의 {engine} 로그인을 씁니다. 아직 로그인하지 않았다면 이 PC에서 “{command}”를 실행하세요.",
   "settings.permissions": "권한",

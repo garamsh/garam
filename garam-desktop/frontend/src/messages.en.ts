@@ -120,6 +120,8 @@ export const en = {
   "transcript.keyNotFound": "Waiting: the saved key can’t be found",
   "transcript.keyNotUsable": "Waiting: this bot can’t use its key now",
   "transcript.noKey": "Waiting: this bot has no key yet",
+  "transcript.noModelOrKey":
+    "Waiting: this bot runs on a model key alone. Choose its model and give it that model’s key",
   "transcript.engineUnanswered": "The AI is not answering. Checking again",
   "transcript.restarted": "Started again",
   "transcript.movedTo": "Switched to {account}",
@@ -129,6 +131,8 @@ export const en = {
   "newBot.accountLogin":
     "This bot works on this PC’s {engine} account. If you have not signed in yet, sign in under AI accounts in Settings.",
   "newBot.openAccounts": "Open AI accounts",
+  "newBot.runsOnKey":
+    "{engine} runs on a model key, not on your login. Choose a model, then give the bot that model’s key under Secrets in Settings.",
   "newBot.engineLogin":
     "This bot uses this PC’s own {engine} login, as you use it yourself. If you have not signed in yet, run “{command}” on this PC.",
   "settings.permissions": "Permissions",

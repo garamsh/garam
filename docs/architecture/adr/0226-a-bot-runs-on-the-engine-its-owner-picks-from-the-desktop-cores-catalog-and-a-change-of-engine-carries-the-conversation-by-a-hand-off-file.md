@@ -64,14 +64,15 @@ is the next free one on `dev` and in the open pull requests.
    |---|---|---|---|
    | `claude-code` | Claude Code | `claude` | the place's login, through the daemon (bot ADR 0058) |
    | `codex` | Codex | `codex` | `codex login` |
-   | `opencode` | opencode | `opencode` | `opencode auth login` |
+   | `opencode` | opencode | `opencode` | none: a model key alone (bot ADR 0138) |
    | `antigravity` | Google Antigravity | `agy` | `agy`, once |
    | `pi` | pi | `pi` | `pi`, then its `/login` |
 
    An engine the place signs in to is `place`; one the owner signs in
    to by its own program in a terminal, with their own account, is
-   `command`. The catalog is a list in the code, since adding an engine
-   is building its adapter (#2477) and not a setting.
+   `command`; one that takes no login is `key`. The catalog is a list
+   in the code, since adding an engine is building its adapter (#2477)
+   and not a setting.
 2. **An engine is installed where its program is in a directory of
    the app's `PATH`,** as the host sandbox finds a harness's program on
    the host. A domain package names no path of the operating system
@@ -83,7 +84,8 @@ is the next free one on `dev` and in the open pull requests.
    and an identifier the catalog does not hold is refused. Bots kept
    before this run on `claude-code`, the one engine there was.
 4. **A bot given no hosts may reach its engine's.** Claude Code's is
-   `api.anthropic.com`. An engine whose hosts depend on the provider
+   `api.anthropic.com`, and opencode's are those of the providers a
+   model key may be of. An engine whose hosts depend on the provider
    its owner signs in with, or are not yet known, names none, and a
    bot on it given no hosts is refused: it could reach no model. Each
    engine's hosts are added when it is built to run (#2477).

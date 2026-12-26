@@ -313,7 +313,7 @@ These are designed in goal ④ and built in goal ⑤ (sauce, comment 19857097; A
   - 5.7. garam: the PC app's toolkit and packaging decided (a garam ADR), and the app scaffolded in the garam repository (garam#2128).
   - 5.8. garam-bot: the daemon's local API, versioned under `api/` with its conformance suite, served on the local socket (garam-bot#1234); garam: the PC app's device sign-in and registration through it (garam#2128). The Linux key store of garam's host connector (garam#2134) was dropped with the connector (garam ADR-0331). Needs 5.4 and 5.7.
   - 5.9. garam-bot: the daemon as a systemd service, with packages for Linux (garam-bot#1234). Needs 5.4. A launchd service and a macOS package are later (garam-bot#1263).
-  - 5.10. garam-bot: the codex adapter of interface 2, the ACP bridge run with codex-acp (ADR 0048, garam-bot#1235). Built, with opencode's and Antigravity's profiles; each engine runs on the user's own account or key (garam#2477).
+  - 5.10. garam-bot: the codex adapter of interface 2, the ACP bridge run with codex-acp (ADR 0048, garam-bot#1235). Built, with opencode's and Antigravity's profiles; each engine runs on the user's own account or key (garam#2477), and opencode on a key alone (ADR 0138).
   - 5.11. End to end: a bot declared in garam runs on a mvmd-host place and on a Linux PC, shown in the PC app. Needs 5.3, 5.5, 5.6, 5.8 and 5.9.
 
 ### What exists and what is to build

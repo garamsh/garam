@@ -75,7 +75,14 @@ export const catalog: Engine[] = [
   engine("codex", "Codex", "OpenAI", "codex", true, "codex login", [
     "api.openai.com",
   ]),
-  engine("opencode", "opencode", "", "opencode", false, "opencode auth login"),
+  {
+    ...engine("opencode", "opencode", "", "opencode", false),
+    signIn: { kind: SignInKind.SignInKey, command: "" },
+    models: [
+      { id: "anthropic/claude-opus-5-5", name: "Opus 5.5" },
+      { id: "anthropic/claude-sonnet-5-5", name: "Sonnet 5.5" },
+    ],
+  },
   engine("antigravity", "Antigravity", "Google", "agy", false, "agy"),
   engine("pi", "pi", "", "pi", false, "pi"),
 ];

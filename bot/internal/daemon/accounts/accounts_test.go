@@ -172,7 +172,7 @@ func TestOpen_KeepsNoAccountsWithoutLoginFolders(t *testing.T) {
 	s, _ := aPlace(t)
 	assert.True(t, s.Keeps("claude-code"))
 	assert.True(t, s.Keeps("codex"))
-	assert.False(t, s.Keeps("opencode"), "its login is in the folder of its conversations (bot ADR 0109 decision 9)")
+	assert.False(t, s.Keeps("opencode"), "its login is in the folder of its conversations (bot ADR 0138)")
 }
 
 func TestCreate_NamesAnAccountByARandomIdAndMakesItNoLoginFolder(t *testing.T) {

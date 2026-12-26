@@ -823,7 +823,7 @@ leave the core as they are.
 engine over interface 12 (ACCT-1 to ACCT-4, bot ADR 0070) and says which
 is in use (ACCT-10, ACCT-11, bot ADR 0114), and
 `internal/app/`'s `EngineAccountService` binds them. Settings > AI
-accounts shows a card for each of `claude-code`, `codex` and `opencode`
+accounts shows a card for each of `claude-code` and `codex`
 the place keeps accounts of, and a row for each account. A daemon older
 than release 0.10.0, or a place that keeps no accounts of an engine,
 shows nothing for it, save that Claude Code's one login on the PC is
@@ -864,9 +864,7 @@ A card of an engine with no login holds only "Sign in". Elsewhere "+"
 adds a further account of Claude Code (the session's account `new`,
 ACCT-5, release 0.11.0), and a row's menu, which a right click opens
 too, signs its account in again or disconnects it after a confirmation;
-the engine's own login is not disconnected. opencode is signed in with
-the engine's own command, which the row shows where a sign-in is
-needed.
+the engine's own login is not disconnected.
 
 A sign-in opens the address its session answers in the system's browser
 and shows, under the row, the one-time code of a device sign-in or a
@@ -895,10 +893,13 @@ the daemon's message as its sentence.
 
 On the first-run card, a place that keeps Claude accounts makes "Sign in
 with another account" add one (`new`) beside this PC's login instead of
-replacing it. For opencode, which the owner signs in to with its own
-command, the card says the bot uses this PC's own login of
-the engine, as the person uses it, and names that command for a PC not
-signed in yet. The app hands the daemon no login: Claude Code and Codex
+replacing it. An opencode bot is given no login and runs on a model key
+alone (bot ADR 0138). The card says so and has its model chosen before
+the bot is made; a bot given a key is offered the models that key
+allows, as `provider/model`. Under a message to one that has no model
+or no key, the chat says to choose the model and give its key. For an
+engine the owner signs in to with its own command, the card names that
+command. The app hands the daemon no login: Claude Code and Codex
 run on the login the person makes once for each account in a folder of
 the daemon's, which every bot of the account shares and which holds no
 conversation (garam-bot ADR 0109), and garam keeps, copies
@@ -927,8 +928,8 @@ back to `session` against a daemon that lists none.
 
 At a place whose bots run on login folders (bot ADR 0109), the daemon
 names on each account the sign-in it asks for and the bots that wait for
-it (interface 12 ACCT-6). The page reads the accounts of `claude-code`,
-`codex` and `opencode` every 10 seconds. The chat of a waiting bot shows
+it (interface 12 ACCT-6). The page reads the accounts of `claude-code`
+and `codex` every 10 seconds. The chat of a waiting bot shows
 one line with "Sign in" under its last message, and the settings button
 carries a dot. The line and the settings row are one sign-in, so a
 session started in one shows in the other. Nothing opens by itself, and

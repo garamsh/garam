@@ -80,7 +80,8 @@ async function ownSkills(calls: LibraryCalls, bot: string): Promise<BotSkills> {
           id: one.id,
           name: one.name,
           summary: one.summary,
-          unread: one.state === "unread",
+          unread: !!one.state,
+          denied: one.state === "denied",
         })),
     })),
     own: kept

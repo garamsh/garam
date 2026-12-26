@@ -1,5 +1,5 @@
 import { Button } from "@garam/design/ui/button";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
 
 import { useT } from "./i18n";
 import { message } from "./message";
@@ -27,8 +27,9 @@ export function ScreenIndicator({ core }: { core: IndicatorCore }) {
     });
   }, [core, refresh, t]);
 
-  // The stop key works wherever the person is in the app.
-  useEffect(() => {
+  // The stop key works wherever the person is in the app, from the moment
+  // the mark says a bot operates: it is taken before the mark is painted.
+  useLayoutEffect(() => {
     if (!operating) return;
     const press = (event: KeyboardEvent) => {
       if (

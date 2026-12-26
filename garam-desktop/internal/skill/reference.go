@@ -3,7 +3,6 @@ package skill
 import (
 	"context"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -62,17 +61,41 @@ type Reading struct {
 	Err     error
 }
 
-// readWithin is how long the references of a list are waited for.
+// readWithin is how long the signed-in account, or the references of a
+// list, are waited for.
 const readWithin = 5 * time.Second
 
+// readAtOnce is how many references of a list are asked at a time.
+const readAtOnce = 16
+
+// errLate is an answer that did not come within readWithin.
+var errLate = errorx.New(errorx.KindUnavailable, "the organization did not answer in time")
+
 // SignedIn asks from who is signed in, waiting readWithin.
+//
+// The wait is given up whether or not from answers its context: a
+// session renewing its token goes on past it.
 func SignedIn(ctx context.Context, from Organizations) (Reader, error) {
 	if from == nil {
 		return nil, errNoOrganizations
 	}
 	ctx, cancel := context.WithTimeout(ctx, readWithin)
 	defer cancel()
-	return from.SignedIn(ctx)
+	type answer struct {
+		as  Reader
+		err error
+	}
+	answered := make(chan answer, 1)
+	go func() {
+		as, err := from.SignedIn(ctx)
+		answered <- answer{as, err}
+	}()
+	select {
+	case a := <-answered:
+		return a.as, a.err
+	case <-ctx.Done():
+		return nil, errLate
+	}
 }
 
 // Accepted answers those of refs that account accepted, in their order.
@@ -80,21 +103,44 @@ func Accepted(refs []Reference, account string) []Reference {
 	return slices.DeleteFunc(slices.Clone(refs), func(r Reference) bool { return r.Account != account })
 }
 
-// Read asks as of every reference at once and waits readWithin for them
-// all. refs are those as's account accepted, and the readings are in
-// their order.
+// Read asks as of the references, readAtOnce at a time, and waits
+// readWithin for them all, whether or not as answers its context. refs
+// are those as's account accepted, and the readings are in their order.
 func Read(ctx context.Context, as Reader, refs []Reference) []Reading {
 	ctx, cancel := context.WithTimeout(ctx, readWithin)
 	defer cancel()
 	out := make([]Reading, len(refs))
-	var wait sync.WaitGroup
 	for i, ref := range refs {
-		out[i] = Reading{Reference: ref}
-		wait.Go(func() {
-			out[i].Applied, out[i].Err = as.Current(ctx, ref.Org, ref.Skill, ref.Version)
-		})
+		out[i] = Reading{Reference: ref, Err: errLate}
 	}
-	wait.Wait()
+	type answer struct {
+		of      int
+		applied Applied
+		err     error
+	}
+	// Room for every answer, so that none given up on is held back.
+	answered := make(chan answer, len(refs))
+	turns := make(chan struct{}, readAtOnce)
+	for i, ref := range refs {
+		go func() {
+			select {
+			case turns <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			defer func() { <-turns }()
+			applied, err := as.Current(ctx, ref.Org, ref.Skill, ref.Version)
+			answered <- answer{i, applied, err}
+		}()
+	}
+	for range refs {
+		select {
+		case a := <-answered:
+			out[a.of].Applied, out[a.of].Err = a.applied, a.err
+		case <-ctx.Done():
+			return out
+		}
+	}
 	return out
 }
 

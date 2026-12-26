@@ -502,3 +502,24 @@ func TestClose_WaitsForARefreshUnderWayAndLetsNoneStart(t *testing.T) {
 	assert.Empty(t, w.reached)
 	s.Close()
 }
+
+func TestAuthorize_SaysWhenToTryAgainAfterA429(t *testing.T) {
+	for name, c := range map[string]struct{ header, said string }{
+		"seconds":        {"150", "try again in 3 minutes"},
+		"under a minute": {"20", "try again in 1 minute"},
+		"a date":         {time.Now().Add(10 * time.Minute).UTC().Format(http.TimeFormat), "try again in 10 minutes"},
+		"nothing":        {"", "try again in a few minutes"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := nativeSession(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Retry-After", c.header)
+				w.WriteHeader(http.StatusTooManyRequests)
+			}))
+
+			_, err := s.Authorize(t.Context())
+
+			require.ErrorContains(t, err, c.said)
+			assert.True(t, errorx.IsKind(err, errorx.KindResourceExhausted))
+		})
+	}
+}

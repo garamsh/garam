@@ -325,17 +325,25 @@ func (s *service) own(ctx context.Context, bot string) bool {
 // given one account's references at a time, so each account's are
 // counted on their own.
 func (s *service) give(ctx context.Context, all []Skill, id string, t Target) (Target, error) {
+	own := targets(all, id)
+	fitted, err := s.fit(ctx, own, t)
+	if err != nil {
+		return Target{}, err
+	}
 	refs, err := s.repository.References(ctx)
 	if err != nil {
 		return Target{}, err
 	}
-	accounts := map[string][]Target{"": nil}
+	accounts := map[string][]Target{}
 	for _, one := range refs {
 		accounts[one.Account] = append(accounts[one.Account], one.Target)
 	}
-	var fitted Target
 	for _, referred := range accounts {
-		if fitted, err = s.fit(ctx, append(targets(all, id), referred...), t); err != nil {
+		_, err := s.fit(ctx, slices.Concat(own, referred), t)
+		if errors.Is(err, ErrBotFull) {
+			return Target{}, ErrBotFullReferred
+		}
+		if err != nil {
 			return Target{}, err
 		}
 	}

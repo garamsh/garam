@@ -521,6 +521,8 @@ export const settingsEn = {
   "library.org.skill": "A skill of your organization",
   "library.gone": "Your organization no longer uses it",
   "library.unreadNow": "It cannot be read now",
+  "library.denied": "You do not have permission to read it",
+  "library.raises": "Bots that already receive it move to this version too.",
   "library.edit": "Edit",
   "library.remove": "Remove",
   "library.remove.title": "Remove {name}?",

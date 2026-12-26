@@ -44,6 +44,11 @@ type SkillSources struct {
 	Orgs organization.PublicSkillDirectory
 	// Applied reads an organization's skill for the person's own bots.
 	Applied skill.Organizations
+	// Listed names an organization this PC lists, which alone a skill is
+	// turned on from.
+	Listed interface {
+		Named(ctx context.Context, org string) (string, error)
+	}
 }
 
 // shownSkills is how many shown texts are held to be added.

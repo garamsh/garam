@@ -41,6 +41,8 @@ func webhookServer(t *testing.T, answers map[string]struct {
 			return
 		}
 		w.Header().Set("Content-Type", asJSON)
+		// garam's clock, which need not be this PC's.
+		w.Header().Set("Date", garamNow)
 		w.WriteHeader(answer.status)
 		_, _ = io.WriteString(w, answer.body)
 	}))
@@ -57,6 +59,7 @@ type answered = struct {
 }
 
 const (
+	garamNow         = "Sat, 26 Dec 2026 02:00:00 GMT"
 	hookedAutomation = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	requestID        = "0190c5b1-7b1f-7c3a-9c43-6c0d8b7d5e11"
 	aWebhook         = `{"automation":"` + hookedAutomation + `","bot":"grn:/iam/bot/b1",` +
@@ -86,9 +89,12 @@ func TestWebhooks_AreMadeReadAndRemovedAsThePerson(t *testing.T) {
 	assert.Equal(t, "s-2", secret)
 	requests, err := hooks.Requests(ctx)
 	require.NoError(t, err)
+	require.Len(t, requests, 1)
+	// An hour old by garam's clock is an hour old by this PC's.
+	assert.WithinDuration(t, time.Now().Add(-time.Hour), requests[0].ReceivedAt, time.Minute)
+	requests[0].ReceivedAt = time.Time{}
 	assert.Equal(t, []automation.Request{{
 		ID: requestID, Automation: hookedAutomation, Event: "push", Body: "words", Cut: true,
-		ReceivedAt: time.Date(2026, time.December, 26, 1, 0, 0, 0, time.UTC),
 	}}, requests)
 	require.NoError(t, hooks.Take(ctx, requestID))
 	require.NoError(t, hooks.Delete(ctx, hookedAutomation))

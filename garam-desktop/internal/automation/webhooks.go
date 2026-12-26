@@ -10,6 +10,8 @@ import (
 type Request struct {
 	ID         string
 	Automation string
+	// ReceivedAt is when garam received it, on this PC's clock, which
+	// is the one an automation's own times are of.
 	ReceivedAt time.Time
 	// Event is the event's name the sender gave, which nobody signed;
 	// empty for none.

@@ -291,6 +291,7 @@ func main() {
 				List: publicSkills, GitHub: skillgithub.New(), Tongue: speech.Tongue,
 				Orgs:    account.SkillAdmin{Client: signedIn},
 				Applied: account.SkillAdmin{Client: signedIn},
+				Listed:  hub.Organizations,
 				PickFile: func() (string, error) {
 					return wails.Dialog.OpenFile().AddFilter("Markdown, text", "*.md;*.txt").PromptForSingleSelection()
 				},

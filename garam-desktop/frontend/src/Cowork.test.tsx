@@ -115,6 +115,15 @@ const more = async () => {
   });
 };
 
+// The ⋯ of a tree row, opened: its menu.
+const rowMenu = async (name: string) => {
+  const page = within(await row(name));
+  fireEvent.keyDown(page.getByRole("button", { name: "Page menu" }), {
+    key: "Enter",
+  });
+  return screen.findByRole("menu");
+};
+
 test("offers no copy of a file's page, whose copy would hold no file", async () => {
   show(
     fakeCowork([
@@ -123,21 +132,26 @@ test("offers no copy of a file's page, whose copy would hold no file", async () 
     ]),
   );
   const duplicate = () => screen.queryByRole("menuitem", { name: /Duplicate/ });
-  fireEvent.click(await row("Scan.pdf"));
-  await screen.findByRole("textbox", { name: /title/i });
-  await more();
-  await screen.findByRole("menu");
+  await rowMenu("Scan.pdf");
   expect(duplicate()).toBeNull();
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-  fireEvent.click(await row("Plan"));
+  await rowMenu("Plan");
+  expect(duplicate()).not.toBeNull();
+});
+
+test("copies a page from its row and opens the copy", async () => {
+  const space = fakeCowork([
+    coworkNode("Plan", NodeType.NodePage, { body: "Ship it." }),
+  ]);
+  show(space);
+  await rowMenu("Plan");
+  fireEvent.click(screen.getByRole("menuitem", { name: /Duplicate/ }));
   await waitFor(() =>
-    expect(screen.getByRole("textbox", { name: /title/i }).textContent).toBe(
-      "Plan",
+    expect(screen.getByRole("textbox", { name: "Title" }).textContent).toBe(
+      "Plan (copy)",
     ),
   );
-  await more();
-  await screen.findByRole("menu");
-  expect(duplicate()).not.toBeNull();
+  expect(await screen.findByText("Ship it.")).toBeTruthy();
 });
 
 test("opens on the pages changed last, its column holding the pages alone", async () => {
@@ -243,14 +257,16 @@ test("pins from the page's menu, and lists the pinned pages", async () => {
   fireEvent.click(await row("Readme"));
   await screen.findByText("There.");
   await more();
-  fireEvent.click(await screen.findByRole("menuitem", { name: /Pin/ }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: /^Favorite/ }));
 
-  expect(await screen.findByRole("region", { name: "Pinned" })).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "Favorites" })).toBeTruthy();
   expect(space.pinned).toEqual(["n-Readme"]);
   await more();
-  fireEvent.click(await screen.findByRole("menuitem", { name: /Unpin/ }));
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: /Remove from favorites/ }),
+  );
   await waitFor(() =>
-    expect(screen.queryByRole("region", { name: "Pinned" })).toBeNull(),
+    expect(screen.queryByRole("region", { name: "Favorites" })).toBeNull(),
   );
 });
 
@@ -683,8 +699,8 @@ test("a personal page is shared and exported (screen 09)", async () => {
   };
   URL.revokeObjectURL = () => undefined;
   try {
-    await more();
-    fireEvent.click(await screen.findByRole("menuitem", { name: /Export/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Share/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Export" }));
     fireEvent.click(
       await screen.findByRole("button", { name: "Markdown (.md)" }),
     );
@@ -704,8 +720,8 @@ test("an organization's page is published at a public link and unpublished", asy
   fireEvent.click(await row("Plan"));
   await screen.findByRole("textbox", { name: "Title" });
   const published = async (name: RegExp) => {
-    await more();
-    fireEvent.click(await screen.findByRole("menuitem", { name }));
+    fireEvent.click(screen.getByRole("button", { name: /^Share/ }));
+    fireEvent.click(await screen.findByRole("button", { name }));
   };
   await published(/^Publish(?!ed)/);
   let dialog = within(await screen.findByRole("dialog"));
@@ -1583,15 +1599,6 @@ test("the palette offers no folder mark on a page opened in the trash", async ()
   ).toEqual(["New folder"]);
 });
 
-// The ⋯ of a tree row, opened: its menu.
-const rowMenu = async (name: string) => {
-  const page = within(await row(name));
-  fireEvent.keyDown(page.getByRole("button", { name: "Page menu" }), {
-    key: "Enter",
-  });
-  return screen.findByRole("menu");
-};
-
 test("a space not known to keep folders offers no way to make one", async () => {
   const space = sample();
   const { list } = space.pages;
@@ -1690,7 +1697,7 @@ test("a page with none above it is not offered to be saved as a template", async
   show(space)({ id: "n-Plan" });
   await screen.findByText("Agenda");
   await more();
-  await screen.findByRole("menuitem", { name: /Duplicate/ });
+  await screen.findByRole("menuitem", { name: /Version history/ });
   expect(
     screen.queryByRole("menuitem", { name: /Save as template/ }),
   ).toBeNull();

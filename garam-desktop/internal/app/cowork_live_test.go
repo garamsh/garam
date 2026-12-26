@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 )
@@ -20,9 +21,14 @@ type liveStream struct {
 	updates chan document.LiveSync
 	end     chan struct{}
 	fail    error
+	cursors chan document.LiveCursor
 }
 
-func (l *liveStream) FollowOrgCoworkLive(ctx context.Context, _, _ string, connected func(), on func(document.LiveSync)) error {
+func (l *liveStream) Who(context.Context) (account.Person, error) {
+	return account.Person{ID: "grn:me"}, nil
+}
+
+func (l *liveStream) FollowOrgCoworkLive(ctx context.Context, _, _ string, connected func(), on func(document.LiveSync), cursor func(document.LiveCursor)) error {
 	if l.fail != nil {
 		return l.fail
 	}
@@ -31,6 +37,8 @@ func (l *liveStream) FollowOrgCoworkLive(ctx context.Context, _, _ string, conne
 		select {
 		case u := <-l.updates:
 			on(u)
+		case c := <-l.cursors:
+			cursor(c)
 		case <-l.end:
 			return nil
 		case <-ctx.Done():
@@ -102,7 +110,7 @@ type slowEnd struct {
 	release chan struct{}
 }
 
-func (l *slowEnd) FollowOrgCoworkLive(ctx context.Context, _, _ string, connected func(), _ func(document.LiveSync)) error {
+func (l *slowEnd) FollowOrgCoworkLive(ctx context.Context, _, _ string, connected func(), _ func(document.LiveSync), _ func(document.LiveCursor)) error {
 	l.calls++
 	first := l.calls == 1
 	connected()
@@ -131,4 +139,26 @@ func TestOrgCoworkLiveService_AClosedStreamEndingLateLeavesTheSameNameFollowedAg
 	}
 	require.Error(t, s.Follow(t.Context(), "acme", "p", "f1"), "the second stream is still open under its name")
 	s.Unfollow("f1")
+}
+
+func TestOrgCoworkLiveService_TellsThePageOtherPeoplesPlacesAlone(t *testing.T) {
+	stream := &liveStream{cursors: make(chan document.LiveCursor)}
+	told := make(chan app.CoworkLiveAt, 2)
+	s := app.NewOrgCoworkLiveService(stream, func(event string, data any) {
+		if event == app.CoworkLiveCursor {
+			told <- data.(app.CoworkLiveAt)
+		}
+	})
+	require.NoError(t, s.Follow(t.Context(), "acme", "p", "f1"))
+	defer s.Unfollow("f1")
+
+	stream.cursors <- document.LiveCursor{Connection: "a", Person: "grn:me"}
+	stream.cursors <- document.LiveCursor{Connection: "b", Person: "grn:other"}
+
+	select {
+	case got := <-told:
+		assert.Equal(t, app.CoworkLiveAt{Follow: "f1", Cursor: document.LiveCursor{Connection: "b", Person: "grn:other"}}, got)
+	case <-time.After(5 * time.Second):
+		t.Fatal("no place was told")
+	}
 }

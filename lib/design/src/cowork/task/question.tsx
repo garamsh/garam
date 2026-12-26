@@ -175,7 +175,7 @@ export function QuestionCard({
             <div
               className={cn(
                 "mb-1 last:mb-0",
-                row ? "mt-1 flex flex-wrap gap-2.5" : "grid gap-2",
+                row ? "mt-1 flex flex-wrap gap-2" : "grid gap-2",
                 hug && !row && "mt-1",
                 !hug &&
                   sideBySide(buttons) &&
@@ -192,7 +192,7 @@ export function QuestionCard({
                   onClick={() => void reply({ button: i })}
                   className={cn(
                     "h-auto flex-col gap-0 rounded-row border-edge bg-transparent py-2 leading-5 font-choice whitespace-normal touch:min-h-11 dark:border-edge dark:bg-transparent",
-                    row ? "min-h-10 px-4" : "min-h-10.5 px-3",
+                    row ? "min-h-10 px-4" : "min-h-10 px-3",
                     TONE[b.kind],
                   )}
                 >

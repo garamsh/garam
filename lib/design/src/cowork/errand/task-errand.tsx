@@ -376,7 +376,7 @@ export function TaskErrand({
       {wrote && (
         <div className="mt-3 flex max-w-140 shrink-0 flex-col gap-3">
           {wrote.note && (
-            <p className="rounded-card border border-edge px-5 py-4.5 text-sm leading-copy wrap-anywhere whitespace-pre-wrap text-foreground/90">
+            <p className="rounded-card border border-edge px-5 py-4 text-sm leading-copy wrap-anywhere whitespace-pre-wrap text-foreground/90">
               {wrote.note}
             </p>
           )}

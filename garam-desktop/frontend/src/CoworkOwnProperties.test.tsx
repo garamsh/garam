@@ -156,11 +156,8 @@ test("a copy of a page has its own properties", async () => {
   const write = vi.spyOn(space.pages, "setSheet");
   const values = vi.spyOn(space.pages, "setValues");
 
-  fireEvent.pointerDown(await screen.findByRole("button", { name: /^More/ }), {
-    button: 0,
-    ctrlKey: false,
-  });
-  fireEvent.click(await screen.findByRole("menuitem", { name: /Duplicate/ }));
+  await screen.findByRole("button", { name: /^More/ });
+  fireEvent.keyDown(window, { code: "KeyD", ctrlKey: true, altKey: true });
 
   await waitFor(() => expect(write).toHaveBeenCalled());
   const [of, sheet] = write.mock.calls[0];

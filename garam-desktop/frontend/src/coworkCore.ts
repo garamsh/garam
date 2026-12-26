@@ -14,7 +14,13 @@ import {
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { Events } from "@wailsio/runtime";
 
-import { type LiveCalls, type LiveEditor, openLive } from "./liveEditor";
+import {
+  type LiveCalls,
+  type LiveCursor,
+  type LiveEditor,
+  openLive,
+} from "./liveEditor";
+import type { PageCursor } from "@garam/design/cowork/port/port";
 import { type CommentCalls, commentCalls } from "./comments";
 import { type TaskCalls, taskCalls } from "./tasks";
 import { type SkillCalls, skillAdminCore } from "./skillAdmin";
@@ -64,6 +70,7 @@ export type { Sheet };
 // What the core tells the page of a stream it follows.
 const COWORK_LIVE_UPDATE = "cowork-live-update";
 const COWORK_LIVE_ENDED = "cowork-live-ended";
+const COWORK_LIVE_CURSOR = "cowork-live-cursor";
 
 // The paths of the two drawers garam keeps in every Cowork.
 export const TRASH = ".trash";
@@ -197,7 +204,14 @@ export interface CoworkPages {
   ) => Promise<StoredPage[]>;
   // Tells of what others and bots write to a page until the returned
   // function is called.
-  watch: (id: string, changed: () => void) => () => void;
+  watch: (
+    id: string,
+    changed: () => void,
+    cursors?: (cursors: PageCursor[], body: string) => void,
+  ) => (() => void) & {
+    // Where the person's caret is, for a space that tells others.
+    place?: (at: number | null, body: string) => void;
+  };
   // What is wrong with the person's own Cowork; both empty elsewhere.
   // locked is the code of why it takes no writing.
   notices: () => Promise<{ locked: string; damaged: string }>;
@@ -350,6 +364,10 @@ const liveCalls: LiveCalls = {
     Events.On(COWORK_LIVE_ENDED, (event) =>
       handler((event.data as { follow: string }).follow),
     ),
+  cursor: async (org, id, connection, at) =>
+    await OrgCoworkLiveService.Cursor(org, id, connection, at),
+  onCursor: (handler) =>
+    Events.On(COWORK_LIVE_CURSOR, (event) => handler(event.data as LiveCursor)),
 };
 
 const orgPages = (org: string): CoworkPages => ({
@@ -358,7 +376,7 @@ const orgPages = (org: string): CoworkPages => ({
   // Others' writing reaches an organization's page over its live
   // document; a page the platform does not edit live is read again only
   // as the person returns to it.
-  watch: (id, changed) => {
+  watch: (id, changed, cursors) => {
     let closed = false;
     let editor: LiveEditor | undefined;
     openLive(liveCalls, org, id).then(
@@ -369,13 +387,18 @@ const orgPages = (org: string): CoworkPages => ({
         }
         editor = opened;
         opened.onRemote(() => changed());
+        if (cursors) opened.onCursors(cursors);
       },
       () => undefined,
     );
-    return () => {
+    const stop = () => {
       closed = true;
       void editor?.leave();
     };
+    // The screen says its place again at the next move of the caret
+    // where the stream was not open yet.
+    stop.place = (at: number | null, body: string) => editor?.place(at, body);
+    return stop;
   },
   notices: async () => ({ locked: "", damaged: "" }),
   unlock: async () => {},

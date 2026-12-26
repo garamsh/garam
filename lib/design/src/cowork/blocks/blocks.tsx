@@ -12,6 +12,11 @@ import {
 import { linkTo } from "../../lib/references";
 import { cn } from "../../lib/utils";
 import { BotCursorTag } from "../bot/cursor-tag";
+import {
+  type People,
+  PersonCursor,
+  usePeople,
+} from "../cursors/people-cursors";
 import { type BotBlockActions, focusAbove } from "../bot/bot-block";
 import {
   caretOffset,
@@ -117,6 +122,7 @@ export function Blocks({
   actions,
   botActions,
   stamp,
+  people,
 }: {
   page: Page;
   readOnly: boolean;
@@ -131,6 +137,7 @@ export function Blocks({
   // Moves as the page is brought back from its history, which may bring
   // back the files its lines name: each is asked again.
   stamp?: number;
+  people?: People;
 }) {
   const env = useEnv();
   const { t, viewer, omit, tasks: taskEnv, marks, comments } = env;
@@ -142,6 +149,7 @@ export function Blocks({
   const focusNext = useRef<{ id: string; at: number | "start" | "end" } | null>(
     null,
   );
+  const others = usePeople(people, page.blocks, titleOf, refs, readOnly);
   const [slash, setSlash] = useState<Slash | null>(null);
   // The file dialog the / menu opens, and the line its files go after.
   const chooser = useRef<HTMLInputElement>(null);
@@ -1136,6 +1144,16 @@ export function Blocks({
           )}
           {line}
           <AuthorMark by={b.by} />
+          {others.get(b.id)?.map((c) => (
+            <PersonCursor
+              key={c.id}
+              name={c.name}
+              color={c.color}
+              drawn={c.drawn}
+              text={b.text}
+              at={() => refs.current.get(b.id) ?? null}
+            />
+          ))}
           {(b.writing || ty.trail[b.id]) && (
             <span
               aria-hidden

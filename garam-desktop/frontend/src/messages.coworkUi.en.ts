@@ -36,6 +36,7 @@ export const coworkWordsEn: Record<Word, string> = {
   applyMarkdown: "Apply",
   saveTemplate: "Save as template",
   duplicate: "Duplicate",
+  wide: "Wide view",
   toTrash: "Move to trash",
   viewing: "Viewing the version from {when}",
   backToNow: "Back to now",

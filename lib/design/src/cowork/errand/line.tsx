@@ -61,7 +61,7 @@ export function ErrandLine({
     owner: errand.owner.name,
   }).split(HERE);
   return (
-    <div className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
+    <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
       <ErrandFace
         id={errand.bot.id}
         look={errand.bot.look}

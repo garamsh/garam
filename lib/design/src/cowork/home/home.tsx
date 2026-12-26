@@ -3,6 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { EmptyPane } from "../../components/empty-pane";
 import { Rows } from "../../components/rows-loading";
 import { ScreenAction, ScreenHead } from "../../components/screen-head";
 import { cn } from "../../lib/utils";
@@ -78,7 +79,10 @@ export function CoworkHome({
   more?: { label: string; run: () => void };
   /** Reads the rows again, asked as the reader returns to the window. */
   again?: () => void;
-  /** Makes a page, offered in the bar of a narrow screen. */
+  /**
+   * Makes a page, offered under the empty line, and in the bar of a
+   * narrow screen where the list holds anything.
+   */
   create?: { label: string; run: () => void };
   open: HomeOpen;
 }) {
@@ -118,7 +122,7 @@ export function CoworkHome({
   return (
     <div className="flex min-h-full flex-1 flex-col gap-6 px-10 py-7.5 max-md:gap-4 max-md:px-4 max-md:pt-0 max-md:pb-4">
       <ScreenHead title={title} lead={lead}>
-        {create && (
+        {create && !(rows?.length === 0 && !more) && (
           <ScreenAction className="md:hidden" onClick={create.run}>
             {create.label}
           </ScreenAction>
@@ -127,15 +131,15 @@ export function CoworkHome({
       {rows === undefined ? (
         !failed && <Rows label={words.reading} avatar={false} />
       ) : rows.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center py-12">
-          {more ? (
+        more ? (
+          <div className="flex flex-1 items-center justify-center py-12">
             <Button variant="outline" size="lg" onClick={more.run}>
               {more.label}
             </Button>
-          ) : (
-            <p className="text-sm text-muted-foreground">{words.empty}</p>
-          )}
-        </div>
+          </div>
+        ) : (
+          <EmptyPane line={words.empty} action={create} />
+        )
       ) : (
         <div className="flex flex-col gap-5.5">
           {groups

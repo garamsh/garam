@@ -1,6 +1,8 @@
 # ADR 0364: The desktop's empty panes say one line, an organization's home lists today or gives way to Chat, screens change at once, dialogs grow in, and the first bot is made from its name
 
-> Status: accepted
+> Status: accepted; the icon of decision 1 and the opening on the home
+> in decision 2 superseded by
+> [ADR-0430](./0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)
 > Date: 2026-12-21
 
 Drafted for the desktop's side of the second UI review's visual

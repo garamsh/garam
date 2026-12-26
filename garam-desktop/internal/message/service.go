@@ -179,6 +179,10 @@ type service struct {
 	// done with it, so that a chat is not deleted while a task of it is
 	// being given: a bot's id to its *sync.Mutex.
 	delivering sync.Map
+	// refused holds why a stop kept for later was refused, a message's
+	// id to the error's code, until another stop is asked of it. The
+	// page is told of it while the work runs, so it is not stored.
+	refused sync.Map
 	// suggested holds, for each bot, the suggestion after its last
 	// answer to the owner: a bot's id to its suggestion. It is kept in
 	// memory alone.

@@ -104,6 +104,8 @@ const LINK_OPENED = "link:opened";
 export interface OpenedChat {
   participant: string;
   message: string;
+  // The work of the bot's the panel opens at; no event carries one.
+  work?: string;
 }
 
 // The OpenedChat an open-chat event carries, or undefined where it

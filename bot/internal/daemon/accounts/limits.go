@@ -25,6 +25,13 @@ const (
 // be tried on every task, short enough to be tried again within the usual window of a limit.
 const DefaultRest = time.Hour
 
+// MaxRest is the longest such rest: each one that follows another with no task done between is twice as
+// long, up to this.
+const MaxRest = 24 * time.Hour
+
+// restForgotten is how long after its end a rest of no named end still doubles the next.
+const restForgotten = 24 * time.Hour
+
 // maxScanned is how much of a failed turn's text is read: the end of it, where an engine puts its
 // last error.
 const maxScanned = 8 << 10
@@ -69,7 +76,7 @@ var matchers = map[string]matcher{
 		unauthorized: regexp.MustCompile(line + `(?:401\b|unexpected status 401|your access token could not be refreshed|your refresh token (?:was|has been) (?:already used|revoked|expired))|` + jsonError + `token_expired|invalid_grant)"`),
 	},
 	"opencode": {
-		limit:        regexp.MustCompile(line + `usage limit (?:has been )?reached|` + jsonError + `usage_limit_reached|insufficient_quota)"`),
+		limit:        regexp.MustCompile(line + `usage limit (?:has been )?reached|` + jsonError + `usage_limit_reached)"`),
 		unauthorized: regexp.MustCompile(line + `(?:401\b|invalid_grant\b|token_expired\b)|` + jsonError + `authentication_error|invalid_grant|token_expired|invalid_api_key)"`),
 	},
 }
@@ -92,6 +99,21 @@ var (
 	// dateAt is "try again at Dec 14th, 2026 3:45 PM".
 	dateAt = regexp.MustCompile(`(?i)try again at ([A-Za-z]{3,9}) (\d{1,2})(?:st|nd|rd|th)?,? (\d{4}) (\d{1,2}):(\d{2})\s*([ap]m)`)
 )
+
+// emptyBalance is an engine saying that the key's balance is spent, in the shapes matcher's patterns
+// take. It is no usage limit: no time brings it back.
+var emptyBalance = regexp.MustCompile(line + `(?:your )?credit balance is too low|` + line + `quota exceeded\. check your plan and billing details|` +
+	jsonError + `insufficient_quota|billing_error)"|` +
+	`(?is)"error"\s*:\s*\{[^{}]*"message"\s*:\s*"your credit balance is too low`)
+
+// EmptyBalance reports whether the end of a failed turn's text says that the key's balance is spent.
+func EmptyBalance(text string) bool {
+	if len(text) > maxScanned {
+		text = text[len(text)-maxScanned:]
+	}
+
+	return emptyBalance.MatchString(text)
+}
 
 // Classify says what a failed turn's text of the harness's engine means for the account, and when a
 // usage limit is lifted where it says. now is the time the failure was read, in the zone the engine

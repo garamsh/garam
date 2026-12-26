@@ -215,6 +215,10 @@ func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
 	if err != nil || choice.ID != "" {
 		return "", false
 	}
+	if choice.ResumesAt != nil && choice.ResumesGuessed {
+		// No engine named the time, so none is said.
+		return "auth exhausted, reset unknown", true
+	}
 	if choice.ResumesAt != nil {
 		return "auth exhausted, resumes " + choice.ResumesAt.UTC().Format(time.RFC3339), true
 	}
@@ -251,9 +255,26 @@ func (s *service) taskStartedLocked(name, task string) {
 	if id, ok := s.using[name]; ok && held {
 		// The host asks for no login for a task that its workspace runs already.
 		s.ranOn[name] = taskAccount{task: task, account: id, model: taskModel(decl), signIns: s.guard.signInsTo(decl.Spec.Agent.Harness, id), letRun: runs}
+		s.keepTaskAccountLocked(name, id, taskModel(decl))
 		return
 	}
 	delete(s.ranOn, name)
+}
+
+// keepTaskAccountLocked keeps with the Bot's message in hand the account and model its task runs on, so that
+// its end is that account's also where the daemon was started again meanwhile. s.mu is held.
+func (s *service) keepTaskAccountLocked(name, account, model string) {
+	id := s.activity[name].message()
+	if !bot.ValidTaskID(id) {
+		return
+	}
+	records, err := s.recordsLocked(name)
+	if err == nil {
+		err = records.TaskStarts(id, account, model)
+	}
+	if err != nil {
+		s.log.Warn("the account a task runs on was not kept", "bot", name, "message", id, "error", err)
+	}
 }
 
 // accountFailedLocked reads a failed task of a Bot that ran on an engine account, the account the task
@@ -280,6 +301,43 @@ func (s *service) accountFailedLocked(decl *declaration.Bot, name, task, message
 		return
 	}
 	s.answerRetryLocked(f, ok && s.markFailureLocked(f))
+}
+
+// taskDoneLocked notes that the Bot's task of the message was done: its account answers again, and a Bot that
+// had gone back to its own is back. s.mu is held.
+func (s *service) taskDoneLocked(name, task, messageID string) {
+	decl, held := s.botLocked(name)
+	if !held || !s.accountEngine(decl.Spec.Agent.Harness) {
+		return
+	}
+	// The model the task started on: the Bot may name another by now.
+	account, model := "", taskModel(decl)
+	if ran, ok := s.ranOn[name]; ok && ran.task == task {
+		account, model = ran.account, ran.model
+	}
+	if bot.ValidTaskID(messageID) {
+		records, err := s.recordsLocked(name)
+		if err == nil {
+			var kept bot.TaskStart
+			var ok bool
+			if kept, ok, err = records.TaskStarted(messageID); ok {
+				account = kept.Account
+				if kept.HasModel {
+					model = kept.Model
+				}
+			}
+			err = errors.Join(err, records.Returned(messageID))
+		}
+		if err != nil {
+			s.log.Warn("that a Bot's message was done was not noted", "bot", name, "message", messageID, "error", err)
+		}
+	}
+	if account == "" {
+		return
+	}
+	if err := s.opts.Accounts.Answered(decl.Spec.Agent.Harness, account, model); err != nil {
+		s.log.Warn("that an account answered was not kept", "bot", name, "account", account, "error", err)
+	}
 }
 
 // accountFailure is a failed task's word of the account it started on.
@@ -563,7 +621,7 @@ func (s *service) refreshAccountBotsLocked() {
 
 // accountView is an account as interface 12 answers it.
 func accountView(a accounts.Account) v1alpha1.Account {
-	view := v1alpha1.Account{ID: a.ID, Label: a.Label, Kind: string(a.Kind), State: string(a.State), RestUntil: a.RestUntil}
+	view := v1alpha1.Account{ID: a.ID, Label: a.Label, Kind: string(a.Kind), State: string(a.State), RestUntil: a.RestUntil, RestGuessed: a.RestGuessed}
 	for _, u := range a.Usage {
 		view.Usage = append(view.Usage, v1alpha1.AccountUsage(u))
 	}

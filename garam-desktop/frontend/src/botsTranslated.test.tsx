@@ -40,7 +40,7 @@ test("the bots' list says each state in Korean", () => {
   );
 
   expect(screen.getAllByText("알 수 없음")).not.toHaveLength(0);
-  for (const header of ["이름", "상태", "AI", "실행 위치"])
+  for (const header of ["이름", "하는 일", "AI", "실행 위치"])
     expect(screen.getByRole("columnheader", { name: header })).toBeTruthy();
   expect(screen.getByText("이 PC")).toBeTruthy();
 });

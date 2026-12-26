@@ -31,6 +31,7 @@ export function WorkCard({
   say,
   open,
   chosen,
+  all = false,
 }: {
   work: Work;
   // In the order they started.
@@ -46,11 +47,13 @@ export function WorkCard({
   // Opens one step; absent, the steps are only listed.
   open?: (id: string) => void;
   chosen?: string;
+  // Lists every step held, as the panel of one work does.
+  all?: boolean;
 }) {
   const [folded, setFolded] = useState(false);
   const now = useNow(work.state === "running" || work.state === "waiting");
   const list = useId();
-  const shown = steps.slice(-CARD_STEPS);
+  const shown = all ? steps : steps.slice(-CARD_STEPS);
   const earlier = total - shown.length;
   const quiet = work.newsAt ? now - Date.parse(work.newsAt) : 0;
   const news = disconnected
@@ -81,6 +84,11 @@ export function WorkCard({
         <WorkMark state={work.state} say={say} />
         <span className="min-w-0 flex-1 truncate">
           {work.name || asked || say("work.working")}
+          {work.stopping && (
+            <span className="ml-2 font-normal text-muted-foreground">
+              {say("work.stopping")}
+            </span>
+          )}
           {work.progress && (
             <span className="ml-2 font-normal text-muted-foreground">
               {say("work.progress", work.progress)}
@@ -101,8 +109,11 @@ export function WorkCard({
       <span role="status" className="sr-only">
         {told}
       </span>
+      {/* Heard from the status above. */}
       {news && (
-        <p className="px-2.5 pb-1 text-xs text-muted-foreground">{news}</p>
+        <p aria-hidden className="px-2.5 pb-1 text-xs text-muted-foreground">
+          {news}
+        </p>
       )}
       <ul id={list} hidden={folded} className="pb-0.5">
         {earlier > 0 && (

@@ -582,11 +582,15 @@ function Row({
             </Badge>
           )}
           {/* A reached limit's own line says when the account is back. */}
-          {!account.usage?.some((limit) => limit.limited && limit.resetsAt) &&
+          {!account.usage?.some(
+            (limit) => limit.limited && (limit.resetsAt || account.restGuessed),
+          ) &&
             account.state === "resting" &&
             account.restUntil && (
               <span className="text-xs text-destructive">
-                {t("aiAccounts.resets", { time: clock(account.restUntil) })}
+                {account.restGuessed
+                  ? t("aiAccounts.limited")
+                  : t("aiAccounts.resets", { time: clock(account.restUntil) })}
               </span>
             )}
         </div>
@@ -721,8 +725,10 @@ function Usage({
       <span
         className={`min-w-18.5 text-right whitespace-nowrap tabular-nums ${limit.limited ? "text-destructive" : "text-foreground"}`}
       >
-        {limit.limited && limit.resetsAt
-          ? t("aiAccounts.resets", { time: clock(limit.resetsAt) })
+        {limit.limited
+          ? limit.resetsAt
+            ? t("aiAccounts.resets", { time: clock(limit.resetsAt) })
+            : t("aiAccounts.limited")
           : `${Math.round(percent)}%`}
       </span>
     </div>

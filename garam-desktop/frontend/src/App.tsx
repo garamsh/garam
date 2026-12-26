@@ -635,8 +635,8 @@ function Screens({ core }: { core: Core }) {
   const newBot = () => go("new");
   // Opens the chat with a bot, the one place a bot is talked to
   // (ADR-0365).
-  const chatWith = (bot: string) =>
-    go("chat", () => setOpenedChat({ participant: bot, message: "" }));
+  const chatWith = (bot: string, work?: string) =>
+    go("chat", () => setOpenedChat({ participant: bot, message: "", work }));
   // A bot just made opens in its chat.
   const created = (bot: Participant) => {
     setHub((all) => [...(all ?? []), bot]);
@@ -1588,7 +1588,7 @@ function Content({
   paused: (done: Undoable) => void;
   admitAsked: { current: boolean };
   newBot: () => void;
-  chat: (bot: string) => void;
+  chat: (bot: string, work?: string) => void;
 }) {
   const t = useT();
   if (blocked) {

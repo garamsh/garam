@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
@@ -202,6 +203,7 @@ func TestMessage_NamesTheAccountTheBotWentOnToByItselfOnce_MSG13(t *testing.T) {
 		t.Helper()
 		require.NoError(t, records.Create(id, now()))
 		run(id, "t-"+id)
+		require.NoError(t, records.Finish(id, agent.OutcomeCompleted, "", now()))
 		require.NoError(t, s.ReportTask("instance-1", "ada", "t-"+id, hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: id}))
 		return movedTo(id)
 	}
@@ -267,4 +269,159 @@ func TestSetAccountAuto_ABotWithAListOfItsOwnWaitsWhereItsLoginIsRefused_ACCT11(
 	require.ErrorIs(t, err, ErrAuthExhausted, "a refused login moves no Bot")
 	assert.Equal(t, []string{"ada"}, accountNow(t, s, second).WaitingBots)
 	assert.Empty(t, accountNow(t, s, third).Bots)
+}
+
+// A way back to the Bot's own account is said when a task was done there, so that trying a limit of no named
+// end again says nothing each time it is met still.
+func TestMessage_SaysNothingWhereTheWayBackMeetsTheLimitStill_MSG13(t *testing.T) {
+	s, _, _, second := twoAccounts(t)
+	var clock atomic.Int64
+	clock.Store(time.Now().UnixNano())
+	now := func() time.Time { return time.Unix(0, clock.Load()) }
+	s.opts.Now = now
+	s.opts.Accounts = accounts.Open(now).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
+	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountLabel(hostworkspace.ClaudeHarness, second, "team"))
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), "ada"))
+	run := func(id, task string) {
+		t.Helper()
+		_, err := s.EngineAccount("ada")
+		require.NoError(t, err)
+		require.NoError(t, s.ReportTask("instance-1", "ada", task, hosting.Task{Summary: "review", Message: id}))
+		require.Eventually(t, func() bool { return s.LoginWaits(t.Context(), "ada") == "" }, 5*time.Second, time.Millisecond)
+	}
+	done := func(id, task string) {
+		t.Helper()
+		require.NoError(t, records.Finish(id, agent.OutcomeCompleted, "", now()))
+		require.NoError(t, s.ReportTask("instance-1", "ada", task, hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: id}))
+	}
+	movedTo := func(id string) string {
+		t.Helper()
+		m, err := s.Message("ada", id)
+		require.NoError(t, err)
+		return m.MovedTo
+	}
+	// limited has the task in hand meet a limit of no named end, and runs the message again.
+	limited := func(id string) {
+		t.Helper()
+		askTask(t, s, "ada", id, "You've hit your usage limit.")
+		require.Eventually(t, func() bool {
+			record, err := records.Get(id)
+			require.NoError(t, err)
+			return record.Retry == bot.RetryRun
+		}, 5*time.Second, time.Millisecond)
+		run(id, "again-"+id)
+	}
+	restOf := func() time.Duration {
+		t.Helper()
+		a := accountNow(t, s, accounts.DefaultID)
+		require.True(t, a.RestGuessed)
+		return a.RestUntil.Sub(now())
+	}
+
+	require.NoError(t, records.Create("m1", now()))
+	run("m1", "t-m1")
+	limited("m1")
+	assert.Equal(t, "team", movedTo("m1"))
+	done("m1", "again-m1")
+	assert.Equal(t, time.Hour, restOf())
+
+	for i, id := range []string{"m2", "m3"} {
+		clock.Add(int64(restOf() + time.Minute))
+		require.NoError(t, records.Create(id, now()))
+		run(id, "t-"+id)
+		assert.Empty(t, movedTo(id), "it is not back before it answered")
+		limited(id)
+		done(id, "again-"+id)
+		assert.Empty(t, movedTo(id))
+		assert.Equal(t, time.Duration(2<<i)*time.Hour, restOf(), "twice as long each time")
+	}
+
+	clock.Add(int64(restOf() + time.Minute))
+	require.NoError(t, records.Create("m4", now()))
+	run("m4", "t-m4")
+	done("m4", "t-m4")
+	assert.NotEmpty(t, movedTo("m4"), "it answered on its own account again")
+	require.NoError(t, records.Create("m5", now()))
+	run("m5", "t-m5")
+	limited("m5")
+	assert.Equal(t, time.Hour, restOf(), "from the start again after it answered")
+}
+
+// The daemon that ends a task need not be the one that saw it begin: the account is kept with the message.
+func TestReportTask_ATaskDoneAfterARestartEndsTheDoublingOfItsAccountsRest(t *testing.T) {
+	s, _, _, now, _ := accountPlace(t)
+	// met has the account meet a limit of no named end, and answers how long it rests.
+	met := func(s *service) time.Duration {
+		require.NoError(t, s.opts.Accounts.Rest("claude-code", accounts.DefaultID, time.Time{}))
+		list, err := s.Accounts("claude-code")
+		require.NoError(t, err)
+		return list[0].RestUntil.Sub(*now)
+	}
+	// restarted is the daemon started anew on what the one before it kept.
+	restarted := func() *service {
+		opts := s.opts
+		opts.Accounts = accounts.Open(opts.Now).WithLogins(filepath.Join(filepath.Dir(s.opts.StateDir), "accounts"), filepath.Join(filepath.Dir(s.opts.StateDir), "logins"))
+		svc, err := NewService(opts)
+		require.NoError(t, err)
+		svc.SetHost(v1alpha1.HostRunning, "instance-1", "")
+		return svc.(*service)
+	}
+	require.Equal(t, time.Hour, met(s))
+	*now = now.Add(time.Hour + time.Minute)
+	_, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+	startTask(t, s, "mira", "m1")
+
+	after := restarted()
+	require.Equal(t, 2*time.Hour, met(after), "the doubling is kept over the restart")
+	require.NoError(t, after.ReportTask("instance-1", "mira", "t-m1", hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: "m1"}))
+	*now = now.Add(2*time.Hour + time.Minute)
+
+	assert.Equal(t, time.Hour, met(after), "the task was done on it")
+}
+
+func TestMessage_SaysWhyItFailedWhereTheEngineSaysTheBalanceIsSpent_MSG12(t *testing.T) {
+	s, _, _, _, _ := accountPlace(t)
+	_, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+	failTask(t, s, "mira", "m1", "Credit balance is too low")
+	failTask(t, s, "mira", "m2", "the build failed")
+
+	spent, err := s.Message("mira", "m1")
+	require.NoError(t, err)
+	other, err := s.Message("mira", "m2")
+	require.NoError(t, err)
+
+	assert.Equal(t, v1alpha1.ReasonBalanceEmpty, spent.Reason)
+	assert.Empty(t, other.Reason)
+}
+
+// A limit of one model doubles that model's rest, which a task done on it ends though the Bot names another by
+// then.
+func TestReportTask_ADoneTaskEndsTheDoublingOfTheModelItStartedOn(t *testing.T) {
+	s, _, _, now, _ := accountPlace(t)
+	putModel := func(model string) {
+		_, _, err := s.PutObject(v1alpha1.KindBot, "mira", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"mira"},`+
+			`"spec":{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code","model":"`+model+`"}}}`), Precondition{})
+		require.NoError(t, err)
+	}
+	// met has the account meet a limit of Opus of no named end, and answers how long opus rests.
+	met := func() time.Duration {
+		require.NoError(t, s.opts.Accounts.RestModel("claude-code", accounts.DefaultID, "opus", "claude-opus", time.Time{}))
+		list, err := s.opts.Accounts.List("claude-code")
+		require.NoError(t, err)
+		return list[0].For("claude-opus").RestUntil.Sub(*now)
+	}
+	require.Equal(t, time.Hour, met())
+	*now = now.Add(time.Hour + time.Minute)
+	putModel("claude-opus")
+	_, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+	startTask(t, s, "mira", "m1")
+
+	putModel("claude-sonnet")
+	require.NoError(t, s.ReportTask("instance-1", "mira", "t-m1", hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: "m1"}))
+
+	assert.Equal(t, time.Hour, met())
 }

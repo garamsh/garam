@@ -206,15 +206,17 @@ describe("a folder's list", () => {
     await waitFor(() => expect(a.kept).toHaveBeenCalled());
     unmount();
     list(port, actions(), { readOnly: true });
-    expect(
-      screen.queryByRole("button", { name: "folder.addFiles" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "folder.upload" })).toBeNull();
   });
 
   it("offers a row's move, download and trash, and a reader the download", async () => {
     const { port } = memoryFiles();
     port.download = vi.fn(async () => {});
-    const a = actions({ move: vi.fn(), trash: vi.fn() });
+    const a = actions({
+      move: vi.fn(),
+      trash: vi.fn(),
+      layouts: { read: () => "list", write: () => {} },
+    });
     const items = [inside("f", { file: { type: "image/png", size: 2048 } })];
     const { unmount } = list(port, a, { items });
     expect(screen.getByText("2 KB")).toBeVisible();

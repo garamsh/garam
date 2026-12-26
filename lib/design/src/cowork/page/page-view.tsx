@@ -54,6 +54,7 @@ import {
   templateLines,
 } from "./builtin-templates";
 import { droppedFiles, sendToFolder } from "../files/folder-uploads";
+import { ToolsSlot } from "../folder/tools";
 import { useKeeps } from "../files/use-keeps";
 import { type SaveState, PageHeader } from "./header";
 import { MarkdownView } from "./markdown-view";
@@ -372,6 +373,8 @@ export function PageView({
   // taken they are held all the same, or the browser opens them.
   const takesDrop = !!page.folder && !readOnly && !!env.files && keeps;
   const [noDirectory, setNoDirectory] = useState<string>();
+  // Where a folder's buttons stand, beside its title.
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const dragged = (e: DragEvent) =>
     !!page.folder && e.dataTransfer.types.includes("Files");
   const access = grantsOf(pages, page);
@@ -679,6 +682,9 @@ export function PageView({
           // What an app says above the title stands 45rem wide, with
           // the page under it on the same left line.
           !!notice && !wide && "max-w-202",
+          // A folder's cards take the width, and its buttons the end of
+          // the title's line.
+          !!page.folder && "max-w-none px-10 pt-7 pointer:pl-10",
           below ? "mx-0 pb-0" : "mx-auto flex-1 pb-40",
         )}
       >
@@ -701,28 +707,40 @@ export function PageView({
           </p>
         )}
         <div className="group/head">
-          <Editable
-            plain
-            ref={titleRef}
-            readOnly={readOnly || !!page.reserved}
-            html={
-              page.reserved ? t("skills") : preview ? preview.title : page.title
-            }
-            label={t("title")}
-            placeholder={t(page.folder ? "untitledFolder" : "untitled")}
-            onChange={actions.setTitle}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-              if (e.key === "Enter" || e.key === "ArrowDown") {
-                e.preventDefault();
-                const first = document.querySelector<HTMLElement>(
-                  "article [role=textbox][aria-multiline=true]",
-                );
-                first?.focus();
-              }
-            }}
-            className="screen-title data-[empty=true]:before:content-[attr(data-placeholder)]"
-          />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div
+              // Narrower than this beside a folder's buttons, they go under.
+              className={cn("min-w-0 flex-1", !!page.folder && "min-w-40")}
+            >
+              <Editable
+                plain
+                ref={titleRef}
+                readOnly={readOnly || !!page.reserved}
+                html={
+                  page.reserved
+                    ? t("skills")
+                    : preview
+                      ? preview.title
+                      : page.title
+                }
+                label={t("title")}
+                placeholder={t(page.folder ? "untitledFolder" : "untitled")}
+                onChange={actions.setTitle}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  if (e.key === "Enter" || e.key === "ArrowDown") {
+                    e.preventDefault();
+                    const first = document.querySelector<HTMLElement>(
+                      "article [role=textbox][aria-multiline=true]",
+                    );
+                    first?.focus();
+                  }
+                }}
+                className="screen-title data-[empty=true]:before:content-[attr(data-placeholder)]"
+              />
+            </div>
+            {!!page.folder && <div ref={setTools} />}
+          </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
             {/* Who changed it last opens what changed: the versions. */}
             <button
@@ -807,7 +825,9 @@ export function PageView({
           )}
         </div>
 
-        <div className="mt-6">{comments ? comments.over(lines) : lines}</div>
+        <div className={page.folder ? "mt-2" : "mt-6"}>
+          {comments ? comments.over(lines) : lines}
+        </div>
         {footer}
         {noDirectory === page.id && (
           <p role="status" className="py-1 text-sm text-muted-foreground">
@@ -833,8 +853,15 @@ export function PageView({
           pixels from each edge: a board shows its five columns at 1440
           pixels. The 35rem measure stays with the text above. */}
       {below && (
-        <section className="w-full px-6 pb-40 pointer:pl-16">
-          {inside(readOnly)}
+        <section
+          className={cn(
+            "w-full px-6 pb-40 pointer:pl-16",
+            !!page.folder && "px-10 pointer:pl-10",
+          )}
+        >
+          <ToolsSlot.Provider value={tools}>
+            {inside(readOnly)}
+          </ToolsSlot.Provider>
         </section>
       )}
 

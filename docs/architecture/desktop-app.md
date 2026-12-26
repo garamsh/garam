@@ -1148,6 +1148,11 @@ keyring, and calls the connectors' servers itself.
   pages below that one, matched by title or body: the core reads its
   own, and an organization's server is asked under that page. No mark
   is offered on a to-do, a schedule or a page in the trash
+- A folder opens as cards or a list
+  ([ADR-0440](./adr/0440-a-folder-opens-as-cards-that-draw-what-is-in-them-on-the-screen-that-shows-them.md)),
+  the choice kept on this PC for each folder. A card draws a picture, a
+  PDF's first page, a web page or the first lines of a page as it comes
+  on the screen, six read at once at most
   ([ADR-0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)).
 - A page under another is saved as that one's template, its markdown on
   that page's sheet, in both spaces; an empty page there offers it before

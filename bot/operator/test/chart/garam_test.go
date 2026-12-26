@@ -352,9 +352,10 @@ func TestChart_GrantsTheConnectorTheModelProvidersReadWhereItsWorkspacesUseThem(
 			binding.RoleRef.Name, binding.Subjects, name)
 	}
 	for without, args := range map[string][]string{
-		"the place":                    nil,
-		"garam":                        append(slices.Clone(garamOffValues), sandboxWorkspaceValues...),
-		"connector.readModelProviders": append(slices.Clone(sandboxWorkspaceValues), "--set=connector.readModelProviders=false"),
+		"the place": nil,
+		"garam":     append(slices.Clone(garamOffValues), sandboxWorkspaceValues...),
+		"connector.readModelProviders": append(
+			slices.Clone(sandboxWorkspaceValues), "--set=connector.readModelProviders=false"),
 	} {
 		for _, found := range forbidden(render(t, args...)) {
 			if slices.Contains(modelProvidersRead, found) {

@@ -502,3 +502,30 @@ func TestClose_WaitsForARefreshUnderWayAndLetsNoneStart(t *testing.T) {
 	assert.Empty(t, w.reached)
 	s.Close()
 }
+
+// A platform asking to wait is told as for how long, and any other
+// answer no case reads by its status.
+func TestSession_SaysHowLongAPlatformAskingToWaitAsks(t *testing.T) {
+	for _, c := range []struct {
+		status           int
+		after, code, say string
+	}{
+		{http.StatusTooManyRequests, "90", "session.try_later", "try again in 2 minutes"},
+		{http.StatusTooManyRequests, "1", "session.try_later", "try again in 1 minute"},
+		{http.StatusTooManyRequests, "", "", "429"},
+		{http.StatusServiceUnavailable, "90", "", "503"},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Retry-After", c.after)
+			w.WriteHeader(c.status)
+		}))
+		t.Cleanup(srv.Close)
+		s := session.New(app, srv.URL, filepath.Join(t.TempDir(), "garam", "credentials"), srv.Client())
+
+		_, err := s.Start(context.Background())
+
+		require.ErrorContains(t, err, c.say)
+		code, _, _ := errorx.CodeOf(err)
+		assert.Equal(t, c.code, code, "%d %q", c.status, c.after)
+	}
+}

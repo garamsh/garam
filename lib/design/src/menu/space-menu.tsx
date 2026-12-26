@@ -1,5 +1,6 @@
 import {
   ArrowLeftIcon,
+  BookOpenIcon,
   BotIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -39,13 +40,14 @@ import { type MenuPlace, Place } from "./place";
 import type { Word } from "./words";
 
 export type MenuKey =
-  "chat" | "inbox" | "bots" | "documents" | "teams" | "cowork";
+  "chat" | "inbox" | "bots" | "documents" | "skills" | "teams" | "cowork";
 
 export const MENU_WORDS: Record<MenuKey, Word> = {
   chat: "menu.chat",
   inbox: "menu.inbox",
   bots: "menu.mybots",
   documents: "menu.documents",
+  skills: "menu.skills",
   teams: "menu.teams",
   cowork: "menu.cowork",
 };
@@ -57,6 +59,7 @@ export const MENU_ICONS: Record<MenuKey, LucideIcon> = {
   inbox: InboxIcon,
   bots: BotIcon,
   documents: FileIcon,
+  skills: BookOpenIcon,
   teams: UsersIcon,
   cowork: NotebookTextIcon,
 };

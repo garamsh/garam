@@ -21,6 +21,7 @@ export const en = {
   "menu.products": "Products",
   "menu.mybots": "My bots",
   "menu.documents": "My documents",
+  "menu.skills": "Skills",
   "menu.teams": "Teams",
   "team.reading": "Reading the teams…",
   "menu.bots": "Bots",

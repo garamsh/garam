@@ -271,6 +271,28 @@ func TestCapabilitiesGrowDiskFollowsTheDefaultStorageClass(t *testing.T) {
 	}
 }
 
+// A place that keeps its disks reads no storage class, which it has no right to, and grows none.
+func TestAPlaceThatKeepsItsDisksReadsNoStorageClass(t *testing.T) {
+	f := newFixture(t, false, false)
+	f.storageClass(t, "fast", true, true)
+	f.provider.cfg.KeepDisks = true
+	_, _, err := f.provider.Create(t.Context(), "one", testSpec())
+	require.NoError(t, err)
+	f.run(t, "one")
+	caps, err := f.provider.Capabilities(t.Context())
+	require.NoError(t, err)
+	assert.False(t, caps.GrowDisk)
+
+	larger := testSpec()
+	larger.Resources.DiskBytes = 2 << 30
+	_, _, err = f.provider.Create(t.Context(), "one", larger)
+	require.ErrorIs(t, err, v1alpha1.ErrConflict)
+	assert.ErrorContains(t, err, "this place grows no data volume")
+	for _, action := range f.kube.Actions() {
+		assert.False(t, action.GetResource().Resource == "storageclasses" && action.GetVerb() != "create", "%s", action.GetVerb())
+	}
+}
+
 // A class read stands a short while, so a Create, which reads the capabilities, does not read the
 // cluster's classes each time.
 func TestCapabilitiesReadTheStorageClassesAtMostOnceAWhile(t *testing.T) {

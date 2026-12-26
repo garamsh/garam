@@ -258,7 +258,8 @@ export function Collection({
           <div
             role="tablist"
             aria-label={t("viewAs", { view: "" })}
-            className="flex items-center gap-1"
+            // Narrower than its names, it scrolls rather than break one.
+            className="flex min-w-0 items-center gap-1 overflow-x-auto"
           >
             {VIEWS.map((v, i) => (
               <button
@@ -270,7 +271,7 @@ export function Collection({
                 title={`${t(`view.${v}`)} (${VIEW_KEYS[i]})`}
                 onClick={() => actions.showView(v)}
                 className={cn(
-                  "flex h-7 items-center justify-center gap-2 rounded px-2 touch:h-11 touch:min-w-11 touch:px-3",
+                  "flex min-h-7 shrink-0 items-center justify-center gap-2 rounded px-2 whitespace-nowrap touch:h-11 touch:min-w-11 touch:px-3",
                   view === v
                     ? "bg-muted font-medium text-foreground"
                     : "text-muted-foreground hover:text-foreground",

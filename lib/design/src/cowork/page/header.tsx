@@ -73,11 +73,13 @@ export function PageHeader({
   const name = useName();
   const design = useDesign();
   const unkept = save !== "saved" && save !== "saving";
+  // What is pressed goes under the title where large text leaves no room
+  // beside it.
   return (
-    <header className="sticky top-0 z-20 flex h-12 items-center gap-2 bg-background/90 px-4 backdrop-blur max-md:pl-14 touch:h-14">
+    <header className="sticky top-0 z-20 flex min-h-12 flex-wrap items-center gap-x-2 bg-background/90 px-4 backdrop-blur max-md:pl-14 touch:min-h-14">
       <nav
         aria-label={t("path")}
-        className="flex min-w-0 flex-1 items-center gap-1 text-sm text-muted-foreground"
+        className="flex min-w-24 flex-1 items-center gap-1 text-sm text-muted-foreground"
       >
         {trail.map((a) => (
           <span
@@ -146,7 +148,7 @@ export function PageHeader({
         aria-pressed={chatOpen}
         onClick={toggleChat}
         title={chatLabel ?? t("chat.aboutPage")}
-        className={cn("gap-1.5 touch:h-11", chatOpen && "bg-muted")}
+        className={cn("ml-auto gap-1.5 touch:h-11", chatOpen && "bg-muted")}
       >
         <MessageCircleIcon className="size-4" />
         <span className="tabular-nums">{chats || ""}</span>

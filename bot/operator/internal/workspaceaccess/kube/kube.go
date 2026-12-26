@@ -122,7 +122,9 @@ func (b Bots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess
 		declared.Tools = append(declared.Tools, tool.Name)
 	}
 	for _, service := range read.Spec.Permissions.Services {
-		declared.Services = append(declared.Services, workspaceaccess.DeclaredService{Name: service.Name, Server: service.Server})
+		declared.Services = append(declared.Services, workspaceaccess.DeclaredService{
+			Name: service.Name, Server: service.Server, Audience: service.Audience,
+		})
 	}
 	for _, egress := range read.Spec.Permissions.Egress {
 		declared.Hosts = append(declared.Hosts, egress.Host)

@@ -29,7 +29,7 @@ func reportedObjects(report map[string]any) map[string]map[string]any {
 	objects, _ := report["objects"].([]any)
 	for _, o := range objects {
 		object, _ := o.(map[string]any)
-		name, _ := object["name"].(string)
+		name, _ := object[memberName].(string)
 		out[name] = object
 	}
 	return out

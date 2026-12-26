@@ -51,6 +51,9 @@ type AppliedBot struct {
 	// GRN is the Bot's GRN as the declaration's change named it (DECL-19), empty where the server named
 	// none: the Bot is then known by the GRN its declaration identifier makes.
 	GRN string
+	// Services are the services the declaration garam sent last names, never what the cluster's Bot object
+	// says.
+	Services []botv1.ServicePermission
 }
 
 // Ref names one object of a declared kind.

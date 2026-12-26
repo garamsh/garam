@@ -39,7 +39,7 @@ func TestRun_ReportsTheClustersRoutesAndNoneWhereTheyCannotBeListed(t *testing.T
 		return ok && len(routes) == 1
 	})
 	routes, _ := routesOf(report)
-	assert.Equal(t, map[string]any{"name": anthropic, "hosts": []any{"api.anthropic.com"},
+	assert.Equal(t, map[string]any{memberName: anthropic, "hosts": []any{"api.anthropic.com"},
 		"llm":   map[string]any{"provider": anthropic, "allowedModels": []any{sonnet}},
 		"ready": map[string]any{"status": "True", "reason": "Accepted"}}, routes[0], "REP-15: the route as read")
 

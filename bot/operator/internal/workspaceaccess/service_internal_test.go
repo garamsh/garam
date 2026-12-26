@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -36,7 +35,9 @@ func (p pods) Pod(_ context.Context, _, name string) (Pod, bool, error) {
 
 type noKeys struct{}
 
-func (noKeys) Keys(context.Context) (Issuer, error) { return Issuer{Keys: jose.JSONWebKeySet{}}, nil }
+func (noKeys) Keys(context.Context) (Issuer, error) {
+	return Issuer{URL: "https://issuer.invalid"}, nil
+}
 
 type noBots struct{}
 

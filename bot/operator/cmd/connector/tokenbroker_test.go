@@ -15,7 +15,9 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 
-	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
+	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/bottoken"
+	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
@@ -27,6 +29,10 @@ const (
 	brokerBotUID           = "mira-uid"
 	brokerSandboxNamespace = "garam-sandboxes"
 	brokerBotNamespace     = "team-a"
+	hubAudience            = "https://hub.example"
+	wikiService            = "wiki"
+	workspaceAudience      = "garam-workspace"
+	repoRead               = "repo.read"
 )
 
 // brokerSandbox is a Sandbox of namespace/name whose labels name release and the Bot team-a/mira.
@@ -80,37 +86,79 @@ func TestBrokerWorkspace_NamesTheBotOfASandboxThisReleaseMadeInTheAgentSandboxNa
 	}
 }
 
-func TestBrokerDelegation_ReadsTheServicesAndHowTheWorkloadIsProved(t *testing.T) {
-	const services = `{"garam":{"audience":"https://api.garam.example","scope":["pages:read"],` +
-		`"hosts":["api.garam.example"],"header":{"name":"Authorization","scheme":"DPoP"}}}`
+func TestWorkloadProof_IsTheProjectedTokenByDefaultAndOneOfTheTwoWays(t *testing.T) {
+	got, err := workloadProof(options{workloadProof: workloadProofSPIFFE, workloadProofFile: "/run/svid/token"})
+	require.NoError(t, err)
+	assert.Equal(t, machinetoken.SPIFFEProof("/run/svid/token"), got)
 
-	got, workload, err := brokerDelegation(options{
-		tokenBrokerServices: services, workloadProof: workloadProofSPIFFE, workloadProofFile: "/run/svid/token",
+	got, err = workloadProof(options{})
+	require.NoError(t, err)
+	assert.Equal(t, machinetoken.KubernetesProof(defaultWorkloadProofFile), got)
+
+	_, err = workloadProof(options{workloadProof: "oidc", workloadProofFile: "f"})
+	assert.Error(t, err)
+}
+
+func TestServicesOf_GoToTheHostOfTheServerGaramDeclared(t *testing.T) {
+	got := servicesOf([]botv1.ServicePermission{
+		{Name: "codehub", Server: "https://hub.example/git", Audience: hubAudience, Scope: []string{repoRead}},
+		{Name: wikiService, Server: "https://wiki.example:8443", Audience: wikiService},
+		{Name: "broken", Server: "https://wiki.example/%zz", Audience: wikiService, Scope: []string{"read"}},
 	})
 
-	require.NoError(t, err)
-	assert.Equal(t, machinetoken.SPIFFEProof("/run/svid/token"), workload)
-	assert.Equal(t, tokenbroker.Service{
-		Audience: "https://api.garam.example", Scope: []string{"pages:read"}, Hosts: []string{"api.garam.example"},
-		Header: connection.ConnectionTokenHeader{Name: "Authorization", Scheme: "DPoP"},
-	}, got["garam"])
+	assert.Equal(t, map[string]tokenbroker.Service{
+		"codehub":   {Audience: hubAudience, Scope: []string{repoRead}, Hosts: []string{"hub.example"}},
+		wikiService: {Audience: wikiService, Hosts: []string{"wiki.example:8443"}},
+		"broken":    {Audience: wikiService, Scope: []string{"read"}},
+	}, got)
+}
 
-	_, workload, err = brokerDelegation(options{workloadProofFile: defaultWorkloadProofFile})
-	require.NoError(t, err)
-	assert.Equal(t, machinetoken.KubernetesProof(defaultWorkloadProofFile), workload,
-		"the projected ServiceAccount token is the default")
+// declaresCodehub is a declarations domain whose applied Bots each declare codehub.
+type declaresCodehub struct{ declaration.Service }
 
-	for name, bad := range map[string]options{
-		"a proof of neither way":      {workloadProof: "oidc", workloadProofFile: "f"},
-		"services that are no object": {tokenBrokerServices: "[]", workloadProofFile: "f"},
-		"a field it does not know":    {tokenBrokerServices: `{"a":{"token":"x"}}`, workloadProofFile: "f"},
-		"a service without a scope": {
-			tokenBrokerServices: `{"a":{"audience":"x","hosts":["h"],"header":{"name":"A"}}}`, workloadProofFile: "f",
+func (declaresCodehub) Bot(string, string) (declaration.AppliedBot, bool) {
+	return declaration.AppliedBot{DeclarationID: brokerDeclaration, UID: brokerBotUID, Services: []botv1.ServicePermission{
+		{Name: botv1.ServiceCodehub, Server: hubAudience, Audience: hubAudience, Scope: []string{repoRead}},
+	}}, true
+}
+
+func TestBrokerBots_HaveTheServicesTheirDeclarationNames(t *testing.T) {
+	got, ok := brokerBots(declaresCodehub{}, clusterRecord)(brokerBotNamespace, brokerBot)
+
+	require.True(t, ok)
+	assert.Equal(t, tokenbroker.Bot{
+		DeclarationID: brokerDeclaration, GRN: "grn:acme/iam/bot/b-1", UID: brokerBotUID,
+		Services: map[string]tokenbroker.Service{
+			botv1.ServiceCodehub: {Audience: hubAudience, Scope: []string{repoRead}, Hosts: []string{"hub.example"}},
 		},
+	}, got)
+
+	_, ok = brokerBots(appliedOnly{}, clusterRecord)(brokerBotNamespace, "own")
+	assert.False(t, ok, "a Bot this record did not apply")
+}
+
+// issuerKeys answers the API server's issuer, or its error.
+type issuerKeys struct {
+	url string
+	err error
+}
+
+func (k issuerKeys) Keys(context.Context) (bottoken.Issuer, error) {
+	return bottoken.Issuer{URL: k.url}, k.err
+}
+
+func TestOwnAudiences_AreThePlacesAndTheAPIServersIssuerAndAreNotGuessed(t *testing.T) {
+	own := ownAudiences([]string{workspaceAudience}, issuerKeys{url: "https://issuer.example"})
+	for audience, want := range map[string]bool{
+		workspaceAudience: true, "https://issuer.example": true, hubAudience: false,
 	} {
-		_, _, err := brokerDelegation(bad)
-		assert.Error(t, err, name)
+		got, err := own(t.Context(), audience)
+		require.NoError(t, err)
+		assert.Equal(t, want, got, audience)
 	}
+
+	_, err := ownAudiences(nil, issuerKeys{err: assert.AnError})(t.Context(), hubAudience)
+	assert.Error(t, err)
 }
 
 func TestRegisterDelegation_TakesTheKubernetesProofAtItsMountByDefault(t *testing.T) {
@@ -126,14 +174,11 @@ func TestRegisterDelegation_TakesTheKubernetesProofAtItsMountByDefault(t *testin
 	require.NoError(t, err)
 	assert.Equal(t, workloadProofKubernetes, got.workloadProof)
 	assert.Equal(t, defaultWorkloadProofFile, got.workloadProofFile)
-	assert.Empty(t, got.tokenBrokerServices)
 
-	got, err = parse("--workload-proof=spiffe", "--workload-proof-file=/run/spiffe/jwt_svid.token",
-		`--token-broker-services={"garam":{}}`)
+	got, err = parse("--workload-proof=spiffe", "--workload-proof-file=/run/spiffe/jwt_svid.token")
 	require.NoError(t, err)
 	assert.Equal(t, workloadProofSPIFFE, got.workloadProof)
 	assert.Equal(t, "/run/spiffe/jwt_svid.token", got.workloadProofFile)
-	assert.JSONEq(t, `{"garam":{}}`, got.tokenBrokerServices)
 
 	_, err = parse("--workload-proof-file")
 	assert.Error(t, err, "a flag with no value")

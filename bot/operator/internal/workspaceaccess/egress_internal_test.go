@@ -28,8 +28,8 @@ const (
 )
 
 var (
-	codehubDeclared   = DeclaredService{Name: codehubService, Server: "https://hub.example/git"}
-	wikiDeclared      = DeclaredService{Name: wikiService, Server: "https://wiki.example:8443"}
+	codehubDeclared   = DeclaredService{Name: codehubService, Server: "https://hub.example/git", Audience: hubHost}
+	wikiDeclared      = DeclaredService{Name: wikiService, Server: "https://wiki.example:8443", Audience: wikiService}
 	codehubConnection = sandboxworkspace.Connection{Name: codehubService, Hosts: []string{hubHost}, PathPrefix: "/git/"}
 	wikiConnection    = sandboxworkspace.Connection{Name: wikiService, Hosts: []string{"wiki.example:8443"}}
 )
@@ -304,7 +304,7 @@ func TestSyncEgress_AHostNoPolicyCanNameIsLeftOutAndSaidAndTheOthersAreGiven(t *
 	long := strings.Repeat("a", 64) + ".example"
 	h.bots.set(func(d *Declared) {
 		d.Hosts, d.HostsAlone = []string{long, namedHost}, true
-		d.Services = []DeclaredService{{Name: codehubService, Server: "https://" + long}, wikiDeclared}
+		d.Services = []DeclaredService{{Name: codehubService, Server: "https://" + long, Audience: hubHost}, wikiDeclared}
 	})
 
 	h.service.syncEgress(t.Context())
@@ -400,6 +400,23 @@ func TestSyncs_LeaveTheWorkspaceOfABotGaramDidNotDeclareAsItIs(t *testing.T) {
 	h.bots.mu.Lock()
 	defer h.bots.mu.Unlock()
 	assert.Empty(t, h.bots.written, "nothing is written to its status")
+}
+
+func TestSyncEgress_AServiceOfAnAudienceOfThePlacesOwnIsNotConnected(t *testing.T) {
+	h := newPluginHarness(t)
+	held := h.withPolicies(nil)
+	issuer, err := h.service.credentials.issuerURL(t.Context())
+	require.NoError(t, err)
+	h.service.cfg.PlaceAudiences = []string{"garam-connector"}
+	for _, audience := range []string{h.service.cfg.Audience, "garam-connector", issuer} {
+		own := codehubDeclared
+		own.Audience = audience
+		h.bots.set(func(d *Declared) { d.Services = []DeclaredService{own, wikiDeclared} })
+
+		h.service.syncEgress(t.Context())
+
+		assert.Equal(t, []sandboxworkspace.Connection{wikiConnection}, held.held[h.name].Connections, audience)
+	}
 }
 
 func TestGiveEgress_AClusterWithoutTheDefinitionIsGivenNoneAndAnotherFailureIsAnswered(t *testing.T) {

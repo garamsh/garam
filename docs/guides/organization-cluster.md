@@ -142,10 +142,9 @@ with the service names. The cluster needs two things:
    condition is then `NoRoute` and says so.
 2. **The connector's token broker.** Set `connector.tokenBroker.senders`
    to the egress gateway (its namespace, ServiceAccount and pod labels
-   or node CIDR), and name the `codehub` connection under
-   `connector.tokenBroker.services` with its `audience`, `scope`,
-   `hosts` and `header`, as the chart's `values.yaml` describes. A
-   connection not named there is asked of garam.
+   or node CIDR), as the chart's `values.yaml` describes. The audience,
+   scope and host come from the service the bot declares in garam, so
+   the chart names none.
 
 A service a bot declares, or no longer does, reaches its running
 workspace within about 15 seconds, and the workspace is not made again.

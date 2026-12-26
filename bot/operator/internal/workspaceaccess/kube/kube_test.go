@@ -221,7 +221,9 @@ func TestBots_ReadsWhatABotMayReachAndKeepsAListedOrConfinedOneToItsHosts(t *tes
 			require.True(t, ok)
 			assert.Equal(t, test.hostsAlone, declared.HostsAlone)
 			assert.Equal(t, []string{"example.org"}, declared.Hosts)
-			assert.Equal(t, []workspaceaccess.DeclaredService{{Name: codehubName, Server: "https://hub.example"}}, declared.Services)
+			assert.Equal(t, []workspaceaccess.DeclaredService{{
+				Name: codehubName, Server: "https://hub.example", Audience: codehubName,
+			}}, declared.Services)
 		})
 	}
 }

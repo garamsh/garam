@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 	"github.com/garamsh/garam/bot/pkg/sandboxworkspace"
 )
 
@@ -67,6 +68,8 @@ type DeclaredService struct {
 	Name string
 	// Server is the URL of the service's deployment.
 	Server string
+	// Audience is the audience the deployment accepts.
+	Audience string
 }
 
 // maxPathPrefix bounds a connection's path prefix, as the EgressPolicy does (specs/sandbox-capabilities).
@@ -92,7 +95,17 @@ func connectionOf(service DeclaredService) (sandboxworkspace.Connection, bool) {
 		// Ended at a segment, so the token of /org never goes to /organization.
 		connection.PathPrefix = path + "/"
 	}
-	return connection, len(connection.PathPrefix) <= maxPathPrefix
+	if len(connection.PathPrefix) > maxPathPrefix {
+		return sandboxworkspace.Connection{}, false
+	}
+	return connection, true
+}
+
+// ServiceHosts are the hosts a request to a service at server goes to, as the workspace's connection for it
+// names them, and none where no connection can name it.
+func ServiceHosts(server string) []string {
+	connection, _ := connectionOf(DeclaredService{Server: server})
+	return connection.Hosts
 }
 
 // providersNamed are the names of declared's services that the place's cluster gives a model provider too.
@@ -208,12 +221,33 @@ func (u *unnamed) note(bot Bot, declared Declared) []string {
 	return hosts
 }
 
+// withoutOwnAudiences is declared less the services whose audience a service of the place's own accepts,
+// which are held unavailable (interface 1 SVC-2).
+func (s *service) withoutOwnAudiences(ctx context.Context, declared Declared) (Declared, error) {
+	if len(declared.Services) == 0 {
+		return declared, nil
+	}
+	issuer, err := s.credentials.issuerURL(ctx)
+	if err != nil {
+		return Declared{}, fmt.Errorf("read the API server's issuer: %w", err)
+	}
+	own := append([]string{s.cfg.Audience}, s.cfg.PlaceAudiences...)
+	declared.Services = slices.DeleteFunc(slices.Clone(declared.Services), func(service DeclaredService) bool {
+		return ownaudience.Holds(own, issuer, service.Audience)
+	})
+	return declared, nil
+}
+
 // giveEgress writes what the Bot's workspace at t may reach, where its place says it. A host no policy can
 // name is left out, as the API server refuses the whole policy for it, and logged. A cluster that holds no
 // EgressPolicy definition has no gateway that reads one, so its workspace is given none.
 func (s *service) giveEgress(ctx context.Context, t target, bot Bot, declared Declared) error {
 	if t.place.EgressHost == nil {
 		return nil
+	}
+	declared, err := s.withoutOwnAudiences(ctx, declared)
+	if err != nil {
+		return err
 	}
 	if hosts := s.unnamed.note(bot, declared); len(hosts) > 0 {
 		s.cfg.Log.Warn("hosts the Bot names are no names an EgressPolicy takes, and are not reached",

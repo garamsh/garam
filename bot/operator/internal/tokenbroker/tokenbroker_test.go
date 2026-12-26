@@ -34,6 +34,7 @@ const (
 	githubConnection = "github"
 	declarationID    = "b-1"
 	botUID           = "mira-uid"
+	botName          = "mira"
 	// authorization is the header name the tests name.
 	authorization = "Authorization"
 	// gatewayToken is the gateway's projected ServiceAccount token, and gatewayUser whom it authenticates.
@@ -175,10 +176,10 @@ func newHarness(t *testing.T, options ...func(*tokenbroker.Config)) *harness {
 			if namespace != sandboxNamespace || name != "ws" {
 				return tokenbroker.Workspace{}, false, nil
 			}
-			return tokenbroker.Workspace{UID: sandboxUID, BotNamespace: botNamespace, BotName: "mira", BotUID: botUID}, true, nil
+			return tokenbroker.Workspace{UID: sandboxUID, BotNamespace: botNamespace, BotName: botName, BotUID: botUID}, true, nil
 		},
 		Bot: func(namespace, name string) (tokenbroker.Bot, bool) {
-			if namespace == botNamespace && name == "mira" {
+			if namespace == botNamespace && name == botName {
 				return tokenbroker.Bot{DeclarationID: declarationID, GRN: principal, UID: botUID}, true
 			}
 			return tokenbroker.Bot{}, false

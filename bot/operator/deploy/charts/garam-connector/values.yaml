@@ -133,15 +133,14 @@ connector:
   # holding token-broker and audience, and gives the connector get and update on it there alone; the connector
   # writes ca.crt and keeps it in step with its serving certificates. Each must exist first and be a sender's;
   # there is no default, since the gateway's namespace is the operator's to name.
-  # services are the connections the broker exchanges for itself, under garam's delegation exchange
-  # (garam-server ADR-0362, bot ADR 0107), by connection name: {audience, scope, hosts, header:{name, scheme}}.
-  # A token for one is bound to the key the gateway sends and is issued for the audience and scope named. Every
-  # other connection is asked of garam by interface 4's connection token call. They need workloadIdentity.
+  # A service a Bot's declaration names is exchanged by the broker itself, under garam's delegation exchange
+  # (garam-server ADR-0362), for the audience, scope and server garam declared (garam ADR 0442 decision 12);
+  # nothing is written here for it. Every other connection is asked of garam by interface 4's connection token
+  # call.
   tokenBroker:
     audience: garam-token-broker
     senders: []
     caNamespaces: []
-    services: {}
   # workloadIdentity is how the connector proves its cluster's workload to garam at that exchange. method
   # kubernetes (the default) mounts a projected ServiceAccount token of the connector whose audience is
   # garam's token endpoint, and garam checks it against the issuer, subject and keys the connector

@@ -127,9 +127,6 @@ spec:
             {{- end }}
             {{- end }}
             {{- if $delegating }}
-            {{- if $c.tokenBroker.services }}
-            - --token-broker-services={{ toJson $c.tokenBroker.services }}
-            {{- end }}
             - --workload-proof={{ include "garam-connector.workloadProof" $ }}
             - --workload-proof-file={{ include "garam-connector.workloadProofFile" $ }}
             {{- if eq (include "garam-connector.workloadProof" $) "spiffe" }}

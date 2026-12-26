@@ -160,9 +160,11 @@ func (s *service) Bot(namespace, name string) (AppliedBot, bool) {
 		return AppliedBot{}, false
 	}
 	// A change taken since the pass, a tombstone or a move, ends the Bot's standing at once.
-	if held, live := s.held[bot.DeclarationID]; !live || held.ref != ref {
+	held, live := s.held[bot.DeclarationID]
+	if !live || held.ref != ref {
 		return AppliedBot{}, false
 	}
+	bot.Services = held.services
 	return bot, true
 }
 
@@ -194,6 +196,7 @@ func (s *service) BotOf(declarationID string) (Ref, AppliedBot, bool) {
 	if !ok || bot.DeclarationID != declarationID {
 		return Ref{}, AppliedBot{}, false
 	}
+	bot.Services = held.services
 	return held.ref, bot, true
 }
 

@@ -263,12 +263,13 @@ func hasOutcome(id string, want declaration.Outcome) func(declaration.Status) bo
 const (
 	// memberGeneration is the generation member of a change and of a reported object.
 	memberGeneration = "generation"
+	memberName       = "name"
 	kindWorkspace    = "Workspace"
 )
 
 // declaredObject is a declaration's object: kind at apiVersion, in namespace where it is not empty.
 func declaredObject(apiVersion, kind, namespace, name string, spec map[string]any) map[string]any {
-	metadata := map[string]any{"name": name}
+	metadata := map[string]any{memberName: name}
 	if namespace != "" {
 		metadata["namespace"] = namespace
 	}

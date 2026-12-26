@@ -424,3 +424,18 @@ func TestMark_RefusesTwoNamesThatDiffer(t *testing.T) {
 	require.ErrorIs(t, cowork.UnderOldName(err), cowork.ErrDrawer)
 	require.ErrorIs(t, cowork.UnderOldName(cowork.ErrSheet), cowork.ErrSheet)
 }
+
+func TestSheet_KeepNeitherSetsNorClearsTheTemplateMark(t *testing.T) {
+	template := cowork.NewSheet()
+	template.AsTemplate = true
+	var fromAnOlderApp cowork.Sheet
+	require.NoError(t, json.Unmarshal([]byte(`{"properties":[],"views":[]}`), &fromAnOlderApp))
+
+	assert.True(t, fromAnOlderApp.Keep(&template).AsTemplate, "a write without the mark")
+
+	ordinary := cowork.NewSheet()
+	marked := cowork.NewSheet()
+	marked.AsTemplate = true
+	assert.False(t, marked.Keep(&ordinary).AsTemplate, "a write over an ordinary page")
+	assert.False(t, marked.Keep(nil).AsTemplate, "a write over a page without a sheet")
+}

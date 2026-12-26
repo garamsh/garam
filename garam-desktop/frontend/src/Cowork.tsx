@@ -918,23 +918,25 @@ function SpaceCowork({
           >
             {space === "" && pinned.length > 0 && (
               <MenuProvider env={menuEnv}>
-                <p
-                  aria-hidden
-                  className="mt-3 flex min-h-8 items-center px-3 text-xs font-[550] text-muted-foreground select-none"
-                >
-                  {t("cowork.pinned")}
-                </p>
-                <ul aria-label={t("cowork.pinned")} className="flex flex-col">
-                  {pinned.map((p) => (
-                    <MenuEntry
-                      key={p.id}
-                      icon={kindIcon(port.stored(p.id)?.kind)}
-                      label={p.title || t("cowork.untitled")}
-                      onSelect={() => go(p.id)}
-                      page
-                    />
-                  ))}
-                </ul>
+                <section aria-label={t("cowork.pinned")}>
+                  <p
+                    aria-hidden
+                    className="mt-3 flex min-h-8 items-center px-3 text-xs font-[550] text-muted-foreground select-none"
+                  >
+                    {t("cowork.pinned")}
+                  </p>
+                  <ul className="flex flex-col">
+                    {pinned.map((p) => (
+                      <MenuEntry
+                        key={p.id}
+                        icon={kindIcon(port.stored(p.id)?.kind)}
+                        label={p.title || t("cowork.untitled")}
+                        onSelect={() => go(p.id)}
+                        page
+                      />
+                    ))}
+                  </ul>
+                </section>
               </MenuProvider>
             )}
             {listed(

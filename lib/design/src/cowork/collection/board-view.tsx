@@ -142,7 +142,7 @@ export function BoardView({
             <div
               draggable={!readOnly}
               onDragStart={() => setDrag({ kind: "column", id: key })}
-              className="flex h-7 cursor-grab items-center gap-2 px-1 text-sm active:cursor-grabbing"
+              className="flex min-h-7 cursor-grab items-center gap-2 px-1 text-sm active:cursor-grabbing"
             >
               {group.kind === "status" && (
                 <span className={cn("size-2 rounded-full", STATUS_DOT[key])} />

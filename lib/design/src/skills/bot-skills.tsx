@@ -218,6 +218,9 @@ export function BotSkillsTab({
       {!data && read.failure === undefined && (
         <Rows label={t("skills.reading")} avatar={false} />
       )}
+      {count === 0 && !addable && !data?.garam && (
+        <p className="text-sm text-muted-foreground">{t("skills.none")}</p>
+      )}
       {data && (
         <>
           {(own.length > 0 || declared.length > 0 || addable) && (

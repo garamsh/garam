@@ -12,11 +12,11 @@ import (
 const Harness = "claude-code"
 
 // AlwaysLoaded are garam's tools a harness that searches for its tools is sent with every request all
-// the same: what reads and answers a message, mail or Cowork node, what ends a task and what names
-// the work in hand.
+// the same: what reads and answers a message, mail or Cowork node, what asks a person to choose, what
+// ends a task and what names the work in hand.
 var AlwaysLoaded = []string{
 	hubtool.ListInbox, hubtool.ReadMail, hubtool.SendChat, hubtool.SendMail, hubtool.ReadNode,
-	tasktool.FinishTask, hubtool.NameWork,
+	tasktool.FinishTask, hubtool.NameWork, hubtool.AskInChat,
 }
 
 // Variable is the environment variable a place sets on its workspaces. A cluster's connector sets it

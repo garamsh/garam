@@ -94,14 +94,15 @@ func TestSettle_KeepsWhatThePersonChoseAndElseTheFirstThatWasSignedIn(t *testing
 	assert.Equal(t, c, chosen(t, s))
 }
 
-func TestSwitching_ClaudeIsOnWhereNoOlderDaemonRanIt_ACCT11(t *testing.T) {
+func TestSwitching_ClaudeIsOnWhereThereIsNoFile_ACCT11(t *testing.T) {
 	cases := []struct {
 		name                 string
 		file                 string
 		claude, codex, unset bool
 	}{
 		{name: "a new place", claude: true},
-		{name: "an older file of codex alone", file: `{"inUse":{"codex":{"account":"a"}}}`, claude: true},
+		{name: "an older file of codex alone", file: `{"inUse":{"codex":{"account":"a"}}}`, unset: true},
+		{name: "an older file that names no account", file: `{}`, unset: true},
 		{name: "an older file with the switch never on or turned off", file: `{"inUse":{"claude-code":{"account":"a"}}}`, unset: true},
 		{name: "an older file with the switch on", file: `{"auto":true,"inUse":{"claude-code":{"account":"a"}}}`, claude: true, codex: true},
 		{name: "a file that cannot be read", file: `{`},

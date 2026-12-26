@@ -60,7 +60,8 @@ const claudeHarness = "claude-code"
 func (s *Store) switchingLocked() switching {
 	out := switching{}
 	raw, err := os.ReadFile(filepath.Join(s.records, switchingFile))
-	if !errors.Is(err, fs.ErrNotExist) && (err != nil || json.Unmarshal(raw, &out) != nil) {
+	absent := errors.Is(err, fs.ErrNotExist)
+	if !absent && (err != nil || json.Unmarshal(raw, &out) != nil) {
 		return switching{InUse: map[string]inUse{}, ClaudeAuto: new(false), CodexAuto: new(false), Lost: true}
 	}
 	if out.InUse == nil {
@@ -69,16 +70,15 @@ func (s *Store) switchingLocked() switching {
 	if out.CodexAuto == nil {
 		out.CodexAuto = new(out.Auto)
 	}
-	// Where no older daemon ran claude-code Bots there is no choice of
-	// the person's to keep.
-	_, ran := out.InUse[claudeHarness]
+	// An older daemon's one switch was of every engine, so only where
+	// there is no file at all is there no choice of the person's to keep.
 	switch {
 	case out.ClaudeAuto != nil:
 	case out.Auto:
 		out.ClaudeAuto, out.ClaudeKeys = new(true), true
 	case out.Lost:
 		out.ClaudeAuto = new(false)
-	case !ran:
+	case absent:
 		out.ClaudeAuto = new(true)
 	}
 

@@ -275,6 +275,20 @@ test.each([
   );
 });
 
+test("settles a PC whose marks cannot be read to off", async () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new Error("storage is blocked");
+  });
+  const settle = vi.fn(async () => {});
+  await show(
+    core([account(), second], {
+      accountSwitching: { ...switches(null), settle },
+    }),
+  );
+
+  expect(settle).toHaveBeenCalledWith(false);
+});
+
 test("shows no switch the app could not settle", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   await show(

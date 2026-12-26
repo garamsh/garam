@@ -22,8 +22,22 @@ function mark(key: string, on: boolean) {
     if (on) localStorage.setItem(key, "1");
     else localStorage.removeItem(key);
   } catch {
-    // Without storage the person is asked again, and an older place's
-    // record says nothing of Claude.
+    // Without storage the person is asked again, and Claude's switch
+    // is settled off where nothing has set it.
+  }
+}
+
+// Whether this PC marked neither that the person was asked nor that
+// they turned Claude's off. Marks that cannot be read say nothing, so
+// it is not taken so.
+function unmarked() {
+  try {
+    return (
+      localStorage.getItem(ASKED) !== "1" &&
+      localStorage.getItem(CLAUDE_OFF) !== "1"
+    );
+  } catch {
+    return false;
   }
 }
 
@@ -37,6 +51,6 @@ export const markClaude = (on: boolean) => mark(CLAUDE_OFF, !on);
 export async function settledSwitches(switching: AccountSwitching) {
   const read = await switching.auto();
   if (!read || read.claude !== null) return read;
-  await switching.settle(!asked() && !marked(CLAUDE_OFF));
+  await switching.settle(unmarked());
   return switching.auto();
 }

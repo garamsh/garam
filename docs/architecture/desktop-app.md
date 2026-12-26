@@ -842,7 +842,7 @@ is on, a row's menu and a drag handle order its accounts. As it starts,
 the app settles Claude Code's where the daemon answers `unset`
 (`frontend/src/autoSwitch.ts`): off where an older app's mark says this
 PC was asked to turn the one switch on, or this app's says it was turned
-off, and on otherwise. A daemon older than release 0.48.0 shows no
+off, or the marks cannot be read, and on otherwise. A daemon older than release 0.48.0 shows no
 setting, and the menu orders the accounts. One older than release 0.34.0
 answers no account in use either: the screen then shows no badge and no
 "Switch", and such a daemon moves on by itself in that order.

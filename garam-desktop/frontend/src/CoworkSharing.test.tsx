@@ -321,9 +321,9 @@ test("a read of the tree answered late does not put a page back", async () => {
   });
   await waitFor(() => expect(release).toBeTruthy());
   await press(tree, "ArrowLeft");
-  await waitFor(async () => expect(await level()).toBe("1"));
+  await waitFor(async () => expect(await level()).toBe("2"));
   release?.();
   await new Promise((done) => setTimeout(done, 50));
 
-  expect(await level()).toBe("1");
+  expect(await level()).toBe("2");
 });

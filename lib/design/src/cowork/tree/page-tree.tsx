@@ -690,7 +690,7 @@ export function PageTree({
           <div
             role="treeitem"
             data-tree-row="skills"
-            aria-level={1}
+            aria-level={sections ? 2 : 1}
             aria-selected={skills.current}
             aria-current={skills.current ? "page" : undefined}
             tabIndex={skills.current || !tops.length ? 0 : -1}
@@ -894,7 +894,19 @@ export function PageTree({
       <ul role="tree" aria-label={t("pages")}>
         {parts!.shown.map(head)}
         <li role="none">
+          {/* A tree holds only items and groups of them, so the line
+              over the loose pages is an item, and they are its own. */}
           <SectionHead
+            role="treeitem"
+            data-tree-row=""
+            aria-level={1}
+            aria-expanded
+            aria-selected={false}
+            aria-label={t("pages")}
+            tabIndex={-1}
+            onKeyDown={(e) => {
+              if (e.target === e.currentTarget && walk(e)) e.preventDefault();
+            }}
             label={t("pages")}
             addLabel={t("section.newPage")}
             onAdd={sections.mayCreate ? sections.onNewTop : undefined}
@@ -911,7 +923,7 @@ export function PageTree({
             )}
           />
           <ul role="group">
-            {loose.map((p) => row(p, 1))}
+            {loose.map((p) => row(p, 1, 2))}
             {skillsRow}
           </ul>
         </li>

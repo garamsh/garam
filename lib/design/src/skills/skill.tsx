@@ -78,7 +78,7 @@ export function SkillPage({
   // No name: the version in use could not be read.
   const title = skill ? skill.name || t("skills.unreadable") : "";
   const crumbs = (
-    <Breadcrumb className="mb-3.5">
+    <Breadcrumb className="mb-3">
       <BreadcrumbList>
         <BreadcrumbItem>
           <button
@@ -197,10 +197,7 @@ export function SkillPage({
                 </p>
               )}
             </div>
-            <Button
-              className={cn("h-9.5", INK)}
-              onClick={() => setOpen("apply")}
-            >
+            <Button className={cn("h-9", INK)} onClick={() => setOpen("apply")}>
               {t("skills.review")}
             </Button>
           </Box>
@@ -398,7 +395,7 @@ function stay(from: HTMLElement) {
 function Box({ children }: { children: ReactNode }) {
   return (
     <div className={SETTINGS_BOX}>
-      <div className="flex flex-wrap items-center gap-3 px-4.5 py-3">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         {children}
       </div>
     </div>

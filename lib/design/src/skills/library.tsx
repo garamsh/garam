@@ -81,13 +81,13 @@ function Card({
   const { t } = useEnv();
   const title = useId();
   return (
-    <li className="relative flex min-w-0 flex-col rounded-2xl border bg-card pt-4 pr-4 pb-3.5 pl-4.5 max-md:pb-3 has-[button]:hover:bg-muted">
+    <li className="relative flex min-w-0 flex-col rounded-xl border bg-card pt-4 pr-4 pb-3 pl-4 has-[button]:hover:bg-muted">
       <h3 id={title} className="text-name leading-5.5 font-semibold">
         {open ? (
           <button
             type="button"
             onClick={open}
-            className="block w-full truncate text-left outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+            className="block w-full truncate text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
           >
             {name}
           </button>
@@ -112,7 +112,7 @@ function Card({
               variant="outline"
               aria-describedby={title}
               onClick={open}
-              className="relative h-8 rounded-row px-3 text-xs font-[550] text-foreground max-md:h-9 max-md:px-3.5"
+              className="relative h-8 rounded-row px-3 text-xs font-[550] text-foreground max-md:h-9"
             >
               {t("library.add")}
             </Button>
@@ -282,7 +282,7 @@ export function SkillLibrary({
           setMoved(false);
           setOpen({ of: "add", source, sha256, unchecked });
         }}
-        className="h-9 rounded-row px-3.5 font-[550]"
+        className="h-9 rounded-row px-3 font-[550]"
       >
         {t("library.add")}
       </Button>
@@ -524,7 +524,7 @@ export function SkillLibrary({
             onChange={(event) => setSearch(event.target.value)}
             className={cn(
               SETTINGS_FIELD,
-              "h-11.5 rounded-row pl-9 text-name md:text-name",
+              "h-11 rounded-row pl-9 text-name md:text-name",
             )}
           />
         </div>

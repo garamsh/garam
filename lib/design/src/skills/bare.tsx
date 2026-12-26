@@ -32,7 +32,7 @@ export function Bare({
         className={cn(
           "border bg-card whitespace-pre-wrap wrap-anywhere",
           read
-            ? "mt-2 rounded-2xl px-3 py-5 text-name leading-6"
+            ? "mt-2 rounded-xl px-3 py-5 text-name leading-6"
             : "rounded-xl py-3 font-mono text-xs leading-read",
         )}
       >

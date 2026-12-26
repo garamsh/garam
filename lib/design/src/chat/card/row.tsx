@@ -37,11 +37,12 @@ export function CardRow({
   button?: ReactNode;
 }) {
   return (
-    <li className="flex min-h-16.5 items-center gap-3.5 border-t first:border-t-0">
+    <li className="flex min-h-16.5 flex-wrap items-center gap-x-3.5 gap-y-2 border-t py-3 first:border-t-0 *:last:ml-auto">
       <span aria-hidden className="shrink-0">
         {mark}
       </span>
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* At large text the button goes below rather than squeeze this. */}
+      <div className="flex min-w-32 flex-1 flex-col">
         <p className="flex flex-wrap items-center gap-x-2 text-sm leading-5.25 font-semibold">
           <bdi id={nameId} className="min-w-0 wrap-anywhere">
             {name}

@@ -24,26 +24,26 @@ export interface Span {
   end: number;
 }
 
-// The line put above or below another one; null where that is where it
-// stands already.
-export function moveLine(
+// The lines put above or below another one, in the order they stood in;
+// null where that is where they stand already.
+export function moveLines(
   blocks: Block[],
-  id: string,
+  ids: string[],
   near: string,
   after: boolean,
 ): Block[] | null {
-  const moving = blocks.find((b) => b.id === id);
-  if (!moving || id === near) return null;
-  const rest = blocks.filter((b) => b !== moving);
+  const moving = blocks.filter((b) => ids.includes(b.id));
+  if (!moving.length || ids.includes(near)) return null;
+  const rest = blocks.filter((b) => !moving.includes(b));
   let at = rest.findIndex((b) => b.id === near);
   if (at < 0) return null;
   // The place of the pages inside stands outside columns: let go among
   // them it lands above or below the whole group.
   const group =
-    moving.type === "collection" &&
+    moving.some((b) => b.type === "collection") &&
     groupsOf(rest).find((g) => g.open < at && at < g.close);
   if (group) at = after ? group.close : group.open;
-  rest.splice(at + (after ? 1 : 0), 0, moving);
+  rest.splice(at + (after ? 1 : 0), 0, ...moving);
   return rest.every((b, i) => b === blocks[i]) ? null : rest;
 }
 

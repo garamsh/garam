@@ -68,11 +68,14 @@ of a seat's bot and for a bot about itself, and garam-server serves
 none of them yet
 ([ADR-0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)).
 
-**Decided, not built:** the routes a cluster bot asks with a card by and
-a person answers it by
-([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)),
-and those that list the public skills, apply one to an organization and
-give a member the applied text for a personal bot
+**Decided, not built:** the cards a bot asks a person with in a chat.
+`api/openapi.yaml` describes the routes, under the tag `chat`, for a
+cluster bot to ask by and for the person asked to read and answer by,
+and garam-server serves none of them yet
+([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
+
+**Decided, not built:** the routes that list the public skills, apply one
+to an organization and give a member the applied text for a personal bot
 ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
 `api/openapi.yaml` does not describe them yet.
 

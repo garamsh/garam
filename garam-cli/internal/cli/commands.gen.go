@@ -1368,10 +1368,24 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"org", "orgName", "with", "withName", "name", "archived", "gone", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread", "moreTeams"},
+		Columns: []string{"org", "orgName", "with", "withName", "name", "archived", "gone", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "last.card", "unread", "moreTeams"},
 		Rows:    "conversations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyChatsRequest(server, nil)
+		},
+	},
+	{
+		ID: "listMyChatCards", Method: "GET", Path: "/v1/me/chat-cards",
+		Words: []string{"me", "chat-cards"}, Verb: "list", Short: "List the cards that wait for the caller, in every organization.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"nextPageToken"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyChatCardsRequest(server, nil)
 		},
 	},
 	{
@@ -1559,7 +1573,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread", "name", "archived", "gone", "withName"},
+		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "last.card", "unread", "name", "archived", "gone", "withName"},
 		Rows:    "conversations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotChatsRequest(server, path[0], path[1], nil)
@@ -1574,7 +1588,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt"},
+		Columns: []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt", "card"},
 		Rows:    "messages",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotChatMessagesRequest(server, path[0], path[1], nil)
@@ -1590,7 +1604,7 @@ var apiOperations = []apiOperation{
 			{Name: "repliedTo", In: "body", Kind: "string", Required: false, Help: "The identifier of the message this one answers, in the same conversation."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt"},
+		Columns:  []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt", "card"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPostBotChatMessageRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -2363,7 +2377,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread", "name", "archived", "gone", "withName"},
+		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "last.card", "unread", "name", "archived", "gone", "withName"},
 		Rows:    "conversations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListChatsRequest(server, path[0], nil)
@@ -2404,7 +2418,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt"},
+		Columns: []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt", "card"},
 		Rows:    "messages",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListChatMessagesRequest(server, path[0], nil)
@@ -2420,7 +2434,7 @@ var apiOperations = []apiOperation{
 			{Name: "repliedTo", In: "body", Kind: "string", Required: false, Help: "The identifier of the message this one answers, in the same conversation."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt"},
+		Columns:  []string{"id", "kind", "sender", "recipient", "toGroup", "body", "repliedTo", "quoted.sender", "quoted.body", "quoted.again", "sentAt", "card"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPostChatMessageRequestWithBody(server, path[0], contentType, body)
 		},
@@ -2478,6 +2492,37 @@ var apiOperations = []apiOperation{
 		Args: []string{"message"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewStopChatWorkRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "listChatCards", Method: "GET", Path: "/v1/orgs/{org}/chat/cards",
+		Words: []string{"chat", "cards"}, Verb: "list", Short: "List the cards of one conversation. Requires `iam:chat.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "org", "bot", "turn", "kind", "message", "revision", "state", "answer.action", "answer.pick", "answer.words", "answer.by", "answer.at", "askedAt"},
+		Rows:    "cards",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListChatCardsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "answerChatCard", Method: "POST", Path: "/v1/orgs/{org}/chat/cards/{card}/answer",
+		Words: []string{"chat", "cards"}, Verb: "answer", Short: "Answer a card of the caller's chat. Requires `iam:chat.post` and `iam:bot.chat`.",
+		Args: []string{"card"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "revision", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "action", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "pick", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "words", In: "body", Kind: "string", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"card.id", "card.org", "card.bot", "card.turn", "card.kind", "card.message", "card.revision", "card.state", "card.askedAt", "message.id", "message.kind", "message.sender", "message.recipient", "message.toGroup", "message.body", "message.repliedTo", "message.sentAt", "message.card"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAnswerChatCardRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{

@@ -52,6 +52,7 @@ exclude:
   forgetMovedMemory: a bot's call with its own credential, once its PC has written the pages (ADR-0394)
   listBotSkills: a bot's call for the skills it is given, which the CLI never is (ADR-0429)
   getBotSkill: a bot's call for a skill it is given, which the CLI never is (ADR-0429)
+  askInBotChat: a bot's call with its token during a chat turn, which the CLI never has (ADR-0432)
 
 # Operations a hand-written command already serves.
 hand:

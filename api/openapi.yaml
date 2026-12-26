@@ -6221,6 +6221,36 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/me/chat-cards:
+    get:
+      operationId: listMyChatCards
+      tags: [chat]
+      summary: List the cards that wait for the caller, in every organization.
+      description: >-
+        The open cards of the caller's chats in each organization they
+        are an active member of, the latest first, 50 to a page
+        (ADR-0432). An organization where the caller holds no
+        `iam:chat.read` has its cards left out and is `read` in `orgs`,
+        as `listMyChats` says. A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/onlyOrg'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The cards.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyChatCardList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/me/bot-replies:
     get:
       operationId: listMyBotReplies
@@ -9981,6 +10011,157 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bot-cards:
+    post:
+      operationId: askInBotChat
+      tags: [chat]
+      security:
+        - botToken: []
+      summary: Ask the person of the chat turn the bot is working on with a card. Is a bot on a cluster.
+      description: >-
+        The card is put in the chat the turn came from, under that turn,
+        and asked of who wrote it, which garam finds itself (ADR-0432).
+        The bot's token needs the scope `iam:message.send` and no other.
+        The bot should then end its turn: no route tells it the answer,
+        which comes to it as a new turn of that chat.
+
+
+        `message`, the labels and the notes are the bot's words and are
+        drawn as such. A `contact` is named by its ID alone, which garam
+        looks up as the calling bot and names itself. One the bot may
+        not name is 404, as one that does not exist, and no card is made.
+        `choose` takes `choices` and `contact` takes `contacts`, and a
+        field of the other kind is 400, as is a control character in a
+        word or a character that reorders the text around it.
+
+
+        Without a chat turn in hand it is 409 `chat.no_turn`, and a turn
+        makes one card: a second is 409 `chat.asked`. A card a later
+        turn of the chat makes takes back the one before. A bot makes at
+        most 10 a minute, and one more is 429. Where the key cannot be
+        had it is 503.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatCardDraft'
+      responses:
+        '204':
+          description: Asked.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/chat/cards:
+    get:
+      operationId: listChatCards
+      tags: [chat]
+      summary: List the cards of one conversation. Requires `iam:chat.read`.
+      description: >-
+        The cards of the caller's chat with the bot `with`, the latest
+        first, 50 to a page, open or not (ADR-0432). Only the caller's
+        own chat is read: another member's, an administrator asking among
+        them, is answered 404, as is a `with` the caller has no chat
+        with. Where the key cannot be had it is 503. A garam of before
+        answers 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/chatWith'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The cards.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatCardList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/chat/cards/{card}/answer:
+    post:
+      operationId: answerChatCard
+      tags: [chat]
+      summary: Answer a card of the caller's chat. Requires `iam:chat.post` and `iam:bot.chat`.
+      description: >-
+        Keeps the answer and adds the caller's message saying it to the
+        chat, which begins a turn of the bot: both are done or neither
+        (ADR-0432). Only who was asked answers, while they may still chat
+        with the bot. Another's card, an administrator's asking among
+        them, is answered 404 as one that is not there.
+
+
+        `revision` is the one of the card the caller was shown. `accept`
+        takes `pick`, the `const` of one of its choices, or `words`, the
+        caller's own, and not both. `decline` and `cancel` take neither.
+        A request names no target: what a choice does is read from what
+        garam keeps of the card. A choice of a contact says which one and
+        permits nothing.
+
+
+        The first answer stands. A card already answered is 409
+        `chat.answered`. One that no longer has `revision`, because what
+        it asks changed or the bot asked again and took it back, is 409
+        `chat.card_changed`. Both carry the card as it now is. Where the
+        key cannot be had it is 503.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: card
+          in: path
+          required: true
+          description: The card's `id`.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatCardAnswerDraft'
+      responses:
+        '200':
+          description: The card as answered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatCardAnswered'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          description: The card was answered or has changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ChatCardRefusal'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/cowork/nodes:
@@ -23235,6 +23416,13 @@ components:
             refuses switching on a 51st skill; `skill.page_exists`, on
             the 409 that refuses deleting a skill whose page is not
             deleted for good.
+            Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a
+            bot's card outside a chat turn; `chat.asked`, on the 409
+            that refuses a turn's second card; `chat.answered`, on the
+            409 that refuses answering a card again;
+            `chat.card_changed`, on the 409 that refuses an answer to a
+            card that changed or was taken back. The last two carry the
+            card in `card`.
             Operator keys: `key_issuance_unconfigured`, on the 409 that
             refuses issuing one where this garam has no token endpoint
             configured.
@@ -23631,6 +23819,197 @@ components:
         sentAt:
           type: string
           format: date-time
+        card:
+          type: string
+          description: >-
+            The identifier of the card this message answers, where it was
+            made by `answerChatCard`.
+    ChatCardDraft:
+      type: object
+      additionalProperties: false
+      required: [kind, message]
+      properties:
+        kind:
+          type: string
+          enum: [choose, contact]
+        message:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: What the bot asks.
+        choices:
+          type: array
+          description: Of `choose`, which needs it. No two have one label.
+          minItems: 1
+          maxItems: 6
+          items:
+            type: object
+            additionalProperties: false
+            required: [label]
+            properties:
+              label:
+                type: string
+                minLength: 1
+                maxLength: 40
+              note:
+                type: string
+                maxLength: 100
+        contacts:
+          type: array
+          description: Of `contact`, which needs it. The IDs of the bot's contacts to choose between.
+          minItems: 1
+          maxItems: 6
+          uniqueItems: true
+          items:
+            type: string
+    ChatCard:
+      type: object
+      description: >-
+        One question a bot put to a person in their chat (ADR-0432). The
+        bot's words are `message` and the choices' `title` and `note`.
+        What garam says of a choice's target is in `facts`, and a screen
+        keeps the two apart.
+      required: [id, org, bot, turn, kind, message, choices, facts, revision, state, askedAt]
+      properties:
+        id:
+          type: string
+        org:
+          type: string
+          description: The organization's identifier.
+        bot:
+          type: string
+          description: The GRN of the bot that asked.
+        turn:
+          type: string
+          description: The identifier of the message whose turn asked, under which the card is drawn.
+        kind:
+          type: string
+          description: >-
+            `choose`, `contact`, `skill`, `connector` or `send`. It is no
+            closed list: a screen that does not know a kind shows
+            `message`, says a newer version is needed and draws no button.
+        message:
+          type: string
+        choices:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatCardChoice'
+        facts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatCardFact'
+        revision:
+          type: string
+          description: The digest of what the card does and shows, which an answer names.
+        state:
+          type: string
+          enum: [open, answered, withdrawn]
+          description: "`withdrawn` is one the bot took back by asking again."
+        answer:
+          $ref: '#/components/schemas/ChatCardAnswer'
+        askedAt:
+          type: string
+          format: date-time
+    ChatCardChoice:
+      type: object
+      required: [const, title]
+      properties:
+        const:
+          type: string
+          description: The choice's place in the card, which `pick` names.
+        title:
+          type: string
+          description: The bot's label, empty where only facts name the choice.
+        note:
+          type: string
+    ChatCardFact:
+      type: object
+      required: [name, value]
+      properties:
+        name:
+          type: string
+          description: Which fact it is; `name` is what the choice's target is called.
+        value:
+          type: string
+        of:
+          type: string
+          description: The `const` of the choice it is of; absent for the card as a whole.
+    ChatCardAnswer:
+      type: object
+      description: Present where `state` is `answered`.
+      required: [action, by, at]
+      properties:
+        action:
+          type: string
+          enum: [accept, decline, cancel]
+        pick:
+          type: string
+          description: The `const` of the choice taken.
+        words:
+          type: string
+          description: The person's own words.
+        by:
+          type: string
+          description: The GRN of the member who answered.
+        at:
+          type: string
+          format: date-time
+    ChatCardAnswerDraft:
+      type: object
+      additionalProperties: false
+      required: [revision, action]
+      properties:
+        revision:
+          type: string
+        action:
+          type: string
+          enum: [accept, decline, cancel]
+        pick:
+          type: string
+        words:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    ChatCardAnswered:
+      type: object
+      required: [card]
+      properties:
+        card:
+          $ref: '#/components/schemas/ChatCard'
+        message:
+          $ref: '#/components/schemas/ChatMessage'
+    ChatCardRefusal:
+      description: A refusal of an answer, with the card as it now is.
+      allOf:
+        - $ref: '#/components/schemas/Error'
+        - type: object
+          properties:
+            card:
+              $ref: '#/components/schemas/ChatCard'
+    ChatCardList:
+      type: object
+      required: [cards]
+      properties:
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatCard'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    MyChatCardList:
+      type: object
+      required: [cards]
+      properties:
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatCard'
+        orgs:
+          $ref: '#/components/schemas/OrgReads'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
     ChatQuote:
       type: object
       description: >-

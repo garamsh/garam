@@ -18,6 +18,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/client-go/rest"
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
@@ -131,6 +132,12 @@ var errStillServed = errors.New("the API server still serves the old definition"
 // upgradeCluster is a client of an API server that holds no definition.
 func upgradeCluster(t *testing.T) client.Client {
 	t.Helper()
+	c, _ := upgradeClusterAndConfig(t)
+	return c
+}
+
+func upgradeClusterAndConfig(t *testing.T) (client.Client, *rest.Config) {
+	t.Helper()
 	environment := &envtest.Environment{}
 	config, err := environment.Start()
 	must(t, err)
@@ -140,7 +147,7 @@ func upgradeCluster(t *testing.T) client.Client {
 	must(t, apiextensionsv1.AddToScheme(scheme))
 	c, err := client.New(config, client.Options{Scheme: scheme})
 	must(t, err)
-	return c
+	return c, config
 }
 
 func definitionsIn(t *testing.T, dir string) []*apiextensionsv1.CustomResourceDefinition {

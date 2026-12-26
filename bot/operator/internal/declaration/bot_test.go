@@ -133,7 +133,7 @@ func TestBot_RefusesTheBotADeclarationMovedAwayFrom(t *testing.T) {
 func TestBot_RefusesTheBotOfADeclarationTombstoned(t *testing.T) {
 	h := newHarness(t)
 	h.objects.refuse = func(op string, _ *unstructured.Unstructured) error {
-		if op == "delete" {
+		if op == opDelete {
 			return assert.AnError
 		}
 		return nil

@@ -115,7 +115,7 @@ func (s *service) feed(ctx context.Context) error {
 		if staged != nil {
 			for _, c := range got.Changes {
 				if c.Op == opApply {
-					staged[c.ID] = declare(s.cfg.Record, c)
+					staged[c.ID] = s.declare(c)
 				}
 			}
 			if !got.More {

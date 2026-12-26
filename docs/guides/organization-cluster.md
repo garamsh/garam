@@ -283,8 +283,9 @@ order and what to decide.
    manager and the rest together.
 4. **garam-server, where you run your own,** right after. The connector
    goes first because the new garam-server refuses a report that names a
-   removed kind. Until both have moved, a declaration that still names a
-   class is reported `invalid` and is not applied.
+   removed kind. Your bots run on in between: the new connector reads
+   past the class an earlier garam-server writes, and gives a new
+   workspace the sizes of `workspaces.defaultResources`.
 
 **The values:**
 

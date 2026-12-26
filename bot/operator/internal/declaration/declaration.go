@@ -14,9 +14,12 @@ const ClaimName = "garam-connector-claim"
 // kindBot is the kind of a Bot, whose objects the connector answers the bot token domain for.
 const kindBot = "Bot"
 
+// kindWorkspace is the kind of a workspace declared by itself.
+const kindWorkspace = "Workspace"
+
 // Kinds are the kinds the connector applies, watches and reports: those of interface 1's that a cluster
 // reads (garam ADR 0442 decision 2). It neither reads nor changes an object of another.
-var Kinds = []string{kindBot, "Workspace"}
+var Kinds = []string{kindBot, kindWorkspace}
 
 // APIVersion is the apiVersion of every declared kind.
 var APIVersion = botv1.GroupVersion.String()

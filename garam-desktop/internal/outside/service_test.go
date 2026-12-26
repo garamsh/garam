@@ -44,6 +44,7 @@ type bots struct {
 	giveErr error
 	forgot  []string
 	stopped []string
+	stepped []string
 	carried int
 }
 
@@ -89,6 +90,7 @@ func (b *bots) Forget(_ context.Context, _ string, ids []string) (string, error)
 }
 
 func (b *bots) Steps(_ context.Context, bot, _ string, after int64) (message.StepChanges, error) {
+	b.stepped = append(b.stepped, bot)
 	return message.StepChanges{Revision: after}, nil
 }
 
@@ -506,6 +508,58 @@ func TestStop_StopsTheConfinedBot(t *testing.T) {
 	assert.Equal(t, []string{"errand-a"}, r.daemon.stopped)
 }
 
+func TestSteps_AsksTheConfinedBot(t *testing.T) {
+	r := newRig(t)
+	m := r.fire("body")
+	r.deliver()
+	r.daemon.stepped = nil
+
+	_, err := r.service.Steps(t.Context(), "mira", m.ID, 0)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"errand-a"}, r.daemon.stepped)
+}
+
+// The app may stop between giving the Bot its request and keeping that
+// it did, and the day the Bot has is counted from what is kept.
+func TestGive_KeepsWhenABotThatAlreadyHasTheMessageWasGivenIt(t *testing.T) {
+	r := newRig(t)
+	m := r.fire("body")
+	require.NoError(t, r.records.Add(t.Context(), outside.Record{Message: m.ID, Name: "errand-a", Bot: "mira"}))
+	r.daemon.given[m.ID] = "errand-a"
+
+	r.deliver()
+
+	record, held, err := r.records.Bot(t.Context(), m.ID)
+	require.NoError(t, err)
+	require.True(t, held)
+	assert.WithinDuration(t, r.now, record.GivenAt, 0)
+
+	r.now = r.now.Add(24*time.Hour + time.Minute)
+	r.deliver()
+	r.deliver()
+
+	assert.Equal(t, message.ReasonWaitedTooLong, r.entry(m.ID).Reason)
+}
+
+// The task of a refused request is taken later, or never where the app
+// stops first.
+func TestGive_RemovesTheConfinedBotAsItRefuses(t *testing.T) {
+	r := newRig(t)
+	r.world.startErr = errors.New("cut")
+	m := r.fire("body")
+	r.deliver()
+	r.world.startErr, r.world.registered = nil, true
+
+	err := r.service.Give(t.Context(), "mira", m.ID, "content", nil, false)
+
+	require.ErrorIs(t, err, message.ErrRefused)
+	assert.Equal(t, []string{"errand-a"}, r.world.removed)
+	all, err := r.records.All(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, all)
+}
+
 func TestSweep_RemovesTheBotsOfTasksThatAreOver(t *testing.T) {
 	r := newRig(t)
 	running := r.fire("body")
@@ -571,6 +625,14 @@ func TestAdmit(t *testing.T) {
 
 	_, _, err = admit("errand-a", "another task", bottool.SendChat)
 	assert.Error(t, err)
+
+	// What the automation allows is not known, which is not the same as
+	// not allowed: the Bot is told to try again.
+	r.world.getErr = errors.New("unread")
+	_, confined, err = admit("errand-a", m.ID, bottool.SendChat)
+	assert.True(t, confined)
+	assert.ErrorContains(t, err, "try again")
+	r.world.getErr = nil
 
 	r.world.registered = true
 	_, _, err = admit("errand-a", m.ID, bottool.SendChat)

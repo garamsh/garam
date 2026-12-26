@@ -204,8 +204,13 @@ func (e entry) check() error {
 }
 
 // Build answers the published file of the list in dir. The same list
-// gives the same bytes.
-func Build(dir string) ([]byte, error) {
+// and sequence give the same bytes. An app takes no list of a lower
+// sequence than the one it holds, so a later publication carries a
+// higher one.
+func Build(dir string, sequence int64) ([]byte, error) {
+	if sequence < 1 {
+		return nil, errors.New("the sequence is 1 or more")
+	}
 	items, err := Read(dir)
 	if err != nil {
 		return nil, err
@@ -214,9 +219,10 @@ func Build(dir string) ([]byte, error) {
 	enc := json.NewEncoder(&out)
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(struct {
-		Format int    `json:"format"`
-		Items  []Item `json:"items"`
-	}{Format, items}); err != nil {
+		Format   int    `json:"format"`
+		Sequence int64  `json:"sequence"`
+		Items    []Item `json:"items"`
+	}{Format, sequence, items}); err != nil {
 		return nil, err
 	}
 	if out.Len() > MaxBytes {

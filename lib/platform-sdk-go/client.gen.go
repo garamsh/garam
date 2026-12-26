@@ -180,6 +180,7 @@ func (e AppRegistrationInstances) Valid() bool {
 const (
 	AuditRecordKindDenial         AuditRecordKind = "denial"
 	AuditRecordKindDenialOverflow AuditRecordKind = "denial-overflow"
+	AuditRecordKindTrial          AuditRecordKind = "trial"
 	AuditRecordKindWrite          AuditRecordKind = "write"
 )
 
@@ -189,6 +190,8 @@ func (e AuditRecordKind) Valid() bool {
 	case AuditRecordKindDenial:
 		return true
 	case AuditRecordKindDenialOverflow:
+		return true
+	case AuditRecordKindTrial:
 		return true
 	case AuditRecordKindWrite:
 		return true
@@ -2204,6 +2207,27 @@ func (e IamPolicyKind) Valid() bool {
 	}
 }
 
+// Defines values for IamPolicyTrialDecision.
+const (
+	IamPolicyTrialDecisionAllow   IamPolicyTrialDecision = "allow"
+	IamPolicyTrialDecisionDeny    IamPolicyTrialDecision = "deny"
+	IamPolicyTrialDecisionUnknown IamPolicyTrialDecision = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the IamPolicyTrialDecision enum.
+func (e IamPolicyTrialDecision) Valid() bool {
+	switch e {
+	case IamPolicyTrialDecisionAllow:
+		return true
+	case IamPolicyTrialDecisionDeny:
+		return true
+	case IamPolicyTrialDecisionUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IamRoleLinkScope.
 const (
 	IamRoleLinkScopeOrganization  IamRoleLinkScope = "organization"
@@ -3743,16 +3767,16 @@ type AuditRecord struct {
 	FirstAt time.Time `json:"firstAt"`
 	Id      int64     `json:"id"`
 
-	// Kind What an audit record is: one `write` of a policy, the identical `denial`s of one request collapsed with a count, or the `denial-overflow` of a UTC day.
+	// Kind What an audit record is: one `write` of a policy, the identical `denial`s of one request collapsed with a count, the `denial-overflow` of a UTC day, or the identical `trial`s of an unsaved policy by one person, collapsed with a count (ADR-0441).
 	Kind AuditRecordKind `json:"kind"`
 
 	// LastAt When a denial last occurred; a write's `firstAt`.
 	LastAt time.Time `json:"lastAt"`
 
-	// Outcome `deny`, or `created`, `version-added`, `activated`, `rolled-back` or `removed`.
+	// Outcome `deny`, or `created`, `version-added`, `activated`, `rolled-back` or `removed`; `tried` on a trial, which decided nothing.
 	Outcome string `json:"outcome"`
 
-	// PolicyIds The policies of a denial's reasons, `fault` for a reason that is an evaluation fault; for a write, the policy.
+	// PolicyIds The policies of a denial's reasons, `fault` for a reason that is an evaluation fault; for a write, the policy; for a trial, the policy the text would have replaced, if any.
 	PolicyIds []string `json:"policyIds"`
 
 	// Resource The GRN asked about; for a write, the policy's.
@@ -3764,6 +3788,9 @@ type AuditRecord struct {
 	// Subject The GRN of who asked or wrote; empty for a write the service made with no writer and on an overflow record.
 	Subject string `json:"subject"`
 
+	// Trial Who tried an unsaved policy and what was answered, present on a `trial` alone. The record holds no text.
+	Trial *AuditTrial `json:"trial,omitempty"`
+
 	// VersionFrom The default a write moved from, or 0.
 	VersionFrom int32 `json:"versionFrom"`
 
@@ -3771,7 +3798,7 @@ type AuditRecord struct {
 	VersionTo int32 `json:"versionTo"`
 }
 
-// AuditRecordKind What an audit record is: one `write` of a policy, the identical `denial`s of one request collapsed with a count, or the `denial-overflow` of a UTC day.
+// AuditRecordKind What an audit record is: one `write` of a policy, the identical `denial`s of one request collapsed with a count, the `denial-overflow` of a UTC day, or the identical `trial`s of an unsaved policy by one person, collapsed with a count (ADR-0441).
 type AuditRecordKind string
 
 // AuditRecordPage defines model for AuditRecordPage.
@@ -3779,6 +3806,18 @@ type AuditRecordPage struct {
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string       `json:"nextPageToken,omitempty"`
 	Records       []AuditRecord `json:"records"`
+}
+
+// AuditTrial Who tried an unsaved policy and what was answered, present on a `trial` alone. The record holds no text.
+type AuditTrial struct {
+	// Applied `unknown` is a decision that met a condition it had no value for; it is not a denial.
+	Applied IamPolicyTrialDecision `json:"applied"`
+
+	// By The GRN of who asked.
+	By string `json:"by"`
+
+	// Now `unknown` is a decision that met a condition it had no value for; it is not a denial.
+	Now IamPolicyTrialDecision `json:"now"`
 }
 
 // AuthorizationCodeTokenRequest RFC 6749's access token request under the authorization code grant, with RFC 7636's verifier (ADR-0340).
@@ -8096,6 +8135,40 @@ type IamPolicyTarget struct {
 	// Kind An entity type, as `Iam::User`.
 	Kind   *string          `json:"kind,omitempty"`
 	Within *IamPolicyEntity `json:"within,omitempty"`
+}
+
+// IamPolicyTrial defines model for IamPolicyTrial.
+type IamPolicyTrial struct {
+	// Action A catalogue name, as `iam:org.read`.
+	Action string `json:"action"`
+
+	// Context The values of the context keys the action declares.
+	Context *map[string]string `json:"context,omitempty"`
+	Kind    IamPolicyKind      `json:"kind"`
+
+	// Policy The policy whose default version the text would replace. Absent, the text is added as a new policy.
+	Policy   *string         `json:"policy,omitempty"`
+	Resource IamPolicyEntity `json:"resource"`
+	Subject  IamPolicyEntity `json:"subject"`
+	Text     string          `json:"text"`
+}
+
+// IamPolicyTrialDecision `unknown` is a decision that met a condition it had no value for; it is not a denial.
+type IamPolicyTrialDecision string
+
+// IamPolicyTrialResult defines model for IamPolicyTrialResult.
+type IamPolicyTrialResult struct {
+	// Applied `unknown` is a decision that met a condition it had no value for; it is not a denial.
+	Applied *IamPolicyTrialDecision `json:"applied,omitempty"`
+
+	// Needs Context keys the action declares and the request left out. With any, there is no decision.
+	Needs []string `json:"needs"`
+
+	// Now `unknown` is a decision that met a condition it had no value for; it is not a denial.
+	Now *IamPolicyTrialDecision `json:"now,omitempty"`
+
+	// Problems With any, there is no decision.
+	Problems []IamPolicyProblem `json:"problems"`
 }
 
 // IamPolicyVersion defines model for IamPolicyVersion.
@@ -12442,6 +12515,9 @@ type CreateIamPolicyJSONRequestBody = IamPolicyCreate
 // CheckIamPolicyJSONRequestBody defines body for CheckIamPolicy for application/json ContentType.
 type CheckIamPolicyJSONRequestBody = IamPolicyCheck
 
+// TryIamPolicyJSONRequestBody defines body for TryIamPolicy for application/json ContentType.
+type TryIamPolicyJSONRequestBody = IamPolicyTrial
+
 // RollbackIamPolicyJSONRequestBody defines body for RollbackIamPolicy for application/json ContentType.
 type RollbackIamPolicyJSONRequestBody = PolicyRollback
 
@@ -16046,6 +16122,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
 	CheckIamPolicy(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TryIamPolicyWithBody Try a guardrail or a permit without saving it, against one question.
+	//
+	// Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/try (the `TryIamPolicy` operationId).
+	TryIamPolicyWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TryIamPolicy Try a guardrail or a permit without saving it, against one question.
+	//
+	// Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/try (the `TryIamPolicy` operationId).
+	TryIamPolicy(ctx context.Context, org Org, body TryIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteIamPolicy Delete a role link, guardrail or permit.
 	//
@@ -25120,6 +25214,44 @@ func (c *Client) CheckIamPolicyWithBody(ctx context.Context, org Org, contentTyp
 // Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
 func (c *Client) CheckIamPolicy(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCheckIamPolicyRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TryIamPolicyWithBody Try a guardrail or a permit without saving it, against one question.
+//
+// Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/try (the `TryIamPolicy` operationId).
+func (c *Client) TryIamPolicyWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTryIamPolicyRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TryIamPolicy Try a guardrail or a permit without saving it, against one question.
+//
+// Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/try (the `TryIamPolicy` operationId).
+func (c *Client) TryIamPolicy(ctx context.Context, org Org, body TryIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTryIamPolicyRequest(c.Server, org, body)
 	if err != nil {
 		return nil, err
 	}
@@ -43777,6 +43909,53 @@ func NewCheckIamPolicyRequestWithBody(server string, org Org, contentType string
 	return req, nil
 }
 
+// NewTryIamPolicyRequest calls the generic TryIamPolicy builder with application/json body
+func NewTryIamPolicyRequest(server string, org Org, body TryIamPolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTryIamPolicyRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewTryIamPolicyRequestWithBody constructs an http.Request for the TryIamPolicy method, with any body, and a specified content type
+func NewTryIamPolicyRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/iam-policies/try"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeleteIamPolicyRequest constructs an http.Request for the DeleteIamPolicy method
 func NewDeleteIamPolicyRequest(server string, org Org, iamPolicyId IamPolicyId) (*http.Request, error) {
 	var err error
@@ -57466,6 +57645,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/iam-policies/check (the `CheckIamPolicy` operationId).
 	CheckIamPolicyWithResponse(ctx context.Context, org Org, body CheckIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckIamPolicyResponse, error)
+
+	// TryIamPolicyWithBodyWithResponse Try a guardrail or a permit without saving it, against one question.
+	//
+	// Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/try (the `TryIamPolicy` operationId).
+	TryIamPolicyWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TryIamPolicyResponse, error)
+
+	// TryIamPolicyWithResponse Try a guardrail or a permit without saving it, against one question.
+	//
+	// Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/iam-policies/try (the `TryIamPolicy` operationId).
+	TryIamPolicyWithResponse(ctx context.Context, org Org, body TryIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*TryIamPolicyResponse, error)
 
 	// DeleteIamPolicyWithResponse Delete a role link, guardrail or permit.
 	//
@@ -78858,6 +79055,96 @@ func (r CheckIamPolicyResponse) ContentType() string {
 	return ""
 }
 
+type TryIamPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IamPolicyTrialResult
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// ApplicationproblemJSON504 the response for an HTTP 504 `application/problem+json` response
+	ApplicationproblemJSON504 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TryIamPolicyResponse) GetJSON200() *IamPolicyTrialResult {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r TryIamPolicyResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TryIamPolicyResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TryIamPolicyResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r TryIamPolicyResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r TryIamPolicyResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r TryIamPolicyResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetApplicationproblemJSON504 returns the response for an HTTP 504 `application/problem+json` response
+func (r TryIamPolicyResponse) GetApplicationproblemJSON504() *Error {
+	return r.ApplicationproblemJSON504
+}
+
+// GetBody returns the raw response body bytes
+func (r TryIamPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TryIamPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TryIamPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TryIamPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteIamPolicyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -98940,6 +99227,36 @@ func (c *ClientWithResponses) CheckIamPolicyWithResponse(ctx context.Context, or
 	return ParseCheckIamPolicyResponse(rsp)
 }
 
+// TryIamPolicyWithBodyWithResponse Try a guardrail or a permit without saving it, against one question.
+//
+// Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/try (the `TryIamPolicy` operationId).
+func (c *ClientWithResponses) TryIamPolicyWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TryIamPolicyResponse, error) {
+	rsp, err := c.TryIamPolicyWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTryIamPolicyResponse(rsp)
+}
+
+// TryIamPolicyWithResponse Try a guardrail or a permit without saving it, against one question.
+//
+// Relayed to the policy service as the caller (ADR-0441). It answers what is decided now and what would be decided with the text in force, and stores no policy. A caller asks by the right a save of the kind asks, and only about a resource of the organization they may read and a person or a bot of it they may list; anything else, whether or not it exists, is one 404. A text a save would refuse answers its problems and no decision. Every trial answered is recorded in the organization's audit, and one that cannot be recorded answers 503. A trial counts against the same 60 a minute as a check.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/iam-policies/try (the `TryIamPolicy` operationId).
+func (c *ClientWithResponses) TryIamPolicyWithResponse(ctx context.Context, org Org, body TryIamPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*TryIamPolicyResponse, error) {
+	rsp, err := c.TryIamPolicy(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTryIamPolicyResponse(rsp)
+}
+
 // DeleteIamPolicyWithResponse Delete a role link, guardrail or permit.
 //
 // Relayed to the policy service as the caller. The service refuses a writer who may not delete this kind of policy.
@@ -118295,6 +118612,81 @@ func ParseCheckIamPolicyResponse(rsp *http.Response) (*CheckIamPolicyResponse, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 504:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON504 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTryIamPolicyResponse parses an HTTP response from a TryIamPolicyWithResponse call
+func ParseTryIamPolicyResponse(rsp *http.Response) (*TryIamPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TryIamPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IamPolicyTrialResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest Error

@@ -19,7 +19,7 @@ var (
 
 // offered is the tools the entry serves, the one place they are listed.
 func offered() []daemon.Tool {
-	listed := slices.Concat(tasktool.Tools(), hubtool.Tools())
+	listed := slices.Concat(tasktool.Tools(), hubtool.Tools(), []hubtool.Tool{askTool})
 	tools := make([]daemon.Tool, 0, len(listed))
 	for _, t := range listed {
 		tools = append(tools, daemon.Tool{Name: t.Name, Description: t.Description, InputSchema: t.Schema})
@@ -73,7 +73,7 @@ func (s *Service) held(ctx context.Context, bot toolproxy.Bot, tool string) (Bot
 func (s *Service) CallControllerTool(
 	ctx context.Context, bot toolproxy.Bot, tool, name string, arguments json.RawMessage,
 ) (daemon.ToolAnswer, error) {
-	if !tasktool.Is(name) && !hubtool.Is(name) {
+	if !tasktool.Is(name) && !hubtool.Is(name) && !hubtool.IsAsk(name) {
 		return daemon.ToolAnswer{}, toolproxy.ErrUnknownTool
 	}
 	held, err := s.held(ctx, bot, tool)

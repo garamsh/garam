@@ -60,6 +60,12 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-who-6: var(--who-6);
+  --color-who-5: var(--who-5);
+  --color-who-4: var(--who-4);
+  --color-who-3: var(--who-3);
+  --color-who-2: var(--who-2);
+  --color-who-1: var(--who-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -205,6 +211,12 @@
   --chart-3: oklch(0.439 0.01 260);
   --chart-4: oklch(0.371 0.01 260);
   --chart-5: oklch(0.269 0.008 260);
+  --who-1: oklch(0.55 0.15 55);
+  --who-2: oklch(0.55 0.1 150);
+  --who-3: oklch(0.55 0.15 250);
+  --who-4: oklch(0.55 0.15 310);
+  --who-5: oklch(0.55 0.15 10);
+  --who-6: oklch(0.55 0.1 195);
   --radius: 0.5rem;
   --sidebar: oklch(0.96 0.004 260);
   --sidebar-foreground: oklch(0.36 0.01 260);
@@ -256,6 +268,12 @@
   --chart-3: oklch(0.439 0.01 260);
   --chart-4: oklch(0.371 0.01 260);
   --chart-5: oklch(0.269 0.008 260);
+  --who-1: oklch(0.55 0.15 55);
+  --who-2: oklch(0.55 0.1 150);
+  --who-3: oklch(0.55 0.15 250);
+  --who-4: oklch(0.55 0.15 310);
+  --who-5: oklch(0.55 0.15 10);
+  --who-6: oklch(0.55 0.1 195);
   --sidebar: oklch(0.125 0.003 260);
   --sidebar-foreground: oklch(0.76 0.008 260);
   --sidebar-primary: oklch(0.68 0.16 264);

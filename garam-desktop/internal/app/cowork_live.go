@@ -17,6 +17,16 @@ const CoworkLiveUpdate = "cowork-live-update"
 // the page takes the node's state again and follows anew.
 const CoworkLiveEnded = "cowork-live-ended"
 
+// CoworkLiveCursor tells where another person is in the page a follow
+// reads, as CoworkLiveAt.
+const CoworkLiveCursor = "cowork-live-cursor"
+
+// CoworkLiveAt is a CoworkLiveCursor event.
+type CoworkLiveAt struct {
+	Follow string              `json:"follow"`
+	Cursor document.LiveCursor `json:"cursor"`
+}
+
 // CoworkLiveNamed is a CoworkLiveUpdate event.
 type CoworkLiveNamed struct {
 	Follow   string `json:"follow"`
@@ -36,7 +46,9 @@ type OrgCoworkLive interface {
 	JoinOrgCoworkLive(ctx context.Context, org, id string) (document.LiveSync, error)
 	PushOrgCoworkLive(ctx context.Context, org, id string, update []byte) (int64, error)
 	CatchUpOrgCoworkLive(ctx context.Context, org, id string, stateVector []byte) (document.LiveSync, error)
-	FollowOrgCoworkLive(ctx context.Context, org, id string, connected func(), on func(document.LiveSync)) error
+	FollowOrgCoworkLive(ctx context.Context, org, id string, connected func(), on func(document.LiveSync), cursor func(document.LiveCursor)) error
+	CursorOrgCoworkLive(ctx context.Context, org, id, connection string, at []byte) error
+	Who(ctx context.Context) (account.Person, error)
 }
 
 var _ OrgCoworkLive = (*account.Client)(nil)
@@ -80,9 +92,16 @@ func (s *OrgCoworkLiveService) CatchUp(ctx context.Context, org, id string, stat
 	return s.live.CatchUpOrgCoworkLive(ctx, org, id, stateVector)
 }
 
+// Cursor tells the node's other readers where this screen is in it, or,
+// with no position, that it is gone.
+func (s *OrgCoworkLiveService) Cursor(ctx context.Context, org, id, connection string, at []byte) error {
+	return s.live.CursorOrgCoworkLive(ctx, org, id, connection, at)
+}
+
 // Follow opens the node's stream as the follow the page names, and
 // answers once it is open. Each update the stream reads reaches the page
-// as a CoworkLiveUpdate; the stream's end, whatever ended it but an
+// as a CoworkLiveUpdate, each place of another person as a
+// CoworkLiveCursor; the stream's end, whatever ended it but an
 // Unfollow, as a CoworkLiveEnded. The stream replays nothing, so the page
 // joins or catches up after it is open and reads the revisions.
 func (s *OrgCoworkLiveService) Follow(ctx context.Context, org, id, follow string) error {
@@ -99,8 +118,23 @@ func (s *OrgCoworkLiveService) Follow(ctx context.Context, org, id, follow strin
 	opened := make(chan error, 1)
 	go func() {
 		up := false
+		// Who is signed in, read at the first place told: the person's
+		// own screens are not drawn to them.
+		me := ""
 		err := s.live.FollowOrgCoworkLive(run, org, id, func() { up = true; opened <- nil }, func(u document.LiveSync) {
 			s.emit(CoworkLiveUpdate, CoworkLiveNamed{Follow: follow, Update: u.Update, Revision: u.Revision})
+		}, func(c document.LiveCursor) {
+			if me == "" {
+				who, err := s.live.Who(run)
+				if err != nil {
+					// Asked again at the next one, which comes in seconds.
+					return
+				}
+				me = who.ID
+			}
+			if c.Person != me {
+				s.emit(CoworkLiveCursor, CoworkLiveAt{Follow: follow, Cursor: c})
+			}
 		})
 		select {
 		case opened <- err:

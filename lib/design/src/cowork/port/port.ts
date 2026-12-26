@@ -103,6 +103,23 @@ export interface TaskPort extends ReplyStore {
   dropTaskDraft(id: string): Promise<void>;
 }
 
+// Another person in the open page: `id` tells their screens apart,
+// `color` which of six is theirs, and `at` where their caret is in the
+// body.
+export interface PageCursor {
+  id: string;
+  name: string;
+  color: number;
+  at: number;
+}
+
+export interface LivePage {
+  close: () => void;
+  // Where the person's caret is in `body`, the page as the screen holds
+  // it; null once they are in no line of it.
+  place?: (at: number | null, body: string) => void;
+}
+
 // The one door the shared Cowork screens reach their data through
 // (ADR-0370). The console implements it over platform-sdk-ts and the
 // desktop over its Wails bindings; a screen imports neither. Its
@@ -154,11 +171,16 @@ export interface CoworkPort extends Partial<TaskPort & CommentPort> {
   // reaches `onChange` as it happens, and `close` ends the watch. A port
   // that learns the person may no longer read the page says so to
   // `onLost`.
+  //
+  // A port that tells where other people are in the page calls
+  // `onCursors` with all of them and the body their positions are in,
+  // and takes the person's own position through `place`.
   openLive(
     id: string,
     onChange: (page: Page) => void,
     onLost?: (error: Error) => void,
-  ): { close: () => void };
+    onCursors?: (cursors: PageCursor[], body: string) => void,
+  ): LivePage;
 
   // What # offers as a page's name is typed in a line, and @ as a
   // person's or a bot's: the best few first. Without them the two are

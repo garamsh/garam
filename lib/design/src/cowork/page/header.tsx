@@ -176,8 +176,11 @@ export function PageHeader({
               variant="ghost"
               size="sm"
               onClick={m.run}
-              title={keyLabel(m.key)}
-              aria-keyshortcuts={`Control+Alt+${m.key.toUpperCase()}`}
+              aria-pressed={m.checked}
+              {...(m.key && {
+                title: keyLabel(m.key),
+                "aria-keyshortcuts": `Control+Alt+${m.key.toUpperCase()}`,
+              })}
               className="touch:h-11"
             >
               {m.label}
@@ -194,7 +197,7 @@ export function PageHeader({
             </Button>
           )}
         </span>
-      ) : (
+      ) : more.length === 0 && !canTrash ? null : (
         <DropdownMenu>
           <DropdownMenuTrigger
             data-page-more
@@ -205,14 +208,15 @@ export function PageHeader({
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"
-            className="w-auto min-w-48"
+            // Clear of the window's edge and under the header's line.
+            alignOffset={8}
+            sideOffset={8}
+            className="w-58 rounded-xl border p-1.5 ring-0"
             onCloseAutoFocus={onCloseMenu}
           >
             <MenuEntries
-              entries={[
-                ...more.map((m) => ({ ...m, shortcut: keyLabel(m.key) })),
-                ...(canTrash ? [trashEntry(t, trash)] : []),
-              ]}
+              roomy
+              entries={[...more, ...(canTrash ? [trashEntry(t, trash)] : [])]}
             />
           </DropdownMenuContent>
         </DropdownMenu>

@@ -78,6 +78,15 @@ var mailWords = map[string]string{
 	"message.self":        "nobody but you would receive it, so nothing was sent",
 }
 
+// cardWords are what a bot is told of each refusal of a chat card garam codes. A cluster's bot alone meets
+// them: a bot of a person's PC has its cards there.
+var cardWords = map[string]string{
+	"chat.no_turn": "You are not in a chat now, so nobody was asked. Say it in the task or the mail you are " +
+		"working on.",
+	"chat.asked": "You have asked with a card in this turn already, so this was not asked. End your turn: " +
+		"the answer comes to you as a new message.",
+}
+
 // NotSent is ErrDenied of a message of kind to to.
 func NotSent(kind Kind, to string) error {
 	return fmt.Errorf("send the %s to %q: %w", kind, to, ErrDenied)
@@ -115,6 +124,9 @@ func Refused(what string, status int, reason, detail string) error {
 		return errors.New(said)
 	}
 	if said, ok := mailWords[reason]; ok {
+		return errors.New(said)
+	}
+	if said, ok := cardWords[reason]; ok {
 		return errors.New(said)
 	}
 	return errors.New(Quoted(what, status, detail))

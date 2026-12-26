@@ -506,3 +506,47 @@ describe("the skills' page", () => {
     expect(screen.queryByRole("menuitem", { name: /move/i })).toBeNull();
   });
 });
+
+describe("a row's copy", () => {
+  const draw = (role: "edit" | "view", mayDuplicate?: () => boolean) => {
+    const onDuplicate = vi.fn();
+    mount(
+      <PageTree
+        pages={byId(makePage("a", { title: "plain" }))}
+        current={null}
+        roleOn={() => role}
+        rules={{ owner: "me", orgDefault: "view" }}
+        onOpen={() => {}}
+        onNewPage={() => {}}
+        onMove={() => {}}
+        onTrash={() => {}}
+        onDuplicate={onDuplicate}
+        mayDuplicate={mayDuplicate}
+      />,
+    );
+    return onDuplicate;
+  };
+  const menu = async () => {
+    const more = within(row(/plain/)).queryByRole("button", {
+      name: /pageMenu/,
+    });
+    if (more) await userEvent.click(more);
+    return screen.queryByRole("menuitem", { name: /duplicate/ });
+  };
+
+  it("is made from the row's menu by one who may write the page", async () => {
+    const onDuplicate = draw("edit");
+    await userEvent.click((await menu())!);
+    expect(onDuplicate).toHaveBeenCalledWith("a");
+  });
+
+  it("is not offered to a reader", async () => {
+    draw("view");
+    expect(await menu()).toBeNull();
+  });
+
+  it("is not offered of a page the app does not copy", async () => {
+    draw("edit", () => false);
+    expect(await menu()).toBeNull();
+  });
+});

@@ -29,15 +29,36 @@ type Browser struct {
 	mu      sync.Mutex
 	pages   map[string]string        // tab id -> session
 	ready   map[string]chan struct{} // tab id -> closed once the tab is set up
-	loaded  map[string]chan struct{} // session -> signalled when a navigation stops loading
+	going   map[string]*navigation   // session -> the navigation that waits
 	refused map[string]string        // session -> the last document the browser was refused
+}
+
+// navigation is what a tab told since it was sent to an address. Another document's news may be among it:
+// the error page of a navigation that was refused before, or the page a script of the new one went on to.
+type navigation struct {
+	tab     string
+	began   []string        // the loaders of the tab's documents, in the order they began
+	loaded  map[string]bool // by loader
+	within  bool            // the page went to a place in itself
+	changed chan struct{}   // signalled at each of these
+}
+
+// done is whether the document of loader has loaded, or one that followed it in its place. An empty loader
+// is of a navigation to a place in the page there is.
+func (n *navigation) done(loader string) bool {
+	if loader == "" {
+		return n.within
+	}
+	i := slices.Index(n.began, loader)
+
+	return i >= 0 && slices.ContainsFunc(n.began[i:], func(l string) bool { return n.loaded[l] })
 }
 
 // NewBrowser takes the pipe of a browser that has started. hosts are the names the target reaches.
 func NewBrowser(ctx context.Context, pipe io.ReadWriteCloser, hosts []string) (*Browser, error) {
 	b := &Browser{
 		hosts: lowered(hosts), pages: map[string]string{}, ready: map[string]chan struct{}{},
-		loaded: map[string]chan struct{}{}, refused: map[string]string{},
+		going: map[string]*navigation{}, refused: map[string]string{},
 	}
 	b.c = newCDP(pipe, b.onEvent)
 	go b.c.read() // a browser that ran on speaks at once
@@ -83,6 +104,48 @@ func lowered(hosts []string) []string {
 var autoAttach = map[string]any{"autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true}
 
 func (b *Browser) onEvent(session, method string, params json.RawMessage) {
+	switch method {
+	case "Page.lifecycleEvent", "Page.navigatedWithinDocument":
+		b.onPage(session, method, params)
+	case "Target.attachedToTarget", "Fetch.requestPaused":
+		go b.onHeld(session, method, params)
+	}
+}
+
+// onPage notes what a tab tells for the navigation that waits in it.
+func (b *Browser) onPage(session, method string, params json.RawMessage) {
+	var e struct {
+		FrameID  string `json:"frameId"`
+		LoaderID string `json:"loaderId"`
+		Name     string `json:"name"`
+	}
+	if json.Unmarshal(params, &e) != nil {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	n := b.going[session]
+	if n == nil || e.FrameID != n.tab { // the main frame's id is the tab's
+		return
+	}
+	switch {
+	case method == "Page.navigatedWithinDocument":
+		n.within = true
+	case e.Name == "init":
+		n.began = append(n.began, e.LoaderID)
+	case e.Name == "load":
+		n.loaded[e.LoaderID] = true
+	default:
+		return
+	}
+	select {
+	case n.changed <- struct{}{}:
+	default:
+	}
+}
+
+// onHeld lets what the browser holds go on, or not: a target at its start, or a request.
+func (b *Browser) onHeld(session, method string, params json.RawMessage) {
 	ctx, cancel := context.WithTimeout(context.Background(), loadWithin)
 	defer cancel()
 	switch method {
@@ -109,6 +172,7 @@ func (b *Browser) onEvent(session, method string, params json.RawMessage) {
 		_ = b.c.call(ctx, e.SessionID, "Target.setAutoAttach", autoAttach, nil)
 		if e.TargetInfo.Type == "page" {
 			_ = b.c.call(ctx, e.SessionID, "Page.enable", map[string]any{}, nil)
+			_ = b.c.call(ctx, e.SessionID, "Page.setLifecycleEventsEnabled", map[string]any{"enabled": true}, nil)
 			_ = b.c.call(ctx, e.SessionID, "DOM.enable", map[string]any{}, nil)
 			b.mu.Lock()
 			b.pages[e.TargetInfo.TargetID] = e.SessionID
@@ -140,16 +204,6 @@ func (b *Browser) onEvent(session, method string, params json.RawMessage) {
 			b.mu.Unlock()
 		}
 		_ = b.c.call(ctx, session, "Fetch.failRequest", map[string]any{"requestId": e.RequestID, "errorReason": "BlockedByClient"}, nil)
-	case "Page.frameStoppedLoading", "Page.loadEventFired":
-		b.mu.Lock()
-		ch := b.loaded[session]
-		b.mu.Unlock()
-		if ch != nil {
-			select {
-			case ch <- struct{}{}:
-			default:
-			}
-		}
 	}
 }
 
@@ -257,22 +311,29 @@ func (b *Browser) Navigate(ctx context.Context, tab, address string) error {
 	if err != nil {
 		return err
 	}
-	stopped := make(chan struct{}, 1)
+	n := &navigation{tab: tab, loaded: map[string]bool{}, changed: make(chan struct{}, 1)}
 	b.mu.Lock()
-	b.loaded[session] = stopped
+	b.going[session] = n
 	delete(b.refused, session)
 	b.mu.Unlock()
+	defer func() {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if b.going[session] == n {
+			delete(b.going, session)
+		}
+	}()
 	var nav struct {
+		LoaderID  string `json:"loaderId"`
 		ErrorText string `json:"errorText"`
 	}
 	if err := b.c.call(ctx, session, "Page.navigate", map[string]any{"url": address}, &nav); err != nil {
 		return err
 	}
-	select {
-	case <-stopped:
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-time.After(loadWithin):
+	if nav.ErrorText == "" {
+		if err := b.waitLoaded(ctx, n, nav.LoaderID); err != nil {
+			return err
+		}
 	}
 	b.mu.Lock()
 	refused, wasRefused := b.refused[session]
@@ -288,6 +349,26 @@ func (b *Browser) Navigate(ctx context.Context, tab, address string) error {
 	}
 
 	return nil
+}
+
+// waitLoaded returns once n is done, or after loadWithin with what is there.
+func (b *Browser) waitLoaded(ctx context.Context, n *navigation, loader string) error {
+	late := time.After(loadWithin)
+	for {
+		b.mu.Lock()
+		done := n.done(loader)
+		b.mu.Unlock()
+		if done {
+			return nil
+		}
+		select {
+		case <-n.changed:
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-late:
+			return nil
+		}
+	}
 }
 
 // hostOf names where an address is, as far as is safe to tell.

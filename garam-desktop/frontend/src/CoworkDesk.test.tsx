@@ -29,6 +29,8 @@ test("says a live edit the platform goes on refusing is not saved", async () => 
       tell = handler;
       return () => {};
     },
+    place: () => {},
+    onCursors: () => () => {},
     close: async () => {},
     leave: async () => {},
   });

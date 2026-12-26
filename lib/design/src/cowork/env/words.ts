@@ -25,6 +25,7 @@ export type Word =
   | "applyMarkdown"
   | "saveTemplate"
   | "duplicate"
+  | "wide"
   | "toTrash"
   | "viewing"
   | "backToNow"

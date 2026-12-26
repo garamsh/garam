@@ -57,7 +57,7 @@ function Line({ b, number }: { b: Block; number: number }) {
         "flex gap-2",
         STYLE[b.type],
         b.type === "quote" && "border-l-[3px] border-foreground/70 pl-3",
-        b.type === "note" && "rounded-row bg-brand/10 px-4 py-3.5",
+        b.type === "note" && "rounded-row bg-brand/10 px-4 py-3",
       )}
     >
       {b.type === "note" && (

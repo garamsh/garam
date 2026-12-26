@@ -12850,7 +12850,12 @@ paths:
         refused with 400 `cowork.into_itself`, and into a page holding 5,000
         children with 409 `cowork.page_full`. The page keeps its built-in
         values and those whose property its new parent defines; the version
-        before the move keeps the rest (ADR-0356, ADR-0363).
+        before the move keeps the rest (ADR-0356, ADR-0363). A file page,
+        the bots' memory and what is under it, and the skills' page hold no
+        folder: a move of a folder into one is refused with 400
+        `cowork.folder`. A move whose
+        `confirmed` no longer holds is refused with 409
+        `cowork.move_changed`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
@@ -12867,6 +12872,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CoworkPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/move/preview:
+    post:
+      operationId: previewCoworkPageMove
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
+      description: >-
+        Takes what the move takes and refuses what it would refuse. It
+        answers whether who may reach the page would change, naming no
+        page the caller may not read, and leaves no version, event or
+        audit entry (ADR-0439).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkPageMove'
+      responses:
+        '200':
+          description: What the move would change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageMovePreview'
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -18124,6 +18171,51 @@ components:
           $ref: '#/components/schemas/Notifications'
         language:
           $ref: '#/components/schemas/Language'
+        cowork:
+          type: object
+          description: >-
+            How the person's Cowork menu stands, keyed by organization
+            slug (ADR-0439), for the organizations they are a member of.
+            One they chose nothing in has no entry.
+          additionalProperties:
+            $ref: '#/components/schemas/CoworkMenu'
+    CoworkMenu:
+      type: object
+      description: >-
+        One organization's Cowork menu as one person keeps it: page IDs
+        and no name. An ID of a page the person has none of is passed
+        over.
+      properties:
+        order:
+          type: array
+          maxItems: 500
+          description: The top folders in the person's order.
+          items:
+            type: string
+            maxLength: 64
+        collapsed:
+          type: array
+          maxItems: 500
+          description: The folders drawn folded.
+          items:
+            type: string
+            maxLength: 64
+        hidden:
+          type: array
+          maxItems: 500
+          description: The folders left out of the menu.
+          items:
+            type: string
+            maxLength: 64
+        favorites:
+          type: array
+          maxItems: 100
+          description: >-
+            The person's favorites. Absent while they have none of their
+            own, when a client shows the organization's pins.
+          items:
+            type: string
+            maxLength: 64
     Language:
       type: string
       enum: [system, en, ko]
@@ -18157,6 +18249,14 @@ components:
           $ref: '#/components/schemas/NotificationsPatch'
         language:
           $ref: '#/components/schemas/Language'
+        cowork:
+          type: object
+          description: >-
+            Menus keyed by organization slug. Each list an entry names
+            replaces that list whole; a list left out, and every other
+            organization's entry, stays.
+          additionalProperties:
+            $ref: '#/components/schemas/CoworkMenu'
     NotificationsPatch:
       type: object
       additionalProperties: false
@@ -27048,6 +27148,24 @@ components:
           type: string
           maxLength: 64
           description: The ID of the sibling it follows, first where absent.
+        confirmed:
+          type: string
+          maxLength: 128
+          description: >-
+            The `stamp` of the preview the person confirmed. Where the
+            move would now change access otherwise, it is refused with
+            409 `cowork.move_changed`. A move without it is made as it
+            stands. `previewCoworkPageMove` passes it over.
+    CoworkPageMovePreview:
+      type: object
+      required: [changesAccess, stamp]
+      properties:
+        changesAccess:
+          type: boolean
+          description: Whether who may reach the page would change.
+        stamp:
+          type: string
+          description: Names that change, for `confirmed` of the move.
     CoworkViewQuery:
       type: object
       required: [timeZone]

@@ -89,6 +89,9 @@ func TestInstructions_SayToLookAtTheSkillsWhereTheyAreListed(t *testing.T) {
 	assert.NotContains(t, tasktool.Instructions(who, []string{tasktool.ListTasks}), line)
 
 	// It keeps its place where the tools' names do not all fit.
+	const garam = "Read the skill `garam` with `read_skill`."
+	assert.Contains(t, tasktool.Instructions(who, []string{tasktool.ListSkills}), garam)
+	assert.NotContains(t, tasktool.Instructions(who, []string{tasktool.ListTasks}), garam)
 	tools := []string{tasktool.ListSkills}
 	for i := range 2000 {
 		tools = append(tools, "tool_"+strconv.Itoa(i))
@@ -97,4 +100,7 @@ func TestInstructions_SayToLookAtTheSkillsWhereTheyAreListed(t *testing.T) {
 	text := tasktool.Instructions(tasktool.Identity{Name: long, Role: long, Organization: long, Owner: long, RunsOn: long}, tools)
 	assert.LessOrEqual(t, len(text), daemon.MaxInstructions)
 	assert.Contains(t, text, line)
+	// Right after what garam says of the bot, before the other line of skills.
+	assert.Less(t, strings.Index(text, `"runsOn"`), strings.Index(text, garam))
+	assert.Less(t, strings.Index(text, garam), strings.Index(text, line))
 }

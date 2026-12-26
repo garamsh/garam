@@ -1002,6 +1002,7 @@ const withSkills = () => ({
       },
     ],
     ownBots: async (ids: string[]) => ids,
+    garamSkill: async () => "",
     participants: async () => [],
   },
 });

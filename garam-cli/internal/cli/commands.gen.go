@@ -49,6 +49,7 @@ var apiOperations = []apiOperation{
 		Fields: []apiField{
 			{Name: "notifications", In: "body", Kind: "json", Required: false, Help: ""},
 			{Name: "language", In: "body", Kind: "string", Required: false, Help: "The language of the apps' words: English, Korean, or the one the computer uses."},
+			{Name: "cowork", In: "body", Kind: "json", Required: false, Help: "Menus keyed by organization slug."},
 		},
 		BodyType: "application/json",
 		Columns:  []string{"notifications.chats", "notifications.handOffs", "notifications.faults", "notifications.email", "language"},
@@ -3318,12 +3319,28 @@ var apiOperations = []apiOperation{
 		Fields: []apiField{
 			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The ID of the page it goes under, the top where absent."},
 			{Name: "after", In: "body", Kind: "string", Required: false, Help: "The ID of the sibling it follows, first where absent."},
+			{Name: "confirmed", In: "body", Kind: "string", Required: false, Help: "The `stamp` of the preview the person confirmed."},
 		},
 		BodyType: "application/json",
 		Columns:  []string{"bot", "at", "outcome", "note"},
 		Rows:     "runs",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewMoveCoworkPageRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "previewCoworkPageMove", Method: "POST", Path: "/v1/orgs/{org}/cowork/pages/{page}/move/preview",
+		Words: []string{"cowork", "pages", "move"}, Verb: "preview", Short: "Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.",
+		Args: []string{"page"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The ID of the page it goes under, the top where absent."},
+			{Name: "after", In: "body", Kind: "string", Required: false, Help: "The ID of the sibling it follows, first where absent."},
+			{Name: "confirmed", In: "body", Kind: "string", Required: false, Help: "The `stamp` of the preview the person confirmed."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"changesAccess", "stamp"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPreviewCoworkPageMoveRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{

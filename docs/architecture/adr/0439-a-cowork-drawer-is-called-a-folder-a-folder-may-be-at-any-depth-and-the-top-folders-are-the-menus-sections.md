@@ -111,3 +111,11 @@ part of them is its ADR-0429.
   and once no released client sends them.
 - A web app built on `@garam/design` renames with it: the keys of its
   words, the port's `folder` and `setFolder`.
+
+## Errata
+
+- 2026-12-26: decision 10 says favorites are not the place for a
+  person's menu, the web keeping them for the whole organization. sauce
+  has since decided that favorites are each person's too, kept with the
+  order in `/v1/me/preferences` (garam-server ADR-0429 decision 1 and
+  3), starting from the organization's pins.

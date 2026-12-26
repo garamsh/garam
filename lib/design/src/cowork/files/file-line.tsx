@@ -31,7 +31,7 @@ import { sizeOf } from "./size";
 import { useFolded } from "./use-folded";
 
 // One file's fault stays in its own line (ADR-0387 decision 5).
-class Boundary extends Component<
+export class Boundary extends Component<
   { fail: () => void; children: ReactNode },
   { failed: boolean }
 > {
@@ -50,7 +50,10 @@ class Boundary extends Component<
   }
 }
 
-function View({ renderer, ...props }: FileViewProps & { renderer: Renderer }) {
+export function View({
+  renderer,
+  ...props
+}: FileViewProps & { renderer: Renderer }) {
   const [Loaded, setLoaded] = useState<ComponentType<FileViewProps>>();
   const { fail } = props;
   // Not React.lazy, which keeps a failed load for good.

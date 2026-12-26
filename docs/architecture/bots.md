@@ -117,10 +117,15 @@ How garam-server stores, wakes and judges these is garam-server's
   outside a chat turn nobody is asked, and it is told to say it in the
   task or the mail instead. **Decided, not built:** a card that offers a
   cluster bot a skill, or offers an organization's skill.
-- **Decided, not built: garam has one skill of its own**
+- **garam has one skill of its own**
   ([ADR-0433](./adr/0433-garams-own-skill-is-one-text-hub-serves-and-says-only-when-to-use-what.md)),
-  served by `hub` with its version. It says when to use a chat, a mail,
-  a task, a page or a card, and holds no rule that must not be broken.
+  served by `hub` with its version: `bot/api/hubtool/garam.md`, at most
+  4 KiB. It says when to use a chat, a mail, a task, a page or a card,
+  and holds no rule that must not be broken. Every bot `hub` lists
+  skills to reads one line of it in the server's instructions, lists it
+  last under the ID `garam` and reads it with `read_skill`, which asks
+  no store or server. **Decided, not built: the measurement that says
+  whether it is kept** (decision 6).
 - **Decided, not built: a bot is online, working or offline**, by what
   runs it: a PC for its bots, a process for a cluster's. That tells a
   change and a sign of life, and without the sign the bot is offline

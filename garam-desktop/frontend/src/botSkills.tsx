@@ -152,12 +152,20 @@ export function botSkillsPort(
   registrations: () => Promise<Registration[]>,
 ): BotSkillsPort {
   const { library, skills, account } = from;
+  const given = async (): Promise<BotSkills> => {
+    if (own) return ownSkills(library, bot.name);
+    const at = placed(bot, await answeredInTime(registrations()));
+    if (!at || !skills || !account) return { own: [], every: [], teams: [] };
+    return givenSkills({ library, skills, account }, at);
+  };
   return {
+    // Every bot has garam's own beside what it is given.
     skills: async () => {
-      if (own) return ownSkills(library, bot.name);
-      const at = placed(bot, await answeredInTime(registrations()));
-      if (!at || !skills || !account) return { own: [], every: [], teams: [] };
-      return givenSkills({ library, skills, account }, at);
+      const [read, garam] = await Promise.all([
+        given(),
+        answeredInTime(library.garamSkill()),
+      ]);
+      return { ...read, garam };
     },
     read: async (id) => {
       if (own) {

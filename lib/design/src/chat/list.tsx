@@ -320,13 +320,13 @@ export function ChatList<C extends ListedChat>({
                   {row(chat, {
                     current,
                     className:
-                      "flex h-12.5 w-full min-w-0 items-center gap-2.5 rounded-md pr-2.5 pl-5.5 text-left text-sm text-sidebar-foreground transition-colors outline-none [--status-surface:var(--sidebar)] hover:bg-sidebar-accent hover:[--status-surface:var(--sidebar-accent)] focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-sidebar-accent aria-[current]:text-sidebar-accent-foreground aria-[current]:[--status-surface:var(--sidebar-accent)] max-md:h-14",
+                      "flex min-h-12.5 w-full min-w-0 items-center gap-2.5 rounded-row pr-2.5 pl-5.5 text-left text-sm transition-colors outline-none [--status-surface:var(--sidebar)] hover:bg-sidebar-accent hover:[--status-surface:var(--sidebar-accent)] focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-sidebar-accent aria-[current]:[--status-surface:var(--sidebar-accent)] py-1 max-md:min-h-14",
                     children: (
                       <>
                         {chat.face}
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="flex min-w-0 items-center gap-2">
-                            <span className="min-w-0 flex-1 truncate font-medium">
+                            <span className="min-w-0 flex-1 truncate font-[550]">
                               {chat.name}
                             </span>
                             {chat.favorite && !archive && (
@@ -343,13 +343,13 @@ export function ChatList<C extends ListedChat>({
                             )}
                             {/* The time gives its place to the row's menu. */}
                             {chat.when && (
-                              <span className="shrink-0 text-caption text-muted-foreground group-hover/chat:invisible group-has-[[aria-haspopup]:focus-visible]/chat:invisible group-has-[[data-state=open]]/chat:invisible touch:visible!">
+                              <span className="shrink-0 text-caption leading-5 text-muted-foreground group-hover/chat:invisible group-has-[[aria-haspopup]:focus-visible]/chat:invisible group-has-[[data-state=open]]/chat:invisible touch:visible!">
                                 {chat.when}
                               </span>
                             )}
                           </span>
                           <span
-                            className={`flex min-w-0 items-center gap-1 text-caption text-muted-foreground ${beside > 0 ? "pr-8 max-md:pr-12" : ""}`}
+                            className={`flex min-w-0 items-center gap-1 text-caption leading-5 text-muted-foreground ${beside > 0 ? "pr-8 max-md:pr-12" : ""}`}
                           >
                             {/* With its rows open, they say what it does. */}
                             {chat.under(
@@ -376,7 +376,7 @@ export function ChatList<C extends ListedChat>({
                       label={works.label(chat.name, beside, spread)}
                       // Above the row's menu button, which is laid over
                       // this corner and takes the press even while unseen.
-                      className="absolute right-2.5 bottom-1 z-10"
+                      className="absolute right-1.5 bottom-1.5 z-10 px-0 text-caption text-sidebar-foreground"
                     />
                   )}
                 </div>
@@ -572,7 +572,7 @@ export function ChatWhose({
       ) : (
         <span
           aria-hidden
-          className="flex size-3.5 shrink-0 items-center justify-center rounded-sm bg-foreground/14 text-badge font-semibold"
+          className="flex size-3.5 shrink-0 items-center justify-center rounded-sm bg-foreground/22 text-badge font-semibold text-foreground"
         >
           {[...(you ?? "")][0]}
         </span>

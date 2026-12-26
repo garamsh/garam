@@ -64,7 +64,16 @@ export interface OrgLibrarySkill {
   // Which of the person's own bots are given it, where the app keeps
   // that.
   bots?: Bots;
+  // The version those bots read.
+  accepted?: number;
 }
+
+// Whether adding the text shown moves bots that already read the skill,
+// at the accepted version, to a newer one.
+export const raises = (preview: { origin: Origin }, accepted?: number) =>
+  preview.origin.kind === "org" &&
+  !!accepted &&
+  (preview.origin.version ?? 0) > accepted;
 
 // What a skill is added from.
 export type SkillRef =
@@ -96,8 +105,8 @@ export interface OwnSkill extends SkillText {
   newer?: SkillText & { version: number; sha256: string };
   // An organization's skill whose words were not read, which has none:
   // "gone" where the organization no longer gives it, "unread" where it
-  // could not be read just now.
-  state?: "gone" | "unread";
+  // could not be read just now, "denied" where the person may not read it.
+  state?: "gone" | "unread" | "denied";
 }
 
 export interface LibraryBot {

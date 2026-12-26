@@ -105,6 +105,7 @@ esac
 # The storage takes only so many requests at once.
 aws configure set default.s3.addressing_style path
 aws configure set default.s3.max_concurrent_requests 4
+export AWS_MAX_ATTEMPTS=10
 
 # The one path replaced in place: a PC reads the pin once a day, so a
 # minute is all a stale edge may keep it.

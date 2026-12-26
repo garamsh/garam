@@ -35,13 +35,23 @@ export const isWithin = (pages: Pages, id: string, root: string) => {
 export const below = (pages: Pages, id: string): number =>
   childrenOf(pages, id).reduce((n, c) => n + 1 + below(pages, c.id), 0);
 
+// Whether a folder may stand under the page `id`, the top where null:
+// not under a file, nor under a page garam keeps (ADR-0439 decision 6).
+export const holdsFolder = (pages: Pages, id: string | null) => {
+  const up = id ? pages[id] : undefined;
+  return !up?.file && !up?.reserved;
+};
+
 // Where "Move…" may take a page: not under itself or what it holds, not
 // under a file, and only where the person may write (ADR-0388
 // decision 5). The top is offered apart from these.
 export const moveTargets =
   (pages: Pages, id: string, mayWrite: (page: Page) => boolean) =>
   (page: Page) =>
-    !page.file && !isWithin(pages, page.id, id) && mayWrite(page);
+    !page.file &&
+    (!pages[id]?.folder || holdsFolder(pages, page.id)) &&
+    !isWithin(pages, page.id, id) &&
+    mayWrite(page);
 
 // The grants a page goes by: its own, or the nearest above it that has
 // any, with the page that set them.
@@ -104,6 +114,10 @@ export function roleOf(
   return best;
 }
 
+// A folder goes nowhere that holds none.
+const mayStand = (pages: Pages, id: string, parent: string | null) =>
+  !pages[id]?.folder || holdsFolder(pages, parent);
+
 // A row's four moves without a pointer (WCAG 2.5.7): up and down among
 // its siblings, into the sibling above it, out beside its parent. The
 // answer is where the page goes: under `parent`, before `before` (the
@@ -121,10 +135,11 @@ export function placement(
     return { parent: p.parent, before: siblings[at - 1].id };
   if (how === "down" && at < siblings.length - 1)
     return { parent: p.parent, before: siblings[at + 2]?.id ?? null };
-  if (how === "in" && at > 0)
+  if (how === "in" && at > 0 && mayStand(pages, p.id, siblings[at - 1].id))
     return { parent: siblings[at - 1].id, before: null };
   if (how === "out" && p.parent) {
     const parent = pages[p.parent];
+    if (!mayStand(pages, p.id, parent.parent)) return null;
     const above = childrenOf(pages, parent.parent);
     const next = above[above.findIndex((x) => x.id === parent.id) + 1];
     return { parent: parent.parent, before: next?.id ?? null };
@@ -141,6 +156,10 @@ export function dropPlacement(
   where: "before" | "inside" | "after",
 ): { parent: string | null; before: string | null } | null {
   if (dragging === target.id || isWithin(pages, target.id, dragging))
+    return null;
+  if (
+    !mayStand(pages, dragging, where === "inside" ? target.id : target.parent)
+  )
     return null;
   if (where === "inside") return { parent: target.id, before: null };
   const siblings = childrenOf(pages, target.parent);

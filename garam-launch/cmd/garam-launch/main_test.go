@@ -80,6 +80,8 @@ func TestPick(t *testing.T) {
 		{name: "a command that names a daemon's flag", args: []string{"garam-bot", "admit", "--state-dir=" + places.DaemonData}, own: true},
 		{name: "nothing", args: []string{"garam-bot"}, own: true},
 		{name: "a runner of a version that is not there", args: []string{"garam-bot", "workspace-runner", "--dir", runner}, own: true},
+		{name: "a keeper of a version that is not there", args: []string{"garam-desktop", "egress-keeper", "--dir", runner}, own: true},
+		{name: "a keeper of none that is named", args: []string{"garam-desktop", "egress-keeper", "--dir=" + dir}, own: true},
 		{name: "a runner of none that is named", args: []string{"garam-bot", "workspace-runner", "--dir", dir}, own: true},
 	}
 	for _, tt := range tests {

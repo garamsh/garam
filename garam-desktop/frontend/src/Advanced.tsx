@@ -172,7 +172,7 @@ function WentBackRow({
 function Brought() {
   const t = useT();
   const format = useFormat();
-  const ready = useReady();
+  const ready = useReady("date");
   const { checked, prepared } = useUpdates();
   const { changing, change } = useVersionChange();
   const says = useChanging();
@@ -204,7 +204,7 @@ function Brought() {
       <SettingsButton
         className="self-start"
         disabled={changing.at !== "none"}
-        onClick={() => change(update.version)}
+        onClick={() => change(update.version, update.asksPassword)}
       >
         {t("update.turnOn")}
       </SettingsButton>

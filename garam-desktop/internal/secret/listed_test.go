@@ -32,6 +32,19 @@ type place struct {
 	dir        string
 	gateway    *egress.Gateway
 	off, dying atomic.Bool
+	// table is the last one it took.
+	table atomic.Pointer[egressapi.Table]
+}
+
+// holds are the bots whose secrets the gateway puts in.
+func (p *place) holds() []string {
+	bots := []string{}
+	for _, w := range p.table.Load().Workspaces {
+		if len(w.Bindings) > 0 {
+			bots = append(bots, w.ID)
+		}
+	}
+	return bots
 }
 
 func placeOf(t *testing.T) *place {
@@ -65,6 +78,7 @@ func placeOf(t *testing.T) *place {
 			_ = json.NewEncoder(w).Encode(egressapi.ErrorAnswer{Message: err.Error()})
 			return
 		}
+		p.table.Store(&table)
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /v1/workspaces/{id}/ca", func(w http.ResponseWriter, _ *http.Request) {

@@ -40,6 +40,9 @@ export function useSeatAccounts(core: SeatAccountsCore) {
           })),
         })),
     );
+    // A daemon too old to list accounts has not said there are none.
+    const older = answers.find((answer) => answer.state === "daemonOlder");
+    if (older && accounts.length === 0) throw new Error(older.detail);
     return {
       accounts,
       developerMode:

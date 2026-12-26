@@ -2416,6 +2416,9 @@ test("says why a cluster's bot is marked as not there", async () => {
   });
 
   expect(await standing("Cleo", "Stopped")).toBeDefined();
+  // The row of the shared list says the same as the head.
+  const list = await screen.findByRole("list", { name: "Chats" });
+  expect(within(list).getByRole("img", { name: "Stopped" })).toBeDefined();
 });
 
 test("says in the head of an organization's bot its team and how it stands", async () => {

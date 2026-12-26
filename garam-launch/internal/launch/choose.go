@@ -1,40 +1,13 @@
 package launch
 
 import (
-	"bufio"
-	"errors"
 	"fmt"
-	"io/fs"
 	"iter"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/garamsh/garam/lib/versions"
 )
-
-// allowed reads the administrator's file. A line `in-app-updates = on`
-// or no such line leaves updates in the app on, and any other value, or
-// a file that cannot be read, turns them off.
-func allowed(path string) bool {
-	f, err := os.Open(path) //nolint:gosec // the administrator's file
-	if errors.Is(err, fs.ErrNotExist) {
-		return true
-	}
-	if err != nil {
-		return false
-	}
-	defer func() { _ = f.Close() }()
-	on := true
-	lines := bufio.NewScanner(f)
-	for lines.Scan() {
-		key, value, _ := strings.Cut(lines.Text(), "=")
-		if strings.TrimSpace(key) == "in-app-updates" {
-			on = strings.TrimSpace(value) == "on"
-		}
-	}
-	return on && lines.Err() == nil
-}
 
 // notePackage writes down the package's version. One that went down is
 // an administrator's choice: it runs though it was undone before, the

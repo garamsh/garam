@@ -47,6 +47,10 @@ var (
 	ErrRefused = errorx.NewWithCode(errorx.KindDataLoss, "update.refused", "the update is not what garam released", nil)
 	// ErrSpace is a disk with too little room.
 	ErrSpace = errorx.NewWithCode(errorx.KindResourceExhausted, "update.space", "the disk has too little room for the update", nil)
+	// ErrPassword is a package that no administrator let be installed, and
+	// ErrInstall one that was not installed though one did.
+	ErrPassword = errorx.NewWithCode(errorx.KindPermissionDenied, "update.password", "no administrator's password was given", nil)
+	ErrInstall  = errorx.NewWithCode(errorx.KindUnavailable, "update.install", "the package was not installed", nil)
 	// ErrDownload is a download that did not end. What came is kept.
 	ErrDownload = errorx.NewWithCode(errorx.KindUnavailable, "update.download", "the update was not downloaded", nil)
 )
@@ -70,18 +74,20 @@ type Updater struct {
 	free func(folder string) (uint64, error)
 	// stall is how long a download may bring nothing.
 	stall time.Duration
+	// helper is root's part of a package's install.
+	helper string
 }
 
 // New returns an Updater for the releases at an address, held to the
 // keys in a file.
 func New(releases, keys string) *Updater {
 	// The archive takes what it takes, so only silence ends a download.
-	return &Updater{releases: releases, keys: keys, client: &http.Client{}, now: time.Now, free: free, stall: time.Minute}
+	return &Updater{releases: releases, keys: keys, client: &http.Client{}, now: time.Now, free: free, stall: time.Minute, helper: Helper}
 }
 
 // Bring has version lie whole in the PC's folder, and answers what its
-// update.json says. A version that is there already is checked again
-// and not downloaded.
+// update.json says, also with ErrSystemPart. A version that is there
+// already is checked again and not downloaded.
 func (u *Updater) Bring(ctx context.Context, pc PC, version string) (versions.Manifest, error) {
 	if !versions.Valid(version) {
 		return versions.Manifest{}, fmt.Errorf("%w: %q is no version", ErrRefused, version)
@@ -95,14 +101,11 @@ func (u *Updater) Bring(ctx context.Context, pc PC, version string) (versions.Ma
 		return versions.Manifest{}, err
 	}
 	if err := pc.takes(signed.Manifest); err != nil {
-		return versions.Manifest{}, err
+		return signed.Manifest, err
 	}
-	if err := os.MkdirAll(pc.Folder, 0o700); err != nil {
-		return versions.Manifest{}, errorx.Wrap(err, "make the folder of versions")
-	}
-	unlock, err := lock(filepath.Join(pc.Folder, ".lock"))
+	unlock, err := alone(pc.Folder)
 	if err != nil {
-		return versions.Manifest{}, fmt.Errorf("%w: another garam brings one: %w", ErrDownload, err)
+		return versions.Manifest{}, err
 	}
 	defer unlock()
 	dir := filepath.Join(pc.Folder, version)
@@ -114,6 +117,19 @@ func (u *Updater) Bring(ctx context.Context, pc PC, version string) (versions.Ma
 	return signed.Manifest, runs(ctx, dir, version)
 }
 
+// alone makes the folder of versions and keeps every other garam from
+// bringing one to it.
+func alone(folder string) (unlock func(), err error) {
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return nil, errorx.Wrap(err, "make the folder of versions")
+	}
+	unlock, err = lock(filepath.Join(folder, ".lock"))
+	if err != nil {
+		return nil, fmt.Errorf("%w: another garam brings one: %w", ErrDownload, err)
+	}
+	return unlock, nil
+}
+
 // signed is a manifest with the bytes it was signed as.
 type signed struct {
 	versions.Manifest
@@ -121,22 +137,11 @@ type signed struct {
 }
 
 func (u *Updater) manifest(ctx context.Context, version string, keys openpgp.EntityList) (signed, error) {
-	var s signed
-	var err error
-	if s.raw, err = u.small(ctx, version, versions.ManifestName); err != nil {
+	raw, signatures, err := u.statement(ctx, version, versions.ManifestName, versions.SignatureName, keys)
+	if err != nil {
 		return signed{}, err
 	}
-	if s.signatures, err = u.small(ctx, version, versions.SignatureName); err != nil {
-		return signed{}, err
-	}
-	switch err := versions.CheckNew(s.raw, s.signatures, keys, u.now()); {
-	case errors.Is(err, ErrKey):
-		return signed{}, err
-	case errors.Is(err, versions.ErrClock):
-		return signed{}, fmt.Errorf("%w: %w", ErrClock, err)
-	case err != nil:
-		return signed{}, fmt.Errorf("%w: %w", ErrRefused, err)
-	}
+	s := signed{raw: raw, signatures: signatures}
 	if s.Manifest, err = versions.ParseManifest(s.raw); err != nil {
 		return signed{}, fmt.Errorf("%w: %w", ErrRefused, err)
 	}
@@ -148,6 +153,26 @@ func (u *Updater) manifest(ctx context.Context, version string, keys openpgp.Ent
 		return signed{}, fmt.Errorf("%w: its archive is %q of %d bytes", ErrRefused, name, s.Archive.Size)
 	}
 	return s, nil
+}
+
+// statement downloads a file of a release that the packages key signed,
+// and its signatures.
+func (u *Updater) statement(ctx context.Context, version, name, signature string, keys openpgp.EntityList) (raw, signatures []byte, err error) {
+	if raw, err = u.small(ctx, version, name); err != nil {
+		return nil, nil, err
+	}
+	if signatures, err = u.small(ctx, version, signature); err != nil {
+		return nil, nil, err
+	}
+	switch err := versions.CheckNew(raw, signatures, keys, u.now()); {
+	case errors.Is(err, ErrKey):
+		return nil, nil, err
+	case errors.Is(err, versions.ErrClock):
+		return nil, nil, fmt.Errorf("%w: %w", ErrClock, err)
+	case err != nil:
+		return nil, nil, fmt.Errorf("%w: %w", ErrRefused, err)
+	}
+	return raw, signatures, nil
 }
 
 // takes says why the PC does not take a version, and nil where it does.

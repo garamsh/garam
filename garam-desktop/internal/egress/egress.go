@@ -76,8 +76,11 @@ func AppStandIn(connection string) string { return "{{connection:" + connection 
 // organization's connection, one DNS label for every name either holds.
 func AppSecretName(organization, connection string) string {
 	sum := sha256.Sum256([]byte("app connection\x00" + organization + "\x00" + connection))
-	return "c" + hex.EncodeToString(sum[:20])
+	return appSecret + hex.EncodeToString(sum[:20])
 }
+
+// appSecret begins every AppSecretName, and no secret.GatewayName.
+const appSecret = "c"
 
 var (
 	// ErrNotRunning is a step that needs the gateway while it does not
@@ -158,7 +161,7 @@ func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, g.limit)
 	defer cancel()
 	_, err := g.client.Health(ctx)
-	if errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, fs.ErrNotExist) {
+	if notRunning(err) {
 		return false, nil
 	}
 	return err == nil, called(err)
@@ -195,10 +198,49 @@ func (g *Gateway) Drop(ctx context.Context, id, bot string) (bool, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !g.set {
-		return false, nil
+		// What the gateway holds is what an app before gave it.
+		return false, g.empty(ctx)
 	}
 	g.copies = slices.DeleteFunc(slices.Clone(g.copies), func(c secret.Copy) bool { return c.Bot == bot && c.Binding.Secret == id })
 	return true, g.setAgain(ctx, g.apps)
+}
+
+// Leave implements secret.Gateway.
+func (g *Gateway) Leave(ctx context.Context, names []string) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.set {
+		return nil
+	}
+	left := func(grant string) bool {
+		name := secretOf(grant)
+		// The token of an app connection is the app's to answer each time.
+		return slices.Contains(names, name) || strings.HasPrefix(name, appSecret)
+	}
+	if grantsOnly(g.dir, left) {
+		return endOthers(g.dir, left)
+	}
+	return g.empty(ctx)
+}
+
+// empty has no gateway hold what an app before this one gave it. No
+// bot's file changes, so a request that needs a secret is refused and
+// goes nowhere else. Set gives back what the bots have.
+func (g *Gateway) empty(ctx context.Context) error {
+	err := g.put(ctx, egressapi.Table{Forbidden: slices.Clone(forbidden), Workspaces: []egressapi.Workspace{}})
+	switch {
+	case notRunning(err):
+		// One that starts holds nothing.
+		err = nil
+	case err == nil:
+		err = writeGranted(g.dir, []string{})
+	}
+	return errors.Join(called(err), endOthers(g.dir, nothing))
+}
+
+// notRunning says whether err is of a gateway that does not run.
+func notRunning(err error) bool {
+	return errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, fs.ErrNotExist)
 }
 
 // setAgain sets the table of the copies Set was last given and apps, and
@@ -264,6 +306,10 @@ func (g *Gateway) HoldNoModelKeys(context.Context) error {
 // that did not answer may hold them.
 func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, error) {
 	keys, err := g.keys(ctx)
+	if notRunning(err) {
+		// The bots may still come to a gateway of before.
+		return nil, errors.Join(called(err), endOthers(g.dir, g.wanted(apps)))
+	}
 	if err != nil {
 		return nil, called(err)
 	}
@@ -282,6 +328,10 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 			files[errand] = &botFiles{models: f.models, of: bot}
 		}
 	}
+	grants := grantsOf(table)
+	if err := willGrant(g.dir, grants); err != nil {
+		return nil, err
+	}
 	err = called(g.put(ctx, table))
 	if !errors.Is(err, ErrRefused) {
 		g.apps = apps
@@ -289,7 +339,19 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 	if err != nil {
 		return nil, err
 	}
-	return left, g.writeFiles(ctx, files)
+	return left, errors.Join(g.writeFiles(ctx, files), writeGranted(g.dir, grants), endOthers(g.dir, among(grants)))
+}
+
+// wanted says of a grant whether its secret is one of g.copies or apps.
+func (g *Gateway) wanted(apps []App) func(grant string) bool {
+	names := map[string]bool{}
+	for _, c := range g.copies {
+		names[c.Binding.Gateway] = c.Missing == ""
+	}
+	for _, a := range apps {
+		names[AppSecretName(a.Organization, a.Connection)] = true
+	}
+	return func(grant string) bool { return names[secretOf(grant)] }
 }
 
 func (g *Gateway) keys(ctx context.Context) ([]egressapi.Key, error) {

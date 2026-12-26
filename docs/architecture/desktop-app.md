@@ -1326,10 +1326,12 @@ update
   (`internal/update`), from a repository's PC too, unless an
   administrator turned that off. `UpdateService.PrepareUpdate` downloads
   and checks it and lays it in the person's folder, with nothing on the
-  screen but a line in Advanced. Then the notice offers **Update** with
-  the date it was signed, and a press changes the running app for it on
-  the same view (`ChangeService`, `internal/handover`). A version that
-  could not be brought is told of once, with why. Where the version
+  screen but a line in Advanced. Then the notice offers **Update** and
+  says whether the bots go on with their work, which ends only where the
+  egress gateway runs as the app's own process and a bot uses it. The
+  date it was signed is in Settings. A press changes the running app for
+  it on the same view (`ChangeService`, `internal/handover`). A version
+  that could not be brought is told of once, with why. Where the version
   needs a newer system part, is signed by a key this PC knows as good no
   more, or cannot run from the person's folder, both places say why and
   offer the package. Where a version did not start and the one before

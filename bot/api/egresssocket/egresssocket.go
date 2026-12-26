@@ -11,6 +11,10 @@
 // Bot reaches its own two sockets through its sandbox's proxy alone, and no other Bot's, the control
 // socket or the token broker (package hostworkspace).
 //
+// The sock folder may be a link to the one of the gateway's release that serves the Bots now: the
+// desktop runs another release beside the one before until that one's last connection ended. A
+// reader opens each path anew rather than keep what it opened.
+//
 // The desktop may make a Bot's LLM socket a link to another Bot's: the gateway counts a model key's
 // limits by the socket a request comes to, so what the one uses is then held to the other's limits
 // (garam ADR-0419). Such a Bot has no proxy socket.

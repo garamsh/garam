@@ -35,6 +35,8 @@ const ready = (over: Partial<PreparedUpdate> = {}): PreparedUpdate => ({
   date: "2026-12-26T12:00:00Z",
   urgent: "",
   turnedOn: false,
+  asksPassword: false,
+  cutsWork: false,
   package: PackageReason.$zero,
   ...over,
 });
@@ -46,6 +48,7 @@ const core = (
   ...stubCore(),
   checkUpdate: vi.fn(answer),
   prepareUpdate: vi.fn(prepare),
+  installUpdate: vi.fn(async (_version: string) => {}),
   // The launcher takes a moment, as it does.
   prepareChange: vi.fn(
     (_version: string) => new Promise<void>((done) => setTimeout(done, 10)),
@@ -226,9 +229,13 @@ it("says nothing of a version it brings until it is ready, and changes to it at 
 
   await act(async () => done(ready({ urgent: "a hole" })));
   expect(screen.getByText("New version 0.1.1")).toBeDefined();
+  // Settings says the date too, and the notice only what a press does.
+  expect(
+    screen.getByText(/ready on this PC\..* Signed on Dec 26, 2026\./),
+  ).toBeDefined();
   expect(
     screen.getByText(
-      "Please don’t wait with this one: a hole Signed on Dec 26, 2026.",
+      "Please don’t wait with this one: a hole Your bots go on with their work.",
     ),
   ).toBeDefined();
   expect(
@@ -280,6 +287,31 @@ it("offers the package and says why where the app cannot bring the version", asy
   ).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Download" }));
   expect(c.openLink).toHaveBeenCalledWith("https://garam.sh/download");
+});
+
+it("says of a package what becomes of the bots’ work only where that is known", async () => {
+  const goesOn = /Your bots go on with their work/;
+  const ends = /ends the work your bots have in hand/;
+  for (const [cutsWork, says, not] of [
+    [true, ends, goesOn],
+    [false, goesOn, ends],
+  ] as const) {
+    both(
+      core(
+        async () => update({ inApp: true }),
+        async () => ready({ package: PackageReason.PackageSystem, cutsWork }),
+      ),
+    );
+    await screen.findByText("New version 0.1.1");
+    expect(screen.getByText(says)).toBeDefined();
+    expect(screen.queryByText(not)).toBeNull();
+    cleanup();
+  }
+  both(core(async () => update()));
+  await screen.findByText("New version 0.1.1");
+  screen.getByText("Download the package and install it.");
+  expect(screen.queryByText(goesOn)).toBeNull();
+  expect(screen.queryByText(ends)).toBeNull();
 });
 
 it("tells once why a version could not be brought, and Settings goes on saying so", async () => {
@@ -439,4 +471,33 @@ it("says that a press led to another version", async () => {
   expect(
     await screen.findByText("garam couldn’t change to version 0.1.1."),
   ).toBeDefined();
+});
+
+it("the notice says it where an update ends what a bot has in hand", async () => {
+  const c = core(
+    async () => update({ inApp: true }),
+    async () => ready({ cutsWork: true }),
+  );
+  render(withCheck(c, <UpdateNotice core={c} />));
+  await screen.findByText(
+    "Installing it ends the work your bots have in hand.",
+  );
+  expect(screen.queryByText(/go on with their work/)).toBeNull();
+});
+
+it("a version that changes the system says so, and asks before it changes", async () => {
+  const c = core(
+    async () => update({ inApp: true }),
+    async () => ready({ asksPassword: true }),
+  );
+  c.installUpdate.mockRejectedValueOnce(new Error("nobody typed it"));
+  render(withCheck(c, <UpdateNotice core={c} />));
+  await screen.findByText(/administrator’s password once/);
+  fireEvent.click(screen.getByRole("button", { name: "Update" }));
+  await screen.findByText(/nobody typed it/);
+  expect(c.prepareChange).not.toHaveBeenCalled();
+  // Trying again asks again.
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(c.changeVersion).toHaveBeenCalledOnce());
+  expect(c.installUpdate.mock.calls).toEqual([["0.1.1"], ["0.1.1"]]);
 });

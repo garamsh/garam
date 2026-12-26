@@ -59,9 +59,10 @@ export const shellEn = {
   "update.verify":
     "Before installing, check the package against the key fingerprint shown on the download page: run gpg --show-keys on its signing-key.asc and compare the fingerprint, then gpg --verify on the package’s signature.",
   "update.download": "Download",
-  "update.install":
-    "Download the package and install it. What your bots are doing goes on.",
+  "update.install": "Download the package and install it.",
   "update.turnOn": "Update",
+  "update.goesOn": "Your bots go on with their work.",
+  "update.cuts": "Installing it ends the work your bots have in hand.",
   "update.wentBack":
     "Version {version} didn’t start, so you’re on the version before it.",
   "update.daemonWentBack":
@@ -70,6 +71,10 @@ export const shellEn = {
   "update.missed": "garam couldn’t change to version {version}.",
   "update.tryAgain": "Try again",
   "update.later": "Later",
+  "update.asksPassword":
+    "It also changes files garam installed on the system, so it asks for an administrator’s password once.",
+  "update.installing":
+    "It installs once you enter the administrator’s password. Your bots keep working.",
   "update.finishing":
     "Finishing what your bots asked of the app. You can go on working.",
   "update.waiting":
@@ -178,6 +183,10 @@ export const shellEn = {
     "The download didn’t finish. It goes on where it stopped the next time.",
   "error.update.launcher":
     "This PC couldn’t get ready to change versions. Try again later.",
+  "error.update.password":
+    "It wasn’t installed, because no administrator’s password was entered.",
+  "error.update.install":
+    "The package couldn’t be installed. If something else is being installed, try again once it’s done.",
   "error.update.reopen":
     "garam couldn’t come up again while it changed versions. Close this window and open garam again.",
   "error.update.clock":

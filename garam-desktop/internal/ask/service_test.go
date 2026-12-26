@@ -45,7 +45,9 @@ func (d daemonBots) Give(ctx context.Context, bot, id, content string, files []m
 	return d.Bots.Give(ctx, bot, id, content, files, suggest)
 }
 
-func (d daemonBots) RunsUnattended(context.Context, string) (bool, error) { return !d.login.Load(), nil }
+func (d daemonBots) RunsUnattended(context.Context, string) (bool, error) {
+	return !d.login.Load(), nil
+}
 
 func (daemonBots) GivenKey(context.Context, string) (bool, error) { return false, nil }
 
